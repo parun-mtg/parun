@@ -2179,8 +2179,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 TriggerFrequency.FirstTimeEachTurn -> firstThisTurn admits groupEvents event atEvent
         -- CR 603.9. A relation is read off the loser alone, never through
         -- Players.table's roster, which has dropped them (CR 800.2). Any other
-        -- reference reads the bearer's choice (CR 607.2d) or a slot of the
-        -- creating effect (CR 603.7;
+        -- reference reads the bearer's choice (CR 607.2d), whom it enchants (CR
+        -- 303.4b) or a slot of the creating effect (CR 603.7;
         -- miss-highwater-copies-nothing-when-another-player-loses).
         TriggerCondition.PlayerLosesGame ref -> case event of
           GameEvent.LostTheGame loser -> case ref of

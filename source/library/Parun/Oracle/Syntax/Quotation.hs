@@ -188,6 +188,7 @@ within s =
         { Scope.amounts = Scope.amounts s,
           Scope.outcast = outcast s,
           Scope.lax = Scope.lax s,
+          Scope.forgone = Scope.forgone s,
           Scope.quoted = True,
           Scope.title = Scope.title s,
           Scope.spellbook = Scope.spellbook s,

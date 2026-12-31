@@ -175,7 +175,7 @@ change quotation mood =
       leading = lasting (Grammar.partial (\(d, es) -> Just (es, d)) (\(es, d) -> Just (d, es)) (Grammar.both Time.leading together))
       -- "It gains haste": for good (CR 611.2a), said of what was named before.
       -- Of anything else a sentence with no duration may be missing one.
-      settled s = Foldable.all (\e -> case fmap fst (modified e) of Just (ObjectRef.InSlot slot) -> Foldable.elem slot (Scope.antecedent s <> Scope.befallen s); _ -> False)
+      settled s = Foldable.all (\e -> case fmap fst (modified e) of Just (ObjectRef.InSlot slot) -> Foldable.elem slot (Scope.antecedent s <> Scope.befallen s <> (Monad.guard (Scope.housed s) *> [Target.selfSlot])); _ -> False)
       whole = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Attempt.at t (Monad.guard (Text.null t || Text.isPrefixOf (Text.pack ".") t) *> [(Duration.Indefinite, s, t)]), Grammar.render = \s d -> Monad.guard (d == Duration.Indefinite) *> [(Text.empty, s)]}
       following = Grammar.admitting (\s (es, d) -> d /= Duration.Indefinite || settled s es) (Grammar.both together (Grammar.choice [Time.trailing, whole]))
       -- "Gets +1/+1 until end of turn for each creature you control".

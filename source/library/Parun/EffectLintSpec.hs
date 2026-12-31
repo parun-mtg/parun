@@ -562,7 +562,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.TagWasSpentOfOwnColor {} -> False
   Quantity.Type.ChosenColorsItIs -> False
   Quantity.Type.ChosenSubtypes -> False
-  Quantity.Type.ChosenNumber _ -> False
+  Quantity.Type.ChosenNumber {} -> False
   Quantity.Type.NotedNumber _ -> False
   Quantity.Type.ManaSpent _ -> False
   Quantity.Type.WasToken -> False
@@ -1991,7 +1991,10 @@ effectObjectRefs effect =
         -- choice and Hew the Entwood's "any number" are two.
         Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
-        Effect.Tap tap -> read_ [Tap.ref tap]
+        -- The scenario
+        -- sajis-torrent-taps-a-random-number-of-creatures-its-caster-picks
+        -- reaches SeveralPermanents.
+        Effect.Tap tap -> [([SeveralPermanents], Tap.ref tap)]
         -- The scenario
         -- mist-of-stagnation-untaps-a-permanent-per-graveyard-card-the-upkeep-player-chooses
         -- reaches SeveralPermanents.
@@ -3302,7 +3305,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [True, True, True, True]
     -- "The battlefield questions are allowed everywhere": accepted under
     -- Transform, MoveToZone and Untap (Teferi, Hero of Dominaria), rejected under
-    -- Reveal, which allows other questions, and under Tap, a read.
+    -- Reveal and Tap, which allow other questions.
     Spec.assertEqWith
       s
       "the battlefield subset is allowed by transform, move and untap and by neither other site"
@@ -3326,10 +3329,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let tokenCopies ref = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject ref) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
         oneOfYours = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard anyCard)
     Spec.assertEqWith s "a copy allows one card from among them, one chosen among, one permanent, and no other chosen arm" (inert (fmap tokenCopies [inGraveyard, inHand, fromAmong, atRandom, anyFromAmong, oneOfYours, onePermanent, anyNumber])) [True, True, False, True, True, False, False, True]
-    -- An exact count other than one: a move's test (Split the Party) and an
-    -- untap's (Mist of Stagnation) reach it.
+    -- An exact count other than one: a move's test (Split the Party), a tap's
+    -- (Saji's Torrent) and an untap's (Mist of Stagnation) reach it.
     let exactlyTwo = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Type.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Untap exactlyTwo]) [False, True, False]
+    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move, a tap and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Tap (Tap.plain exactlyTwo), Effect.Untap exactlyTwo]) [False, True, False, False]
     -- A choice out of exile is not a battlefield question at any count, so the
     -- permanent opcodes refuse it and a move alone allows it.
     let exiled count = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Exile Set.empty CardSelection.ByChoice Set.empty)

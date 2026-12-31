@@ -59,7 +59,9 @@
                       "quantity": {
                         "type": "ChosenNumber",
                         "value": {
-                          "type": "Candidate"
+                          "player": {
+                            "type": "Candidate"
+                          }
                         }
                       }
                     }

@@ -7,6 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SubtypeChoice as SubtypeChoice
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Subtype as Subtype
@@ -25,10 +26,11 @@ spec s = Spec.describe s "Parun.Codec.SubtypeChoice" $ do
             SubtypeChoice.distinct = ChoiceDistinct.Distinct,
             SubtypeChoice.family = SubtypeFamily.CreatureType,
             SubtypeChoice.except = [Subtype.Wall],
-            SubtypeChoice.among = Just (Subtype.Elf :| [Subtype.Goblin])
+            SubtypeChoice.among = Just (Subtype.Elf :| [Subtype.Goblin]),
+            SubtypeChoice.selection = CardSelection.AtRandom
           }
       )
-      " {\"ordinal\":\"Second\",\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"except\":[\"Wall\"],\"among\":[\"Elf\",\"Goblin\"]} "
+      " {\"ordinal\":\"Second\",\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"except\":[\"Wall\"],\"among\":[\"Elf\",\"Goblin\"],\"selection\":\"AtRandom\"} "
   Spec.it s "plain" $
     CommonSpec.assertCodec
       s

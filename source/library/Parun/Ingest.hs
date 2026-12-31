@@ -136,7 +136,7 @@ melded :: Value.Value -> Either Text.Text (Maybe (Face.Face Card.Card, Maybe Tex
 melded value = Common.asObject value >>= traverse printed . Common.optionalField "melded"
 
 -- | The names in a card's spellbook, which its text does not say, from a record
--- giving them: a card of two faces by its first, one of its names (CR 709.4a).
+-- giving them, a card of two faces by its first.
 spellbook :: Value.Value -> Either Text.Text [CardName.CardName]
 spellbook value = Common.asObject value >>= maybe (Right []) (Common.asArray Monad.>=> traverse (fmap (CardName.MkCardName . fst . Text.Extra.breakOn (Text.pack " // ")) . Common.asText)) . Common.optionalField "spellbook"
 

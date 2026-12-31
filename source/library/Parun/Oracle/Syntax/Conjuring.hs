@@ -70,8 +70,8 @@ import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
@@ -381,7 +381,7 @@ placed =
       to literal opener place = Grammar.embed (\r -> Pile.putting r (place, (TapState.Untapped, LibraryPlacement.defaultValue))) match (Grammar.before opener (Grammar.after card literal))
       discarded :: Grammar Effect
       discarded = Grammar.embed (\r -> Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = r, TheseDiscard.discarded = Nothing})) (\e -> case e of Effect.Discard (Discard.These d) -> Just (TheseDiscard.cards d); _ -> Nothing) (Grammar.before "discard " card)
-      -- Theirs being yours, "them" are shuffled into your library (CR 400.3).
+      -- "Shuffle them into your library", where they were sought.
       shuffled :: Grammar Effect
       shuffled = Grammar.embed (\r -> Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just Reference.you, ShuffleIntoLibrary.ref = r, ShuffleIntoLibrary.slot = Nothing}) (\e -> case e of Effect.ShuffleIntoLibrary s -> Just (ShuffleIntoLibrary.ref s); _ -> Nothing) (Grammar.before "shuffle " (Grammar.after card " into your library"))
       tapped = Grammar.embed (\r -> Pile.putting r (Zone.Battlefield, (TapState.Tapped, LibraryPlacement.defaultValue))) match (Grammar.before "put " (Grammar.after card " onto the battlefield tapped"))

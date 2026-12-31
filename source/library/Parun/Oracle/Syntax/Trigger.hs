@@ -1010,7 +1010,7 @@ damaging =
       permanents t = DamageRecipient.Permanent t (Filter.And [])
       -- Whom "that player" is, or that "that creature" is the one dealt damage.
       person = Befalling.noting (\s -> s {Scope.person = Just Trigger.thatPlayer, Scope.whom = Nothing})
-      victim = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing})
+      victim = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing, Scope.worded = [([Text.pack "the other creature"], Target.becameSlot)]})
       recipients =
         [ (" to a player", [players PlayerRelation.AnyPlayer], person),
           (" to an opponent", [players PlayerRelation.Opponent], person),
@@ -1184,8 +1184,9 @@ sacrificed opened relation =
       match c = case c of
         TriggerCondition.PermanentSacrificed t -> Just (PlayerActsOn.filter (SacrificeTrigger.acts t))
         _ -> Nothing
-      -- "That card" is the one it became.
-      card = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that card"], Target.becameSlot)]})
+      -- "That card" is the one it became, and "its mana value" what it last was (CR
+      -- 603.10a).
+      card = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that card"], Target.becameSlot), ([Text.pack "its"], Trigger.departedPermanent)]})
    in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Grammar.choice [Cost.articled Noun.Permanent, Befalling.included])), Grammar.embed (make Batching.OneOrMore) match several]))
 
 -- | "You discard a card" (CR 701.9a) or, in the way given, "you cycle a card",
@@ -1543,7 +1544,7 @@ acting =
               (\c -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just c}))
               (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> AttackerTrigger.while t; _ -> Nothing)
               (Grammar.before (Reference.self <> " attacks while ") Condition.Syntax.condition),
-          Befalling.about [] $
+          Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that spell or ability"], Trigger.targetingObject)]}) . Befalling.about [] $
             Grammar.embed
               (\f -> TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.subject = TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching f), BecomesTargetedTrigger.relation = PlayerRelation.Opponent})
               (\c -> case c of TriggerCondition.BecomesTargeted t | TargetedSubject.PlayerOrPermanent _ (ActingPermanent.Matching f) <- BecomesTargetedTrigger.subject t -> Just f; _ -> Nothing)
@@ -1669,7 +1670,7 @@ declared =
             (Grammar.before "you attack while " Condition.Syntax.condition),
           Befalling.befalling (Grammar.exactly "you attack a player" (whom (Just PlayerRelation.You) (related PlayerRelation.AnyPlayer))),
           Grammar.exactly "one or more creatures attack you" (whom Nothing (related PlayerRelation.You)),
-          Grammar.exactly "enchanted player is attacked" (whom Nothing enchanted),
+          Befalling.befalling (Grammar.exactly "enchanted player is attacked" (whom Nothing enchanted)),
           Befalling.assailed (Grammar.exactly "a player attacks enchanted player with one or more creatures" (whom (Just PlayerRelation.AnyPlayer) enchanted)),
           Befalling.assailed (Befalling.befalling (Grammar.exactly "a player attacks one of your opponents" (whom (Just PlayerRelation.AnyPlayer) (related PlayerRelation.Opponent))))
         ]

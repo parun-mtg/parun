@@ -18,6 +18,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Oracle.Reflexive as Reflexive
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Apiece as Apiece
 import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
@@ -169,7 +170,11 @@ reckoning g =
             pure (fmap bind (reverse added) <> es, after {Scope.reckoning = Scope.reckoning s}, rest),
           Grammar.render = \s es ->
             let (bound, others) = List.span (Maybe.isJust . binding) es
-             in fmap (fmap (\after -> after {Scope.reckoning = Scope.reckoning s})) (Grammar.render g s {Scope.reckoning = True, Scope.reckoned = reverse (Maybe.mapMaybe binding bound) <> Scope.reckoned s} others)
+                back :: [(Text.Text, Scope.Scope)] -> [(Text.Text, Scope.Scope)]
+                back = fmap (fmap (\after -> after {Scope.reckoning = Scope.reckoning s}))
+             in back (Grammar.render g s {Scope.reckoning = True, Scope.reckoned = reverse (Maybe.mapMaybe binding bound) <> Scope.reckoned s} others)
+                  -- One two of the instructions share is theirs to word.
+                  <> (Monad.guard (SharedAmount.paired es) *> back (Grammar.render g s {Scope.reckoning = True} es))
         }
 
 -- | What "you may" is never said of. A pile's words come first of all, a card in
@@ -456,6 +461,7 @@ sentence =
    in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.begetting . Sentence.commanded . Choosing.demanded . Grammar.choice $
         [ Sentence.postponing . Grammar.choice $
             [ Dealing.redirecting (Sentence.defining together),
+              recounted,
               Changing.retaining (Sentence.defining together),
               Sentence.overall together,
               Sentence.defining (Reference.apiece (instruction Mood.Stated))
@@ -475,6 +481,11 @@ sentence =
           -- "It" in a sentence after is of the event, and so a part of the ability.
           Grammar.only (Reference.forgetting (Sentence.contingent Trigger.watching contingency (Grammar.choice [Sentence.alone (Sentence.enduring sentence waiting), Grammar.mentioning ". if you do, " (Sentence.two optional (Conditional.following 0 branching))])))
         ]
+
+-- | How 'together' words a number bound for two instructions with no X, the second
+-- calling it "that many", which 'Sentence.defining' says nothing of.
+recounted :: Grammar [Effect]
+recounted = together {Grammar.parse = \_ t -> Attempt.at t [], Grammar.render = \s es -> Monad.guard (SharedAmount.paired es) *> Grammar.render together s es}
 
 -- | Instructions said in one breath, each in a wording of its own.
 together :: Grammar [Effect]
@@ -588,13 +599,18 @@ units place =
         (spanning 2 (accepted place)) {branched = True},
         (spanning 2 (settled (Sentence.two optional (Conditional.offering place optional)))) {branched = True},
         spanning 2 . settled . Grammar.choice $
-          [ Conditional.instead False sentence,
+          [ Copying.retargeted (Conditional.instead False sentence),
+            Conditional.instead False sentence,
+            Conditional.insteadPriced False unless sentence,
             Conditional.otherwise_ False place sentence
           ],
         spanning 3 . settled . Grammar.choice $
-          [ Conditional.instead True sentence,
+          [ Copying.retargeted (Conditional.instead True sentence),
+            Conditional.instead True sentence,
+            Conditional.insteadPriced True unless sentence,
             Conditional.otherwise_ True place sentence
           ],
+        spanning 2 (settled (Conditional.echoed plain)),
         spanning 2 (settled (Conditional.parting (Grammar.choice [told, optional]))),
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ asking told,
@@ -609,6 +625,9 @@ units place =
           [ Grammar.mentioning " if " (Grammar.choice [Conditional.trailing (Sentence.present told), Conditional.trailing optional]),
             Conditional.excused (Sentence.present told)
           ],
+        spanning 1 (settled (Copying.retargeted (Grammar.only (Grammar.choice [Conditional.trailing (Sentence.present told), Copying.unfinished told])))),
+        -- "Counter that spell if it has the same mana value as the revealed card".
+        (spanning 2 (settled (Grammar.mentioning ". if you do, " (Grammar.mentioning " if it has " (Sentence.two optional (Conditional.offering place (Conditional.trailing (Sentence.present told)))))))) {branched = True},
         spanning 2 (settled (Conditional.excusedLast sooner (Sentence.present told))),
         (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) following))) {branched = True},
         spanning 1 . settled . Grammar.only . Grammar.choice $
@@ -654,6 +673,8 @@ units place =
         spanning 2 (Sentence.two (Sentence.mandatory (instruction Mood.Stated)) (Grammar.before " and " Payment.enduring)),
         spanning 2 (Sentence.two Payment.offered (Conditional.offering place Payment.enduring)),
         spanning 1 (Grammar.only (Grammar.choice [unless, Payment.apiece unless, KeywordAction.diverting unless])),
+        -- CR 603.5.
+        spanning 1 (Grammar.only (Grammar.partial (\c -> Just c {Clause.optionality = Sentence.may}) (\c -> Monad.guard (Clause.optionality c == Sentence.may) *> Just c {Clause.optionality = Optionality.Mandatory}) (Grammar.before "you may " unless))),
         spanning 2 (Payment.priceLast sooner unless),
         spanning 1 (Grammar.only (Payment.answered sentences)),
         spanning 1 (Grammar.only (Payment.invited sentences)),
@@ -823,6 +844,7 @@ chosen =
       between n = Just (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 n))
       headers =
         [ (dash "choose one", ModeMemory.NoMemory, exactly 1),
+          (dash "choose up to one", ModeMemory.NoMemory, const (Just (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 0 1)))),
           (dash "choose two", ModeMemory.NoMemory, exactly 2),
           (dash "choose three", ModeMemory.NoMemory, exactly 3),
           (repeating "choose two", ModeMemory.NoMemory, const (Just (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 2)))),
