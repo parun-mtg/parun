@@ -3436,6 +3436,7 @@ castOf event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- CR 601.2i: the casts this turn's log holds before `spell`'s own, earliest
@@ -3701,6 +3702,7 @@ abilityResolved event = case event of
   GameEvent.ActivatedAbilityResolved activated -> Just (Source.OfAbility activated)
   GameEvent.TriggeredAbilityResolved triggered -> Just (Source.OfTrigger triggered)
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- The discard an event describes, if it is one (CR 701.9a).
@@ -3799,6 +3801,7 @@ discardOf event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- | CR 701.9a: does the discard happen the way named? CR 702.29a makes cycling
@@ -4171,6 +4174,7 @@ movedChange event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- The RECIPIENT an event describes damage being dealt to (CR 120.1).
@@ -4279,6 +4283,7 @@ damageDealt event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- Damage to a permanent a player controls is not damage to them (CR 120.3c, CR
@@ -4490,6 +4495,7 @@ lifeChangeOf direction event =
         GameEvent.ActivatedAbilityResolved _ -> Nothing
         GameEvent.TriggeredAbilityResolved _ -> Nothing
         GameEvent.TriggeredAbilityFinished _ -> Nothing
+        GameEvent.Resolving _ -> Nothing
         GameEvent.CardArrived _ -> Nothing
 
 -- CR 119.3 / 608.2i. SUMMED over the amounts rather than counted over the

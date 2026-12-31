@@ -91,13 +91,17 @@ putting kind n ref =
         PutCounters.also = []
       }
 
--- | "The number of each kind of counter on target permanent".
+-- | "The number of each kind of counter on target permanent", or on each of
+-- several.
 everyKind :: Grammar Effect
 everyKind =
-  Grammar.embed
-    (\slot -> Effect.PutCountersFrom PutCountersFrom.MkPutCountersFrom {PutCountersFrom.from = slot, PutCountersFrom.kind = Nothing, PutCountersFrom.ref = ObjectRef.InSlot slot, PutCountersFrom.putter = Nothing})
-    (\e -> case e of Effect.PutCountersFrom p -> Just (PutCountersFrom.from p); _ -> Nothing)
-    (Grammar.before "the number of each kind of counter on " (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))
+  let more slot = Effect.PutCountersFrom PutCountersFrom.MkPutCountersFrom {PutCountersFrom.from = slot, PutCountersFrom.kind = Nothing, PutCountersFrom.ref = ObjectRef.InSlot slot, PutCountersFrom.putter = Nothing}
+      apiece slot = Effect.ForEach ForEach.MkForEach {ForEach.ref = ObjectRef.InSlot slot, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.singleton (more each), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
+   in Grammar.before "the number of each kind of counter on " $
+        Grammar.choice
+          [ Grammar.embed more (\e -> case e of Effect.PutCountersFrom p -> Just (PutCountersFrom.from p); _ -> Nothing) (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular]),
+            Grammar.embed apiece (\e -> case e of Effect.ForEach f | ObjectRef.InSlot slot <- ForEach.ref f -> Just slot; _ -> Nothing) (Reference.targetPermanent Oracle.Filter.Plural)
+          ]
 
 -- | "Target creature's power until end of turn", "the power and toughness of each
 -- creature you control until end of turn" (CR 701.10a).

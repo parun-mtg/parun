@@ -7,9 +7,11 @@ module Parun.Oracle.Syntax.Dealing where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
+import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
@@ -26,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
@@ -191,6 +194,18 @@ severally =
         Effect.DealDamage d | Just slot <- DealDamage.dealer d, [p] <- Foldable.toList (DealDamage.parts d) -> Just (slot, DamagePart.ref p)
         _ -> Nothing
    in Grammar.embed make match (Grammar.both (Grammar.after (Grammar.choice [Reference.pronouns "they", Reference.targetPermanent Oracle.Filter.Plural]) " each deal damage equal to their power to ") Reference.damaged)
+
+-- | "Each of those creatures deals damage equal to its toughness to the other", of
+-- two targets chosen together.
+mutual :: Grammar Effect
+mutual =
+  let dealer = SlotName.MkSlotName (Text.pack "dealer")
+      amount m slot = Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverBound BoundReading.AsBound slot, Count.Type.filter = Filter.IsBound dealer, Count.Type.aggregation = Aggregation.Total (Quantity.Measure m)}
+      make a b m = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.fromList [DamagePart.MkDamagePart (ObjectRef.InSlot b) (amount m a), DamagePart.MkDamagePart (ObjectRef.InSlot a) (amount m b)], DealDamage.dealer = Just dealer, DealDamage.dealers = Just (ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b])), DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+      both_ s = case fmap snd (Scope.worded s) of
+        [a, b] -> Grammar.choice (fmap (\(w, m) -> Grammar.exactly ("each of those creatures deals damage equal to its " <> w <> " to the other") (make a b m)) [("power", Measure.Power), ("toughness", Measure.Toughness)])
+        _ -> Grammar.choice []
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each of those creatures "], Grammar.parse = \s t -> Grammar.parse (both_ s) s t, Grammar.render = \s e -> Grammar.render (both_ s) s e}
 
 -- | Damage by whom the words before it name.
 dealing :: Grammar SlotName.SlotName -> Grammar Effect

@@ -12,14 +12,7 @@
                 "type": "And",
                 "value": [
                   {
-                    "type": "IsInZone",
-                    "value": "Stack"
-                  },
-                  {
-                    "type": "Not",
-                    "value": {
-                      "type": "IsAbility"
-                    }
+                    "type": "WasCastFrom"
                   },
                   {
                     "type": "Or",

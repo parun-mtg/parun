@@ -22,6 +22,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.EntryRefusal as EntryRefusal
+import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
@@ -125,8 +126,12 @@ admittedReferenceCard predicate amount answer = do
 -- that names its card. Written to Object.duplicate rather than stamped through
 -- Binding.setCopy: they are the card's own values, so every incarnation keeps
 -- them (CR 400.7 forgets a stamp).
-conjure :: PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game (Maybe ObjectId.ObjectId)
-conjure pid card copied dest position = do
+--
+-- `concealed` exiles it face down for these players alone to look at (CR 406.3),
+-- before the arrival is recorded, so no watcher sees it face up. Nothing for
+-- every other conjure.
+conjure :: PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe (Set.Set PlayerId.PlayerId) -> Game.Type.Game (Maybe ObjectId.ObjectId)
+conjure pid card copied dest position concealed = do
   gs <- State.get
   if Foldable.notElem pid (Game.stillPlaying gs)
     then pure Nothing
@@ -134,6 +139,8 @@ conjure pid card copied dest position = do
       printingId <- State.state (Game.intern (Printing.ofCard card))
       oid <- State.state (mintCard pid Nothing printingId dest position TapState.Untapped)
       Foldable.for_ copied (markDuplicate oid)
+      Foldable.for_ concealed $ \lookers ->
+        State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True, Object.exileLookers = Set.map ExileLooker.ThePlayer lookers}) oid (GameState.objects g)})
       -- Toralf's Disciple's ruling (2024-11-08): a conjured card is "put" into
       -- its zone.
       Record.recordExiled True dest [oid]

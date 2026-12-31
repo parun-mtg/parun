@@ -35,6 +35,7 @@ import qualified Parun.Codec.RequirementAritySpec
 import qualified Parun.Codec.RerollReachSpec
 import qualified Parun.Codec.ReselectAttackSpec
 import qualified Parun.Codec.ReselectedAttackSpec
+import qualified Parun.Codec.ResolvingSpec
 import qualified Parun.Codec.RestrictedActionSpec
 import qualified Parun.Codec.RestrictedCreaturesSpec
 import qualified Parun.Codec.ResultSpec
@@ -185,6 +186,7 @@ spec s = do
   Parun.Codec.RequiredDefenderSpec.spec s
   Parun.Codec.RequirementAritySpec.spec s
   Parun.Codec.RequiredBlockersSpec.spec s
+  Parun.Codec.ResolvingSpec.spec s
   Parun.Codec.RestrictedCreaturesSpec.spec s
   Parun.Codec.ResultSpec.spec s
   Parun.Codec.RetainedCharacteristicSpec.spec s

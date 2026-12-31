@@ -246,7 +246,10 @@ stated ofSource sourceStatus =
         let phrase = Noun.phrase kind Oracle.Filter.Plural
             whole = Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase])
          in Grammar.both (Grammar.after CounterWord.quantifier " ") whole
-      yours = Grammar.choice [one Noun.Permanent, many Noun.Permanent]
+      yours = Grammar.choice [one Noun.Permanent, many Noun.Permanent, some_]
+      -- "One or more Eggs", which "an Egg" says better.
+      some_ :: Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
+      some_ = Syntax.Scope.rarely (Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just f) (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))))
       status =
         Grammar.embed
           (\f -> Comparing.compares (Quantity.Count (ofSource f)) Comparison.AtLeast 1)
@@ -389,6 +392,7 @@ stated ofSource sourceStatus =
           life (Grammar.before "you have " (Grammar.after Grammar.digits " or less life")),
           holding permanents (besides (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)) (Grammar.after (one Noun.Permanent) " is attacking you")),
           holding permanents (besides (Filter.IsAttacking Nothing) (Grammar.after (one Noun.Permanent) " is attacking")),
+          holding permanents (besides (Filter.IsBlocking Nothing) (Grammar.after (one Noun.Permanent) " is blocking")),
           holding permanents (besides (Filter.IsAttacking Nothing) (Grammar.after (many Noun.Permanent) " are attacking")),
           holding casts (controlling PlayerRelation.Opponent (Grammar.before "an opponent cast " (Grammar.after (one Noun.Spell) " this turn"))),
           some "an opponent gained life this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally (PlayerRef.Relative PlayerRelation.Opponent) LifeDirection.Gained WhichTurn.ThisTurn)),
@@ -786,7 +790,7 @@ ofNamed =
               Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot _)) _ _) | c == arrived slot -> Just (slot, Past.entered Nothing)
               _ -> Monad.mfilter (Past.isPast . snd) (past c)
           )
-          (Grammar.admitting (const (not . partly . snd)) (Grammar.both (another (Grammar.after those " ")) (Past.did Oracle.Filter.Singular)))
+          (Grammar.admitting (const (not . partly . snd)) (Grammar.both (another (Grammar.after (Grammar.choice [those, Reference.asWorded]) " ")) (Past.did Oracle.Filter.Singular)))
       arrived slot = Comparing.least 1 (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot Quantity.EnteredThisTurn))
       -- The number says only that it entered.
       partly f = case f of

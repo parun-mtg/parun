@@ -354,7 +354,7 @@ view naming series between kept ending =
                Element.el "h2" [] [] [Element.string (maybe "Game log" (\seat -> "Game log, as " <> Text.unpack (Wording.player naming seat) <> " saw it") (Monad.guard (shared ending) >> viewer ending))],
                -- Newest first under each turn's heading, as the log reads
                -- during play (Log.grouped).
-               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
+               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) True (const Nothing) (const False) (Log.newestFirst entries)]
              ]
 
 -- | Whether to leave a match under way, which gives it up.

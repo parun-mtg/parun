@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -1107,7 +1108,15 @@ taxed =
           ]
       gated :: Grammar (Maybe Gate)
       gated = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id opening]
-   in Grammar.mentioning " their controller pays " $ Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.both gated (Grammar.both (Grammar.both (subject Oracle.Filter.Plural) among) (Grammar.before " unless their controller pays " paid)))
+      -- "Each creature with a counter on it can't attack you unless its controller
+      -- pays {X}, where X is the number of counters on that creature."
+      own :: Grammar PerCreature.PerCreature
+      own = Grammar.embed PerCreature.Counted (\p -> case p of PerCreature.Counted q -> Just q; _ -> Nothing) (Reference.speakingOf Trigger.attackingCreature Count.amount)
+      taxing = Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s))
+   in Grammar.choice
+        [ Grammar.mentioning " their controller pays " (taxing (Grammar.both gated (Grammar.both (Grammar.both (subject Oracle.Filter.Plural) among) (Grammar.before " unless their controller pays " paid)))),
+          Grammar.mentioning " its controller pays {x}" (taxing (Grammar.both (Grammar.exactly "" Nothing) (Grammar.both (Grammar.both (subject Oracle.Filter.Singular) among) (Grammar.before " unless its controller pays {X}, where X is " own))))
+        ]
 
 -- | "Enchanted creature can't attack or block unless its controller pays {3}" (CR
 -- 508.1h, CR 509.1d).
@@ -1715,6 +1724,7 @@ entering quotation =
               (\(c, d) -> Just (EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.ItBecomes d)), Just c))
               (\(r, c) -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ItBecomes d Seq.:<| Seq.Empty) -> fmap (\x -> (x, d)) c; _ -> Nothing)
               (Grammar.before "If " (Grammar.both (Grammar.after Condition.condition ", it becomes ") (Grammar.after (Grammar.choice [Grammar.exactly "day" Daytime.Day, Grammar.exactly "night" Daytime.Night]) (" as " <> Reference.self <> " enters")))),
+            always (Grammar.partial (Just . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton) (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> Just e; _ -> Nothing) (Grammar.before ("As " <> Reference.self <> " enters, ") (Conjuring.drafts (\verb _ -> verb <> " ") Reference.you))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
             always (Grammar.before ("As " <> Reference.self <> " enters, it becomes your choice of ") shaped),

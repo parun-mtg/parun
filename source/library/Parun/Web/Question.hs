@@ -655,7 +655,7 @@ logPanel naming board viewer screen = do
       ["log-panel"]
       [Element.attr "role" (Text.pack "region"), Element.attr "aria-labelledby" (Text.pack "log-panel-heading")]
       [ Element.el "h2" ["log-panel-heading"] [Element.attr "id" (Text.pack "log-panel-heading")] [Element.string "Log"],
-        logEntries (linksOf board) 300 naming viewer screen
+        logEntries (Just (linksOf board)) 300 naming viewer screen
       ]
     ]
 
@@ -666,12 +666,13 @@ logNews naming viewer screen =
   [Element.el "div" ["log-news", "sr-only"] [Element.attr "aria-live" (Text.pack "polite")] [logEntries Nothing 12 naming viewer screen]]
 
 -- | The log's newest entries, this many at most, newest first and by turn
--- (Log.grouped), the newest 60 linked as given.
-logEntries :: Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg) -> Int -> Naming.Naming -> Maybe PlayerId.PlayerId -> Screen -> Html.Html msg
+-- (Log.grouped), the newest 60 linked as given; Nothing for a list only read
+-- out, with nothing in it to tap or open.
+logEntries :: Maybe (Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg)) -> Int -> Naming.Naming -> Maybe PlayerId.PlayerId -> Screen -> Html.Html msg
 logEntries links shownMost naming viewer screen =
   let total = Seq.length (logged screen)
       newest = Natural.toIntSaturating (fresh screen)
-   in Log.grouped naming viewer (\j -> if j < 60 then links else Nothing) (>= total - newest) (Seq.take shownMost (Log.newestFirst (Seq.mapWithIndex (,) (logged screen))))
+   in Log.grouped naming viewer (Maybe.isJust links) (\j -> if j < 60 then Monad.join links else Nothing) (>= total - newest) (Seq.take shownMost (Log.newestFirst (Seq.mapWithIndex (,) (logged screen))))
 
 -- | The sheet for the card being read, with what the seat may do with it
 -- now: its actions, or picking it, and always passing for an ability on the

@@ -5525,6 +5525,36 @@ body.dragging .sheet-backdrop {
   cursor: pointer;
 }
 
+/* One deed's entries, folded under its heading: a mark that turns while
+   open, and the whole row to tap. */
+.log-deed > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 24px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.log-deed > summary::-webkit-details-marker {
+  display: none;
+}
+
+.log-deed > summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+}
+
+.log-deed[open] > summary::after {
+  transform: rotate(45deg);
+}
+
 .log-list li.minor {
   font-style: italic;
   color: var(--muted);
