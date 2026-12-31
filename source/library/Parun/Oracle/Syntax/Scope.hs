@@ -40,6 +40,9 @@ data Choice
   | CardType
   | CardName
   | Player
+  | Number
+  | -- | A permanent, "the chosen creature".
+    Object
   | -- | Odd or even, "the chosen quality" of a number.
     Parity
   | -- | A letter, which a name may begin with.

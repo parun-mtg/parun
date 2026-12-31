@@ -470,7 +470,7 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among sel
     Nothing -> pure True
     Just likened
       | Maybe.isNothing (alike likened) -> pure False
-      | otherwise -> not . null <$> Game.ask (Prompt.ReferenceNames NameReading.Choosable restriction)
+      | otherwise -> not . Foldable.null <$> Game.ask (Prompt.ReferenceNames NameReading.Choosable restriction)
   -- CR 201.4a: a slot confines the offer to the names of its cards the
   -- restriction admits. Every face's name, each judged by that face alone off
   -- the printed card, since the rule reads Oracle text (CR 201.4b/d, 716.5): an

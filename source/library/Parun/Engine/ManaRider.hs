@@ -49,6 +49,7 @@ uncounterable oid gs = case Game.lookupObject oid gs of
     let stops rider = case ManaRider.effect rider of
           ManaRiderEffect.CantBeCountered -> matchesCondition oid gs rider
           ManaRiderEffect.GainsKeyword {} -> False
+          ManaRiderEffect.SetsBasePowerToughness {} -> False
           ManaRiderEffect.EntersWithCounters {} -> False
      in Foldable.any (maybe False stops . ManaUnit.rider) (Mana.unwrap (Object.manaSpent object))
 
@@ -74,7 +75,8 @@ granted oid spent gs =
         rider <- ManaUnit.rider unit
         grant <- case ManaRider.effect rider of
           ManaRiderEffect.CantBeCountered -> Nothing
-          ManaRiderEffect.GainsKeyword keyword duration -> Just (Left (keyword, duration))
+          ManaRiderEffect.GainsKeyword keyword duration -> Just (Left (Modification.GainKeyword keyword, duration))
+          ManaRiderEffect.SetsBasePowerToughness base duration -> Just (Left (Modification.SetBasePowerToughness base, duration))
           ManaRiderEffect.EntersWithCounters counters -> Just (Right counters)
         Monad.guard (matchesCondition oid gs rider)
         pure grant
@@ -87,7 +89,7 @@ granted oid spent gs =
       mintEntry g counters = case Projection.controllerOf oid g of
         Nothing -> g
         Just controller -> snd (Replacement.replacementRow oid controller Binding.castSpell oid (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters counters)) g)
-      mintGrant g (keyword, duration) = case Projection.controllerOf oid g of
+      mintGrant g (modification, duration) = case Projection.controllerOf oid g of
         -- No controller is no CR 109.5 "you" to arm a duration against.
         -- Unreachable: the paid-for object is on the stack, and controllerOf
         -- falls back to its owner.
@@ -103,7 +105,7 @@ granted oid spent gs =
                     { ContinuousEffect.source = oid,
                       ContinuousEffect.timestamp = ts,
                       ContinuousEffect.expiry = expiry,
-                      ContinuousEffect.modification = Modification.GainKeyword keyword,
+                      ContinuousEffect.modification = modification,
                       ContinuousEffect.textBoxes = Nothing,
                       ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
                     }

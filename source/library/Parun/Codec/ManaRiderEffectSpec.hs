@@ -11,6 +11,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.WithCounters as WithCounters
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -27,6 +28,12 @@ spec s = Spec.describe s "Parun.Codec.ManaRiderEffect" $ do
       ManaRiderEffect.codec
       (ManaRiderEffect.GainsKeyword Keyword.Riot Duration.Indefinite)
       " { \"type\": \"GainsKeyword\", \"value\": { \"duration\": { \"type\": \"Indefinite\" }, \"keyword\": { \"type\": \"Riot\" } } } "
+  Spec.it s "SetsBasePowerToughness" $
+    CommonSpec.assertCodec
+      s
+      ManaRiderEffect.codec
+      (ManaRiderEffect.SetsBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 4)) (Just (Quantity.Literal 3))) Duration.Indefinite)
+      " { \"type\": \"SetsBasePowerToughness\", \"value\": { \"base\": { \"power\": {\"type\":\"Literal\",\"value\":4}, \"toughness\": {\"type\":\"Literal\",\"value\":3} }, \"duration\": { \"type\": \"Indefinite\" } } } "
   Spec.it s "EntersWithCounters" $
     CommonSpec.assertCodec
       s

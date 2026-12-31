@@ -21,44 +21,58 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Instant"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Sorcery"
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "InZone",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "zone": "Graveyard"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "asked"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
-                    "comparison": "LessThan",
+                    "comparison": "AtMost",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Instant"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Sorcery"
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Graveyard"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "asked"
                     },
                     "threshold": {
                       "type": "Literal",
-                      "value": 2
+                      "value": 1
                     }
                   }
                 },
@@ -81,35 +95,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Instant"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Sorcery"
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Graveyard"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "asked"
                     },
                     "threshold": {
                       "type": "Literal",

@@ -2405,6 +2405,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Conjure x -> conjuredFromReference x
           Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
             NamedCopySource.Unchosen _ -> []
+            NamedCopySource.Choosing from -> [from]
             NamedCopySource.AtRandom from -> [from]
             NamedCopySource.SameManaCostAs _ from -> [from]
           Effect.CreateCopy x | CopyOriginal.AtRandom from <- CreateCopy.original x -> [from]
@@ -2446,16 +2447,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (undrawn (doctored ChangeCount.One)) "a random one-target change offends"
     Spec.assertBool s (undrawn (doctored ChangeCount.EveryAlike)) "a random change of every target alike offends"
   -- Unprinted: several copies of names chosen from a list (NamedCopySource.Unchosen
-  -- with a count other than one); Garth One-Eye copies one.
-  Spec.it s "no card copies more than one unchosen name" $ do
+  -- or Choosing with a count other than one); Garth One-Eye copies one.
+  Spec.it s "no card copies more than one name its controller chooses" $ do
     let severalUnchosen effect = case effect of
           Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
             NamedCopySource.Unchosen _ -> OfferNamedCopy.count x /= 1
+            NamedCopySource.Choosing _ -> OfferNamedCopy.count x /= 1
             NamedCopySource.AtRandom _ -> False
             NamedCopySource.SameManaCostAs _ _ -> False
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any severalUnchosen . CardSpec.surveyedAuthoredEffects) . snd) pool)
-    Spec.assertEqWith s "an unchosen-name copy is one copy" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "a chosen-name copy is one copy" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored two-copy Garth offends.
     Spec.assertBool s (severalUnchosen (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 2 CastOffer.defaultValue Nothing CopyChoice.CastOne CastObligation.Optional))) "two unchosen copies offend"
   -- Unprinted: anything but a mana-spent read aimed at a payment's mana
@@ -5062,8 +5064,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Projection.intrinsicReplacementsOf leans on both directions.
   --
   -- Two back faces alone print no loyalty (MTGJSON, 2026-12-23): each keeps its
-  -- counters as it transforms, and a copy of one enters with none.
-  Spec.it s "a face is a planeswalker iff it has a printed loyalty, two back faces and a printed * aside" $ do
+  -- counters as it transforms, and a copy of one enters with none. Personal
+  -- Decoy's * and Dungeon Master's 1d4+1 are entry replacements of their own.
+  Spec.it s "a face is a planeswalker iff it has a printed loyalty, two back faces and two printed otherwise aside" $ do
     ps <- S.allPrintings s corpus
     let isPlaneswalker c = Set.member CardType.Planeswalker (TypeLine.types (Face.typeLine c))
         offends c = isPlaneswalker c /= Maybe.isJust (Face.loyalty c)
@@ -5072,7 +5075,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "planeswalker iff loyalty"
       (Set.fromList (fmap Face.name offenders))
-      (Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Arlinn, Embraced by the Moon", "Garruk, the Veil-Cursed", "Personal Decoy"]))
+      (Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Arlinn, Embraced by the Moon", "Dungeon Master", "Garruk, the Veil-Cursed", "Personal Decoy"]))
   -- CR 313.6 / 313.7: the same biconditional again, and the tightest of the
   -- family, since rule 313.6 and rule 313.7 each say "each vanguard card has" one
   -- of these. A vanguard without them has no number for CR 902.4 and CR 902.5 to

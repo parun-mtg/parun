@@ -2368,14 +2368,25 @@ boundMembers legal resolving slot gs = case Slots.slotGroup slot resolving gs of
 -- filtered back, its set taken on trust (Prompt.ReferenceCards): a reference
 -- admitting nothing yields nothing (CR 609.3).
 drawReferenceCards :: Resolution.Resolution -> Natural.Type.Natural -> FromReference.FromReference -> Game.Type.Game [PrintingId.PrintingId]
-drawReferenceCards resolution count from = do
+drawReferenceCards resolution count = pickReferenceCards resolution (Game.drawDistinct Prompt.RandomCard count)
+
+-- | CR 201.4a / 707.13: the card of the Oracle reference whose name the
+-- resolving controller chooses among those the pick admits.
+chooseReferenceCard :: Resolution.Resolution -> FromReference.FromReference -> Game.Type.Game [PrintingId.PrintingId]
+chooseReferenceCard resolution =
+  pickReferenceCards resolution (fmap Maybe.maybeToList . chooseNameAmong (Resolution.controller resolution) (Resolution.source resolution) Seq.empty)
+
+-- What the two above share: ask the interpreter, pick, and intern what is
+-- picked.
+pickReferenceCards :: Resolution.Resolution -> ([CardName.CardName] -> Game.Type.Game [CardName.CardName]) -> FromReference.FromReference -> Game.Type.Game [PrintingId.PrintingId]
+pickReferenceCards resolution pick from = do
   gs <- State.get
   let predicate = FromReference.filter from
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       amount = FromReference.amount from >>= evaluateForRecipient (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution)
   names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
-  drawn <- Game.drawDistinct Prompt.RandomCard count (ListUtils.nubOrd names)
-  Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) drawn
+  picked <- pick (ListUtils.nubOrd names)
+  Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) picked
 
 -- | CR 201.4: the names chosen for the resolution's source, by whoever chose.
 chosenNames :: Resolution.Resolution -> GameState.GameState -> [CardName.CardName]
@@ -3698,6 +3709,9 @@ effectIsImpossible asked resolution gs effect =
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
           mustPick count && maybe False (not . Foldable.any can . choosableFromAmong resolution gs filter_ . stillPresent gs) (boundMembers (Resolution.legal resolution) (Resolution.resolving resolution) slot gs)
         ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates resolution gs choice))
+        -- A pick of one from what is only read, once every slot it reads is filled
+        -- (cogwork-progenitor-seeks-nothing-with-no-artifact-to-exile).
+        ObjectRef.OneAmong CardSelection.ByChoice inner -> Foldable.all bound (Map.keys (Slots.objectRefSlots inner)) && not (Foldable.any can (Slots.objectRefObjects resolution gs inner))
         -- Only when no member names anything: a read always might.
         ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs
         _ -> False
@@ -5410,7 +5424,7 @@ exploreSpent settle resolving spent oid = do
       -- done, so this comes after every branch above, and outside the library
       -- case, since it fires even when the actions were impossible. An empty
       -- library revealed neither a land card nor a nonland card.
-      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore oid revealed Nothing [] Nothing)))
+      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore oid revealed Nothing [pid] Nothing)))
 
 -- Steps an instruction performs one after another (CR 701.34a, 701.44d,
 -- 701.50c), the board filed between them for CR 603.4 and CR 603.8

@@ -8,6 +8,7 @@ import qualified Parun.Codec.CardArrivedIn as CardArrivedIn
 import qualified Parun.Codec.CastWindow as CastWindow
 import qualified Parun.Codec.CounteringTrigger as CounteringTrigger
 import qualified Parun.Codec.MovedBetween as MovedBetween
+import qualified Parun.Codec.PermanentAction as PermanentAction
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Codec.Zone as Zone
@@ -29,7 +30,7 @@ codec keywordCodec =
       Arm.nullary "CountersMoved" EventShape.CountersMoved,
       Arm.nullary "Sacrificed" EventShape.Sacrificed,
       Arm.nullary "TappedToPay" EventShape.TappedToPay,
-      Arm.nullary "TurnedFaceUp" EventShape.TurnedFaceUp,
+      Arm.payload "PermanentActed" PermanentAction.codec EventShape.PermanentActed (\x -> case x of EventShape.PermanentActed y -> Just y; _ -> Nothing),
       Arm.payload "SourceDealtDamage" (SourceDealtDamage.codec keywordCodec) EventShape.SourceDealtDamage (\x -> case x of EventShape.SourceDealtDamage y -> Just y; _ -> Nothing),
       Arm.nullary "PermanentDealtDamage" EventShape.PermanentDealtDamage,
       Arm.payload "Countered" CounteringTrigger.codec EventShape.Countered (\x -> case x of EventShape.Countered y -> Just y; _ -> Nothing),
@@ -46,7 +47,7 @@ tagOf x = case x of
   EventShape.CountersMoved -> "CountersMoved"
   EventShape.Sacrificed -> "Sacrificed"
   EventShape.TappedToPay -> "TappedToPay"
-  EventShape.TurnedFaceUp -> "TurnedFaceUp"
+  EventShape.PermanentActed {} -> "PermanentActed"
   EventShape.SourceDealtDamage {} -> "SourceDealtDamage"
   EventShape.PermanentDealtDamage -> "PermanentDealtDamage"
   EventShape.Countered {} -> "Countered"

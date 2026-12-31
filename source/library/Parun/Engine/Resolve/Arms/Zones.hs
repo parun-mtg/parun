@@ -774,6 +774,8 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
 -- (CR 113.7a). A name is spent whether or not the copy is cast (Garth One-Eye's
 -- rulings, 2021-06-18).
 --
+-- Choosing: any name the filter admits, chosen anew each time.
+--
 -- SameManaCostAs: per object, narrowed to its mana cost as it is or last
 -- existed (CR 608.2h); one with no mana cost names none
 -- (docs/decisions/maelstrom-archangel-avatar-and-no-mana-cost.md).
@@ -798,6 +800,7 @@ offerNamedCopy offerOutsideCopy gatePaid resolution (OfferNamedCopy.MkOfferNamed
    in do
         printingIds <- case names of
           NamedCopySource.Unchosen listed -> unchosen listed count
+          NamedCopySource.Choosing from -> Common.chooseReferenceCard resolution from
           NamedCopySource.AtRandom from -> Common.drawReferenceCards resolution count from
           NamedCopySource.SameManaCostAs ref from -> do
             gs <- State.get

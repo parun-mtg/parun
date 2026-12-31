@@ -58,22 +58,31 @@ import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.AloneUnless as AloneUnless
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttackCost as AttackCost
+import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.AttackRequirement as AttackRequirement
+import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindObjects as BindObjects
+import qualified Parun.Types.BlockRequirement as BlockRequirement
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
@@ -102,7 +111,11 @@ import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
+import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
+import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.CompanyCount as CompanyCount
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -115,6 +128,7 @@ import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostModifier as CostModifier
+import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Count as Count.Type
@@ -133,6 +147,7 @@ import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
@@ -144,11 +159,15 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
+import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryTriggering as EntryTriggering
+import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -183,6 +202,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
@@ -238,10 +258,15 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
+import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireBlock as RequireBlock
+import qualified Parun.Types.RequiredBlockers as RequiredBlockers
+import qualified Parun.Types.RequiredDefender as RequiredDefender
 import qualified Parun.Types.RequirementArity as RequirementArity
+import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -272,6 +297,7 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhenSpent as WhenSpent
@@ -3359,6 +3385,77 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- CR 118.12a: a payment for each.
     Spec.assertEqWith s "unless you pay for it" (Maybe.mapMaybe (\e -> case e of Effect.ForEachNumber f -> Just (Maybe.isJust (ForEachNumber.payGate f)); _ -> Nothing) (effects "at the beginning of your upkeep, remove all delay counters from ~. for each delay counter removed this way, you lose 1 life unless you pay {1}{w}.")) [True]
 
+  Spec.it s "reads what is chosen, paid and copied as something enters, and what enters with counters" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        having choices = permanent {Scope.choices = Set.fromList choices}
+        spell = Scope.empty
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        parsed scope = Ability.parse scope . Text.toLower . Text.pack
+        yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+        entries text = do
+          Ability.Entering r <- parsed permanent text
+          ReplacementEffect.EntryR e <- [PrintedReplacement.effect r]
+          pure (PrintedReplacement.condition r, EntryR.matching e, EntryR.rewrite e)
+        clauses text = do
+          Ability.Spell modal <- parsed spell text
+          mode <- Foldable.toList (Modal.modes modal)
+          Foldable.toList (Mode.clauses mode)
+        laid text = fmap (fmap (\e -> case e of Effect.MoveToZone m -> Map.toList (EntryRiders.counters (MoveToZone.riders m)); _ -> []) . Foldable.toList . Clause.effects) (clauses text)
+        counted n = EntryRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne n)
+    Foldable.traverse_
+      (rare permanent)
+      [ "As ~ enters, choose a number between 0 and 10.",
+        "As ~ enters, choose 2, 3, or 4 at random.",
+        "As ~ enters, choose left or right.",
+        "As ~ enters, choose two players.",
+        "As ~ enters, choose another creature you control.",
+        "As ~ enters, sacrifice any number of permanents. ~ enters with that many +1/+1 counters on it.",
+        "As ~ enters, you may sacrifice any number of artifacts. If you do, it enters with twice that many +1/+1 counters on it.",
+        "As ~ enters, you may return a nonland permanent you control to its owner's hand. If you do, ~ enters with a +1/+1 counter on it.",
+        "~ enters under the control of an opponent of your choice.",
+        "~ enters with two +1/+1 counters on it if it wasn't cast or no mana was spent to cast it.",
+        "If you attacked this turn, you may have ~ enter as a copy of any creature on the battlefield.",
+        "You may have ~ enter as a copy of any permanent that entered this turn.",
+        "You may have ~ enter as a copy of any creature card in a graveyard. When you do, exile that card.",
+        "If a nontoken creature would enter and it wasn't cast, exile it instead.",
+        "Whenever you cast a creature spell, it enters with an additional +1/+1 counter on it.",
+        "{T}: This turn, each creature you control enters with an additional +1/+1 counter on it.",
+        "Each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled by that opponent."
+      ]
+    rare (having [Scope.Number]) "Creature spells with mana value equal to the chosen number can't be cast."
+    rare (having [Scope.Number]) "~ has protection from each mana value other than the chosen number."
+    rare (having [Scope.Object]) "The chosen creature gets +1/+1."
+    -- Of none chosen there is nothing to say (CR 607.2d).
+    Spec.assertEqWith s "no number chosen" (Foldable.length (parsed permanent "Creature spells with mana value equal to the chosen number can't be cast.")) 0
+    Spec.assertEqWith s "no creature chosen" (Foldable.length (parsed permanent "The chosen creature gets +1/+1.")) 0
+    -- What another casts, or puts there, is not cast from your hand.
+    Spec.assertEqWith
+      s
+      "not from your hand"
+      (entries "~ enters with a +1/+1 counter on it if you didn't cast it from your hand.")
+      [(Nothing, Filter.And [Filter.IsSource, Filter.Not (Filter.And [Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You), Filter.HeldBy Holder.Caster (ControllerRelation.Related PlayerRelation.You)])], counted (Quantity.Literal 1))]
+    -- Two of the color for each.
+    Spec.assertEqWith
+      s
+      "two green mana"
+      (entries "~ enters with a +1/+1 counter on it for each {G}{G} spent to cast it.")
+      [(Nothing, Filter.IsSource, counted (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored Color.Green) CostPortion.TotalCost ColorWording.Unwritten)) (Quantity.Literal 2)))))]
+    -- Yours alone, and only since the turn began.
+    Spec.assertEqWith
+      s
+      "a card of yours"
+      (fmap (\(_, _, r) -> case r of EntryRewrite.AsCopy c -> Just (AsCopy.eligible c); _ -> Nothing) (entries "You may have ~ enter as a copy of any creature card in your graveyard that was put there from the battlefield this turn."))
+      [Just (Filter.And [Filter.HasCardType CardType.Creature, Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Battlefield, EnteredZone.to = Zone.Graveyard, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)])]
+    -- Asked once, before the card leaves the graveyard (CR 608.2h).
+    let mastered = "Put target creature card from a graveyard onto the battlefield under your control. If there are two or more instant and/or sorcery cards in your graveyard, that creature enters with two additional +1/+1 counters on it."
+        one n kind = [(EntryCounter.unconditional kind, Quantity.Literal n)]
+    Spec.assertEqWith s "with counters or without" (laid mastered) [[[]], [[]], [one 2 CounterKind.PlusOnePlusOne]]
+    Spec.assertEqWith s "asked first" (fmap (Maybe.isJust . Clause.condition) (clauses mastered)) [False, True, True]
+    Spec.assertEqWith s "each of them" (laid "Put two target creature cards from graveyards onto the battlefield under your control. Each of them enters with an additional -1/-1 counter on it.") [[one 1 CounterKind.MinusOneMinusOne]]
+    -- Said better by the instruction itself.
+    inWording spell "Put two target creature cards from graveyards onto the battlefield under your control with an additional -1/-1 counter on each of them."
+    Spec.assertEqWith s "yours or not" (Foldable.length (filter (\(_, f, _) -> f == Filter.And [Filter.HasCardType CardType.Creature, yours]) (entries "Creatures you control enter as a copy of enchanted creature."))) 1
+
   Spec.it s "reads what is said of counters on each of several, suspended cards and those who don't pay" $ do
     let rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
@@ -3543,6 +3640,117 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- CR 113.3a: a permanent's paragraph is no spell ability.
     let ends kind = Foldable.length (Ability.parse Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType kind)} (Text.pack "at end of combat, draw a card."))
     Spec.assertEqWith s "a permanent" (ends CardType.Creature) 1
+
+  -- CR 506.5, 508.1, 508.7, 509.1, 509.3d, 509.4, 510.1c, 701.35a.
+  Spec.it s "reads what blocked this turn, what must attack or block, and what attacking costs for a time" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        hosted host = Scope.empty {Scope.permanent = True, Scope.host = [Text.pack host]}
+    Foldable.for_
+      [ "Tap all creatures blocking target attacking creature.",
+        "Return all creatures blocking or blocked by target creature to their owner's hand.",
+        "Destroy target creature that blocked or was blocked by a legendary creature this turn.",
+        "Destroy target blocking creature. Creatures that were blocked by that creature this combat gain trample until end of turn.",
+        "Choose target creature. At this turn's next end of combat, destroy all creatures that blocked or were blocked by it this turn.",
+        "Remove target creature from combat. Creatures it was blocking that had become blocked by only that creature this combat become unblocked. You may have it block an attacking creature of your choice.",
+        "Remove target creature from combat. Creatures it was blocking that hadn't become blocked by another creature this combat become unblocked, then it blocks an attacking creature of your choice.",
+        "Attacking creatures become blocked.",
+        "Two target attacking creatures become blocked. ~ deals 1 damage to each of those creatures.",
+        "Until your next turn, creatures can't attack you.",
+        "Until your next turn, target creature can't attack or block and its activated abilities can't be activated.",
+        "Choose target nonland permanent. Until your next turn, it can't attack or block, and its activated abilities can't be activated.",
+        "Two target blocked creatures assign their combat damage this turn as though they weren't blocked.",
+        "You may have creatures you control assign their combat damage this turn as though they weren't blocked."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "When ~ dies during combat, it deals 6 damage to each creature it blocked this combat.",
+        "When ~ blocks, at end of combat, destroy it and all creatures it blocked this turn.",
+        "{U}: Regenerate ~. Activate only if ~ blocked or was blocked by a blue creature this turn.",
+        "At the beginning of combat on your turn, choose an opponent at random. ~ attacks that player this combat if able.",
+        "When ~ enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking.",
+        "{2}: Put a +1/+1 counter on ~, then you may reselect which player ~ is attacking. Only the player ~ is attacking may activate this ability and only during the declare attackers step.",
+        "{T}: Remove target blocking creature from combat. Activate only during the declare blockers step.",
+        "When ~ enters, until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays {2} for each of those creatures.",
+        "{X}{U}: This turn, creatures can't attack unless their controller pays {X} for each attacking creature they control.",
+        "{X}{R}: This turn, creatures can't block unless their controller pays {X} for each blocking creature they control.",
+        "At the beginning of your upkeep, sacrifice ~ unless you put two cards from your graveyard on the bottom of your library.",
+        "Each opponent must attack with at least one creature each combat if able.",
+        "Each opponent must attack you or a planeswalker you control with at least one creature each combat if able.",
+        "~ can't attack unless a creature with greater power also attacks.",
+        "~ can't block unless a black or green creature also blocks.",
+        "~ can't attack unless at least two other creatures attack.",
+        "~ can't block unless at least two other creatures block.",
+        "~ must be blocked if able, and ~ must be blocked by two or more creatures if able.",
+        "As long as ~ is attacking, creatures can't block unless their controller pays {1} for each of those creatures.",
+        "Nonblue creatures can't block creatures you control unless their controller pays 1 life for each blocking creature they control.",
+        "All creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste.",
+        "As long as ~ is attacking, for each creature you control, you may have that creature assign its combat damage as though it weren't blocked.",
+        "During combat, players can't cast instant spells or activate abilities that aren't mana abilities."
+      ]
+      (wanting standing)
+    wanting (hosted "equipped creature") "Equipped creature gets +3/+1 and must be blocked by an Eldrazi if able."
+    Foldable.for_
+      [ "Enchanted creature can attack as though it had haste.",
+        "Enchanted creature's controller may have it assign its combat damage as though it weren't blocked."
+      ]
+      (wanting (hosted "enchanted creature"))
+    let modes text = do
+          ability <- Ability.parse standing (Text.pack text) <> Ability.parse Scope.empty (Text.pack text)
+          modal <- case ability of
+            Ability.Activated a -> [ActivatedAbility.modal a]
+            Ability.Spell m -> [m]
+            _ -> []
+          Foldable.toList (Modal.modes modal)
+        effects text = ListUtils.nubOrd (modes text >>= Foldable.toList . Mode.clauses >>= Foldable.toList . Clause.effects)
+        rules text = do
+          Ability.Static x <- Ability.parse standing (Text.pack text)
+          [Static.rules x]
+        roads text = ListUtils.nubOrd $ do
+          TargetSlot.MkTargetSlot {TargetSlot.filter = Just f} <- modes text >>= Foldable.toList . Mode.targetSlots
+          roadsOf f
+        roadsOf f = case f of
+          Filter.And fs -> foldMap roadsOf fs
+          Filter.Or fs -> foldMap roadsOf fs
+          Filter.DeclaredThisTurn _ (DeclaredRole.BlockedBy (Just (road, _))) -> [road]
+          _ -> []
+        given text = do
+          Effect.ModifyTarget m <- effects text
+          ObjectRef.EachMatching f <- [ModifyTarget.ref m]
+          roadsOf f
+    -- What was put onto the battlefield blocking is what a creature was blocked by,
+    -- and yet blocked nothing.
+    Spec.assertEqWith s "blocked by a creature, however it came to block" (roads "destroy target creature that blocked or was blocked by a legendary creature this turn.") [BlockRoads.AnyRoad]
+    Spec.assertEqWith s "blocked by that creature, which blocked" (given "destroy target blocking creature. creatures that were blocked by that creature this combat gain trample until end of turn.") [BlockRoads.ExceptEntering]
+    let unblocking text = Maybe.mapMaybe (\e -> case e of Effect.RemoveFromCombat r -> Just (RemoveFromCombat.unblocking r); _ -> Nothing) (effects text)
+    Spec.assertEqWith s "still blocked" (unblocking "remove target creature from combat.") [Unblocking.StayBlocked]
+    Spec.assertEqWith s "no longer blocked" (unblocking "remove target creature from combat. creatures it was blocking that had become blocked by only that creature this combat become unblocked.") [Unblocking.SoleBlockedUnblocked]
+    -- CR 109.5: whose attackers pay, by whom they attack.
+    let taxes text = Maybe.mapMaybe (\e -> case e of Effect.AffectPlayers a | PlayerEffect.CostToAttack c <- AffectPlayers.effect a -> Just (AffectPlayers.players a, AttackCost.scope c); _ -> Nothing) (effects text)
+        scoped = AffectedPlayers.Scoped . PlayerScope.Related
+        kinds = Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker]
+    Spec.assertEqWith s "to attack you or yours" (taxes "until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.") [(scoped PlayerRelation.You, AttackCostScope.Protecting kinds)]
+    Spec.assertEqWith s "to attack anyone" (taxes "{x}{u}: this turn, creatures can't attack unless their controller pays {x} for each attacking creature they control.") [(scoped PlayerRelation.AnyPlayer, AttackCostScope.EveryAttack)]
+    -- CR 508.7: a player alone, or what else may be attacked.
+    let reselected text = Maybe.mapMaybe (\e -> case e of Effect.ReselectAttack r -> Just (ReselectAttack.attacked r); _ -> Nothing) (effects text)
+    Spec.assertEqWith s "which player" (reselected "{2}: you may reselect which player ~ is attacking.") [ReselectedAttack.Among (Set.singleton AttackTargetKind.OfPlayer)]
+    Spec.assertEqWith s "which player or permanent" (reselected "{2}: you may reselect which player or permanent target attacking creature is attacking.") [ReselectedAttack.Among (Set.fromList [minBound .. maxBound])]
+    -- CR 608.2d: chosen as it resolves, not as damage is assigned.
+    Spec.assertEqWith s "settled as it resolves" (Maybe.mapMaybe (\e -> case e of Effect.ModifyTarget m -> Just (ModifyTarget.modification m); _ -> Nothing) (effects "{2}: you may have ~ assign its combat damage this turn as though it weren't blocked.")) [Modification.AssignCombatDamageAs CombatDamageObligation.Mandatory CombatDamageOption.AsThoughUnblocked]
+    -- CR 508.1d, 509.1c: one requirement, on them all or on any one of these.
+    let attacks text = fmap (\q -> (AttackRequirement.arity q, AttackRequirement.object q)) (rules text >>= RuleAbilities.attackRequirements)
+        blocks text = fmap (\q -> (BlockRequirement.subject q, BlockRequirement.blockers q)) (rules text >>= RuleAbilities.blockRequirements)
+    Spec.assertEqWith s "with one creature" (attacks "each opponent must attack with at least one creature each combat if able.") [(RequirementArity.AnySubject, Nothing)]
+    Spec.assertEqWith s "you or yours" (attacks "each opponent must attack you or a planeswalker you control with at least one creature each combat if able.") [(RequirementArity.AnySubject, Just RequiredDefender.ControllerOrTheirPlaneswalkers)]
+    Spec.assertEqWith s "by an Eldrazi" (blocks "~ must be blocked by an eldrazi if able.") [(Just (Affected.Matching (Filter.HasSubtype Subtype.Eldrazi)), RequiredBlockers.AtLeast 1)]
+    Spec.assertEqWith s "by two" (blocks "~ must be blocked by two or more creatures if able.") [(Nothing, RequiredBlockers.AtLeast 2)]
+    let company text = Maybe.mapMaybe (\r -> case r of CombatRestriction.CantAttackAlone a -> Just (AloneUnless.alongside a, AloneUnless.others a); _ -> Nothing) (rules text >>= RuleAbilities.combatRestrictions)
+    Spec.assertEqWith s "beside a Goblin" (company "~ can't attack unless a goblin also attacks.") [(Just (Filter.HasSubtype Subtype.Goblin), CompanyCount.AtLeastOthers 1)]
+    Spec.assertEqWith s "beside two others" (company "~ can't attack unless at least two other creatures attack.") [(Nothing, CompanyCount.AtLeastOthers 2)]
+    let activators text = do
+          Ability.Activated a <- Ability.parse standing (Text.pack text)
+          [ActivatedAbility.activator a]
+    Spec.assertEqWith s "whom it attacks" (activators "{2}: you may reselect which player ~ is attacking. only the player ~ is attacking may activate this ability and only during the declare attackers step.") [Activator.Player (PlayerRef.AttackedByBound Nothing Target.selfSlot)]
 
   -- CR 607.2a, 406.3, 201.2a.
   Spec.it s "reads cards exiled with the source, and things of one name" $ do
