@@ -22,7 +22,6 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
@@ -33,6 +32,7 @@ import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Replay as Web.Replay
@@ -107,7 +107,7 @@ viewer page moved registry name played solution scenario given = do
       -- scenario's lines name them as the table does to the seat viewed as.
       lineNames viewing = if Maybe.isJust played then names else Web.Replay.tableNames called viewing labelled
       seen = played >>= History.viewerLabel
-      lookUp = Identity.runIdentity . Interpreter.chosenCard registry
+      catalog = Browser.catalogOf registry
       starts = Web.Replay.turnStarts (Foldable.toList (Scenario.Type.timeline scenario))
       outcome = foldMap (Text.unwords . History.said) played
       -- The run to a position, its state kept where a turn begins, resumed
@@ -159,8 +159,8 @@ viewer page moved registry name played solution scenario given = do
       go playing at stop viewing before = do
         earlier <- earlierOf viewing at
         held <- Browser.printed page
-        let readingOf = Seat.readingIn held lookUp
-            drawn = Web.Scenario.frameOf lookUp (lineNames viewing) name scenario seats count playing at stop viewing Nothing
+        let readingOf = Seat.readingIn held catalog
+            drawn = Web.Scenario.frameOf (Catalog.cardNamed catalog) (lineNames viewing) name scenario seats count playing at stop viewing Nothing
             -- The printed texts may have come since it was read.
             reading = do
               r <- before

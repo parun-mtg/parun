@@ -33,7 +33,7 @@ from n draws = State.evalState draws (Generator.fromKey (Generator.derive (Key.U
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Play.Booster" $ do
   let sheet balanced cards = BoosterSheet.MkBoosterSheet balanced (Map.singleton (Text.pack "XYZ") (Map.mapKeys Text.pack (Map.fromList cards)))
-      set layouts sheets = Booster.Type.MkBooster Text.empty Text.empty layouts (Map.mapKeys Text.pack (Map.fromList sheets)) Map.empty
+      set layouts sheets = Booster.Type.MkBooster Text.empty Text.empty layouts (Map.mapKeys Text.pack (Map.fromList sheets))
       layout n holding = BoosterLayout.MkBoosterLayout n (Map.mapKeys Text.pack (Map.fromList holding))
       number = Text.unpack . PrintingIdentity.number
       -- A number's first letter is its card's colour; "WU1" is both.
