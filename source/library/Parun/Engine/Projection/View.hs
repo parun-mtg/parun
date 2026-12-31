@@ -1941,7 +1941,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.loyalty = Face.loyalty face,
               -- CR 310.4a: copied through too.
               PC.defense = Face.defense face,
-              -- Alchemy's; Modification.Intensify adds to it after the layers.
+              -- Alchemy's; Modification.Intensify adds to it before the layers.
               PC.intensity = fmap toInteger (Face.startingIntensity face),
               PC.characteristicPT = seedCharacteristicPT face,
               PC.cardTypes = TypeLine.types (Face.typeLine face),

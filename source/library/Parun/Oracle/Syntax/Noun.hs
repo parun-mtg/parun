@@ -1000,8 +1000,8 @@ likened words_ make match more =
             -- "Equipped creature" (CR 301.5a).
             <> (Monad.guard (Scope.permanent s) *> fmap (\w -> Grammar.exactly (Text.unpack w) (permanent SelfInclusion.IncludesCandidate Filter.IsHostOfSource)) (filter (not . Text.isPrefixOf (Text.pack "that ")) (Scope.host s)))
             <> objects s
-            -- "That permanent", once chosen.
-            <> foldMap (\(ws, slot) -> fmap (\w -> hearing slot (Grammar.exactly (Text.unpack w) (Anchor.Bound Nothing slot))) (filter (== Text.pack "that permanent") ws)) (Scope.worded s)
+            -- "That permanent", "the chosen spell", once chosen.
+            <> foldMap (\(ws, slot) -> fmap (\w -> hearing slot (Grammar.exactly (Text.unpack w) (Anchor.Bound Nothing slot))) (filter (\w -> Foldable.elem w (fmap Text.pack ["that permanent", "the chosen spell"])) ws)) (Scope.worded s)
             <> [more s]
       whole s = Grammar.before words_ (Grammar.embed make match (anchored s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [words_], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s f -> Grammar.render (whole s) s f}

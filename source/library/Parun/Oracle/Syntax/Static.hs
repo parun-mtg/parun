@@ -1444,11 +1444,12 @@ part quotation number =
                 (fmap (uncurry sized) . Count.resized id)
                 (\m -> case m of Modification.ModifyPowerToughness c -> Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c); _ -> Nothing)
                 (Grammar.both Number.change (Grammar.before " for each " own))
-        -- The source's counters, whatever else gets this for them.
+        -- The source's counters and intensity, whatever else gets this for them.
         located q = case q of
           Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (located n))
           Quantity.ObjectCounters _ -> Count.ofSource q
           Quantity.ObjectCountersOfAnyKind -> Count.ofSource q
+          Quantity.Intensity -> Count.ofSource q
           _ -> q
         unlocated q = case q of
           Quantity.Count c | Aggregation.Total n <- Count.Type.aggregation c, located n == q -> n

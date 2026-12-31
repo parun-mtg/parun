@@ -290,9 +290,10 @@ layer m = case m of
   Modification.GrantsController _ -> Layer.Ability
   -- CR 613.11: how a cost counts the creature, not a characteristic.
   Modification.TapsCounting {} -> Layer.Rules
-  -- No CR 613.1 layer: intensity is not a characteristic (CR 109.3), so it
-  -- applies after every layer, with CR 613.11's rules-modifying effects.
-  Modification.Intensify _ -> Layer.Rules
+  -- No CR 613.1 layer: intensity is not a characteristic (CR 109.3), and one a
+  -- layer reads must be settled by then
+  -- (teysa-of-the-ghost-council-returns-stronger-with-haste).
+  Modification.Intensify _ -> Layer.Intensity
   Modification.IncreaseCost _ -> Layer.Rules
   Modification.LoyaltyIsToughness -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules

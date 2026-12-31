@@ -22,6 +22,7 @@ import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Apiece as Apiece
 import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Changing as Changing
 import qualified Parun.Oracle.Syntax.Choosing as Choosing
@@ -176,8 +177,8 @@ reckoning g =
              in back (Grammar.render g s {Scope.reckoning = True, Scope.reckoned = reverse (Maybe.mapMaybe binding bound) <> Scope.reckoned s} others)
                   -- One two of the instructions share is theirs to word.
                   <> (Monad.guard (SharedAmount.paired es) *> back (Grammar.render g s {Scope.reckoning = True} es))
-                  -- An entry's wording says the numbers it binds.
-                  <> (Monad.guard (not (Foldable.null bound)) *> back (Grammar.render PhraseBook.instructions s {Scope.reckoning = True} es))
+                  -- These wordings say the numbers they bind.
+                  <> (Monad.guard (not (Foldable.null bound)) *> back (Grammar.render (Grammar.choice [PhraseBook.instructions, Conjuring.crests]) s {Scope.reckoning = True} es))
         }
 
 -- | What "you may" is never said of. A pile's words come first of all, a card in
@@ -313,6 +314,7 @@ commands mood =
     Conjuring.sifts,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,
+    Grammar.only Perpetual.chosenBuried,
     Grammar.only Perpetual.chosenEither,
     Grammar.only Perpetual.chosenSeveral,
     Grammar.only Picking.chosen,
@@ -358,6 +360,8 @@ commands mood =
     Grammar.only Hand.weed,
     Conjuring.fetches,
     Conjuring.unveils,
+    Conjuring.crests,
+    Casting.readied,
     Grammar.only Choosing.mana,
     Mana.mana,
     Grammar.only Mana.hued,
@@ -389,7 +393,18 @@ rider =
 
 -- | "If a creature is dealt damage this way, destroy it": to every one there is.
 struck :: Grammar [Effect]
-struck =
+struck = Grammar.before "if " (harmed " is dealt damage this way, ")
+
+-- | "If ~ is saddled and a creature was dealt damage this way, that creature
+-- perpetually gains ...", likewise.
+struckWhile :: Natural.Natural -> Grammar (Clause.Clause Card.Card Ability)
+struckWhile place =
+  Grammar.mentioning " was dealt damage this way, " $
+    Conditional.governed (Grammar.before "if " (Grammar.after (Conditional.naming (Conditional.general place)) " and ")) (Sentence.mandatory (harmed " was dealt damage this way, "))
+
+-- | "A creature", those words, and what is done to every such one.
+harmed :: String -> Grammar [Effect]
+harmed way =
   let one = ObjectRef.InSlot Replacement.damagedSlot
       every f = ObjectRef.EachMatching (Noun.conjunction (Filter.IsBound Replacement.damagedSlot : Noun.conjuncts f))
       turned from to e = Dealing.affecting e >>= \(r, with) -> Monad.guard (r == from) *> Just (with to)
@@ -402,7 +417,7 @@ struck =
       it g = Grammar.MkGrammar {Grammar.opens = Grammar.opens g, Grammar.parse = Grammar.parse g . spoken, Grammar.render = Grammar.render g . spoken}
       spoken s = s {Scope.antecedent = [Replacement.damagedSlot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}
    in -- "That creature" after it is not whatever else was dealt damage.
-      Reference.forgetting $ Grammar.partial (\(f, es) -> traverse (turned one (every f)) es) match (Grammar.both (Grammar.before "if " (Grammar.after (Syntax.Cost.articled Noun.Permanent) " is dealt damage this way, ")) (it (instruction Mood.Stated)))
+      Reference.forgetting $ Grammar.partial (\(f, es) -> traverse (turned one (every f)) es) match (Grammar.both (Grammar.after (Syntax.Cost.articled Noun.Permanent) way) (it (instruction Mood.Stated)))
 
 -- | "That player or that planeswalker's controller discards two cards": the
 -- same of each, one of whom there is not.
@@ -657,6 +672,7 @@ units place =
         spanning 2 (settled (Conditional.parting (Grammar.choice [told, optional]))),
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ asking told,
+            struckWhile place,
             asking optional,
             Conditional.merged (Grammar.choice [asking optional, optional]) following,
             Conditional.merged (Grammar.admitting (const (Foldable.all (Maybe.isJust . Choosing.chosen) . Clause.effects)) optional) following,

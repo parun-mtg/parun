@@ -150,13 +150,22 @@ change quotation mood =
 
 -- | "If it's a creature card, it perpetually gets +1/+1", of a card put into a
 -- hand, where no later instruction finds it to ask about (CR 400.7j): the change
--- is to what of it is one.
+-- is to what of it is one. "If the duplicate isn't a land card", of one conjured,
+-- likewise.
 whichever :: Grammar (Subject, [Modification]) -> Grammar (Subject, [Modification])
 whichever said =
-  Grammar.partial
-    (\(f, (who, ms)) -> case who of These [ObjectRef.InSlot slot] | Scope.isHanded slot, not (Becoming.disturbed f ms) -> Just (These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)], ms); _ -> Nothing)
-    (\(who, ms) -> case who of These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)] | Scope.isHanded slot -> Just (f, (These [ObjectRef.InSlot slot], ms)); _ -> Nothing)
-    (Grammar.both (Grammar.before "if it's " (Grammar.after (Cost.articled Noun.Card) ", ")) said)
+  let given :: (SlotName.SlotName -> Bool) -> Grammar Noun.Conjunct -> Grammar (Subject, [Modification])
+      given apt what =
+        Grammar.partial
+          (\(f, (who, ms)) -> case who of These [ObjectRef.InSlot slot] | apt slot, not (Becoming.disturbed f ms) -> Just (These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)], ms); _ -> Nothing)
+          (\(who, ms) -> case who of These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)] | apt slot -> Just (f, (These [ObjectRef.InSlot slot], ms)); _ -> Nothing)
+          (Grammar.both (Grammar.after what ", ") said)
+      denied = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) (Cost.articled Noun.Card)
+      copied = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "duplicate") (Scope.called s))
+   in Grammar.choice
+        [ given Scope.isHanded (Grammar.before "if it's " (Cost.articled Noun.Card)),
+          given (not . Scope.isHanded) (copied (Grammar.before "if the duplicate isn't " denied))
+        ]
 
 -- | "Target creature's base power perpetually becomes 0", "becomes equal to its
 -- toughness" (CR 613.4b).
@@ -375,6 +384,17 @@ chosen =
         let place = Grammar.spelled [(Text.pack " in your hand", False), (Text.pack " in your hand or graveyard", True)]
             from = Grammar.before "choose " (Grammar.both (Cost.articled Noun.Card) place)
          in Grammar.choice [from, later Oracle.Filter.Singular from]
+
+-- | "Secretly choose a card in your graveyard", which no one else is told.
+chosenBuried :: Grammar Effect
+chosenBuried =
+  let slot = SlotName.MkSlotName (Text.pack "chosenCard")
+      looking f = Effect.LookAt LookAt.MkLookAt {LookAt.ref = ObjectRef.OneAmong CardSelection.ByChoice (Return.buried (Return.related PlayerRelation.You) f), LookAt.slot = slot, LookAt.looker = Reference.you}
+      match e = case e of
+        Effect.LookAt l | ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCardInGraveyard c) <- LookAt.ref l -> let f = EachCardInGraveyard.filter c in Monad.guard (looking f == e) *> Just f
+        _ -> Nothing
+   in Reference.noting (\e s -> Reference.bearing (foldMap Noun.conjuncts (match e)) s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing, Scope.plural = False, Scope.loosed = Nothing, Scope.unread = Set.insert slot (Scope.unread s)}) . Grammar.embed looking match $
+        Grammar.before "secretly choose " (Grammar.after (Cost.articled Noun.Card) " in your graveyard")
 
 -- | "Choose a creature card in your hand or a creature you control", likewise of
 -- either.

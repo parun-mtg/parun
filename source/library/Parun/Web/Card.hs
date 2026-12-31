@@ -630,6 +630,7 @@ affected naming view o =
 -- seventh alike.
 layerWord :: Layer.Layer -> String
 layerWord layer = case layer of
+  Layer.Intensity -> "intensity"
   Layer.Copy -> "copy"
   Layer.Control -> "control"
   Layer.Text -> "text"
