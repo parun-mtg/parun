@@ -596,6 +596,9 @@ component =
         _ -> Nothing
       everything = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Every, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}
       exhuming players sharing (n, f) = CostComponent.MoveCardsFromGraveyard MoveCardsFromGraveyard.MkMoveCardsFromGraveyard {MoveCardsFromGraveyard.count = ObjectCount.Exactly n, MoveCardsFromGraveyard.whichCards = f, MoveCardsFromGraveyard.destination = CostDestination.Exile, MoveCardsFromGraveyard.players = PlayerScope.Related players, MoveCardsFromGraveyard.sharing = sharing}
+      burying x = case exhuming PlayerRelation.You Nothing x of
+        CostComponent.MoveCardsFromGraveyard m -> CostComponent.MoveCardsFromGraveyard m {MoveCardsFromGraveyard.destination = CostDestination.LibraryBottom}
+        c -> c
       exhumed c = case c of
         CostComponent.MoveCardsFromGraveyard m | ObjectCount.Exactly n <- MoveCardsFromGraveyard.count m -> Just (n, MoveCardsFromGraveyard.whichCards m)
         _ -> Nothing
@@ -764,6 +767,7 @@ component =
             Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (const (not . Foldable.any targeted . Noun.conjuncts . snd)) (Grammar.before "Exile " (Grammar.choice [numbered Noun.Card " from your graveyard", whichever exiledCount Noun.Card " from your graveyard"]))),
             -- Of a card that leaves the graveyard to be cast, as escape's do.
             Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.before "Exile " (Grammar.both (Grammar.after several " other ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your graveyard")))),
+            Grammar.embed burying exhumed (Grammar.before "Put " (many Noun.Card " from your graveyard on the bottom of your library")),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer Nothing) exhumed (Grammar.before "Exile " (lone Noun.Card " from a graveyard")),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer (Just Trait.Owner)) exhumed (Grammar.before "Exile " (many Noun.Card " from a single graveyard")),
             Grammar.embed fromHand (\c -> case c of CostComponent.MoveCardsFromHand m -> Just (MoveCardsFromHand.count m, MoveCardsFromHand.whichCards m); _ -> Nothing) (Grammar.before "Exile " (Grammar.choice [numbered Noun.Card " from your hand", whichever exiledCount Noun.Card " from your hand"])),

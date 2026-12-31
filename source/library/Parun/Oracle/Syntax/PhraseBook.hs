@@ -165,6 +165,7 @@ import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryAct as EntryAct
+import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryExtent as EntryExtent
@@ -176,6 +177,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.ExcessDestination as ExcessDestination
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangedValue as ExchangedValue
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -325,6 +327,7 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
+import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.Replace as Replace
@@ -388,6 +391,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -520,91 +524,6 @@ entries =
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
     -- CR 400.7d: asked of the spell, the permanent not being foretold.
     entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
-    entry "whose name starts with the chosen letter" (Described (Filter.NameHasChosenLetter LetterPlace.AtStart)),
-    entry "that has the chosen letter in the first word of its name" (Described (Filter.NameHasChosenLetter LetterPlace.InFirstWord)),
-    entry "open two Attractions" (Instructed [Effect.OpenAttraction, Effect.OpenAttraction]),
-    -- One at a time, which CR 123.3 can't tell from both at once.
-    entry "distribute up to two art stickers among one or two nonland permanents you own" $
-      let put = (clause [Effect.PutSticker PutSticker.MkPutSticker {PutSticker.player = you, PutSticker.ref = ObjectRef.ChosenPermanents (anyOne (Filter.And [Filter.Not (Filter.HasCardType CardType.Land), owned])), PutSticker.kinds = Set.singleton StickerKind.Art, PutSticker.ticketCap = Nothing, PutSticker.free = False, PutSticker.bound = Nothing, PutSticker.optional = False, PutSticker.from = Nothing}]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst}
-       in Told [put, put {Clause.ifTaken = Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| []))}],
-    -- One played by then is no longer among them.
-    after [exiled] "at the beginning of the next end step, if any of those cards remain exiled, put them on the bottom of your library in any order" $
-      let endStep = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-          remaining = least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.IsBound exiled) Aggregation.Members))
-       in Instructed [Reflexive.delay ((Onset.Immediately, Nothing), endStep) (Just remaining) (Reflexive.taking [moving Zone.Library (those exiled (Filter.IsInZone Zone.Exile)) Nothing LibraryPlacement.defaultValue])],
-    entry "it has the greatest power or is tied for greatest power among creatures on the battlefield" . Asked $
-      let creature = Filter.HasCardType CardType.Creature
-          power = Quantity.Measure Measure.Power
-          itself = standing (Filter.And [creature, Filter.IsBound Trigger.attackingCreature])
-       in Condition.All [least 1 (Quantity.Count itself), Condition.Compares (Compares.MkCompares (Quantity.Count itself {Count.aggregation = Aggregation.Total power}) Comparison.AtLeast (Quantity.Count (standing creature) {Count.aggregation = Aggregation.Greatest power}))],
-    entry "choose creatures you control one at a time until each creature you control has been chosen. each of those creatures gets +1/+1 until end of turn for each creature chosen before it" $
-      let (line, next) = (slot "line", slot "next")
-          creature = Filter.HasCardType CardType.Creature
-          before = Quantity.BoundCount line
-       in Instructed
-            [ Effect.Repeat
-                Repeat.MkRepeat
-                  { Repeat.again = Again.MoreTimes (less (controlled creature) (Quantity.Literal 1)),
-                    Repeat.body =
-                      Seq.fromList
-                        [ picking you HowMany.one Zone.Battlefield (Filter.And [creature, yours, Filter.Not (Filter.IsBound line)]) next,
-                          Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness before before), ModifyTarget.ref = ObjectRef.InSlot next, ModifyTarget.each = Nothing}
-                        ],
-                    Repeat.ifDone = Seq.empty,
-                    Repeat.gate = Nothing,
-                    Repeat.otherChooser = Nothing,
-                    Repeat.ifAgain = Seq.singleton (holding line (ObjectRef.AllOf (ObjectRef.InSlot line :| [ObjectRef.InSlot next]))),
-                    Repeat.payGate = Nothing,
-                    Repeat.across = Set.empty
-                  }
-            ],
-    entry "choose an opponent. they choose a creature they control, then you choose a creature you control. you may exile the chosen creatures. if you do, return them to the battlefield under their owners' control at the beginning of the next end step. otherwise, the chosen creatures fight each other" $
-      let (opponent, theirs, mine, gone) = (slot "opponent", slot "theirs", slot "yours", slot "exiled")
-          creature = Filter.HasCardType CardType.Creature
-          endStep = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-          back = placing (ObjectRef.InSlot gone) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner}
-       in Told
-            [ clause
-                [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = opponent, ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you}),
-                  picking (PlayerRef.InSlot opponent) HowMany.one Zone.Battlefield (Filter.And [creature, Filter.HeldByBound Holder.Controller opponent]) theirs,
-                  picking you HowMany.one Zone.Battlefield (Filter.And [creature, yours]) mine
-                ],
-              (clause [placing (ObjectRef.AllOf (ObjectRef.InSlot theirs :| [ObjectRef.InSlot mine])) Zone.Exile (Just gone) EntryRiders.defaultValue, Reflexive.delay ((Onset.Immediately, Nothing), endStep) Nothing (Reflexive.taking [back])]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
-              (clause [Effect.Fight Fight.MkFight {Fight.first = theirs, Fight.second = mine, Fight.hop = Hop.Itself, Fight.excessTally = Nothing, Fight.paired = True}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 1 :| []))}
-            ],
-    entry "the number of words in the name with the most words among permanents you control" . Amount . Quantity.Count $
-      Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = yours, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.NameWords)},
-    entry "the result is equal to or less than the number of Robots you control" . Asked . Condition.Compares $
-      Compares.MkCompares (Quantity.InSlot (slot "result")) Comparison.AtMost (controlled (Filter.HasSubtype Subtype.Robot)),
-    entry "that creature's controller loses 1 life for each unique vowel in the creature's name" $
-      let has letter = Quantity.AtMost (AtMost.MkAtMost (Quantity.LettersInName (Just (Text.singleton letter))) (Quantity.Literal 1 :| []))
-          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
-          vowels = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Foldable.foldr1 plus (fmap has ('A' :| "EIOUY"))))
-       in Instructed [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "target"), LifeLoss.quantity = vowels, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}],
-    entry "+1/+1 for each supertype, card type, and subtype it has" $
-      let kinds distinct = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound (slot "target"), Count.filter = Filter.And [], Count.aggregation = Aggregation.Distinct distinct}
-          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
-          each = Foldable.foldr1 plus (fmap kinds (DistinctOf.Supertypes :| [DistinctOf.CardTypes, DistinctOf.CreatureTypes, DistinctOf.NoncreatureSubtypes]))
-       in Resized (ModifyPowerToughness.MkModifyPowerToughness each each),
-    aiming [(slot "target", TargetSlot.required Pool.Players Nothing)] "the next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore" $
-      Instructed [Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DieRollR DieRollR.MkDieRollR {DieRollR.whose = ControllerRelation.InSlot (slot "target"), DieRollR.rewrite = DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController}}],
-    entry "you control an Employee, a Performer, or a Robot" (Asked (least 1 (controlled (Filter.Or (fmap Filter.HasSubtype staff))))),
-    entry "you control all three" (Asked (Condition.All (fmap (least 1 . controlled . Filter.HasSubtype) staff))),
-    entry "you may get {TK} or create a Treasure token" $
-      let ticket = Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = you, PlayerCounters.kind = PlayerCounterKind.Ticket, PlayerCounters.quantity = Quantity.Literal 1, PlayerCounters.also = []}
-          either_ n es = (clause es) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst, Clause.orElse = Just (exclusive CardSelection.ByChoice 2 n)}
-       in Told [either_ 0 [ticket], either_ 1 (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))],
-    entry "seek a card with the highest mana value among cards in your library with mana value less than or equal to the amount of life you gained this turn" $
-      let gained = slot "gained"
-          highest = slot "highest"
-          valued comparison bound = Filter.Measures (Measures.MkMeasures Measure.ManaValue comparison (Operand.AmountInSlot bound))
-          most = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Library you), Count.filter = valued Comparison.AtMost gained, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}
-          sought = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = you, RandomCard.filter = valued Comparison.Exactly highest, RandomCard.count = Quantity.Literal 1}
-       in Instructed
-            [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Gained WhichTurn.ThisTurn)) gained),
-              Effect.BindAmount (BindAmount.MkBindAmount most highest),
-              moving Zone.Hand sought Nothing LibraryPlacement.defaultValue
-            ],
     entry "seek two creature cards from among the top ten cards of your library" $
       let seen = slot "top"
           sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}
@@ -714,7 +633,7 @@ entries =
     -- The card conjured may make the "if" so, which is asked once, first.
     entry "conjure a card named Arguel's Blood Fast onto the battlefield and you may transform it. if you control an enchantment named Arguel's Blood Fast and a land named Temple of Aclazotz, instead create two 4/3 white and black Vampire Demon creature tokens with flying" $
       let titled = Filter.HasName . CardName.MkCardName . Text.pack
-          counted kind name = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.HasCardType kind, titled name, yours]) Aggregation.Members)
+          controlled kind name = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.HasCardType kind, titled name, yours]) Aggregation.Members)
           (fast, temple) = (slot "asked", slot "asked2")
           none held = Condition.Compares (Compares.MkCompares (Quantity.InSlot held) Comparison.Exactly (Quantity.Literal 0))
           lacking = Just (Condition.Any [none fast, none temple])
@@ -722,7 +641,7 @@ entries =
           face = (Predefined.face CardType.Creature Subtype.Vampire [Keyword.Flying] []) {Face.name = CardName.MkCardName (Text.pack "Vampire Demon Token"), Face.typeLine = line, Face.colorIndicator = Set.fromList [Color.White, Color.Black], Face.power = Just (Power.MkPower (Quantity.Literal 4)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 3))}
           demon = Predefined.card Layout.Normal (face :| [])
        in Told
-            [ clause [Effect.BindAmount (BindAmount.MkBindAmount (counted CardType.Enchantment "Arguel's Blood Fast") fast), Effect.BindAmount (BindAmount.MkBindAmount (counted CardType.Land "Temple of Aclazotz") temple)],
+            [ clause [Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Enchantment "Arguel's Blood Fast") fast), Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Land "Temple of Aclazotz") temple)],
               (clause [conjuring (titled "Arguel's Blood Fast") Nothing (Just (slot "conjured"))]) {Clause.condition = lacking},
               (clause [Effect.Transform (ObjectRef.InSlot (slot "conjured"))]) {Clause.condition = lacking, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
               (clause [Effect.Create (created demon) {Create.quantity = Quantity.Literal 2}]) {Clause.condition = Just (Condition.All [least 1 (Quantity.InSlot fast), least 1 (Quantity.InSlot temple)])}
@@ -1381,6 +1300,80 @@ entries =
     -- CR 706.1a.
     entry "you roll a die's highest natural result" . Happens $
       TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Highest, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.NaturalResult, RollTrigger.nth = Nothing},
+    entry "whose name starts with the chosen letter" (Described (Filter.NameHasChosenLetter LetterPlace.AtStart)),
+    entry "that has the chosen letter in the first word of its name" (Described (Filter.NameHasChosenLetter LetterPlace.InFirstWord)),
+    entry "open two Attractions" (Instructed [Effect.OpenAttraction, Effect.OpenAttraction]),
+    -- One at a time, which CR 123.3 can't tell from both at once.
+    entry "distribute up to two art stickers among one or two nonland permanents you own" $
+      let put = (clause [Effect.PutSticker PutSticker.MkPutSticker {PutSticker.player = you, PutSticker.ref = ObjectRef.ChosenPermanents (anyOne (Filter.And [Filter.Not (Filter.HasCardType CardType.Land), owned])), PutSticker.kinds = Set.singleton StickerKind.Art, PutSticker.ticketCap = Nothing, PutSticker.free = False, PutSticker.bound = Nothing, PutSticker.optional = False, PutSticker.from = Nothing}]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst}
+       in Told [put, put {Clause.ifTaken = Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| []))}],
+    -- One played by then is no longer among them.
+    after [exiled] "at the beginning of the next end step, if any of those cards remain exiled, put them on the bottom of your library in any order" $
+      let endStep = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+          remaining = least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.IsBound exiled) Aggregation.Members))
+       in Instructed [Reflexive.delay ((Onset.Immediately, Nothing), endStep) (Just remaining) (Reflexive.taking [moving Zone.Library (those exiled (Filter.IsInZone Zone.Exile)) Nothing LibraryPlacement.defaultValue])],
+    entry "it has the greatest power or is tied for greatest power among creatures on the battlefield" . Asked $
+      let creature = Filter.HasCardType CardType.Creature
+          power = Quantity.Measure Measure.Power
+          itself = standing (Filter.And [creature, Filter.IsBound Trigger.attackingCreature])
+       in Condition.All [least 1 (Quantity.Count itself), Condition.Compares (Compares.MkCompares (Quantity.Count itself {Count.aggregation = Aggregation.Total power}) Comparison.AtLeast (Quantity.Count (standing creature) {Count.aggregation = Aggregation.Greatest power}))],
+    entry "choose creatures you control one at a time until each creature you control has been chosen. each of those creatures gets +1/+1 until end of turn for each creature chosen before it" $
+      let (line, next) = (slot "line", slot "next")
+          creature = Filter.HasCardType CardType.Creature
+          before = Quantity.BoundCount line
+       in Instructed
+            [ Effect.Repeat
+                Repeat.MkRepeat
+                  { Repeat.again = Again.MoreTimes (less (underYou creature) (Quantity.Literal 1)),
+                    Repeat.body =
+                      Seq.fromList
+                        [ picking you HowMany.one Zone.Battlefield (Filter.And [creature, yours, Filter.Not (Filter.IsBound line)]) next,
+                          Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness before before), ModifyTarget.ref = ObjectRef.InSlot next, ModifyTarget.each = Nothing}
+                        ],
+                    Repeat.ifDone = Seq.empty,
+                    Repeat.gate = Nothing,
+                    Repeat.otherChooser = Nothing,
+                    Repeat.ifAgain = Seq.singleton (holding line (ObjectRef.AllOf (ObjectRef.InSlot line :| [ObjectRef.InSlot next]))),
+                    Repeat.payGate = Nothing,
+                    Repeat.across = Set.empty
+                  }
+            ],
+    entry "choose an opponent. they choose a creature they control, then you choose a creature you control. you may exile the chosen creatures. if you do, return them to the battlefield under their owners' control at the beginning of the next end step. otherwise, the chosen creatures fight each other" $
+      let (opponent, theirs, mine, gone) = (slot "opponent", slot "theirs", slot "yours", slot "exiled")
+          creature = Filter.HasCardType CardType.Creature
+          endStep = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+          back = placing (ObjectRef.InSlot gone) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner}
+       in Told
+            [ clause
+                [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = opponent, ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you}),
+                  picking (PlayerRef.InSlot opponent) HowMany.one Zone.Battlefield (Filter.And [creature, Filter.HeldByBound Holder.Controller opponent]) theirs,
+                  picking you HowMany.one Zone.Battlefield (Filter.And [creature, yours]) mine
+                ],
+              (clause [placing (ObjectRef.AllOf (ObjectRef.InSlot theirs :| [ObjectRef.InSlot mine])) Zone.Exile (Just gone) EntryRiders.defaultValue, Reflexive.delay ((Onset.Immediately, Nothing), endStep) Nothing (Reflexive.taking [back])]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
+              (clause [Effect.Fight Fight.MkFight {Fight.first = theirs, Fight.second = mine, Fight.hop = Hop.Itself, Fight.excessTally = Nothing, Fight.paired = True}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 1 :| []))}
+            ],
+    entry "the number of words in the name with the most words among permanents you control" . Amount . Quantity.Count $
+      Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = yours, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.NameWords)},
+    entry "the result is equal to or less than the number of Robots you control" . Asked . Condition.Compares $
+      Compares.MkCompares (Quantity.InSlot (slot "result")) Comparison.AtMost (underYou (Filter.HasSubtype Subtype.Robot)),
+    entry "that creature's controller loses 1 life for each unique vowel in the creature's name" $
+      let has letter = Quantity.AtMost (AtMost.MkAtMost (Quantity.LettersInName (Just (Text.singleton letter))) (Quantity.Literal 1 :| []))
+          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
+          vowels = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Foldable.foldr1 plus (fmap has ('A' :| "EIOUY"))))
+       in Instructed [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "target"), LifeLoss.quantity = vowels, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}],
+    entry "+1/+1 for each supertype, card type, and subtype it has" $
+      let kinds distinct = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound (slot "target"), Count.filter = Filter.And [], Count.aggregation = Aggregation.Distinct distinct}
+          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
+          each = Foldable.foldr1 plus (fmap kinds (DistinctOf.Supertypes :| [DistinctOf.CardTypes, DistinctOf.CreatureTypes, DistinctOf.NoncreatureSubtypes]))
+       in Resized (ModifyPowerToughness.MkModifyPowerToughness each each),
+    aiming [(slot "target", TargetSlot.required Pool.Players Nothing)] "the next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore" $
+      Instructed [Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DieRollR DieRollR.MkDieRollR {DieRollR.whose = ControllerRelation.InSlot (slot "target"), DieRollR.rewrite = DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController}}],
+    entry "you control an Employee, a Performer, or a Robot" (Asked (least 1 (underYou (Filter.Or (fmap Filter.HasSubtype staff))))),
+    entry "you control all three" (Asked (Condition.All (fmap (least 1 . underYou . Filter.HasSubtype) staff))),
+    entry "you may get {TK} or create a Treasure token" $
+      let ticket = Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = you, PlayerCounters.kind = PlayerCounterKind.Ticket, PlayerCounters.quantity = Quantity.Literal 1, PlayerCounters.also = []}
+          either_ n es = (clause es) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst, Clause.orElse = Just (exclusive CardSelection.ByChoice 2 n)}
+       in Told [either_ 0 [ticket], either_ 1 (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))],
     after [slot "shown"] "an opponent chooses a creature card from among them. put that card onto the battlefield and the rest into your graveyard" $
       Instructed
         [ holding (slot "chosen") (ObjectRef.ChosenCardFromAmong ((amongst (slot "shown") HowMany.one (Filter.HasCardType CardType.Creature)) {ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent})),
@@ -2049,8 +2042,33 @@ entries =
        in Instructed
             [ Effect.BindPlayers (BindPlayers.MkBindPlayers (PlayerRef.PlayerHostOfBound Target.selfSlot) player),
               Effect.Search searching {Search.filter = Filter.And [curse, Filter.Not (Filter.Shares Trait.Name worn)], Search.destination = SearchDestination.BattlefieldAttached, Search.subject = Just player}
-            ]
+            ],
+    entry "for each creature attacking you or a planeswalker you control, create a token that's a copy of that creature and that's blocking that creature" $
+      let attacker = slot "attacker"
+          assailants = Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingPlaneswalker PlayerRelation.You]]
+          facing = EntryRiders.defaultValue {EntryRiders.blocking = Just (EntryBlock.Specified attacker)}
+       in Instructed [loop (ObjectRef.EachMatching assailants) attacker False [Effect.CreateCopy (copied (CopyOriginal.OfObject (ObjectRef.InSlot attacker)) you) {CreateCopy.riders = facing, CreateCopy.slot = Just (slot "token")}]],
+    -- CR 509.1h.
+    entry "remove ~ from combat and it can't block this turn. creatures it was blocking that had become blocked by only ~ this combat become unblocked" $
+      Instructed
+        [ Effect.RemoveFromCombat RemoveFromCombat.MkRemoveFromCombat {RemoveFromCombat.removed = ObjectRef.InSlot Target.selfSlot, RemoveFromCombat.unblocking = Unblocking.SoleBlockedUnblocked},
+          Effect.Prohibit Prohibit.MkProhibit {Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Matching Filter.IsSource, Prohibit.what = Prohibition.Block}
+        ],
+    -- CR 120.4a.
+    (after [Target.sacrificedSlot] "~ deals damage equal to the sacrificed artifact's mana value to target creature. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature's controller and you convert ~" (excessive (slot "target"))) {aims = [(slot "target", TargetSlot.required Pool.Creatures Nothing)]}
   ]
+
+-- | Damage by the source to that creature, of the mana value of what was
+-- sacrificed, its excess dealt to the creature's controller; and if there was
+-- any, the source converted.
+excessive :: SlotName.SlotName -> Meaning
+excessive victim =
+  let excess = slot "excess"
+      worth = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.sacrificedSlot (Quantity.Measure Measure.ManaValue))
+      harm = case dealing (ObjectRef.InSlot victim) worth of
+        Effect.DealDamage d -> Effect.DealDamage d {DealDamage.excess = Just ExcessDestination.ToRecipientController, DealDamage.excessTally = Just excess}
+        e -> e
+   in Told [clause [harm], (clause [Effect.Convert (ObjectRef.InSlot Target.selfSlot)]) {Clause.condition = Just (least 1 (Quantity.InSlot excess))}]
 
 -- | A creature that player controls.
 creatureOf :: SlotName.SlotName -> Filter.Filter Keyword.Keyword
@@ -2201,8 +2219,8 @@ staff :: [Subtype.Subtype]
 staff = [Subtype.Employee, Subtype.Performer, Subtype.Robot]
 
 -- | How many permanents of a description you control.
-controlled :: Filter.Filter Keyword.Keyword -> Quantity.Quantity
-controlled f = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [f, yours], Count.aggregation = Aggregation.Members}
+underYou :: Filter.Filter Keyword.Keyword -> Quantity.Quantity
+underYou f = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [f, yours], Count.aggregation = Aggregation.Members}
 
 -- | One permanent of your choice.
 anyOne :: Filter.Filter Keyword.Keyword -> ChosenPermanents.ChosenPermanents
@@ -2366,9 +2384,11 @@ events = offered (\m -> case m of Happens c -> Just c; _ -> Nothing)
 
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions =
-  let -- What the last of them puts onto the battlefield is "that creature" after.
+  let -- What the last of them puts onto the battlefield is "that creature" after,
+      -- and what it creates one after another "those tokens".
       entered es s = case reverse es of
         Effect.MoveToZone m : _ | MoveToZone.zone m == Zone.Battlefield, Just to <- MoveToZone.slot m -> s {Scope.antecedent = [to], Scope.arrived = Just to, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert to (Scope.filled s)}
+        Effect.ForEach f : _ | [Effect.CreateCopy c] <- Foldable.toList (ForEach.body f), Just made <- CreateCopy.slot c -> s {Scope.antecedent = [made], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = True, Scope.minted = True, Scope.filled = Set.insert made (Scope.filled s)}
         _ -> s
    in noting entered (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
 

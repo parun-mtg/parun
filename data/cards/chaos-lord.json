@@ -44,24 +44,23 @@
           "affected": {
             "type": "Matching",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "IsSource"
-                },
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "EnteredThisTurn",
-                    "value": {
-                      "to": "Battlefield"
-                    }
-                  }
-                }
-              ]
+              "type": "IsSource"
             }
           },
-          "waives": "AttackSickness"
+          "waives": "AttackSickness",
+          "while": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtMost",
+              "measured": {
+                "type": "EnteredThisTurn"
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 0
+              }
+            }
+          }
         }
       ],
       "toughness": {

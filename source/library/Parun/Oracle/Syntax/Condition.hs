@@ -614,7 +614,8 @@ standing ofSource sourceStatus =
       named verb = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.closed Reference.source verb)
       status = Grammar.exactly "" ()
       sourced f = Comparing.least 1 (Quantity.Count (ofSource f))
-      attached literal subtype = Grammar.partial (const (Just (sourced (Filter.HasAttached (Filter.HasSubtype subtype))))) (\c -> Monad.guard (c == sourced (Filter.HasAttached (Filter.HasSubtype subtype))) *> Just ()) (being literal)
+      noted f literal = Grammar.partial (const (Just (sourced f))) (\c -> Monad.guard (c == sourced f) *> Just ()) (being literal)
+      attached literal subtype = noted (Filter.HasAttached (Filter.HasSubtype subtype)) literal
       hosted = Filter.AttachedTo (Filter.HasCardType CardType.Creature)
       -- "~ is an enchantment".
       typed =
@@ -640,7 +641,7 @@ standing ofSource sourceStatus =
                   _ -> Nothing
               _ -> Nothing
           )
-          (Grammar.admitting (const (not . arrival)) (Past.did Oracle.Filter.Singular))
+          (Grammar.admitting (const (not . arrival)) (Grammar.choice [Past.did Oracle.Filter.Singular, Noun.fought Oracle.Filter.Singular]))
       arrival f = case f of
         Filter.Not g -> arrival g
         Filter.EnteredThisTurn _ -> True
@@ -682,7 +683,9 @@ standing ofSource sourceStatus =
             (Grammar.before "there are " (Grammar.both (Grammar.closed CounterWord.quantifier " ") Count.heaped)),
           attached "equipped" Subtype.Equipment,
           attached "enchanted" Subtype.Aura,
-          Grammar.partial (const (Just (sourced hosted))) (\c -> Monad.guard (c == sourced hosted) *> Just ()) (being "attached to a creature"),
+          noted hosted "attached to a creature",
+          -- CR 702.171b.
+          noted (Filter.HasDesignation Designation.Saddled) "saddled",
           typedOf,
           Grammar.choice (fmap (\subject -> about subject past) [named " ", itself "it "]),
           Grammar.exactly (Reference.self <> " didn't enter this turn") absent,
