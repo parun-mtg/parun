@@ -341,8 +341,6 @@ entries =
     after [exiled] "for as long as each of them remain exiled, its owner may play it" $
       let each = slot "exiledCard"
        in Instructed [loop (ObjectRef.InSlot exiled) each False [Effect.GrantPlayFromExile (granting (ObjectRef.InSlot each)) {GrantPlayFromExile.player = PlayerRef.HolderOfBound Holder.Owner Hop.Itself each}]],
-    entry "put a random instant card from your library into your graveyard. then put a random sorcery card from your library into your graveyard" $
-      Instructed (fmap (\kind -> moving Zone.Graveyard (seeking you (Filter.HasCardType kind) (Quantity.Literal 1)) Nothing LibraryPlacement.defaultValue) [CardType.Instant, CardType.Sorcery]),
     after [slot "sought"] "put one of them onto the battlefield and shuffle the other into your library" $
       let found = slot "sought"
           one = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = found, ChosenCardFromAmong.filter = Filter.And [], ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
