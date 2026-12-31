@@ -229,7 +229,9 @@ scopeOf face =
       tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) lowered)
       veil
         | not (tells ["face down"]) = Scope.Bare
-        | tells ["look at"] = Scope.Bare
+        -- A drafted card was looked at first
+        -- (docs/decisions/whether-a-drafter-may-look-at-the-card-they-exile-face-down.md).
+        | tells ["look at", "draft a card from "] = Scope.Bare
         | otherwise = Scope.Unseen
       announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
       -- A conspiracy's name was chosen before the game (CR 702.106a).

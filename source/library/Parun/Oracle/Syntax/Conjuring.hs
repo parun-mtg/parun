@@ -42,6 +42,8 @@ import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromReference as FromReference
@@ -60,8 +62,10 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
@@ -115,16 +119,17 @@ conjures verb who =
     Grammar.both (Grammar.choice [called, duplicates, picked, spellbound]) (destination who)
 
 -- | "Draft a card from ~'s spellbook", one of three drawn at random from it,
--- which is put into its drafter's hand.
+-- which is put into its drafter's hand unless they are told to exile it.
 drafts :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
 drafts verb who =
-  let whole (n, cards) = ((n, (cards, CardSelection.ByChoice)), ConjureDestination.Hand)
+  let whole ((n, cards), to) = ((n, (cards, CardSelection.ByChoice)), to)
       match (c, to) = case c of
-        (n, (cards, CardSelection.ByChoice)) | to == ConjureDestination.Hand -> Just (n, cards)
+        (n, (cards, CardSelection.ByChoice)) -> Just ((n, cards), to)
         _ -> Nothing
+      kept = Grammar.choice [Grammar.exactly "" ConjureDestination.Hand, Grammar.exactly " and exile it face down" (ConjureDestination.Exile True)]
       often = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.exactly " twice" (Quantity.Literal 2)]
    in named . Grammar.embed (conjuring who True . whole) (conjured Monad.>=> match) $
-        Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)
+        Grammar.both (Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)) kept
 
 -- | What was conjured, held where later words speak of it.
 named :: Grammar Effect -> Grammar Effect
@@ -146,7 +151,7 @@ named =
         Just (n, _) -> n /= Quantity.Literal 1
         Nothing -> False
       banished slot e s = case fmap snd (conjured e) of
-        Just ConjureDestination.Exile -> s {Scope.exiled = Just (slot, numerous e s)}
+        Just (ConjureDestination.Exile _) -> s {Scope.exiled = Just (slot, numerous e s)}
         _ -> s
       there e = case fmap snd (conjured e) of
         Just (ConjureDestination.Battlefield _) -> False
@@ -272,9 +277,12 @@ spellbooks face =
         ConjureCards.Reference r | Filter.Or fs <- FromReference.filter r -> Maybe.mapMaybe (\f -> case f of Filter.HasName name -> Just name; _ -> Nothing) fs
         _ -> []
       modals = Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face) <> fmap TriggeredAbility.modal (Foldable.toList (Face.delayedAbilities face))
+      resolved = foldMap (foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) . Modal.modes) modals
+      entering r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ es)) -> Foldable.toList es
+        _ -> []
    in Foldable.fold . take 1 . filter (not . Foldable.null) $ do
-        m <- modals
-        e <- foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m)
+        e <- resolved <> foldMap entering (Face.replacementEffects face)
         foldMap (pure . titlesOf . fst . snd . fst) (conjured e)
 
 -- | " into your hand", " onto the battlefield tapped", " into your library
@@ -289,7 +297,7 @@ destination who =
    in Grammar.choice
         [ Grammar.exactly (" into " <> their who "hand") ConjureDestination.Hand,
           Grammar.exactly (" into " <> their who "graveyard") ConjureDestination.Graveyard,
-          Grammar.exactly " into exile" ConjureDestination.Exile,
+          Grammar.exactly " into exile" (ConjureDestination.Exile False),
           Grammar.exactly " onto the battlefield" (entry TapState.Untapped False Nothing),
           Grammar.exactly " onto the battlefield tapped" (entry TapState.Tapped False Nothing),
           Grammar.exactly " onto the battlefield tapped and attacking" (entry TapState.Tapped True Nothing),

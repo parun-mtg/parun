@@ -1802,7 +1802,7 @@ conjureDestinationChildren c destination = case destination of
   ConjureDestination.Hand -> pure destination
   ConjureDestination.Library _ -> pure destination
   ConjureDestination.Graveyard -> pure destination
-  ConjureDestination.Exile -> pure destination
+  ConjureDestination.Exile _ -> pure destination
   ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host) -> fmap (ConjureDestination.Battlefield . ConjureEntry.MkConjureEntry tapped attacking) (traverse (onSlot c) host)
 
 -- | A copy's original: the object it is read off, a name, a card the effect

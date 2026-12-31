@@ -18,6 +18,6 @@ data ConjureDestination
     -- The only arm that is an entry, so it needs CR 616.1's loop and the
     -- CR 603.6a trigger scan.
     Battlefield ConjureEntry.ConjureEntry
-  | -- | "Into exile" (CR 406.1).
-    Exile
+  | -- | "Into exile" (CR 406.1), face down for True (CR 406.3).
+    Exile Bool
   deriving (Eq, Ord, Show)
