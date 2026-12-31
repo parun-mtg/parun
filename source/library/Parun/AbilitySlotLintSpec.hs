@@ -2223,7 +2223,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- every ability would pass on an empty read side whatever the lint said).
     Spec.assertBool s (not (Foldable.null abilities)) "the pool has activated abilities"
     Spec.assertBool s (Foldable.any (readsAnySlot . snd) abilities) "and one of them reads a slot"
-    Spec.assertEqWith s "no dangling activated-ability slot" (fmap fst (filter (offends . snd) abilities)) []
+    -- docs/decisions/what-jalum-grifter-does-to-the-cards-it-shuffles.md: the
+    -- targeted opponent's pick is a random one.
+    Spec.assertEqWith s "no dangling activated-ability slot but Jalum Grifter's opponent" (fmap fst (filter (offends . snd) abilities)) [CardName.MkCardName (Text.pack "Jalum Grifter")]
     -- A slot gated by asCast is read by its own announcement (CR 602.2b); the
     -- same slot stripped of it is a target the ability ignores.
     let unGated modal = modal {Modal.modes = fmap (\mode -> mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.asCast = Nothing}) (Mode.targetSlots mode)}) (Modal.modes modal)}

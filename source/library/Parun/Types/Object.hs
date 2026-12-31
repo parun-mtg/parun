@@ -27,6 +27,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ModeChoice as ModeChoice
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
@@ -271,11 +272,11 @@ data Object = MkObject
     returnsDuringUntap :: Set.Set PlayerId.PlayerId,
     -- | CR 602.5b: how often each TimesEver ability was activated, by its printed value (CR 612.1).
     activatedOnce :: Map.Map (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural,
-    -- | CR 700.2b: the modes each ability has chosen and the turn, keyed as `activatedOnce` is.
+    -- | CR 700.2b: the modes each ability has chosen and when, keyed as `activatedOnce` is.
     --
     -- Written as the ability is put on the stack, so a countered instance still
     -- counts.
-    chosenModes :: Map.Map (Acquisition.Acquisition, StackedAbility.StackedAbility) (Map.Map ModeIndex.ModeIndex Natural.Natural),
+    chosenModes :: Map.Map (Acquisition.Acquisition, StackedAbility.StackedAbility) (Map.Map ModeIndex.ModeIndex (Set.Set ModeChoice.ModeChoice)),
     -- | CR 702.95b: the creature it is paired with, and whose soulbond ability paired them.
     --
     -- Stored on both creatures: only Parun.Engine.Soulbond may write it.

@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BoundReading as BoundReading
@@ -205,7 +206,27 @@ sacrificing g =
 
 -- | "You may pay {2}. If you do, draw a card".
 gated :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
-gated = Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) . (\g -> Grammar.choice [g, capped g]) . whenPaid . Grammar.before ". if you do, "
+gated sentence =
+  let done = Grammar.before ". if you do, " sentence
+      plain = whenPaid done
+   in Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) (Grammar.choice [plain, capped plain, amounted done])
+
+-- | "You may pay {X}{R}, where X is ~'s power", and what is done where you do (CR
+-- 107.3c). Of mana alone: what is done for X life asks for that X again, which
+-- is worked out ahead of the payment.
+amounted :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+amounted g =
+  let -- A number of the source's names it.
+      naming (_, q) s = case q of
+        Quantity.AgainstSlot a | AgainstSlot.slot a == Target.selfSlot -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}
+        Quantity.Measure _ -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}
+        _ -> s
+      where_ = Reference.noting naming $ Grammar.partial (\(c, p) -> case p of Just (WhereX q) -> Just (c, q); _ -> Nothing) (\(c, q) -> Just (c, Just (WhereX q))) (charging (Grammar.admitting (const (Maybe.isJust . priceIn)) payable))
+   in Grammar.mentioning ", where x is " $
+        Grammar.partial
+          (\((bill, q), es) -> Just (pricing (Just (WhereX q)) (paying (PayBranch.IfPaid Nothing) bill es)))
+          (\c -> case priceOf c of Just (WhereX q) -> fmap (\(bill, es) -> ((bill, q), es)) (paid c); _ -> Nothing)
+          (Grammar.both where_ g)
 
 -- | "X can't be greater than the amount of life you gained this turn", after what
 -- its payer chose it for (CR 107.3f).
@@ -261,6 +282,24 @@ either_ place sentence =
         _ -> Nothing
    in Grammar.mentioning ". if you do, " $
         Grammar.embed make match (Grammar.both payable (Sentence.undone (Grammar.before ". if you do, " sentence) (Grammar.choice [Grammar.before ". if you don't, " sentence, Grammar.before ". otherwise, " sentence])))
+
+-- | "Sacrifice ~ unless you discard a card. If you discard a card this way, ~
+-- intensifies": both branches again, given what an "unless" says.
+sparing :: Natural.Natural -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+sparing place clause_ sentence =
+  let literal = ". if you discard a card this way, "
+      discarding c = case paid c of
+        Just ((payer, cost :| []), _) -> payer == PlayerRef.InSlot Target.youSlot && Syntax.Cost.discards (Cost.Type.components cost)
+        _ -> False
+      make (c, es) = do
+        (bill, _) <- paid c
+        let taken = paying (PayBranch.IfPaid Nothing) bill es
+        Just [c, taken {Clause.payGate = fmap (\p -> p {PayGate.offeredAt = Just (ClauseIndex.MkClauseIndex place)}) (Clause.payGate taken)}]
+      match cs = case cs of
+        [a, b] -> Monad.mfilter ((== Just cs) . make) (Just (a, Sentence.effects b))
+        _ -> Nothing
+   in Grammar.mentioning literal . Grammar.partial make match $
+        Grammar.both (Grammar.admitting (const discarding) clause_) (Grammar.before literal sentence)
 
 -- | "[Instructions] unless [a player] [pays]" (CR 118.12a).
 unless :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)

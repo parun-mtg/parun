@@ -13,6 +13,7 @@ import qualified Parun.Codec.AloneAmong as AloneAmong
 import qualified Parun.Codec.AtMost as AtMost
 import qualified Parun.Codec.AttackedDuring as AttackedDuring
 import qualified Parun.Codec.BlockCompany as BlockCompany
+import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CastFrom as CastFrom
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Codec.CombatPart as CombatPart
@@ -71,6 +72,7 @@ import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuringType
 import qualified Parun.Types.BlockCompany as BlockCompanyType
+import qualified Parun.Types.CardName as CardNameType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal.Type
 import qualified Parun.Types.CombatPart as CombatPartType
 import qualified Parun.Types.ControlWindow as ControlWindow
@@ -148,6 +150,7 @@ codec =
       Arm.payload "OnEventTeam" EventTeamTally.codec Quantity.OnEventTeam (\x -> case x of Quantity.OnEventTeam y -> Just y; _ -> Nothing),
       Arm.payload "IsStartingPlayer" PlayerRef.codec Quantity.IsStartingPlayer (\x -> case x of Quantity.IsStartingPlayer y -> Just y; _ -> Nothing),
       Arm.payload "PlayedWholePool" PlayerRef.codec Quantity.PlayedWholePool (\x -> case x of Quantity.PlayedWholePool y -> Just y; _ -> Nothing),
+      Arm.payload "NamedOutsideTheGame" namedOutsideCodec (uncurry Quantity.NamedOutsideTheGame) (\x -> case x of Quantity.NamedOutsideTheGame name ref -> Just (name, ref); _ -> Nothing),
       Arm.payload "IsActivePlayer" PlayerRef.codec Quantity.IsActivePlayer (\x -> case x of Quantity.IsActivePlayer y -> Just y; _ -> Nothing),
       -- CR 500.7's count, flat as Parun.Codec.SkipWindow's whole turns: one tag
       -- per TurnKind.
@@ -402,6 +405,14 @@ actionsDoneCodec =
       <$> Fields.required "actions" (Common.set PlayerAction.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
 
+-- NamedOutsideTheGame's payload: the name, and whose cards.
+namedOutsideCodec :: Codec.Codec (CardNameType.CardName, PlayerRefType.PlayerRef)
+namedOutsideCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "name" CardName.codec fst
+      <*> Fields.required "player" PlayerRef.codec snd
+
 -- Exhaustive, not over Parun.Engine.Children: the codec is an interpreter, every arm a tag of its own.
 tagOf :: Quantity.Quantity -> String
 tagOf x = case x of
@@ -442,6 +453,7 @@ tagOf x = case x of
   Quantity.OnEventTeam {} -> "OnEventTeam"
   Quantity.IsStartingPlayer {} -> "IsStartingPlayer"
   Quantity.PlayedWholePool {} -> "PlayedWholePool"
+  Quantity.NamedOutsideTheGame {} -> "NamedOutsideTheGame"
   Quantity.IsActivePlayer {} -> "IsActivePlayer"
   Quantity.TurnsBegun _ TurnsSince.BecameForetold _ -> "TurnsBegunSinceForetold"
   Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan _ -> "TurnsBegun"

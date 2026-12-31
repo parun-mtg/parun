@@ -22,6 +22,12 @@ spec s = Spec.describe s "Parun.Codec.Audience" $ do
       Audience.codec
       Audience.ThatPlayer
       " \"ThatPlayer\" "
+  Spec.it s "EveryoneElse" $
+    CommonSpec.assertCodec
+      s
+      Audience.codec
+      Audience.EveryoneElse
+      " \"EveryoneElse\" "
   Spec.it s "Controller" $
     CommonSpec.assertCodec
       s

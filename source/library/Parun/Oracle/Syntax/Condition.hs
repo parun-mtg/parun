@@ -710,8 +710,8 @@ there = Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.
 eminent :: Condition.Condition
 eminent = Condition.Any [there, Comparing.least 1 (Quantity.Count (Count.members Zone.Command Count.anyone Filter.IsSource))]
 
--- | "~ is on the battlefield or in exile", "~ is in exile with a fetch counter on
--- it", which an ability functioning there says (CR 113.6b).
+-- | "~ is on the battlefield or in exile", "~ is exiled", "~ is in exile with a fetch
+-- counter on it", which an ability functioning there says (CR 113.6b).
 astray :: Grammar Condition.Condition
 astray =
   let exiled fs = Comparing.least 1 (Quantity.Count (Count.members Zone.Exile Count.anyone (Noun.conjunction (Filter.IsSource : fs))))
@@ -719,8 +719,9 @@ astray =
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And [_, f] <- Count.Type.filter n, c == exiled [f] -> Just f
         _ -> Nothing
    in -- "It" is the source after this, a card to be put elsewhere where it is one.
-      Reference.noting (\c s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.befallen = [], Syntax.Scope.gathered = Nothing, Syntax.Scope.plural = False, Syntax.Scope.loosed = Monad.guard (Maybe.isJust (match c)) *> Just Target.selfSlot}) . Grammar.choice $
+      Reference.noting (\c s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.befallen = [], Syntax.Scope.gathered = Nothing, Syntax.Scope.plural = False, Syntax.Scope.loosed = Monad.guard (c == exiled [] || Maybe.isJust (match c)) *> Just Target.selfSlot}) . Grammar.choice $
         [ Grammar.exactly (Reference.self <> " is on the battlefield or in exile") (Condition.Any [there, exiled []]),
+          Grammar.exactly (Reference.self <> " is exiled") (exiled []),
           Grammar.embed (exiled . pure) match (Grammar.before (Reference.self <> " is in exile with ") (CounterWord.borne Oracle.Filter.Singular))
         ]
 

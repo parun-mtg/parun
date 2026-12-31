@@ -1074,6 +1074,7 @@ quantityChildren children quantity =
         Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> fmap (\renamed -> Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally renamed team)) (player children ref)
         Quantity.IsStartingPlayer ref -> fmap Quantity.IsStartingPlayer (player children ref)
         Quantity.PlayedWholePool ref -> fmap Quantity.PlayedWholePool (player children ref)
+        Quantity.NamedOutsideTheGame name ref -> fmap (Quantity.NamedOutsideTheGame name) (player children ref)
         Quantity.IsActivePlayer ref -> fmap Quantity.IsActivePlayer (player children ref)
         Quantity.TurnsBegun kind since ref -> fmap (Quantity.TurnsBegun kind since) (player children ref)
         Quantity.TurnIs _ -> pure quantity

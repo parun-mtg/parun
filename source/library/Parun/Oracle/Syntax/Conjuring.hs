@@ -133,7 +133,8 @@ conjures verb who =
   named . Grammar.before (verb "conjure" "conjures") $
     Grammar.choice
       [ Grammar.embed (conjuring who False) conjured (Grammar.both (Grammar.choice [called, duplicates, picked, spellbound]) (destination who)),
-        paired who
+        paired who,
+        oneOfEach who
       ]
 
 -- | "Conjure a duplicate of a random creature card from an opponent's library into
@@ -276,6 +277,27 @@ paired who =
         _ -> Nothing
       card = Grammar.before "a card named " Reference.cardName
    in Grammar.mentioning " and a card named " (Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after card " and ") card) (destination who)))
+
+-- | "Cards named Urza's Mine and Urza's Tower into your library": one of each, in
+-- one action likewise. A name with a comma of its own would not be told from two.
+oneOfEach :: PlayerRef.PlayerRef -> Grammar Effect
+oneOfEach who =
+  let one name = reference (Filter.HasName name) Nothing
+      also name = ConjurePart.MkConjurePart {ConjurePart.quantity = Conjure.defaultQuantity, ConjurePart.cards = one name}
+      make (names, to) = case names of
+        a : rest@(_ : _) | Effect.Conjure c <- conjuring who False ((Conjure.defaultQuantity, (one a, Conjure.defaultSelection)), to) -> Just (Effect.Conjure c {Conjure.also = fmap also rest})
+        _ -> Nothing
+      match e = do
+        (_, to) <- conjured (foremost e)
+        names <- case e of
+          Effect.Conjure c -> traverse (nameOf . ConjurePart.cards) (Conjure.parts c)
+          _ -> Nothing
+        Monad.mfilter ((== Just e) . make) (Just (names, to))
+      nameOf cards = case cards of
+        ConjureCards.Reference r | Filter.HasName name <- FromReference.filter r -> Just name
+        _ -> Nothing
+      plain = Grammar.admitting (const (Text.all (/= ',') . CardName.unwrap)) Reference.cardName
+   in Grammar.partial make match (Grammar.before "cards named " (Grammar.both (Grammar.listed "and" plain) (destination who)))
 
 -- | A conjure of its first cards alone.
 foremost :: Effect -> Effect
@@ -435,7 +457,7 @@ seeks verb who =
           [ alone single,
             alone (Grammar.both (Grammar.after Number.manifold " ") (Noun.workedOut (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))),
             -- "A land card and a nonland card".
-            Grammar.mentioning " card and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single))
+            Grammar.mentioning " and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single))
           ]
       single = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Noun.workedOut (Cost.articled Noun.Card))
       alone = Grammar.partial (Just . pure) (\parts -> case parts of a :| [] -> Just a; _ -> Nothing)

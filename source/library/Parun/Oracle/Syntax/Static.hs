@@ -1023,7 +1023,9 @@ wounded :: Grammar (Affected.Affected, [Either Modification Rule])
 wounded =
   let make who = (who, [Right (Waived RuleWaiver.CleanupDamage)])
       match (who, said) = Monad.guard (said == [Right (Waived RuleWaiver.CleanupDamage)]) *> Just who
-   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice (fmap subject [Oracle.Filter.Singular, Oracle.Filter.Plural])) " during cleanup steps"))
+      -- After "as long as ~ is on the battlefield".
+      it = Scope.rarely (Grammar.exactly "it" (Affected.Matching Filter.IsSource))
+   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice (it : fmap subject [Oracle.Filter.Singular, Oracle.Filter.Plural])) " during cleanup steps"))
 
 -- | "Creatures with power less than ~'s power can't block it", "creatures with
 -- flying can't block creatures you control": a rule on what is blocked, where the

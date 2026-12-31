@@ -535,6 +535,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.OnEventTeam {} -> False
   Quantity.Type.IsStartingPlayer {} -> False
   Quantity.Type.PlayedWholePool {} -> False
+  Quantity.Type.NamedOutsideTheGame {} -> False
   Quantity.Type.IsActivePlayer {} -> False
   Quantity.Type.TurnsBegun {} -> False
   Quantity.Type.PlayerCounters {} -> False

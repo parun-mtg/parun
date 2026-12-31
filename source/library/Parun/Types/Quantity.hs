@@ -15,6 +15,7 @@ import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.BlockCompany as BlockCompany
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.CombatPart as CombatPart
@@ -135,6 +136,8 @@ data Quantity
     IsStartingPlayer PlayerRef.PlayerRef
   | -- | CR 905.1d: 1 if that player's whole card pool started in library or command zone, else 0.
     PlayedWholePool PlayerRef.PlayerRef
+  | -- | CR 400.11 / 400.11a: how many cards with that name those players own outside the game.
+    NamedOutsideTheGame CardName.CardName PlayerRef.PlayerRef
   | -- | CR 102.1: 1 if that player is the active player, else 0.
     IsActivePlayer PlayerRef.PlayerRef
   | -- | CR 500.7: how many turns of that kind that player has begun since then.
