@@ -352,10 +352,11 @@ withLentTriggers gs lenders card =
 -- a battlefield arrival is ONE event for every conjurer's batch.
 conjure :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Conjure.Conjure Card.Type.Card -> Game.Type.Game ()
 conjure settle resolution chosen payload =
-  let -- One conjurer's share of the arm: `conjuring` is who the cards are
-      -- conjured for, owned by and, on the battlefield, controlled by, and `gs` the
-      -- pre-effect board every count and pick reads, `attached` the hosts it names.
-      conjureFor gs attached (Conjure.MkConjure _ _ selection drafted destination _ _ _) (ConjurePart.MkConjurePart quantity cards) conjuring = do
+  let -- One conjurer's share of the arm: `conjuring` is who conjures and picks,
+      -- `owning` whose cards they are and who controls them on the battlefield,
+      -- `gs` the pre-effect board every count and pick reads, `attached` the
+      -- hosts it names.
+      conjureFor gs attached (Conjure.MkConjure _ _ selection drafted destination _ _ _ _) (ConjurePart.MkConjurePart quantity cards) conjuring owning = do
         let viewOf = Slots.effectViewOf resolution gs
             context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
             -- Every arrival but the battlefield's is no zone change (CR 400.6,
@@ -447,23 +448,23 @@ conjure settle resolution chosen payload =
                 names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
                 maybe (pure []) (fmap (fmap (Bifunctor.first (>>= admitted predicate amount))) . flip pickNames count) (NonEmpty.nonEmpty (ListUtils.nubOrd names))
             conjureEach put n = Foldable.concat <$> (batches (Integer.toNaturalSaturating n) >>= traverse (\(pick, count) -> pick >>= maybe (pure []) (put count)))
-            intoZone zone concealed place = conjureEach (\count (card, copied) -> Maybe.catMaybes <$> Monad.replicateM (Natural.toIntSaturating count) (Event.conjure conjuring card copied zone LibraryPosition.defaultValue concealed >>= \made -> made <$ Foldable.traverse_ place made))
+            intoZone zone concealed place = conjureEach (\count (card, copied) -> Maybe.catMaybes <$> Monad.replicateM (Natural.toIntSaturating count) (Event.conjure owning card copied zone LibraryPosition.defaultValue concealed >>= \made -> made <$ Foldable.traverse_ place made))
             sink depth oid = do
               g <- State.get
-              let places = Natural.length (Map.findWithDefault Seq.empty conjuring (GameState.library g))
+              let places = Natural.length (Map.findWithDefault Seq.empty owning (GameState.library g))
               ordinal <- case depth of
                 LibraryDepth.FromTop k -> pure k
                 LibraryDepth.AtRandomInTop k -> case min k places of
                   reach
                     | reach < 2 -> pure 1
                     | otherwise -> fmap (max 1 . min reach) (Game.ask (Prompt.RandomNumber 1 reach))
-              State.modify' (Game.sinkInLibrary (Natural.toIntSaturating ordinal - 1) conjuring oid)
+              State.modify' (Game.sinkInLibrary (Natural.toIntSaturating ordinal - 1) owning oid)
             -- CR 508.4: into combat once the cards have entered.
             onto entry count (card, copied) =
               Common.creatingIntoCombat
                 (if ConjureEntry.attacking entry then Just AttackChoice.Any else Nothing)
                 Nothing
-                (Foldable.toList <$> Event.conjureOntoBattlefield settle conjuring card copied count (ConjureEntry.tapped entry) attached)
+                (Foldable.toList <$> Event.conjureOntoBattlefield settle owning card copied count (ConjureEntry.tapped entry) attached)
         case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) conjuring quantity of
           Just n
             | n > 0 -> case destination of
@@ -485,6 +486,7 @@ conjure settle resolution chosen payload =
    in do
         gs <- State.get
         let conjurers = Common.apnapPlayersOf (Conjure.conjurer payload) resolution gs
+            ownersFor conjurer = maybe [conjurer] (\who -> Common.apnapPlayersOf who resolution gs) (Conjure.owner payload)
             batch = case Conjure.destination payload of
               ConjureDestination.Battlefield {} -> Event.simultaneously . Event.together
               _ -> id
@@ -492,7 +494,7 @@ conjure settle resolution chosen payload =
         attached <- case Conjure.destination payload of
           ConjureDestination.Battlefield entry -> traverse (hostsNamed (Resolution.resolving resolution) (Resolution.legal resolution) chosen) (ConjureEntry.attachedTo entry)
           _ -> pure Nothing
-        conjured <- batch (traverse (\conjurer -> (,) conjurer . Foldable.concat <$> traverse (\part -> conjureFor gs attached payload part conjurer) (Conjure.parts payload)) conjurers)
+        conjured <- batch (traverse (\conjurer -> (,) conjurer . Foldable.concat <$> sequenceA (conjureFor gs attached payload <$> Conjure.parts payload <*> pure conjurer <*> ownersFor conjurer)) conjurers)
         Common.bindObjects (Resolution.resolving resolution) (Conjure.slot payload) (foldMap snd conjured)
         -- One act for all an instruction had a player conjure, or draft
         -- (docs/decisions/whether-drafting-a-card-is-conjuring-it.md).

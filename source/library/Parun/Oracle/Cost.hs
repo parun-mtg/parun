@@ -273,6 +273,7 @@ component self named c =
           [Text.pack "Put " <> placed <> Text.pack " on " <> self]
         CostComponent.Waterbend (CostAmount.Fixed n) -> [Text.pack ("Waterbend {" <> show n <> "}")]
         CostComponent.Waterbend _ -> [Text.pack "Waterbend {X}"]
+        CostComponent.Forage (Filter.Type.And []) -> [Text.pack "Forage"]
         CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) Nothing) -> [Text.pack ("Blight " <> show n)]
         CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) (Just (ChosenCounters.MkChosenCounters kind f))) -> do
           word <- counterWord named kind

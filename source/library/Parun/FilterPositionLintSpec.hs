@@ -4247,7 +4247,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let conjuring amount =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount Nothing)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You) [])))
+                Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount Nothing)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You) Nothing [])))
             }
     Spec.assertEqWith s "a planted atom in a reference pick naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey (conjuring Nothing))) (0, 1)
     Spec.assertEqWith s "and one naming an amount is not" (enclosingAmountCounts (CardSpec.survey (conjuring (Just (Quantity.Type.Literal 4))))) (1, 0)
@@ -4562,6 +4562,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Circle of Confinement", 1),
         ("Circu, Dimir Lobotomist", 1),
         ("Crown of Convergence", 1),
+        ("Darkstar Banisher", 1),
         ("Exclusion Ritual", 1),
         ("Extraplanar Lens", 1),
         ("Faceless Agent", 1),
