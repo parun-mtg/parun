@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.PhraseBook where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -17,6 +18,7 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Reflexive as Reflexive
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Past as Past
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -39,6 +41,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttachBound as AttachBound
@@ -51,6 +54,7 @@ import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CandidateScope as CandidateScope
@@ -98,6 +102,7 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
@@ -113,7 +118,9 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostPortion as CostPortion
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
@@ -157,6 +164,7 @@ import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntersWith as EntersWith
@@ -189,6 +197,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GraveyardPartner as GraveyardPartner
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Happening as Happening
@@ -203,10 +212,12 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
@@ -353,6 +364,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
+import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -372,6 +384,7 @@ import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
@@ -383,19 +396,6 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
-import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
-import qualified Parun.Types.Boon as Boon
-import qualified Parun.Types.ConjureEntry as ConjureEntry
-import qualified Parun.Types.CostDirection as CostDirection
-import qualified Parun.Types.CostReduction as CostReduction
-import qualified Parun.Types.EndingStep as EndingStep
-import qualified Parun.Types.KeywordHolders as KeywordHolders
-import qualified Parun.Types.StepBegins as StepBegins
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
-import qualified Parun.Types.GraveyardPartner as GraveyardPartner
-import qualified Parun.Oracle.Syntax.Attempt as Attempt
-import qualified Data.List as List
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -560,17 +560,20 @@ entries =
        in Instructed [sizing (-1) (ObjectRef.ChosenPermanents (anyOne (Filter.And [Filter.HasCardType CardType.Creature, theirs, least_])))],
     entry "for each creature your opponents control, conjure a card named Stab Wound onto the battlefield attached to that creature" $
       let theirs = Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]
-          worn = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = TapState.Untapped, ConjureEntry.attacking = False, ConjureEntry.attachedTo = Just (slot "creature")}
-       in Instructed [loop (ObjectRef.EachMatching theirs) (slot "creature") False [conjuring ["Stab Wound"] worn Nothing]],
+          worn = fielded (Just (slot "creature"))
+       in Instructed [loop (ObjectRef.EachMatching theirs) (slot "creature") False [conjuring (anyNamed ["Stab Wound"]) Nothing worn Nothing]],
     entry "conjure a card named Death of a Thousand Stings, Lethal Sting, or Stinging Shot at random into your hand and reveal it" $
       Instructed
-        [ conjuring ["Death of a Thousand Stings", "Lethal Sting", "Stinging Shot"] ConjureDestination.Hand (Just (slot "conjured")),
+        [ conjuring (anyNamed ["Death of a Thousand Stings", "Lethal Sting", "Stinging Shot"]) Nothing ConjureDestination.Hand (Just (slot "conjured")),
           Effect.Reveal Reveal.MkReveal {Reveal.ref = ObjectRef.InSlot (slot "conjured"), Reveal.slot = Nothing, Reveal.revealer = Nothing}
         ],
-    entry "conjure the Power Nine into your library" . Instructed $
-      fmap
-        (\name -> conjuring [name] (ConjureDestination.Library Nothing) Nothing)
-        ["Ancestral Recall", "Black Lotus", "Mox Emerald", "Mox Jet", "Mox Pearl", "Mox Ruby", "Mox Sapphire", "Timetwister", "Time Walk"],
+    -- One action (CR 608.2f).
+    entry "conjure the Power Nine into your library" $
+      let further name = ConjurePart.MkConjurePart {ConjurePart.quantity = Conjure.defaultQuantity, ConjurePart.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = anyNamed [name], FromReference.amount = Nothing, FromReference.set = Nothing}}
+          others = fmap further ["Black Lotus", "Mox Emerald", "Mox Jet", "Mox Pearl", "Mox Ruby", "Mox Sapphire", "Timetwister", "Time Walk"]
+       in Instructed $ case conjuring (anyNamed ["Ancestral Recall"]) Nothing (ConjureDestination.Library Nothing) Nothing of
+            Effect.Conjure c -> [Effect.Conjure c {Conjure.also = others}]
+            e -> [e],
     entry "choose one of those creatures. conjure a duplicate of the chosen creature into your hand" $
       Instructed
         [ Effect.ChoosePermanents (choice you HowMany.one Zone.Battlefield (Filter.IsBound (slot "thoseDamagers")) chosen),
@@ -590,7 +593,7 @@ entries =
             [ placing mountains Zone.Exile (Just exiled) EntryRiders.defaultValue,
               Reflexive.arm (toward [(slot "target", opposed)] [dealing (ObjectRef.InSlot (slot "target")) (Quantity.BoundCount exiled)])
             ],
-    entry "note that excess damage, then you get a one-time boon with \"when you cast an instant or sorcery spell, this boon deals damage equal to the noted number to target creature or planeswalker an opponent controls\"" $
+    entry "note that excess damage, then you get a one-time boon with \"when you cast an instant or sorcery spell, this boon deals damage equal to the noted number to target creature or planeswalker an opponent controls.\"" $
       let spells = SpellCast.matching (Filter.And [yours, Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]])
        in Instructed [blessing (TriggerCondition.SpellCast spells) (toward [(slot "victim", opposed)] [dealing (ObjectRef.InSlot (slot "victim")) (Quantity.InSlot (slot "excess"))])],
     after [slot "looked"] "if a card among them has flying, ~ perpetually gains flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance" $
@@ -604,7 +607,7 @@ entries =
     entry "switch the power and toughness of each creature on the battlefield" $
       Instructed [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.SwitchPowerToughness, ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsInZone Zone.Battlefield]), ModifyTarget.each = Nothing}],
     entry "~ leaves your graveyard" (Happens (TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard))),
-    aiming [(slot "target", TargetSlot.required (Pool.CardsInGraveyardAnd GraveyardPartner.BattlefieldCreatures (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))) (Just (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [yours, Filter.IsInZone Zone.Graveyard]])))] "target creature you control or creature card in your graveyard perpetually gains \"when a creature you control with greater mana value than ~ dies, return ~ from your graveyard to the battlefield tapped\"" $
+    aiming [(slot "target", TargetSlot.required (Pool.CardsInGraveyardAnd GraveyardPartner.BattlefieldCreatures (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))) (Just (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [yours, Filter.IsInZone Zone.Graveyard]])))] "target creature you control or creature card in your graveyard perpetually gains \"when a creature you control with greater mana value than ~ dies, return ~ from your graveyard to the battlefield tapped.\"" $
       let greater = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.OfSource Measure.ManaValue))
           dies = TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.And [Filter.HasCardType CardType.Creature, yours, greater])))
           rises = case moving Zone.Battlefield (ObjectRef.InSlot Target.selfSlot) (Just Zone.Graveyard) LibraryPlacement.defaultValue of
@@ -634,7 +637,7 @@ entries =
       fmap
         (\c -> case adding (ManaType.Colored c) of Effect.AddMana a -> Effect.AddMana a {ManaAddition.count = Quantity.Intensity}; e -> e)
         [Color.Blue, Color.Red],
-    entry "each card in its controller's graveyard, hand, and library with the same name as that spell perpetually gain \"~ costs {2} more to cast\"" $
+    entry "each card in its controller's graveyard, hand, and library with the same name as that spell perpetually gain \"~ costs {2} more to cast.\"" $
       let target = slot "target"
           whose = ZoneScope.ControllerOfBound target Nothing
           namesake = Filter.Shares Trait.Name (Anchor.Bound Nothing target)
@@ -758,8 +761,8 @@ entries =
           reckoned = Condition.Compares . (\(comparison, k) -> Compares.MkCompares excess comparison (Quantity.Literal k))
           spellbook = Filter.Or (fmap titled ["Admiral Beckett Brass", "Corsair Captain", "Spyglass Siren", "Staunch Crewmate"])
        in Told
-            [ (clause [conjuring (Filter.And [spellbook, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)]) (Just excess) Nothing]) {Clause.condition = Just (Condition.All [reckoned (Comparison.AtLeast, 1), reckoned (Comparison.AtMost, 3)])},
-              (clause [conjuring (titled "Admiral Beckett Brass") Nothing Nothing]) {Clause.condition = Just (reckoned (Comparison.AtLeast, 4))}
+            [ (clause [conjuring (Filter.And [spellbook, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)]) (Just excess) (fielded Nothing) Nothing]) {Clause.condition = Just (Condition.All [reckoned (Comparison.AtLeast, 1), reckoned (Comparison.AtMost, 3)])},
+              (clause [conjuring (titled "Admiral Beckett Brass") Nothing (fielded Nothing) Nothing]) {Clause.condition = Just (reckoned (Comparison.AtLeast, 4))}
             ],
     -- The card conjured may make the "if" so, which is asked once, first.
     entry "conjure a card named Arguel's Blood Fast onto the battlefield and you may transform it. if you control an enchantment named Arguel's Blood Fast and a land named Temple of Aclazotz, instead create two 4/3 white and black Vampire Demon creature tokens with flying" $
@@ -773,7 +776,7 @@ entries =
           demon = Predefined.card Layout.Normal (face :| [])
        in Told
             [ clause [Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Enchantment "Arguel's Blood Fast") fast), Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Land "Temple of Aclazotz") temple)],
-              (clause [conjuring (titled "Arguel's Blood Fast") Nothing (Just (slot "conjured"))]) {Clause.condition = lacking},
+              (clause [conjuring (titled "Arguel's Blood Fast") Nothing (fielded Nothing) (Just (slot "conjured"))]) {Clause.condition = lacking},
               (clause [Effect.Transform (ObjectRef.InSlot (slot "conjured"))]) {Clause.condition = lacking, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
               (clause [Effect.Create (created demon) {Create.quantity = Quantity.Literal 2}]) {Clause.condition = Just (Condition.All [least 1 (Quantity.InSlot fast), least 1 (Quantity.InSlot temple)])}
             ],
@@ -2336,9 +2339,13 @@ created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.car
 copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)
 copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
 
--- | A card of the reference conjured by you onto the battlefield, into a slot.
-conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = TapState.Untapped, ConjureEntry.attacking = False, ConjureEntry.attachedTo = Nothing}, Conjure.slot = to, Conjure.conjurer = you, Conjure.also = []}
+-- | A card of the reference conjured by you somewhere, into a slot.
+conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureDestination.ConjureDestination -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+conjuring f amount whither to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = whither, Conjure.slot = to, Conjure.conjurer = you, Conjure.also = []}
+
+-- | Onto the battlefield, attached to what the slot holds, if any.
+fielded :: Maybe SlotName.SlotName -> ConjureDestination.ConjureDestination
+fielded host = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = TapState.Untapped, ConjureEntry.attacking = False, ConjureEntry.attachedTo = host}
 
 -- | What is done for each opponent of whom that holds, one after another or not.
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -2396,15 +2403,11 @@ perpetually m ref = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarge
 sizing :: Integer -> ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 sizing n = perpetually (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal n) (Quantity.Literal n)))
 
--- | A card of one of these names, at random where there are several, conjured by
--- you.
-conjuring :: [String] -> ConjureDestination.ConjureDestination -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-conjuring names to held =
-  let named = fmap (Filter.HasName . CardName.MkCardName . Text.pack) names
-      f = case named of
-        [one] -> one
-        _ -> Filter.Or named
-   in Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = Nothing, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = to, Conjure.slot = held, Conjure.conjurer = you, Conjure.also = []}
+-- | One of the cards of these names.
+anyNamed :: [String] -> Filter.Filter Keyword.Keyword
+anyNamed names = case fmap (Filter.HasName . CardName.MkCardName . Text.pack) names of
+  [one] -> one
+  several -> Filter.Or several
 
 -- | An ability's payload with targets of its own.
 toward :: [(SlotName.SlotName, TargetSlot.TargetSlot)] -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Reflexive.Payload
@@ -2618,14 +2621,14 @@ offered kind =
       aimed = Map.fromList (Maybe.mapMaybe (\e -> if Foldable.null (aims e) then Nothing else Just (phrase e, aims e)) entries)
       -- Two may mean the same.
       phrases = Map.fromListWith (flip (<>)) (fmap (\(p, a) -> (a, [p])) kept)
-      -- A quotation closing a phrase holds the period after it.
+      -- A quotation closing a phrase holds the period that closes the sentence.
       (quoting, plain) = List.partition (Text.isSuffixOf (Text.pack "\"")) (fmap fst kept)
       quoted p =
-        let words_ = Text.toLower (Text.dropEnd 1 p) <> Text.pack ".\""
+        let words_ = Text.toLower p
          in Grammar.MkGrammar
               { Grammar.opens = Grammar.verbatim (Text.unpack words_),
                 Grammar.parse = \s t -> fmap (\rest -> (p, s, Text.cons '.' rest)) (Attempt.strip words_ t),
-                Grammar.render = \s q -> Monad.guard (p == q) *> [(p, s)]
+                Grammar.render = \s q -> Monad.guard (p == q) *> [(Text.dropEnd 2 p <> Text.pack "\"", s)]
               }
       spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) $ Grammar.choice (Grammar.spelled (fmap (\p -> (p, p)) plain) : fmap quoted quoting)
    in (Grammar.partial (\p -> Map.lookup p meanings) (const Nothing) spelled) {Grammar.render = \s a -> Foldable.concatMap (Grammar.render spelled s) (Map.findWithDefault [] a phrases)}

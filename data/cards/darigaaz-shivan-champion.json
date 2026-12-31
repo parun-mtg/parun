@@ -247,38 +247,10 @@
                                             "value": {
                                               "comparison": "Exactly",
                                               "measured": {
-                                                "type": "Count",
+                                                "type": "ObjectCounters",
                                                 "value": {
-                                                  "aggregation": {
-                                                    "type": "Members"
-                                                  },
-                                                  "filter": {
-                                                    "type": "And",
-                                                    "value": [
-                                                      {
-                                                        "type": "IsSource"
-                                                      },
-                                                      {
-                                                        "type": "HasCounters",
-                                                        "value": {
-                                                          "kind": {
-                                                            "type": "Named",
-                                                            "value": "egg"
-                                                          }
-                                                        }
-                                                      }
-                                                    ]
-                                                  },
-                                                  "scope": {
-                                                    "type": "InZone",
-                                                    "value": {
-                                                      "player": {
-                                                        "type": "Relative",
-                                                        "value": "AnyPlayer"
-                                                      },
-                                                      "zone": "Exile"
-                                                    }
-                                                  }
+                                                  "type": "Named",
+                                                  "value": "egg"
                                                 }
                                               },
                                               "threshold": {
@@ -291,7 +263,6 @@
                                             {
                                               "type": "MoveToZone",
                                               "value": {
-                                                "origin": "Exile",
                                                 "ref": {
                                                   "type": "InSlot",
                                                   "value": "self"
