@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
@@ -37,6 +38,8 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AffectPlayers as AffectPlayers
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -49,12 +52,15 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
@@ -378,6 +384,30 @@ opened zone f =
       CastFromZone.outsideTheGame = False,
       CastFromZone.asThoughYours = False
     }
+
+-- | "Conjure a card of your choice from ~'s spellbook into your hand. You may cast
+-- that card this turn without paying its mana cost": leave to cast it from there
+-- for no mana (CR 118.9), which ends once it leaves (CR 400.7).
+readied :: Grammar [Pile.Effect]
+readied =
+  let slot = SlotName.MkSlotName (Text.pack "conjured")
+      leave =
+        Effect.AffectPlayers
+          AffectPlayers.MkAffectPlayers
+            { AffectPlayers.duration = Duration.UntilEndOfTurn,
+              AffectPlayers.players = AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You),
+              AffectPlayers.effect = PlayerEffect.CastFrom (opened (InZone.MkInZone Zone.Hand Reference.you) (Filter.IsBound slot)) {CastFromZone.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []))}
+            }
+      make what = case Conjuring.conjuring Reference.you False (what, ConjureDestination.Hand) of
+        Effect.Conjure c -> [Effect.Conjure c {Conjure.slot = Just slot}, leave]
+        e -> [e]
+      match es = do
+        e <- Maybe.listToMaybe es
+        (what, _) <- Conjuring.conjured e
+        Monad.guard (make what == es) *> Just what
+      final = " into your hand. you may cast that card this turn without paying its mana cost"
+   in Grammar.mentioning final . Reference.forgetting . Grammar.embed make match $
+        Grammar.before "conjure " (Grammar.after (Grammar.choice [Conjuring.called, Conjuring.picked, Conjuring.spellbound]) final)
 
 -- | Those of your zones from which a rule lets you play cards.
 places :: Grammar InZone.InZone

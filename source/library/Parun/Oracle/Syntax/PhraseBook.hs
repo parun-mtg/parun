@@ -509,17 +509,6 @@ entries =
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
     -- CR 400.7d: asked of the spell, the permanent not being foretold.
     entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
-    entry "seek a card with the highest mana value among cards in your library with mana value less than or equal to the amount of life you gained this turn" $
-      let gained = slot "gained"
-          highest = slot "highest"
-          valued comparison bound = Filter.Measures (Measures.MkMeasures Measure.ManaValue comparison (Operand.AmountInSlot bound))
-          most = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Library you), Count.filter = valued Comparison.AtMost gained, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}
-          sought = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = you, RandomCard.filter = valued Comparison.Exactly highest, RandomCard.count = Quantity.Literal 1}
-       in Instructed
-            [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Gained WhichTurn.ThisTurn)) gained),
-              Effect.BindAmount (BindAmount.MkBindAmount most highest),
-              moving Zone.Hand sought Nothing LibraryPlacement.defaultValue
-            ],
     entry "seek two creature cards from among the top ten cards of your library" $
       let seen = slot "top"
           sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}

@@ -289,6 +289,7 @@ exceeded :: Grammar Condition.Type.Condition
 exceeded =
   let whom = Grammar.choice (Grammar.word "" : fmap (Scope.rarely . Grammar.word) [" to that creature", " to that permanent", " to a permanent"])
       fought = Scope.rarely (Grammar.word "the creature the opponent controls is dealt excess damage this way")
+      targeted s = Foldable.any (\slot -> Scope.creature s == Just slot) (Foldable.find (/= Target.selfSlot) (Scope.antecedent s))
       -- "Any target" need be no creature (CR 115.4).
       creature s = do
         slot <- Foldable.toList (Foldable.find (/= Target.selfSlot) (Scope.antecedent s))
@@ -296,6 +297,8 @@ exceeded =
         pure (Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsBound slot, Filter.HasCardType CardType.Creature]))))
    in Grammar.choice
         [ exceeding (Grammar.choice [Grammar.before "excess damage was dealt" (Grammar.after whom " this way"), fought]),
+          -- Of a target that is one.
+          exceedingWith (\s some -> Monad.guard (targeted s) *> [some]) (Scope.rarely (Grammar.word "excess damage was dealt to a creature this way")),
           exceedingWith (\s some -> fmap (\c -> Condition.Type.All [some, c]) (creature s)) (Grammar.word "excess damage was dealt to a creature this way")
         ]
 
