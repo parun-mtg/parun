@@ -195,6 +195,7 @@ within s =
           Scope.forgone = Scope.forgone s,
           Scope.quoted = True,
           Scope.title = Scope.title s,
+          Scope.cited = Scope.cited s,
           Scope.spellbook = Scope.spellbook s,
           Scope.permanent = True,
           Scope.kinds = kinds,

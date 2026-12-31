@@ -38,6 +38,7 @@ import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.TargetRestriction as TargetRestriction
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
@@ -63,8 +64,10 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeChoice as ModeChoice
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
@@ -2561,25 +2564,29 @@ subsetsOfSize n xs
 -- CR 700.2a/b: the modes an earlier choice bars `ability` of `source` from
 -- choosing again, which "can't be chosen" exactly as an unfillable mode can't.
 -- A source gone answers from its last known information (CR 113.7a), and
--- ThisTurn bars only a mode stamped with this turn's number.
-rememberedModes :: (Acquisition.Acquisition, StackedAbility.StackedAbility) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ModeIndex.ModeIndex
-rememberedModes ability modal source gs =
+-- ThisTurn bars only a mode stamped with this turn's number. "Your" last combat
+-- is that of `controller`, the ability's (CR 109.5).
+rememberedModes :: (Acquisition.Acquisition, StackedAbility.StackedAbility) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ModeIndex.ModeIndex
+rememberedModes ability modal controller source gs =
   let chosenBefore = maybe Map.empty (Map.findWithDefault Map.empty ability) (Game.liveOrLastKnown Object.chosenModes LastKnown.chosenModes source gs)
+      barred when = Map.keysSet (Map.filter (Foldable.any when) chosenBefore)
    in case Modal.memory modal of
         ModeMemory.NoMemory -> Set.empty
         ModeMemory.ObjectLifetime -> Map.keysSet chosenBefore
-        ModeMemory.ThisTurn -> Map.keysSet (Map.filter (== TurnRegisters.turnNumber (GameState.turn gs)) chosenBefore)
+        ModeMemory.ThisTurn -> barred ((== TurnRegisters.turnNumber (GameState.turn gs)) . ModeChoice.turn)
+        ModeMemory.YourLastCombat -> foldMap (\(began, _) -> barred ((== Just (LoggedEvent.group began)) . ModeChoice.combat)) (Game.lastCombat gs controller)
 
 -- CR 700.2a/b: rememberedModes' writer, stamping `chosen` with this turn's
--- number on `source`, or on its last known information once it is gone (CR
--- 113.7a;
+-- number and combat on `source`, or on its last known information once it is
+-- gone (CR 113.7a;
 -- genku-future-shaper-dying-with-four-others-still-makes-each-token-once).
 rememberModes :: (Acquisition.Acquisition, StackedAbility.StackedAbility) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> Seq.Seq ModeIndex.ModeIndex -> GameState.GameState -> GameState.GameState
 rememberModes ability modal source chosen gs
   | Modal.memory modal == ModeMemory.NoMemory = gs
   | otherwise =
-      let stamped = Map.fromList (fmap (\mi -> (mi, TurnRegisters.turnNumber (GameState.turn gs))) (Foldable.toList chosen))
-          remember = Map.insertWith Map.union ability stamped
+      let now = ModeChoice.MkModeChoice {ModeChoice.turn = TurnRegisters.turnNumber (GameState.turn gs), ModeChoice.combat = fmap LoggedEvent.group (Turn.combatBegan gs)}
+          stamped = Map.fromList (fmap (\mi -> (mi, Set.singleton now)) (Foldable.toList chosen))
+          remember = Map.insertWith (Map.unionWith Set.union) ability stamped
        in Game.overLiveOrLastKnown
             (\o -> o {Object.chosenModes = remember (Object.chosenModes o)})
             (\lk -> lk {LastKnown.chosenModes = remember (LastKnown.chosenModes lk)})

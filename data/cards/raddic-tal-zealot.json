@@ -1,0 +1,176 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Hexproof",
+          "value": {
+            "type": "HasColor",
+            "value": "White"
+          }
+        },
+        {
+          "type": "Hexproof",
+          "value": {
+            "type": "HasColor",
+            "value": "Black"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Raddic, Tal Zealot",
+      "oracleText": "Hexproof from white, Hexproof from black\nWhenever one or more Knights you control attack, draft a card from Raddic, Tal Zealot's spellbook.",
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Attacks",
+            "value": {
+              "type": "Declaration",
+              "value": {
+                "attackers": {
+                  "filter": {
+                    "type": "HasSubtype",
+                    "value": "Knight"
+                  },
+                  "floor": 1
+                },
+                "player": "You"
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Acclaimed Contender"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Benalish Marshal"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Blacklance Paragon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cavalier of Dawn"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cavalier of Night"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Dauntless Bodyguard"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Guardian of Faith"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "History of Benalia"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Knight of the Ebon Legion"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Midnight Reaper"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Murderous Rider"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Order of Midnight"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Smitten Swordmaster"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "The Circle of Loyalty"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Valiant Knight"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Knight"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

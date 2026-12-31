@@ -3791,6 +3791,7 @@ library
     Parun.Types.Misplay
     Parun.Types.Modal
     Parun.Types.Mode
+    Parun.Types.ModeChoice
     Parun.Types.ModeIndex
     Parun.Types.ModeInstance
     Parun.Types.ModeMemory

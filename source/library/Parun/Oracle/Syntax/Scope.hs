@@ -502,7 +502,7 @@ data Counted
 tallying :: Bool -> (String, String) -> Quantity.Quantity -> Scope -> Scope
 tallying said (one, many) q s = s {tallies = ((Text.pack one, Text.pack many), q) : tallies s, much = if said then Just q else much s}
 
--- | The slots of a card put into a hand and spoken of after ("it perpetually gets
+-- | The slots of a card moved and spoken of after ("it perpetually gets
 -- +1/+1").
 handedSlots :: [SlotName.SlotName]
 handedSlots = fmap (SlotName.MkSlotName . Text.pack . ("handed" <>)) ("" : fmap show [2 :: Integer .. 9])
