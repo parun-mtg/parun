@@ -94,6 +94,7 @@ type Modification = Modification.Modification Ability
 data Voice = MkVoice
   { is :: String,
     has :: String,
+    hasNot :: String,
     -- | "Isn't", in each way it is put.
     isNot :: [String],
     loses :: String,
@@ -105,23 +106,23 @@ data Voice = MkVoice
 -- | "It", "his", "they": a copy by a pronoun.
 pronouns :: [Voice]
 pronouns =
-  let one whose = MkVoice {is = "it's ", has = "it has ", isNot = ["it isn't ", "it's not "], loses = "it loses ", name = Just (whose <> " name is "), number = Oracle.Filter.Singular}
+  let one whose = MkVoice {is = "it's ", has = "it has ", hasNot = "it doesn't have ", isNot = ["it isn't ", "it's not "], loses = "it loses ", name = Just (whose <> " name is "), number = Oracle.Filter.Singular}
    in one "its"
-        : MkVoice {is = "they're ", has = "they have ", isNot = ["they aren't ", "they're not "], loses = "they lose ", name = Nothing, number = Oracle.Filter.Plural}
+        : MkVoice {is = "they're ", has = "they have ", hasNot = "they don't have ", isNot = ["they aren't ", "they're not "], loses = "they lose ", name = Nothing, number = Oracle.Filter.Plural}
         : fmap one ["his", "her"]
 
 -- | A copy by a noun: "the token".
 nouns :: String -> String -> [Voice]
 nouns one many =
-  [ MkVoice {is = one <> " is ", has = one <> " has ", isNot = [one <> " isn't "], loses = one <> " loses ", name = Nothing, number = Oracle.Filter.Singular},
-    MkVoice {is = many <> " are ", has = many <> " have ", isNot = [many <> " aren't "], loses = many <> " lose ", name = Nothing, number = Oracle.Filter.Plural}
+  [ MkVoice {is = one <> " is ", has = one <> " has ", hasNot = one <> " doesn't have ", isNot = [one <> " isn't "], loses = one <> " loses ", name = Nothing, number = Oracle.Filter.Singular},
+    MkVoice {is = many <> " are ", has = many <> " have ", hasNot = many <> " don't have ", isNot = [many <> " aren't "], loses = many <> " lose ", name = Nothing, number = Oracle.Filter.Plural}
   ]
 
 -- | A verb whose subject was said already: "it isn't legendary and is a Mutant".
 unsaid :: Oracle.Filter.Number -> Voice
 unsaid n = case n of
-  Oracle.Filter.Singular -> MkVoice {is = "is ", has = "has ", isNot = ["isn't "], loses = "loses ", name = Nothing, number = n}
-  Oracle.Filter.Plural -> MkVoice {is = "are ", has = "have ", isNot = ["aren't "], loses = "lose ", name = Nothing, number = n}
+  Oracle.Filter.Singular -> MkVoice {is = "is ", has = "has ", hasNot = "doesn't have ", isNot = ["isn't "], loses = "loses ", name = Nothing, number = n}
+  Oracle.Filter.Plural -> MkVoice {is = "are ", has = "have ", hasNot = "don't have ", isNot = ["aren't "], loses = "lose ", name = Nothing, number = n}
 
 -- | ", except it's an artifact in addition to its other types and it has haste"
 -- (CR 707.9), or nothing. Given how a quoted ability is read and what may be said
@@ -166,7 +167,8 @@ excepted quotation voice =
       -- The words after a subject, which only the first need have.
       said v =
         [ Grammar.before (is v) being,
-          Grammar.before (has v) having
+          Grammar.before (has v) having,
+          Grammar.exactly (hasNot v <> "this ability") [CopyException.LoseThisAbility]
         ]
           <> fmap (\w -> Grammar.exactly (w <> "legendary") [CopyException.RemoveSupertypes legendary]) (isNot v)
           <> foldMap (\w -> [Grammar.before w called]) (name v)
@@ -635,6 +637,7 @@ counting count e = case e of
   CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness p t)) -> fmap (CopyException.SetPowerToughness . CopyPowerToughness.Numbers) (SetPowerToughness.MkSetPowerToughness <$> count p <*> count t)
   CopyException.GainKeywords ks -> Just (CopyException.GainKeywords ks)
   CopyException.GainThisAbility -> Just CopyException.GainThisAbility
+  CopyException.LoseThisAbility -> Just CopyException.LoseThisAbility
   CopyException.CardTypes how ts -> Just (CopyException.CardTypes how ts)
   CopyException.AddSubtypes ts -> Just (CopyException.AddSubtypes ts)
   CopyException.AddSupertypes ts -> Just (CopyException.AddSupertypes ts)

@@ -12,6 +12,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Payment as Payment
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -22,6 +23,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Duration as Duration
@@ -37,6 +39,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.Zone as Zone
 
@@ -106,6 +109,29 @@ prompted sentence modal =
               Monad.guard (not (Foldable.null es) && not (Foldable.any (\e -> creates e || sacrifices e) es)) *> Just (es, a)
           )
           (Grammar.both sentence (whenDone ". when you do, " modal))
+
+-- | "Target player sacrifices a creature of their choice. When they do, ...", in
+-- whose words "the sacrificed creature" is that one.
+coerced :: Grammar [Effect] -> Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+coerced sentence modal =
+  let literal = ". when they do, "
+      holding slot x = Effect.PlayerSacrifices x {PlayerSacrifices.permanents = slot}
+      took e = case e of
+        Effect.PlayerSacrifices x | PlayerSacrifices.players x /= Reference.you && PlayerSacrifices.quantity x == Quantity.Literal 1 -> Just x
+        _ -> Nothing
+      taken = SlotName.MkSlotName (Text.pack "sacrificed")
+      called x s = s {Scope.yielded = (Monad.guard (Foldable.elem (Filter.HasCardType CardType.Creature) (Noun.conjuncts (PlayerSacrifices.filter x))) *> [(Text.pack "the sacrificed creature", taken)]) <> Scope.yielded s}
+      forced =
+        Reference.noting (flip (Foldable.foldr (maybe id called . took))) $
+          Grammar.partial
+            (\es -> case es of [e] | Just x <- took e, Maybe.isNothing (PlayerSacrifices.permanents x) -> Just [holding (Just taken) x]; _ -> Nothing)
+            (\es -> case es of [e] | Just x <- took e, PlayerSacrifices.permanents x == Just taken -> Just [holding Nothing x]; _ -> Nothing)
+            sentence
+   in Grammar.mentioning literal $
+        Grammar.embed
+          (\(es, a) -> Sentence.clause Optionality.Mandatory Nothing (es <> [a]))
+          (List.unsnoc . Sentence.effects)
+          (Grammar.both forced (whenDone literal modal))
 
 -- | "It connives. When it connives this way, ...", which it does whatever
 -- it could not do of that (CR 701.50f).

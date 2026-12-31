@@ -396,7 +396,7 @@ redeemed sentence =
 answered :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 answered sentences =
   let -- "They" are then who was asked.
-      payer = Reference.noting (\p s -> case p of PlayerRef.InSlot slot -> s {Scope.person = Just slot}; _ -> s {Scope.whom = Just p, Scope.person = Nothing}) Reference.player
+      payer = Reference.noting (\p s -> case p of PlayerRef.InSlot slot -> s {Scope.person = Just slot}; _ -> s {Scope.whom = Just p, Scope.person = Nothing}) (Grammar.choice [Reference.player, Scope.rarely (Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) (Reference.they "they"))])
       offer = Grammar.both (Grammar.after payer " may ") (Syntax.Cost.options Syntax.Cost.Base)
       eitherWay branch words_ = Grammar.embed (uncurry (paying branch)) paid (Grammar.both offer (Grammar.choice (fmap (\w -> Grammar.before (". if " <> w <> ", ") sentences) words_)))
    in announcing (Grammar.choice [eitherWay PayBranch.IfNotPaid ["that player doesn't", "they don't", "the player doesn't"], eitherWay (PayBranch.IfPaid Nothing) ["that player does", "they do", "the player does"]])
