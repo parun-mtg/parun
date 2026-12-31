@@ -242,6 +242,8 @@ entering =
           single [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Exile, EnteredZone.to = Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}] " enters from exile",
           single [Filter.HasCountersOfAnyKind] " enters with a counter on it",
           under (single [Subject.theirs] " enters under an opponent's control"),
+          -- As older text says "you control" (The Alright Henge).
+          Scope.rarely (single [Subject.yours] " enters the battlefield under your control"),
           putting,
           unplayed,
           andOr,

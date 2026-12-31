@@ -13,13 +13,15 @@ import qualified Parun.Types.RolledNumber as RolledNumber
 data RollTrigger = MkRollTrigger
   { -- | The roller, read against CR 109.5's "you".
     roller :: PlayerRelation.PlayerRelation,
-    -- | How the number `reading` names relates to `result`.
+    -- | How the number `reading` names relates to `result`; Exactly, unread, beside Unread.
     comparison :: Comparison.Comparison,
     -- | The number it is compared with.
     result :: RolledNumber.RolledNumber,
     roll :: RollKind.RollKind,
     -- | CR 706.1a: how many sides the die has; Nothing is any die.
     sides :: Maybe Natural.Natural,
-    reading :: RollReading.RollReading
+    reading :: RollReading.RollReading,
+    -- | Which of its roller's dice each turn it must be (Resolute Veggiesaur); Nothing is any.
+    nth :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)

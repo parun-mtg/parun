@@ -1777,7 +1777,7 @@ addPhases controller added =
   State.modify' $ \gs ->
     let turn = GameState.turn gs
         elsewhere = AddPhases.grant added == PhaseGrant.YouGet && TurnRegisters.activePlayer turn /= controller
-        begun = Turn.mainPhasesBegun gs
+        begun = Turn.stepsBegun gs
         spliced = Turn.splicePhases added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
         recount = Turn.recountCombatPhase added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
         extended phases = Event.recountCombatPhases recount (Expiry.recountCombatPhases recount gs {GameState.turn = turn {TurnRegisters.remaining = phases}})

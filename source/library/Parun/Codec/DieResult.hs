@@ -20,3 +20,4 @@ codec player =
       <*> Fields.required "sides" Common.natural DieResult.sides
       <*> Fields.required "result" Common.natural DieResult.result
       <*> Fields.defaulted "reading" RollReading.Type.FinalResult RollReading.codec DieResult.reading
+      <*> Fields.defaulted "nth" Nothing (Common.maybe Common.natural) DieResult.nth

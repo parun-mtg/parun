@@ -768,7 +768,9 @@ choosingOne g =
             -- overload says "chosen" of what is.
             Monad.guard (Foldable.any (worked . TargetSlot.count) (Scope.slots s) || Maybe.isJust (Scope.wanted s) || Scope.overloaded s || rolling a || not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
             slot <- Map.keys (Scope.slots s)
-            (t1, s1) <- Grammar.render (chosenBefore [if rolling a then ", then " else ". "]) s slot
+            -- A roll is a sentence of its own only of a text wanted, so that a
+            -- table's wordings are not all written twice.
+            (t1, s1) <- Grammar.render (chosenBefore [if rolling a && not (Foldable.any (Text.isInfixOf (Text.pack ". roll ")) (Scope.wanted s)) then ", then " else ". "]) s slot
             (t2, s2) <- Grammar.render g s1 a
             pure (t1 <> t2, s2)
         }

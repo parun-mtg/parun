@@ -111,11 +111,18 @@ readsUndefinedChoice context =
 -- Is the number of this kind? Primality by trial division, since a game's
 -- numbers are small; zero is even (Parun.Types.Parity).
 isNumber :: NumberClass.NumberClass -> Integer -> Bool
-isNumber kind n = case kind of
-  NumberClass.Prime -> n >= 2 && Foldable.all (\d -> mod n d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
-  NumberClass.OfParity Parity.Even -> even n
-  NumberClass.OfParity Parity.Odd -> odd n
-  NumberClass.Exactly m -> n == toInteger m
+isNumber kind n =
+  let -- Every sequence asked about never falls, so the search stops at the number.
+      among = Foldable.elem n . takeWhile (<= n)
+   in case kind of
+        NumberClass.Prime -> n >= 2 && Foldable.all (\d -> mod n d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
+        NumberClass.OfParity Parity.Even -> even n
+        NumberClass.OfParity Parity.Odd -> odd n
+        NumberClass.Exactly m -> n == toInteger m
+        NumberClass.Square -> among (fmap (\k -> k * k) [0 ..])
+        -- docs/decisions/whether-zero-is-a-fibonacci-and-a-square-number.md
+        NumberClass.Fibonacci -> among (fmap fst (iterate (\(a, b) -> (b, a + b)) (0, 1)))
+        NumberClass.LazyCaterer -> among (scanl (+) 1 [1 ..])
 
 -- CR 603.4: the amounts a triggered ability's intervening "if" may read: those
 -- its event bound, and CR 107.3m's X off the spell that became its source. The

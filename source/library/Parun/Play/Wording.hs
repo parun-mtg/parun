@@ -964,6 +964,7 @@ event naming reader view logged =
         GameEvent.DieResultSettled r -> case DieResult.reading r of
           RollReading.FinalResult -> said [acts naming reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r))]
           RollReading.NaturalResult -> Nothing
+          RollReading.ReplacedResult -> Nothing
         GameEvent.RolledToVisit v -> let r = VisitRoll.rolled v in said [acts naming reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r)), Text.pack "to visit", their reader (DieResult.roller r), Text.pack "Attractions"]
         GameEvent.PlanarDieRolled r -> case PlanarDieRolled.face r of
           Just f -> said [acts naming reader (PlanarDieRolled.roller r) "rolls", planarFace f, Text.pack "on the planar die"]

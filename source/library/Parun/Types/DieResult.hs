@@ -13,6 +13,8 @@ data DieResult player = MkDieResult
     -- | CR 706.1a: the N of the die rolled.
     sides :: Natural.Natural,
     result :: Natural.Natural,
-    reading :: RollReading.RollReading
+    reading :: RollReading.RollReading,
+    -- | Its place among its roller's dice this turn, a rerolled die once; a FinalResult alone has one.
+    nth :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)

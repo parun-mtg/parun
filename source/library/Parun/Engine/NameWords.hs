@@ -4,8 +4,10 @@
 -- 123.6d-e's letter and vowel reads. Pure text, no game state.
 module Parun.Engine.NameWords where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
@@ -75,6 +77,18 @@ initialLetter text = initial text >>= letterPosition
 -- alphabet; as initialLetter otherwise.
 initial :: Text.Text -> Maybe Char
 initial text = fmap Char.toUpper (Text.find (\c -> not (Char.isSpace c || Char.isPunctuation c)) text >>= \c -> if Char.isLetter c then Just c else Nothing)
+
+-- | Treacherous Trapezist's "alliterative": two or more capitalized words, by CR
+-- 123.6a's count of words, begin with the same letter, adjacent or not (its
+-- rulings).
+alliterative :: CardName.CardName -> Bool
+alliterative name =
+  let capital word = do
+        c <- Text.find (not . Char.isPunctuation) word
+        Monad.guard (Char.isUpper c)
+        Just (unaccented c)
+      capitals = Maybe.mapMaybe capital (wordsOf name)
+   in Foldable.length capitals > Set.size (Set.fromList capitals)
 
 -- | The complete words of a name, upper case, without the punctuation around
 -- them: docs/decisions/when-two-names-share-a-complete-word.md.
