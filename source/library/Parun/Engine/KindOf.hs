@@ -222,6 +222,7 @@ promptKindOf prompt = case prompt of
   Prompt.Bottom {} -> PromptKind.Bottom
   Prompt.MulliganAction {} -> PromptKind.MulliganAction
   Prompt.OpeningHandAction {} -> PromptKind.OpeningHandAction
+  Prompt.DeckAction {} -> PromptKind.DeckAction
   Prompt.ChooseOptional {} -> PromptKind.ChooseOptional
   Prompt.ChooseClause {} -> PromptKind.ChooseClause
   Prompt.OfferedCast {} -> PromptKind.OfferedCast

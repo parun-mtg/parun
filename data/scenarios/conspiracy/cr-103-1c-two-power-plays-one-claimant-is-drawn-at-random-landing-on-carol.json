@@ -86,7 +86,7 @@
           ]
         }
       },
-      "player": "alice",
+      "player": "carol",
       "step": "Untap",
       "turn": 1
     },
@@ -128,7 +128,7 @@
           ]
         }
       },
-      "player": "alice",
+      "player": "carol",
       "step": "Untap",
       "turn": 1
     },
@@ -170,7 +170,7 @@
           ]
         }
       },
-      "player": "alice",
+      "player": "carol",
       "step": "Untap",
       "turn": 1
     },
@@ -228,19 +228,19 @@
             ],
             [
               null,
-              "Shuffle"
-            ],
-            [
-              null,
-              "Shuffle"
-            ],
-            [
-              null,
-              "Shuffle"
-            ],
-            [
-              null,
               "RandomFirstPlayer"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
             ],
             [
               "carol",

@@ -318,6 +318,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseStickerOrNone _ _ _ stickers -> orNone (NonEmpty.toList stickers)
   Prompt.MulliganAction _ _ actions -> orNone actions
   Prompt.OpeningHandAction _ _ actions -> orNone actions
+  Prompt.DeckAction _ _ actions -> orNone actions
   -- Each of these is a decision both of whose answers the prompt allows: an
   -- optional cost asked only where it is payable (Parun.Engine.Cast), forage
   -- only where both halves can be carried out.

@@ -987,7 +987,7 @@ passScreen naming seat what ready =
 -- its asking alone would reveal.
 asking :: Text.Text -> Text.Text
 asking kind
-  | Foldable.elem (Text.unpack kind) ["ChooseCompanion", "MulliganAction", "OpeningHandAction", "OfferedMiracleReveal"] = Text.pack "decide"
+  | Foldable.elem (Text.unpack kind) ["ChooseCompanion", "MulliganAction", "OpeningHandAction", "DeckAction", "OfferedMiracleReveal"] = Text.pack "decide"
   | otherwise = verbOf kind
 
 -- | A question's kind as what its seat does: "ChooseTargets" as
@@ -998,6 +998,7 @@ verbOf kind = case Text.unpack kind of
   "DeclareMulligan" -> Text.pack "decide whether to mulligan"
   "MulliganAction" -> Text.pack "use a card before a mulligan"
   "OpeningHandAction" -> Text.pack "use a card in the opening hand"
+  "DeckAction" -> Text.pack "use a card in the deck"
   "OfferedCast" -> Text.pack "decide whether to cast"
   "OfferedTokenCopy" -> Text.pack "decide whether to create a token copy"
   "OfferedMiracleReveal" -> Text.pack "decide whether to reveal a miracle"
@@ -2208,6 +2209,7 @@ headingOf naming shown request =
         "ChoosePlayPermission" -> Just (Text.pack "Choose the permission to play " <> self <> Text.pack " by.")
         "ChooseCompanion" -> Just (Text.pack "Reveal a companion? It waits outside the game, and you may put it into your hand for {3}.")
         "OpeningHandAction" -> Just (Text.pack "Before the game begins: use a card in your opening hand?")
+        "DeckAction" -> Just (Text.pack "Before you shuffle your deck: use a card in it?")
         "MulliganAction" -> Just (Text.pack "Before you take a mulligan: use a card in your hand?")
         "KeepHand" -> Just (Text.pack "Choose the hand to keep.")
         "ChooseForage" -> Just (Text.pack "Forage for " <> self <> Text.pack ": exile three cards from your graveyard, or sacrifice a Food?")

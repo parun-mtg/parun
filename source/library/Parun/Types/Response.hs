@@ -408,6 +408,8 @@ data Response
     TookMulliganAction (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
   | -- | CR 103.6: the hand card and which of its opening-hand actions was taken, if any.
     TookOpeningHandAction (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
+  | -- | CR 103.3: the deck card and which of its game-start actions was taken, if any.
+    TookDeckAction (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
   | -- | CR 603.5: whether a player a printed "may" asked exercised it, one answer per seat asked.
     ChoseOptional OptionalDecision.OptionalDecision
   | -- | CR 608.2d: which either-or branch a player announced, one per seat; Nothing is neither.

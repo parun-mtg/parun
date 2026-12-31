@@ -191,6 +191,7 @@ subjectOf prompt = case prompt of
   Prompt.Bottom _ pid _ _ -> Just pid
   Prompt.MulliganAction _ pid _ -> Just pid
   Prompt.OpeningHandAction _ pid _ -> Just pid
+  Prompt.DeckAction _ pid _ -> Just pid
   Prompt.ChooseOptional _ pid _ _ _ _ -> Just pid
   Prompt.ChooseClause _ pid _ _ _ _ _ _ -> Just pid
   Prompt.OfferedCast _ pid _ _ _ -> Just pid
@@ -389,6 +390,7 @@ deciderOf prompt = case prompt of
   Prompt.Bottom decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.MulliganAction decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OpeningHandAction decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.DeckAction decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseOptional decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseClause decider _ _ _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.OfferedCast decider _ _ _ _ -> Just (Decider.unwrap decider)

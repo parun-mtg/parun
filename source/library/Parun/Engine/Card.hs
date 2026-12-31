@@ -1095,6 +1095,13 @@ subtractHalf face =
 faceNamed :: CardName.CardName -> Card.Card -> Maybe (Face.Face Card.Card)
 faceNamed n card = Foldable.find (\f -> Face.name f == n) (NonEmpty.toList (Card.faces card))
 
+-- | CR 113.6: does this face's text grant an action taken before the game: at a
+-- mulligan (CR 103.5b), from an opening hand (CR 103.6), or as the game is set
+-- up? An ability all the same, wherever the card is later
+-- (muraganda-petroglyphs-gives-buried-ogre-nothing).
+actsBeforeGame :: Face.Face Card.Card -> Bool
+actsBeforeGame face = Foldable.any (not . Foldable.null) [Face.mulliganActions face, Face.openingHandActions face, Face.gameStartActions face]
+
 -- Every effect across all of a face's modes, in printed (mode, then written)
 -- order, regardless of what is chosen (CR 608.2c/700.2).
 --

@@ -595,7 +595,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
   Spec.it s "a hand-off says what the seat is asked, but not a question only a hidden card asks" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.bob [] [])
     Spec.assertEqWith s "blockers" (Html.content (Question.Web.handOff Wording.unnamed request)) (Text.pack "Pass the screen to Player 2 to declare blockers.Ready")
-    Spec.assertEqWith s "hidden" (fmap (Question.Web.asking . Text.pack) ["ChooseCompanion", "OfferedMiracleReveal", "OpeningHandAction", "MulliganAction"]) (replicate 4 (Text.pack "decide"))
+    Spec.assertEqWith s "hidden" (fmap (Question.Web.asking . Text.pack) ["ChooseCompanion", "OfferedMiracleReveal", "OpeningHandAction", "MulliganAction", "DeckAction"]) (replicate 5 (Text.pack "decide"))
 
   Spec.it s "a screen that names its seat says it on the turn bar" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.bob) S.bob [Action.Pass])

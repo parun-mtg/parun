@@ -256,6 +256,7 @@ chosen namer thing response =
         Response.PutOnBottom x -> things x
         Response.TookMulliganAction {} -> Nothing
         Response.TookOpeningHandAction {} -> Nothing
+        Response.TookDeckAction {} -> Nothing
         Response.ChoseOptional x -> word Codec.OptionalDecision.codec x
         Response.ChoseClause {} -> Nothing
         Response.ChoseOfferedCast x -> word Codec.OptionalDecision.codec x

@@ -760,6 +760,11 @@ data Prompt r where
   -- A card acted on is not offered again (CR 103.6b,
   -- Parun.Types.HandWindowCap).
   OpeningHandAction :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> Prompt (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
+  -- | CR 103.3: a card in their deck a player begins the game with elsewhere, before the shuffle.
+  --
+  -- Face.gameStartActions' of each; Nothing declines, and one taken is asked
+  -- again while the deck holds another.
+  DeckAction :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> Prompt (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
   -- | CR 603.5 / 608.2d: whether the named player exercises the printed "may" of one clause.
   --
   -- Named by its mode and clause (CR 608.2e), asked in APNAP order; the Seq is

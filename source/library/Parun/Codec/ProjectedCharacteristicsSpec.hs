@@ -158,6 +158,7 @@ testCharacteristics =
             CastingCosts.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]
           },
       PC.castingRestrictions = [CastingRestriction.AttackedThisStep],
+      PC.actsBeforeGame = True,
       PC.grantedCostReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less],
       PC.costIncreases = [ManaCost.MkManaCost [ManaSymbol.Generic 3]],
       PC.grantedAlternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) Nothing],
@@ -243,6 +244,7 @@ testCharacteristicsJson =
     <> "\"alternativeCosts\":[{\"cost\":{\"mana\":[]}}],"
     <> "\"costReductions\":[{\"amount\":[{\"type\":\"Generic\",\"value\":3}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}],"
     <> "\"castingRestrictions\":[{\"type\":\"AttackedThisStep\"}],"
+    <> "\"actsBeforeGame\":true,"
     <> "\"grantedCostReductions\":[{\"amount\":[{\"type\":\"Generic\",\"value\":1}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}],"
     <> "\"costIncreases\":[[{\"type\":\"Generic\",\"value\":3}]],"
     <> "\"grantedAlternativeCosts\":[{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}],"
@@ -320,6 +322,7 @@ minimalCharacteristics =
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
+      PC.actsBeforeGame = False,
       PC.grantedCostReductions = [],
       PC.costIncreases = [],
       PC.grantedAlternativeCosts = [],
