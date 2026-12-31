@@ -179,6 +179,7 @@ import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpentOn as SpentOn
+import qualified Parun.Types.StartingHandSize as StartingHandSize
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -874,6 +875,7 @@ deckRuleNames asking x = case x of
   DeckRule.AnyColorIdentity matching -> filterNames asking matching
   DeckRule.ChosenExtraColor matching -> filterNames asking matching
   DeckRule.MinimumReducedBy _ -> mempty
+  DeckRule.AnyNumberOf matching -> filterNames asking matching
   DeckRule.NoneMatching matching -> filterNames asking matching
   DeckRule.AlsoCommander _ -> mempty
 
@@ -1036,6 +1038,7 @@ faceNames asking onCard =
           Children.faceToughness = Const.Const . toughnessNames asking,
           Children.faceDeckRule = Const.Const . deckRuleNames asking,
           Children.facePregameExile = Const.Const . filterNames asking . PregameExile.filter,
+          Children.faceStartingHandSize = Const.Const . foldMap (conditionNames asking) . StartingHandSize.condition,
           Children.faceKeyword = Const.Const . keywordNames asking,
           Children.faceColor = const (Const.Const mempty),
           Children.faceCharacteristicPT = Const.Const . characteristicPTNames asking,

@@ -18,6 +18,7 @@ codec =
       Arm.payload "AnyColorIdentity" (Filter.codec Keyword.codec) DeckRule.AnyColorIdentity (\x -> case x of DeckRule.AnyColorIdentity y -> Just y; _ -> Nothing),
       Arm.payload "ChosenExtraColor" (Filter.codec Keyword.codec) DeckRule.ChosenExtraColor (\x -> case x of DeckRule.ChosenExtraColor y -> Just y; _ -> Nothing),
       Arm.payload "MinimumReducedBy" Common.natural DeckRule.MinimumReducedBy (\x -> case x of DeckRule.MinimumReducedBy y -> Just y; _ -> Nothing),
+      Arm.payload "AnyNumberOf" (Filter.codec Keyword.codec) DeckRule.AnyNumberOf (\x -> case x of DeckRule.AnyNumberOf y -> Just y; _ -> Nothing),
       Arm.payload "NoneMatching" (Filter.codec Keyword.codec) DeckRule.NoneMatching (\x -> case x of DeckRule.NoneMatching y -> Just y; _ -> Nothing),
       Arm.payload "AlsoCommander" AlsoCommander.codec DeckRule.AlsoCommander (\x -> case x of DeckRule.AlsoCommander y -> Just y; _ -> Nothing)
     ]
@@ -28,5 +29,6 @@ tagOf x = case x of
   DeckRule.AnyColorIdentity {} -> "AnyColorIdentity"
   DeckRule.ChosenExtraColor {} -> "ChosenExtraColor"
   DeckRule.MinimumReducedBy {} -> "MinimumReducedBy"
+  DeckRule.AnyNumberOf {} -> "AnyNumberOf"
   DeckRule.NoneMatching {} -> "NoneMatching"
   DeckRule.AlsoCommander {} -> "AlsoCommander"

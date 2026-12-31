@@ -10725,4 +10725,4 @@ payPayable perform moment paidFor slots pid oid component = case component of
 -- The one writer, so Parun.Engine.Resolve.Arms.Counters.payAny spends through
 -- exactly the same edit CostComponent.PayPlayerCounters does.
 spendPlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
-spendPlayerCounters kind pid n = State.modify' (snd . Event.removePlayerCounters kind pid n)
+spendPlayerCounters kind pid n = State.modify' (snd . Event.removePlayerCounters pid kind pid n)

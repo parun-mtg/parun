@@ -383,6 +383,7 @@ hides acted = case acted of
   PlayerAction.Seek -> True
   PlayerAction.Proliferate -> False
   PlayerAction.ClaimPrize -> False
+  PlayerAction.LoseUnspentMana -> False
   PlayerAction.TemptedByRing -> False
   PlayerAction.Blight -> False
   PlayerAction.Forage -> False

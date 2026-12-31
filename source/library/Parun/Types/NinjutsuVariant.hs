@@ -8,4 +8,6 @@ data NinjutsuVariant
     Plain
   | -- | CR 702.49d: commander ninjutsu, functioning from a hand or the command zone.
     Commander
+  | -- | CR 702.49d / 903.8: commander ninjutsu that owes the commander tax (Monet).
+    FixedCommander
   deriving (Bounded, Enum, Eq, Ord, Show)

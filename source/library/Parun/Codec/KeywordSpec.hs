@@ -45,6 +45,7 @@ import qualified Parun.Types.MorphVariant as MorphVariant
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Protection as Protection
@@ -470,8 +471,8 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.157a and CR 702.175a carry a whole Cost each, under tags of their own.
   Spec.it s "Squad and Offspring carry their costs" $ do
     let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []
-    CommonSpec.assertCodec s Keyword.codec (Keyword.Squad cost) " {\"type\":\"Squad\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
-    CommonSpec.assertCodec s Keyword.codec (Keyword.Offspring cost) " {\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Squad (PaidCopies.MkPaidCopies cost False)) " {\"type\":\"Squad\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Offspring (PaidCopies.MkPaidCopies cost False)) " {\"type\":\"Offspring\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}} "
   -- CR 702.174a carries its [something] and not a cost: rule 702.174a writes the
   -- additional cost out in the rulebook, so the card prints only the word.
   Spec.it s "Gift carries its something" $

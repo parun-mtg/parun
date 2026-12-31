@@ -26,6 +26,7 @@ import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.Ninjutsu as Ninjutsu
+import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
@@ -385,7 +386,7 @@ data Keyword
   | -- | 702.156a: enters with X counters, X the spell's announced one (CR 107.3m).
     Ravenous
   | -- | 702.157a: squad [cost], payable any number of times for a token copy each.
-    Squad (Cost.Cost Keyword)
+    Squad (PaidCopies.PaidCopies Keyword)
   | -- | 702.158a: makes CR 704.5u sort creatures into CR 702.158b's sectors.
     SpaceSculptor
   | -- | 702.160a: the second mana cost, power and toughness the caster may choose (CR 719.3).
@@ -412,7 +413,7 @@ data Keyword
   | -- | 702.172a: spree; the per-mode costs are the card's Parun.Types.Face.modeCosts (CR 700.2h).
     Spree
   | -- | 702.175a: offspring [cost], for a 1\/1 token copy.
-    Offspring (Cost.Cost Keyword)
+    Offspring (PaidCopies.PaidCopies Keyword)
   | -- | 702.174a: "Gift a [something]"; the payload is the [something] alone.
     --
     -- On a permanent, the gift is CR 702.174b's enters trigger. On an instant
