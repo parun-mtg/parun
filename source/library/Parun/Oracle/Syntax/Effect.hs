@@ -193,6 +193,7 @@ stated =
     Grammar.only Replacement.confines,
     Grammar.only Restricting.unprevented,
     Grammar.only Dealing.shieldless,
+    Grammar.only Counters.suspending,
     Grammar.only Restricting.prohibited,
     Restricting.peaceful,
     Grammar.only Restricting.detained,
@@ -782,7 +783,9 @@ units place =
         spanning 1 (Grammar.only (Payment.answered sentences)),
         spanning 1 (Grammar.only (Payment.invited sentences)),
         spanning 1 (Grammar.only (Payment.unpaid sentence)),
-        spanning 1 (Grammar.only Counters.monstrosity)
+        spanning 1 (Grammar.only Counters.monstrosity),
+        spanning 3 (settled (Conditional.tiered False (Grammar.choice [told, optional]))),
+        spanning 4 (settled (Conditional.tiered True (Grammar.choice [told, optional])))
       ]
         <> fmap (\n -> spanning n (settled (PhraseBook.passages n))) PhraseBook.sizes
 

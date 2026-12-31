@@ -62,6 +62,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LetterPlace as LetterPlace
+import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
@@ -618,6 +619,7 @@ isQualifier f = case f of
   Filter.Not Filter.HasCountersOfAnyKind -> True
   Filter.HasCountersOfAnyKind -> True
   Filter.HasInsetFrame _ -> True
+  Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol -> True
   Filter.Or fs | Foldable.any (\g -> case g of Filter.HasInsetFrame _ -> True; _ -> False) fs -> True
   Filter.MeasureParity _ _ -> True
   Filter.PaidWithManaFromSource -> True
@@ -696,6 +698,11 @@ qualifiers kind number =
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " keywordFamily,
           Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@(Filter.HasKeywordFamily _) -> Just g; _ -> Nothing) keywordFamily),
+          -- CR 107.3. Of one spell it is said by what it is asked of, whose X it names.
+          case (kind, number) of
+            (Spell, Oracle.Filter.Singular) -> Grammar.choice []
+            (_, Oracle.Filter.Singular) -> Grammar.exactly " with {X} in its mana cost" (Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol)
+            (_, Oracle.Filter.Plural) -> Grammar.exactly " with {X} in their mana costs" (Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol),
           -- CR 702.29e.
           Grammar.exactly " with a cycling ability" (Filter.HasKeywordFamily KeywordFamily.Cycling),
           -- CR 702.177a.

@@ -41,6 +41,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EnteredZone as EnteredZone
+import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner
@@ -870,17 +872,26 @@ targetCardIn graveyards together place number =
 -- | A target card exiled by another ability of the source, " exiled with ~"
 -- (CR 607.2a).
 targetCardExiled :: Oracle.Filter.Number -> Grammar SlotName.SlotName
-targetCardExiled = targetCardAway (Filter.IsExiledWithSource ExiledPile.OwnAbilities) (" exiled with " <> self)
+targetCardExiled = targetCardAway [Filter.IsExiledWithSource ExiledPile.OwnAbilities] (" exiled with " <> self)
+
+-- | "Target nonland card in exile that was put there from your graveyard this
+-- turn" (CR 400.7).
+targetCardUnearthed :: Grammar SlotName.SlotName
+targetCardUnearthed =
+  let thence = Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Exile, EnteredZone.from = Set.singleton Zone.Graveyard, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}
+      -- A graveyard holds its owner's cards alone (CR 400.3).
+      yours = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+   in Grammar.mentioning " card in exile that was put there " (targetCardAway [thence, yours] " in exile that was put there from your graveyard this turn" Oracle.Filter.Singular)
 
 -- | A target card in exile, with what else is so of it and the words for that.
-targetCardAway :: Noun.Conjunct -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
+targetCardAway :: [Noun.Conjunct] -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
 targetCardAway linked place number =
   let phrase = Noun.phrase Noun.Card number
-      with t = t {TargetSlot.filter = Just (Noun.conjunction (foldMap Noun.conjuncts (TargetSlot.filter t) <> [linked]))}
+      with t = t {TargetSlot.filter = Just (Noun.conjunction (foldMap Noun.conjuncts (TargetSlot.filter t) <> linked))}
       without t = do
         fs <- fmap Noun.conjuncts (TargetSlot.filter t)
-        Monad.guard (Foldable.elem linked fs)
-        let rest = List.delete linked fs
+        Monad.guard (Foldable.all (\f -> Foldable.elem f fs) linked)
+        let rest = fs List.\\ linked
         Just t {TargetSlot.filter = if Foldable.null rest then Nothing else Just (Noun.conjunction rest)}
       described g = Grammar.embed with without (Grammar.after (single (Grammar.partials [pooled Pool.CardsInExile []] g)) place)
    in noting (\_ s -> s {Scope.called = [Text.pack "card"]}) . naming number . announced $ countedSlot number (described phrase) (described (other phrase))

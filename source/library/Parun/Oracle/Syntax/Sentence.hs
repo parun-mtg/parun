@@ -411,8 +411,11 @@ contingent moment gate g =
         [x] | m == whole x -> Just x
         _ -> Nothing
       -- What is named only then is not named after it.
-      restored s after = s {Scope.supply = Scope.supply after, Scope.unread = Scope.unread after, Scope.filled = Scope.filled after}
-      apart_ = Grammar.MkGrammar {Grammar.opens = Grammar.opens (moded g), Grammar.parse = \s t -> fmap (\(x, after, rest) -> (x, restored s after, rest)) (Grammar.parse (moded g) s t), Grammar.render = \s x -> fmap (fmap (restored s)) (Grammar.render (moded g) s x)}
+      restored s x after = (left x s) {Scope.supply = Scope.supply after, Scope.unread = Scope.unread after, Scope.filled = Scope.filled after}
+      -- "It gains haste", after what returns "it" to the battlefield, is of what was
+      -- returned, and nothing the words before named (CR 400.7).
+      left x s = if Foldable.any (Foldable.any enters . Clause.effects) (Mode.clauses x) then s {Scope.antecedent = []} else s
+      apart_ = Grammar.MkGrammar {Grammar.opens = Grammar.opens (moded g), Grammar.parse = \s t -> fmap (\(x, after, rest) -> (x, restored s x after, rest)) (Grammar.parse (moded g) s t), Grammar.render = \s x -> fmap (fmap (restored s x)) (Grammar.render (moded g) s x)}
    in Grammar.partial
         (\((when_, c), x) -> Just (Reflexive.delay when_ c (whole x)))
         (Reflexive.deferred Monad.>=> (\(when_, c, m) -> fmap ((,) (when_, c)) (single m)))

@@ -1,0 +1,149 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Blood Age Muster",
+      "oracleText": "Whenever one or more cards leave your graveyard, conjure a random card from Blood Age Muster's spellbook onto the battlefield. Its base power and toughness perpetually become 2/2. This ability triggers only once each turn.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "LeavesZone",
+            "value": {
+              "batching": "OneOrMore",
+              "card": {
+                "type": "Matching",
+                "value": {
+                  "type": "Not",
+                  "value": {
+                    "type": "IsToken"
+                  }
+                }
+              },
+              "from": "Graveyard",
+              "whose": "You"
+            }
+          },
+          "limit": {
+            "type": "PerTurn"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Blood Age General"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Charging Strifeknight"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Fuming Effigy"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Pillardrop Warden"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spirit Mascot"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Stonebinder's Familiar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Stonebound Mentor"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Stone Docent"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Stonerise Spirit"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Summoned Dromedary"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Battlefield"
+                          },
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "SetBasePowerToughness",
+                            "value": {
+                              "power": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "toughness": {
+                                "type": "Literal",
+                                "value": 2
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
