@@ -926,10 +926,11 @@ isHiddenZone zone = case zone of
 -- whose two ends are the same zone did only between two players' piles (CR
 -- 400.1; Parun.Engine.Event.Entry.alreadyIn logs nothing within one pile). CR
 -- 400.8 and CR 400.10's object doesn't change zones though it is a new one, and
--- a token created onto the battlefield (CR 701.7a,
+-- a token created or a card conjured (CR 701.7a,
 -- Parun.Engine.Event.Record.recordMintedArrival) left nothing.
 leftOrigin :: ZoneChange.ZoneChange -> Bool
 leftOrigin zc
+  | ZoneChange.departed zc == ZoneChange.object zc = False
   | ZoneChange.from zc /= ZoneChange.to zc = True
   | otherwise = case ZoneChange.from zc of
       Zone.Library -> True

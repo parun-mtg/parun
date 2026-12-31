@@ -2105,8 +2105,14 @@ entrant =
         Effect.Replace r | ReplacementEffect.EntryR x <- Replace.effect r -> Just (EntryR.rewrite x)
         _ -> Nothing
       cast = Grammar.admitting (\s _ -> Scope.befallen s == [Trigger.castSpell]) (Grammar.word "that creature enters with ")
+      -- "An additional +1/+1 counter, trample counter, and vigilance counter".
+      various =
+        Grammar.partial
+          (\kinds -> Monad.guard (Foldable.length kinds > 1 && Set.size (Set.fromList kinds) == Foldable.length kinds) *> Just (EntryRewrite.WithCounters (WithCounters.MkWithCounters (Map.fromList (fmap (flip (,) (Quantity.Literal 1)) kinds)))))
+          (\r -> case r of EntryRewrite.WithCounters c | held <- WithCounters.counters c, Map.size held > 1, Foldable.all (== Quantity.Literal 1) held -> Just (Map.keys held); _ -> Nothing)
+          (Grammar.before "an additional " (Grammar.after (Grammar.listed "and" (Grammar.after CounterWord.counterKind " counter")) " on it"))
    in Grammar.partial (Just . make . snd) (\e -> Monad.mfilter ((== e) . make) (match e) >>= \r -> Just ((), r)) $
-        Grammar.both cast (Count.defining (const id) (const Nothing) (ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied])))
+        Grammar.both cast (Count.defining (const id) (const Nothing) (Grammar.choice [ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied]), various]))
 
 -- | The counters something enters with (CR 614.1c): "two +1/+1 counters on it",
 -- "a +1/+1 counter on it for each creature you control", "a number of +1/+1

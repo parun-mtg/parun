@@ -1,0 +1,177 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Contagion Dispenser",
+      "oracleText": "When this artifact enters, proliferate.\nWhenever you proliferate during your turn, draft a card from Contagion Dispenser's spellbook. This ability triggers only once each turn.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Proliferate"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "PlayerActs",
+            "value": {
+              "action": "Proliferate",
+              "player": "You"
+            }
+          },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "Exactly",
+              "measured": {
+                "type": "IsActivePlayer",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
+          "limit": {
+            "type": "PerTurn"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bloom Hulk"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cankerbloom"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Contagion Clasp"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Contagion Engine"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Contentious Plan"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Evolution Sage"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Flux Channeler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Inexorable Tide"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Merfolk Skydiver"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Pollenbright Druid"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Roalesk, Apex Hybrid"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Smell Fear"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sword of Truth and Justice"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Tezzeret's Gambit"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thrummingbird"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

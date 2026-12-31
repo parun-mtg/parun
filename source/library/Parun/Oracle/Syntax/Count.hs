@@ -658,15 +658,20 @@ counters noun =
           Grammar.embed makeAny matchAny (Grammar.both every (Reference.preferring itself (Reference.lastKnown (Grammar.choice [Reference.pronoun "it", Reference.that]))))
         ]
 
--- | "Experience counters you have", "poison counter your opponents have" (CR
--- 122.1).
+-- | "Experience counters you have", "poison counters that player has", "poison
+-- counter your opponents have" (CR 122.1).
 playerCounters :: String -> Grammar Quantity.Quantity
 playerCounters noun =
   let tally who kind = Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally who (Just kind))
       together kind = Quantity.Count (Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Total (tally PlayerRef.Candidate kind)})
+      ofPerson kind word_ =
+        Grammar.embed
+          (flip tally kind . PlayerRef.InSlot)
+          (\q -> case q of Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.InSlot slot) (Just k)) | k == kind -> Just slot; _ -> Nothing)
+          (Grammar.before (word_ <> " ") (Grammar.after Reference.thatPlayer " has"))
       each kind =
         let word_ = Text.unpack (Oracle.Cost.playerCounterWord kind) <> noun
-         in [Grammar.exactly (word_ <> " you have") (tally Reference.you kind), Grammar.exactly (word_ <> " your opponents have") (together kind)]
+         in [Grammar.exactly (word_ <> " you have") (tally Reference.you kind), ofPerson kind word_, Grammar.exactly (word_ <> " your opponents have") (together kind)]
    in Grammar.choice (Foldable.concatMap each [minBound .. maxBound])
 
 -- | "Nonland card revealed this way" (CR 701.20a).

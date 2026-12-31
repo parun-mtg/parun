@@ -1,0 +1,222 @@
+{
+  "faces": [
+    {
+      "delayedAbilities": {
+        "later": {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasSubtype",
+                      "value": "Phyrexian"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Replace",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "effect": {
+                            "type": "EntryR",
+                            "value": {
+                              "matching": {
+                                "type": "IsBound",
+                                "value": "thatSpell"
+                              },
+                              "rewrite": {
+                                "type": "WithCounters",
+                                "value": [
+                                  {
+                                    "count": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "kind": {
+                                      "type": "PlusOnePlusOne"
+                                    }
+                                  },
+                                  {
+                                    "count": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "kind": {
+                                      "type": "Keyword",
+                                      "value": {
+                                        "type": "Deathtouch"
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "origin": "Other",
+                          "uses": "Once"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "March Toward Perfection",
+      "oracleText": "You get a one-time boon with \"When you cast a Phyrexian creature spell, that creature enters with an additional +1/+1 counter and deathtouch counter on it.\"\nDraft a card from March Toward Perfection's spellbook.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ArmDelayedTrigger",
+                    "value": {
+                      "boon": {
+                        "player": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      },
+                      "name": "later"
+                    }
+                  },
+                  {
+                    "type": "Conjure",
+                    "value": {
+                      "cards": {
+                        "type": "Reference",
+                        "value": {
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasName",
+                                "value": "Archfiend of the Dross"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Bilious Skulldweller"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Diminished Returner"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Entomber Exarch"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Myr Convert"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Phyrexian Fleshgorger"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Phyrexian Gargantua"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Phyrexian Obliterator"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Phyrexian Rager"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Phyrexian Revoker"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Scrapwork Rager"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Soulless Jailer"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Toxic Abomination"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Vault Skirge"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Zenith Chronicler"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "destination": {
+                        "type": "Hand"
+                      },
+                      "drafted": true,
+                      "selection": "ByChoice"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}
