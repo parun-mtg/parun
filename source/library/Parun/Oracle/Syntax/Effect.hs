@@ -227,7 +227,7 @@ stated =
     Selecting.evening,
     Grammar.only Apiece.siding,
     Grammar.only Apiece.sorted,
-    Grammar.only Apiece.raised,
+    Grammar.only (Return.arrayed Apiece.raised),
     Apiece.spared,
     Grammar.only Selecting.wording,
     Grammar.only Turn.adding,
@@ -488,6 +488,7 @@ sentence =
               recounted,
               Changing.retaining (Sentence.defining together),
               Sentence.overall together,
+              Sentence.rounding together,
               Sentence.defining (Reference.apiece (instruction Mood.Stated))
             ],
           Grammar.only Sentence.rebounding,
