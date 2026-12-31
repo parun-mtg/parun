@@ -892,7 +892,8 @@ recordAbilityFinished controller obj = case Object.source obj of
                   AbilityTriggered.stackObject = Nothing,
                   AbilityTriggered.causers = Map.empty,
                   AbilityTriggered.printed = TriggeredAbilitySource.printed triggered,
-                  AbilityTriggered.acquisition = TriggeredAbilitySource.acquisition triggered
+                  AbilityTriggered.acquisition = TriggeredAbilitySource.acquisition triggered,
+                  AbilityTriggered.audience = TriggeredAbilitySource.audience triggered
                 }
           )
       )
