@@ -1436,6 +1436,8 @@ otherCandidateCounts card
                   byController = filter (Foldable.any (Foldable.any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "TheController"; _ -> False) . field "type") . field "chooser")
                   positioned
                     | typed "PlayerSacrifices" || typed "ChosenCardInHand" || typed "EachCardFromAmong" = Just (Foldable.concatMap (field "filter") (keyed "value"))
+                    -- The battlefield's sweep (Resolve.Slots.battlefieldMatching).
+                    | typed "EachMatching" = Just (keyed "value")
                     | typed "ChosenCardInGraveyard" = Just (Foldable.concatMap (field "filter") (byController (keyed "value")))
                     | typed "ChosenPermanents" = Just (Foldable.concatMap (field "filter") (onBattlefield (keyed "value")))
                     | typed "ChoosePermanents" = Just (Foldable.concatMap (field "filter") (onBattlefield (Foldable.concatMap (field "permanents") (keyed "value"))))
@@ -4258,11 +4260,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Abaddon's affected set is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace abaddon))) (1, 0)
     Spec.assertEqWith s "an affected set naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey granting)) (0, 1)
   -- CR 608.2d's other-candidates operand is answerable only where a choice,
-  -- a bound group's matches, a leaves trigger or a static ability's set
+  -- a sweep, a bound group's matches, a leaves trigger or a static ability's set
   -- gathers a pool. See otherCandidateCounts.
-  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a group's, a leaves trigger's or a static ability's pool" $ do
+  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a sweep's, a group's, a leaves trigger's or a static ability's pool" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . snd . otherCandidateCounts) . snd) pool)
-    Spec.assertEqWith s "the operand sits only in a choice's, a target slot's, a group's, a leaves trigger's or a static ability's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the operand sits only in a choice's, a target slot's, a sweep's, a group's, a leaves trigger's or a static ability's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: these author it, and are accepted -- each with how many.
     -- Juxtapose writes two, one per ChoosePermanents.
     let authors :: [(String, Int)]
@@ -4304,7 +4306,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Summon: Valefor", 1),
             ("The Dining Car", 1),
             ("Will of the Abzan", 1),
-            ("Witch-king, Bringer of Ruin", 1)
+            ("Witch-king, Bringer of Ruin", 1),
+            ("Zzzyxas's Abyss", 1) -- an EachMatching
           ]
     assertAuthors s registry pool "each author's operands are in a choice's, a target slot's or a leaves trigger's filter" otherCandidateCounts authors
     -- The rejected side: the same atom in an entry trigger's filter, which

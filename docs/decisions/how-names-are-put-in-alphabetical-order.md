@@ -13,6 +13,7 @@
   and a quotation mark before every letter. (b) Letter by letter with spaces
   dropped, which puts "Air Servant" after "Airborne Aid". (c) Setting "The"
   aside, which no Magic list does.
-- **Site**: `Parun.Engine.NameWords.alphabeticalPlace`, proved by the scenario
-  `zzzyxas-abyss-passes-over-a-face-down-creature-and-orders-words`.
+- **Site**: `Parun.Engine.NameWords.alphabeticalPlace`, proved by the scenarios
+  `zzzyxas-abyss-passes-over-a-nameless-permanent-and-orders-names-word-by-word`
+  and `zzzyxas-abyss-sorts-an-accented-letter-as-its-plain-one`.
 - **Issue**: #16679.

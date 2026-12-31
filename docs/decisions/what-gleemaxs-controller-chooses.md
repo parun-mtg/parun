@@ -17,6 +17,7 @@
   for Gleemax's controller, which would make them the one who aims.
 - **Site**: `Parun.Engine.PlayerEffect.targetDecider`, proved by the scenarios
   `gleemax-chooses-the-target-of-an-opponents-trigger`,
-  `gleemax-chooses-how-many-targets-an-opponents-spell-has` and
-  `gleemax-chooses-the-new-target-of-a-copied-spell`.
+  `gleemax-chooses-how-many-targets-an-opponents-spell-has`,
+  `gleemax-chooses-the-new-target-of-a-copied-spell` and
+  `gleemax-chooses-the-new-target-of-a-deflected-spell`.
 - **Issue**: #16679.
