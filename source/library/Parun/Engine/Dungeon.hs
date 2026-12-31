@@ -153,7 +153,9 @@ enter pid quality = do
               Just (Source.OfCard printingId) <- [fmap Object.source (Game.lookupObject oid gs0)]
               pure printingId
           )
-      eligible = Set.filter (enterable quality gs0) (Set.difference owned inGame)
+      -- CR 800.4d: a player who has left brings no card in
+      -- (Parun.RestartSpec's "a player leaving as they pick a room").
+      eligible = if Foldable.elem pid (Game.stillPlaying gs0) then Set.filter (enterable quality gs0) (Set.difference owned inGame) else Set.empty
   picked <- Game.chooseAmong Prompt.ChooseDungeon pid (Set.toAscList eligible)
   Foldable.for_ picked $ \printingId -> do
     -- Re-read, because the choice above wrote the answer into the transcript:

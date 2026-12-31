@@ -34,6 +34,7 @@ import qualified Parun.Engine.Mulligan as Mulligan
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PregameExile as PregameExile.Engine
+import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.RuleFamily as RuleFamily
 import qualified Parun.Engine.Scheme as Scheme
 import qualified Parun.Engine.Seating as Seating
@@ -489,7 +490,7 @@ intoSideDeck kind pid oid gs =
           }
 
 newGame :: HandActionPerformer.HandActionPerformer -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Game.Type.Game ()
-newGame perform matchup = do
+newGame perform matchup = Restart.untilDecided $ do
   -- CR 904.2 / 904.6 / 103.1b. Ahead of claimStartingPlayer, so CR 103.1c still
   -- supersedes it, and of createDeck, whose CR 904.13b shared total reads the
   -- teams.
@@ -512,7 +513,7 @@ newGame perform matchup = do
   -- replay starts, shows every library.
   communal <- State.gets (GameSettings.singlePlanarDeck . MatchScope.settings . GameState.match)
   let ownDecks = filter (\kind -> not (communal && kind == SideDeck.Planar)) [minBound .. maxBound]
-  Foldable.for_ (NonEmpty.toList matchup) (uncurry createDeck)
+  Foldable.for_ (NonEmpty.toList matchup) (\(pid, deck) -> Restart.forPlayer pid () (createDeck pid deck))
   -- CR 809.4 and CR 808.4, ahead of CR 103.1c's claim.
   randomEmperorFirst
   randomTeamFirst
@@ -542,7 +543,7 @@ newGame perform matchup = do
   --
   -- In TURN ORDER (CR 101.4); no reveal depends on another's, so the order is
   -- not observable.
-  Foldable.for_ seated Companion.reveal
+  Foldable.for_ seated (\pid -> Restart.forPlayer pid () (Companion.reveal pid))
   -- CR 103.2d, after CR 103.2b's reveal.
   drawStickerSheets seated
   -- CR 407.2: after CR 103.1 and before CR 103.5's draws.
@@ -561,7 +562,7 @@ newGame perform matchup = do
 -- their first turn begins (CR 302.6).
 takeGameStartActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 takeGameStartActions perform seated =
-  Foldable.for_ seated $ \pid -> do
+  Foldable.for_ seated $ \pid -> Restart.forPlayer pid () $ do
     actions <- State.gets (Vanguard.gameStartActionsOf pid)
     Foldable.for_ actions (\(oid, action) -> perform oid pid (HandAction.effects action))
 
@@ -648,7 +649,7 @@ toLibraryCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Library, Obj
 -- Restricted to EXILE because every card CR 728.5 reaches sits there. A subgame
 -- exempts nothing.
 startGameFromCards :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
-startGameFromCards perform exemptions = do
+startGameFromCards perform exemptions = Restart.untilDecided $ do
   -- CR 728.2 / CR 713.8, BEFORE `gs` is read: `commanderIds` and `vanguardIds`
   -- ask Commander.isCommander and Vanguard.isVanguard of `gs`, so a component
   -- minted outside it could not be recognised as CR 903.6's commander.
@@ -769,9 +770,9 @@ startGameFromCards perform exemptions = do
   -- back face down and CR 702.106a asks a fresh name
   -- (`data/scenarios/conspiracy/`'s cr-728-1-702-106a).
   Foldable.for_ owners $ \pid -> do
-    Foldable.for_ (filter (\oid -> fmap Object.owner (Map.lookup oid rebuilt) == Just pid) (Set.toAscList conspiracyIds)) (Conspiracy.hideAgenda pid)
-    chooseConspiracies pid
-    exileBeforeShuffling pid
+    Foldable.for_ (filter (\oid -> fmap Object.owner (Map.lookup oid rebuilt) == Just pid) (Set.toAscList conspiracyIds)) (Restart.forPlayer pid () . Conspiracy.hideAgenda pid)
+    Restart.forPlayer pid () (chooseConspiracies pid)
+    Restart.forPlayer pid () (exileBeforeShuffling pid)
   -- CR 103.1c after CR 728.1a's determination: a conspiracy stays in the
   -- command zone through a restart (CR 315.3), so it claims again.
   claimStartingPlayer
@@ -788,7 +789,7 @@ startGameFromCards perform exemptions = do
   -- CR 103.3a / 730.2a.
   Foldable.for_ owners (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   -- CR 103.2b, after every starting deck is recorded above.
-  Foldable.for_ seated Companion.reveal
+  Foldable.for_ seated (\pid -> Restart.forPlayer pid () (Companion.reveal pid))
   -- CR 103.2d, after CR 103.2b's reveal.
   drawStickerSheets seated
   -- CR 407.2, before CR 103.5's draws.

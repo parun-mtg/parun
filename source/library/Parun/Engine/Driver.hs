@@ -73,11 +73,11 @@ pickedToChoose = maybe id (Event.recordEvent . GameEvent.PickedToChooseStarter)
 -- | Whole steps (CR 500.1) from a state, until the game has a result, the
 -- budget is spent, or the predicate holds. In Grand Melee the budget counts
 -- Engine.runStep's units instead (CR 807.4b).
-drive :: (Monad m) => [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Natural.Natural -> (GameState.GameState -> m Bool) -> GameState.GameState -> m GameState.GameState
-drive observers answerer budget stop gs = do
+drive :: (Monad m) => Fold m -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Natural.Natural -> (GameState.GameState -> m Bool) -> GameState.GameState -> m GameState.GameState
+drive fold observers answerer budget stop gs = do
   stopping <- stop gs
   if budget == 0 || Maybe.isJust (GameState.result gs) || stopping
     then pure gs
     else do
-      (_, next) <- Engine.runGameAsked (ask observers answerer) gs Engine.runStep
-      drive observers answerer (budget - 1) stop next
+      (_, next) <- fold (ask observers answerer) (State.runStateT Engine.runStep gs)
+      drive fold observers answerer (budget - 1) stop next
