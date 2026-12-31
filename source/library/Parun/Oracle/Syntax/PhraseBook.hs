@@ -8,6 +8,7 @@ module Parun.Oracle.Syntax.PhraseBook where
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -26,14 +27,19 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BoundMeasure as BoundMeasure
+import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -42,6 +48,7 @@ import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.DeclaredRole as DeclaredRole
+import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
@@ -52,18 +59,22 @@ import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -75,6 +86,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -85,9 +97,11 @@ import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollTrigger as RollTrigger
@@ -162,6 +176,38 @@ entries =
     entry "crewed by ~ this turn" (Described (Filter.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Source))),
     -- CR 608.2i.
     entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype Subtype.Spider, Filter.IsInZone Zone.Battlefield, yours])) False)),
+    entry "for each opponent, choose a creature with the greatest power among creatures that player controls. destroy those creatures" $
+      Instructed
+        [ Effect.ForEach
+            ForEach.MkForEach
+              { ForEach.ref = ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing Nothing),
+                ForEach.members = LoopMembers.Every,
+                ForEach.slot = slot "player",
+                ForEach.body =
+                  Seq.singleton $
+                    Effect.ChoosePermanents
+                      ChoosePermanents.MkChoosePermanents
+                        { ChoosePermanents.permanents =
+                            anyOne $
+                              Filter.And
+                                [ Filter.HasCardType CardType.Creature,
+                                  Filter.HeldByBound Holder.Controller (slot "player"),
+                                  Filter.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)))
+                                ],
+                          ChoosePermanents.slot = slot "chosen",
+                          ChoosePermanents.pileChooser = Nothing,
+                          ChoosePermanents.rest = Nothing,
+                          ChoosePermanents.linked = False,
+                          ChoosePermanents.act = Nothing,
+                          ChoosePermanents.secret = False
+                        },
+                ForEach.individually = False,
+                ForEach.payGate = Nothing,
+                ForEach.outcomes = Map.empty,
+                ForEach.order = LoopOrder.Apnap
+              },
+          Effect.Destroy Destroy.MkDestroy {Destroy.ref = ObjectRef.InSlot (slot "chosen"), Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}
+        ],
     entry "from the Lorwyn Eclipsed expansion" (FromSet (Text.pack "ECL")),
     entry "it was the second spell you cast this turn" . Asked . Condition.Compares $
       Compares.MkCompares
@@ -192,7 +238,15 @@ entries =
         ],
     -- CR 500.9.
     entry "that player gets an additional upkeep step after this step" (Instructed [Effect.AddStep (Phase.Beginning BeginningStep.Upkeep)]),
+    -- CR 903.3.
+    entry "the greatest mana value of a commander they own on the battlefield or in the command zone" . Amount . Quantity.Count $
+      Count.MkCount Scope.Type.Anywhere (Filter.And [Filter.IsCommander, Filter.HeldByRecipient Holder.Owner, Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]) (Aggregation.Greatest (Quantity.Measure Measure.ManaValue)),
     entry "the number of turns you have begun" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
+    entry "the power of the creature they exiled" . Amount . Quantity.Count $
+      Count.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "chosen")) (Filter.HeldByRecipient Holder.Controller) (Aggregation.Total (Quantity.Measure Measure.Power)),
+    entry "they may play those cards until the end of their next turn" $
+      Instructed
+        [let they = PlayerRef.HolderOfBound Holder.Controller Hop.Itself Target.becameSlot in playing (Duration.UntilEndOfNextTurnOf they) they (ObjectRef.InSlot (slot "exiled")) ManaSpending.AsProduced],
     entry "they attacked you and/or a planeswalker you control" . Asked . Condition.Compares $
       let attacked kind = Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Attacked (Just kind) (Just PlayerRelation.You) Nothing)
        in Compares.MkCompares
@@ -266,6 +320,10 @@ playing duration who cards how =
 
 moving :: Zone.Zone -> ObjectRef.ObjectRef -> Maybe Zone.Zone -> LibraryPlacement.LibraryPlacement -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 moving zone ref origin placement = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ref, MoveToZone.zone = zone, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = origin, MoveToZone.placement = placement, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
+
+-- | One permanent of your choice.
+anyOne :: Filter.Filter Keyword.Keyword -> ChosenPermanents.ChosenPermanents
+anyOne f = ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = f, ChosenPermanents.chooser = you, ChosenPermanents.count = HowMany.one, ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}
 
 entry :: String -> Meaning -> Entry
 entry = MkEntry . Text.pack

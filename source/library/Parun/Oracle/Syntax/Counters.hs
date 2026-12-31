@@ -102,7 +102,7 @@ numbered =
         Effect.RemoveCountersAmong r | WhichCounters.OfKind k <- RemoveCountersAmong.kind r -> [Text.unpack (CounterWord.counterWord k) <> " ", ""]
         _ -> [""]
       noted slot e s = Foldable.foldr (\k -> Scope.tallying True (k <> "counter removed", k <> "counters removed") (Quantity.InSlot slot)) s (kinds e)
-   in Reference.foretold ["removed this way"] "removed" get set noted
+   in Reference.foretold ["removed this way", " that many ", " that much "] "removed" get set noted
 
 -- | Counters put, where later words name what they were put on: "each creature
 -- that had a +1/+1 counter put on it this way" (CR 608.2c).

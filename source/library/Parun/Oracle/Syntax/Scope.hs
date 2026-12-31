@@ -336,7 +336,7 @@ data Scope = MkScope
     -- | What chance decided last.
     chance :: Maybe Chance,
     -- | What "that much" and "that many" are: the amount of the event that
-    -- triggered.
+    -- triggered, or how many an instruction moved or said.
     much :: Maybe Quantity.Quantity,
     -- | What an instruction or a cost before is asked the number of: "card
     -- discarded", in both numbers, which "this way" follows. What is not

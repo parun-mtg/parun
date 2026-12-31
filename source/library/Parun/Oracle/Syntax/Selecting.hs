@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.Selecting where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -20,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -40,9 +42,12 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayersWho as PlayersWho
@@ -260,18 +265,42 @@ selecting doing =
         Effect.Sacrifice _ -> True
         _ -> False
       acting = Grammar.before " and " (Grammar.admitting (const (not . sacrifices)) (agreeing doing))
+      -- "Each opponent exiles a creature they control", all at once (CR 101.4).
+      given = Grammar.before " exiles " (Grammar.partial (Just . pure . flip (,) Nothing) (\ps -> case ps of [(p, Nothing)] -> Just p; _ -> Nothing) Picking.numbers)
+      theirs holder ((n, f), cap) =
+        let mine = Filter.HeldByBound Holder.Controller holder
+            (others_, fs) = List.partition compared (List.delete mine (Noun.conjuncts f))
+         in ((n, Noun.conjunction (fs <> [mine] <> others_)), cap)
+      compared f = case f of
+        Filter.Measures m | Operand.OfEachOtherCandidate _ <- Measures.operand m -> True
+        _ -> False
+      ours holder ((n, f), cap) = ((n, Noun.conjunction (List.delete (Filter.HeldByBound Holder.Controller holder) (Noun.conjuncts f))), cap)
+      exile slot = Move.moving Zone.Exile Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot slot)
+      yielded who holder slots ps acts e t1 s1 = do
+        Monad.guard (Foldable.null acts && fmap exile slots == [e] && (case who of One _ -> False; Each _ _ -> True))
+        form <- [ps, fmap (ours holder) ps]
+        fmap (Bifunctor.bimap (t1 <>) (named who holder slots ps)) (Grammar.render (Scope.rarely given) (choosing holder s1) form)
+      yielding s t = do
+        (who, s1, t1) <- Grammar.parse chooser s t
+        Monad.guard (case who of One _ -> False; Each _ _ -> True)
+        holder <- Attempt.each (fresh "player" s)
+        (ps, s2, t2) <- Grammar.parse given (choosing holder s1) t1
+        slot <- Attempt.each (fresh "chosen" s)
+        let picks_ = fmap (theirs holder) ps
+        pure (whole who holder (fmap (choice_ holder slot) picks_) <> [exile slot], named who holder [slot] picks_ s2, t2)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens chooser,
-          Grammar.parse = \s t -> do
-            (who, s1, t1) <- Grammar.parse chooser s t
-            holder <- Attempt.each (case who of One slot -> [slot]; Each _ _ -> fresh "player" s)
-            (ps, s2, t2) <- Grammar.parse (chosen who) (choosing holder s1) t1
-            let slots = take (Foldable.length ps) (filter (\n -> Set.notMember n (Scope.filled s)) (names "chosen"))
-                choices = zipWith (choice_ holder) slots ps
-                s3 = named who holder slots ps s2
-                leaving = fmap (\((), after, rest) -> (whole who holder choices <> [sacrificed (others who holder slots ps)], after, rest)) (Grammar.parse resting s3 t2)
-                done = fmap (\(e, after, rest) -> (if apiece who e then whole who holder (choices <> [e]) else whole who holder choices <> [e], after {Scope.plural = Scope.plural s3, Scope.chooser = Scope.chooser s3}, rest)) (Grammar.parse acting (within who holder ps s3) t2)
-            leaving <> done <> pure (whole who holder choices, s3, t2),
+          Grammar.parse = \s t ->
+            yielding s t <> do
+              (who, s1, t1) <- Grammar.parse chooser s t
+              holder <- Attempt.each (case who of One slot -> [slot]; Each _ _ -> fresh "player" s)
+              (ps, s2, t2) <- Grammar.parse (chosen who) (choosing holder s1) t1
+              let slots = take (Foldable.length ps) (filter (\n -> Set.notMember n (Scope.filled s)) (names "chosen"))
+                  choices = zipWith (choice_ holder) slots ps
+                  s3 = named who holder slots ps s2
+                  leaving = fmap (\((), after, rest) -> (whole who holder choices <> [sacrificed (others who holder slots ps)], after, rest)) (Grammar.parse resting s3 t2)
+                  done = fmap (\(e, after, rest) -> (if apiece who e then whole who holder (choices <> [e]) else whole who holder choices <> [e], after {Scope.plural = Scope.plural s3, Scope.chooser = Scope.chooser s3}, rest)) (Grammar.parse acting (within who holder ps s3) t2)
+              leaving <> done <> pure (whole who holder choices, s3, t2),
           Grammar.render = \s es -> do
             (who, holder, inner, more) <- case es of
               Effect.ForEach f : more
@@ -293,7 +322,7 @@ selecting doing =
               [] -> [(t1 <> t2, s3)]
               [e]
                 | e == sacrificed (others who holder slots ps), (case who of One _ -> True; Each _ _ -> Foldable.null acts) -> fmap (\(t3, after) -> (t1 <> t2 <> t3, after)) (Grammar.render resting s3 ())
-                | (case who of One _ -> True; Each _ _ -> Foldable.null more == apiece who e) -> fmap (\(t3, after) -> (t1 <> t2 <> t3, after {Scope.plural = Scope.plural s3, Scope.chooser = Scope.chooser s3})) (Grammar.render acting (within who holder ps s3) e)
+                | (case who of One _ -> True; Each _ _ -> Foldable.null more == apiece who e) -> yielded who holder slots ps acts e t1 s1 <> fmap (\(t3, after) -> (t1 <> t2 <> t3, after {Scope.plural = Scope.plural s3, Scope.chooser = Scope.chooser s3})) (Grammar.render acting (within who holder ps s3) e)
               _ -> []
         }
 

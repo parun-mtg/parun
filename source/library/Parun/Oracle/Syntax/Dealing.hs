@@ -256,15 +256,17 @@ overdealt = exceeding (Grammar.choice [Grammar.word "excess damage is dealt to t
 exceeding :: Grammar () -> Grammar Condition.Type.Condition
 exceeding g =
   let some slot = Comparing.compares (Quantity.InSlot slot) Comparison.AtLeast 1
+      -- "Create that many" after it.
+      much slot after = (Reference.reading slot after) {Scope.much = Just (Quantity.InSlot slot)}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             slot <- foldMap pure (Scope.excess s)
-            fmap (\((), after, rest) -> (some slot, Reference.reading slot after, rest)) (Grammar.parse g s t),
+            fmap (\((), after, rest) -> (some slot, much slot after, rest)) (Grammar.parse g s t),
           Grammar.render = \s c -> do
             slot <- foldMap pure (Scope.excess s)
             Monad.guard (some slot == c)
-            fmap (fmap (Reference.reading slot)) (Grammar.render g s ())
+            fmap (fmap (much slot)) (Grammar.render g s ())
         }
 
 -- | What a dealer deals: so much to each of so many.
