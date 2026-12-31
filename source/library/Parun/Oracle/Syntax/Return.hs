@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
@@ -34,6 +35,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -564,6 +566,16 @@ move manner =
 interredThisTurn :: Set.Set Zone.Zone -> Bool -> Noun.Conjunct
 interredThisTurn from discarded = Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = from, EnteredZone.to = Zone.Graveyard, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = discarded}
 
+-- | "Turn the exiled card face up. If it's a creature card, put it onto the
+-- battlefield under your control", of what another ability of the source exiled
+-- (CR 607.2a).
+unveiled :: Grammar [Effect]
+unveiled =
+  Reference.forgetting . Grammar.exactly "turn the exiled card face up. if it's a creature card, put it onto the battlefield under your control" $
+    [ Effect.TurnFaceUp (PhraseBook.exiledWith Nothing),
+      PhraseBook.moving Zone.Battlefield (PhraseBook.exiledWith (Just (Filter.HasCardType CardType.Creature))) Nothing LibraryPlacement.defaultValue
+    ]
+
 -- | Every card of a description in your graveyard, with what the words after it
 -- say of when it was put there.
 fallen :: String -> Noun.Conjunct -> Oracle.Filter.Number -> Grammar ObjectRef.ObjectRef
@@ -786,3 +798,19 @@ putting r =
         -- Permanents that player controls.
         ObjectRef.EachMatching f -> foldMap (\g -> case g of Filter.HeldByBound Holder.Controller slot -> [PlayerRef.InSlot slot]; _ -> []) (Noun.conjuncts f)
         _ -> []
+
+-- | "Put those cards onto the battlefield under your control. They're black Zombies
+-- in addition to their other colors and types and they gain decayed", which they
+-- are and have as they enter (CR 611.2e).
+arrayed :: Grammar Effect -> Grammar Effect
+arrayed g =
+  let make (e, ((hues, kind), k)) = case e of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.fromList [Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.fromList hues), Modification.CreatureSubtype ChangeMode.InAddition kind, Modification.GainKeyword k]}}
+        _ -> e
+      match e = case e of
+        Effect.MoveToZone m | [Modification.Colors _ _ hues, Modification.CreatureSubtype _ kind, Modification.GainKeyword k] <- Foldable.toList (EntryRiders.characteristics (MoveToZone.riders m)) -> Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.empty}}, ((Set.toList hues, kind), k))
+        _ -> Nothing
+      color = Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])
+      kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (Oracle.Filter.pluralOf w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      worn = Grammar.both (Grammar.both (Grammar.after (Grammar.listed "and" color) " ") (Grammar.after kinds " in addition to their other colors and types and they gain ")) Syntax.Keyword.keyword
+   in Grammar.choice [Grammar.mentioning " in addition to their other colors and types" (Grammar.embed make match (Grammar.both g (Grammar.before ". they're " worn))), g]

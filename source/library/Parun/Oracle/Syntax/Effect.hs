@@ -81,6 +81,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.Clause as Clause
@@ -229,7 +230,7 @@ stated =
     Selecting.evening,
     Grammar.only Apiece.siding,
     Grammar.only Apiece.sorted,
-    Grammar.only Apiece.raised,
+    Grammar.only (Return.arrayed Apiece.raised),
     Apiece.spared,
     Grammar.only Selecting.wording,
     Grammar.only Turn.adding,
@@ -252,6 +253,8 @@ stated =
     Grammar.only Retargeting.choosing,
     Grammar.only Static.unlimited,
     Changing.licid,
+    Changing.assembled,
+    Return.unveiled,
     Doing.housed (Pile.instruction Pile.Told),
     Doing.housed (Pile.instruction Pile.Allowed)
   ]
@@ -491,6 +494,7 @@ sentence =
               recounted,
               Changing.retaining (Sentence.defining together),
               Sentence.overall together,
+              Sentence.rounding together,
               Sentence.defining (Reference.apiece (instruction Mood.Stated))
             ],
           Grammar.only Sentence.rebounding,
@@ -778,9 +782,10 @@ mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
   let -- "The exiled card" of 'Offer.casting' is what another ability exiled (CR
       -- 607.2a), so not where this one exiles something; 'Offer.copying' tells the
-      -- two apart itself.
+      -- two apart itself, and "a creature spell from among cards exiled with ~" is
+      -- any of them.
       linked e = case e of
-        Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> not (OfferCast.copied o)
+        Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> not (OfferCast.copied o) && Maybe.isNothing (CastOffer.restriction (OfferCast.offer o))
         Effect.ArmDelayedTrigger _ -> Foldable.any (Foldable.any (Foldable.any linked . Mode.allEffects) . Modal.modes) (fmap (\(_, _, m) -> m) (Reflexive.deferred e))
         _ -> False
       exiles e = case e of

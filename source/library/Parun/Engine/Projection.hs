@@ -4845,6 +4845,8 @@ measureReads measure = case measure of
   -- copiable values (CR 709.5).
   Measure.UnlockedDoors -> Set.empty
   Measure.LockedDoors -> Set.empty
+  -- CR 201.1's names have no Aspect.
+  Measure.AlphabeticalPlace -> Set.empty
   -- CR 601.2b: a choice made as the spell was cast, no layer's.
   Measure.ModesChosen -> Set.empty
   -- CR 601.2c: likewise.
@@ -4861,6 +4863,8 @@ traitReads trait = case trait of
   Trait.Color -> Set.singleton Colors
   -- Names have no Aspect.
   Trait.Name -> Set.empty
+  Trait.NameWord -> Set.empty
+  Trait.NameInitial -> Set.empty
   -- CR 108.3: no Modification writes an owner.
   Trait.Owner -> Set.empty
   Trait.Controller -> Set.singleton Controller
@@ -4899,6 +4903,7 @@ filterReads f = case f of
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameWordsAtLeast _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
+  Filter.Type.NameBeginsWithChosenLetter -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
   -- CR 613.1f.
@@ -5252,6 +5257,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasName _ -> False
   Filter.Type.NameWordsAtLeast _ -> False
   Filter.Type.NameContains _ -> False
+  Filter.Type.NameBeginsWithChosenLetter -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False
@@ -5646,6 +5652,7 @@ quantityReads q = case q of
   Quantity.Type.LifeTotal _ -> Set.empty
   Quantity.Type.StartingLifeTotal _ -> Set.empty
   Quantity.Type.StartingDeckSize _ -> Set.empty
+  Quantity.Type.MinimumDeckSize _ -> Set.empty
   Quantity.Type.Speed _ -> Set.empty
   Quantity.Type.IsMonarch _ -> Set.empty
   Quantity.Type.Boons _ -> Set.empty
@@ -5671,6 +5678,7 @@ quantityReads q = case q of
   Quantity.Type.CountersMovedThisTurn {} -> Set.empty
   Quantity.Type.LettersOnNameStickers _ -> Set.empty
   Quantity.Type.LettersInName _ -> Set.empty
+  Quantity.Type.WordsInName -> Set.empty
   Quantity.Type.NameStickers _ -> Set.empty
   Quantity.Type.PowerOfStickers -> Set.empty
   Quantity.Type.ToughnessOfStickers -> Set.empty
@@ -5755,6 +5763,7 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.CounterKinds -> Set.empty
   -- CR 201.1's names have no Aspect.
   Aggregation.Distinct DistinctOf.Names -> Set.empty
+  Aggregation.Distinct DistinctOf.NameLetters -> Set.empty
   Aggregation.MostSharing trait -> traitReads trait
   -- CR 201.1 likewise.
   Aggregation.DistinctNames -> Set.empty

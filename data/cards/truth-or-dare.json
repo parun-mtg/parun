@@ -1,0 +1,147 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "modeChooser": "Opponent",
+      "name": "Truth or Dare",
+      "oracleText": "Target opponent chooses one —\n• Truth — That player plays with their hand revealed for the rest of the game.\n• Dare — Mill all but the bottom ten cards of that player's library. (To mill, put the top card of that library into its owner's graveyard.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "AffectPlayers",
+                    "value": {
+                      "duration": {
+                        "type": "Indefinite"
+                      },
+                      "effect": {
+                        "type": "Shows",
+                        "value": {
+                          "cards": "Hand",
+                          "to": "Everyone"
+                        }
+                      },
+                      "players": {
+                        "type": "Named",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "shown"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "shown": {
+                "filter": {
+                  "type": "IsPlayer",
+                  "value": {
+                    "type": "InSlot",
+                    "value": "modeChooser"
+                  }
+                },
+                "pool": {
+                  "type": "Players"
+                }
+              }
+            }
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Mill",
+                    "value": {
+                      "player": {
+                        "type": "InSlot",
+                        "value": "milled"
+                      },
+                      "quantity": {
+                        "type": "NonNegative",
+                        "value": {
+                          "type": "Plus",
+                          "value": {
+                            "left": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "InSlot",
+                                      "value": "milled"
+                                    },
+                                    "zone": "Library"
+                                  }
+                                }
+                              }
+                            },
+                            "right": {
+                              "type": "Literal",
+                              "value": -10
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "milled": {
+                "filter": {
+                  "type": "IsPlayer",
+                  "value": {
+                    "type": "InSlot",
+                    "value": "modeChooser"
+                  }
+                },
+                "pool": {
+                  "type": "Players"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

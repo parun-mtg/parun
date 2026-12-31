@@ -3437,9 +3437,9 @@ tollPayable payer charges gs = case charges of
 -- None in range is unreachable: Emperor's two contiguous teams put an attacking
 -- player in every seat's range.
 --
--- Unprinted: a row naming the defending player. Parun.CardSpec's "CR 509.1a no
--- card hands a combat declaration to the defending player" keeps it out of card
--- data.
+-- Unprinted: a row naming the defending player. Parun.CardSpec's "CR
+-- 509.1a / 601.2c no card hands a combat declaration to the defending player, or
+-- targets to a role" keeps it out of card data.
 rowChooser :: HandedChoice.HandedChoice -> RowSource.RowSource -> PlayerEffect.Type.PlayerEffect -> Game.Type.Game (Maybe PlayerId.PlayerId)
 rowChooser choice source effect = do
   gs <- State.get

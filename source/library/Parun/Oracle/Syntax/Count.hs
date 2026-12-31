@@ -187,6 +187,10 @@ objects number =
               (Grammar.both (Grammar.both (Noun.phrase Noun.Card number) pile) (Noun.sharing Noun.Card))
         ]
 
+-- | "The exiled cards used to craft it" (CR 702.167c).
+crafted :: Grammar Count
+crafted = Grammar.embed (const (members Zone.Exile anyone Exiled.materials)) (const (Just ())) (Grammar.before "the " (Exiled.crafted Oracle.Filter.Plural))
+
 -- | "Creatures you control and creature cards in your graveyard", of which a
 -- number is the greatest.
 gathered :: Grammar Count
@@ -300,7 +304,7 @@ counting number =
         [ counted (objects number),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) summed,
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) (Grammar.exactly "creature that attacked this turn" attackers),
-          aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (Grammar.choice [objects Oracle.Filter.Plural, Record.spells Oracle.Filter.Plural])),
+          aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (Grammar.choice [objects Oracle.Filter.Plural, Record.spells Oracle.Filter.Plural, crafted])),
           -- CR 201.2b.
           aggregated (const Aggregation.DistinctNames) (\a -> Monad.guard (a == Aggregation.DistinctNames)) (Grammar.both (Grammar.word "differently named ") (objects number)),
           -- CR 700.4.
@@ -384,7 +388,15 @@ owning =
       match q = case q of
         Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus _ (Quantity.Count c))) -> Monad.guard (make (Count.filter c) == q) *> Just (Count.filter c)
         _ -> Nothing
-   in Grammar.embed make match (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " you own in exile and in your graveyard")
+      cards = Noun.phrase Noun.Card Oracle.Filter.Plural
+      both_ = " you own in exile and in your graveyard"
+      -- What is said of them after where they are.
+      trailing =
+        Grammar.partial
+          (\(fs, qs) -> Monad.guard (not (Foldable.null qs)) *> Just (make (Noun.conjunction (filter (/= Filter.And []) fs <> qs))))
+          (fmap (List.partition (\f -> not (Noun.isQualifier f || Oracle.Filter.isDisjunction f)) . Noun.conjuncts) . match)
+          (Grammar.both (Grammar.after cards both_) (Noun.qualifiers Noun.Card Oracle.Filter.Plural))
+   in Grammar.choice [Grammar.embed make match (Grammar.after (Noun.filtered cards) both_), Grammar.mentioning both_ trailing]
 
 -- | "The highest life total among all players" (CR 119).
 extreme :: Grammar Quantity.Quantity
@@ -770,7 +782,14 @@ halvedOf g =
   Grammar.embed
     (\((q, a), rounding) -> (Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = rounding, Quotient.quantity = q, Quotient.divisor = Quantity.Literal 2}), a))
     (\(q, a) -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient rounding n _)) -> Just ((n, a), rounding); _ -> Nothing)
-    (Grammar.both g (Grammar.spelled [(Text.pack ", rounded up", Rounding.Up), (Text.pack ", rounded down", Rounding.Down)]))
+    (Grammar.both g rounded)
+
+-- | ", rounded up", or nothing where 'Scope.rounding' has it.
+rounded :: Grammar Rounding.Rounding
+rounded =
+  let said = Grammar.spelled [(Text.pack ", rounded up", Rounding.Up), (Text.pack ", rounded down", Rounding.Down)]
+      way s = maybe said (Grammar.exactly "") (Scope.rounding s)
+   in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (way s) s t, Grammar.render = \s r -> Grammar.render (way s) s r}
 
 -- | "Half X cards, rounded down", given the noun.
 halfX :: String -> Grammar Quantity.Quantity
@@ -809,6 +828,8 @@ term =
           (Quantity.Devotion . Devotion.MkDevotion Reference.you . DevotionColors.Listed . Set.fromList)
           (\q -> case q of Quantity.Devotion (Devotion.MkDevotion _ (DevotionColors.Listed cs)) -> Just (Set.toAscList cs); _ -> Nothing)
           (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])))
+      -- Of one card, or of several together.
+      ofMaterials = Grammar.partial (\(m, ()) -> case m of Quantity.Measure x -> Just (ofPile ExiledPile.CraftMaterials x); _ -> Nothing) (\q -> case q of Quantity.AgainstExiledPile p | Quantity.Measure x <- AgainstExiledPile.quantity p, ofPile ExiledPile.CraftMaterials x == q -> Just (Quantity.Measure x, ()); _ -> Nothing)
    in flip Grammar.rather PhraseBook.amounts . Grammar.choice $
         [ thisWay " this way" (\(one, several) -> Monad.guard (Foldable.null several) *> ["the " <> one]),
           Grammar.before "the number of " (counting Oracle.Filter.Plural),
@@ -830,6 +851,7 @@ term =
           Scope.rarely (Grammar.before "the " (brought Scope.Whole)),
           Scope.rarely (Grammar.admitting (\s _ -> Foldable.elem (Scope.Whole, Text.pack "damage") (Scope.brought s)) (Grammar.exactly "that damage" (Quantity.InSlot Target.thatMuchSlot))),
           Grammar.before "the total number of " owning,
+          Scope.rarely (Grammar.before "the number of " owning),
           Grammar.choice (fmap (\kind -> Grammar.exactly ("the total number of " <> Text.unpack (Oracle.Cost.playerCounterWord kind) <> " counters among players") (countersAmong (Just kind))) [minBound .. maxBound]),
           Grammar.exactly "the total number of cards in all players' hands" (Quantity.Count (members Zone.Hand anyone (Filter.And []))),
           Grammar.exactly "the greatest mana value of a commander you own on the battlefield or in the command zone" (commanded [Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]),
@@ -855,12 +877,18 @@ term =
           -- The card another ability of the source exiled, said as it leaves (CR
           -- 607.2a).
           Grammar.admitting (\s _ -> Scope.permanent s && not (Scope.quoted s) && Scope.departed s == Just Target.selfSlot) (Grammar.exactly "the mana value of the exiled card" ofExiled),
+          ofMaterials (Grammar.both (Grammar.before "the total " (Grammar.after measure " of the ")) (Exiled.crafted Oracle.Filter.Plural)),
+          ofMaterials (Grammar.both (Grammar.before "the " (Grammar.after measure " of the ")) (Exiled.crafted Oracle.Filter.Singular)),
           Chance.result
         ]
 
 -- | The mana value of what the source's own abilities exiled.
 ofExiled :: Quantity.Quantity
-ofExiled = Quantity.AgainstExiledPile AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.OwnAbilities, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure Measure.ManaValue}
+ofExiled = ofPile ExiledPile.OwnAbilities Measure.ManaValue
+
+-- | A characteristic of the cards of a pile, added up.
+ofPile :: ExiledPile.ExiledPile -> Measure.Measure -> Quantity.Quantity
+ofPile pile_ measure = Quantity.AgainstExiledPile AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = pile_, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure measure}
 
 -- | "~'s intensity".
 intensity :: Grammar Quantity.Quantity

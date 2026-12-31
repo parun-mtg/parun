@@ -193,7 +193,8 @@ action person who =
       unspaced base third = if person == Mood.Third then third else base
       -- What was manifested is a creature (CR 701.40a).
       manifests = Reference.filling "manifested" (\e -> case e of Effect.ManifestDread m -> ManifestDread.slot m; _ -> Nothing) (\slot e -> case e of Effect.ManifestDread m -> Effect.ManifestDread m {ManifestDread.slot = slot}; _ -> e) (\slot _ s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}) $ Grammar.exactly (verb "manifest" "manifests" <> "dread") (Effect.ManifestDread ManifestDread.MkManifestDread {ManifestDread.player = who, ManifestDread.quantity = Quantity.Literal 1, ManifestDread.slot = Nothing})
-      discovers = Grammar.embed (\n -> Effect.Discover Discover.MkDiscover {Discover.player = who, Discover.quantity = n, Discover.slot = Nothing}) (\e -> case e of Effect.Discover d -> Just (Discover.quantity d); _ -> Nothing) (Grammar.before (verb "discover" "discovers") Number.amount)
+      -- CR 701.57c.
+      discovers = Reference.foretold ["the discovered card"] "discovered" (\e -> case e of Effect.Discover d -> Discover.slot d; _ -> Nothing) (\slot e -> case e of Effect.Discover d -> Effect.Discover d {Discover.slot = slot}; _ -> e) (\_ _ s -> s) $ Grammar.embed (\n -> Effect.Discover Discover.MkDiscover {Discover.player = who, Discover.quantity = n, Discover.slot = Nothing}) (\e -> case e of Effect.Discover d -> Just (Discover.quantity d); _ -> Nothing) (Grammar.before (verb "discover" "discovers") Number.amount)
       -- CR 701.53a.
       incubates =
         Grammar.embed

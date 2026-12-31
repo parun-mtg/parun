@@ -1172,7 +1172,7 @@ canEnter resolution entry target g =
   let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
       shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
       asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
-      staysPut = Foldable.any (Event.cardStaysPut entry) (Game.cardOf target g) || Foldable.any Game.tokenHasLeftTheBattlefield (Game.lookupObject target g)
+      staysPut = Foldable.any (Event.cardStaysPut entry (Projection.cardTypesOf target g)) (Game.cardOf target g) || Foldable.any Game.tokenHasLeftTheBattlefield (Game.lookupObject target g)
       owner = fmap Object.owner (Game.lookupObject target g)
       chooser = entryHandover resolution g (EntryRiders.under entry) >>= \seats -> fst (seats target) Applicative.<|> owner
       hostless = case chooser of
@@ -3101,7 +3101,7 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         movable = Map.intersectionWith Set.intersection current fresh
         unasked = Foldable.and (Map.elems (Map.mapWithKey settled held))
     Monad.unless (unasked && not (Foldable.any (divisionMoves (Object.bindings copy) movable) (Map.keys current))) $ do
-      answer <- if unasked then pure held else Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser copyId asked)
+      answer <- if unasked then pure held else Game.choose (Prompt.ChooseTargets (PlayerEffect.targetDecider chooser gs) chooser copyId asked)
       let admits slot (n, offered) picked = picked == Map.findWithDefault Set.empty slot current || (Natural.length picked == n && Set.isSubsetOf picked offered)
           wellFormed =
             Map.keysSet answer == Map.keysSet asked
@@ -3238,7 +3238,7 @@ changeTargetsFor count named selection source chooser controller oid = do
           [] -> pure ()
           [only] -> rebind (reaimDivisions chooser oid Map.empty) only
           first : _ -> do
-            answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid asked)
+            answer <- Game.choose (Prompt.ChooseTargets (PlayerEffect.targetDecider chooser gs) chooser oid asked)
             rebind (reaimDivisions chooser oid Map.empty) (if Foldable.elem answer options then answer else first)
       -- docs/decisions/whether-changing-the-target-keeps-one-target.md: each
       -- OPTION moves every slot to one recipient legal in all of them, matched
@@ -3258,7 +3258,7 @@ changeTargetsFor count named selection source chooser controller oid = do
           [] -> pure ()
           [only] -> rebind (changeDivisions chooser oid) only
           first : _ -> do
-            answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid (Map.singleton asked (1, Map.keysSet options)))
+            answer <- Game.choose (Prompt.ChooseTargets (PlayerEffect.targetDecider chooser gs) chooser oid (Map.singleton asked (1, Map.keysSet options)))
             let chosen = do
                   new <- Set.lookupMin =<< Map.lookup asked answer
                   Map.lookup new options
@@ -3284,7 +3284,7 @@ changeTargetsFor count named selection source chooser controller oid = do
           answer <-
             if Foldable.all settled asked
               then pure (fmap snd asked)
-              else Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid asked)
+              else Game.choose (Prompt.ChooseTargets (PlayerEffect.targetDecider chooser gs) chooser oid asked)
           let admits (n, offered) picked = Natural.length picked == n && Set.isSubsetOf picked offered
               wellFormed =
                 Map.keysSet answer == Map.keysSet asked

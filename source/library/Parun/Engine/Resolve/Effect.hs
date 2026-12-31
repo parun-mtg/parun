@@ -271,10 +271,10 @@ offerCast runSubgame context reading admits named caster optionality verb retake
 --
 -- An uncast copy is deleted as the offer returns, which nothing can observe
 -- (CR 109.1, 400.11c); it bounds Object.zone's placeholder to one resolution.
-offerOutsideCopy :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()
-offerOutsideCopy runSubgame resolving context caster printingIds offer choice = do
+offerOutsideCopy :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> CastObligation.CastObligation -> Game.Type.Game ()
+offerOutsideCopy runSubgame resolving context caster printingIds offer choice optionality = do
   copyIds <- traverse (State.state . Event.mintOutside caster) printingIds
-  let castAmong copies = Monad.void (offerCast runSubgame context (\_ _ -> Nothing) (\_ _ _ -> True) copies caster CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.Once False offer)
+  let castAmong copies = Monad.void (offerCast runSubgame context (\_ _ -> Nothing) (\_ _ _ -> True) copies caster optionality PermissionVerb.Cast Nothing CastRepetition.Once False offer)
   case choice of
     CopyChoice.CastOne -> castAmong copyIds
     CopyChoice.ChooseThenTokenOrCast -> do

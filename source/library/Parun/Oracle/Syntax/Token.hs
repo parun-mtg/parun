@@ -66,7 +66,7 @@ tokens quotation =
               (t, after) <- Grammar.render (token quotation Oracle.Filter.Singular) s c
               pure (Text.unwords [Prose.article t, t], after)
           }
-      plain = Grammar.choice [one, Grammar.both (Grammar.after Number.manifold " ") (token quotation Oracle.Filter.Plural)]
+      plain = Grammar.choice [one, Grammar.both (Grammar.after (Grammar.choice [Number.manifold, Number.stepped Number.unsaid]) " ") (token quotation Oracle.Filter.Plural)]
       -- "A number of 1/1 ... tokens equal to the number of ...".
       equal = Grammar.partial (\(c, q) -> Just (q, c)) (\(q, c) -> Monad.guard (computed q) *> Just (c, q)) (Grammar.before "a number of " (Grammar.both (token quotation Oracle.Filter.Plural) (Grammar.before " equal to " Count.amount)))
       computed q = case q of

@@ -1765,6 +1765,8 @@ library
     Parun.Codec.ProhibitSpec
     Parun.Codec.ProjectedCharacteristics
     Parun.Codec.ProjectedCharacteristicsSpec
+    Parun.Codec.PromoteToCommander
+    Parun.Codec.PromoteToCommanderSpec
     Parun.Codec.Protection
     Parun.Codec.ProtectionSpec
     Parun.Codec.Prototype
@@ -4036,6 +4038,7 @@ library
     Parun.Types.ProhibitedCost
     Parun.Types.Prohibition
     Parun.Types.ProjectedCharacteristics
+    Parun.Types.PromoteToCommander
     Parun.Types.Prompt
     Parun.Types.PromptKind
     Parun.Types.ProposedEvent

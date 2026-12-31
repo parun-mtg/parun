@@ -3,6 +3,7 @@
 module Parun.Types.OfferNamedCopy where
 
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.NamedCopySource as NamedCopySource
@@ -20,6 +21,8 @@ data OfferNamedCopy = MkOfferNamedCopy
     -- | CR 118.12: a cost to pay once the copies are made, the offer standing only if it is.
     payGate :: Maybe PayGate.PayGate,
     -- | What is offered of the copies.
-    choice :: CopyChoice.CopyChoice
+    choice :: CopyChoice.CopyChoice,
+    -- | CR 608.2g: whether the cast is instructed or allowed.
+    optionality :: CastObligation.CastObligation
   }
   deriving (Eq, Ord, Show)

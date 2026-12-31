@@ -56,6 +56,8 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Quotient as Quotient
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
@@ -341,6 +343,9 @@ ofPerson =
                 Comparing.compared (Quantity.LifeTotal who) (Grammar.before has (Grammar.choice [life Comparison.AtMost (Grammar.closed Grammar.digits " or less life"), life Comparison.AtLeast (Grammar.closed Grammar.digits " or more life")])),
                 Comparing.tallying permanents [its] (Grammar.before controls (Comparing.anySome Noun.Permanent)),
                 Grammar.exactly (is <> "the monarch") (Comparing.least 1 (Quantity.IsMonarch (CrownHeld.MkCrownHeld (SoleDesignation.Crown Crown.Monarch) who CrownMoment.Now))),
+                -- CR 107.1: a life total is an integer, so it is less than half where it
+                -- is less than the half rounded up.
+                Grammar.exactly (has <> "less than half their starting life total") (Condition.Compares (Compares.MkCompares (Quantity.LifeTotal who) Comparison.LessThan (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Up (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal who LifeStart.AsGameBegan)) (Quantity.Literal 2)))))),
                 -- CR 608.2i.
                 Grammar.exactly "attacked you during their last turn" (Comparing.least 1 (Quantity.AttackersInTheirLastTurn who Reference.you)),
                 Grammar.exactly (is <> "you") (among (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.You)))

@@ -1201,6 +1201,7 @@ measureNames asking x = case x of
   Measure.Loyalty -> mempty
   Measure.UnlockedDoors -> mempty
   Measure.LockedDoors -> mempty
+  Measure.AlphabeticalPlace -> mempty
   Measure.ModesChosen -> mempty
   -- "With a single target", which is that target.
   Measure.TargetCount -> aimed asking (Filter.And [])

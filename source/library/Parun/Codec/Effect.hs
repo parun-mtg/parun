@@ -124,6 +124,7 @@ import qualified Parun.Codec.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Codec.PreventAllDamage as PreventAllDamage
 import qualified Parun.Codec.PreventNextDamage as PreventNextDamage
 import qualified Parun.Codec.Prohibit as Prohibit
+import qualified Parun.Codec.PromoteToCommander as PromoteToCommander
 import qualified Parun.Codec.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Codec.PutCounters as PutCounters
 import qualified Parun.Codec.PutCountersFrom as PutCountersFrom
@@ -377,7 +378,7 @@ codec cardCodec abilityCodec =
           Arm.payload "GrantCopyCast" GrantCopyCast.codec Effect.GrantCopyCast (\x -> case x of Effect.GrantCopyCast y -> Just y; _ -> Nothing),
           Arm.payload "GrantLookAtExiled" GrantLookAtExiled.codec Effect.GrantLookAtExiled (\x -> case x of Effect.GrantLookAtExiled y -> Just y; _ -> Nothing),
           Arm.payload "MakePlotted" ObjectRef.codec Effect.MakePlotted (\x -> case x of Effect.MakePlotted y -> Just y; _ -> Nothing),
-          Arm.payload "PromoteToCommander" ObjectRef.codec Effect.PromoteToCommander (\x -> case x of Effect.PromoteToCommander y -> Just y; _ -> Nothing),
+          Arm.payload "PromoteToCommander" PromoteToCommander.codec Effect.PromoteToCommander (\x -> case x of Effect.PromoteToCommander y -> Just y; _ -> Nothing),
           Arm.payload "MakeForetold" MakeForetold.codec Effect.MakeForetold (\x -> case x of Effect.MakeForetold y -> Just y; _ -> Nothing),
           Arm.payload "MakeWarped" ObjectRef.codec Effect.MakeWarped (\x -> case x of Effect.MakeWarped y -> Just y; _ -> Nothing),
           Arm.payload "ForEach" forEachCodec Effect.ForEach (\x -> case x of Effect.ForEach y -> Just y; _ -> Nothing),
