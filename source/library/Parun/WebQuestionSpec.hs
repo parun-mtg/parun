@@ -87,6 +87,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CheckAnswer as CheckAnswer
+import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
@@ -133,6 +134,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
@@ -143,6 +145,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
+import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
@@ -225,6 +228,7 @@ import qualified Parun.Web.Replay as Replay
 import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Stops as Stops
+import qualified Parun.Web.Suggestion as Suggestion
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "WebQuestion" $ do
@@ -924,6 +928,40 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "and while watching" (level watched) (Just (Question.Web.MkLevel Stops.auto))
     Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "aria-pressed=\"false\">Auto</button>") . Html.toText) (foot watched)) "not disabled while watching"
     Spec.assertBool s (maybe False (not . Text.isInfixOf (Text.pack "Concede") . Html.content) prompt) "the prompt does not concede"
+
+  Spec.it s "what the bot would do is asked in the foot, where it may be, and its answer is said without being given" $ do
+    let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
+        at advice = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.advice = advice}
+        tap label html = Html.labelled (Text.pack "button") (Text.pack label) html >>= \path -> Html.handler (Text.pack "click") path html
+        asks html = Html.search (Text.isPrefixOf (Text.pack "<button class=\"advise\"") . Html.toText) html >>= \path -> Html.handler (Text.pack "click") path html
+        said = Text.isInfixOf (Text.pack "The bot would answer: Attack with Bears") . Html.content
+    Spec.assertEqWith s "offered" (asks (at Question.Web.MkOffered)) (Just Question.Web.MkAdvise)
+    Spec.assertEqWith s "never offered in an online game" (asks (at Question.Web.MkUnoffered)) Nothing
+    Spec.assertEqWith s "stopped while it thinks" (tap "Stop" (at Question.Web.MkThinking)) (Just Question.Web.MkUnadvise)
+    let told = at (Question.Web.MkAdvised (Text.pack "Attack with Bears") False)
+    Spec.assertBool s (said told) "its answer said"
+    Spec.assertEqWith s "disputed" (tap "The bot is wrong here" told) (Just Question.Web.MkDispute)
+    Foldable.for_ [Question.Web.MkAdvise, Question.Web.MkUnadvise, Question.Web.MkDispute] $ \event ->
+      Spec.assertEqWith s "none of them answers" (Question.Web.step Wording.unnamed request Set.empty event Text.empty) (Question.Web.MkPicking Set.empty)
+
+  Spec.it s "the bot's answer is worded as the question's form words it" $ do
+    bear <- S.printingOf s registry "Grizzly Bears"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (mine, g1) = S.addPermanent bear S.alice (Setup.emptyGame S.bothPlayers)
+        (other, g2) = S.addPermanent piker S.alice g1
+        (his, gs) = S.addPermanent bear S.bob g2
+        decider = Decider.MkDecider S.alice
+        worded :: Prompt.Prompt r -> r -> String
+        worded prompt answer = Text.unpack (Suggestion.worded Wording.unnamed Map.empty (requestFor gs prompt) (Protocol.encodeAnswer prompt answer))
+        slot = SlotName.MkSlotName (Text.pack "target")
+    Spec.assertEqWith s "a pass" (worded (Prompt.ChooseAction decider S.alice [Action.Pass]) Action.Pass) "Pass"
+    Spec.assertEqWith s "attackers" (worded (Prompt.DeclareAttackers decider S.alice [mine, other]) [mine, other]) "Attack with your Grizzly Bears 2/2 and your Goblin Piker 2/1"
+    Spec.assertEqWith s "no attackers" (worded (Prompt.DeclareAttackers decider S.alice [mine, other]) []) "No attack"
+    Spec.assertEqWith s "targets" (worded (Prompt.ChooseTargets decider S.alice mine (Map.singleton slot (2, Set.fromList [Recipient.ToPlayer S.alice, Recipient.ToCreature other, Recipient.ToCreature his]))) (Map.singleton slot (Set.fromList [Recipient.ToPlayer S.alice, Recipient.ToCreature other]))) "Target your Goblin Piker 2/1 and you"
+    Spec.assertEqWith s "blocks" (worded (Prompt.DeclareBlockers decider S.alice [(mine, [his]), (other, [his])] [his]) (Map.singleton mine (Set.singleton his))) "Your Grizzly Bears 2/2 blocks Player 2's Grizzly Bears 2/2"
+    Spec.assertEqWith s "a yes or no, by its button" (worded (Prompt.ChooseOptional decider S.alice mine (ModeIndex.MkModeIndex 0) (ClauseIndex.MkClauseIndex 0) Seq.empty) OptionalDecision.Declines) "No"
+    Spec.assertEqWith s "cards from a list" (worded (Prompt.ChooseDiscard decider S.alice [mine, other] 1 Seq.empty) [other]) "Your Goblin Piker 2/1"
+    Spec.assertEqWith s "nothing found" (worded (Prompt.Search decider S.alice [mine, other] 1) []) "Find nothing"
 
   Spec.it s "CR 104.3a / 104.2a the menu concedes at once at any question of a game, which ends one of two" $ do
     let choosing gs = requestFor gs (Prompt.DeclareMulligan (Decider.MkDecider S.alice) S.alice (MulliganOffer.MkMulliganOffer 0 1))
@@ -4340,7 +4378,7 @@ playedThrough dataRoot s registry name at kind taps = do
             IORef.writeIORef after (Just (Asked.game asked))
             Exception.Extra.throw PlayedThrough.MkPlayedThrough
           _ -> pure (S.identityAnswer prompt)
-  ended <- Exception.try (Scenario.branch const registry at (const False) onward scenario)
+  ended <- Exception.try (Scenario.branch (\_ _ -> pure ()) const registry at (const False) onward scenario)
   done <- IORef.readIORef after
   shown <- IORef.readIORef answered'
   case (ended, done) of

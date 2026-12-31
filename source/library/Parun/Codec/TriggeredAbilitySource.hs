@@ -8,6 +8,7 @@ import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Timestamp as Timestamp
+import qualified Parun.Codec.TriggerAudience as TriggerAudience
 import qualified Parun.Codec.TriggeredAbility as TriggeredAbility
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -29,3 +30,4 @@ codec =
       <*> Fields.defaulted "delayed" Map.empty (TriggeredAbility.codecDelayed Card.codec (GrantedAbility.codec Card.codec)) TriggeredAbilitySource.delayed
       <*> Fields.defaulted "acquisition" Acquisition.Type.Own Acquisition.codec TriggeredAbilitySource.acquisition
       <*> Fields.defaulted "printed" Nothing (Common.maybe (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec))) TriggeredAbilitySource.printed
+      <*> Fields.defaulted "audience" Nothing (Common.maybe TriggerAudience.codec) TriggeredAbilitySource.audience

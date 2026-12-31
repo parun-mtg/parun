@@ -2682,7 +2682,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         moving =
           Effect.MoveCounters
             ( MoveCounters.MkMoveCounters
-                (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count counted) Nothing LibraryPosition.Top))
+                (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count counted) Nothing LibraryPosition.Top (Filter.Type.And [])))
                 (MovedKinds.EveryOfKind CounterKind.PlusOnePlusOne)
                 Nothing
                 (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "recipient")))
@@ -2757,8 +2757,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "a condition reads the source and what the permanent records, and nothing else"
-      (fmap (faceStaticStrays . inCondition) [Binding.triggerSource, Binding.devoured, Binding.sacrificedAsEntered, Binding.collectedEvidence, Binding.became, Binding.sacrificedPermanent])
-      [Set.empty, Set.empty, Set.empty, Set.empty, Set.singleton Binding.became, Set.singleton Binding.sacrificedPermanent]
+      (fmap (faceStaticStrays . inCondition) [Binding.triggerSource, Binding.devoured, Binding.sacrificedAsEntered, Binding.collectedEvidence, Binding.became, Binding.sacrificedBeside])
+      [Set.empty, Set.empty, Set.empty, Set.empty, Set.singleton Binding.became, Set.singleton Binding.sacrificedBeside]
     Spec.assertEqWith
       s
       "a layer effect reads the source and not the permanent's record"

@@ -307,20 +307,15 @@ costing c m =
       ActivatedAbility.restrictions = [],
       ActivatedAbility.activator = Activator.Related PlayerRelation.You,
       ActivatedAbility.condition = Nothing,
-      ActivatedAbility.name = Monad.guard (Foldable.any (Foldable.any (Foldable.any losesItself . Clause.effects) . Mode.clauses) (Modal.modes m)) *> Just losingItself,
+      ActivatedAbility.name = Monad.guard (Foldable.any (Foldable.any (Foldable.any losesItself . Clause.effects) . Mode.clauses) (Modal.modes m)) *> Just Becoming.losingItself,
       ActivatedAbility.keyword = Nothing,
       ActivatedAbility.copyability = Copyability.Copyable,
       ActivatedAbility.chosenPlayer = Nothing
     }
 
--- | The name of an ability whose words say its source loses it ("loses this
--- ability"), which the data needs to say so and the text has none for.
-losingItself :: AbilityName.AbilityName
-losingItself = AbilityName.MkAbilityName (Text.pack "animate")
-
 losesItself :: Effect.Effect Card.Card Ability -> Bool
 losesItself e = case e of
-  Effect.ModifyTarget m -> ModifyTarget.modification m == Modification.LoseNamedAbility losingItself
+  Effect.ModifyTarget m -> ModifyTarget.modification m == Modification.LoseNamedAbility Becoming.losingItself
   _ -> False
 
 -- | An activation cost, any X in which is announced (CR 602.2b).
@@ -457,7 +452,24 @@ triggered payload =
           (\(t, zone) -> Monad.guard (Set.null (TriggeredAbility.functionsFrom t)) *> Just t {TriggeredAbility.functionsFrom = Set.fromList [Zone.Battlefield, zone]})
           (\t -> case Set.toList (Set.delete Zone.Battlefield (TriggeredAbility.functionsFrom t)) of [zone] | Set.member Zone.Battlefield (TriggeredAbility.functionsFrom t) -> Just (t {TriggeredAbility.functionsFrom = Set.empty}, zone); _ -> Nothing)
           (Grammar.both whole (Grammar.before (" This ability also triggers if " <> Reference.self <> " is in ") (Grammar.choice [Grammar.exactly "exile." Zone.Exile, Grammar.exactly "your graveyard." Zone.Graveyard])))
-   in Grammar.choice [whole, earliest, Grammar.mentioning " This ability also triggers if " ranging, whilst, Grammar.mentioning (" while " <> Reference.self <> " is in your graveyard, ") (Reference.wanting interred), Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
+      -- Two such abilities on one object are lost apart, so each is named for its
+      -- event (CR 113.10b).
+      forfeiting =
+        Grammar.partial
+          (\t -> Monad.guard (loses Becoming.losingItself t) *> Just (renaming Becoming.losingItself (title t) t) {TriggeredAbility.name = Just (title t)})
+          (\t -> Monad.guard (TriggeredAbility.name t == Just (title t) && loses (title t) t) *> Just (renaming (title t) Becoming.losingItself t) {TriggeredAbility.name = Nothing})
+          whole
+      title t = AbilityName.MkAbilityName . Text.pack $ case TriggeredAbility.condition t of
+        TriggerCondition.SpellCast _ -> "castTrigger"
+        _ -> "trigger"
+      loses name t = Foldable.any (Foldable.any (Foldable.any (\e -> case e of Effect.ModifyTarget m -> ModifyTarget.modification m == Modification.LoseNamedAbility name; _ -> False) . Clause.effects) . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
+      renaming from to t =
+        let renamed e = case e of
+              Effect.ModifyTarget x | ModifyTarget.modification x == Modification.LoseNamedAbility from -> Effect.ModifyTarget x {ModifyTarget.modification = Modification.LoseNamedAbility to}
+              _ -> e
+            m = TriggeredAbility.modal t
+         in t {TriggeredAbility.modal = m {Modal.modes = fmap (\x -> x {Mode.clauses = fmap (\c -> c {Clause.effects = fmap renamed (Clause.effects c)}) (Mode.clauses x)}) (Modal.modes m)}}
+   in Grammar.choice [Grammar.admitting (\_ t -> not (loses Becoming.losingItself t)) whole, Grammar.mentioning " this ability" forfeiting, earliest, Grammar.mentioning " This ability also triggers if " ranging, whilst, Grammar.mentioning (" while " <> Reference.self <> " is in your graveyard, ") (Reference.wanting interred), Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
 
 -- | A triggered ability on that event and no more words.
 triggering :: TriggerCondition.TriggerCondition -> Payload -> TriggeredAbility.TriggeredAbility Card.Card Ability

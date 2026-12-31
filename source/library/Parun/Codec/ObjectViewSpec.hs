@@ -56,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
     CommonSpec.assertCodec
       s
       ObjectView.codec
-      (hidden {ObjectView.ability = Just (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability))})
+      (hidden {ObjectView.ability = Just (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) Nothing (Just (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability)))})
       "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":null,\"ability\":{\"source\":5,\"ability\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}},\"targets\":[]}"
   Spec.it s "a spell on the stack with a target" $
     CommonSpec.assertCodec

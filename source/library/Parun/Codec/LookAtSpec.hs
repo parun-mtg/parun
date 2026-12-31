@@ -7,6 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LookAt as LookAt
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -24,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.LookAt" $ do
       s
       LookAt.codec
       ( LookAt.MkLookAt
-          (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing LibraryPosition.Top))
+          (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing LibraryPosition.Top (Filter.And [])))
           (SlotName.MkSlotName (Text.pack "looked"))
           (PlayerRef.Relative PlayerRelation.You)
       )
@@ -35,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.LookAt" $ do
       s
       LookAt.codec
       ( LookAt.MkLookAt
-          (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing LibraryPosition.Top))
+          (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing LibraryPosition.Top (Filter.And [])))
           (SlotName.MkSlotName (Text.pack "looked"))
           (PlayerRef.Relative PlayerRelation.Opponent)
       )

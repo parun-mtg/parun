@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
@@ -503,6 +504,11 @@ based amount =
           alone "base toughness " (setting Nothing . Just) (found Monad.>=> \(p, t) -> maybe t (const Nothing) p)
         ]
 
+-- | The name of an ability whose words say its source loses it ("loses this
+-- ability"), which the data needs to say so and the text has none for.
+losingItself :: AbilityName.AbilityName
+losingItself = AbilityName.MkAbilityName (Text.pack "animate")
+
 -- | What an object is said to lose (CR 613.1f, CR 205.1a): "all abilities",
 -- "flying", "all creature types".
 losing :: Grammar [Modification]
@@ -511,6 +517,7 @@ losing =
     [ Grammar.exactly "all abilities" [Modification.LoseAllAbilities Nothing],
       Grammar.exactly "all other abilities" [Modification.LoseAllAbilities Nothing],
       Grammar.exactly "all abilities except mana abilities" [Modification.LoseAllAbilities (Just AbilityKind.NonManaAbility)],
+      Grammar.exactly "this ability" [Modification.LoseNamedAbility losingItself],
       Grammar.exactly "all creature types" [Modification.LoseEverySubtype CardType.Creature],
       Grammar.exactly "all \"bands with other\" abilities" [Modification.LoseKeywordFamily KeywordFamily.BandsWithOther],
       Grammar.exactly "banding and all \"bands with other\" abilities" [Modification.LoseKeyword Keyword.Banding, Modification.LoseKeywordFamily KeywordFamily.BandsWithOther],

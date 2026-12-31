@@ -97,8 +97,8 @@ data ObjectRef
     HostOfBound HostOfBound.HostOfBound
   | -- | CR 120.1 / 608.2h: who then controlled the latest source admitted to damage you this turn.
     LastDamagerController (Filter.Filter Keyword.Keyword)
-  | -- | CR 120.1 / 608.2h: each source of this turn's damage admitted, as it is now or last was.
-    DamageSourcesThisTurn DamageSources.DamageSources
+  | -- | CR 120.1 / 608.2h: each source of a turn's damage admitted, as it is now or last was.
+    DamageSources DamageSources.DamageSources
   | -- | CR 400.7j: the object a slot holds, followed to wherever it is now.
     FromAnywhere FromAnywhere.FromAnywhere
   | -- | CR 113.10 / 607.2a: in a granted ability, the objects this names as the grant applies.
