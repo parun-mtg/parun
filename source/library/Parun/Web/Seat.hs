@@ -28,6 +28,7 @@ import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.Ending as Ending
@@ -168,24 +169,24 @@ seatNamed :: PlayerId.PlayerId -> Seat -> Bool
 seatNamed seat state = handed state || (Set.size (yours state) > 1 && Set.member seat (yours state))
 
 -- | Card `object`'s text as the request's board shows it ('readingIn').
-readingOf :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> ObjectId.ObjectId -> Bool -> Maybe (Web.Card.Reading ObjectId.ObjectId)
-readingOf texts lookUp request object pinned = Request.view request >>= \shown -> readingIn texts lookUp shown object pinned
+readingOf :: Printed.Texts -> Catalog.Catalog InvalidCorpus.InvalidCorpus -> Request.Request -> ObjectId.ObjectId -> Bool -> Maybe (Web.Card.Reading ObjectId.ObjectId)
+readingOf texts catalog request object pinned = Request.view request >>= \shown -> readingIn texts catalog shown object pinned
 
 -- | Card `object`'s text as this board shows it, `pinned` if tapped rather
 -- than previewed, its printed text among `texts`.
-readingIn :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerView.PlayerView -> ObjectId.ObjectId -> Bool -> Maybe (Web.Card.Reading ObjectId.ObjectId)
-readingIn texts lookUp shown object pinned = do
+readingIn :: Printed.Texts -> Catalog.Catalog InvalidCorpus.InvalidCorpus -> PlayerView.PlayerView -> ObjectId.ObjectId -> Bool -> Maybe (Web.Card.Reading ObjectId.ObjectId)
+readingIn texts catalog shown object pinned = do
   o <- Wording.recalled shown object
-  pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf texts lookUp o)) pinned Nothing)
+  pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf texts catalog o)) pinned Nothing)
 
 -- | The card the screen last drawn read, as `request`'s board shows it,
 -- while that board still shows it (Web.Question.replaced), in the view its
 -- reader picked.
-readOn :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> Seat -> Maybe (Web.Card.Reading ObjectId.ObjectId)
-readOn texts lookUp request state = do
+readOn :: Printed.Texts -> Catalog.Catalog InvalidCorpus.InvalidCorpus -> Request.Request -> Seat -> Maybe (Web.Card.Reading ObjectId.ObjectId)
+readOn texts catalog request state = do
   (old, screen) <- onScreen state
   r <- Web.Question.reading (Web.Question.replaced old request screen)
-  fmap (\again -> again {Web.Card.choice = Web.Card.choice r}) (readingOf texts lookUp request (Web.Card.object r) (Web.Card.pinned r))
+  fmap (\again -> again {Web.Card.choice = Web.Card.choice r}) (readingOf texts catalog request (Web.Card.object r) (Web.Card.pinned r))
 
 -- | The page's state with the screen last drawn reading `r` instead, or
 -- with only that drawn where none was.
@@ -218,12 +219,12 @@ data Heeded
 -- Every other tap is dropped, so none answers a question the seat has not
 -- seen. Gives the page's state after, its watched board drawn afresh where
 -- a tap was handled, and what the taps ask beyond it.
-heed :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> [Web.Question.Event] -> Seat -> (Seat, [Heeded])
-heed texts lookUp events start =
+heed :: Printed.Texts -> Catalog.Catalog InvalidCorpus.InvalidCorpus -> [Web.Question.Event] -> Seat -> (Seat, [Heeded])
+heed texts catalog events start =
   let step (state, asks) event =
         let handled after more = (after {watched = Nothing}, asks <> more)
          in case event of
-              Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf texts lookUp request object True) state) []
+              Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf texts catalog request object True) state) []
               Web.Question.MkClose -> handled (reread Nothing state) []
               Web.Question.MkSwitch v -> handled (switched v state) []
               -- The board drawn afresh reads the texts come since (readOn).

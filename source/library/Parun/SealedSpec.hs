@@ -107,7 +107,7 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
       opening = do
         booster <- boosters
         coloured <- sound (Sealed.colouring registry booster)
-        pure (Sealed.opened Sealed.count coloured booster, sound . Sealed.built registry booster Map.empty)
+        pure (Sealed.opened Sealed.count coloured booster, sound . Sealed.built registry Map.empty)
 
   Spec.it s "opens six packs, others for each entrant and seed" $ do
     (opens, _) <- opening

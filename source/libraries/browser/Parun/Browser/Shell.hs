@@ -38,7 +38,6 @@ import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Draft as Draft
@@ -539,7 +538,7 @@ openPacks shell you source set styles =
         entrant i name = Tournament.MkEntrant (Name.text <$> name) (Web.Tournament.called source named) Text.empty (packs i) Map.empty
         started = Tournament.new key kind styles (zipWith entrant [0 ..] (you : fmap Just (Lobby.botsNamedFor key you)))
         -- A pack for each card that may add one, and one for each of theirs.
-        known = Either.fromRight Map.empty (Identity.runIdentity (Draft.known reg booster (Tournament.cards started)))
+        known = Either.fromRight Map.empty (Identity.runIdentity (Draft.known reg (Tournament.cards started)))
         extra = 2 * Draft.adders known (Tournament.cards started)
     changeEvent shell (const (Just (Tournament.stocked (Sealed.opened extra coloured booster key Tournament.size) started)))
     timed "Opened your packs" began
@@ -549,12 +548,21 @@ openPacks shell you source set styles =
 timed :: String -> Double -> IO ()
 timed what began = Clock.getMonotonicTime >>= \ended -> Browser.logLine (Text.pack (what <> " in " <> show (ended - began) <> " s"))
 
+-- | The registry, once it has loaded, or why it did not.
+registryBuilt :: (Stack.HasCallStack) => Shell -> IO (Either Text.Text (Registry.Registry Identity.Identity))
+registryBuilt shell = untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+
+-- | What this makes of the registry, once it has loaded; else a screen saying
+-- why it did not.
+withRegistry :: (Stack.HasCallStack) => Shell -> (Registry.Registry Identity.Identity -> IO Navigate.Next) -> IO Navigate.Next
+withRegistry shell use = registryBuilt shell >>= either (notice shell . pure) use
+
 -- | What this makes of the registry, the boosters of the set with this code,
 -- their printings' colours (Sealed.colouring), and the set's name, once they
 -- have loaded; else a screen saying why they did not.
 withBoosters :: (Stack.HasCallStack) => Shell -> Text.Text -> (Registry.Registry Identity.Identity -> Booster.Type.Booster -> (PrintingIdentity.PrintingIdentity -> Set.Set Color.Color) -> Text.Text -> IO Navigate.Next) -> IO Navigate.Next
 withBoosters shell set use = do
-  built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+  built <- registryBuilt shell
   listed <- untilBuilt shell (loadingScreen shell) [Loading.MkDecks, Loading.MkBoosters] (boosterSets <$> IORef.readIORef (loaded shell))
   let ofSet sets = maybe (Left (Text.pack "No boosters of the set are here: " <> set)) Right (Foldable.find ((== set) . Web.Tournament.code . fst) sets)
   opened' <- either (pure . Left) (\(named, path) -> fmap ((,) named) <$> Boosters.load path) (listed >>= ofSet)
@@ -581,7 +589,7 @@ nextRound shell = do
             let picked = foldMap Tournament.packs (Tournament.entrantAt event bot)
                 noted = foldMap Tournament.notes (Tournament.entrantAt event bot)
                 packs = if Foldable.null picked then Sealed.opened Sealed.count coloured booster (Tournament.seed event) bot else picked
-            case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Sealed.built reg booster noted packs) of
+            case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Sealed.built reg noted packs) of
               Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
               Right (_ : _, _) -> pure Navigate.MkToEvents
               Right ([], list) -> do
@@ -600,18 +608,17 @@ building shell = do
   running <- IORef.readIORef (tournament shell)
   case running >>= \event -> (,) event <$> Tournament.entrantAt event 0 of
     Just (event, you)
-      | Just set <- Tournament.setOf (Tournament.kind event),
-        Just draft <- Tournament.draft event ->
-          withBoosters shell set $ \reg booster _ _ ->
-            case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Draft.known reg booster (Tournament.cards event)) of
+      | Just draft <- Tournament.draft event ->
+          withRegistry shell $ \reg ->
+            case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Draft.known reg (Tournament.cards event)) of
               Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
               Right (_ : _, _) -> pure Navigate.MkToEvents
-              Right ([], known) -> draftScreen shell (Drafting.new (Tournament.deck you) (fmap (Maybe.fromMaybe Text.empty . Tournament.called) (Tournament.entrants event)) (Map.mapMaybeWithKey (\identity _ -> Limited.recorded booster identity) known) known draft)
-      | Just set <- Tournament.setOf (Tournament.kind event),
+              Right ([], known) -> draftScreen shell (Drafting.new (Tournament.deck you) (fmap (Maybe.fromMaybe Text.empty . Tournament.called) (Tournament.entrants event)) (Map.mapMaybeWithKey (\identity _ -> Registry.rarityAt reg identity) known) known draft)
+      | Maybe.isJust (Tournament.setOf (Tournament.kind event)),
         Tournament.building event ->
-          withBoosters shell set $ \reg booster _ _ ->
+          withRegistry shell $ \reg ->
             let pooled = Identity.runIdentity . Limited.pool reg
-                rarityOf = Limited.recorded booster
+                rarityOf = Registry.rarityAt reg
                 cardsOf identity = either (const []) (fmap (\printing -> (Printing.card printing, rarityOf identity)) . Map.keys . fst) (pooled [identity])
                 -- Only the pool and the basic lands are indexed: every card
                 -- takes seconds.
@@ -1202,7 +1209,7 @@ play shell dealt invited watching resuming = do
       clock = Link.clock dealt
       starting = Browser.display (page shell) (if Maybe.isJust resuming then message ["Picking the game up where it stopped\x2026"] else Hotseat.starting seats)
   starting
-  built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+  built <- registryBuilt shell
   -- A rejoining guest is told the match-up played, every bot's deck drawn.
   let shown = placesOf shell dealt invited
       hosted = maybe (Link.MkPlaying (PlayerId.MkPlayerId 0)) Link.MkWatching host
@@ -1480,7 +1487,7 @@ onward shell dealt links onlooking = do
 -- until every player is done, so a reload starts this over.
 sideboarding :: (Stack.HasCallStack) => Shell -> (Browser.Linked -> IO ()) -> Between -> IO (Either (IO Navigate.Next) (Link.Dealt, Map.Map PlayerId.PlayerId Int))
 sideboarding shell hear between = do
-  built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+  built <- registryBuilt shell
   dealt <- Intermission.next <$> IORef.readIORef (intermission between)
   let host = Link.watching dealt
       locals = Map.mapKeys (Lobby.seatOf host) (Link.locals dealt)
@@ -2018,22 +2025,22 @@ joinGame shell stage offer =
         -- The offer is answered, so a reload goes home rather than reply again.
         Browser.locate Browser.MkReplace (Route.render Route.MkHome)
         Browser.display (page shell) (message ["Loading the cards\x2026"])
-        built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+        built <- registryBuilt shell
         case built of
           Left problem -> Browser.linkClose n >> notice shell [problem]
           Right reg -> do
             chosen <- IORef.newIORef Navigate.MkToHome
             placesRef <- IORef.newIORef (Join.places current)
             matchRef <- IORef.newIORef (Join.series current)
-            let lookUp = Identity.runIdentity . Interpreter.chosenCard reg
+            let catalog = Browser.catalogOf reg
                 naming seated = Name.naming (Join.seatNames current {Join.places = seated})
                 -- Only the host's page leads to the table's screen.
                 leave _ board = IORef.readIORef placesRef >>= \seated -> leaveFor shell False (naming seated) chosen (Join.labels current {Join.places = seated}) board
-                playing pid from = Guest.play (page shell) lookUp (level shell) (build shell) hostChannel n (fmap (== Rejoin.MkBack) (rejoin shell n Rejoin.guest)) naming pid from placesRef matchRef leave
+                playing pid from = Guest.play (page shell) catalog (level shell) (build shell) hostChannel n (fmap (== Rejoin.MkBack) (rejoin shell n Rejoin.guest)) naming pid from placesRef matchRef leave
             -- A spectator who took a seat plays it from there on.
             (joined, played) <- case viewpoint of
               Viewpoint.Seat pid -> (,) current <$> playing pid seen
-              _ -> Browser.Spectator.play (page shell) lookUp hostChannel naming viewpoint seen placesRef matchRef leave >>= either (fmap ((,) current {Join.stage = Route.MkUnderWay}) . uncurry playing) (pure . (,) current)
+              _ -> Browser.Spectator.play (page shell) catalog hostChannel naming viewpoint seen placesRef matchRef leave >>= either (fmap ((,) current {Join.stage = Route.MkUnderWay}) . uncurry playing) (pure . (,) current)
             case played of
               Ending.MkAbandoned -> Browser.linkClose n >> IORef.readIORef chosen
               Ending.MkFinished ending -> do
@@ -2101,7 +2108,7 @@ joinGame shell stage offer =
         Nothing -> waitForHost current kept (Just match) Nothing
         Just (first, last') -> adjusting current match (\reg -> maybe (swapScreen shell reg (Series.number match) Nothing first last') pure kept)
       adjusting current match opening' = do
-        built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+        built <- registryBuilt shell
         case built of
           Left problem -> Browser.linkClose n >> notice shell [problem]
           Right reg -> do

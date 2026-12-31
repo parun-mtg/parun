@@ -209,6 +209,7 @@ import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Ending as Ending
@@ -751,7 +752,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               view = PlayerView.viewFor (Viewpoint.Seat S.alice) gs
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
-          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing Catalog.MkCatalog {Catalog.cardNamed = lookUp, Catalog.rarityOf = const Nothing} o)
           pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid sides True Nothing) [] (const ()) ()))
         count needle haystack = Foldable.length (Text.Extra.breakOnAll needle haystack)
         drawn name zone adjust faces currents typeLines = do
@@ -782,7 +783,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               view = PlayerView.viewFor (Viewpoint.Seat S.alice) gs
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
-          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing Catalog.MkCatalog {Catalog.cardNamed = lookUp, Catalog.rarityOf = const Nothing} o)
           pure (\stale -> Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid (fmap (\side -> side {Side.outOfDate = stale}) sides) True (Just Side.MkOracle)) [] (const ()) ()))
         says name sheet wanted = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) sheet) (name <> ": " <> wanted <> " in " <> Text.unpack sheet)
         unmarked name sheet = do

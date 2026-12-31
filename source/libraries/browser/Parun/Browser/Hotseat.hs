@@ -33,7 +33,6 @@ import qualified Parun.Exceptions.Unseated as Unseated
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Protocol as Protocol
@@ -42,7 +41,6 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Types.Card as Card
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.GameSettings as GameSettings
@@ -65,6 +63,7 @@ import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.BotSettings as BotSettings
 import qualified Parun.Web.Breath as Breath
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.DeckBrowser as DeckBrowser
@@ -181,7 +180,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
         runRef <- IORef.newIORef ([], False)
         -- The shortcut being proposed or reviewed (Change.repeating).
         shortcutRef <- IORef.newIORef Nothing
-        let lookUp = Identity.runIdentity . Interpreter.chosenCard registry
+        let catalog = Browser.catalogOf registry
             -- Each seat a person plays on its clock, if timed, kept as
             -- it starts for a reload to charge.
             timed seat ask = Web.Clock.timed Clock.getMonotonicTime (Browser.within page) (Seat.clocks <$> IORef.readIORef seatRef) (\f -> IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = f (Seat.clocks s)})) (expire seat) seat $ \request -> do
@@ -380,7 +379,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                     now <- seatedNow
                     Monad.unless (Set.member seat (Seating.here now)) (Exception.Extra.throw Unseated.MkUnseated)
                     pure left
-               in timed seat (Exception.handle (\Unseated.MkUnseated -> pure Nothing) . exchange lookUp page seatRef leaving' (concedeAt request)) request
+               in timed seat (Exception.handle (\Unseated.MkUnseated -> pure Nothing) . exchange catalog page seatRef leaving' (concedeAt request)) request
             -- The page stays live while another browser's seat decides,
             -- and while the engine works; a guest conceding at its own
             -- question leaves at once where it can, else at its next
@@ -440,7 +439,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
             -- The page while it is asked nothing: the table the host watches,
             -- else the board its seat sees, as it is at each use.
             waitingPage deciders =
-              let shown = maybe (watcher lookUp page seatRef leave concedeHeard deciders) (const (onlooking lookUp page watched relevelled leave)) <$> IORef.readIORef watchRef
+              let shown = maybe (watcher catalog page seatRef leave concedeHeard deciders) (const (onlooking catalog page watched relevelled leave)) <$> IORef.readIORef watchRef
                in (shown >>= fst, \event -> shown >>= \(_, tap) -> tap event)
             -- Its clocks are those this page keeps.
             watched = (IORef.modifyIORef' watchRef . fmap, (\s -> fmap (\w -> w {Spectator.clocks = Seat.clocks s})) <$> IORef.readIORef seatRef <*> IORef.readIORef watchRef)
@@ -548,42 +547,42 @@ keepingLevel levelRef seatRef run = Exception.finally run (IORef.readIORef seatR
 -- chose auto for this payment, is given at once; else the question's form shows
 -- until it answers, after a hand-off when the screen last faced a seat another
 -- person plays (Web.Question.handsOver). A card tapped shows its text through
--- `lookUp`, and the home screen is through `leave`, given the board the
+-- `catalog`, and the home screen is through `leave`, given the board the
 -- question shows. Each tap made while the board was only watched is handled as
 -- then (heedTaps). A concession that leaves at once where it can
 -- (Web.Question.MkConceded) goes to `concede`, and answers nothing where it
 -- did, else passes.
-exchange :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
-exchange lookUp page seatRef leave concede request =
+exchange :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
+exchange catalog page seatRef leave concede request =
   let -- The taps made while the seat watched, handled as then (Seat.heed).
-      heedWatched = Browser.flush page >>= heedTaps lookUp page seatRef leave concede
+      heedWatched = Browser.flush page >>= heedTaps catalog page seatRef leave concede
       untilReady = Browser.next page >>= \(event, _) -> Monad.unless (event == Screen.MkQuestion Web.Question.MkReady) untilReady
       -- The screen last drawn carried onto the request (Web.Question.replaced).
       answer pending = do
         state <- IORef.readIORef seatRef
         held <- Browser.printed page
         let start = maybe Web.Question.blank {Web.Question.selected = Web.Question.initial pending} (\(old, screen) -> Web.Question.replaced old pending screen) (Seat.onScreen state)
-        asking pending (Web.Question.selected start) (Seat.readOn held lookUp pending state) (Web.Question.focus start) (Web.Question.query start)
+        asking pending (Web.Question.selected start) (Seat.readOn held catalog pending state) (Web.Question.focus start) (Web.Question.query start)
       asking pending picked before focus typed = do
         state <- IORef.readIORef seatRef
         held <- Browser.printed page
         -- The printed texts may have come since it was read.
-        let reading = Applicative.liftA2 (\r again -> again {Web.Card.choice = Web.Card.choice r}) before (before >>= \r -> Seat.readingOf held lookUp pending (Web.Card.object r) (Web.Card.pinned r))
+        let reading = Applicative.liftA2 (\r again -> again {Web.Card.choice = Web.Card.choice r}) before (before >>= \r -> Seat.readingOf held catalog pending (Web.Card.object r) (Web.Card.pinned r))
         shownClocks <- facesOf state
         let asked = Question.seat (Request.question pending)
-            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written lookUp) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state)
+            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written (Catalog.cardNamed catalog)) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state)
         IORef.writeIORef seatRef state {Seat.onScreen = Just (Just pending, screen)}
         Browser.display page . fmap Screen.MkQuestion $ Web.Question.view (Seat.names state) pending screen
         (event, value) <- Browser.next page
         case event of
           Screen.MkQuestion (Web.Question.MkRead object)
-            | Just r <- Seat.readingOf held lookUp pending object True -> askingPrinted page Screen.MkQuestion [Web.Question.MkRead object] >> asking pending picked (Just r) focus typed
+            | Just r <- Seat.readingOf held catalog pending object True -> askingPrinted page Screen.MkQuestion [Web.Question.MkRead object] >> asking pending picked (Just r) focus typed
           -- A preview shows only while no tapped sheet is open, and ends only
           -- itself, never the tapped sheet (the pointer leaving the tile for
           -- that sheet's scrim ends a preview).
           Screen.MkQuestion (Web.Question.MkPeek object)
             | maybe True (not . Web.Card.pinned) reading,
-              Just r <- Seat.readingOf held lookUp pending object False ->
+              Just r <- Seat.readingOf held catalog pending object False ->
                 asking pending picked (Just r) focus typed
             | otherwise -> asking pending picked reading focus typed
           Screen.MkQuestion Web.Question.MkUnpeek
@@ -660,7 +659,7 @@ exchange lookUp page seatRef leave concede request =
                   let seen = shown {PlayerView.priority = Nothing}
                       facingNow = if Web.Question.handsOver (Seat.yours now) (Seat.facing now) seat then Seat.facing now else Just seat
                   shownClocks <- facesOf now
-                  Monad.when (Seat.watched now /= Just seen) . Foldable.for_ (Web.Question.watching (Seat.names now) facingNow [] (Set.member seat (Seat.conceding now)) request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn held lookUp request now}) $ \board -> do
+                  Monad.when (Seat.watched now /= Just seen) . Foldable.for_ (Web.Question.watching (Seat.names now) facingNow [] (Set.member seat (Seat.conceding now)) request (Seat.watchedScreen (Catalog.cardNamed catalog) seat now shownClocks shown) {Web.Question.reading = Seat.readOn held catalog request now}) $ \board -> do
                     IORef.writeIORef seatRef now {Seat.watched = Just seen}
                     Browser.display page (fmap Screen.MkQuestion board)
                 pure (Just reply)
@@ -716,19 +715,19 @@ awaiting page (draw, tap) decide = draw >> Browser.meanwhile page (\event -> tap
 
 -- | The page showing a table watched from no seat, drawn and taking a tap
 -- (Parun.Web.Spectator), its state changed and read through `held`: a card
--- tapped there shows its text through `lookUp`, a level its host chooses is
+-- tapped there shows its text through `catalog`, a level its host chooses is
 -- given to `relevelled`, and the menu leaves for the home screen through
 -- `leave`, giving the game up unwinding it.
-onlooking :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> ((Spectator.Spectator -> Spectator.Spectator) -> IO (), IO (Maybe Spectator.Spectator)) -> (Viewpoint.Viewpoint -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (IO (), (Screen.Event, Text.Text) -> IO ())
-onlooking lookUp page (change, held) relevelled leave =
-  let readingOf = (\texts -> Spectator.readingOf texts lookUp) <$> Browser.printed page
+onlooking :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> ((Spectator.Spectator -> Spectator.Spectator) -> IO (), IO (Maybe Spectator.Spectator)) -> (Viewpoint.Viewpoint -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (IO (), (Screen.Event, Text.Text) -> IO ())
+onlooking catalog page (change, held) relevelled leave =
+  let readingOf = (\texts -> Spectator.readingOf texts catalog) <$> Browser.printed page
       draw = do
         -- The printed texts may have come since the card was read.
         reading <- readingOf
         change (Spectator.reread reading)
         at <- Clock.getMonotonicTime
         (epoch, _) <- Browser.clock
-        held >>= Foldable.traverse_ (\state -> Browser.display page (fmap Screen.MkSpectator (Spectator.view (foldMap (Web.Card.written lookUp) (Spectator.board state)) (Web.Clock.faces at epoch (Spectator.clocks state)) state)))
+        held >>= Foldable.traverse_ (\state -> Browser.display page (fmap Screen.MkSpectator (Spectator.view (foldMap (Web.Card.written (Catalog.cardNamed catalog)) (Spectator.board state)) (Web.Clock.faces at epoch (Spectator.clocks state)) state)))
       tap (tapped, _) = case tapped of
         Screen.MkSpectator (Spectator.MkTable (Web.Question.MkAway away)) -> do
           left <- held >>= leave away . (>>= Spectator.board)
@@ -751,13 +750,13 @@ onlooking lookUp page (change, held) relevelled leave =
 
 -- | The page while the game waits on others, drawn and taking a tap: the board
 -- the seat the screen faces sees (Seat.current), `deciders` naming the seats
--- the game waits on. A card tapped there shows its text through `lookUp`, kept
+-- the game waits on. A card tapped there shows its text through `catalog`, kept
 -- as the screen last drawn's (Seat.reread), an auto-pass level tapped is kept,
 -- the menu leaves for the home screen through `leave`, and a concession is kept
 -- for that seat's next concession question (exchange) and given to `concede` at
 -- once.
-watcher :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> (IO (), (Screen.Event, Text.Text) -> IO ())
-watcher lookUp page seatRef leave concede deciders =
+watcher :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> (IO (), (Screen.Event, Text.Text) -> IO ())
+watcher catalog page seatRef leave concede deciders =
   let draw = do
         state <- IORef.readIORef seatRef
         held <- Browser.printed page
@@ -768,24 +767,24 @@ watcher lookUp page seatRef leave concede deciders =
         let board = do
               request <- Seat.current state
               shown <- Request.view request
-              Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (Foldable.any (\x -> Set.member x (Seat.conceding state)) (Seat.facing state)) request (Seat.watchedScreen lookUp (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn held lookUp request state}
+              Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (Foldable.any (\x -> Set.member x (Seat.conceding state)) (Seat.facing state)) request (Seat.watchedScreen (Catalog.cardNamed catalog) (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn held catalog request state}
         Browser.display page (maybe (message [Text.pack (Web.Question.waitingOn (Seat.names state) (deciders state))]) (fmap Screen.MkQuestion) board)
-      tap (event, _) = heedTaps lookUp page seatRef leave concede [event]
+      tap (event, _) = heedTaps catalog page seatRef leave concede [event]
    in (draw, tap)
 
 -- | Taps made while the board was only watched, handled (Seat.heed): a
 -- concession given to `concede` at once, and the home screen run through
 -- `leave`, the game's channels held for it, giving the game up unwinding it
 -- (game).
-heedTaps :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO a) -> [Screen.Event] -> IO ()
-heedTaps lookUp page seatRef leave concede events = do
+heedTaps :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO a) -> [Screen.Event] -> IO ()
+heedTaps catalog page seatRef leave concede events = do
   let asked' = do
         Screen.MkQuestion e <- events
         pure e
   askingPrinted page Screen.MkQuestion asked'
   held <- Browser.printed page
   (after, asks) <-
-    Seat.heed held lookUp asked'
+    Seat.heed held catalog asked'
       <$> IORef.readIORef seatRef
   IORef.writeIORef seatRef after
   Foldable.for_ asks $ \asked -> case asked of

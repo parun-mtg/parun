@@ -30,6 +30,7 @@ import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
@@ -154,7 +155,7 @@ spec s registry = Spec.describe s "WebSpectator" $ do
         libraryOf pid = zipWith (\n oid -> Text.pack (show n) <> foldMap CardName.unwrap (Projection.namesOf oid gs)) [1 :: Int ..] (Game.zoneMembers Zone.Library pid gs)
         pathway = CardName.MkCardName (Text.pack "Barkchannel Pathway")
         lookUp name = Right (Printing.card land' <$ Monad.guard (name == pathway))
-        reading' = Spectator.readingOf Printed.MkComing lookUp
+        reading' = Spectator.readingOf Printed.MkComing Catalog.MkCatalog {Catalog.cardNamed = lookUp, Catalog.rarityOf = const Nothing}
         everything = page Viewpoint.Everything
         tapped = Html.search (\node -> Text.isPrefixOf (Text.pack "<button class=\"named-card\"") (Html.toText node) && Text.isSuffixOf (CardName.unwrap pathway) (Html.spoken node)) (drawn everything) >>= \path -> Html.handler (Text.pack "click") path (drawn everything)
         opened = Spectator.update reading' (Spectator.MkNamed pathway) everything
