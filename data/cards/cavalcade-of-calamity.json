@@ -70,7 +70,9 @@
                               },
                               "ref": {
                                 "type": "AttackedBy",
-                                "value": "thatAttackingCreature"
+                                "value": {
+                                  "slot": "thatAttackingCreature"
+                                }
                               }
                             }
                           ]

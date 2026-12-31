@@ -1,0 +1,1 @@
+Keeps a Food a Food as it becomes an Equipment (docs/decisions/whether-brams-food-that-is-an-equipment-is-still-a-food.md); the text is read as setting its subtype.
