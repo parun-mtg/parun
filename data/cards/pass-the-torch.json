@@ -1,0 +1,187 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Pass the Torch",
+      "oracleText": "Pass the Torch deals 2 damage to any target. Choose a creature card in your hand. It perpetually gains \"Whenever this creature deals combat damage to a player, you may cast target card named Pass the Torch from your graveyard without paying its mana cost. If you do, this creature perpetually loses this ability\".",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "DealDamage",
+                    "value": {
+                      "parts": [
+                        {
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "LookAt",
+                    "value": {
+                      "ref": {
+                        "type": "ChosenCardInHand",
+                        "value": {
+                          "filter": {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          },
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
+                        }
+                      },
+                      "slot": "chosenCard"
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "Perpetual"
+                      },
+                      "modification": {
+                        "type": "GainAbility",
+                        "value": {
+                          "type": "Triggered",
+                          "value": {
+                            "condition": {
+                              "type": "DealsDamage",
+                              "value": {
+                                "actor": {
+                                  "type": "Self"
+                                },
+                                "kind": "Combat",
+                                "recipients": [
+                                  {
+                                    "type": "Player",
+                                    "value": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "modal": {
+                              "modes": [
+                                {
+                                  "clauses": [
+                                    {
+                                      "effects": [
+                                        {
+                                          "type": "OfferCast",
+                                          "value": {
+                                            "offer": {
+                                              "withoutPayingManaCost": true
+                                            },
+                                            "ref": {
+                                              "type": "InSlot",
+                                              "value": "target"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "effects": [
+                                        {
+                                          "type": "ModifyTarget",
+                                          "value": {
+                                            "duration": {
+                                              "type": "Perpetual"
+                                            },
+                                            "modification": {
+                                              "type": "LoseNamedAbility",
+                                              "value": "trigger"
+                                            },
+                                            "ref": {
+                                              "type": "InSlot",
+                                              "value": "self"
+                                            }
+                                          }
+                                        }
+                                      ],
+                                      "ifTaken": {
+                                        "type": "AnyTaken",
+                                        "value": [
+                                          0
+                                        ]
+                                      }
+                                    }
+                                  ],
+                                  "targetSlots": {
+                                    "target": {
+                                      "filter": {
+                                        "type": "HasName",
+                                        "value": "Pass the Torch"
+                                      },
+                                      "pool": {
+                                        "type": "CardsInGraveyard",
+                                        "value": {
+                                          "type": "Scoped",
+                                          "value": {
+                                            "type": "You"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            "name": "trigger"
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "chosenCard"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "pool": {
+                  "type": "AnyTarget"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

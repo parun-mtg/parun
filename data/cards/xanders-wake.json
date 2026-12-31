@@ -1,0 +1,155 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Xander's Wake",
+      "oracleText": "Whenever one or more creatures you control die, draft a card from Xander's Wake's spellbook. This ability triggers only once each turn.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Leaves",
+            "value": {
+              "batching": "OneOrMore",
+              "destinations": [
+                {
+                  "zone": "Graveyard"
+                }
+              ],
+              "permanent": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "limit": {
+            "type": "PerTurn"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Acquisitions Expert"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Asylum Visitor"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Blade Juggler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bloodthirsty Aerialist"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Boneclad Necromancer"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Hoard Robber"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Malakir Blood-Priest"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Malakir Cullblade"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Morbid Opportunist"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Slaughter Specialist"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Tavern Swindler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thieves' Guild Enforcer"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Tithebearer Giant"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Vengeful Warchief"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Yuan-Ti Fang-Blade"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

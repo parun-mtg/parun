@@ -915,7 +915,12 @@ ofNamed =
       counted c = case c of
         Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)) _ _) -> slot /= Target.selfSlot && (case q of Quantity.ObjectCounters _ -> True; Quantity.ObjectCountersOfAnyKind -> True; _ -> False)
         _ -> False
-   in Grammar.choice
+      -- A card put into a hand is asked about where it is changed, by
+      -- 'Parun.Oracle.Syntax.Perpetual.whichever'.
+      found c = case past c of
+        Just (slot, _) -> not (Syntax.Scope.isHanded slot)
+        Nothing -> True
+   in Grammar.admitting (const found) . Grammar.choice $
         [ Grammar.admitting (const counted) (bearing True),
           Grammar.embed novel (\c -> case c of Condition.All (Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) : _) -> Noun.boundIn (Count.Type.filter n); _ -> Nothing) (Grammar.after (another (Reference.pronoun "it")) " doesn't have the same name as another creature you control or a creature card in your graveyard"),
           -- "If its power is less than or equal to ~'s power".
