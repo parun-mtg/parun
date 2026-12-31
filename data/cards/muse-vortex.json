@@ -47,25 +47,39 @@
                       "slot": "exiled",
                       "zone": "Exile"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "OfferCast",
                     "value": {
                       "offer": {
                         "restriction": {
-                          "type": "Measures",
-                          "value": {
-                            "comparison": "AtMost",
-                            "measure": "ManaValue",
-                            "operand": {
-                              "type": "AmountInSlot",
-                              "value": "X"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Instant"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Sorcery"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "AtMost",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "AmountInSlot",
+                                  "value": "X"
+                                }
+                              }
                             }
-                          }
+                          ]
                         },
                         "withoutPayingManaCost": true
                       },
@@ -73,27 +87,14 @@
                         "type": "EachCardFromAmong",
                         "value": {
                           "filter": {
-                            "type": "Or",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Instant"
-                              },
-                              {
-                                "type": "HasCardType",
-                                "value": "Sorcery"
-                              }
-                            ]
+                            "type": "And",
+                            "value": []
                           },
                           "slot": "exiled"
                         }
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "MoveToZone",
                     "value": {
@@ -118,11 +119,7 @@
                       },
                       "zone": "Hand"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "MoveToZone",
                     "value": {

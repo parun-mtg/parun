@@ -227,7 +227,7 @@ withoutHeadingsBut kept =
       titled = Foldable.all (maybe False (not . Char.isLower . fst) . Text.uncons) . Text.words
       flavorWord punctuation heading =
         maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
-          && not (Text.any (\x -> Foldable.elem x punctuation) (withoutThousandsSeparators heading))
+          && not (Text.any (\x -> Foldable.elem x punctuation) (Text.replace (Text.pack "...") Text.empty (withoutThousandsSeparators heading)))
           && not (Text.all (\x -> Foldable.elem x ("IVX" :: String)) heading)
           && Set.notMember (headingKey heading) kept
       withoutThousandsSeparators heading =

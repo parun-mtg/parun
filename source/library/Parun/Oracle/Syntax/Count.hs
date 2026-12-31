@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
@@ -44,6 +45,7 @@ import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.Holder as Holder
@@ -814,8 +816,15 @@ term =
           Grammar.before "your devotion to " devoted,
           -- CR 700.5.
           Grammar.before "the number of " (Grammar.after devoted " mana symbols in the mana costs of permanents you control"),
+          -- The card another ability of the source exiled, said as it leaves (CR
+          -- 607.2a).
+          Grammar.admitting (\s _ -> Scope.permanent s && not (Scope.quoted s) && Scope.departed s == Just Target.selfSlot) (Grammar.exactly "the mana value of the exiled card" ofExiled),
           Chance.result
         ]
+
+-- | The mana value of what the source's own abilities exiled.
+ofExiled :: Quantity.Quantity
+ofExiled = Quantity.AgainstExiledPile AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.OwnAbilities, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure Measure.ManaValue}
 
 -- | "~'s intensity".
 intensity :: Grammar Quantity.Quantity
@@ -893,7 +902,7 @@ characteristic =
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s slot -> Grammar.render (worded s) s slot}
       -- A card targeted in a graveyard and exiled from it.
       interred =
-        let card s = foldMap (\(slot, _) -> Monad.guard (Scope.adrift s == Just slot) *> [slot]) (Scope.interred s)
+        let card s = foldMap (\(slot, _) -> Monad.guard (Scope.adrift s == Just slot || fmap snd (Scope.exiled s) == Just False) *> [slot]) (Scope.interred s)
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card"], Grammar.parse = \s t -> Grammar.parse (Grammar.choice (fmap (Grammar.exactly "that card") (card s))) s t, Grammar.render = \s slot -> Grammar.render (Grammar.choice (fmap (Grammar.exactly "that card") (card s))) s slot}
       -- A card just revealed (CR 701.20a).
       revealed =
