@@ -126,7 +126,7 @@ befalling :: [(String, TriggerCondition.TriggerCondition)] -> Grammar TriggerCon
 befalling = Befalling.befalling . fixed
 
 acts :: PlayerRelation.PlayerRelation -> PlayerAction.PlayerAction -> TriggerCondition.TriggerCondition
-acts relation action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = relation, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime)
+acts relation action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = relation, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
 
 draws :: PlayerScope.PlayerScope -> Maybe Natural.Natural -> Maybe StepBegins.StepBegins -> TriggerCondition.TriggerCondition
 draws who n within = TriggerCondition.PlayerDrawsNthCard PlayerDrawsNthCard.MkPlayerDrawsNthCard {PlayerDrawsNthCard.player = who, PlayerDrawsNthCard.nth = n, PlayerDrawsNthCard.within = within, PlayerDrawsNthCard.exceptFirstInDrawStep = False, PlayerDrawsNthCard.playerWho = Nothing, PlayerDrawsNthCard.card = Nothing}
@@ -234,6 +234,7 @@ activating =
                    Befalling.befalling (Grammar.exactly "a player activates an ability that isn't a mana ability" (activated [manaless])),
                    Grammar.exactly ("you activate " <> Reference.self <> "'s outlast ability") (activated [Subject.yours, Filter.FromSource Filter.IsSource, by (KeywordDesignator.OfFamily KeywordFamily.Outlast)]),
                    Befalling.befalling (Grammar.exactly "an opponent activates an ability of an artifact they control" (activated [whose PlayerRelation.Opponent, own])),
+                   Grammar.exactly "you activate an ability with {X} in its activation cost that isn't a mana ability" (activated [Subject.yours, Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol, manaless]),
                    Grammar.exactly "you activate an ability that targets a creature or player" (activated [Subject.yours, Filter.TargetsMatching (Filter.Or [Filter.And [Subject.battlefield, Filter.HasCardType CardType.Creature], Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)])])
                  ],
           -- CR 606.2.

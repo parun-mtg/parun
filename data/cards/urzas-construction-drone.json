@@ -32,46 +32,36 @@
                       {
                         "type": "Conjure",
                         "value": {
+                          "also": [
+                            {
+                              "cards": {
+                                "type": "Reference",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasName",
+                                    "value": "Urza's Power Plant"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "cards": {
+                                "type": "Reference",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasName",
+                                    "value": "Urza's Tower"
+                                  }
+                                }
+                              }
+                            }
+                          ],
                           "cards": {
                             "type": "Reference",
                             "value": {
                               "filter": {
                                 "type": "HasName",
                                 "value": "Urza's Mine"
-                              }
-                            }
-                          },
-                          "destination": {
-                            "type": "Library"
-                          }
-                        }
-                      },
-                      {
-                        "type": "Conjure",
-                        "value": {
-                          "cards": {
-                            "type": "Reference",
-                            "value": {
-                              "filter": {
-                                "type": "HasName",
-                                "value": "Urza's Power Plant"
-                              }
-                            }
-                          },
-                          "destination": {
-                            "type": "Library"
-                          }
-                        }
-                      },
-                      {
-                        "type": "Conjure",
-                        "value": {
-                          "cards": {
-                            "type": "Reference",
-                            "value": {
-                              "filter": {
-                                "type": "HasName",
-                                "value": "Urza's Tower"
                               }
                             }
                           },

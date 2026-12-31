@@ -674,8 +674,6 @@ standing ofSource sourceStatus =
           Grammar.exactly ("a counter was put on " <> Reference.self <> " this turn") (loaded PlayerRelation.AnyPlayer Nothing),
           -- CR 509.1h.
           Grammar.partial (const (Just (Comparing.least 1 Quantity.WasBlockedThisTurn))) (\c -> Monad.guard (c == Comparing.least 1 Quantity.WasBlockedThisTurn) *> Just ()) (Grammar.choice [named " was blocked this turn", itself "it was blocked this turn"]),
-          -- Alchemy's, which no CR rule names.
-          Comparing.compared Quantity.Intensity (Grammar.before (Reference.self <> "'s intensity is ") (Grammar.choice [Grammar.embed ((,) Comparison.Exactly) (\(c, k) -> Monad.guard (c == Comparison.Exactly) *> Just k) Grammar.digits, Grammar.embed ((,) Comparison.AtLeast) (\(c, k) -> Monad.guard (c == Comparison.AtLeast) *> Just k) (Grammar.after Grammar.digits " or more")])),
           -- CR 103.1.
           Grammar.exactly "you weren't the starting player" (Comparing.compares (Quantity.IsStartingPlayer Reference.you) Comparison.Exactly 0),
           Grammar.embed
@@ -688,6 +686,7 @@ standing ofSource sourceStatus =
           Grammar.exactly (Reference.self <> " is on the battlefield") there,
           Grammar.partial (const (Just there)) (\c -> Monad.guard (c == there) *> Just ()) (itself "it's on the battlefield"),
           Grammar.exactly (Reference.self <> " is in the command zone or on the battlefield") eminent,
+          Comparing.threshold (Comparing.compares Quantity.Intensity Comparison.Exactly) (Grammar.before (Reference.self <> "'s intensity is ") Grammar.digits),
           Grammar.exactly "it's neither day nor night" (Comparing.compares facing Comparison.AtMost 0),
           -- CR 509.1h.
           Grammar.partial (Just . fst) (\c -> Just (c, ())) (Grammar.both (Comparing.tallying permanents [Filter.IsBlocking (Just Filter.IsSource)] (Grammar.closed (Comparing.anySome Noun.Permanent) " are blocking ")) (itself "it")),
@@ -703,13 +702,41 @@ there = Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.
 eminent :: Condition.Condition
 eminent = Condition.Any [there, Comparing.least 1 (Quantity.Count (Count.members Zone.Command Count.anyone Filter.IsSource))]
 
+-- | "~ is on the battlefield or in exile", "~ is exiled", "~ is in exile with a fetch
+-- counter on it", which an ability functioning there says (CR 113.6b).
+astray :: Grammar Condition.Condition
+astray =
+  let exiled fs = Comparing.least 1 (Quantity.Count (Count.members Zone.Exile Count.anyone (Noun.conjunction (Filter.IsSource : fs))))
+      match c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And [_, f] <- Count.Type.filter n, c == exiled [f] -> Just f
+        _ -> Nothing
+   in -- "It" is the source after this, a card to be put elsewhere where it is one.
+      Reference.noting (\c s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.befallen = [], Syntax.Scope.gathered = Nothing, Syntax.Scope.plural = False, Syntax.Scope.loosed = Monad.guard (c == exiled [] || Maybe.isJust (match c)) *> Just Target.selfSlot}) . Grammar.choice $
+        [ Grammar.exactly (Reference.self <> " is on the battlefield or in exile") (Condition.Any [there, exiled []]),
+          Grammar.exactly (Reference.self <> " is exiled") (exiled []),
+          Grammar.embed (exiled . pure) match (Grammar.before (Reference.self <> " is in exile with ") (CounterWord.borne Oracle.Filter.Singular))
+        ]
+
+-- | Where an ability functions whose "if" says where its source is, but for the
+-- battlefield alone.
+haunts :: Condition.Condition -> Set.Set Zone.Zone
+haunts gate =
+  let zoneOf c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.Count n) Comparison.AtLeast (Quantity.Literal 1))
+          | Scope.InZone zone <- Count.Type.scope n, Foldable.elem Filter.IsSource (Noun.conjuncts (Count.Type.filter n)) -> Just (InZone.zone zone)
+        _ -> Nothing
+      zones = Maybe.fromMaybe Set.empty $ case gate of
+        Condition.Any cs -> fmap Set.fromList (traverse zoneOf cs)
+        _ -> fmap Set.singleton (zoneOf gate)
+   in if zones == Set.singleton Zone.Battlefield then Set.empty else zones
+
+-- | It's one of your first three turns, and you were the starting player.
+leading :: Condition.Condition
+leading = Condition.All [yourTurn, Comparing.compares (Quantity.TurnsBegun TurnKind.AnyTurn Reference.you) Comparison.AtMost 3, Comparing.least 1 (Quantity.IsStartingPlayer Reference.you)]
+
 -- | "~ is in your graveyard", which an ability functioning there says (CR 113.6b).
 buried :: Condition.Condition
 buried = Comparing.least 1 (Quantity.Count (Count.members Zone.Graveyard Reference.you Filter.IsSource))
-
--- | "~ is exiled", whoever owns it (CR 113.6b).
-banished :: Condition.Condition
-banished = Comparing.least 1 (Quantity.Count (Count.members Zone.Exile Count.anyone Filter.IsSource))
 
 -- | CR 702.179e.
 maxSpeed :: Condition.Condition
@@ -1222,12 +1249,20 @@ opposite c = case c of
   Condition.Compares (Compares.MkCompares q Comparison.AtLeast (Quantity.Literal k)) -> Just (Comparing.compares q Comparison.AtMost (k - 1))
   Condition.Compares (Compares.MkCompares q Comparison.AtMost (Quantity.Literal k)) -> Just (Comparing.compares q Comparison.AtLeast (k + 1))
   Condition.Compares (Compares.MkCompares q Comparison.Exactly (Quantity.Literal 0)) | neverNegative q -> Just (Comparing.least 1 q)
-  Condition.Compares (Compares.MkCompares q Comparison.Exactly (Quantity.Literal k)) -> Just (Condition.Any [Comparing.compares q Comparison.AtMost (k - 1), Comparing.least (k + 1) q])
+  -- "~'s intensity is 4", or is below or above that, and that number once bound.
+  Condition.Compares (Compares.MkCompares q Comparison.Exactly (Quantity.Literal k)) | intensive q -> Just (Condition.Any [Comparing.compares q Comparison.AtMost (k - 1), Comparing.least (k + 1) q])
   -- Every number is above another or is not (CR 107.1).
   Condition.Compares (Compares.MkCompares q comparison k) | not (isPrinted k) -> fmap (\d -> Condition.Compares (Compares.MkCompares q d k)) (lookup comparison [(Comparison.AtLeast, Comparison.LessThan), (Comparison.LessThan, Comparison.AtLeast), (Comparison.AtMost, Comparison.GreaterThan), (Comparison.GreaterThan, Comparison.AtMost)])
   Condition.All cs -> fmap Condition.Any (traverse opposite cs)
   Condition.Any cs -> fmap Condition.All (traverse opposite cs)
   _ -> Nothing
+
+-- | Whether it is an intensity, or a number worked out ahead, as one is.
+intensive :: Quantity.Quantity -> Bool
+intensive q = case q of
+  Quantity.Intensity -> True
+  Quantity.InSlot _ -> True
+  _ -> False
 
 -- | Whether the number is one the text prints.
 isPrinted :: Quantity.Quantity -> Bool

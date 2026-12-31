@@ -28,7 +28,7 @@
                       {
                         "type": "DealDamage",
                         "value": {
-                          "dealer": "commander",
+                          "dealer": "dealer",
                           "dealers": {
                             "type": "EachMatching",
                             "value": {
@@ -60,7 +60,7 @@
                                     "type": "Measure",
                                     "value": "Power"
                                   },
-                                  "slot": "commander"
+                                  "slot": "dealer"
                                 }
                               },
                               "ref": {

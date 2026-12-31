@@ -4562,6 +4562,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "~ deals damage to a Goblin or Orc",
         "a player loses the game",
         "you activate an ability that targets a creature or player",
+        "you activate an ability with {X} in its activation cost that isn't a mana ability",
         "a Sliver deals damage",
         "a creature you control mutates",
         "an opponent attacks you with two or more creatures",
@@ -4842,7 +4843,11 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
     -- Cycled, the source is not on the battlefield: the words say it of the other
     -- card alone.
-    unread "whenever you cycle ~ or cycle another card while ~ is on the battlefield, draw a card."
+    unread "whenever you cycle ~ or cycle another card while ~ is tapped, draw a card."
+    let asked = do
+          Ability.Triggered t <- Ability.parse permanent (Text.pack "whenever you cycle ~ or cycle another card while ~ is on the battlefield, draw a card.")
+          [TriggeredAbility.intervening t]
+    Spec.assertEqWith s "asked of neither" asked [Nothing]
 
   Spec.it s "reads more of what triggers wait for, and what is done this way" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.choices = Set.singleton Scope.Color, Scope.cited = [Text.pack "Labyrinth of Skophos,"]}
@@ -4910,7 +4915,8 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "~ is put into exile from the battlefield",
         "~ dies or is put into exile while its power is 4 or greater",
         "the twelfth hour counter is put on ~",
-        "you remove the last intervention counter from ~"
+        "you remove the last intervention counter from ~",
+        "the last ore counter is removed from ~"
       ]
     wanting permanent "At the beginning of each other player's draw step, that player draws a card."
     Foldable.traverse_
@@ -4927,6 +4933,9 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         (permanent, "Whenever a creature you control becomes the target of a backup ability, copy that ability. You may choose new targets for the copy."),
         (permanent, "Whenever one or more loyalty counters are put on planeswalkers you control, put that many +1/+1 counters on ~."),
         (permanent, "Whenever a source an opponent controls deals damage to you or a permanent you control, that source's controller loses 2 life unless they pay {1}."),
+        (permanent, "Whenever a source an opponent controls deals damage to ~, that source's controller loses that much life unless they sacrifice that many permanents of their choice."),
+        (permanent, "Whenever ~ deals combat damage to a creature, that creature's controller loses 2 life unless they pay {2}."),
+        (permanent, "When ~ enters, return it to its owner's hand. If you do, you may draw a card."),
         (permanent, "Whenever an opponent attacks a planeswalker you control with one or more creatures, ~ deals 2 damage to that player."),
         (permanent, "Whenever a nonblack card is put into a player's graveyard from anywhere, that player loses 1 life."),
         -- CR 603.12.
@@ -4993,6 +5002,8 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         (Scope.empty, "Target creature you control fights target creature an opponent controls. When excess damage is dealt to the creature an opponent controls this way, draw a card."),
         (permanent, "{1}: Regenerate ~. When it regenerates this way, put a -1/-1 counter on it.")
       ]
+    -- CR 608.2h: whoever controlled the land, which the Aura is on no longer.
+    unread "that land is gone" ((having [Filter.HasCardType CardType.Enchantment] []) {Scope.host = [Text.pack "enchanted land"]}) "when the last ore counter is removed from ~, destroy enchanted land and ~ deals 3 damage to that land's controller."
     -- CR 400.7: the event is of what is exiled, never of the source leaving.
     let exiled = do
           Ability.Triggered t <- read_ permanent "whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, draw a card."
@@ -5692,6 +5703,9 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Choose target spell. Surveil 2, then counter the chosen spell unless its controller pays {1} for each card in your graveyard.",
         "Choose target creature you control and target creature you don't control. If the creature you control entered this turn, put a +1/+1 counter on it. Then those creatures fight each other.",
         "Choose target creature you control and target creature an opponent controls. Each of those creatures deals damage equal to its power to the other.",
+        "Choose target creature you don't control. Each creature you control deals damage equal to its power to that creature.",
+        "Each Dragon creature you control deals damage equal to its power to target player or planeswalker.",
+        "Each creature you control deals damage equal to its power to each opponent.",
         "Target creature you control and target creature an opponent controls each gain indestructible until end of turn.",
         "You may cast ~ as though it had flash if a creature is attacking and a creature is blocking.",
         "Exile target nonland permanent. Each player other than its controller creates a token that's a copy of it.",

@@ -140,8 +140,18 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
         (heading, listed) <- differing <> [(heading', modes)]
         bodies <- traverse (mode context {Target.breaks = [Text.pack " "]}) listed
         let bulleted = heading <> mconcat (zipWith (\b body -> Text.pack "\n" <> b <> body) (bullets selection) bodies)
-        bulleted : (Monad.guard ((selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory)) *> (Maybe.maybeToList (eitherPump bodies) <> Maybe.maybeToList (eitherMana bodies)))
+        bulleted : (Monad.guard ((selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory)) *> (Maybe.maybeToList (eitherPump bodies) <> Maybe.maybeToList (eitherMana bodies) <> fmap ((heading <>) . mconcat . fmap (Text.pack "\n\8226 " <>)) (Maybe.maybeToList (traverse namedFor bodies))))
   _ -> []
+
+-- | The card a mode is named for, whose text it is: Growth Charm's "Giant
+-- Growth".
+namedFor :: Text.Text -> Maybe Text.Text
+namedFor body =
+  lookup body . fmap (Bifunctor.bimap Text.pack Text.pack) $
+    [ ("Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.", "Rampant Growth"),
+      ("Target creature gets +3/+3 until end of turn.", "Giant Growth"),
+      ("Return target card from your graveyard to your hand.", "Regrowth")
+    ]
 
 -- | Modes that each add mana and then say the same, as one choice of mana: "Add
 -- {U} or {R}. Spend this mana only to cast a noncreature spell." (The Emperor of

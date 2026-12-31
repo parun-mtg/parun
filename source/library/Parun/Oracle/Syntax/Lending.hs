@@ -55,6 +55,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -231,7 +232,11 @@ type Cast = ((Duration.Duration, AffectedPlayers.AffectedPlayers PlayerRef.Playe
 -- | "The next instant or sorcery spell you cast this turn", given the slot to
 -- hold it, if one is to (CR 611.2f).
 next :: Maybe SlotName.SlotName -> Grammar Cast
-next slot = Grammar.before "the next " (lasting (Duration.UntilUsed slot) (Pricing.casting Oracle.Filter.Singular thisTurn))
+next slot = Grammar.before "the next " (lasting (Duration.UntilUsed slot WhileLimit.UntilEndOfTurn) (Pricing.casting Oracle.Filter.Singular thisTurn))
+
+-- | "The next Dragon creature spell you cast", this turn or later.
+eventual :: Grammar Cast
+eventual = Grammar.before "the next " (lasting (Duration.UntilUsed Nothing WhileLimit.Unlimited) (Pricing.casting Oracle.Filter.Singular (scoped " you cast" PlayerRelation.You)))
 
 -- | "Creature spells you cast this turn", "until your next turn, spells your
 -- opponents cast".
@@ -289,16 +294,17 @@ upcoming =
       -- "The next instant spell and the next sorcery spell you cast this turn".
       twofold =
         Grammar.partial
-          (\((fs, who), ks) -> Just (fmap (\f -> rule ((Duration.UntilUsed Nothing, who), PlayerEffect.SpellsYouCast f ks)) fs))
+          (\((fs, who), ks) -> Just (fmap (\f -> rule ((Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn, who), PlayerEffect.SpellsYouCast f ks)) fs))
           ( \es -> do
               rules <- traverse ruled es
               ((_, who), PlayerEffect.SpellsYouCast _ ks) <- Maybe.listToMaybe rules
-              fs <- traverse (\(held, e) -> case e of PlayerEffect.SpellsYouCast f js | held == (Duration.UntilUsed Nothing, who) && js == ks -> Just f; _ -> Nothing) rules
+              fs <- traverse (\(held, e) -> case e of PlayerEffect.SpellsYouCast f js | held == (Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn, who) && js == ks -> Just f; _ -> Nothing) rules
               Monad.guard (Foldable.length fs > 1) *> Just ((fs, who), ks)
           )
           (Grammar.both (Grammar.both (Grammar.admitting (const ((> 1) . Foldable.length)) (Grammar.listed "and" (Grammar.before "the next " (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Singular))))) thisTurn) (Grammar.choice [Grammar.before " have " keywords, Scope.rarely (Grammar.before " each have " keywords)]))
    in Grammar.choice
         [ costing (Grammar.both (next Nothing) (Grammar.before " costs " change)),
+          costing (Grammar.both eventual (Grammar.before " costs " change)),
           costing (Grammar.both every (Grammar.before " cost " change)),
           lent (Grammar.both (next Nothing) (Grammar.before " has " keywords)),
           hastened (Grammar.both (next Nothing) (Grammar.word " can be cast as though it had flash")),
@@ -316,7 +322,7 @@ uncounterable =
       rule duration who e = Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = duration, AffectPlayers.players = who, AffectPlayers.effect = e}
       kept f = rule Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (PlayerEffect.CantBeCountered CounterProhibition.MkCounterProhibition {CounterProhibition.countered = f, CounterProhibition.counterers = Filter.And []})
       -- The rule that counts it gives it nothing itself.
-      single slot (who, f) = [rule (Duration.UntilUsed (Just slot)) who (PlayerEffect.SpellsYouCast f []), kept (Filter.IsBound slot)]
+      single slot (who, f) = [rule (Duration.UntilUsed (Just slot) WhileLimit.UntilEndOfTurn) who (PlayerEffect.SpellsYouCast f []), kept (Filter.IsBound slot)]
       whole f = [kept (Noun.conjunction (yours : Noun.conjuncts f))]
       said :: Grammar Cast
       said = Grammar.after (next (Just nextSlot)) " can't be countered"
@@ -327,10 +333,10 @@ uncounterable =
             Grammar.parse = \s t -> fmap (\(((_, who), f), after, rest) -> (single nextSlot (who, f), after, rest)) (Grammar.parse said s t),
             Grammar.render = \s es -> case es of
               [Effect.AffectPlayers a, _]
-                | Duration.UntilUsed (Just slot) <- AffectPlayers.duration a,
+                | Duration.UntilUsed (Just slot) WhileLimit.UntilEndOfTurn <- AffectPlayers.duration a,
                   PlayerEffect.SpellsYouCast f [] <- AffectPlayers.effect a,
                   es == single slot (AffectPlayers.players a, f) ->
-                    Grammar.render said s ((Duration.UntilUsed (Just nextSlot), AffectPlayers.players a), f)
+                    Grammar.render said s ((Duration.UntilUsed (Just nextSlot) WhileLimit.UntilEndOfTurn, AffectPlayers.players a), f)
               _ -> []
           }
    in Grammar.choice

@@ -23,6 +23,7 @@ data Subtype
   | Incubator
   | Infinity
   | Junk
+  | Key
   | Lander
   | Map
   | Mutagen
@@ -49,6 +50,7 @@ data Subtype
   | Shrine
   | -- CR 205.3i
     Cave
+  | Cloud
   | Desert
   | Forest
   | Gate
@@ -217,6 +219,7 @@ data Subtype
   | Carrier
   | Cat
   | Centaur
+  | Cephalid
   | Chicken
   | Child
   | Chimera
@@ -297,6 +300,7 @@ data Subtype
   | God
   | Golem
   | Gorgon
+  | Gorilla
   | Gorn
   | Graveborn
   | Gremlin
@@ -377,6 +381,7 @@ data Subtype
   | Myr
   | Mystic
   | Nakuhl
+  | Nautilid
   | Nautilus
   | Necron
   | Nephilim
@@ -667,6 +672,7 @@ subtypeWord subtype = case subtype of
   Incubator -> Text.pack "Incubator"
   Infinity -> Text.pack "Infinity"
   Junk -> Text.pack "Junk"
+  Key -> Text.pack "Key"
   Lander -> Text.pack "Lander"
   Map -> Text.pack "Map"
   Mutagen -> Text.pack "Mutagen"
@@ -693,6 +699,7 @@ subtypeWord subtype = case subtype of
   Shrine -> Text.pack "Shrine"
   -- CR 205.3i: the land types.
   Cave -> Text.pack "Cave"
+  Cloud -> Text.pack "Cloud"
   Desert -> Text.pack "Desert"
   Forest -> Text.pack "Forest"
   Gate -> Text.pack "Gate"
@@ -977,6 +984,7 @@ creatureTypeWord subtype = case subtype of
   Carrier -> Just (Text.pack "Carrier")
   Cat -> Just (Text.pack "Cat")
   Centaur -> Just (Text.pack "Centaur")
+  Cephalid -> Just (Text.pack "Cephalid")
   Chicken -> Just (Text.pack "Chicken")
   Child -> Just (Text.pack "Child")
   Chimera -> Just (Text.pack "Chimera")
@@ -1057,6 +1065,7 @@ creatureTypeWord subtype = case subtype of
   God -> Just (Text.pack "God")
   Golem -> Just (Text.pack "Golem")
   Gorgon -> Just (Text.pack "Gorgon")
+  Gorilla -> Just (Text.pack "Gorilla")
   Gorn -> Just (Text.pack "Gorn")
   Graveborn -> Just (Text.pack "Graveborn")
   Gremlin -> Just (Text.pack "Gremlin")
@@ -1137,6 +1146,7 @@ creatureTypeWord subtype = case subtype of
   Myr -> Just (Text.pack "Myr")
   Mystic -> Just (Text.pack "Mystic")
   Nakuhl -> Just (Text.pack "Na'kuhl")
+  Nautilid -> Just (Text.pack "Nautilid")
   Nautilus -> Just (Text.pack "Nautilus")
   Necron -> Just (Text.pack "Necron")
   Nephilim -> Just (Text.pack "Nephilim")

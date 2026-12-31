@@ -1,6 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- CR 116.2c: the special action a Parun.Types.LaterPayment leaves its controller.
+-- CR 116.2c: the special action a Parun.Types.LaterPayment leaves its payer.
 -- Running what was paid for is Parun.Engine.Resolve.Effect.runLaterPayment's,
 -- this module being below it.
 module Parun.Engine.LaterPayment where

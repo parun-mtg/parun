@@ -10,6 +10,12 @@ import qualified Parun.Types.StateBasedAction as StateBasedAction
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StateBasedAction" $ do
+  Spec.it s "ZeroToughness" $
+    CommonSpec.assertCodec
+      s
+      StateBasedAction.codec
+      StateBasedAction.ZeroToughness
+      " \"ZeroToughness\" "
   Spec.it s "ZeroLoyalty" $
     CommonSpec.assertCodec
       s

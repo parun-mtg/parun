@@ -27,6 +27,12 @@ spec s = Spec.describe s "Parun.Codec.ExchangedValue" $ do
       ExchangedValue.codec
       (ExchangedValue.Power (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
       " {\"type\":\"Power\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
+  Spec.it s "BasePower" $
+    CommonSpec.assertCodec
+      s
+      ExchangedValue.codec
+      (ExchangedValue.BasePower (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
+      " {\"type\":\"BasePower\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
   Spec.it s "Toughness" $
     CommonSpec.assertCodec
       s
