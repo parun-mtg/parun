@@ -1,0 +1,337 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Second City",
+            "label": "city"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
+          },
+          {
+            "card": "Mountain",
+            "label": "m4"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ornithopter",
+            "label": "free"
+          },
+          {
+            "card": "Shock",
+            "label": "s2"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 111.4: sacrificed for {3}, the Deep Dish Pizza gains alice 3 life and draws her a card",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$free"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$city",
+            null
+          ],
+          "object": "$s2",
+          "targets": [
+            "$bob"
+          ],
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Red"
+                },
+                "restriction": {
+                  "casts": {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "You"
+                    }
+                  },
+                  "nthCast": 2
+                },
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "spendTrigger": {
+                  "ability": {
+                    "condition": {
+                      "type": "Reflexive"
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "Create",
+                                  "value": {
+                                    "card": {
+                                      "faces": [
+                                        {
+                                          "activatedAbilities": [
+                                            {
+                                              "cost": {
+                                                "components": [
+                                                  {
+                                                    "type": "TapThis"
+                                                  },
+                                                  {
+                                                    "type": "SacrificeThis"
+                                                  }
+                                                ],
+                                                "mana": [
+                                                  {
+                                                    "type": "Generic",
+                                                    "value": 3
+                                                  }
+                                                ]
+                                              },
+                                              "modal": {
+                                                "modes": [
+                                                  {
+                                                    "clauses": [
+                                                      {
+                                                        "effects": [
+                                                          {
+                                                            "type": "GainLife",
+                                                            "value": {
+                                                              "player": {
+                                                                "type": "Relative",
+                                                                "value": "You"
+                                                              },
+                                                              "quantity": {
+                                                                "type": "Literal",
+                                                                "value": 3
+                                                              }
+                                                            }
+                                                          },
+                                                          {
+                                                            "type": "Draw",
+                                                            "value": {
+                                                              "player": {
+                                                                "type": "Relative",
+                                                                "value": "You"
+                                                              },
+                                                              "quantity": {
+                                                                "type": "Literal",
+                                                                "value": 1
+                                                              }
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ],
+                                          "name": "Deep Dish Pizza",
+                                          "typeLine": {
+                                            "subtypes": [
+                                              "Food"
+                                            ],
+                                            "types": [
+                                              "Artifact"
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "casts": {
+                    "type": "And",
+                    "value": []
+                  },
+                  "controller": 0,
+                  "source": 0
+                },
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$m2",
+            "$m3",
+            "$m4"
+          ],
+          "object": "Deep Dish Pizza"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 23,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Deep Dish Pizza",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

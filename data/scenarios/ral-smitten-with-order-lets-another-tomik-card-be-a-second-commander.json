@@ -1,0 +1,50 @@
+{
+  "description": "CR 101.1, 903.3a: Ral, Smitten with Order can be a commander and lets a Tomik card, Tomik, Distinguished Advokist, be one beside him",
+  "final": [
+    {
+      "Count": {
+        "card": "Ral, Smitten with Order",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Tomik, Distinguished Advokist",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Ral, Smitten with Order",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Ral, Smitten with Order",
+        "Tomik, Distinguished Advokist"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Ral, Smitten with Order"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

@@ -271,8 +271,11 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
           (AttackedSubject.NamedBySource which kinds, attacked) -> attackedOf kinds (\player -> Set.member player (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)) attacked
           (AttackedSubject.Source, AttackTarget.OfPlaneswalker attacked) -> attacked == bearer
           (AttackedSubject.Source, AttackTarget.OfBattle attacked) -> attacked == bearer
-          (AttackedSubject.PlayerWho condition, AttackTarget.OfPlayer attacked) -> attackedPlayerHolds context atEvent bearer condition attacked
+          (AttackedSubject.PlayerWho condition, AttackTarget.OfPlayer attacked) -> attackedPlayerHolds attackerNamed atEvent bearer condition attacked
           _ -> False
+        -- CR 508.3e: "an opponent attacks a player with a lower life total than
+        -- them" reads the attacking player too, one of several under CR 805.10b.
+        attackerNamed = context {Filter.slotPlayers = Map.insert Binding.attackingPlayer (Set.singleton (BecameAttacked.attacker payload)) (Filter.slotPlayers context)}
         -- Only the creatures attacking this target, and for CR 508.3e only the
         -- attacking player's (docs/decisions/whom-attumas-merfolk-attack.md).
         countHolds = case AttackedTrigger.attackers t of
