@@ -74,6 +74,10 @@ within viewpoint audience = case viewpoint of
   Viewpoint.EverySeat -> not (Set.null audience)
   Viewpoint.Everything -> True
 
+-- | Whether a viewpoint is shown a triggered ability with this audience.
+shownTo :: Viewpoint.Viewpoint -> Maybe TriggerAudience.TriggerAudience -> Visibility.Visibility
+shownTo viewpoint = visibleIf . maybe True (within viewpoint . TriggerAudience.seats)
+
 -- | CR 701.20a.
 revealedNow :: ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
 revealedNow oid gs =
@@ -94,98 +98,97 @@ revealedNow oid gs =
 -- is seen by its audience (triggerAudience).
 witnessed :: Viewpoint.Viewpoint -> LoggedEvent.LoggedEvent -> Visibility.Visibility
 witnessed viewpoint logged =
-  let shownTo = visibleIf . maybe True (within viewpoint . TriggerAudience.seats)
-   in visibleIf (viewpoint == Viewpoint.Everything) <> case LoggedEvent.event logged of
-        GameEvent.Revealed _ -> Visibility.Visible
-        GameEvent.KeptDrawUnrevealed {} -> Visibility.Visible
-        GameEvent.Looked looked -> visibleIf (within viewpoint (Looked.audience looked))
-        GameEvent.Voted voted -> visibleIf (within viewpoint (Voted.audience voted) || (viewpoint == Viewpoint.Public && not (Voted.secret voted)))
-        GameEvent.VoteFinished _ -> Visibility.Visible
-        GameEvent.ChoseSecretly chose -> visibleIf (within viewpoint (ChoseSecretly.audience chose))
-        GameEvent.ChoiceRevealed _ -> Visibility.Visible
-        GameEvent.Announced _ -> Visibility.Visible -- CR 608.2d
-        GameEvent.Moved moved -> visibleIf (Moved.seenLeaving moved || Moved.seenArriving moved)
-        GameEvent.CardArrived change -> visibleIf (not (Game.isHiddenZone (ZoneChange.to change)))
-        GameEvent.DamageDealt {} -> Visibility.Visible
-        GameEvent.DamagePrevented {} -> Visibility.Visible
-        GameEvent.Regenerated {} -> Visibility.Visible
-        GameEvent.StepBegan {} -> Visibility.Visible
-        GameEvent.SpellCast {} -> Visibility.Visible -- CR 601.2a, 708.4: as it is on the stack
-        GameEvent.SpellCopied {} -> Visibility.Visible
-        GameEvent.AbilityPutOntoStack {} -> Visibility.Visible
-        GameEvent.BecameMonarch {} -> Visibility.Visible
-        GameEvent.TookInitiative {} -> Visibility.Visible
-        GameEvent.MulliganDeclared {} -> Visibility.Visible
-        GameEvent.PickedToChooseStarter {} -> Visibility.Visible
-        GameEvent.StartingPlayerDetermined {} -> Visibility.Visible
-        GameEvent.Discarded {} -> Visibility.Visible
-        GameEvent.Milled {} -> Visibility.Visible
-        GameEvent.Drew {} -> Visibility.Visible
-        GameEvent.AttackerDeclared {} -> Visibility.Visible
-        GameEvent.BecameAttacked {} -> Visibility.Visible
-        GameEvent.AttackersDeclared {} -> Visibility.Visible
-        GameEvent.BecameBlocking {} -> Visibility.Visible
-        GameEvent.AttackerBlocked {} -> Visibility.Visible
-        GameEvent.AttackerUnblocked {} -> Visibility.Visible
-        GameEvent.BlocksDeclared {} -> Visibility.Visible
-        GameEvent.SpellCountered {} -> Visibility.Visible
-        GameEvent.AbilityCountered {} -> Visibility.Visible
-        GameEvent.LifeLost {} -> Visibility.Visible
-        GameEvent.LifeGained {} -> Visibility.Visible
-        GameEvent.AbilityActivated {} -> Visibility.Visible
-        GameEvent.CountersPut {} -> Visibility.Visible
-        GameEvent.PlayerCountersPut {} -> Visibility.Visible
-        GameEvent.PlayerCountersRemoved {} -> Visibility.Visible
-        GameEvent.CountersRemoved {} -> Visibility.Visible
-        GameEvent.HalfUnlocked {} -> Visibility.Visible
-        GameEvent.TurnedFaceUp {} -> Visibility.Visible
-        GameEvent.Transformed {} -> Visibility.Visible
-        GameEvent.BecameDesignated {} -> Visibility.Visible
-        GameEvent.Mentored {} -> Visibility.Visible
-        GameEvent.Exploited {} -> Visibility.Visible
-        GameEvent.Convoked {} -> Visibility.Visible
-        GameEvent.Crewed {} -> Visibility.Visible
-        GameEvent.BecameCrewed {} -> Visibility.Visible
-        GameEvent.Saddled {} -> Visibility.Visible
-        GameEvent.Enlisted {} -> Visibility.Visible
-        GameEvent.PermanentSacrificed {} -> Visibility.Visible
-        GameEvent.AbilityTriggered triggered -> shownTo (AbilityTriggered.audience triggered) -- CR 603.3: it goes on the stack
-        GameEvent.ControlChanged {} -> Visibility.Visible
-        GameEvent.VentureMarkerEntered {} -> Visibility.Visible
-        GameEvent.BecameTarget {} -> Visibility.Visible
-        GameEvent.BecameAttached {} -> Visibility.Visible
-        GameEvent.BecameUnattached {} -> Visibility.Visible
-        GameEvent.LeftTheGame left -> visibleIf (LeftTheGame.revealed left) -- CR 400.2, as a move out of its zone
-        GameEvent.ArrivedUnseen {} -> Visibility.Visible
-        GameEvent.LostTheGame {} -> Visibility.Visible
-        GameEvent.LandPlayed {} -> Visibility.Visible
-        GameEvent.ManifestedDread {} -> Visibility.Visible
-        GameEvent.Instructed {} -> Visibility.Visible
-        GameEvent.CommittedCrime {} -> Visibility.Visible
-        GameEvent.Expended {} -> Visibility.Visible
-        GameEvent.DieResultSettled {} -> Visibility.Visible
-        GameEvent.RolledToVisit {} -> Visibility.Visible
-        GameEvent.PlanarDieRolled {} -> Visibility.Visible
-        GameEvent.TurnedUpOffDeck {} -> Visibility.Visible
-        GameEvent.ChaosEnsued _ -> Visibility.Visible
-        GameEvent.DaytimeChanged _ -> Visibility.Visible
-        GameEvent.GameBegan -> Visibility.Visible
-        GameEvent.ClassLevelSet {} -> Visibility.Visible
-        GameEvent.Plotted {} -> Visibility.Visible
-        GameEvent.BecameTapped {} -> Visibility.Visible
-        GameEvent.TappedToPay {} -> Visibility.Visible
-        GameEvent.BecameUntapped {} -> Visibility.Visible
-        GameEvent.TappedForMana {} -> Visibility.Visible
-        GameEvent.ManaAdded {} -> Visibility.Visible
-        GameEvent.ManaAbilityResolved {} -> Visibility.Visible
-        GameEvent.CoinFlipped {} -> Visibility.Visible
-        GameEvent.ActivatedAbilityResolved {} -> Visibility.Visible -- CR 602.2a: one from a hidden zone reveals its card
-        GameEvent.TriggeredAbilityResolved triggered -> shownTo (TriggeredAbilitySource.audience triggered)
-        GameEvent.TriggeredAbilityFinished finished -> shownTo (AbilityTriggered.audience finished)
-        GameEvent.PermanentActed {} -> Visibility.Visible
-        GameEvent.PlayerActed {} -> Visibility.Visible
-        GameEvent.CountedAct {} -> Visibility.Visible
-        GameEvent.StickerPut {} -> Visibility.Visible
+  visibleIf (viewpoint == Viewpoint.Everything) <> case LoggedEvent.event logged of
+    GameEvent.Revealed _ -> Visibility.Visible
+    GameEvent.KeptDrawUnrevealed {} -> Visibility.Visible
+    GameEvent.Looked looked -> visibleIf (within viewpoint (Looked.audience looked))
+    GameEvent.Voted voted -> visibleIf (within viewpoint (Voted.audience voted) || (viewpoint == Viewpoint.Public && not (Voted.secret voted)))
+    GameEvent.VoteFinished _ -> Visibility.Visible
+    GameEvent.ChoseSecretly chose -> visibleIf (within viewpoint (ChoseSecretly.audience chose))
+    GameEvent.ChoiceRevealed _ -> Visibility.Visible
+    GameEvent.Announced _ -> Visibility.Visible -- CR 608.2d
+    GameEvent.Moved moved -> visibleIf (Moved.seenLeaving moved || Moved.seenArriving moved)
+    GameEvent.CardArrived change -> visibleIf (not (Game.isHiddenZone (ZoneChange.to change)))
+    GameEvent.DamageDealt {} -> Visibility.Visible
+    GameEvent.DamagePrevented {} -> Visibility.Visible
+    GameEvent.Regenerated {} -> Visibility.Visible
+    GameEvent.StepBegan {} -> Visibility.Visible
+    GameEvent.SpellCast {} -> Visibility.Visible -- CR 601.2a, 708.4: as it is on the stack
+    GameEvent.SpellCopied {} -> Visibility.Visible
+    GameEvent.AbilityPutOntoStack {} -> Visibility.Visible
+    GameEvent.BecameMonarch {} -> Visibility.Visible
+    GameEvent.TookInitiative {} -> Visibility.Visible
+    GameEvent.MulliganDeclared {} -> Visibility.Visible
+    GameEvent.PickedToChooseStarter {} -> Visibility.Visible
+    GameEvent.StartingPlayerDetermined {} -> Visibility.Visible
+    GameEvent.Discarded {} -> Visibility.Visible
+    GameEvent.Milled {} -> Visibility.Visible
+    GameEvent.Drew {} -> Visibility.Visible
+    GameEvent.AttackerDeclared {} -> Visibility.Visible
+    GameEvent.BecameAttacked {} -> Visibility.Visible
+    GameEvent.AttackersDeclared {} -> Visibility.Visible
+    GameEvent.BecameBlocking {} -> Visibility.Visible
+    GameEvent.AttackerBlocked {} -> Visibility.Visible
+    GameEvent.AttackerUnblocked {} -> Visibility.Visible
+    GameEvent.BlocksDeclared {} -> Visibility.Visible
+    GameEvent.SpellCountered {} -> Visibility.Visible
+    GameEvent.AbilityCountered {} -> Visibility.Visible
+    GameEvent.LifeLost {} -> Visibility.Visible
+    GameEvent.LifeGained {} -> Visibility.Visible
+    GameEvent.AbilityActivated {} -> Visibility.Visible
+    GameEvent.CountersPut {} -> Visibility.Visible
+    GameEvent.PlayerCountersPut {} -> Visibility.Visible
+    GameEvent.PlayerCountersRemoved {} -> Visibility.Visible
+    GameEvent.CountersRemoved {} -> Visibility.Visible
+    GameEvent.HalfUnlocked {} -> Visibility.Visible
+    GameEvent.TurnedFaceUp {} -> Visibility.Visible
+    GameEvent.Transformed {} -> Visibility.Visible
+    GameEvent.BecameDesignated {} -> Visibility.Visible
+    GameEvent.Mentored {} -> Visibility.Visible
+    GameEvent.Exploited {} -> Visibility.Visible
+    GameEvent.Convoked {} -> Visibility.Visible
+    GameEvent.Crewed {} -> Visibility.Visible
+    GameEvent.BecameCrewed {} -> Visibility.Visible
+    GameEvent.Saddled {} -> Visibility.Visible
+    GameEvent.Enlisted {} -> Visibility.Visible
+    GameEvent.PermanentSacrificed {} -> Visibility.Visible
+    GameEvent.AbilityTriggered triggered -> shownTo viewpoint (AbilityTriggered.audience triggered) -- CR 603.3: it goes on the stack
+    GameEvent.ControlChanged {} -> Visibility.Visible
+    GameEvent.VentureMarkerEntered {} -> Visibility.Visible
+    GameEvent.BecameTarget {} -> Visibility.Visible
+    GameEvent.BecameAttached {} -> Visibility.Visible
+    GameEvent.BecameUnattached {} -> Visibility.Visible
+    GameEvent.LeftTheGame left -> visibleIf (LeftTheGame.revealed left) -- CR 400.2, as a move out of its zone
+    GameEvent.ArrivedUnseen {} -> Visibility.Visible
+    GameEvent.LostTheGame {} -> Visibility.Visible
+    GameEvent.LandPlayed {} -> Visibility.Visible
+    GameEvent.ManifestedDread {} -> Visibility.Visible
+    GameEvent.Instructed {} -> Visibility.Visible
+    GameEvent.CommittedCrime {} -> Visibility.Visible
+    GameEvent.Expended {} -> Visibility.Visible
+    GameEvent.DieResultSettled {} -> Visibility.Visible
+    GameEvent.RolledToVisit {} -> Visibility.Visible
+    GameEvent.PlanarDieRolled {} -> Visibility.Visible
+    GameEvent.TurnedUpOffDeck {} -> Visibility.Visible
+    GameEvent.ChaosEnsued _ -> Visibility.Visible
+    GameEvent.DaytimeChanged _ -> Visibility.Visible
+    GameEvent.GameBegan -> Visibility.Visible
+    GameEvent.ClassLevelSet {} -> Visibility.Visible
+    GameEvent.Plotted {} -> Visibility.Visible
+    GameEvent.BecameTapped {} -> Visibility.Visible
+    GameEvent.TappedToPay {} -> Visibility.Visible
+    GameEvent.BecameUntapped {} -> Visibility.Visible
+    GameEvent.TappedForMana {} -> Visibility.Visible
+    GameEvent.ManaAdded {} -> Visibility.Visible
+    GameEvent.ManaAbilityResolved {} -> Visibility.Visible
+    GameEvent.CoinFlipped {} -> Visibility.Visible
+    GameEvent.ActivatedAbilityResolved {} -> Visibility.Visible -- CR 602.2a: one from a hidden zone reveals its card
+    GameEvent.TriggeredAbilityResolved triggered -> shownTo viewpoint (TriggeredAbilitySource.audience triggered)
+    GameEvent.TriggeredAbilityFinished finished -> shownTo viewpoint (AbilityTriggered.audience finished)
+    GameEvent.PermanentActed {} -> Visibility.Visible
+    GameEvent.PlayerActed {} -> Visibility.Visible
+    GameEvent.CountedAct {} -> Visibility.Visible
+    GameEvent.StickerPut {} -> Visibility.Visible
 
 -- | Who is shown an ability of `source` that triggered on this board under
 -- `controller`, Nothing for every seat: where a hidden zone held its source, out
