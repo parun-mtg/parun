@@ -2300,8 +2300,10 @@ readsApplier re = case re of
   -- under different controllers are told apart, and the drawer chooses").
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR _ _ DrawCountRewrite.EachDrawOne) -> True
   ReplacementEffect.InstructionR row -> instructionRewriteReadsApplier (InstructionR.rewrite row)
-  -- The dice are thrown by the seat the EVENT named.
-  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ (DieRollRewrite.ExtraIgnoring _)) -> False
+  -- The dice are thrown by the seat the EVENT named; whose pick the ignored one
+  -- is can be the row's "you"
+  -- (cr-616-1-two-squid-fire-knight-activators-pick-in-the-order-the-roller-applies-them).
+  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ (DieRollRewrite.ExtraIgnoring which)) -> which == IgnoredRoll.OneByController
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.EachTwice) -> False
   -- InstructionR's RollD20Instead answer, and for its reason.
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False
