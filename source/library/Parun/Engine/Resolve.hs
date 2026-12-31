@@ -45,6 +45,7 @@ import qualified Parun.Engine.Resolve.Arms.Damage as Arms.Damage
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Effect as Resolve.Effect
 import qualified Parun.Engine.Resolve.Slots as Slots
+import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Natural as Natural
@@ -338,7 +339,7 @@ resolveSpellWith runSubgame oid = do
                 Foldable.for_ (Slots.modesOf oid gs) $ \(mi, mode) -> withDefinedSlots oid mi mode $ do
                   let idx = ModeInstance.index mi
                       indexedClauses = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
-                      applyOne began eff = do
+                      applyOne began eff = instructed $ do
                         bindingsNow <- State.gets (liveBindings obj oid)
                         let chosenNow = Binding.targetsOf bindingsNow
                             legalNow = Map.mapWithKey legalSlot chosenNow
@@ -382,7 +383,7 @@ resolveSpellWith runSubgame oid = do
                   -- makes its offer twice (CR 700.2d).
                   foldActions_
                     (Resolve.Effect.settleWith runSubgame)
-                    ( \(answers, picked, ran) (cIdx, clause) -> do
+                    ( \(answers, picked, ran) (cIdx, clause) -> Restart.from $ do
                         -- CR 118.12's "If you do" first, so no later gate
                         -- raises a prompt whose answer cannot matter.
                         let hangs = IfTaken.Engine.holds ran clause
@@ -735,7 +736,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                   instanceView :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
                   instanceView = Modal.instanceView printedSlots mi (Mode.targetSlots mode)
                   indexedClauses = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
-                  applyOne began eff = do
+                  applyOne began eff = instructed $ do
                     -- Both maps must come from the SAME live bindings
                     -- (CR 608.2c), or one loses what the other just gained.
                     bindingsNow <- State.gets (liveBindings obj stackId)
@@ -770,7 +771,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                   -- `removed` is False. Its last component is the clauses taken.
                   foldActions
                     (Resolve.Effect.settleWith runSubgame)
-                    ( \(answers, picked, ran) (cIdx, clause) -> do
+                    ( \(answers, picked, ran) (cIdx, clause) -> Restart.from $ do
                         -- CR 118.12's "If you do" first, as in the spell loop
                         -- (data/scenarios/combat-cost's "declining to return
                         -- Aetherplasm").
@@ -908,6 +909,13 @@ namedByCouldnt indexed cIdx =
         _ -> False
     )
     indexed
+
+-- One instruction, come to again whole where a player leaves during it (CR
+-- 104.3a), but inside an event under way, which its clause is.
+instructed :: Game.Type.Game () -> Game.Type.Game ()
+instructed body = do
+  open <- State.gets Event.eventOpen
+  if open then body else Restart.whole body
 
 -- CR 118.12: a clause another names with "If [a player] does", "doesn't" or
 -- "can't" (Clause.ifTaken) is a cost, so its instructions run under

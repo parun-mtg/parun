@@ -904,7 +904,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     -- The note on the first half's side.
     Spec.assertEqWith s "given flashback" (sheetIn Zone.Graveyard withLier) (Just (Right (take 1 printedText <> [Text.pack "Its abilities have changed; this text may be out of date."] <> drop 1 printedText)))
 
-  Spec.it s "CR 104.3a the question's foot carries the auto-pass level and the turn bar the settings button, whose concession leaves at the seat's priority" $ do
+  Spec.it s "CR 104.3a the question's foot carries the auto-pass level and the turn bar the settings button, whose concession leaves at once" $ do
     let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         asked = Question.Web.view Wording.unnamed request Question.Web.blank
         watched = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] False request Question.Web.blank)
@@ -915,7 +915,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         level html = foot html >>= \inner -> Html.labelled (Text.pack "button") (Text.pack "Auto") inner >>= \path -> Html.handler (Text.pack "click") path inner
         stepped pending = fmap (\event -> Question.Web.step Wording.unnamed pending Set.empty event Text.empty) (conceding (Question.Web.view Wording.unnamed pending Question.Web.blank))
     Spec.assertEqWith s "the menu's Concede leaves at once" (stepped request) (Just Question.Web.MkConceded)
-    Spec.assertEqWith s "CR 724.6 but passes where the seat decides for another" (stepped request {Request.question = (Request.question request) {Question.for = Just S.bob}}) (Just (Question.Web.MkReplied (R.Number 0)))
+    Spec.assertEqWith s "CR 724.6 its own, where the seat decides for another" (stepped request {Request.question = (Request.question request) {Question.for = Just S.bob}}) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "CR 730.1a in a subgame too" (stepped request {Request.depth = 1}) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "and while the engine moves on, the board only watched" (conceding watched) (Just Question.Web.MkConcede)
     Spec.assertEqWith s "the level is chosen in the foot" (level asked) (Just (Question.Web.MkLevel Stops.auto))
@@ -923,18 +923,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "aria-pressed=\"false\">Auto</button>") . Html.toText) (foot watched)) "not disabled while watching"
     Spec.assertBool s (maybe False (not . Text.isInfixOf (Text.pack "Concede") . Html.content) prompt) "the prompt does not concede"
 
-  Spec.it s "CR 104.3a / 104.2a in a game of two the menu concedes at once at any question, which ends the game" $ do
+  Spec.it s "CR 104.3a / 104.2a the menu concedes at once at any question of a game, which ends one of two" $ do
     let choosing gs = requestFor gs (Prompt.DeclareMulligan (Decider.MkDecider S.alice) S.alice (MulliganOffer.MkMulliganOffer 0 1))
         menu = Html.search (Text.isPrefixOf (Text.pack "<button class=\"settings-button\"") . Html.toText)
         conceding request = let html = Question.Web.view Wording.unnamed request Question.Web.blank in menu html >>= \path -> Html.handler (Text.pack "concede") path html
         stepped request = fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (conceding request)
-        waiting gs conceded = maybe Text.empty Html.toText (Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] conceded (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank)
     Spec.assertEqWith s "at priority" (stepped (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "at another question" (stepped (choosing (Setup.emptyGame S.bothPlayers))) (Just Question.Web.MkConceded)
-    Spec.assertEqWith s "not offered at another question of a game of three" (conceding (choosing S.threePlayerGame)) Nothing
-    Spec.assertEqWith s "nor of a subgame (CR 730.1a)" (conceding (choosing (Setup.emptyGame S.bothPlayers)) {Request.depth = 1}) Nothing
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "You concede when") (waiting (Setup.emptyGame S.bothPlayers) True))) "nothing left to wait for"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (waiting S.threePlayerGame True)) "but in a game of three"
+    Spec.assertEqWith s "at another question of a game of three" (stepped (choosing S.threePlayerGame)) (Just Question.Web.MkConceded)
+    Spec.assertEqWith s "and of a subgame (CR 730.1a)" (stepped (choosing (Setup.emptyGame S.bothPlayers)) {Request.depth = 1}) (Just Question.Web.MkConceded)
+    Spec.assertEqWith s "not before the game begins (CR 103.1)" (conceding (choosing S.threePlayerGame) {Request.view = Nothing}) Nothing
 
   Spec.it s "CR 117.1 the board watched says no one holds priority, not redrawn as it passes" $ do
     let gs = inMain (Setup.emptyGame S.bothPlayers)
@@ -989,9 +987,6 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "concedes" (on "concede" (waiting False)) (Just Question.Web.MkConcede)
     Spec.assertEqWith s "and once conceded, leaves" (on "home" (waiting True)) (Just (Question.Web.MkAway Question.Web.MkHome))
     Spec.assertEqWith s "but concedes no more" (on "concede" (waiting True)) Nothing
-    Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (Html.toText (Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] True request Question.Web.blank)))) "saying so while the engine moves on too"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (Html.toText (waiting True))) "saying when it lands"
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "You concede") (Html.toText (waiting False)))) "and only once conceded"
 
   Spec.it s "CR 402.3 a request the screen's seat was not asked draws no board of the seat asked" $ do
     elves <- S.printingOf s registry "Llanowar Elves"
@@ -4030,7 +4025,7 @@ playedThrough dataRoot s registry name at kind taps = do
             IORef.writeIORef after (Just (Asked.game asked))
             Exception.Extra.throw PlayedThrough.MkPlayedThrough
           _ -> pure (S.identityAnswer prompt)
-  ended <- Exception.try (Scenario.branch registry at (const False) onward scenario)
+  ended <- Exception.try (Scenario.branch const registry at (const False) onward scenario)
   done <- IORef.readIORef after
   shown <- IORef.readIORef answered'
   case (ended, done) of

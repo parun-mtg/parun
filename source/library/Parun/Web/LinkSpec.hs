@@ -52,7 +52,7 @@ spec s =
                     Link.MkStart Viewpoint.Everything Ending.unseen Nothing,
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))) [] Text.empty Seq.empty Nothing False []) Nothing,
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 2)) Ending.unseen Nothing,
-                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])]) Set.empty) Nothing,
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, (2, 40))), ((Nothing, 0), (1, (1, 7)))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])]) Set.empty) Nothing,
                     Link.MkAsk request Map.empty,
                     Link.MkAsk request (Map.fromList [(PlayerId.MkPlayerId 0, 59.25), (PlayerId.MkPlayerId 1, 300)]),
                     Link.MkDeciding (PlayerId.MkPlayerId 2) PlayerViewSpec.testView 1 (Map.singleton (PlayerId.MkPlayerId 2) 0.5),
@@ -199,17 +199,17 @@ spec s =
                 let game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n"), (Text.pack "two", Text.pack "20 Island\n")]) Nothing [] [] Map.empty GameSettings.plain Nothing (Just series) Nothing)) Map.empty steps Nothing
                 Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
 
-          Spec.it s "reads back a seat handed to a bot, and to someone new, in its place between the replies" $ do
+          Spec.it s "reads back a seat handed to a bot, and to someone new, and one leaving, in its place between the replies" $ do
             let build = Text.pack "b"
                 game :: Link.Saved
-                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing Nothing Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty), taken (Name.chosen (Text.pack "Mallory")), taken Nothing] Nothing
+                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing Nothing Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty), (Link.MkLeft (PlayerId.MkPlayerId 2), Map.empty), taken (Name.chosen (Text.pack "Mallory")), taken Nothing] Nothing
                 taken :: Maybe Name.Name -> (Link.Step, Link.Banks)
                 taken name = (Link.MkHanded (PlayerId.MkPlayerId 1) (Link.MkPerson name), Map.empty)
                 handover :: (Link.Step, Link.Banks)
                 handover = (Link.MkHanded (PlayerId.MkPlayerId 1) (Link.MkBot (Difficulty.MkHard, Persona.MkBalanced)), Map.singleton (PlayerId.MkPlayerId 1) 12.5)
             Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
             let steps = fmap fst (Link.steps game)
-            Spec.assertEqWith s "whose seats are a bot's then, until someone new comes" (fmap (Set.toList . Link.botsAfter) [take 1 steps, take 3 steps, steps]) [[], [PlayerId.MkPlayerId 1], []]
+            Spec.assertEqWith s "whose seats are a bot's then, until someone new comes" (fmap (Set.toList . Link.botsAfter) [take 1 steps, take 4 steps, steps]) [[], [PlayerId.MkPlayerId 1], []]
             -- page.js keeps a handover's line, by this start, where a reply is
             -- taken back.
             Spec.assertBool s (Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep handover) && Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep (taken Nothing))) "the line's start"

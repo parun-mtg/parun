@@ -4,12 +4,6 @@
 -- set in the lobby, which runs only while the game waits on that seat's
 -- decision; a seat whose time runs out loses. Paper Magic has no such
 -- clock: it is the web client's, and the engine never sees it.
---
--- WHAT IS NOT IMPLEMENTED:
---
---   * A seat out of time in a game of three or more at a question other
---     than its priority leaving it, the others playing on: the game stops
---     (#9646).
 module Parun.Web.Clock where
 
 import qualified Control.Monad as Monad
@@ -81,8 +75,8 @@ takeUp minutes seat clocks = clocks {left = Foldable.fold [left clocks, Map.rest
 -- deadline, the request going to `expire`, which takes the seat out of a game
 -- playing on where it can (Parun.Exceptions.Leaving.MkLeaving), else ends the
 -- seat's input, the game stopping (Game.wired), and keeps the seat as the one
--- out of time. RemoteSeatSpec's guest out of time is the proof, and its seat
--- out of time at its priority in a game of three.
+-- out of time. RemoteSeatSpec's guest out of time is the proof, and its seats
+-- out of time in a game of three, at a priority and as it discards.
 timed :: (Monad m) => m Double -> (Double -> m (Maybe (Either Text.Text R.Reply)) -> m (Maybe (Maybe (Either Text.Text R.Reply)))) -> m Clocks -> ((Clocks -> Clocks) -> m ()) -> (Request.Request -> m ()) -> PlayerId.PlayerId -> Protocol.Exchange m -> Protocol.Exchange m
 timed now within clocks change expire seat ask request = do
   begun <- now

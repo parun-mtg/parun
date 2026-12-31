@@ -18,6 +18,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.EndedGame as EndedGame
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Moved as Moved
@@ -54,13 +55,25 @@ data Weight
   | MkMinor
   deriving (Eq, Show)
 
--- | The entries of the view the seat has not read yet, and its marks (how
--- far it has read each game's log: the turn, and how many of that turn's
--- entries) moved past them: the rest of each game's that ended into this one,
+-- | How far a seat has read a game's log: the turn, how many of that turn's
+-- entries, and the last of them's event group.
+type Mark = (Natural.Type.Natural, (Natural.Type.Natural, Natural.Type.Natural))
+
+-- | A mark past every one of these entries of this turn.
+markOf :: Natural.Type.Natural -> [LoggedEvent.LoggedEvent] -> Mark
+markOf turn entries = (turn, (Natural.length entries, maybe 0 (EventGroup.unwrap . LoggedEvent.group) (Maybe.listToMaybe (reverse entries))))
+
+-- | How many of a turn's entries were read: a game gone back from where it was
+-- read to, as a player left (Parun.Engine.Restart), holds the later of them no
+-- more, but others, of groups after any before.
+readOf :: (Natural.Type.Natural, Natural.Type.Natural) -> [LoggedEvent.LoggedEvent] -> Natural.Type.Natural
+readOf (n, latest) entries = min n (Natural.length (takeWhile ((<= latest) . EventGroup.unwrap . LoggedEvent.group) entries))
+
+-- | The entries of the view the seat has not read yet, and its marks moved past them: the rest of each game's that ended into this one,
 -- the rest of last turn's, where the seat last read during it,
 -- then a heading for this turn and its entries, those the turn's log holds
 -- from before the first turn (CR 103) under a heading of their own.
-unseen :: Naming.Naming -> Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
+unseen :: Naming.Naming -> Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) Mark -> PlayerView.PlayerView -> (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) Mark, [Entry])
 unseen naming seen view =
   let less a b = if a > b then a - b else 0
    in let mark = (PlayerView.viewer view, PlayerView.game view)
@@ -79,8 +92,8 @@ unseen naming seen view =
               <> told naming view (List.genericDrop (less n before) played)
           missed = case Map.lookup mark seen of
             Just (t, n)
-              | t == turn -> from n
-              | t + 1 == turn -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
+              | t == turn -> from (readOf n entries)
+              | t + 1 == turn -> told naming view (List.genericDrop (readOf n (PlayerView.witnessedLastTurn view)) (PlayerView.witnessedLastTurn view)) <> from 0
             _ -> (Monad.guard (before > 0 || not (PlayerView.begun view)) *> [MkPregame]) <> from 0
           -- CR 728.1 / 730.1a: the rest of the final turn of each game that
           -- ended into this one, its end-of-game reveals (CR 708.9) there; all
@@ -88,17 +101,17 @@ unseen naming seen view =
           final ended =
             let logged = Foldable.toList (EndedGame.events ended)
              in case Map.lookup (PlayerView.viewer view, EndedGame.game ended) seen of
-                  Just (t, n) | t == EndedGame.turn ended -> List.genericDrop n logged
+                  Just (t, n) | t == EndedGame.turn ended -> List.genericDrop (readOf n logged) logged
                   Nothing | Map.notMember mark seen -> []
                   _ -> logged
-          finals = Map.fromList (fmap (\ended -> ((PlayerView.viewer view, EndedGame.game ended), (EndedGame.turn ended, Natural.length (EndedGame.events ended)))) (Foldable.toList (PlayerView.endedGames view)))
-       in (Map.insert mark (turn, Natural.length entries) (Map.union finals seen), told naming view (foldMap final (PlayerView.endedGames view)) <> missed)
+          finals = Map.fromList (fmap (\ended -> ((PlayerView.viewer view, EndedGame.game ended), markOf (EndedGame.turn ended) (Foldable.toList (EndedGame.events ended)))) (Foldable.toList (PlayerView.endedGames view)))
+       in (Map.insert mark (markOf turn entries) (Map.union finals seen), told naming view (foldMap final (PlayerView.endedGames view)) <> missed)
 
 -- | How far someone who starts watching at this view has read, and the
 -- heading their log starts under: the turn before this one still to read,
 -- from its first step on, and nothing older. In the first turn, nothing read
 -- yet (unseen).
-late :: PlayerView.PlayerView -> (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
+late :: PlayerView.PlayerView -> (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) Mark, [Entry])
 late view =
   let begun logged = case LoggedEvent.event logged of
         GameEvent.StepBegan step -> Just (StepBegan.player step)
@@ -109,7 +122,7 @@ late view =
         active : _
           | PlayerView.turn view > 1 ->
               let n = PlayerView.turn view - 1
-               in (Map.insert (PlayerView.viewer view, PlayerView.game view) (n, Natural.length before) read', [MkTurn n active])
+               in (Map.insert (PlayerView.viewer view, PlayerView.game view) (markOf n before) read', [MkTurn n active])
         _ -> (Map.empty, [])
 
 -- | How many of the turn's entries are from before the first turn (CR 103.8,

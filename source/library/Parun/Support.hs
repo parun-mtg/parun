@@ -150,6 +150,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.PrintingTable as PrintingTable
+import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -697,7 +698,7 @@ pastTurn final gs = TurnRegisters.turnNumber (GameState.turn gs) > final
 playedUntil :: (Monad m) => (GameState.GameState -> Bool) -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m GameState.GameState
 playedUntil stop observers answerer matchup = do
   (_, begun) <- Engine.runGameAsked (Driver.ask observers answerer) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)
-  Driver.drive observers answerer 100000 (pure . stop) begun
+  Driver.drive Program.foldProgramM observers answerer 100000 (pure . stop) begun
 
 -- playedThrough for seats that answer without a monad, each library shuffled
 -- from `seed`: unshuffled, a deck's lands can sit under everything else and

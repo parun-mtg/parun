@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE Safe #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Runs a scenario: places its board, answers the engine's prompts from its
 -- timeline, and evaluates its checks. The one boundary through which something
@@ -65,6 +67,7 @@ import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Resolve.Effect as Resolve
+import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Engine.Seating as Seating
 import qualified Parun.Engine.Setup as Setup
@@ -169,6 +172,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PowerToughnessIs as PowerToughnessIs
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingTable as PrintingTable
+import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt.Type
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
@@ -224,6 +228,8 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- the state it was taken on.
 data Rehearsal = MkRehearsal
   { queues :: Map.Map When.When (Seq.Seq Timed.Timed),
+    -- | The entries a replayed recording has yet to take, in its order.
+    upcoming :: Seq.Seq Timed.Timed,
     staged :: Staged.Staged,
     pending :: Maybe (When.When, Move.Move, Choices.Choices),
     refusing :: Maybe (When.When, Move.Move, Text.Text),
@@ -283,6 +289,8 @@ data Halt
   = Failed Failure.ScenarioFailure
   | Fetching CardName.CardName
   | Enumerating Depth
+  | -- | A replayed recording's seat leaving at the question being answered (CR 104.3a), and the run's state past the entry.
+    Leaves PlayerId.PlayerId Rehearsal
 
 -- | How far each card of an enumerated reference is read: whole
 -- (Registry.cards), or as far as its characteristics
@@ -457,7 +465,7 @@ goOn kept at = do
 -- each entry after, and marks them (keptMarks).
 fresh :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural.Type.Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
 fresh registry kept stop scenario =
-  let dealt matchup gs = snd <$> Engine.runGameAsked answerPrompt gs (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)
+  let dealt matchup gs = snd <$> leaving answerPrompt (State.runStateT (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup) gs)
    in do
         staging <- case Scenario.start scenario of
           Start.FromBoard board -> fmap (fmap (\placed' -> (placed', pure (Staged.state placed')))) (stage registry board)
@@ -474,7 +482,7 @@ fresh registry kept stop scenario =
             boundary = let from = maybe 0 fst resumed in from + mod (markEvery - mod from markEvery) markEvery
             pausing = if keepingSteps kept then fmap (min boundary) stop else stop
             keepStep gs = State.modify' $ \rehearsal -> rehearsal {stepsKept = if keepingSteps kept then Map.insert (entriesTaken rehearsal) (gs, rehearsal {stepsKept = Map.empty}) (stepsKept rehearsal) else stepsKept rehearsal, stepsDriven = stepsDriven rehearsal + 1}
-            onward driven = Driver.drive [] scripted (budget - driven) (\gs -> keepStep gs >> finished gs)
+            onward driven = Driver.drive leaving [] scripted (budget - driven) (\gs -> keepStep gs >> finished gs)
             attempt whole known = do
               (begin, playing) <- case resumed of
                 Just (_, (gs, rehearsal)) -> pure (rehearsal, onward (stepsDriven rehearsal) gs)
@@ -494,6 +502,7 @@ fresh registry kept stop scenario =
                     MkHalted (Fetching name) -> fetchInto registry name known >>= either (pure . (,) (held steps) . Left) (fetching whole)
                     MkHalted (Enumerating deep) -> enumerated deep registry >>= either (pure . (,) (held steps) . Left) (\every -> fetching (Map.insert deep every whole) known)
                     MkHalted (Failed failure) -> pure (held steps, Left failure)
+                    MkHalted (Leaves _ _) -> pure (held steps, Left strayLeaving)
                     MkPaused reached here rest
                       | maybe False (entriesTaken here <) stop -> walking whole known (marked (entriesTaken here) (MkPausedAt reached here rest) marks) (rest here)
                       | otherwise ->
@@ -520,13 +529,13 @@ data Branching
 -- from that stop, every later question put to `onward`, until the game has a
 -- result, `halting` holds between two whole steps played on, or a whole game's
 -- steps (replayBudget) have passed: the web client's branch
--- (Parun.Play.Command.branch). The stop past the last entry is where `replay`
+-- (Parun.Play.Command.branch), a seat leaving meanwhile caught by `catchLeaving`. The stop past the last entry is where `replay`
 -- ends: a board's run at the end of the step its timeline is spent in, a
 -- recording's at the first question past it. A name looked up is fetched and
 -- the question asked again, where `run` starts over, which takes the same
 -- answers to the same question.
-branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> (GameState.GameState -> Bool) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
-branch registry at halting onward scenario =
+branch :: forall m. (Monad m) => (forall b. m b -> (PlayerId.PlayerId -> m b) -> m b) -> Registry.Registry m -> Natural.Type.Natural -> (GameState.GameState -> Bool) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
+branch catchLeaving registry at halting onward scenario =
   let -- A board's run hands over where `replay` ends it, and may halt from the next step on.
       stopping gs = do
         standing <- State.get
@@ -534,6 +543,20 @@ branch registry at halting onward scenario =
           MkScripted rehearsal | Right True <- settled (State.evalStateT (finished gs) rehearsal) -> False <$ State.put MkOnward
           MkScripted _ -> pure False
           MkOnward -> pure (halting gs)
+      -- A seat leaving in the timeline leaves there (`leaving`); one leaving
+      -- in the play from it is asked its concession question again at a
+      -- priority (Parun.Play.Command.rewinding).
+      folded :: Driver.Fold (State.StateT Branching (Except.ExceptT (Either (PlayerId.PlayerId, Rehearsal) Failure.ScenarioFailure) m))
+      folded =
+        Program.foldProgramResuming
+          (fmap Right . Restart.conceding)
+          (\who asked again -> pure (Restart.leaving (either id id who) asked again))
+          ( \act left -> State.StateT $ \before ->
+              Except.catchE
+                (Except.ExceptT (catchLeaving (Except.runExceptT (State.runStateT act before)) (\pid -> Except.runExceptT (State.runStateT (left (Right pid)) before))))
+                (either (\(pid, past) -> State.runStateT (left (Left pid)) (MkScripted past)) (Except.throwE . Right))
+          )
+          (\_ -> Trans.lift (Except.throwE (Right strayLeaving)))
    in do
         staging <- case Scenario.start scenario of
           Start.FromBoard board -> fmap (fmap (\placed' -> (placed', Nothing))) (stage registry board)
@@ -542,12 +565,12 @@ branch registry at halting onward scenario =
           Left failure -> pure (Left failure)
           Right (board, matchup) ->
             let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, printingTable = Registry.printings registry, replaying = Maybe.isJust matchup, stopAt = Just at}
-                dealt = maybe (pure (Staged.state board)) (fmap snd . Engine.runGameAsked (answerBranch registry onward) (Staged.state board) . Setup.newGame (Resolve.performHandAction Engine.playSubgame)) matchup
-             in Except.runExceptT (State.evalStateT (dealt >>= Driver.drive [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget stopping) (MkScripted first))
+                dealt = maybe (pure (Staged.state board)) (\seated -> fmap snd (folded (answerBranch registry onward) (State.runStateT (Setup.newGame (Resolve.performHandAction Engine.playSubgame) seated) (Staged.state board)))) matchup
+             in Bifunctor.first (Either.fromRight strayLeaving) <$> Except.runExceptT (State.evalStateT (dealt >>= Driver.drive folded [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget stopping) (MkScripted first))
 
 -- | A branch's question: answered from the timeline until the stop, then by
 -- `onward`.
-answerBranch :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Asked.Asked GameState.GameState r -> State.StateT Branching (Except.ExceptT Failure.ScenarioFailure m) r
+answerBranch :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Asked.Asked GameState.GameState r -> State.StateT Branching (Except.ExceptT (Either (PlayerId.PlayerId, Rehearsal) Failure.ScenarioFailure) m) r
 answerBranch registry onward asked =
   let again = answerBranch registry onward asked
    in do
@@ -559,13 +582,14 @@ answerBranch registry onward asked =
             | otherwise -> case settled (State.runStateT (answerPrompt asked) rehearsal) of
                 Right (answered, next) -> answered <$ State.put (MkScripted next)
                 Left (Right _) -> State.put MkOnward >> again
-                Left (Left (Failed failure)) -> Trans.lift (Except.throwE failure)
+                Left (Left (Failed failure)) -> Trans.lift (Except.throwE (Right failure))
+                Left (Left (Leaves pid past)) -> Trans.lift (Except.throwE (Left (pid, past)))
                 Left (Left (Fetching name)) ->
                   Trans.lift (Trans.lift (fetchInto registry name (Maybe.fromMaybe Map.empty (reference rehearsal))))
-                    >>= either (Trans.lift . Except.throwE) (\known -> State.put (MkScripted rehearsal {reference = Just known}) >> again)
+                    >>= either (Trans.lift . Except.throwE . Right) (\known -> State.put (MkScripted rehearsal {reference = Just known}) >> again)
                 Left (Left (Enumerating deep)) ->
                   Trans.lift (Trans.lift (enumerated deep registry))
-                    >>= either (Trans.lift . Except.throwE) (\every -> State.put (MkScripted rehearsal {catalogue = Map.insert deep every (catalogue rehearsal)}) >> again)
+                    >>= either (Trans.lift . Except.throwE . Right) (\every -> State.put (MkScripted rehearsal {catalogue = Map.insert deep every (catalogue rehearsal)}) >> again)
 
 -- | CR 103: each entrant seated in seating order, numbered by its place, its
 -- deck list read and its graveyard order set (CR 404.3), under `settings`'
@@ -621,12 +645,13 @@ rehearse :: Seq.Seq Timed.Timed -> Staged.Staged -> Game.Type.Game a -> Either F
 rehearse timeline board game = do
   let halted stopped = case stopped of
         Left (Failed failure) -> failure
+        Left (Leaves _ _) -> strayLeaving
         -- Unreached: rehearsalOf holds no reference, which never fetches.
         Left (Fetching name) -> Failure.MkUnknownCard name
         Left (Enumerating _) -> Failure.MkUnknownCard (CardName.MkCardName (Text.pack "the card reference"))
         -- Unreached: rehearsalOf sets no stop.
         Right _ -> Failure.MkUnknownCard (CardName.MkCardName (Text.pack "a replay's stop"))
-  ((value, final), rehearsal) <- Bifunctor.first halted (settled (State.runStateT (Engine.runGameAsked answerPrompt (Staged.state board) game) (rehearsalOf timeline board)))
+  ((value, final), rehearsal) <- Bifunctor.first halted (settled (State.runStateT (leaving answerPrompt (State.runStateT game (Staged.state board))) (rehearsalOf timeline board)))
   settle rehearsal final
   pure (value, final)
 
@@ -635,6 +660,7 @@ rehearsalOf timeline board =
   let add queue timed = Map.insertWith (flip (<>)) (Timed.when timed) (Seq.singleton timed) queue
    in MkRehearsal
         { queues = Foldable.foldl' add Map.empty timeline,
+          upcoming = timeline,
           staged = board,
           pending = Nothing,
           refusing = Nothing,
@@ -1103,30 +1129,48 @@ answerPrompt asked = do
       pure (quietAnswer (Asked.prompt asked))
     else answerScheduled asked
 
--- | CR 104.3a: a replayed recording's last entry a seat's concession at its
--- moment now, taken at this prompt, which the recording holds no answer
--- for: the seat conceded while it was pending (Record.conceding), which
--- ends a game of two, and the run ends here. A concession made at the
--- seat's own concession question is taken there, before any prompt the
--- recording answers: the game is the recording's, so a prompt it answers
--- never comes while its last entry is that concession. PlaySpec's "a
--- concession while the other seat decides" is the proof.
+-- | CR 104.3a: a replayed recording's next entry a seat's concession at its
+-- moment now, reached at a prompt the recording would hold the answer of: the
+-- seat left while it was pending (Record.conceding), so it leaves here
+-- (`leaving`). One made at the seat's own concession question is taken there,
+-- ahead of any prompt the recording answers. PlaySpec's "a concession while the
+-- other seat decides" and "a seat leaving a game of three as it discards" are
+-- the proof.
 concededNow :: Asked.Asked GameState.GameState r -> Run ()
 concededNow asked = do
   rehearsal <- State.get
   let gs = Asked.game asked
       nesting = Natural.length (Asked.enclosing asked)
       now key = When.MkWhen (TurnRegisters.turnNumber (GameState.turn gs)) (TurnRegisters.phase (GameState.turn gs)) (When.player key) nesting == key
-  case Map.toList (queues rehearsal) of
-    [(key, entries)]
+  case Seq.lookup 0 (upcoming rehearsal) of
+    Just timed
       | replaying rehearsal,
         recorded (Asked.prompt asked),
-        [timed] <- Foldable.toList entries,
         Timed.entry timed == Entry.Do Move.Concede,
         Maybe.isNothing (Timed.source timed),
-        now key ->
-          popAt key 0
+        now (Timed.when timed) -> do
+          pid <- resolvePlayer (When.player (Timed.when timed))
+          popAt (Timed.when timed) 0
+          State.get >>= halt . Leaves pid
     _ -> pure ()
+
+-- | How a run's questions are answered: each once, but where a replayed
+-- recording has a seat leave (`concededNow`).
+leaving :: Driver.Fold Run
+leaving =
+  Program.foldProgramResuming
+    (const Nothing)
+    (\pid asked again -> pure (Restart.leaving pid asked again))
+    ( \act left -> State.StateT $ \before -> catchHalt (State.runStateT act before) $ \stopped -> case stopped of
+        Leaves pid past -> State.runStateT (left pid) past
+        _ -> MkHalted stopped
+    )
+    (\_ -> failWith strayLeaving)
+
+-- | Unreached: a seat leaves only at a question some seat answers, which says
+-- where it goes back to.
+strayLeaving :: Failure.ScenarioFailure
+strayLeaving = Failure.MkUnknownCard (CardName.MkCardName (Text.pack "a player leaving"))
 
 -- | Whether a recording of a played game holds this prompt's answer: not a
 -- seat's standing refusal to concede (CR 104.3a), nor the interpreter's
@@ -1276,11 +1320,15 @@ answerDedicated decider asked =
         -- priority, as theirs or as Grand Melee's player without it (CR
         -- 807.5a), not where every other player is asked theirs too
         -- (Parun.Engine.Engine.offerConcessions), so a concession waits for
-        -- the moves of others the timeline puts first.
+        -- the moves of others the timeline puts first. A recording takes it
+        -- at the question it was made at, which it comes next at.
         Prompt.Type.Concede pid -> do
           key <- whenOf gs pid
           found <- takeMove key
-          let ownTurn = TurnRegisters.priority (GameState.turn gs) == Just pid || not (GrandMelee.eligible gs pid)
+          rehearsal <- State.get
+          let ownTurn
+                | replaying rehearsal = fmap snd found == Seq.lookup 0 (upcoming rehearsal)
+                | otherwise = TurnRegisters.priority (GameState.turn gs) == Just pid || not (GrandMelee.eligible gs pid)
           case found of
             Just (index, timed)
               | ownTurn,
@@ -2105,7 +2153,7 @@ popAt key index = do
           Just entries ->
             let rest = Seq.deleteAt index entries
              in if Seq.null rest then Map.delete key (queues resumed) else Map.insert key rest (queues resumed)
-     in resumed {queues = remaining, entriesTaken = entriesTaken resumed + 1}
+     in resumed {queues = remaining, upcoming = Seq.drop 1 (upcoming resumed), entriesTaken = entriesTaken resumed + 1}
 
 failWith :: Failure.ScenarioFailure -> Run a
 failWith = halt . Failed
