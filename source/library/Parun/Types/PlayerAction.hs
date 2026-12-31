@@ -74,4 +74,6 @@ data PlayerAction
     SelectTargetAtRandom
   | -- | CR 700.2a, 700.2b: one or more modes drawn at random, once per instruction.
     ChooseModeAtRandom
+  | -- | Arena's, in no CR rule: a GameEvent.CountedAct once for the cards one instruction conjured.
+    Conjure
   deriving (Bounded, Enum, Eq, Ord, Show)

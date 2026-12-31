@@ -13,6 +13,8 @@ data ExchangedValue
     LifeTotal PlayerRef.PlayerRef
   | -- | CR 701.12g / 613.4b: a creature's power, reached by a layer-7b setting effect.
     Power ObjectRef.ObjectRef
+  | -- | CR 701.12g / 208.4b: a creature's base power, reached as its power is.
+    BasePower ObjectRef.ObjectRef
   | -- | CR 701.12g / 613.4b: a creature's toughness, reached by a layer-7b setting effect.
     Toughness ObjectRef.ObjectRef
   deriving (Eq, Ord, Show)

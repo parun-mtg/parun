@@ -2,6 +2,8 @@
 
 module Parun.Codec.CountedAct where
 
+import qualified Data.Sequence as Seq
+import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerAction as PlayerAction
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.JsonCodec.Codec as Codec
@@ -17,3 +19,4 @@ codec =
       <*> Fields.required "player" PlayerId.codec CountedAct.player
       <*> Fields.required "value" Common.natural CountedAct.value
       <*> Fields.optional "total" Common.natural CountedAct.total
+      <*> Fields.defaulted "cards" Seq.empty (Common.seq ObjectId.codec) CountedAct.cards

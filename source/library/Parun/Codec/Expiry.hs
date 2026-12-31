@@ -19,6 +19,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Expiry as Expiry
+import qualified Parun.Types.WhileLimit as WhileLimit
 
 -- | CR 611.2: the STORED duration, which never appears in card JSON -- a card
 -- carries a Duration and Parun.Engine.Expiry.arm turns it into this. Two things
@@ -45,7 +46,8 @@ codec =
       Arm.payload "AtEndOf" PhaseSelector.codec Expiry.AtEndOf (\x -> case x of Expiry.AtEndOf y -> Just y; _ -> Nothing),
       Arm.payload "AtEndOfCombatOn" AfterTurn.codec Expiry.AtEndOfCombatOn (\x -> case x of Expiry.AtEndOfCombatOn y -> Just y; _ -> Nothing),
       Arm.payload "WhenPaid" PaidExpiry.codec Expiry.WhenPaid (\x -> case x of Expiry.WhenPaid y -> Just y; _ -> Nothing),
-      Arm.optionalPayload "WhenUsed" SlotName.codec Expiry.WhenUsed (\x -> case x of Expiry.WhenUsed y -> Just y; _ -> Nothing),
+      Arm.optionalPayload "WhenUsed" SlotName.codec (\y -> Expiry.WhenUsed y WhileLimit.UntilEndOfTurn) (\x -> case x of Expiry.WhenUsed y WhileLimit.UntilEndOfTurn -> Just y; _ -> Nothing),
+      Arm.optionalPayload "WhenNextUsed" SlotName.codec (\y -> Expiry.WhenUsed y WhileLimit.Unlimited) (\x -> case x of Expiry.WhenUsed y WhileLimit.Unlimited -> Just y; _ -> Nothing),
       Arm.payload "OnEvent" EventExpiry.codec Expiry.OnEvent (\x -> case x of Expiry.OnEvent y -> Just y; _ -> Nothing)
     ]
 
@@ -68,5 +70,6 @@ tagOf x = case x of
   Expiry.AtEndOf {} -> "AtEndOf"
   Expiry.AtEndOfCombatOn {} -> "AtEndOfCombatOn"
   Expiry.WhenPaid {} -> "WhenPaid"
-  Expiry.WhenUsed {} -> "WhenUsed"
+  Expiry.WhenUsed _ WhileLimit.UntilEndOfTurn -> "WhenUsed"
+  Expiry.WhenUsed _ WhileLimit.Unlimited -> "WhenNextUsed"
   Expiry.OnEvent {} -> "OnEvent"

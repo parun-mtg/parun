@@ -10,6 +10,8 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 -- "you", and how often a turn.
 data PlayerActsTrigger = MkPlayerActsTrigger
   { acted :: PlayerActed.PlayerActed () PlayerRelation.PlayerRelation,
-    frequency :: TriggerFrequency.TriggerFrequency
+    frequency :: TriggerFrequency.TriggerFrequency,
+    -- | Whether one of the CountedAct's cards must be other than the ability's source.
+    others :: Bool
   }
   deriving (Eq, Ord, Show)

@@ -3126,7 +3126,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- CR 609.1: no event, so no cause, for a CR 603.8 state.
     let causing toController c = TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.AnyPlayer, CausedBy.toController = toController, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = c}
         causedBy = causing False
-        shuffles = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Shuffle PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime)
+        shuffles = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Shuffle PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime False)
     Spec.assertBool s (not (anyOfOffends (causing True shuffles))) "the control: an act names its player"
     Spec.assertBool s (anyOfOffends (causing True (TriggerCondition.RoomFullyUnlocked PlayerRelation.You))) "a condition naming no player is rejected under toController"
     Spec.assertBool s (not (anyOfOffends (causedBy (TriggerCondition.Enters EntersTrigger.defaultValue)))) "the control: a CausedBy around an event trigger is fine"

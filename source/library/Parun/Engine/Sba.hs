@@ -176,12 +176,19 @@ woundedByDeathtouch gs oid =
 
 -- CR 704.5f: a put-into-graveyard, NOT a destruction, so ungated by
 -- indestructible and NOT saved by regeneration (CR 701.19a).
-zeroToughness :: PC.ProjectedCharacteristics -> Bool
-zeroToughness pc =
+zeroToughness :: GameState.GameState -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
+zeroToughness gs pc oid =
   Set.member CardType.Creature (PC.cardTypes pc)
     && case PC.toughness pc of
       Nothing -> False
       Just t -> t <= 0
+    && unexempted StateBasedAction.ZeroToughness gs oid
+
+-- Whether no effect says this action doesn't apply to the permanent.
+unexempted :: StateBasedAction.StateBasedAction -> GameState.GameState -> ObjectId.ObjectId -> Bool
+unexempted action gs oid = case Projection.controllerOf oid gs of
+  Nothing -> True
+  Just controller -> not (PlayerEffect.stateBasedActionDoesntApplyTo action gs controller oid)
 
 -- CR 704.5i / 306.9: a put-into-graveyard and NOT a destruction, so ungated by
 -- indestructible and not saved by regeneration (CR 701.19a).
@@ -199,9 +206,7 @@ zeroLoyalty gs pc oid =
     && case Game.lookupObject oid gs of
       Nothing -> False
       Just obj -> Projection.loyaltyOf pc obj == 0
-    && case Projection.controllerOf oid gs of
-      Nothing -> True
-      Just controller -> not (PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.ZeroLoyalty gs controller oid)
+    && unexempted StateBasedAction.ZeroLoyalty gs oid
 
 -- CR 704.5g/h: a DESTRUCTION -- indestructible-gated (CR 702.12b) and
 -- regeneration-interceptable (CR 701.19a). Excludes CR 704.5f (zeroToughness),
@@ -651,7 +656,7 @@ checkOnce given instead = do
         Nothing -> Nothing
         Just pc
           -- CR 704.5f wins when both apply.
-          | zeroToughness pc -> Just False
+          | zeroToughness gs pc oid -> Just False
           | zeroLoyalty gs pc oid -> Just False
           | destroyedBySba gs pc oid -> Just True
           | otherwise -> Nothing

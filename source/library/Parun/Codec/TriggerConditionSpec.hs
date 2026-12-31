@@ -717,12 +717,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You ()) TriggerFrequency.EveryTime))
+      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You ()) TriggerFrequency.EveryTime False))
       " {\"type\":\"PlayerActs\",\"value\":{\"action\":\"Scry\",\"player\":\"You\"}} "
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Firebend PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime))
+      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Firebend PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime False))
       " {\"type\":\"PlayerActs\",\"value\":{\"action\":\"Firebend\",\"player\":\"AnyPlayer\"}} "
   -- CR 305.1: Urianger Augurelt's "whenever you play a land from exile".
   Spec.it s "PlayerPlaysLand" $

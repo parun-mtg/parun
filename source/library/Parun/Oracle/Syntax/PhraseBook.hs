@@ -39,6 +39,7 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
@@ -109,13 +110,18 @@ import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DamageSources as DamageSources
 import qualified Parun.Types.DamageTally as DamageTally
+import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
+import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.DiscardCards as DiscardCards
+import qualified Parun.Types.DiscardSubject as DiscardSubject
+import qualified Parun.Types.DiscardTrigger as DiscardTrigger
+import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.Draw as Draw
@@ -132,6 +138,8 @@ import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.ExchangeValues as ExchangeValues
+import qualified Parun.Types.ExchangedValue as ExchangedValue
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
@@ -162,8 +170,10 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoopMembers as LoopMembers
@@ -192,6 +202,7 @@ import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.Neighbor as Neighbor
+import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
@@ -215,6 +226,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
+import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
@@ -258,6 +270,7 @@ import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
+import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
@@ -339,7 +352,38 @@ data Entry = MkEntry
 
 entries :: [Entry]
 entries =
-  [ after [permanent] "activated abilities of that permanent can't be activated this turn" (Instructed [dormant]),
+  [ entry "seek a card with the highest mana value among cards in your library with mana value less than or equal to the amount of life you gained this turn" $
+      let gained = slot "gained"
+          highest = slot "highest"
+          valued comparison bound = Filter.Measures (Measures.MkMeasures Measure.ManaValue comparison (Operand.AmountInSlot bound))
+          most = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Library you), Count.filter = valued Comparison.AtMost gained, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}
+          sought = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = you, RandomCard.filter = valued Comparison.Exactly highest, RandomCard.count = Quantity.Literal 1}
+       in Instructed
+            [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Gained WhichTurn.ThisTurn)) gained),
+              Effect.BindAmount (BindAmount.MkBindAmount most highest),
+              moving Zone.Hand sought Nothing LibraryPlacement.defaultValue
+            ],
+    entry "seek two creature cards from among the top ten cards of your library" $
+      let seen = slot "top"
+          sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}
+       in Instructed
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = top you (Quantity.Literal 10), BindObjects.slot = seen, BindObjects.act = Nothing},
+              moving Zone.Hand (ObjectRef.ChosenCardFromAmong sought) Nothing LibraryPlacement.defaultValue
+            ],
+    entry "count the number of cards in your hand. you may cast a spell with mana value equal to that number from your hand without paying its mana cost" $
+      let counted = slot "counted"
+          held = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Nothing}
+          equal = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.AmountInSlot counted))
+       in Instructed
+            [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Hand you), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}) counted),
+              Effect.OfferCast (freely held) {OfferCast.offer = casting {CastOffer.withoutPayingManaCost = True, CastOffer.restriction = Just equal}}
+            ],
+    -- CR 701.12a: both or neither.
+    aiming [(slot "target", TargetSlot.required Pool.Creatures Nothing), (slot "target2", TargetSlot.required Pool.Creatures (Just (Filter.Not (Filter.IsBound (slot "target")))))] "perpetually exchange target creature's base power with another target creature's base power" $
+      Instructed
+        [ Effect.ExchangeValues ExchangeValues.MkExchangeValues {ExchangeValues.one = ExchangedValue.BasePower (ObjectRef.InSlot (slot "target")), ExchangeValues.other = ExchangedValue.BasePower (ObjectRef.InSlot (slot "target2")), ExchangeValues.duration = Duration.Perpetual}
+        ],
+    after [permanent] "activated abilities of that permanent can't be activated this turn" (Instructed [dormant]),
     after [exiled] "if the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's graveyard. if it doesn't have suspend, it gains suspend" $
       let unsuspended = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = exiled, EachCardFromAmong.filter = Filter.Not (Filter.HasKeywordFamily KeywordFamily.Suspend)}
        in Instructed
@@ -676,6 +720,26 @@ entries =
           { DamageTally.dealt = DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.RelativeToBound PlayerRelation.Opponent Trigger.thatPlayer, DealtDamage.kind = Nothing, DealtDamage.by = Nothing},
             DamageTally.turn = WhichTurn.ThisTurn
           },
+    entry "you cycle ~ or cycle another card while ~ is on the battlefield" . Happens $
+      let cycled subject = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject DiscardWay.Cycled Batching.EachOccurrence TriggerFrequency.EveryTime)
+       in TriggerCondition.AnyOf (fmap cycled [DiscardSubject.Self, DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Not Filter.IsSource))]),
+    -- CR 608.2i.
+    entry "whenever a creature dealt damage by that creature dies this turn, its controller loses 2 life" $
+      let dies = TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.HasCardType CardType.Creature)))
+          harmed = Filter.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.InSlot Trigger.departedPermanent, DealtDamageTo.kind = Nothing, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.Candidate}
+          loss = LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.HolderOfBound Holder.Controller Hop.Itself Trigger.departedPermanent, LifeLoss.quantity = Quantity.Literal 2, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}
+       in Instructed [Reflexive.delay ((Onset.Immediately, Just Duration.UntilEndOfTurn), dies) (Just (ofTarget harmed)) (Reflexive.taking [Effect.LoseLife loss])],
+    entry "have the value of X become 5" $
+      Instructed (fmap (\held -> Effect.SetX SetX.MkSetX {SetX.ref = ObjectRef.InSlot held, SetX.value = NewX.Becomes (Quantity.Literal 5)}) [Trigger.castSpell, Trigger.thatAbility]),
+    -- CR 608.2h.
+    entry "destroy enchanted land and ~ deals 2 damage to that land's controller" $
+      let host = slot "host"
+          whose = PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.HolderOfBound Holder.Controller Hop.Itself host, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}
+       in Instructed
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing False), BindObjects.slot = host, BindObjects.act = Nothing},
+              Effect.Destroy Destroy.MkDestroy {Destroy.ref = ObjectRef.InSlot host, Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing},
+              Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players whose) (Quantity.Literal 2)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+            ],
     entry "a land you control enters from anywhere other than your hand" . Happens . TriggerCondition.Enters . EntersTrigger.matching $
       Filter.And
         [ Filter.HasCardType CardType.Land,
@@ -830,6 +894,9 @@ entries =
       Count.MkCount Scope.Type.Anywhere (Filter.And [Filter.IsCommander, Filter.HeldByRecipient Holder.Owner, Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]) (Aggregation.Greatest (Quantity.Measure Measure.ManaValue)),
     entry "that's an artifact or that has mana value 3 or less" (Described (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 3))])),
     entry "the number of turns you have begun" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
+    entry "the number of turns you've taken this game" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
+    entry "you have one or more emblems" . Asked . least 1 $
+      Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Command (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [Filter.IsEmblem, yours], Count.aggregation = Aggregation.Members},
     entry "the power of the creature they exiled" . Amount . Quantity.Count $
       Count.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "chosen")) (Filter.HeldByRecipient Holder.Controller) (Aggregation.Total (Quantity.Measure Measure.Power)),
     entry "they may play those cards until the end of their next turn" $
@@ -1282,7 +1349,7 @@ yours :: Filter.Filter Keyword.Keyword
 yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
 
 acts :: PlayerAction.PlayerAction -> TriggerCondition.TriggerCondition
-acts action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime)
+acts action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
 
 you :: PlayerRef.PlayerRef
 you = PlayerRef.Relative PlayerRelation.You

@@ -55,7 +55,7 @@
                       {
                         "type": "DealDamage",
                         "value": {
-                          "dealer": "bird",
+                          "dealer": "dealer",
                           "dealers": {
                             "type": "EachMatching",
                             "value": {
@@ -90,7 +90,7 @@
                                     "type": "Measure",
                                     "value": "Power"
                                   },
-                                  "slot": "bird"
+                                  "slot": "dealer"
                                 }
                               },
                               "ref": {

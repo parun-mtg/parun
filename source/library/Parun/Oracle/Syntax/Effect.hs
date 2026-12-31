@@ -175,6 +175,8 @@ reckoning g =
              in back (Grammar.render g s {Scope.reckoning = True, Scope.reckoned = reverse (Maybe.mapMaybe binding bound) <> Scope.reckoned s} others)
                   -- One two of the instructions share is theirs to word.
                   <> (Monad.guard (SharedAmount.paired es) *> back (Grammar.render g s {Scope.reckoning = True} es))
+                  -- An entry's wording says the numbers it binds.
+                  <> (Monad.guard (not (Foldable.null bound)) *> back (Grammar.render PhraseBook.instructions s {Scope.reckoning = True} es))
         }
 
 -- | What "you may" is never said of. A pile's words come first of all, a card in
@@ -233,6 +235,7 @@ stated =
     Grammar.only Turn.adding,
     Grammar.only Dealing.severally,
     Grammar.only Dealing.mutual,
+    Grammar.only Dealing.massed,
     Grammar.only Doubling.mutual,
     Grammar.only Pile.turned,
     Grammar.only Pile.permitted,
@@ -655,7 +658,7 @@ units place =
         -- "Counter that spell if it has the same mana value as the revealed card".
         (spanning 2 (settled (Grammar.mentioning ". if you do, " (Grammar.mentioning " if it has " (Sentence.two optional (Conditional.offering place (Conditional.trailing (Sentence.present told)))))))) {branched = True},
         spanning 2 (settled (Conditional.excusedLast sooner (Sentence.present told))),
-        (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) following))) {branched = True},
+        (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) (Grammar.choice [following, Conditional.offering place optional])))) {branched = True},
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ Payment.compelled sentences,
             Payment.spurned sentences,
@@ -927,10 +930,12 @@ chosen =
             let modes = Foldable.toList (Modal.modes whole)
                 m = whole {Modal.shared = Seq.empty}
                 cs = Foldable.toList (Modal.shared whole)
+                -- Worded once, whatever the header.
+                itemized = Grammar.render items s modes
             (header, memory, select) <- headers <> Foldable.concatMap (\more -> fmap (\(header, _) -> (header, ModeMemory.NoMemory, changed more)) (Grammar.render changing s more)) (changings m (List.genericLength modes))
             selection <- foldMap pure (select (List.genericLength modes))
             Monad.guard (Foldable.length modes > 1 && m == Sentence.payload selection memory modes)
-            (t, after) <- fmap (Bifunctor.first (header <>)) (Grammar.render items s modes)
+            (t, after) <- fmap (Bifunctor.first (header <>)) itemized
             if Foldable.null cs then [(t, after)] else fmap (Bifunctor.first (t <>)) (Grammar.render common s cs)
         }
 
@@ -984,6 +989,13 @@ itemised literal g =
                   3 -> 8
                   4 -> 6
                   _ -> 1
-            ts <- traverse (take few . List.sortOn Text.length . ListUtils.nubOrd . take 1024 . fmap fst . Grammar.render g s) items
+                some ts = take few (List.sortOn Text.length (ListUtils.nubOrd ts))
+                -- The one the text wanted has, if any, for which the rest need not
+                -- be worked out.
+                said ts = case Scope.wanted s >>= \text -> Foldable.find (itemIn text) ts of
+                  Just t -> [t]
+                  Nothing -> some ts
+                itemIn text t = let item = Text.toLower (bullet <> t) in Text.isSuffixOf item text || Foldable.any (\end -> Text.isInfixOf (item <> end) text) [Text.pack " " <> bullet, Text.pack "\n"]
+            ts <- traverse (said . take 1024 . fmap fst . Grammar.render g s) items
             pure (Text.unwords (fmap (bullet <>) ts), s)
         }

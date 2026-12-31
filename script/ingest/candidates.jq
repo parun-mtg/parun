@@ -42,7 +42,7 @@ def permanents: [.data[] | real | .[] | select(.layout == "meld" and .side == "b
       elif length == 1 and .[0].layout == "meld" and .[0].side == "a" then
         .[0] | {name: .faceName, layout, meldsWith: (.faceName as $own | $pairs[.name | split(" // ") | last] - [$own] | first), melded: $permanents[.name | split(" // ") | last], faces: [{name: .faceName} + printed], printings}
       elif length > 1 and all(.[]; .layout | IN("transform", "modal_dfc", "split", "aftermath", "flip", "adventure", "prepare")) then
-        {name: .[0].name, layout: .[0].layout, faces: [sort_by(.side)[] | {name: .faceName} + printed], printings: .[0].printings}
+        {name: .[0].name, layout: .[0].layout, faces: [sort_by(.side)[] | {name: .faceName} + printed]} + (.[0] | spellbook + {printings})
       else
         empty
       end

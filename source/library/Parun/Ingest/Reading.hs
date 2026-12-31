@@ -232,7 +232,10 @@ number t = case Text.stripPrefix (Text.pack "-") t of
     Just rest | Text.null rest -> Right Quantity.Star
     -- "1+*" (An-Havva Constable).
     Just rest | Just base <- Text.stripSuffix (Text.pack "+") rest -> fmap (\n -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star))) (Ingest.literal base)
-    _ -> Ingest.literal t
+    -- "*+1" (Chimney Goyf), the same sum.
+    _ -> case Text.stripPrefix (Text.pack "*+") t of
+      Just base -> fmap (\n -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star))) (Ingest.literal base)
+      Nothing -> Ingest.literal t
 
 -- | What the star of a printed number is, given what the whole number is.
 star :: Quantity.Quantity -> Quantity.Quantity -> Maybe Quantity.Quantity

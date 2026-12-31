@@ -195,6 +195,18 @@ severally =
         _ -> Nothing
    in Grammar.embed make match (Grammar.both (Grammar.after (Grammar.choice [Reference.pronouns "they", Reference.targetPermanent Oracle.Filter.Plural]) " each deal damage equal to their power to ") Reference.damaged)
 
+-- | "Each creature you control deals damage equal to its power to that creature",
+-- whom the words before those creatures name.
+massed :: Grammar Effect
+massed =
+  let dealer = SlotName.MkSlotName (Text.pack "dealer")
+      make (dealers, ref) = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart ref (Count.against dealer (Quantity.Measure Measure.Power))), DealDamage.dealer = Just dealer, DealDamage.dealers = Just dealers, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+      match e = case e of
+        Effect.DealDamage d | Just dealers <- DealDamage.dealers d, [p] <- Foldable.toList (DealDamage.parts d) -> Just (dealers, DamagePart.ref p)
+        _ -> Nothing
+      verb = " deals damage equal to its power to "
+   in Grammar.mentioning verb (Grammar.embed make match (Grammar.both (Grammar.after (Reference.every "each " Oracle.Filter.Singular) verb) Reference.damaged))
+
 -- | "Each of those creatures deals damage equal to its toughness to the other", of
 -- two targets chosen together.
 mutual :: Grammar Effect
