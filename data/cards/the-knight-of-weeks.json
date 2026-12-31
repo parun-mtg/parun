@@ -145,81 +145,55 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "StepBegins",
-            "value": {
-              "phase": {
-                "type": "Combat",
-                "value": "BeginningOfCombat"
-              },
-              "scope": {
-                "type": "PlayersTurn",
-                "value": {
-                  "type": "Relative",
-                  "value": "You"
-                }
-              }
-            }
-          },
-          "modal": {
-            "modes": [
+            "type": "AnyOf",
+            "value": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Named",
-                            "value": "day"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
+                "type": "StepBegins",
+                "value": {
+                  "phase": {
+                    "type": "Combat",
+                    "value": "BeginningOfCombat"
+                  },
+                  "scope": {
+                    "type": "PlayersTurn",
+                    "value": {
+                      "type": "Relative",
+                      "value": "You"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "Enters",
+                "value": {
+                  "permanent": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "IsSource"
+                          }
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Knight"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
                           }
                         }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Enters",
-            "value": {
-              "permanent": {
-                "type": "Matching",
-                "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsSource"
-                      }
-                    },
-                    {
-                      "type": "HasSubtype",
-                      "value": "Knight"
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
+                      ]
                     }
-                  ]
+                  }
                 }
               }
-            }
+            ]
           },
           "modal": {
             "modes": [
