@@ -236,7 +236,6 @@ data Subtype
   | Construct
   | Cow
   | Coward
-  | Cow
   | Coyote
   | Crab
   | Crocodile
@@ -1009,7 +1008,6 @@ creatureTypeWord subtype = case subtype of
   Construct -> Just (Text.pack "Construct")
   Cow -> Just (Text.pack "Cow")
   Coward -> Just (Text.pack "Coward")
-  Cow -> Just (Text.pack "Cow")
   Coyote -> Just (Text.pack "Coyote")
   Crab -> Just (Text.pack "Crab")
   Crocodile -> Just (Text.pack "Crocodile")
