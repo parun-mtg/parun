@@ -48,6 +48,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.StickerSheet as StickerSheet
 
 -- Nothing says only that no card has that name, and the caller supplied the
@@ -66,8 +67,8 @@ data Registry m = MkRegistry
     -- cheaper reading answers `cards`.
     characteristics :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
     -- | The pool's cards' printings, which a deck list naming a printing
-    -- reads (#4118). Data rather than a lookup in m: the table is read whole
-    -- before the registry exists.
+    -- reads (#4118), as does a reference pick from one set. Data rather than a
+    -- lookup in m: the table is read whole before the registry exists.
     printings :: PrintingTable.PrintingTable,
     -- | Each card's first printing in `printings` ('firstPrintings'), the
     -- printing a deck list's bare name means, built once per registry rather
@@ -121,6 +122,14 @@ stickerSheetNamed registry name = Map.lookup (Slug.fromText name) (stickerSheets
 -- in it.
 withPrintings :: PrintingTable.PrintingTable -> Registry m -> Registry m
 withPrintings table registry = registry {printings = table, firstPrinted = firstPrintings table}
+
+-- | What this set code and collector number print, if the table says.
+printingAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe PrintingEntry.PrintingEntry
+printingAt registry (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (PrintingTable.printings (printings registry)) >>= Map.lookup number
+
+-- | How rare this printing is, if the table says.
+rarityAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe Rarity.Rarity
+rarityAt registry = fmap PrintingEntry.rarity . printingAt registry
 
 -- | Each card's first printing in the table, by set code then collector
 -- number: the printing a bare name means

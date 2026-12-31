@@ -168,6 +168,7 @@ import qualified Parun.Types.PlayerCountersAre as PlayerCountersAre
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PowerToughnessIs as PowerToughnessIs
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt.Type
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
@@ -248,6 +249,9 @@ data Rehearsal = MkRehearsal
     -- ReferenceCards or ReferenceNames prompt has asked for; read only beside
     -- a `reference`.
     catalogue :: Map.Map Depth [Card.Card],
+    -- | The printings a ReferenceCards prompt naming a set reads
+    -- (Registry.printings); empty for a run holding no `reference`.
+    printingTable :: PrintingTable.PrintingTable,
     -- | Whether the run replays a game from its decks, which ends at the
     -- game's result or where its recording stops.
     replaying :: Bool,
@@ -477,7 +481,7 @@ fresh registry kept stop scenario =
                 Nothing -> do
                   (board, opening) <- either (MkHalted . Failed) pure staging
                   pure ((rehearsalOf (Scenario.timeline scenario) board) {replaying = fromDecks}, opening >>= onward 0)
-              (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, stopAt = pausing, stepsKept = steps}
+              (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, printingTable = Registry.printings registry, stopAt = pausing, stepsKept = steps}
               let final = Maybe.fromMaybe reached (ended rehearsal)
               either (MkHalted . Failed) pure (settle rehearsal final)
               State.evalStateT (Foldable.traverse_ (expect Nothing final Nothing) (Scenario.final scenario)) rehearsal {depth = 0}
@@ -537,7 +541,7 @@ branch registry at halting onward scenario =
         case staging of
           Left failure -> pure (Left failure)
           Right (board, matchup) ->
-            let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, replaying = Maybe.isJust matchup, stopAt = Just at}
+            let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, printingTable = Registry.printings registry, replaying = Maybe.isJust matchup, stopAt = Just at}
                 dealt = maybe (pure (Staged.state board)) (fmap snd . Engine.runGameAsked (answerBranch registry onward) (Staged.state board) . Setup.newGame (Resolve.performHandAction Engine.playSubgame)) matchup
              in Except.runExceptT (State.evalStateT (dealt >>= Driver.drive [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget stopping) (MkScripted first))
 
@@ -640,6 +644,7 @@ rehearsalOf timeline board =
           depth = 0,
           reference = Nothing,
           catalogue = Map.empty,
+          printingTable = PrintingTable.empty,
           replaying = False,
           ended = Nothing,
           promptsAsked = Seq.empty,
@@ -1262,7 +1267,9 @@ answerDedicated decider asked =
         Prompt.Type.ChooseAction who _ actions -> answerActionPrompt gs (Decider.unwrap who) actions prompt
         -- CR 108.1: the interpreter's question, answered from the reference.
         Prompt.Type.LookUpCard name -> lookUp name
-        Prompt.Type.ReferenceCards predicate amount -> fmap (Interpreter.referenceCards gs predicate amount) (referenceWhole Whole)
+        Prompt.Type.ReferenceCards predicate amount set -> do
+          table <- State.gets printingTable
+          fmap (Interpreter.referenceCards table gs predicate amount set) (referenceWhole Whole)
         Prompt.Type.ReferenceNames reading predicate -> fmap (Interpreter.referenceNames gs reading predicate) (referenceWhole (if Engine.Filter.readsCharacteristicsOnly predicate then Characteristics else Whole))
         -- CR 724.6: keyed on the conceding player, whom no one decides for.
         -- Taken at the question asked where the player would act at

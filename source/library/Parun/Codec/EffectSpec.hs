@@ -1444,7 +1444,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton StickerKind.Art) Nothing False (Just (SlotName.MkSlotName (Text.pack "placed"))) False))
+      (Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton StickerKind.Art) Nothing False (Just (SlotName.MkSlotName (Text.pack "placed"))) False Nothing))
       " {\"type\":\"PutSticker\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"Art\"],\"bound\":\"placed\"}} "
   -- CR 123.3c: Pin Collection's cap and waiver.
   Spec.it s "PutSticker with a ticket cap, free" $
@@ -1452,7 +1452,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton StickerKind.Ability) (Just (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")))) True Nothing False))
+      (Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton StickerKind.Ability) (Just (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")))) True Nothing False Nothing))
       " {\"type\":\"PutSticker\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"Ability\"],\"ticketCap\":{\"type\":\"InSlot\",\"value\":\"X\"},\"free\":true}} "
   -- CR 123.3: Knight in _____ Armor's "you may put".
   Spec.it s "PutSticker, optional" $
@@ -1460,8 +1460,16 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton StickerKind.Name) Nothing False Nothing True))
+      (Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton StickerKind.Name) Nothing False Nothing True Nothing))
       " {\"type\":\"PutSticker\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"Name\"],\"optional\":true}} "
+  -- CR 123.3d: a sticker moved off another object.
+  Spec.it s "PutSticker, moved" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton StickerKind.Art) Nothing False Nothing False (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "source"))))))
+      " {\"type\":\"PutSticker\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"Art\"],\"from\":{\"type\":\"InSlot\",\"value\":\"source\"}}} "
   -- CR 407.4: the anteing player, the objects, and the slot binding them.
   Spec.it s "Ante" $
     CommonSpec.assertJsonCodec

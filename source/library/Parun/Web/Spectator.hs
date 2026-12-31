@@ -18,7 +18,6 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
-import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
@@ -29,6 +28,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Element as Element
@@ -50,8 +50,8 @@ data Spectator = MkSpectator
     -- | The seat whose decision the game waits on.
     deciding :: Maybe PlayerId.PlayerId,
     -- | What it has watched happen, the log its ending keeps.
-    seen :: Ending.Seen,
-    clocks :: Clock.Clocks,
+    seen :: !Ending.Seen,
+    clocks :: !Clock.Clocks,
     -- | The seat at the foot of the table: the lowest numbered until one is
     -- chosen, since the board's first changes with the turn.
     footed :: Maybe PlayerId.PlayerId,
@@ -101,12 +101,12 @@ unseated seat state =
 -- | The text of a card the table shows, `pinned` if tapped rather than
 -- previewed (Seat.readingIn), or of one a library or a supplementary deck
 -- lists; Nothing where the table shows neither.
-readingOf :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Type.Card)) -> PlayerView.PlayerView -> Either CardName.CardName ObjectId.ObjectId -> Bool -> Maybe Reading
-readingOf texts lookUp shown card pinned = case card of
-  Right object -> (\r -> r {Card.object = card}) <$> Seat.readingIn texts lookUp shown object pinned
+readingOf :: Printed.Texts -> Catalog.Catalog InvalidCorpus.InvalidCorpus -> PlayerView.PlayerView -> Either CardName.CardName ObjectId.ObjectId -> Bool -> Maybe Reading
+readingOf texts catalog shown card pinned = case card of
+  Right object -> (\r -> r {Card.object = card}) <$> Seat.readingIn texts catalog shown object pinned
   Left name ->
     let listed s = Foldable.elem name (SeatView.libraryNames s <> Foldable.concat (SeatView.sideDeckNames s))
-     in Card.MkReading card (either (Card.unprinted . pure . Text.pack . Exception.displayException) id (Card.namedSides lookUp name)) pinned Nothing <$ Monad.guard (Foldable.any listed (PlayerView.seats shown))
+     in Card.MkReading card (either (Card.unprinted . pure . Text.pack . Exception.displayException) id (Card.namedSides (Catalog.cardNamed catalog) name)) pinned Nothing <$ Monad.guard (Foldable.any listed (PlayerView.seats shown))
 
 -- | The game come to `seat`'s decision, the table as the host shows it then,
 -- at this depth, with these clocks, its new entries logged.

@@ -28,11 +28,11 @@ spec s = Spec.describe s "Parun.Codec.NamedCopySource" $ do
     CommonSpec.assertCodec
       s
       NamedCopySource.codec
-      (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing))
+      (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing Nothing))
       " {\"type\":\"AtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"}}} "
   Spec.it s "SameManaCostAs" $
     CommonSpec.assertCodec
       s
       NamedCopySource.codec
-      (NamedCopySource.SameManaCostAs (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (FromReference.MkFromReference (Filter.And []) Nothing))
+      (NamedCopySource.SameManaCostAs (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (FromReference.MkFromReference (Filter.And []) Nothing Nothing))
       " {\"type\":\"SameManaCostAs\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"self\"},\"from\":{\"filter\":{\"type\":\"And\",\"value\":[]}}}} "

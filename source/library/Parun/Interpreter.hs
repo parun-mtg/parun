@@ -12,12 +12,14 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Ingest as Ingest
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card.Type
@@ -29,6 +31,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
 
 -- CR 201.4: is this a name in the Oracle card reference, which the registry
@@ -188,7 +191,7 @@ lookingUpCards ::
   m a
 lookingUpCards registry failed answer asked = case Asked.prompt asked of
   Prompt.LookUpCard name -> fetched failed (Registry.fetchCard registry name)
-  Prompt.ReferenceCards predicate amount -> fmap (referenceCards (Asked.game asked) predicate amount) (fetched failed (Registry.cards registry))
+  Prompt.ReferenceCards predicate amount set -> fmap (referenceCards (Registry.printings registry) (Asked.game asked) predicate amount set) (fetched failed (Registry.cards registry))
   Prompt.ReferenceNames reading predicate -> fmap (referenceNames (Asked.game asked) reading predicate) (fetched failed (referenceFor predicate registry))
   _ -> answer asked
 
@@ -213,10 +216,12 @@ referenceNames gs reading predicate =
    in Foldable.concatMap (fmap fst . filter (admitted . snd) . views)
 
 -- | CR 108.1: Prompt.ReferenceCards' answer over the reference's cards: the
--- first-face name of each the filter admits. Parun.Scenario answers it so too.
-referenceCards :: GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Maybe Integer -> [Card.Type.Card] -> [CardName.CardName]
-referenceCards gs predicate amount =
-  fmap (Face.name . NonEmpty.head . Card.Type.faces) . filter (Projection.referenceAdmits (Game.teams gs) amount predicate)
+-- first-face name of each the filter admits, with a printing in the set where
+-- the pick names one, a reprint's included. Parun.Scenario answers it so too.
+referenceCards :: PrintingTable.PrintingTable -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Maybe Integer -> Maybe Text.Text -> [Card.Type.Card] -> [CardName.CardName]
+referenceCards table gs predicate amount set =
+  let within = maybe (const True) (\code -> flip Set.member (PrintingTable.cardsIn code table) . Ingest.cardKey) set
+   in fmap (Face.name . NonEmpty.head . Card.Type.faces) . filter (\card -> within card && Projection.referenceAdmits (Game.teams gs) amount predicate card)
 
 -- A registry's answer, its failure handed to the host's handler.
 fetched :: (Monad m) => (InvalidCorpus.InvalidCorpus -> m a) -> m (Either InvalidCorpus.InvalidCorpus a) -> m a

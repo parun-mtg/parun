@@ -10,6 +10,7 @@ import qualified Control.Exception as Exception
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -20,14 +21,18 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Exceptions.Expired as Expired
 import qualified Parun.Exceptions.Interrupted as Interrupted
+import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Interpreter as Interpreter
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.PrintedTexts as PrintedTexts
+import qualified Parun.Registry as Registry
 import qualified Parun.Trustworthy.Wasm as Prim
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Link as Link
@@ -41,6 +46,10 @@ import qualified Parun.Web.Wire as Wire
 -- how WASI resolves a relative path.
 dataRoot :: DataRoot.DataRoot
 dataRoot = DataRoot.MkDataRoot "/data"
+
+-- | What a card sheet reads, from this registry.
+catalogOf :: Registry.Registry Identity.Identity -> Catalog.Catalog InvalidCorpus.InvalidCorpus
+catalogOf registry = Catalog.MkCatalog {Catalog.cardNamed = Identity.runIdentity . Interpreter.chosenCard registry, Catalog.rarityOf = Registry.rarityAt registry}
 
 -- | The views the page showed lately, the last the one it shows, the events
 -- its handlers took that no one has waited for yet, each with the value of

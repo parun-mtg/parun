@@ -293,10 +293,13 @@ instruction asCost you acquisition oid foreseen effect =
                in [(changing (overCounters (Map.adjust (\n -> Natural.minusSaturating n (min asked present)) kind) oid), outcome)]
           | otherwise -> unjudged
         -- CR 123.3b: only its owner puts a sticker on it.
+        --
+        -- Unprinted: a mana addition reading a sticker its ability moved (CR
+        -- 123.3d).
         Just (Settled.StickerPut put)
-          | isSource (PutSticker.ref put) ->
+          | isSource (PutSticker.ref put) && Maybe.isNothing (PutSticker.from put) ->
               let owns pid = fmap Object.owner (Game.lookupObject oid gs) == Just pid
-                  offered pid = StickerSupply.offered pid oid (PutSticker.kinds put) (fmap amountOf (PutSticker.ticketCap put)) (PutSticker.free put) gs
+                  offered pid = StickerSupply.offered pid oid (PutSticker.kinds put) (fmap amountOf (PutSticker.ticketCap put)) (PutSticker.free put) Nothing gs
                   placed ref = foreseen {stickers = maybe id (\slot -> Map.insert slot ref) (PutSticker.bound put) (stickers foreseen)}
                in case Foldable.concatMap offered (filter owns (playersOf (PutSticker.player put))) of
                     [] -> [(foreseen, Impossible)]

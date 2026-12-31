@@ -117,6 +117,9 @@ data Meaning
     Happens TriggerCondition.TriggerCondition
   | -- | An instruction.
     Instructed [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+  | -- | The set a card of the reference is picked from, by its code
+    -- (Parun.Types.FromReference).
+    FromSet Text.Text
   deriving (Eq, Ord, Show)
 
 data Entry = MkEntry
@@ -183,6 +186,7 @@ entries =
     entry "the mana value of a commander you own on the battlefield or in the command zone" (Amount (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot chosenCommander (Quantity.Measure Measure.ManaValue)))),
     -- CR 608.2i.
     entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype Subtype.Spider, Filter.IsInZone Zone.Battlefield, yours])) False)),
+    entry "from the Lorwyn Eclipsed expansion" (FromSet (Text.pack "ECL")),
     entry "it was the second spell you cast this turn" . Asked . Condition.Compares $
       Compares.MkCompares
         (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = you, CastFrom.from = Nothing, CastFrom.ordinal = Just 2})
@@ -288,6 +292,9 @@ instructions = offered (\m -> case m of Instructed es -> Just es; _ -> Nothing)
 
 keywords :: Grammar.Grammar Scope.Scope [(Condition.Condition, Keyword.Keyword)]
 keywords = offered (\m -> case m of Gained ks -> Just ks; _ -> Nothing)
+
+sets :: Grammar.Grammar Scope.Scope Text.Text
+sets = offered (\m -> case m of FromSet code -> Just code; _ -> Nothing)
 
 -- | The entries of one kind. 'Grammar.rather' puts them after the grammar's own
 -- wordings.

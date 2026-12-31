@@ -50,7 +50,8 @@ throughout. Rules only: the incidents behind them are in git history.
   `oracleText` and names on stderr each card disagreeing with MTGJSON; re-run
   it after adding cards by hand. `script/ingest/printings.jq` over
   `AllPrintings.json` likewise regenerates `data/printings.json`, which a deck
-  list's `(SET) NUMBER` suffix reads; its header has the command. Then
+  list's `(SET) NUMBER` suffix, a printing's rarity and a conjure from one
+  expansion are read from; its header has the command. Then
   `script/ingest/printed-texts.jq` regenerates `data/printed-texts.json`, the
   words printed on each, from the new table: the two must share a date. And
   `script/ingest/boosters.jq` rebuilds `data/boosters`, what each set's
@@ -90,5 +91,5 @@ throughout. Rules only: the incidents behind them are in git history.
   - It must be all that stops its card: with it the card reads in full.
   - A wording two cards share goes in the grammar. Once the grammar reads an
     entry's phrase, delete the entry.
-  - At most 50 entries, the more played card first. A one-off left out needs no
-    issue: its marker in `data/oracle-unrendered/` stays.
+  - A one-off left out needs no issue: its marker in `data/oracle-unrendered/`
+    stays.

@@ -42,7 +42,6 @@ import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Limited as Limited
 import qualified Parun.Registry as Registry
-import qualified Parun.Types.Booster as Booster
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DraftAbility as DraftAbility
@@ -706,11 +705,11 @@ receiving cards card from seat =
 -- | The cards of a draft by their printings, each with its rating.
 type Cards = Map.Map PrintingIdentity.PrintingIdentity (Integer, Printing.Printing)
 
--- | These printings' cards, rated by their rarity in a set's boosters. Without
+-- | These printings' cards, rated by their rarity. Without
 -- those the registry has no card for.
-known :: (Monad m) => Registry.Registry m -> Booster.Booster -> [PrintingIdentity.PrintingIdentity] -> m (Either InvalidCorpus.InvalidCorpus Cards)
-known registry booster identities =
-  let entry printing = fmap (\identity -> (identity, Limited.rated (Limited.rarityIn booster) printing)) (Printing.identity printing)
+known :: (Monad m) => Registry.Registry m -> [PrintingIdentity.PrintingIdentity] -> m (Either InvalidCorpus.InvalidCorpus Cards)
+known registry identities =
+  let entry printing = fmap (\identity -> (identity, Limited.rated (Limited.rarityIn registry) printing)) (Printing.identity printing)
    in fmap (fmap (Map.fromList . Maybe.mapMaybe entry . Map.keys . fst)) (Limited.pool registry identities)
 
 -- | The card a bot picks from the pack in front of it, by its own picks alone

@@ -3,6 +3,7 @@
 module Parun.Types.PrintingTable where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 
@@ -19,3 +20,8 @@ data PrintingTable = MkPrintingTable
 -- | A table with no printing, which names none.
 empty :: PrintingTable
 empty = MkPrintingTable {date = Text.empty, printings = Map.empty}
+
+-- | The cards with a printing in the set of this code, each by its
+-- PrintingEntry.card; none for a code the table lacks.
+cardsIn :: Text.Text -> PrintingTable -> Set.Set Text.Text
+cardsIn code = foldMap (Set.fromList . fmap PrintingEntry.card . Map.elems) . Map.lookup code . printings

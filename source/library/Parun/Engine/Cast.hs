@@ -367,9 +367,12 @@ proposedFace oid name gs = case fmap Object.facing (Game.lookupObject oid gs) of
 -- Flash is NOT lifted inside Turn.sorcerySpeedWindow, which CR 307.5 shares:
 -- that would make an equip ability instant speed.
 --
--- `here` is the card's projection on the board asked.
+-- `here` is the card's projection on the board asked, which carries the stamp of
+-- the half being cast (asProposed), so its card types are that half's under
+-- every continuous effect reaching it (CR 601.3e;
+-- text-change/cr-601-3e-*-under-deceptive-divination-*).
 instantSpeed :: PC.ProjectedCharacteristics -> Face.Face Card.Type.Card -> Bool
-instantSpeed here face = Card.isInstant face || flashOn here (Just face)
+instantSpeed here face = Set.member CardType.Instant (PC.cardTypes here) || flashOn here (Just face)
 
 -- CR 702.8a: does this card carry flash where it now sits? The ONE reader for
 -- both a cast and a land play, each "playing a card" (CR 601.1a).
@@ -2980,7 +2983,7 @@ learnPlayAsCopyCards pid = do
   let effects = PlayerEffect.applying pid gs
       unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
   Foldable.for_ unasked $ \predicate -> do
-    names <- Game.ask (Prompt.ReferenceCards predicate Nothing)
+    names <- Game.ask (Prompt.ReferenceCards predicate Nothing Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.referenceCards = Map.insert predicate (Map.fromList (Maybe.catMaybes found)) (Bookkeeping.referenceCards (GameState.bookkeeping g))}})
 
@@ -4800,7 +4803,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                                   )
                               Foldable.for_ [1 .. stickerKicks] $ \_ -> do
                                 Event.putPlayerCounters [(pid, Map.singleton (CounterCause.ByPayment pid) (Map.singleton PlayerCounterKind.Ticket 1))]
-                                Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False)
+                                Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False Nothing)
                               -- CR 700.14: the mana each payer spent, against
                               -- their own running total. The spell's record
                               -- holds both payers' (CR 400.7d), so an assisting

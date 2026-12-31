@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Library as Library
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -160,7 +161,7 @@ held slot loose words_ plural s = s {Scope.antecedent = [slot], Scope.called = w
 -- | So many cards of the reference (CR 108.1), which is all a name alone tells of
 -- one.
 reference :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureCards.ConjureCards Card.Card
-reference f n = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n}
+reference f n = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = Nothing}
 
 -- | "A card named Ornithopter", "four cards named Lightning Bolt".
 called :: Grammar Conjured
@@ -192,7 +193,8 @@ duplicates =
         (\(n, (cards, _)) -> case cards of ConjureCards.Duplicate r -> Just (n, r); _ -> Nothing)
         (Grammar.both (Grammar.after (Number.counted "duplicate" "duplicates") " of ") (Reference.inSlot (Grammar.choice [singular, each])))
 
--- | "A random creature card with mana value X".
+-- | "A random creature card with mana value X", "a random instant or sorcery card
+-- from the Lorwyn Eclipsed expansion".
 picked :: Grammar Conjured
 picked =
   let phrase = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)
@@ -208,10 +210,11 @@ picked =
               pure ((f, amount), inner {Scope.limit = Scope.limit s}, rest),
             Grammar.render = \s (f, amount) -> fmap (fmap (\after -> after {Scope.limit = Scope.limit s})) (Grammar.render phrase s {Scope.limit = Just amount} f)
           }
+      within = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " " PhraseBook.sets)]
    in Grammar.embed
-        (\(f, n) -> (Quantity.Literal 1, (reference f n, CardSelection.AtRandom)))
-        (\(_, (cards, _)) -> case cards of ConjureCards.Reference r | not (titles (FromReference.filter r)) -> Just (FromReference.filter r, FromReference.amount r); _ -> Nothing)
-        (Grammar.before "a random " described)
+        (\((f, n), set) -> (Quantity.Literal 1, (ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = set}, CardSelection.AtRandom)))
+        (\(_, (cards, _)) -> case cards of ConjureCards.Reference r | not (titles (FromReference.filter r)) -> Just ((FromReference.filter r, FromReference.amount r), FromReference.set r); _ -> Nothing)
+        (Grammar.before "a random " (Grammar.both described within))
 
 -- | Whether it is nothing but names.
 titles :: Filter.Filter Keyword.Keyword -> Bool
