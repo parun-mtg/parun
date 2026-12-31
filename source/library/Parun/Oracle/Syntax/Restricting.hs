@@ -266,7 +266,7 @@ barred =
       person = Grammar.embed (AffectedPlayers.Named . PlayerRef.InSlot) (\p -> case p of AffectedPlayers.Named (PlayerRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.choice [Reference.targetPlayer, Reference.thatPlayer, Reference.defender])
       related = Grammar.partial (\(relation, e) -> Just (AffectedPlayers.Scoped (PlayerScope.Related relation), e)) (\(p, e) -> case p of AffectedPlayers.Scoped (PlayerScope.Related relation) -> Just (relation, e); _ -> Nothing)
       said = Grammar.choice [Grammar.both (Grammar.after (Grammar.choice [scoped Forbidding.whoever, person]) " ") Forbidding.act, related (Forbidding.uncounterable "can't be countered")]
-   in Grammar.embed make match (Grammar.choice [swapped (Grammar.both said bounded), Grammar.both Time.leading said])
+   in Grammar.embed make match (Grammar.choice [swapped (Grammar.both said (Grammar.choice [bounded, Grammar.exactly " for the rest of the game" Duration.Indefinite])), Grammar.both Time.leading said])
 
 -- | "Target creature can't be blocked this turn except by Walls" (CR 509.1b).
 unblockable :: Grammar Effect

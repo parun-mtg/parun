@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.PhraseBook where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
@@ -39,6 +40,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
+import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AtMost as AtMost
@@ -112,10 +114,15 @@ import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostPortion as CostPortion
+import qualified Parun.Types.CostSubject as CostSubject
+import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -208,6 +215,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -249,6 +257,8 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -370,6 +380,7 @@ import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Tap as Tap
@@ -386,9 +397,12 @@ import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
+import qualified Parun.Types.TriggerLimit as TriggerLimit
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Unblocking as Unblocking
@@ -526,6 +540,53 @@ entries =
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
     -- CR 400.7d: asked of the spell, the permanent not being foretold.
     entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
+    after [discarded] "seek two cards that don't share a card type with the discarded card" $
+      Instructed [moving Zone.Hand (seeking you (Filter.Not (Filter.Shares (Trait.CardType Nothing) (Anchor.Bound Nothing discarded))) (Quantity.Literal 2)) Nothing LibraryPlacement.defaultValue],
+    -- docs/decisions/whether-gilded-ambusher-counts-every-opponents-cards.md
+    entry "each opponent exiles a nonland, nontoken permanent they control and a random nonland card from their library, then ~ deals damage to them equal to the total mana value of the cards exiled this way" $
+      let opponent = slot "opponent"
+          who = PlayerRef.InSlot opponent
+          nonland = Filter.Not (Filter.HasCardType CardType.Land)
+          theirs = ObjectRef.ChosenPermanents (anyOne (Filter.And [nonland, Filter.Not Filter.IsToken, Filter.HeldByBound Holder.Controller opponent])) {ChosenPermanents.chooser = who}
+          total = Quantity.Count (amongst_ exiled (Aggregation.Total (Quantity.Measure Measure.ManaValue)))
+       in Instructed
+            [ loop
+                (eachOf (PlayerRef.Relative PlayerRelation.Opponent))
+                opponent
+                False
+                [placing (ObjectRef.AllOf (theirs :| [seeking who nonland (Quantity.Literal 1)])) Zone.Exile (Just exiled) EntryRiders.defaultValue, dealing (eachOf who) total]
+            ],
+    -- Those there are then (CR 611.2c), by whichever procedure (CR 708.7).
+    entry "each face-down creature you control gains \"~ costs {2} less to turn face up\" and \"when ~ is turned face up, if it's a creature, put a +1/+1 counter on it.\"" $
+      let cheaper =
+            forbidding PlayerRelation.You $
+              PlayerEffect.ModifyCost
+                CostModifier.MkCostModifier
+                  { CostModifier.subject = CostSubject.SpecialActions (CostedSpecialAction.TurnFaceUp Nothing),
+                    CostModifier.matching = Filter.IsSource,
+                    CostModifier.whichTargets = Nothing,
+                    CostModifier.leastTargets = 1,
+                    CostModifier.perTarget = Nothing,
+                    CostModifier.perEach = Nothing,
+                    CostModifier.countedAgainst = CountedAgainst.ChangeSource,
+                    CostModifier.onlyNth = Nothing,
+                    CostModifier.change = CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 2], AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
+                  }
+          grown = Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.PlusOnePlusOne, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 1, PutCounters.ref = ObjectRef.InSlot Target.selfSlot, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}
+          countered =
+            TriggeredAbility.MkTriggeredAbility
+              { TriggeredAbility.condition = TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue,
+                TriggeredAbility.modal = Modal.MkModal {Modal.modes = Seq.singleton Mode.MkMode {Mode.clauses = Seq.singleton (clause [grown]), Mode.targetSlots = Map.empty}, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.shared = Seq.empty},
+                TriggeredAbility.intervening = Just (least 1 (Quantity.Count (amongst_ Target.selfSlot Aggregation.Members) {Count.filter = Filter.HasCardType CardType.Creature})),
+                TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
+                TriggeredAbility.name = Nothing,
+                TriggeredAbility.limit = TriggerLimit.Unlimited,
+                TriggeredAbility.functionsFrom = Set.empty,
+                TriggeredAbility.keyword = Nothing,
+                TriggeredAbility.fixed = []
+              }
+          given a = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainAbility a, ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.IsFaceDown, Filter.HasCardType CardType.Creature, yours]), ModifyTarget.each = Nothing}
+       in Instructed (fmap given [GrantedAbility.Player cheaper, GrantedAbility.Triggered countered]),
     entry "seek two creature cards from among the top ten cards of your library" $
       let seen = slot "top"
           sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}
@@ -696,6 +757,20 @@ entries =
       EntryRewrite.EntersAttachedTo (Filter.And [Filter.HasCardType CardType.Creature, yours, Filter.CanHostSubject]),
     entry "as ~ enters, choose a basic land type. then you may pay 2 life. if you don't, it enters tapped" . replacing . entering Filter.IsSource $
       EntryRewrite.InOrder False (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType)) :| [EntryRewrite.OrTapped OrTapped.MkOrTapped {OrTapped.price = EntryPrice.PayLife 2, OrTapped.unless = Nothing, OrTapped.counters = Nothing}]),
+    -- The controller picks the opponent, as they do for "an opponent's hand".
+    entry "as ~ enters, note the most prevalent creature type in an opponent's library" . replacing . entering Filter.IsSource . EntryRewrite.RunEffects EntryRun.AsEnters $
+      let opponent = slot "opponent"
+          library = EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = ZoneScope.InSlot opponent, EachCardInHiddenZone.filter = Nothing}
+       in Seq.fromList
+            [ Effect.ChoosePlayer ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = opponent, ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you},
+              Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.EachCardInHiddenZone library, BindObjects.slot = slot "cards", BindObjects.act = Nothing},
+              Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType), ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player you, ChooseQuality.among = Just (SubtypesHeld.MkSubtypesHeld (slot "cards") True)}
+            ],
+    entry "of the noted type" (Described (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))),
+    entry "its power is greater than 0" (Asked (least 1 (Quantity.Measure Measure.Power))),
+    entry "note its power" (Instructed [Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Measure Measure.Power) (slot "noted"))]),
+    after [destroyed] "conjure a duplicate of each nontoken artifact destroyed this way into your hand" $
+      Instructed [duplicating (those destroyed (Filter.Not Filter.IsToken)) (Quantity.Literal 1) (slot "duplicate") you],
     entry "as ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed this way" . replacing . entering Filter.IsSource $
       EntryRewrite.ActOnPermanents ActOnPermanents.MkActOnPermanents {ActOnPermanents.filter = Filter.And [], ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne, ActOnPermanents.each = Quantity.Literal 1, ActOnPermanents.act = EntryAct.RemoveCounters, ActOnPermanents.extent = EntryExtent.EveryMatching, ActOnPermanents.size = Nothing},
     entry "you may have ~ enter tapped. if you do, you get two rad counters" . replacing . entering Filter.IsSource $
@@ -2466,10 +2541,13 @@ titles = offered (\m -> case m of Titled a -> Just a; _ -> Nothing)
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions =
   let -- What the last of them puts onto the battlefield is "that creature" after,
-      -- and what it creates one after another "those tokens".
+      -- what it creates one after another "those tokens", what it conjures "the
+      -- duplicates", and what it notes "the noted number".
       entered es s = case reverse es of
+        Effect.BindAmount b : _ | BindAmount.slot b == slot "noted" -> s {Scope.noted = Just (BindAmount.slot b)}
         Effect.MoveToZone m : _ | MoveToZone.zone m == Zone.Battlefield, Just to <- MoveToZone.slot m -> s {Scope.antecedent = [to], Scope.arrived = Just to, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert to (Scope.filled s)}
         Effect.ForEach f : _ | [Effect.CreateCopy c] <- Foldable.toList (ForEach.body f), Just made <- CreateCopy.slot c -> s {Scope.antecedent = [made], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = True, Scope.minted = True, Scope.filled = Set.insert made (Scope.filled s)}
+        Effect.Conjure c : _ | ConjureCards.Duplicate _ <- Conjure.cards c, Just to <- Conjure.slot c -> s {Scope.antecedent = [to], Scope.called = [Text.pack "duplicate", Text.pack "card"], Scope.gathered = Nothing, Scope.plural = True, Scope.filled = Set.insert to (Scope.filled s)}
         _ -> s
    in noting entered (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
 
@@ -2627,6 +2705,20 @@ rules = offered (\m -> case m of Governed a -> Just a; _ -> Nothing)
 sets :: Grammar.Grammar Scope.Scope Text.Text
 sets = offered (\m -> case m of FromSet code -> Just code; _ -> Nothing)
 
+-- | Phrases, of which one ending in a quotation holds the sentence's period as
+-- Oracle text prints it: the period is left to be read after it. What is quoted
+-- calls its holder "this permanent".
+quoting :: Grammar.Grammar s Text.Text -> Grammar.Grammar s Text.Text
+quoting g =
+  let mark = Text.pack "\""
+      closing = Text.pack ".\""
+      ending = Text.isSuffixOf closing
+      held p = Text.intercalate mark (zipWith ($) (cycle [id, Text.replace (Text.pack "~") (Text.pack "this permanent")]) (Text.splitOn mark (Text.dropEnd 2 p <> mark)))
+   in g
+        { Grammar.parse = \s t -> fmap (\(p, after_, rest) -> (p, after_, if ending p then Text.pack "." <> rest else rest)) (Grammar.parse g s t),
+          Grammar.render = \s p -> if ending p then fmap (Bifunctor.first held) (Grammar.render g s p) else Grammar.render g s p
+        }
+
 -- | The entries of one kind. 'Grammar.rather' puts them after the grammar's own
 -- wordings.
 offered :: (Ord a) => (Meaning -> Maybe a) -> Grammar.Grammar Scope.Scope a
@@ -2640,5 +2732,5 @@ offered kind =
       aimed = Map.fromList (Maybe.mapMaybe (\e -> if Foldable.null (aims e) then Nothing else Just (phrase e, aims e)) entries)
       -- Two may mean the same.
       phrases = Map.fromListWith (flip (<>)) (fmap (\(p, a) -> (a, [p])) kept)
-      spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
+      spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) . quoting $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
    in (Grammar.partial (\p -> Map.lookup p meanings) (const Nothing) spelled) {Grammar.render = \s a -> Foldable.concatMap (Grammar.render spelled s) (Map.findWithDefault [] a phrases)}

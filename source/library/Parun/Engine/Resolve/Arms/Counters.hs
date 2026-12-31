@@ -200,6 +200,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapCause as TapCause
@@ -535,11 +536,14 @@ chooseQuality resolution choice = do
   -- CR 205.3m / 608.2h: a slot confines the offer to the family's subtypes its
   -- objects have; where they have none there is nothing to choose (CR 609.3).
   confined <- case (ChooseQuality.among choice, ChooseQuality.quality choice) of
-    (Just slot, ChosenQuality.Subtype subtypes) -> do
-      members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) (Resolution.legal resolution) slot
+    (Just held, ChosenQuality.Subtype subtypes) -> do
+      members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) (Resolution.legal resolution) (SubtypesHeld.slot held)
       let offered subtype = Subtype.Engine.inFamily (SubtypeChoice.family subtypes) subtype && maybe True (Foldable.elem subtype) (SubtypeChoice.among subtypes)
-          had = foldMap Filter.subtypes (Maybe.mapMaybe (Slots.effectViewOf resolution gs) members)
-      pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList (Set.filter offered had))))
+          tally = Map.unionsWith (+) (fmap (Map.fromSet (const (1 :: Int)) . Set.filter offered . Filter.subtypes) (Maybe.mapMaybe (Slots.effectViewOf resolution gs) members))
+          -- A tie is the chooser's to break
+          -- (docs/decisions/who-breaks-a-tie-for-the-most-prevalent-creature-type.md).
+          had = Map.keysSet (if SubtypesHeld.mostCommon held then Map.filter (== Foldable.foldl' max 0 tally) tally else tally)
+      pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList had)))
     (_, quality) -> pure (Just quality)
   let acquisition = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)
       seats ref = Common.apnapDecidersOf ref resolution gs

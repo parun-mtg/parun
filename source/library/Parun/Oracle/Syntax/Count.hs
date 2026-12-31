@@ -924,7 +924,7 @@ excess =
             fmap (fmap (Reference.reading slot)) (Grammar.render g s ())
         }
 
--- | "The noted number", of what was noted as the ability saying so was given.
+-- | "The noted number", of what was noted before the ability saying so was given.
 noted :: Grammar Quantity.Quantity
 noted =
   let literal = "the noted number"

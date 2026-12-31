@@ -7,6 +7,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
@@ -27,7 +28,9 @@ data KnownPrintings = UnsafeKnownPrintings
     -- | `staticsStating` for replacement effects.
     replacementsStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId),
     -- | `staticsStating` for triggered abilities.
-    triggersStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId)
+    triggersStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId),
+    -- | `staticsStating` for abilities that affect players.
+    playersStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId)
   }
 
 instance Eq KnownPrintings where
@@ -55,5 +58,6 @@ fromMap printings =
           withStatics = Map.keysSet (Map.filter (not . Foldable.all (Foldable.null . Face.staticAbilities) . facesOf) printings),
           staticsStating = stating (foldMap StaticAbility.functionsFrom . Face.staticAbilities),
           replacementsStating = stating (foldMap PrintedReplacement.functionsFrom . Face.replacementEffects),
-          triggersStating = stating (foldMap TriggeredAbility.functionsFrom . Face.triggeredAbilities)
+          triggersStating = stating (foldMap TriggeredAbility.functionsFrom . Face.triggeredAbilities),
+          playersStating = stating (foldMap PlayerStaticAbility.functionsFrom . Face.playerAbilities)
         }

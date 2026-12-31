@@ -113,6 +113,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
@@ -389,7 +390,13 @@ printedRows gs =
       -- CR 113.6b: a spell whose ability states the stack; functionsIn keeps
       -- which (the kaervek-s-torch-* scenarios).
       onStack = filter (\oid -> Game.isSpell oid gs) (Game.allStacks gs)
-   in Foldable.concatMap fromPermanent (onBattlefield <> inCommand <> onStack)
+      -- CR 113.6b: a card whose ability states the library, only while it is the
+      -- top one (the chittering-illuminator-* scenarios). Its controller is its
+      -- owner (CR 108.4a).
+      stating = Projection.statingPrintings KnownPrintings.playersStating gs Zone.Library
+      statesLibrary oid = Foldable.any (Projection.mayStateZone stating) (Game.lookupObject oid gs)
+      onLibrary = if Set.null stating then [] else filter statesLibrary (Maybe.mapMaybe (\pid -> Game.topOf Zone.Library pid gs) (Game.stillPlaying gs))
+   in Foldable.concatMap fromPermanent (onBattlefield <> inCommand <> onStack <> onLibrary)
         <> (if Projection.grantsPlayerAbilityAnywhere gs then Foldable.concatMap grantedFrom onBattlefield else [])
 
 -- CR 113.6 / 113.6p: whether an ability stating no zone functions on this
@@ -1519,6 +1526,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         TriggeringMove.TurningFaceUp -> anySubject source entries
         TriggeringMove.DealingCombatDamageToPlayer -> anySubject source entries
         TriggeringMove.BeingDealtDamage -> anySubject source entries
+        TriggeringMove.BecomingTarget -> anySubject source entries
       anySubject source entries = Foldable.any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
    in Maybe.mapMaybe triggering (applying pid effects)
 
@@ -2035,8 +2043,11 @@ spellCostAdjustments targets pid oid gs =
 specialActionCostAdjustments :: CostedSpecialAction.CostedSpecialAction -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 specialActionCostAdjustments action pid oid gs =
   let reaches source modifier =
-        CostModifier.subject modifier == CostSubject.SpecialActions action
+        Foldable.elem (CostModifier.subject modifier) (CostSubject.SpecialActions action : anyWay)
           && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
+      anyWay = case action of
+        CostedSpecialAction.TurnFaceUp _ -> [CostSubject.SpecialActions (CostedSpecialAction.TurnFaceUp Nothing)]
+        _ -> []
    in modifierAdjustments
         ( do
             (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
