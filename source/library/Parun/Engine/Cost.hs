@@ -1508,16 +1508,24 @@ plusCommanderTax spell pid oid gs cost = maybe cost (plus cost) (commanderTax sp
 permissionCostChanges :: ExilePlayPermission.ExilePlayPermission -> [CostReduction.CostReduction]
 permissionCostChanges permission = do
   Monad.guard (ExilePlayPermission.increase permission > 0)
-  [ CostReduction.MkCostReduction
-      { CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic (ExilePlayPermission.increase permission)],
-        CostReduction.components = [],
-        CostReduction.perEach = Quantity.Type.Literal 1,
-        CostReduction.condition = Nothing,
-        CostReduction.whichTargets = ExilePlayPermission.increaseUnless permission,
-        CostReduction.noneTargeted = True,
-        CostReduction.direction = CostDirection.More
+  [ (costsMore (ManaCost.MkManaCost [ManaSymbol.Generic (ExilePlayPermission.increase permission)]))
+      { CostReduction.whichTargets = ExilePlayPermission.increaseUnless permission,
+        CostReduction.noneTargeted = True
       }
     ]
+
+-- CR 601.2f: "this spell costs {1} more to cast", whatever its targets.
+costsMore :: ManaCost.ManaCost -> CostReduction.CostReduction
+costsMore more =
+  CostReduction.MkCostReduction
+    { CostReduction.amount = more,
+      CostReduction.components = [],
+      CostReduction.perEach = Quantity.Type.Literal 1,
+      CostReduction.condition = Nothing,
+      CostReduction.whichTargets = Nothing,
+      CostReduction.noneTargeted = False,
+      CostReduction.direction = CostDirection.More
+    }
 
 -- CR 400.7h: the keywords the CR 601.3 permission an exiled `oid` carries gives
 -- `pid`'s spell of it. Asked of the pre-move card, the spell on the stack
@@ -1601,9 +1609,10 @@ selfReductions spell announced aiming pid oid gs =
          in fmap (\n -> (CostReduction.direction reduction, ManaCost.MkManaCost (times n (ManaCost.unwrap (CostReduction.amount reduction))), added n)) copies
    in Maybe.mapMaybe scaled (filter applies (selfSentences spell pid oid gs))
 
--- The sentences selfReductions reads, printed, granted and keyword alike. The
--- granted and keyword ones are read off `spell`, asSpellProjected's answer on
--- `gs`, so the keywords are `spellKeywords`' reading.
+-- The sentences selfReductions reads, printed, granted, keyword and
+-- Modification.IncreaseCost alike. All but the printed ones are read off
+-- `spell`, asSpellProjected's answer on `gs`, so the keywords are
+-- `spellKeywords`' reading.
 selfSentences :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [CostReduction.CostReduction]
 selfSentences spell pid oid gs =
   let own = case (Game.lookupLayerOne oid gs, Game.cardOf oid gs, Game.faceOf oid gs) of
@@ -1614,7 +1623,9 @@ selfSentences spell pid oid gs =
       -- The permission's own, off the card before the move or the spell after
       -- it, whatever face the spell has: a face-down one is cast under it too.
       permitted = foldMap Object.castCostChanges (Game.lookupObject oid gs) <> foldMap permissionCostChanges (castPermission [Zone.Exile, Zone.Graveyard] pid oid gs)
-   in own <> permitted
+      -- Likewise whatever face it has, being no ability of the spell (CR 113.12).
+      increases = fmap costsMore (PC.costIncreases spell)
+   in own <> permitted <> increases
 
 -- CR 601.2a / 613.1f: the keywords of the spell `pid` is casting, printed and
 -- granted alike, with how many instances of each -- the one reader for what the

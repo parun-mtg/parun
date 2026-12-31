@@ -4350,6 +4350,7 @@ modificationChildren c modification = case modification of
   Modification.AssignCombatDamageAs {} -> pure modification
   Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
+  Modification.IncreaseCost _ -> pure modification
   Modification.LoyaltyIsToughness -> pure modification
   Modification.NotesExiled -> pure modification
   Modification.LethalDamage _ -> pure modification

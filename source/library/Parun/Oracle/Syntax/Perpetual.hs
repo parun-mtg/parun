@@ -9,6 +9,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -32,7 +33,9 @@ import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
@@ -44,7 +47,9 @@ import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LookAt as LookAt
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -102,7 +107,8 @@ change quotation mood =
                 Grammar.before (says "gains " "gain ") (Becoming.granted (Grammar.choice [quotation, prismatic])),
                 Grammar.before (says "becomes " "become ") (Becoming.described quotation Count.amount number),
                 Grammar.before (says "has " "have ") (Grammar.only (Becoming.based Count.amount)),
-                Grammar.before (says "loses " "lose ") Becoming.losing
+                Grammar.before (says "loses " "lose ") Becoming.losing,
+                Grammar.before (says "incorporates " "incorporate ") incorporated
               ]
       -- What was moved since it was named is another object (CR 400.7).
       still s who = case who of
@@ -180,6 +186,22 @@ handed g =
             Nothing -> fmap (fmap (marked e)) (Grammar.render g s e)
         }
 
+-- | "{1}{G}", which a card incorporating it costs more to cast, and whose colors
+-- it is in addition to its others.
+incorporated :: Grammar [Modification]
+incorporated =
+  let color s = case s of
+        ManaSymbol.Generic _ -> Just []
+        ManaSymbol.OfType (ManaType.Colored c) -> Just [c]
+        _ -> Nothing
+      make cost = do
+        colors <- traverse color (ManaCost.unwrap cost)
+        Just [Modification.IncreaseCost cost, Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (foldMap Set.fromList colors)]
+      match ms = case ms of
+        Modification.IncreaseCost cost : _ -> Monad.guard (make cost == Just ms) *> Just cost
+        _ -> Nothing
+   in Grammar.partial make match Cost.mana
+
 -- | "Prismatic", which Arena words as mana spent on the card being of any color.
 prismatic :: Grammar [Modification]
 prismatic =
@@ -195,18 +217,29 @@ prismatic =
           }
     ]
 
--- | "Choose a creature card in your hand", which its holder looks at with no one
--- else, so that the words after may speak of it.
+-- | "Choose a creature card in your hand", or in your hand or graveyard, which
+-- its holder looks at with no one else, so that the words after may speak of it.
 chosen :: Grammar Effect
 chosen =
-  let looking f = Effect.LookAt LookAt.MkLookAt {LookAt.ref = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = Reference.you, ChosenCardInHand.filter = f, ChosenCardInHand.count = HowMany.one, ChosenCardInHand.onePer = Nothing}, LookAt.slot = slot, LookAt.looker = Reference.you}
+  let looking (f, buried) = Effect.LookAt LookAt.MkLookAt {LookAt.ref = if buried then either_ f else inHand f, LookAt.slot = slot, LookAt.looker = Reference.you}
+      inHand f = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = Reference.you, ChosenCardInHand.filter = f, ChosenCardInHand.count = HowMany.one, ChosenCardInHand.onePer = Nothing}
+      either_ f = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AllOf (held mine f :| [Return.buried mine f]))
+      mine = Return.related PlayerRelation.You
+      held scope f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = scope, EachCardInHiddenZone.filter = Just f}
       slot = SlotName.MkSlotName (Text.pack "chosenCard")
-      match e = case e of
-        Effect.LookAt l | ObjectRef.ChosenCardInHand c <- LookAt.ref l -> Just (ChosenCardInHand.filter c)
-        _ -> Nothing
-   in Reference.noting (\e s -> Reference.bearing (foldMap Noun.conjuncts (match e)) s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing, Scope.plural = False, Scope.loosed = Just slot, Scope.unread = Set.insert slot (Scope.unread s)}) . Grammar.embed (looking . fst) (fmap (flip (,) ()) . match) $
-        let held = Grammar.partial (Just . flip (,) ()) (Just . fst) (Grammar.before "choose " (Grammar.after (Cost.articled Noun.Card) " in your hand"))
-         in Grammar.choice [held, later Oracle.Filter.Singular held]
+      match e = do
+        l <- case e of
+          Effect.LookAt l -> Just l
+          _ -> Nothing
+        found <- case LookAt.ref l of
+          ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.filter c, False)
+          ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AllOf (_ :| [ObjectRef.EachCardInGraveyard c])) -> Just (EachCardInGraveyard.filter c, True)
+          _ -> Nothing
+        Monad.guard (looking found == e) *> Just found
+   in Reference.noting (\e s -> Reference.bearing (foldMap (Noun.conjuncts . fst) (match e)) s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing, Scope.plural = False, Scope.loosed = Just slot, Scope.unread = Set.insert slot (Scope.unread s)}) . Grammar.embed looking match $
+        let place = Grammar.spelled [(Text.pack " in your hand", False), (Text.pack " in your hand or graveyard", True)]
+            from = Grammar.before "choose " (Grammar.both (Cost.articled Noun.Card) place)
+         in Grammar.choice [from, later Oracle.Filter.Singular from]
 
 -- | "All creature cards you own", wherever they are (CR 108.2).
 owned :: Grammar ObjectRef.ObjectRef
