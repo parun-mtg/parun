@@ -4226,6 +4226,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.OnEventTeam {} -> []
   Quantity.Type.IsStartingPlayer _ -> []
   Quantity.Type.PlayedWholePool _ -> []
+  Quantity.Type.NamedOutsideTheGame {} -> []
   Quantity.Type.IsActivePlayer _ -> []
   Quantity.Type.TurnsBegun {} -> []
   Quantity.Type.HasDesignation _ -> []

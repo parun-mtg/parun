@@ -129,7 +129,7 @@ lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
      in filter applies $
           (Monad.guard (Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs)) *> [LossCause.NoLife])
             <> ( do
-                   Monad.guard (Set.member pid (GameState.drewFromEmpty gs))
+                   Monad.guard (Set.member pid (GameState.drewFromEmpty gs) && not (PlayerEffect.precludes GameOutcome.LoseForEmptyLibrary pid gs))
                    [LossCause.EmptyLibrary]
                )
             <> ( do

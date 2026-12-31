@@ -226,6 +226,7 @@ data Subtype
   | Clown
   | Cockatrice
   | Construct
+  | Cow
   | Coward
   | Coyote
   | Crab
@@ -986,6 +987,7 @@ creatureTypeWord subtype = case subtype of
   Clown -> Just (Text.pack "Clown")
   Cockatrice -> Just (Text.pack "Cockatrice")
   Construct -> Just (Text.pack "Construct")
+  Cow -> Just (Text.pack "Cow")
   Coward -> Just (Text.pack "Coward")
   Coyote -> Just (Text.pack "Coyote")
   Crab -> Just (Text.pack "Crab")

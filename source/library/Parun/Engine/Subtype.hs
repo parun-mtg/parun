@@ -86,11 +86,12 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 
 -- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Alicorn and
 -- Pony (Princess Twilight Sparkle), Brainiac (Painiac), Chicken (Robot
--- Chicken), Clamfolk (Clam-I-Am), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die
--- (Pippa, Duchess of Dice's token), Elves (Elvish Impersonators), Fan (The
--- Sphere's token), Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna),
--- Shrimp (Auspicious Aquarium's list) and planar types (Mojave Desert). An
--- object printed with one keeps it, but no enumeration of a family reaches it.
+-- Chicken), Clamfolk (Clam-I-Am), Cow (Krazy Kow), Cyborg (Rules Lawyer), Deb
+-- (Deb Thomas), Die (Pippa, Duchess of Dice's token), Elves (Elvish
+-- Impersonators), Fan (The Sphere's token), Note (Saheeli, Poet's Muse's
+-- token), Pigeon (New Coopenna), Shrimp (Auspicious Aquarium's list) and planar
+-- types (Mojave Desert). An object printed with one keeps it, but no
+-- enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -98,6 +99,7 @@ printedOnly =
       Subtype.Brainiac,
       Subtype.Chicken,
       Subtype.Clamfolk,
+      Subtype.Cow,
       Subtype.Cyborg,
       Subtype.Deb,
       Subtype.Die,
