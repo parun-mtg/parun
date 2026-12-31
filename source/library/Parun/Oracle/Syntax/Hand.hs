@@ -352,7 +352,7 @@ oneOf h =
           (Grammar.both (Grammar.after g " from it") (Noun.qualifiers Noun.Card Oracle.Filter.Singular))
       lone = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f)
       described = Grammar.choice [parted (Cost.articled Noun.Card), Scope.rarely (Grammar.after (Cost.articled Noun.Card) " from it")]
-   in lone (if Scope.entire h then described else Grammar.choice (fmap (\w -> Grammar.exactly w (Filter.And [])) ["one of them", "one of those cards", "a card from among those cards"]))
+   in lone (if Scope.entire h then described else Grammar.choice (fmap (\w -> Grammar.exactly w (Filter.And [])) ["one of them", "one of those cards", "a card from among those cards", "a card revealed this way"]))
 
 -- | "You choose a nonland card from it. That player discards that card": the
 -- choice and what is done with what is chosen are one instruction. After "you

@@ -159,6 +159,7 @@ import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntersWith as EntersWith
@@ -360,6 +361,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
+import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -844,6 +846,10 @@ entries =
     entry "its controller can't cast spells this turn" $
       Instructed [Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = Duration.UntilEndOfTurn, AffectPlayers.players = AffectedPlayers.Named targetsController, AffectPlayers.effect = PlayerEffect.CantCastSpells}],
     entry "its mana value is X" (Asked (ofTarget (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.AmountInSlot Target.xSlot))))),
+    entry "that card's toughness is 1 or greater" (Asked (least 1 (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.becameSlot (Quantity.Measure Measure.Toughness))))),
+    aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "your library has more cards in it than target opponent's library" . Asked $
+      let stock who = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Library who)) (Filter.And []) Aggregation.Members)
+       in Condition.Compares (Compares.MkCompares (stock you) Comparison.GreaterThan (stock (PlayerRef.InSlot (slot "target")))),
     entry "it has the same name as that card" (Asked (ofTarget (Filter.Shares Trait.Name (Anchor.Bound Nothing (slot "thatGraveyardedCard"))))),
     entry "it would destroy a land you control" (Asked (ofTarget (Filter.WouldDestroy (Filter.And [Filter.HasCardType CardType.Land, yours])))),
     entry "that spell targets a commander you control" (Asked (ofTarget (Filter.TargetsMatching (Filter.And [Filter.IsInZone Zone.Battlefield, Filter.IsCommander, yours])))),
@@ -1207,6 +1213,16 @@ entries =
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
           Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.BlockedBy Nothing)
         ],
+    after [slot "sought"] "exile that card face down" $
+      Instructed [placing (ObjectRef.InSlot (slot "sought")) Zone.Exile Nothing EntryRiders.defaultValue {EntryRiders.exiledFaceDown = True}],
+    entry "put all cards you own exiled with it into your hand. at the beginning of the end step of your next turn, discard those cards" $
+      let yourEnd = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn you))
+          discards = Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = ObjectRef.InSlot (slot "handed"), TheseDiscard.discarded = Nothing})
+       in Instructed
+            [ placing (exiledWith (Just owned)) Zone.Hand (Just (slot "handed")) EntryRiders.defaultValue,
+              Reflexive.delay ((Onset.FromNextTurnOf (Just you), Nothing), yourEnd) Nothing (Reflexive.taking [discards])
+            ],
+    entry "they didn't reveal a card this way" (Asked (Condition.Compares (Compares.MkCompares (Quantity.BoundCount (slot "revealed")) Comparison.Exactly (Quantity.Literal 0)))),
     after [exiled] "that card is still exiled" (Asked (least 1 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.IsBound exiled, Count.aggregation = Aggregation.Members}))),
     entry "that shares a card type with one of the discarded cards" . Described $
       Filter.Shares (Trait.CardType Nothing) (Anchor.AnyObject GroupQuantifier.AnyMember (AnchorPool.BoundAt Target.becameSlot) SelfInclusion.IncludesCandidate (Filter.And [])),

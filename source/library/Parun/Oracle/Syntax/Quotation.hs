@@ -197,6 +197,7 @@ within s =
    in Scope.empty
         { Scope.amounts = Scope.amounts s,
           Scope.outcast = outcast s,
+          Scope.noted = Scope.noted s,
           Scope.lax = Scope.lax s,
           Scope.forgone = Scope.forgone s,
           Scope.quoted = True,
