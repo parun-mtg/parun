@@ -1977,6 +1977,7 @@ effectObjectRefs effect =
         Effect.RemovePlayerCounters {} -> []
         Effect.PayAny {} -> []
         Effect.ChooseNumber {} -> []
+        Effect.ChooseCounterKind {} -> []
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
         -- Each question here has a gameplay scenario; Truth or Tale's pile
@@ -4126,16 +4127,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (defines (Modification.SwitchPowerToughness :: Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)))) "the lint sees a modification no token definition writes"
     Spec.assertEqWith s "a Create's rider defines only a chosen colour and creature type" (fmap (S.nameOf . Printing.card) offenders) []
   -- Effect.CreateCopy carries the SAME EntryRiders record Create and MoveToZone
-  -- do, but Parun.Engine.Resolve's arm reads only `counters`, `tapped`,
-  -- `attacking`, `blocking` and `attachedTo` (CR 122.6, 110.5b, 508.4, 509.4,
-  -- 303.4f). This is the fence for every other field.
+  -- do, but Parun.Engine.Resolve's arm reads only `counters`, `countersOf`,
+  -- `tapped`, `attacking`, `blocking` and `attachedTo` (CR 122.6, 110.5b, 508.4,
+  -- 509.4, 303.4f). This is the fence for every other field.
   --
   -- Each of the rest is inert rather than merely unwired: `under` by CR 111.2,
   -- `transformed` and `faceDown` because a token is not a card (CR 111.1) and
   -- copy rules decide a copy token's face (CR 707.8a), and `exiledFaceDown`
   -- because a token is created onto the battlefield.
-  Spec.it s "no CreateCopy carries an entry rider but counters, tapped, attacking, blocking and attachedTo" $ do
-    let bare riders = riders == EntryRiders.defaultValue {EntryRiders.counters = EntryRiders.counters riders, EntryRiders.tapped = EntryRiders.tapped riders, EntryRiders.attacking = EntryRiders.attacking riders, EntryRiders.blocking = EntryRiders.blocking riders, EntryRiders.attachedTo = EntryRiders.attachedTo riders}
+  Spec.it s "no CreateCopy carries an entry rider but counters, countersOf, tapped, attacking, blocking and attachedTo" $ do
+    let bare riders = riders == EntryRiders.defaultValue {EntryRiders.counters = EntryRiders.counters riders, EntryRiders.countersOf = EntryRiders.countersOf riders, EntryRiders.tapped = EntryRiders.tapped riders, EntryRiders.attacking = EntryRiders.attacking riders, EntryRiders.blocking = EntryRiders.blocking riders, EntryRiders.attachedTo = EntryRiders.attachedTo riders}
         offends effect = case effect of
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> not (bare riders)
           _ -> False
@@ -4147,7 +4148,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- this would pass whatever the arm read. Littjara Mirrorlake is the card that
     -- prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any counters . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a copy token with counters on it"
-    Spec.assertEqWith s "a copy token reads only counters, tapped, attacking, blocking and attachedTo" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "a copy token reads only counters, countersOf, tapped, attacking, blocking and attachedTo" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a meld rider other than CR 110.5b's tap state and CR 508.4's
   -- attacking (Mishra, Claimed by Gix's "It enters tapped and attacking"), which
   -- are all Parun.Engine.Resolve's Meld arm reads.
@@ -4423,7 +4424,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any engineOnlyOffends (CardSpec.cardReplacementEffects baked)) "and whosePhase is among the relations Resolve.overRelations reaches"
     let toTheLeft replacement = case replacement of
           ReplacementEffect.PhaseR phasePattern ->
-            ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer) Nothing}}
+            ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) Nothing}}
           other -> other
     Spec.assertBool s (Foldable.any (engineOnlyOffends . toTheLeft) (CardSpec.cardReplacementEffects card)) "and so is one watching the player to your left"
   -- CR 500.11 / 614.10a: Engine.walkToNextTurn and takeMarkedTurn look again
@@ -6769,7 +6770,7 @@ namesOneSeat player = case player of
   -- CR 726.3 / 727.3: at most one seat.
   PlayerRef.InRole (PlayerRole.Holding _) -> True
   -- One seat -- the nearest on that side.
-  PlayerRef.Neighbor _ -> True
+  PlayerRef.Neighbor _ _ -> True
   -- A SET -- any number of players may have lost.
   PlayerRef.LostTheGame -> False
   -- Several parts, so several seats.

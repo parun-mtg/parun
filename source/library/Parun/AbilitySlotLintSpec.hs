@@ -188,6 +188,7 @@ import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -2687,10 +2688,10 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             )
     Spec.assertEqWith s "a counter move's giver yields its depth's Count" (CardSpec.effectCounts moving) [counted]
   -- CR 611.2b, swept over the pool. See chosenPlayerStoredOffends.
-  Spec.it s "CR 611.2b no card writes a chosen player in a stored condition" $ do
+  Spec.it s "CR 611.2b no card writes a chosen player or a slot's neighbor in a stored condition" $ do
     let offenders = fmap fst (filter (Foldable.any chosenPlayerStoredOffends . snd) pool)
     Spec.assertBool s (Foldable.any (Foldable.any (not . Foldable.null . storedConditions) . snd) pool) "the pool has a card storing a condition"
-    Spec.assertEqWith s "no stored condition reads a chosen player" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no stored condition reads a chosen player or a neighbor" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the condition on each of
   -- the two carriers Condition.bakeBound bakes.
   Spec.it s "the lint itself catches a chosen player in a stored condition" $ do
@@ -2704,6 +2705,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace chosenPlayerStoredOffends (Printing.card garland))) "the real Garland, Royal Kidnapper is accepted"
     Spec.assertBool s (not (CardSpec.anyFace chosenPlayerStoredOffends (Printing.card hama))) "the real Hama, the Bloodbender is accepted"
     Spec.assertBool s (chosenPlayerStoredOffends (planted pump)) "a for-as-long-as duration is rejected"
+    let beside = PlayerRef.Neighbor (Neighbor.MkNeighbor Nothing PlayerRelation.AnyPlayer) (Just (SlotName.MkSlotName (Text.pack "first")))
+        neighborly = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.LifeTotal beside) Comparison.AtMost (Quantity.Type.Literal 10))
+    Spec.assertBool s (chosenPlayerStoredOffends (planted (Effect.ModifyTarget (ModifyTarget.MkModifyTarget (Duration.ForAsLongAs neighborly WhileLimit.Unlimited) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)))) "a slot's neighbor is rejected"
     Spec.assertBool s (chosenPlayerStoredOffends (planted permission)) "an exile play permission's condition is rejected"
   -- CR 109.5 / 602.1b, swept over the pool. See grantedActivatorOffends.
   Spec.it s "CR 602.1b no card grants an activated ability whose activator names other than you" $ do
@@ -3038,12 +3042,13 @@ creatorUnreachedOffends face =
 -- CR 611.2b / 702.174a: Parun.Engine.Quantity.bakePlayerRef leaves
 -- PlayerRef.ChosenPlayerOfBound standing in a stored condition, where no slot
 -- names the object afterwards, so the condition would answer no one and the
--- effect never start. No printing writes it, so this keeps it out of card data.
+-- effect never start. No printing writes it, so this keeps it out of card data,
+-- and any neighbor with it: one of a slot's player is left standing likewise.
 -- Counted against the ENCODED condition, so a nested position is not a blind
 -- spot.
 chosenPlayerStoredOffends :: (CardSpec.Surveyable a) => a -> Bool
 chosenPlayerStoredOffends =
-  Foldable.any ((/= 0) . FilterPositionLintSpec.jsonAtoms (Text.pack "ChosenPlayerOfBound") . Codec.encode Condition.Codec.codec) . storedConditions
+  Foldable.any (\condition -> Foldable.any (\atom -> FilterPositionLintSpec.jsonAtoms (Text.pack atom) (Codec.encode Condition.Codec.codec condition) /= 0) ["ChosenPlayerOfBound", "Neighbor"]) . storedConditions
 
 -- Every condition a resolution stores, the two Parun.Engine.Condition.bakeBound
 -- bakes: a "for as long as" duration's (Parun.Engine.Expiry.arm) and an exile

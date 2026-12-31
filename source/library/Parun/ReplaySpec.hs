@@ -400,7 +400,7 @@ combatReplaySpec s =
         -- One prompt, one Response constructor per CounterKindFor: a move's
         -- answer does not replay into an entry's choice, nor the other way.
         Spec.it s "ChooseCounterKind records and replays each purpose, and rejects the other's answer" $ do
-          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid), ("CopiedBy", CounterKindFor.CopiedBy oid)]
+          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid), ("CopiedBy", CounterKindFor.CopiedBy oid), ("NamedFor", CounterKindFor.NamedFor oid)]
               prompt for = Prompt.ChooseCounterKind decider S.alice for (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])
           Foldable.for_ purposes $ \(name, for) ->
             Foldable.for_ purposes $ \(otherName, other) ->

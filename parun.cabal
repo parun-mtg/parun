@@ -480,6 +480,8 @@ library
     Parun.Codec.ChooseCardName
     Parun.Codec.ChooseCastSpell
     Parun.Codec.ChooseCastSpellSpec
+    Parun.Codec.ChooseCounterKind
+    Parun.Codec.ChooseCounterKindSpec
     Parun.Codec.ChooseDamageSource
     Parun.Codec.ChooseDamageSourceSpec
     Parun.Codec.ChooseGroup
@@ -3185,6 +3187,7 @@ library
     Parun.Types.ChooseBetween
     Parun.Types.ChooseCardName
     Parun.Types.ChooseCastSpell
+    Parun.Types.ChooseCounterKind
     Parun.Types.ChooseDamageSource
     Parun.Types.ChooseGroup
     Parun.Types.ChooseInstead

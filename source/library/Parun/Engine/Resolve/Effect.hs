@@ -846,6 +846,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.RemovePlayerCounters payload -> Counters.removePlayerCounters resolution payload
   Effect.PayAny payload -> Counters.payAny (settleWith runSubgame) (payManaUnits runSubgame (Resolution.legal resolution) (Resolution.source resolution)) resolution payload
   Effect.ChooseNumber payload -> Counters.chooseNumber resolution payload
+  Effect.ChooseCounterKind payload -> Counters.chooseCounterKind resolution payload
   Effect.BindAmount payload -> Counters.bindAmount resolution payload
   Effect.BindPlayers payload -> Counters.bindPlayers resolution payload
   Effect.BindObjects payload -> Counters.bindObjects resolution chosen payload

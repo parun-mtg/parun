@@ -4355,7 +4355,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
         enchanted = Filter.Type.IsAttackingPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)
         inSlot = Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target")))
-        toTheLeft = Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer
+        toTheLeft = Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer
     Spec.assertEqWith s "a planted atom is an offence" (enchantedAttackedCounts (CardSpec.survey (counting enchanted))) (0, 1)
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting enchanted))) "and the lint says so"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted enchanted)))) "a target slot is framed by its source"

@@ -1164,6 +1164,9 @@ data Context = MkContext
     -- neighbor controls in range only as a battle a player in range protects
     -- (CR 801.2d).
     seated :: [PlayerId.PlayerId],
+    -- CR 101.4: whether turn order runs to the right, for a Neighbor naming no
+    -- side. Filled by contextIn (Turn.orderReversed).
+    turnsReversed :: Bool,
     -- The player the surrounding effect is CURRENTLY BEING APPLIED TO, for
     -- HeldByRecipient. Supplied by whichever caller asks once per player.
     --
@@ -1615,14 +1618,14 @@ data Context = MkContext
 -- An atom added here owes both halves: which way its unfilled read answers, and
 -- what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], turnsReversed = False, recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game, filled from the state: its teams (CR 102.4), active
 -- players (CR 102.1, 805.4a), designations (CR 726.3, 727.3), draft notes (CR
 -- 905.2b), what was exiled before it (CR 607.2n), players (CR 109.5) and who is
 -- still seated (CR 800.5).
 contextIn :: GameState.GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, designee = \designation -> Turn.holderOf designation gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = Links.exiledBeforeGame (GameState.links gs), playerRecords = GameState.players gs}
+contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, designee = \designation -> Turn.holderOf designation gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), turnsReversed = Turn.orderReversed gs, draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = Links.exiledBeforeGame (GameState.links gs), playerRecords = GameState.players gs}
 
 -- CR 122.6 / 122.6a: how many counters of this kind, or of any kind for
 -- Nothing, moved this way on the candidate this turn, the mover judged against
@@ -1656,24 +1659,26 @@ neighborOfAnchor context neighbor anchor =
   let named = case anchor of
         Nothing -> perspective context
         Just slot -> soleInSlot slotPlayers slot context
-   in named >>= neighborOf (teams context) (seated context) neighbor
+   in named >>= neighborOf (teams context) (turnsReversed context) (seated context) neighbor
 
--- | CR 800.5 / 103.1: the nearest player to one side of @from@ standing in the
--- neighbor's relation to them, over the players still in the game in seating
--- order. A departed seat is passed over
+-- | CR 800.5 / 103.1: the nearest player to one side of @from@, or next in turn
+-- order where no side is named (CR 101.4), standing in the neighbor's relation
+-- to them, over the players still in the game in seating order. A departed seat
+-- is passed over
 -- (docs/decisions/whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md),
 -- and so is one outside the relation
 -- (docs/decisions/whether-the-opponent-to-your-left-passes-over-a-teammate.md).
 -- One out of range is not, and the caller drops it
 -- (docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md). Nothing
 -- where @from@ is not seated, or nobody else stands in the relation.
-neighborOf :: Teams.Teams -> [PlayerId.PlayerId] -> Neighbor.Neighbor -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
-neighborOf roster seats neighbor from = case break (== from) seats of
+neighborOf :: Teams.Teams -> Bool -> [PlayerId.PlayerId] -> Neighbor.Neighbor -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
+neighborOf roster turnsRightward seats neighbor from = case break (== from) seats of
   (before, _ : after) ->
     let leftward = after <> before
         walked = case Neighbor.side neighbor of
-          SeatSide.Leftward -> leftward
-          SeatSide.Rightward -> reverse leftward
+          Just SeatSide.Leftward -> leftward
+          Just SeatSide.Rightward -> reverse leftward
+          Nothing -> if turnsRightward then reverse leftward else leftward
      in Foldable.find (PlayerRelation.holds roster (Neighbor.relation neighbor) from) walked
   _ -> Nothing
 

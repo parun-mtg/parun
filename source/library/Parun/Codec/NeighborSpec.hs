@@ -17,12 +17,12 @@ spec s = Spec.describe s "Parun.Codec.Neighbor" $ do
     CommonSpec.assertCodec
       s
       Neighbor.codec
-      (Neighbor.MkNeighbor {Neighbor.side = SeatSide.Rightward, Neighbor.relation = PlayerRelation.AnyPlayer})
+      (Neighbor.MkNeighbor {Neighbor.side = Just SeatSide.Rightward, Neighbor.relation = PlayerRelation.AnyPlayer})
       " {\"side\":\"Rightward\"} "
   -- Barroom Brawl's "the opponent to your left".
   Spec.it s "an opponent" $
     CommonSpec.assertCodec
       s
       Neighbor.codec
-      (Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.Opponent})
+      (Neighbor.MkNeighbor {Neighbor.side = Just SeatSide.Leftward, Neighbor.relation = PlayerRelation.Opponent})
       " {\"side\":\"Leftward\",\"relation\":\"Opponent\"} "

@@ -1627,6 +1627,7 @@ effect context e = case e of
   Effect.RemovePlayerCounters {} -> []
   Effect.PayAny {} -> []
   Effect.ChooseNumber {} -> []
+  Effect.ChooseCounterKind {} -> []
   Effect.BindAmount {} -> []
   Effect.BindPlayers {} -> []
   Effect.BindObjects {} -> []
