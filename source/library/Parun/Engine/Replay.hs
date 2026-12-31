@@ -161,6 +161,7 @@ encode p answer = case p of
     CounterKindFor.AnotherOnPlayer _ -> Response.ChoseAnotherPlayerCounter answer
     CounterKindFor.PlacedOn _ -> Response.ChosePlacedCounter answer
     CounterKindFor.CopiedBy _ -> Response.ChoseCopiedCounter answer
+    CounterKindFor.NamedFor _ -> Response.ChoseNamedCounter answer
   Prompt.ChooseMovedCounters {} -> Response.ChoseMovedCounters answer
   Prompt.ChooseStoredRerolls {} -> Response.ChoseStoredRerolls answer
   Prompt.ChooseMovedCountersAtLeastOne {} -> Response.ChoseMovedCountersAtLeastOne answer
@@ -487,6 +488,7 @@ decode p response = case p of
     (CounterKindFor.AnotherOnPlayer _, Response.ChoseAnotherPlayerCounter kind) -> Just kind
     (CounterKindFor.PlacedOn _, Response.ChosePlacedCounter kind) -> Just kind
     (CounterKindFor.CopiedBy _, Response.ChoseCopiedCounter kind) -> Just kind
+    (CounterKindFor.NamedFor _, Response.ChoseNamedCounter kind) -> Just kind
     _ -> Nothing
   Prompt.ChooseMovedCounters {} -> case response of
     Response.ChoseMovedCounters counters -> Just counters

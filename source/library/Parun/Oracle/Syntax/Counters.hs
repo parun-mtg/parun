@@ -490,7 +490,8 @@ lacing =
       spell = Grammar.admitting (const (Foldable.elem (Filter.HasCardType CardType.Creature) . Noun.conjuncts)) (Syntax.Cost.articled Noun.Spell)
       spent = Grammar.choice (Grammar.before "that mana is spent to cast " spell : fmap (\w -> Scope.rarely (Grammar.before w spell)) ["this mana is spent to cast ", "that mana is spent on "])
       counted = Grammar.partial (\r -> case r of EntryRewrite.WithCounters c -> Just c; _ -> Nothing) (Just . EntryRewrite.WithCounters) (Static.ladenWith " on it" Syntax.Cost.further)
-   in amended put part (Grammar.before ". If " (Grammar.both (Grammar.after spent ", that creature enters with ") counted))
+      commanding = Grammar.exactly "you spend this mana to cast your commander, it enters with " Noun.commander
+   in amended put part (Grammar.before ". If " (Grammar.both (Grammar.choice [Grammar.after spent ", that creature enters with ", commanding]) counted))
 
 -- | "Create a token that's a copy of target creature you control, except it
 -- enters with an additional +1/+1 counter on it" (CR 122.6).

@@ -74,13 +74,6 @@
                                     "type": "And",
                                     "value": [
                                       {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Controller",
-                                          "relation": "You"
-                                        }
-                                      },
-                                      {
                                         "type": "Not",
                                         "value": {
                                           "type": "And",
@@ -90,10 +83,20 @@
                                               "value": "Hand"
                                             },
                                             {
-                                              "type": "ControllerIs",
-                                              "value": "CastFromPile"
+                                              "type": "HeldBy",
+                                              "value": {
+                                                "holder": "CastFromPile",
+                                                "relation": "You"
+                                              }
                                             }
                                           ]
+                                        }
+                                      },
+                                      {
+                                        "type": "HeldBy",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "relation": "You"
                                         }
                                       }
                                     ]
@@ -137,13 +140,6 @@
                                     "type": "And",
                                     "value": [
                                       {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Controller",
-                                          "relation": "You"
-                                        }
-                                      },
-                                      {
                                         "type": "Not",
                                         "value": {
                                           "type": "And",
@@ -153,10 +149,20 @@
                                               "value": "Hand"
                                             },
                                             {
-                                              "type": "ControllerIs",
-                                              "value": "CastFromPile"
+                                              "type": "HeldBy",
+                                              "value": {
+                                                "holder": "CastFromPile",
+                                                "relation": "You"
+                                              }
                                             }
                                           ]
+                                        }
+                                      },
+                                      {
+                                        "type": "HeldBy",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "relation": "You"
                                         }
                                       }
                                     ]

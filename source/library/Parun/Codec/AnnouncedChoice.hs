@@ -5,7 +5,9 @@ module Parun.Codec.AnnouncedChoice where
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.Color as Color
+import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.GuessAnswer as GuessAnswer
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Parity as Parity
 import qualified Parun.Codec.PlayerId as PlayerId
@@ -24,6 +26,7 @@ codec =
       Arm.nullary "Colorless" AnnouncedChoice.MkColorless,
       Arm.payload "Subtype" Subtype.codec AnnouncedChoice.MkSubtype (\x -> case x of AnnouncedChoice.MkSubtype y -> Just y; _ -> Nothing),
       Arm.payload "CardType" CardType.codec AnnouncedChoice.MkCardType (\x -> case x of AnnouncedChoice.MkCardType y -> Just y; _ -> Nothing),
+      Arm.payload "CounterKind" (CounterKind.codec Keyword.codec) AnnouncedChoice.MkCounterKind (\x -> case x of AnnouncedChoice.MkCounterKind y -> Just y; _ -> Nothing),
       Arm.payload "Number" Common.natural AnnouncedChoice.MkNumber (\x -> case x of AnnouncedChoice.MkNumber y -> Just y; _ -> Nothing),
       Arm.payload "Parity" Parity.codec AnnouncedChoice.MkParity (\x -> case x of AnnouncedChoice.MkParity y -> Just y; _ -> Nothing),
       Arm.payload "Word" Common.text AnnouncedChoice.MkWord (\x -> case x of AnnouncedChoice.MkWord y -> Just y; _ -> Nothing),
@@ -40,6 +43,7 @@ tagOf x = case x of
   AnnouncedChoice.MkColorless -> "Colorless"
   AnnouncedChoice.MkSubtype {} -> "Subtype"
   AnnouncedChoice.MkCardType {} -> "CardType"
+  AnnouncedChoice.MkCounterKind {} -> "CounterKind"
   AnnouncedChoice.MkNumber {} -> "Number"
   AnnouncedChoice.MkParity {} -> "Parity"
   AnnouncedChoice.MkWord {} -> "Word"

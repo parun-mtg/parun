@@ -40,6 +40,8 @@ data Choice
   | Player
   | -- | Odd or even, "the chosen quality" of a number.
     Parity
+  | -- | One of these by each player, "a type chosen this way" (CR 608.2d).
+    Every SubtypeFamily.SubtypeFamily
   | -- | One of the words given, in order, each naming abilities (CR 614.12c).
     Word [Text.Text]
   deriving (Eq, Ord, Show)

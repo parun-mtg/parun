@@ -887,6 +887,7 @@ targetDamaged =
                 Grammar.exactly "any target chosen at random" (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.selection = CardSelection.AtRandom},
                 Grammar.exactly "any target" (TargetSlot.required Pool.AnyTarget Nothing),
                 Grammar.exactly "any target that was dealt damage this turn" (TargetSlot.required Pool.AnyTarget (Just (Past.damaged Nothing Nothing False))),
+                Grammar.embed (TargetSlot.required Pool.AnyTarget . Just . Filter.Not) (\t -> case TargetSlot.filter t of Just (Filter.Not f) -> Just f; _ -> Nothing) (let noun = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular) in Grammar.choice [Grammar.before "any target that isn't a " noun, Scope.rarely (Grammar.before "any target that isn't an " noun)]),
                 Grammar.exactly "target player or planeswalker" (TargetSlot.required Pool.PlayersAndPlaneswalkers Nothing)
               ]
           )

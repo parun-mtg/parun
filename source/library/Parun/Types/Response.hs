@@ -196,6 +196,8 @@ data Response
     ChosePlacedCounter (CounterKind.CounterKind Keyword.Keyword)
   | -- | CR 608.2d: the kind chosen among those on permanents to put elsewhere.
     ChoseCopiedCounter (CounterKind.CounterKind Keyword.Keyword)
+  | -- | CR 608.2d: the kind an Effect.ChooseCounterKind had a player choose.
+    ChoseNamedCounter (CounterKind.CounterKind Keyword.Keyword)
   | -- | CR 122.5: how many counters of each kind a player chose to move off the first object.
     ChoseMovedCounters (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
   | -- | CR 122.5: the same under a card that states a floor, where an empty answer is illegal.

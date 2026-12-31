@@ -594,11 +594,14 @@ casting =
         _ -> Nothing
       -- What the source exiled, as "hideaway" does (CR 702.75a).
       hidden = Grammar.partial (\again -> Just ((again, hoard), Nothing)) (\((again, ref), f) -> Monad.guard (ref == hoard && Maybe.isNothing f) *> Just again)
+      -- One of them, where there are two (CR 903.3).
+      commander :: Grammar ((CastRepetition.CastRepetition, ObjectRef.ObjectRef), Maybe Noun.Conjunct)
+      commander = Grammar.exactly "your commander from the command zone" ((CastRepetition.Once, ObjectRef.EachCard (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), Filter.IsInZone Zone.Command])), Nothing)
       hoard = ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False)
       hideaway = Grammar.admitting (\s _ -> Maybe.isNothing (Scope.pile s) && Maybe.isNothing (Scope.exiled s) && Maybe.isNothing (Scope.culled s))
       piled =
         Grammar.choice
-          [ Grammar.both (Grammar.choice [hidden (hideaway (Grammar.exactly "the exiled card" CastRepetition.AnyNumber)), Reference.laxly (Scope.rarely (hidden (hideaway (Grammar.exactly "the exiled card" CastRepetition.Once)))), hidden (Grammar.exactly ("a card exiled with " <> Reference.self) CastRepetition.Once)]) (fees Oracle.Filter.Singular),
+          [ Grammar.both (Grammar.choice [hidden (hideaway (Grammar.exactly "the exiled card" CastRepetition.AnyNumber)), Reference.laxly (Scope.rarely (hidden (hideaway (Grammar.exactly "the exiled card" CastRepetition.Once)))), hidden (Grammar.exactly ("a card exiled with " <> Reference.self) CastRepetition.Once), commander]) (fees Oracle.Filter.Singular),
             Grammar.both (hidden (Grammar.exactly ("any number of cards exiled with " <> Reference.self) CastRepetition.AnyNumber)) (fees Oracle.Filter.Plural)
           ]
    in Grammar.embed make match (Grammar.both verbs (Grammar.choice [single, carded, several, piled]))
