@@ -3587,6 +3587,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Winnow", 1), -- its destroy clause's "if"'s Count filter, Name against its target
         ("Barrin's Unmaking", 1), -- its bounce clause's "if"'s Count filter, Color at MostCommonPermanent
         ("Tsabo's Assassin", 1), -- its destroy clause's "if"'s Count filter, Color at MostCommonPermanent
+        ("Stroke of Luck", 1), -- its from-among sweep's filter, against the card chosen
         ("Radagast the Brown", 1), -- its from-among choice's filter, negated, CreatureType at AnyPermanent
         ("Mitotic Manipulation", 1), -- its from-among choice's filter, Name at AnyPermanent
         ("Retraced Image", 1), -- its from-among choice's filter, Name at AnyPermanent
@@ -3594,6 +3595,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Spellweaver Helix", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Search the City", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Guardian Project", 2), -- its intervening "if"'s two Count filters
+        ("Mace of Disruption", 2), -- its trigger's clause "if"'s two Count filters
         ("Jester's Scepter", 1), -- its counter clause's "if"'s Count filter
         ("Bazaar of Wonders", 2), -- its two counter clauses' "if"'s Count filters, against its trigger's spell
         ("Deadly Cover-Up", 1), -- its search's filter, against its exiled card

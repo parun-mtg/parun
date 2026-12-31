@@ -577,6 +577,14 @@ intensifies =
         (\e -> case e of Effect.ModifyTarget m | Modification.Intensify n <- ModifyTarget.modification m -> Just (ModifyTarget.ref m, n); _ -> Nothing)
         (Grammar.both (Grammar.choice [one, named, Grammar.after (Grammar.admitting (const (not . titled)) owned) " intensify"]) by)
 
+-- | "Note that excess damage, then you get a one-time boon with ...", whose
+-- "the noted number" is that damage.
+notedBoon :: Grammar [Modification] -> Grammar Effect
+notedBoon quotation =
+  let given s = Grammar.choice (foldMap (\slot -> [Reference.noting (\_ x -> Reference.reading slot x {Scope.noted = Scope.noted s}) (Reference.supposing (\x -> x {Scope.noted = Just slot}) (boon quotation Reference.you))]) (Scope.excess s))
+      told = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (given s) s t, Grammar.render = \s e -> Grammar.render (given s) s e}
+   in Grammar.before "note that excess damage, then you get " told
+
 -- | "A one-time boon with \"When you cast a creature spell, ...\"", an ability of
 -- no object that triggers so many times, after what its getter gets.
 boon :: Grammar [Modification] -> PlayerRef.PlayerRef -> Grammar Effect
