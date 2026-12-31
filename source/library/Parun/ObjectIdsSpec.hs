@@ -69,6 +69,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SlotName as SlotName
@@ -176,7 +177,7 @@ samples =
          Response.ChoseDredge (Just (o1, 2)),
          Response.ChoseEnlist (Just o1),
          Response.ChoseEncode (Just o1),
-         Response.ChoseRerolledDie (Just o1),
+         Response.ChoseRerolledDie (Just (RerolledDie.Shown o1)),
          Response.ChoseLoopMembers (Set.fromList recipients),
          Response.ChoseSacrifices (Set.fromList [o1, o2]),
          Response.ChoseExilesFromGraveyard (Set.fromList [o1, o2]),

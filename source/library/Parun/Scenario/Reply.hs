@@ -83,6 +83,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Reply as R
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
@@ -352,6 +353,20 @@ searchPlace =
         SearchPlace.OutsideTheGame -> R.Null
     )
 
+-- | A Die creature by its object, or a throw further out and which of its dice
+-- or coins as a pair of numbers.
+rerolledDie :: Shape RerolledDie.RerolledDie
+rerolledDie =
+  MkShape
+    ( \v -> case v of
+        R.Array _ -> uncurry RerolledDie.FurtherOut <$> decode (pairOf natural natural) v
+        _ -> RerolledDie.Shown <$> decode object v
+    )
+    ( \namer die -> case die of
+        RerolledDie.Shown oid -> encode object namer oid
+        RerolledDie.FurtherOut index place -> encode (pairOf natural natural) namer (index, place)
+    )
+
 graveyardArrangement :: Shape GraveyardArrangement.GraveyardArrangement
 graveyardArrangement =
   MkShape
@@ -467,7 +482,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseExert {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.ChooseEnlist {} -> maybeOf object
   Prompt.ChooseEncode {} -> maybeOf object
-  Prompt.ChooseRerolledDie {} -> maybeOf object
+  Prompt.ChooseRerolledDie {} -> maybeOf rerolledDie
   Prompt.DeclareBlockers {} -> mapOf object (setOf object)
   Prompt.AssignCombatDamage {} -> mapOf recipient natural
   Prompt.ChooseTargets {} -> mapOf (viaCodec Codec.SlotName.codec) (setOf recipient)

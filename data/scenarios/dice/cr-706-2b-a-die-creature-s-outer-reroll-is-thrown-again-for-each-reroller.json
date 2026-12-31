@@ -77,7 +77,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 706.2b a Die creature's outer reroll is thrown again for each reroller",
-  "note": "docs/decisions/when-a-die-creatures-outer-reroll-is-thrown-again.md: as in the scenario with one Bookie of bob's, but he has two and both choose the first Die creature inside the second's reroll. It is thrown again for each, a 6 and then a 5: it ends 5/5, and Feywild Trickster makes a Faerie Dragon for each of his rolls.",
+  "note": "docs/decisions/when-an-outer-throw-is-thrown-again.md: as in the scenario with one Bookie of bob's, but he has two and both choose the first Die creature inside the second's reroll. It is thrown again for each, a 6 and then a 5: it ends 5/5, and Feywild Trickster makes a Faerie Dragon for each of his rolls.",
   "timeline": [
     {
       "do": {

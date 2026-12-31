@@ -1426,12 +1426,12 @@ throwSettled runSubgame roll perDie = do
       -- The standing offers over one open die, each tagged with the die's place
       -- and natural result. A declined candidate is not asked again over the
       -- same die, nor is another stating the same question.
-      candidatesOver (index, slot) = case slot of
+      candidatesOver dice (index, slot) = case slot of
         Left _ -> pure []
         Right (byNumber, _, natural, declined, _) -> do
           gs <- State.get
           modifiers <- Dice.modifiersFor controller
-          (activations, _) <- Common.withThrowing (State.gets windowCandidates)
+          (activations, _) <- opening index (shownDice natural dice) (State.gets windowCandidates)
           let gated (_, offer) = byNumber || Maybe.isNothing (ModifiedRoll.natural offer)
               alike (payer, stated, kind) (payer', stated', kind') = case (kind, kind') of
                 (Left offer, Left offer') -> Dice.sameOffer (payer, stated, offer) (payer', stated', offer')
@@ -1439,7 +1439,7 @@ throwSettled runSubgame roll perDie = do
               fresh candidate = Foldable.notElem candidate declined && not (Foldable.any (alike candidate) declined)
               static = distinct [] (filter (\(payer, stated, offer) -> fresh (payer, stated, Left offer)) (fmap (offerOf gs) (filter gated (Dice.rerollOffers RerollReach.ThatDie sides (Just natural) modifiers))))
               offers = fmap (\(payer, stated, offer) -> (payer, stated, Left offer)) static <> filter fresh activations
-          (standing, _) <- Common.withThrowing (State.gets (\now -> filter (live now) offers))
+          (standing, _) <- opening index (shownDice natural dice) (State.gets (\now -> filter (live now) offers))
           pure (fmap (\(payer, stated, kind) -> (payer, stated, (index, natural, kind))) standing)
       -- CR 109.5's "you" on the modifier, whose "may" and CR 706.2a cost it is.
       -- The ROLLER where the carrier names no object, as CR 611.2a's stored
@@ -1479,7 +1479,7 @@ throwSettled runSubgame roll perDie = do
       offeringAll taken next slots = do
         let dice = Foldable.concatMap slotDice slots
             settle = (taken, next, slots)
-        candidates <- fmap (unrepeated (ownDice slots) . Foldable.concat) (traverse candidatesOver (zip [0 :: Natural.Type.Natural ..] dice))
+        candidates <- fmap (unrepeated (ownDice slots) . Foldable.concat) (traverse (candidatesOver dice) (zip [0 :: Natural.Type.Natural ..] dice))
         several <- severalOver dice
         let dieOf = either (const Nothing) (\reached -> case reached of [(index, natural, _)] -> Just (index, showing natural); _ -> Nothing)
         effect <- Dice.pickModifier controller dieOf (fmap (\(payer, stated, reached) -> (payer, stated, Right reached)) (effectsOf candidates) <> several)
@@ -1492,7 +1492,7 @@ throwSettled runSubgame roll perDie = do
                 again <- takeOffer (shownDice natural dice) index thrower payer stated kind
                 case again of
                   [] -> offeringAll taken next (replacingDie index (OpenDie (byNumber, thrower, natural, (payer, stated, kind) : declined, finish)) slots)
-                  _ -> Foldable.foldlM (rethrownAt index) slots again >>= offeringAll True next
+                  _ -> rethrownEach again slots >>= offeringAll True next
               -- A candidate naming no open die is unreachable.
               _ -> pure settle
           Nothing -> pure settle
@@ -1526,6 +1526,24 @@ throwSettled runSubgame roll perDie = do
       -- deciding on one of them. Defensive: no slot at all shows the die the
       -- offer reaches.
       shownDice natural slots = Maybe.fromMaybe (showing natural :| []) (NonEmpty.nonEmpty (fmap (showing . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
+      -- The places with each die asked for rerolled by the player asking, in
+      -- order. A die is asked for by its place as the window opened: `origins`
+      -- holds that of each die now standing, a reroll's dice taking the place
+      -- of the die they rerolled.
+      rethrownEach asked held =
+        let step (origins, now) (place, by) = case lookup place (zip origins [0 :: Natural.Type.Natural ..]) of
+              Nothing -> pure (origins, now)
+              Just index -> do
+                after <- rethrownAt index now by
+                let (before, later) = fmap (drop 1) (List.genericSplitAt index origins)
+                    thrown = Foldable.length (Foldable.concatMap slotDice after) - Foldable.length before - Foldable.length later
+                pure (before <> replicate thrown place <> later, after)
+         in fmap snd (Foldable.foldlM step (zipWith const [0 ..] (Foldable.concatMap slotDice held), held) asked)
+      -- An act run with the roll open over its `index`th die
+      -- (Common.withThrowing).
+      opening index dice act = do
+        member <- State.gets (Scratch.thrownFor . GameState.scratch)
+        Common.withThrowing index (ThrownBeside.MkThrownBeside controller (fmap ((,) member) (NonEmpty.toList dice))) act
       -- The places with the `index`th of their dice rerolled by this player.
       rethrownAt index held by = case List.genericDrop index (Foldable.concatMap slotDice held) of
         Right (_, _, _, _, finish) : _ -> do
@@ -1533,10 +1551,12 @@ throwSettled runSubgame roll perDie = do
           pure (replacingDie index (finishingSlot finish rerolled) held)
         -- Defensive: a die no longer open is left as it stands.
         _ -> pure held
-      -- One offer put to its payer over one die, the `index`th of `dice`: who
-      -- rerolls it, in order. Empty where it is declined, and several where an
-      -- ability activated inside this one asked for the die too
-      -- (cr-706-2b-a-die-creature-s-outer-reroll-is-thrown-again-for-each-reroller).
+      -- One offer put to its payer over one die, the `index`th of `dice`: which
+      -- dice are rerolled and by whom, in order. Empty where it is declined,
+      -- and several where an ability activated inside this one asked for one of
+      -- the roll's dice too
+      -- (cr-706-2b-a-die-creature-s-outer-reroll-is-thrown-again-for-each-reroller,
+      -- cr-706-2b-a-roll-s-other-die-is-rerolled-from-inside-a-nested-reroll).
       takeOffer dice index thrower payer stated kind = do
         let mCost = either ModifiedRoll.cost (Just . ActivatedAbility.cost . snd) kind
             ask = do
@@ -1553,12 +1573,12 @@ throwSettled runSubgame roll perDie = do
               -- The roller throws it, whoever pays.
               Just () -> do
                 State.modify' (Dice.spendLimit stated offer)
-                pure [controller]
+                pure [(index, controller)]
           Right (oid, ability) -> do
             answer <- ask
             case answer of
               Nothing -> pure []
-              Just () -> fmap snd (Common.withThrowing (activateWhileRolling runSubgame payer oid ability))
+              Just () -> fmap snd (opening index dice (activateWhileRolling runSubgame payer oid ability))
       -- CR 706.2b's reroll goes through CR 614's loop as ONE roll of `count`
       -- dice of the same size, so a row adds its dice and its ignore to the lot
       -- (CR 614.1a, 706.6;
@@ -2156,35 +2176,36 @@ windowAbilities opened =
     pure (pid, oid, ability)
 
 -- | CR 705.1's coins, every one flipped and none yet read: the window Goblin
--- Bookie's "reflip any coin" is activated in, answering the place of the coin
+-- Bookie's "reflip any coin" is activated in, answering the places of the coins
 -- to be flipped again (Parun.Engine.Event.Flip.flipSettled does it). The
 -- flipper picks which standing activation is offered next; its payer then picks
 -- the coin it reaches (CR 608.2d), asked over each of `places` in turn, each
 -- question showing every coin
 -- (coin/cr-705-1-goblin-bookie-reflips-one-of-krark-s-thumb-s-coins-before-the-flipper-keeps-one).
-reflipWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)
+reflipWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game [Natural.Type.Natural]
 reflipWindow runSubgame flipper faces places = do
   let shown = fmap (fmap ThrowResult.CoinCameUp) faces
+      open = ThrownBeside.MkThrownBeside flipper (NonEmpty.toList shown)
       offering offers = do
-        (standing, _) <- Common.withThrowing (State.gets (\gs -> filter (\(payer, _, (oid, ability)) -> Activatable.activatable payer oid ability gs) offers))
+        (standing, _) <- Common.withThrowing 0 open (State.gets (\gs -> filter (\(payer, _, (oid, ability)) -> Activatable.activatable payer oid ability gs) offers))
         picked <- Dice.pickModifier flipper (const Nothing) standing
         case picked of
-          Nothing -> pure Nothing
+          Nothing -> pure []
           Just ((payer, _, (oid, ability)), rest) -> do
             reflipped <- asking payer oid ability places
-            maybe (offering rest) (pure . Just) reflipped
+            if Foldable.null reflipped then offering rest else pure reflipped
       asking payer oid ability remaining = case remaining of
-        [] -> pure Nothing
+        [] -> pure []
         place : later -> do
           gs <- State.get
           answer <- Game.choose (Prompt.Rethrow (Decide.deciderFor payer gs) payer shown place (Just (ActivatedAbility.cost ability)))
           case answer of
             OptionalDecision.Declines -> asking payer oid ability later
             OptionalDecision.Exercises -> do
-              -- However many asked: a reflip records nothing, so only the last
-              -- shows.
-              (_, again) <- Common.withThrowing (activateWhileRolling runSubgame payer oid ability)
-              pure (if Foldable.null again then Nothing else Just place)
+              -- Each coin once, however many asked for it: a reflip records
+              -- nothing, so only the last shows.
+              (_, again) <- Common.withThrowing place open (activateWhileRolling runSubgame payer oid ability)
+              pure (ListUtils.nubOrdOn id (fmap fst again))
   offers <- State.gets (fmap (\(pid, oid, ability) -> (pid, Just oid, (oid, ability))) . windowAbilities)
   offering offers
 
