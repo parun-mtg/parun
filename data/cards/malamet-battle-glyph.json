@@ -22,36 +22,12 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
+                      "type": "AgainstSlot",
                       "value": {
-                        "aggregation": {
-                          "type": "Members"
+                        "quantity": {
+                          "type": "EnteredThisTurn"
                         },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "mine"
-                            },
-                            {
-                              "type": "EnteredThisTurn",
-                              "value": {
-                                "to": "Battlefield"
-                              }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
+                        "slot": "mine"
                       }
                     },
                     "threshold": {

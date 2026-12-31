@@ -110,6 +110,7 @@
                 "value": {
                   "destinations": [
                     {
+                      "owner": "You",
                       "zone": "Graveyard"
                     }
                   ],
@@ -121,13 +122,6 @@
                         {
                           "type": "HasCardType",
                           "value": "Artifact"
-                        },
-                        {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Owner",
-                            "relation": "You"
-                          }
                         },
                         {
                           "type": "Not",

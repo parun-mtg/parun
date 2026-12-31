@@ -46,6 +46,7 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
@@ -158,7 +159,7 @@ action person who =
         _ -> who
       half literal zone = Count.halved (Grammar.exactly ("half " <> literal) (Quantity.Count (Count.members zone own (Filter.And []))))
       pair = PlayerQuantity.MkPlayerQuantity who
-      draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
+      draws, discards, mills, blights, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
       draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
       discards = Grammar.embed (\n -> Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = n, CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False})) (\e -> case e of Effect.Discard (Discard.Counted d) | not (CountedDiscard.revealed d) -> Just (CountedDiscard.quantity d); _ -> Nothing) (Grammar.before (verb "discard" "discards") (Grammar.choice [cards, half ("the cards in " <> their <> " hand") Zone.Hand]))
       mills =
@@ -166,6 +167,8 @@ action person who =
             among :: Grammar Effect
             among = Reference.noting (\_ s -> s {Scope.pile = Just (Pile.heap Scope.Milled who)}) (milled (Just Pile.milledSlot))
          in Grammar.foreseeing (Monad.guard (who == Reference.you) *> [" from among them ", " from among the milled cards", " from among the cards milled this way", " milled this way into ", " milled this way to ", " milled this way onto "]) among (milled Nothing)
+      -- CR 701.68a.
+      blights = Grammar.embed (\n -> Effect.Blight Blight.MkBlight {Blight.player = who, Blight.quantity = n, Blight.slot = Nothing}) (\e -> case e of Effect.Blight b -> Just (Blight.quantity b); _ -> Nothing) (Grammar.before (verb "blight" "blights") Number.amount)
       scries = Grammar.embed (Effect.Scry . pair) (\e -> case e of Effect.Scry q -> Just (PlayerQuantity.quantity q); _ -> Nothing) (Grammar.before (verb "scry" "scries") Number.amount)
       surveils = Grammar.embed (\n -> Effect.Surveil Surveil.MkSurveil {Surveil.player = who, Surveil.quantity = n, Surveil.slot = Nothing}) (\e -> case e of Effect.Surveil v -> Just (Surveil.quantity v); _ -> Nothing) (Grammar.before (verb "surveil" "surveils") Number.amount)
       gains = Grammar.embed (Effect.GainLife . pair) (\e -> case e of Effect.GainLife q -> Just (PlayerQuantity.quantity q); _ -> Nothing) (Grammar.before (verb "gain" "gains") life)
@@ -216,7 +219,7 @@ action person who =
         _ -> Monad.guard (who == Reference.you) *> [MonarchTarget.TheController]
       leading = Monad.guard (who == Reference.you) *> [Grammar.exactly "take the initiative" (Effect.TakeTheInitiative InitiativeTarget.TheController)]
       gets = Grammar.before (verb "get" "gets") (Grammar.choice (fmap (tokened who) [minBound .. maxBound]))
-      spoken = [gains, loses, draws, discards, mills, scries, surveils, forfeits, wins, randomly, searches, gets, takes, skips] <> Hand.actions verb who <> keyworded <> crowned <> leading
+      spoken = [gains, loses, draws, discards, mills, blights, scries, surveils, forfeits, wins, randomly, searches, gets, takes, skips] <> Hand.actions verb who <> keyworded <> crowned <> leading
       takes = Grammar.before (verb "gain" "gains" <> "control of ") (Control.controlled who)
       sacrifices, takes :: Grammar Effect
       -- CR 701.21a: the player chooses, whether or not the words say so.
@@ -255,7 +258,7 @@ action person who =
       shelved = Monad.guard (person == Mood.Third || who == Reference.you) *> (Library.performs who <> Conjuring.performs verb_ who)
    in Grammar.choice . (<> shelved) $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
-        Mood.Imperative -> [sacrifices, draws, discards, mills, scries, surveils, randomly, searches, takes, skips] <> keyworded <> Hand.actions verb who
+        Mood.Imperative -> [sacrifices, draws, discards, mills, blights, scries, surveils, randomly, searches, takes, skips] <> keyworded <> Hand.actions verb who
         Mood.Third -> Return.returns who : sacrifices : Pile.turns person who : spoken
         -- What you may do and act on having done is read as a cost.
         Mood.Second -> Scope.rarely (Reference.laxly sacrifices) : spoken
@@ -432,7 +435,7 @@ performed quotation person who =
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only (Perpetual.boon quotation who))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted, guarding])))),
-          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),
+          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [Copying.duplicate quotation who, Copying.entitled who])))),
           Grammar.choice (Monad.guard (person == Mood.Bare) *> [Grammar.only (Copying.spell quotation who)]),
           Grammar.choice (Monad.guard (person == Mood.Imperative) *> [Grammar.only (Minting.minting (Reference.forgetting (Copying.mirrored quotation who)))]),
           Grammar.expecting (Grammar.verbatim ", then ") (Grammar.partial several several (Grammar.listed ", then" g)),
@@ -448,6 +451,7 @@ actor e = case e of
   Effect.Discard (Discard.Counted d) -> [CountedDiscard.player d]
   Effect.Discard (Discard.AnyNumber d) -> [AnyNumberDiscard.player d]
   Effect.Mill m -> [Mill.player m]
+  Effect.Blight b -> [Blight.player b]
   Effect.Scry q -> [PlayerQuantity.player q]
   Effect.Surveil v -> [Surveil.player v]
   Effect.GainLife q -> [PlayerQuantity.player q]

@@ -378,6 +378,13 @@ duplicate quotation who =
          in Scope.rarely (Grammar.partial (turned plain assailing) (turned assailing plain) (Grammar.closed (minted Oracle.Filter.Singular single) ". the token enters tapped and attacking"))
    in Grammar.admitting (\s _ -> not (Scope.tokened s)) . linking $ Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several, entering])
 
+-- | "A Tarmogoyf token", a copy of the card of that name (CR 707.13).
+entitled :: PlayerRef.PlayerRef -> Grammar Effect
+entitled who =
+  let make called = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.Named called, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+      names = fmap Text.pack ["Mana Crypt", "Tarmogoyf"]
+   in Grammar.embed make (\e -> case e of Effect.CreateCopy c | CopyOriginal.Named called <- CreateCopy.original c -> Just called; _ -> Nothing) (Grammar.before "a " (Grammar.after (Grammar.spelled (fmap (\title -> (title, CardName.MkCardName title)) names)) " token"))
+
 -- | A copy given an ability that speaks of "the exiled card", which is the one
 -- exiled just before the copy was created (CR 607.1d).
 linking :: Grammar Effect -> Grammar Effect

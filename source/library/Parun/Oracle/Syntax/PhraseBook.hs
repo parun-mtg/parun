@@ -32,6 +32,7 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CandidateScope as CandidateScope
@@ -47,6 +48,7 @@ import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.Compares as Compares
@@ -55,10 +57,12 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyChoice as CopyChoice
+import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamageTally as DamageTally
@@ -137,6 +141,7 @@ import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Regenerability as Regenerability
+import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RollKind as RollKind
@@ -263,6 +268,19 @@ entries =
             [ Effect.BindLeaders BindLeaders.MkBindLeaders {BindLeaders.among = discarded, BindLeaders.measure = Measure.ManaValue, BindLeaders.slot = leaders},
               Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.EachInSlot leaders, LifeLoss.quantity = greatest, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}
             ],
+    -- CR 303.4g: an Aura that could enchant nothing stays in exile.
+    after [exiled] "starting with you, each player chooses one of the exiled cards and puts it onto the battlefield tapped under their control. repeat this process until all cards exiled this way have been chosen" $
+      let picker = slot "picker"
+          taken = slot "taken"
+          away = Filter.IsInZone Zone.Exile
+          one = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = exiled, ChosenCardFromAmong.filter = Filter.And [away, Filter.Or [Filter.HasSubtype Subtype.Aura, Filter.CanEnterBattlefield]], ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = PlayerRef.InSlot picker, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
+          turn =
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong one, BindObjects.slot = taken, BindObjects.act = Nothing},
+              placing (ObjectRef.InSlot taken) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.under = EntryController.Instructed (PlayerRef.InSlot picker)}
+            ]
+          left = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [Filter.IsBound exiled, away, Filter.CanEnterBattlefield], Count.aggregation = Aggregation.Members}
+          everyone = ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.AnyPlayer, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}
+       in Instructed [Effect.RepeatIf RepeatIf.MkRepeatIf {RepeatIf.process = Seq.singleton (fromYou (loop everyone picker True turn)), RepeatIf.condition = least 1 left, RepeatIf.ifHolds = Seq.empty, RepeatIf.across = Set.empty}],
     entry "a Faerie is championed with ~" . Happens . TriggerCondition.CausedBy $
       CausedBy.MkCausedBy
         { CausedBy.controller = PlayerRelation.AnyPlayer,
@@ -289,6 +307,9 @@ entries =
             )
             (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))
         ],
+    entry "each player other than its controller creates a token that's a copy of it" $
+      let others = PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.AnyPlayer, PlayersWho.who = Just (Filter.Not (Filter.IsControllerOfBound (slot "target"))), PlayersWho.whose = Nothing}
+       in Instructed [loop (ObjectRef.Players others) (slot "player") False [Effect.CreateCopy (copied (CopyOriginal.OfObject (ObjectRef.InSlot (slot "target"))) (PlayerRef.InSlot (slot "player")))]],
     entry "draw a card for each opponent who drew two or more cards this turn" $
       Instructed
         [ foreach
@@ -601,6 +622,10 @@ recorded shape fs = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InHis
 created :: Card.Card -> Create.Create Card.Card (GrantedAbility.GrantedAbility Card.Card)
 created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.card = card, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = you, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = []}
 
+-- | One token that is a copy of that (CR 707.2), created by whom.
+copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)
+copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+
 -- | What is done for each opponent of whom that holds, one after another or not.
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 foreach individually whose =
@@ -644,6 +669,12 @@ placing ref zone to riders = case moving zone ref Nothing LibraryPlacement.defau
 -- | The same for each of some objects, in turn or not.
 loop :: ObjectRef.ObjectRef -> SlotName.SlotName -> Bool -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 loop ref each inTurn body = Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.fromList body, ForEach.individually = inTurn, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
+
+-- | "Starting with you", in turn order.
+fromYou :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+fromYou e = case e of
+  Effect.ForEach f -> Effect.ForEach f {ForEach.order = LoopOrder.StartingWith you Nothing}
+  _ -> e
 
 -- | What is known once the words have been read.
 noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar.Grammar Scope.Scope a -> Grammar.Grammar Scope.Scope a

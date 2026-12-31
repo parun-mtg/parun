@@ -1350,7 +1350,7 @@ acting =
           { Verb.said = words_,
             Verb.of_ = kinds,
             Verb.slots = [Target.becameSlot],
-            Verb.noted = \s -> s {Scope.departed = Just (if Foldable.elem Target.selfSlot (Scope.antecedent s) then Target.selfSlot else Trigger.departedPermanent), Scope.whom = fmap last_ (Scope.whom s)},
+            Verb.noted = \s -> s {Scope.departed = Just (if Foldable.elem Target.selfSlot (Scope.antecedent s) then Target.selfSlot else Trigger.departedPermanent), Scope.whom = fmap last_ (Scope.whom s), Scope.much = fmap (Befalling.laden Trigger.departedPermanent) (Scope.much s)},
             Verb.make = \a -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = goer a, LeavesTrigger.destinations = Set.fromList destinations},
             Verb.match = \c -> case c of
               TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
@@ -1600,14 +1600,15 @@ grouped =
                     PutIntoZoneTrigger.from = from,
                     PutIntoZoneTrigger.batching = batching
                   }
-            extra whose from = (Monad.guard (Set.null from) *> [Filter.IsCard]) <> foldMap (pure . owned) whose
+            extra whose from = (Monad.guard (from /= library) *> [Filter.IsCard]) <> foldMap (pure . owned) whose
             found (_, whose) (_, from) c = case c of
               TriggerCondition.PutIntoZone t
                 | ActingPermanent.Matching f <- PutIntoZoneTrigger.card t,
                   Foldable.all (\g -> Foldable.elem g (Noun.conjuncts f)) (extra whose from) ->
                     Just (Noun.conjunction (Noun.conjuncts f List.\\ extra whose from))
               _ -> Nothing
-            places = (,) <$> [("your graveyard", Just PlayerRelation.You), ("an opponent's graveyard", Just PlayerRelation.Opponent), ("a graveyard", Nothing)] <*> [("anywhere", Set.empty), ("your library", Set.singleton Zone.Library)]
+            places = (,) <$> [("your graveyard", Just PlayerRelation.You), ("an opponent's graveyard", Just PlayerRelation.Opponent), ("a graveyard", Nothing)] <*> [("anywhere", Set.empty), ("anywhere other than the battlefield", Set.fromList [Zone.Library, Zone.Hand, Zone.Stack, Zone.Exile, Zone.Command, Zone.Ante]), ("your library", library)]
+            library = Set.singleton Zone.Library
             -- "That player" is whose graveyard it is.
             owner p = Befalling.noting (\s -> if snd (fst p) == Just PlayerRelation.Opponent then s {Scope.whom = Just (PlayerRef.HolderOfBound Holder.Owner Hop.Itself Target.becameSlot)} else s)
             tail_ (whose, from) = fst whose <> " from " <> fst from

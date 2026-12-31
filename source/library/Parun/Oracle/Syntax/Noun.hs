@@ -647,6 +647,7 @@ qualifiers kind number =
           Scope.rarely (Grammar.before (case number of Oracle.Filter.Singular -> " that has "; Oracle.Filter.Plural -> " that have ") (CounterWord.borne number)),
           Scope.rarely (Grammar.before (case number of Oracle.Filter.Singular -> " that doesn't have "; Oracle.Filter.Plural -> " that don't have ") (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@Filter.HasCounters {} -> Just g; _ -> Nothing) (CounterWord.borne number))),
           Grammar.exactly countered Filter.HasCountersOfAnyKind,
+          Scope.rarely (Grammar.exactly (" with one or more counters on " <> (case number of Oracle.Filter.Singular -> "it"; Oracle.Filter.Plural -> "them")) Filter.HasCountersOfAnyKind),
           Scope.rarely (Grammar.exactly " with counters on it" Filter.HasCountersOfAnyKind),
           Grammar.before " with power or toughness " eitherMeasure,
           Grammar.before " with base power or toughness " (Grammar.embed (\n -> Filter.Or (fmap (\m -> Filter.Measures (Measures.MkMeasures m Comparison.Exactly (Operand.Literal n))) [Measure.BasePower, Measure.BaseToughness])) (\f -> case f of Filter.Or [Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)), _] -> Just n; _ -> Nothing) Grammar.digits),

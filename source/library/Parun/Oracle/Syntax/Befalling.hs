@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Syntax.Verb as Verb
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackMeasure as AttackMeasure
 import qualified Parun.Types.AttackTrigger as AttackTrigger
@@ -67,7 +68,17 @@ departing slot =
   let moved p = case p of
         PlayerRef.HolderOfBound role hop _ -> PlayerRef.HolderOfBound role hop slot
         _ -> p
-   in noting (\s -> s {Scope.departed = Just slot, Scope.whom = fmap moved (Scope.whom s)})
+   in noting (\s -> s {Scope.departed = Just slot, Scope.whom = fmap moved (Scope.whom s), Scope.much = fmap (laden slot) (Scope.much s)})
+
+-- | "That many", of the counters an object had, asked of the slot given.
+laden :: SlotName.SlotName -> Quantity.Quantity -> Quantity.Quantity
+laden slot q = case q of
+  Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ Quantity.ObjectCountersOfAnyKind) -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot Quantity.ObjectCountersOfAnyKind)
+  _ -> q
+
+-- | How many counters are on an object described by having some.
+bearing :: Noun.Conjunct -> SlotName.SlotName -> Maybe Quantity.Quantity
+bearing f slot = Monad.guard (Foldable.elem Filter.HasCountersOfAnyKind (Noun.conjuncts f)) *> Just (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot Quantity.ObjectCountersOfAnyKind))
 
 -- | A condition befalling a player, whom "that player" names after it.
 befalling :: Grammar a -> Grammar a
@@ -146,7 +157,7 @@ permanent slot verb make match =
       -- "That player", of a creature an opponent controls.
       theirs fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
    in Grammar.choice
-        [ Reference.noting (\c s -> s {Scope.called = foldMap generic (match c), Scope.kindred = filter (not . Foldable.null . Noun.callings) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c))})
+        [ Reference.noting (\c s -> s {Scope.called = foldMap generic (match c), Scope.kindred = filter (not . Foldable.null . Noun.callings) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c)), Scope.much = Monad.mplus (match c >>= flip bearing slot) (Scope.much s)})
             . Reference.noting (\c s -> if Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted)) (foldMap Noun.conjuncts (match c)) then s {Scope.person = Just Trigger.thatPlayer} else s)
             . about [slot]
             $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, hosting]) (" " <> verb)),
@@ -236,6 +247,7 @@ described held f s =
           Scope.called = generic f,
           Scope.kindred = filter (not . Foldable.null . Noun.callings) (Noun.conjuncts f),
           Scope.whom = Maybe.listToMaybe held >>= theirs,
+          Scope.much = Monad.mplus (Maybe.listToMaybe held >>= bearing f) (Scope.much s),
           -- "That player", of a creature enchanted player controls.
           Scope.person = if Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted)) (Noun.conjuncts f) then Just Trigger.thatPlayer else Scope.person s
         }
