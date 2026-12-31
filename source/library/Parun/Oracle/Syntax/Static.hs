@@ -1077,7 +1077,15 @@ taxed =
           ]
       gated :: Grammar (Maybe Gate)
       gated = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id opening]
-   in Grammar.mentioning " their controller pays " $ Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.both gated (Grammar.both (Grammar.both (subject Oracle.Filter.Plural) among) (Grammar.before " unless their controller pays " paid)))
+      -- "Each creature with a counter on it can't attack you unless its controller
+      -- pays {X}, where X is the number of counters on that creature."
+      own :: Grammar PerCreature.PerCreature
+      own = Grammar.embed PerCreature.Counted (\p -> case p of PerCreature.Counted q -> Just q; _ -> Nothing) (Reference.speakingOf Trigger.attackingCreature Count.amount)
+      taxing = Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s))
+   in Grammar.choice
+        [ Grammar.mentioning " their controller pays " (taxing (Grammar.both gated (Grammar.both (Grammar.both (subject Oracle.Filter.Plural) among) (Grammar.before " unless their controller pays " paid)))),
+          Grammar.mentioning " its controller pays {x}" (taxing (Grammar.both (Grammar.exactly "" Nothing) (Grammar.both (Grammar.both (subject Oracle.Filter.Singular) among) (Grammar.before " unless its controller pays {X}, where X is " own))))
+        ]
 
 -- | "Enchanted creature can't attack or block unless its controller pays {3}" (CR
 -- 508.1h, CR 509.1d).

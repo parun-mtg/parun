@@ -47,9 +47,11 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyChoice as CopyChoice
+import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -184,6 +186,20 @@ entries =
                in least 2 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers PlayerRef.Candidate, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest landed})
             )
             (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))
+        ],
+    entry "each player other than its controller creates a token that's a copy of it" $
+      Instructed
+        [ Effect.ForEach
+            ForEach.MkForEach
+              { ForEach.ref = ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.AnyPlayer, PlayersWho.who = Just (Filter.Not (Filter.IsControllerOfBound (slot "target"))), PlayersWho.whose = Nothing},
+                ForEach.members = LoopMembers.Every,
+                ForEach.slot = slot "player",
+                ForEach.body = Seq.singleton (Effect.CreateCopy (copied (CopyOriginal.OfObject (ObjectRef.InSlot (slot "target"))) (PlayerRef.InSlot (slot "player")))),
+                ForEach.individually = False,
+                ForEach.payGate = Nothing,
+                ForEach.outcomes = Map.empty,
+                ForEach.order = LoopOrder.Apnap
+              }
         ],
     entry "draw a card for each opponent who drew two or more cards this turn" $
       Instructed
@@ -386,6 +402,10 @@ recorded shape fs = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InHis
 -- | One such token, created by you.
 created :: Card.Card -> Create.Create Card.Card (GrantedAbility.GrantedAbility Card.Card)
 created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.card = card, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = you, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = []}
+
+-- | One token that is a copy of that (CR 707.2), created by whom.
+copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)
+copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
 
 -- | What is done for each opponent of whom that holds, one after another or not.
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

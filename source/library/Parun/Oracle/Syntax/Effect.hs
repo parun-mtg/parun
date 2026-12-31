@@ -210,6 +210,7 @@ stated =
     Grammar.only Selecting.wording,
     Grammar.only Turn.adding,
     Grammar.only Dealing.severally,
+    Grammar.only Dealing.mutual,
     Grammar.only Doubling.mutual,
     Grammar.only Pile.turned,
     Grammar.only Pile.permitted,
@@ -774,6 +775,8 @@ chosen =
           (repeating "choose three", ModeMemory.NoMemory, const (Just (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 3)))),
           (dash "choose one or both", ModeMemory.NoMemory, \n -> if n == 2 then between 2 else Nothing),
           (dash "choose one or more", ModeMemory.NoMemory, \n -> if n > 2 then between n else Nothing),
+          -- CR 107.1c.
+          (dash "choose any number", ModeMemory.NoMemory, \n -> if n > 2 then Just (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 0 n)) else Nothing),
           (dash "choose one that hasn't been chosen", ModeMemory.ObjectLifetime, exactly 1),
           (dash "choose one that hasn't been chosen this turn", ModeMemory.ThisTurn, exactly 1),
           (Text.pack "choose one that hasn't been chosen this turn. ", ModeMemory.ThisTurn, exactly 1)
