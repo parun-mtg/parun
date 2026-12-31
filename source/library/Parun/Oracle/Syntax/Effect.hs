@@ -602,6 +602,7 @@ units place =
           [ Conditional.instead True sentence,
             Conditional.otherwise_ True place sentence
           ],
+        spanning 2 (settled (Conditional.echoed plain)),
         spanning 2 (settled (Conditional.parting (Grammar.choice [told, optional]))),
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ asking told,

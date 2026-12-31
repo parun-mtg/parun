@@ -720,7 +720,10 @@ continued :: Grammar [Modification] -> Grammar Statics
 continued quotation =
   let number = Oracle.Filter.Singular
       said = Grammar.chunked (Grammar.choice [Grammar.word " and ", Grammar.word ", and ", Grammar.word ", "]) (part quotation number)
-      more = Grammar.choice [Grammar.before " It " said, Grammar.before " It's " (being quotation number)]
+      -- "Its activated abilities can't be activated".
+      silenced :: Grammar [Either Modification Rule]
+      silenced = Grammar.embed (pure . Right . CantActivate) (\ps -> case ps of [Right (CantActivate k)] -> Just k; _ -> Nothing) (Grammar.before " Its activated abilities can't be activated" exempting)
+      more = Grammar.choice [Grammar.before " It " said, Grammar.before " It's " (being quotation number), silenced]
       whole = Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.choice [Grammar.before "." more, more])
       make ((f, ms), ns) = Monad.guard (not (Foldable.null ns)) *> stating Nothing (Affected.Matching f) (ms <> ns)
       match s = do
@@ -731,8 +734,8 @@ continued quotation =
         fmap (\n -> ((f, take n parts), drop n parts)) [1 .. Foldable.length parts - 1]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens whole,
-          Grammar.parse = Grammar.parse (Grammar.whereSaid [". it ", ". it's ", "\" it's "] (Grammar.partial make (const Nothing) whole)),
-          Grammar.render = \scope s -> Monad.guard (maybe False (\t -> Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [". it ", ". it's ", "\" it's "]) (Scope.wanted scope)) *> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (match s))
+          Grammar.parse = Grammar.parse (Grammar.whereSaid [". it ", ". it's ", ". its activated ", "\" it's "] (Grammar.partial make (const Nothing) whole)),
+          Grammar.render = \scope s -> Monad.guard (maybe False (\t -> Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [". it ", ". it's ", ". its activated ", "\" it's "]) (Scope.wanted scope)) *> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (match s))
         }
 
 -- | "Enchanted creature is an Insect artifact creature with base power and
@@ -964,7 +967,7 @@ bonded quotation =
 qualifiedHost :: Grammar [Modification] -> Grammar (Affected.Affected, [Either Modification Rule])
 qualifiedHost quotation =
   let number = Oracle.Filter.Singular
-      quality = Grammar.choice [Syntax.Cost.single Noun.Permanent, Noun.adjective]
+      quality = Grammar.choice [Syntax.Cost.single Noun.Permanent, Noun.adjective, Grammar.admitting (const Oracle.Filter.isDisjunction) Noun.colored]
       asserted =
         Grammar.choice
           [ Grammar.before " is " (Grammar.choice [quality, Grammar.exactly "face down" Filter.IsFaceDown]),
@@ -1428,6 +1431,7 @@ part quotation number =
         spared = Grammar.partial (Just . fmap Modification.GainKeyword) (traverse (\m -> case m of Modification.GainKeyword k -> Just k; _ -> Nothing)) sparing
      in Grammar.choice
           [ Grammar.only (change (Grammar.before gets scaled)),
+            Grammar.only (change (Grammar.before gets (Grammar.embed Modification.ModifyPowerToughness (\m -> case m of Modification.ModifyPowerToughness c -> Just c; _ -> Nothing) PhraseBook.changes))),
             Grammar.only (change (Grammar.before gets owned)),
             Grammar.only (change tapped),
             Grammar.only (change (Grammar.before has lent)),
@@ -1608,12 +1612,15 @@ subject number =
               Just (shared, Filter.Or [a, Filter.And (g : bs)]) | g == other -> Just (Noun.conjuncts a <> shared, bs <> shared)
               _ -> Nothing
          in Grammar.embed (Maybe.fromMaybe (Filter.And []) . make) match (Grammar.admitting (const (Maybe.isJust . make)) (Grammar.both (Grammar.after phrase " and other ") phrase))
+      -- "~ and enchanted creature each".
+      withHost :: Grammar Noun.Conjunct
+      withHost = Grammar.partial (\f -> Just (Filter.Or [Filter.IsSource, f])) (\f -> case f of Filter.Or [Filter.IsSource, g] -> Just g; _ -> Nothing) (Grammar.before (Reference.self <> " and ") (Grammar.after host " each"))
       described a = case a of
         Affected.Matching f -> (if Foldable.elem (Filter.HasAttached Filter.IsSource) (Noun.conjuncts f) then \s -> s {Scope.housed = True, Scope.antecedent = [], Scope.kinds = Set.delete (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)} else id) . Reference.bearing (Noun.conjuncts f)
         _ -> id
    in Reference.noting described . matching . Grammar.choice $ case number of
         Oracle.Filter.Singular -> [itself Reference.source, itself (Reference.pronoun "it"), host, each (Reference.every "each " number), exactlyOne]
-        Oracle.Filter.Plural -> [each (Reference.every "" number), each (Reference.every "all " number), besides]
+        Oracle.Filter.Plural -> [each (Reference.every "" number), each (Reference.every "all " number), besides, withHost]
 
 -- | "Enchanted creature": what the source is attached to, while it is that (CR
 -- 303.4m).
@@ -2346,4 +2353,11 @@ forbidden =
       -- CR 506.1.
       combat = Condition.Type.During (DuringPhase.MkDuringPhase PhaseSelector.CombatPhase (TurnScope.PlayersTurn Count.anyone))
       said = related (Grammar.choice [anyone (Grammar.after spells " can't be cast"), Grammar.both (Grammar.after Forbidding.whoever " ") Forbidding.act])
-   in flip Grammar.rather PhraseBook.rules $ Grammar.choice [said, related Forbidding.kept, during ("your turn", Condition.yourTurn) said, during ("combat", combat) said]
+      enchanted = PlayerScope.NamedBySource SourcePlayer.Enchanted
+      ofEnchanted :: Grammar PlayerStaticAbility.PlayerStaticAbility
+      ofEnchanted =
+        Grammar.embed
+          (\e -> (binding PlayerRelation.AnyPlayer e) {PlayerStaticAbility.scope = enchanted})
+          (\a -> Monad.guard (PlayerStaticAbility.scope a == enchanted) *> Just (PlayerStaticAbility.effect a))
+          (Grammar.before "enchanted player " Forbidding.act)
+   in flip Grammar.rather PhraseBook.rules $ Grammar.choice [said, ofEnchanted, related Forbidding.kept, during ("your turn", Condition.yourTurn) said, during ("combat", combat) said]

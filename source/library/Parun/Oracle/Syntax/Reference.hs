@@ -1572,7 +1572,8 @@ player =
       -- "They" after these are not whoever was named before.
       noting (\_ s -> s {Scope.person = Nothing}) $
         Grammar.choice
-          [ Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+          [ Grammar.exactly "enchanted player" (PlayerRef.PlayerHostOfBound Target.selfSlot),
+            Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
             Scope.rarely (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
             Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer),
             allied,

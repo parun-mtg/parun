@@ -319,7 +319,7 @@ riding mine_ number_ =
       countered = Grammar.choice (Grammar.exactly "" [] : fmap (Grammar.before " with " . Grammar.after tallies) on)
       -- CR 303.4i, CR 301.5: what an Aura or an Equipment enters attached to, which
       -- the card a creature became is not.
-      attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Grammar.admitting (\s slot -> Maybe.isNothing (Scope.departed s) || Foldable.notElem slot Reference.arrivals) Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))]
+      attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Grammar.admitting (\s slot -> Maybe.isNothing (Scope.departed s) || Foldable.notElem slot Reference.arrivals) Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPlayer]))]
       placed = Grammar.choice [Grammar.both status controlled, Grammar.partial (\(under, how) -> Just (how, under)) (\(how, under) -> Monad.guard (how /= ((TapState.Untapped, Nothing), False)) *> Just (under, how)) (Grammar.both controlled status)]
       plain :: Grammar Riders
       plain = Grammar.embed make match (Grammar.both (Grammar.both placed countered) attached)
