@@ -32,6 +32,8 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
+import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
@@ -45,6 +47,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryWindow as EntryWindow
@@ -462,6 +465,29 @@ subtyped number =
         _ -> False
    in Grammar.admitting (const named) (nounWord number)
 
+-- | The words after an article: "a Wolf", "an artifact".
+articled :: Grammar.Grammar s a -> Grammar.Grammar s a
+articled g =
+  Grammar.MkGrammar
+    { Grammar.opens = Grammar.starting ["a "],
+      Grammar.parse = \s t -> foldMap (\a -> Attempt.strip (Text.pack a) t >>= Grammar.parse g s) ["a ", "an "],
+      Grammar.render = \s f -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render g s f)
+    }
+
+-- | "Blocked or was blocked by a Zombie this turn", a creature put onto the
+-- battlefield blocking being what one was blocked by (CR 509.3d).
+fought :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
+fought number =
+  let was = case number of
+        Oracle.Filter.Singular -> "was"
+        Oracle.Filter.Plural -> "were"
+      declared = Filter.DeclaredThisTurn AttackWindow.ThisTurn
+      make f = Filter.Or [declared (DeclaredRole.Blocked (Just f)), declared (DeclaredRole.BlockedBy (Just (BlockRoads.AnyRoad, f)))]
+      match g = case g of
+        Filter.Or (Filter.DeclaredThisTurn _ (DeclaredRole.Blocked (Just f)) : _) -> Just f
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before ("blocked or " <> was <> " blocked by ") (Grammar.after (articled (filtered (phrase Permanent Oracle.Filter.Singular))) " this turn"))
+
 -- | "A Wolf or a Werewolf", "an artifact, creature, or enchantment", "attacking
 -- or blocking": one of several, after "that's".
 eitherOf :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
@@ -475,13 +501,6 @@ eitherOf number =
         _ -> False
       -- Five card types or more are "permanent" said at length (CR 110.4a).
       isPermanent fs = Foldable.length (filter (\f -> case f of Filter.HasCardType _ -> True; _ -> False) fs) > 4
-      articled :: Grammar.Grammar s Conjunct -> Grammar.Grammar s Conjunct
-      articled g =
-        Grammar.MkGrammar
-          { Grammar.opens = Grammar.starting ["a "],
-            Grammar.parse = \s t -> foldMap (\a -> Attempt.strip (Text.pack a) t >>= Grammar.parse g s) ["a ", "an "],
-            Grammar.render = \s f -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render g s f)
-          }
       word = nounWord number
       fighting :: Grammar.Grammar s Conjunct
       fighting = Grammar.exactly "attacking or blocking" (Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
@@ -741,7 +760,7 @@ qualifiers kind number =
       -- CR 106.3.
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
       produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource, Grammar.exactly " cast from a graveyard" (Filter.WasCastFrom (Just Zone.Graveyard))]
-      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, equalled, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
+      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, equalled, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Grammar.before " that " (fought number), Engaged.clause number, titled number, excepting] <> native)))
       -- "With the same mana value as that spell", as it last was on the stack (CR
       -- 202.3e, CR 608.2h).
       equalled =
@@ -843,9 +862,8 @@ wearing =
   let plain :: [Conjunct] -> Bool
       plain = Foldable.all (\f -> Maybe.isJust (rank f) || (not (isQualifier f) && not (Oracle.Filter.isDisjunction f)))
       worn = Grammar.admitting (const (\fs -> not (Foldable.null fs) && plain fs)) (Grammar.partial (\(as, ns) -> Just (as <> ns)) (Just . List.partition (Maybe.isJust . rank)) (Grammar.both adjectives (nouns Permanent Oracle.Filter.Singular)))
-      articled = Grammar.MkGrammar {Grammar.opens = Grammar.starting ["a "], Grammar.parse = \s t -> foldMap (\a -> Attempt.strip (Text.pack a) t >>= Grammar.parse worn s) ["a ", "an "], Grammar.render = \s fs -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render worn s fs)}
       host = " attached to it"
-   in Grammar.mentioning host (Grammar.before " with " (Grammar.embed (Filter.HasAttached . conjunction) (\f -> case f of Filter.HasAttached g -> Just (conjuncts g); _ -> Nothing) (Grammar.after articled host)))
+   in Grammar.mentioning host (Grammar.before " with " (Grammar.embed (Filter.HasAttached . conjunction) (\f -> case f of Filter.HasAttached g -> Just (conjuncts g); _ -> Nothing) (Grammar.after (articled worn) host)))
 
 -- | " except for artifacts and lands", " except for tokens you control".
 excepting :: Grammar.Grammar Scope.Scope Conjunct
@@ -1000,8 +1018,8 @@ likened words_ make match more =
             -- "Equipped creature" (CR 301.5a).
             <> (Monad.guard (Scope.permanent s) *> fmap (\w -> Grammar.exactly (Text.unpack w) (permanent SelfInclusion.IncludesCandidate Filter.IsHostOfSource)) (filter (not . Text.isPrefixOf (Text.pack "that ")) (Scope.host s)))
             <> objects s
-            -- "That permanent", once chosen.
-            <> foldMap (\(ws, slot) -> fmap (\w -> hearing slot (Grammar.exactly (Text.unpack w) (Anchor.Bound Nothing slot))) (filter (== Text.pack "that permanent") ws)) (Scope.worded s)
+            -- "That permanent", "the chosen spell", once chosen.
+            <> foldMap (\(ws, slot) -> fmap (\w -> hearing slot (Grammar.exactly (Text.unpack w) (Anchor.Bound Nothing slot))) (filter (\w -> Foldable.elem w (fmap Text.pack ["that permanent", "the chosen spell"])) ws)) (Scope.worded s)
             <> [more s]
       whole s = Grammar.before words_ (Grammar.embed make match (anchored s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [words_], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s f -> Grammar.render (whole s) s f}

@@ -116,6 +116,7 @@ moments =
       end = Phase.Ending EndingStep.EndStep
    in [ ("at the beginning of the next end step", ((Onset.Immediately, Nothing), begins end PlayerRelation.AnyPlayer)),
         ("at end of combat", ((Onset.Immediately, Nothing), endOfCombat)),
+        ("at this turn's next end of combat", ((Onset.Immediately, Just (Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn)), endOfCombat)),
         ("at the beginning of the next turn's upkeep", ((Onset.FromNextTurnOf Nothing, Nothing), begins upkeep PlayerRelation.AnyPlayer)),
         ("at the beginning of the next upkeep", ((Onset.Immediately, Nothing), begins upkeep PlayerRelation.AnyPlayer)),
         ("at the beginning of your next upkeep", ((Onset.Immediately, Nothing), begins upkeep PlayerRelation.You)),
