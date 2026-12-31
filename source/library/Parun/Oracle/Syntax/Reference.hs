@@ -627,13 +627,16 @@ targetPermanent number =
       pair t = case TargetSlot.count t of
         SlotCount.Printed count -> TargetCount.least count == 2 && TargetCount.most count == Just 2
         _ -> False
-      parted words_ =
+      parted = partedIn differing (not . pair)
+      -- "Two target creatures that share no creature types" (CR 205.3m).
+      unlike = partedIn (Just (Together.Differing DifferentIn.CreatureTypes)) pair " that share no creature types"
+      partedIn how suits words_ =
         Grammar.partial
-          (\t -> Monad.guard (not (pair t)) *> Just t {TargetSlot.together = differing})
-          (\t -> Monad.guard (TargetSlot.together t == differing && not (pair t)) *> Just t {TargetSlot.together = Nothing})
+          (\t -> Monad.guard (suits t) *> Just t {TargetSlot.together = how})
+          (\t -> Monad.guard (TargetSlot.together t == how && suits t) *> Just t {TargetSlot.together = Nothing})
           (Grammar.closed whole words_)
    in noting (\_ s -> if number == Oracle.Filter.Singular then s {Scope.called = nouns s} else s) $
-        naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else Grammar.choice [parted " controlled by different players", Scope.rarely (parted " with different controllers"), whole]))
+        naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else Grammar.choice [parted " controlled by different players", Scope.rarely (parted " with different controllers"), unlike, whole]))
 
 -- | The land "earthbend N" targets (CR 701.66a), which no words name for "that
 -- creature" to mean.

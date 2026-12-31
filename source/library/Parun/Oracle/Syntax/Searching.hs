@@ -39,6 +39,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
@@ -137,14 +138,22 @@ conceded person who =
       laid (zone, status) = case Move.moving zone Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot slot) of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.tapped = status}}
         e -> e
-      make ((e, pick), rest) = case e of
-        Effect.Search x -> [Effect.Search x {Search.slot = Just slot}, Move.moving Zone.Graveyard Nothing LibraryPlacement.defaultValue (picks pick), laid rest, Effect.Shuffle who]
+      make ((e, pick), end) = case e of
+        Effect.Search x ->
+          [Effect.Search x {Search.slot = Just slot}] <> case end of
+            Just rest -> [Move.moving Zone.Graveyard Nothing LibraryPlacement.defaultValue (picks pick), laid rest, Effect.Shuffle who]
+            Nothing -> [held (Move.moving Zone.Library Nothing (LibraryPlacement.RandomOrder LibraryPosition.Top) (picks pick)), Move.moving Zone.Battlefield Nothing LibraryPlacement.defaultValue (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot (Filter.Not (Filter.IsBound taken)))), Effect.Shuffle who]
         _ -> [e]
+      -- A card found in the library that goes back there is the same one still.
+      taken = SlotName.MkSlotName (Text.pack "chosen")
+      held e = case e of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just taken}
+        _ -> e
       match es = case es of
         [Effect.Search x, Effect.MoveToZone m, Effect.MoveToZone l, _]
           | ObjectRef.ChosenCardFromAmong c <- MoveToZone.ref m,
             HowMany.Exactly (Quantity.Literal n) <- ChosenCardFromAmong.count c,
-            whole <- ((Effect.Search x {Search.slot = Nothing}, (ChosenCardFromAmong.chooser c, n)), (MoveToZone.zone l, EntryRiders.tapped (MoveToZone.riders l))),
+            whole <- ((Effect.Search x {Search.slot = Nothing}, (ChosenCardFromAmong.chooser c, n)), Monad.guard (MoveToZone.zone m == Zone.Graveyard) *> Just (MoveToZone.zone l, EntryRiders.tapped (MoveToZone.riders l))),
             make whole == es ->
               Just whole
         _ -> Nothing
@@ -155,8 +164,13 @@ conceded person who =
           ]
       picking = Grammar.both (Grammar.before ". " (Grammar.after chooser_ " chooses ")) (Grammar.after Number.several " of those cards")
       rests = Grammar.spelled [(Text.pack "into your hand. then shuffle", (Zone.Hand, TapState.Untapped)), (Text.pack "onto the battlefield tapped, then shuffle", (Zone.Battlefield, TapState.Tapped))]
+      ends =
+        Grammar.choice
+          [ Grammar.partial (Just . Just) id (Grammar.before ". put the chosen cards into your graveyard and the rest " rests),
+            Grammar.exactly ". shuffle the chosen cards into your library and put the rest onto the battlefield" Nothing
+          ]
    in Reference.forgetting . Grammar.partial (Just . make) match $
-        Grammar.both (Grammar.both (seeking person who shown) picking) (Grammar.before ". put the chosen cards into your graveyard and the rest " rests)
+        Grammar.both (Grammar.both (seeking person who shown) picking) ends
 
 -- | "Search your library for a creature or land card and reveal it. Put it onto the
 -- battlefield tapped if it's a land card. Otherwise, put it into your hand. Then
@@ -264,7 +278,7 @@ seeking person who becoming =
         Grammar.embed (make s) match $
           Grammar.choice
             [ undescribed . Grammar.admitting (const isOne) $ Grammar.both (Grammar.partial (\f -> Just (((Just (Quantity.Literal 1), False), f), (Set.empty, Nothing))) (\((_, f), alike) -> Monad.guard (alike == (Set.empty, Nothing)) *> Just f) oneSought) (ending s Oracle.Filter.Singular),
-              undescribed . Grammar.admitting (const (not . isOne)) $ Grammar.both (Grammar.both manySought differing) (ending s Oracle.Filter.Plural),
+              undescribed . Grammar.admitting (const (not . isOne)) $ Grammar.both (Grammar.choice [Grammar.both manySought differing, weighed]) (ending s Oracle.Filter.Plural),
               eachSought (ending s Oracle.Filter.Plural)
             ]
 
@@ -342,6 +356,19 @@ differing =
       (Text.pack " that have different names", (Set.singleton DifferentIn.Names, Nothing)),
       (Text.pack " that share a land type", (Set.empty, Just Trait.LandType))
     ]
+
+-- | "Up to four creature cards with different names that each have mana value X or
+-- less".
+weighed :: Grammar (((Maybe Quantity.Quantity, Bool), Noun.Conjunct), (Set.Set DifferentIn.DifferentIn, Maybe Trait.Trait))
+weighed =
+  let isWeight f = case f of
+        Filter.Measures _ -> True
+        _ -> False
+   in Grammar.mentioning " that each have " $
+        Grammar.partial
+          (\((many, f), (different, g)) -> Monad.guard (not (Set.null (fst different))) *> Just ((many, Noun.conjunction (Noun.conjuncts f <> [g])), different))
+          (\((many, f), different) -> case List.partition isWeight (Noun.conjuncts f) of ([g], fs@(_ : _)) -> Just ((many, Noun.conjunction fs), (different, g)); _ -> Nothing)
+          (Grammar.both manySought (Grammar.both differing (Grammar.before " that each have " (Noun.compared Noun.variable))))
 
 -- | Whose library is shuffled after a search, and when.
 data Shuffling

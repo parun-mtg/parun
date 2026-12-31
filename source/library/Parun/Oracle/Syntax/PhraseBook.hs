@@ -27,6 +27,7 @@ import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.Batching as Batching
@@ -59,6 +60,8 @@ import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
@@ -70,7 +73,9 @@ import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclaredRole as DeclaredRole
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
@@ -82,11 +87,14 @@ import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HoldsBound as HoldsBound
@@ -104,15 +112,20 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NamedCopySource as NamedCopySource
+import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
@@ -120,6 +133,8 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PairedAction as PairedAction
+import qualified Parun.Types.PermissionCost as PermissionCost
+import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Piling as Piling
@@ -129,6 +144,7 @@ import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
@@ -151,6 +167,7 @@ import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.Subtype as Subtype
@@ -307,6 +324,9 @@ entries =
             )
             (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))
         ],
+    -- CR 508.5.
+    entry "defending player controls three or more creatures that share a creature type" . Asked . least 3 $
+      Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [Filter.HasCardType CardType.Creature, Filter.ControlledByRole PlayerRole.Defending], Count.aggregation = Aggregation.MostSharing Trait.CreatureType},
     entry "each player other than its controller creates a token that's a copy of it" $
       let others = PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.AnyPlayer, PlayersWho.who = Just (Filter.Not (Filter.IsControllerOfBound (slot "target"))), PlayersWho.whose = Nothing}
        in Instructed [loop (ObjectRef.Players others) (slot "player") False [Effect.CreateCopy (copied (CopyOriginal.OfObject (ObjectRef.InSlot (slot "target"))) (PlayerRef.InSlot (slot "player")))]],
@@ -404,6 +424,10 @@ entries =
     -- CR 608.2i.
     entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype Subtype.Spider, Filter.IsInZone Zone.Battlefield, yours])) False)),
     entry "from the Lorwyn Eclipsed expansion" (FromSet (Text.pack "ECL")),
+    entry "it and other creatures you control that share a creature type with it each get +2/+0 and gain undying until end of turn" $
+      let kin = Filter.Or [Filter.IsSource, Filter.And [Filter.HasCardType CardType.Creature, yours, Filter.Shares Trait.CreatureType (Anchor.Bound Nothing Target.selfSlot)]]
+          modify m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = m, ModifyTarget.ref = ObjectRef.EachMatching kin, ModifyTarget.each = Nothing}
+       in Instructed [modify (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 2) (Quantity.Literal 0))), modify (Modification.GainKeyword Keyword.Undying)],
     entry "it was the second spell you cast this turn" . Asked . Condition.Compares $
       Compares.MkCompares
         (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = you, CastFrom.from = Nothing, CastFrom.ordinal = Just 2})
@@ -434,6 +458,44 @@ entries =
         ],
     entry "put four time counters on each of those cards that has suspend" $
       Instructed [Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.Time, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 4, PutCounters.ref = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = SlotName.MkSlotName (Text.pack "exiled"), EachCardFromAmong.filter = Filter.HasKeywordFamily KeywordFamily.Suspend}, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}],
+    -- CR 118.9.
+    entry "rather than pay the mana cost for a spell, its controller may discard a card that shares a color with that spell" $
+      Governed
+        PlayerStaticAbility.MkPlayerStaticAbility
+          { PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.AnyPlayer,
+            PlayerStaticAbility.condition = Nothing,
+            PlayerStaticAbility.functionsFrom = Set.empty,
+            PlayerStaticAbility.name = Nothing,
+            PlayerStaticAbility.effect =
+              PlayerEffect.PayRatherThanManaCost
+                FreeCast.MkFreeCast
+                  { FreeCast.spells = Filter.And [],
+                    FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []),
+                    FreeCast.instead = [CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.Shares Trait.Color Anchor.Source, DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}],
+                    FreeCast.amount = Nothing,
+                    FreeCast.from = Nothing,
+                    FreeCast.onlyNth = Nothing,
+                    FreeCast.limit = PermissionLimit.Unlimited,
+                    FreeCast.asThoughFlash = False
+                  }
+          },
+    -- CR 701.23b.
+    entry "search your library for exactly two cards not named ~ that have different names. if you do, reveal those cards. an opponent chooses one of them. put the chosen card into your hand and the other into your graveyard, then shuffle" $
+      Instructed
+        [ Effect.Search (searchFor (Filter.Not (Filter.HasName (CardName.MkCardName (Text.pack "Burning-Rune Demon")))) 2) {Search.destination = SearchDestination.Reveal, Search.exactly = True},
+          moving Zone.Hand (conceding found) Nothing LibraryPlacement.defaultValue,
+          moving Zone.Graveyard (ObjectRef.InSlot found) Nothing LibraryPlacement.defaultValue,
+          Effect.Shuffle you
+        ],
+    -- One shuffle, once the card is back.
+    entry "search your library for up to three monocolored cards with different names and exile them. an opponent chooses one of those cards. shuffle that card into your library. you may cast the other cards without paying their mana costs" $
+      Instructed
+        [ Effect.Search (searchFor (Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 1))) 3) {Search.destination = SearchDestination.Stay, Search.upTo = True},
+          placing (ObjectRef.InSlot found) Zone.Exile (Just exiled) EntryRiders.defaultValue,
+          moving Zone.Library (conceding exiled) Nothing LibraryPlacement.defaultValue,
+          Effect.Shuffle you,
+          Effect.OfferCast (freely (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong exiled (Filter.And [])))) {OfferCast.repetition = CastRepetition.AnyNumber}
+        ],
     entry "that blocked or was blocked this turn" . Described $
       Filter.Or
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
@@ -457,6 +519,15 @@ entries =
           },
     entry "you cast a spell, if it's the second creature spell you cast this turn" . Happens . TriggerCondition.SpellCast $
       (SpellCast.matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])) {SpellCast.ordinal = Just 2},
+    -- CR 105.2, CR 202.3.
+    entry "that shares a color or mana value with the exiled card" . Described . Filter.Or $
+      fmap (\trait -> Filter.Shares trait (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.IsExiledWithSource ExiledPile.OwnAbilities))) [Trait.Color, Trait.ManaValue],
+    after [slot "thatTappedPermanent"] "that shares a creature type with each creature tapped this way" . Described $
+      Filter.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.EachMember (AnchorPool.BoundAt (slot "thatTappedPermanent")) SelfInclusion.IncludesCandidate (Filter.And [])),
+    entry "that doesn't share a creature type with a creature you control or a creature card in your graveyard" . Described . Filter.Not . Filter.Or $
+      fmap
+        (\(pool, whose) -> Filter.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.AnyMember pool SelfInclusion.IncludesCandidate (Filter.And [Filter.HasCardType CardType.Creature, whose])))
+        [(AnchorPool.Permanents, yours), (AnchorPool.GraveyardCards, owned)],
     -- CR 106.3.
     entry "that mana from a Treasure was spent to cast" (Described (Filter.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))),
     -- CR 500.9.
@@ -615,8 +686,55 @@ instructions = offered (\m -> case m of Instructed es -> Just es; _ -> Nothing)
 keywords :: Grammar.Grammar Scope.Scope [(Condition.Condition, Keyword.Keyword)]
 keywords = offered (\m -> case m of Gained ks -> Just ks; _ -> Nothing)
 
--- | The slots the instructions these entries follow fill, and one of their own.
-exiled, destroyed, discarded, chosen :: SlotName.SlotName
+-- | A search of your library for so many cards with different names.
+searchFor :: Filter.Filter Keyword.Keyword -> Integer -> Search.Search
+searchFor f n =
+  Search.MkSearch
+    { Search.searcher = you,
+      Search.owner = you,
+      Search.zones = Set.singleton Zone.Library,
+      Search.outsideTheGame = False,
+      Search.quantity = Just (Quantity.Literal n),
+      Search.filter = f,
+      Search.descriptions = Seq.empty,
+      Search.upTo = False,
+      Search.destination = SearchDestination.Stay,
+      Search.counters = Map.empty,
+      Search.under = Nothing,
+      Search.subject = Nothing,
+      Search.slot = Just found,
+      Search.handSlot = Nothing,
+      Search.librarySlot = Nothing,
+      Search.differentIn = Set.singleton DifferentIn.Names,
+      Search.exactly = False,
+      Search.andOr = False,
+      Search.portion = Nothing,
+      Search.selection = CardSelection.ByChoice,
+      Search.total = Nothing,
+      Search.sharing = Nothing
+    }
+
+-- | One of the slot's cards, an opponent's choice.
+conceding :: SlotName.SlotName -> ObjectRef.ObjectRef
+conceding held =
+  ObjectRef.ChosenCardFromAmong
+    ChosenCardFromAmong.MkChosenCardFromAmong
+      { ChosenCardFromAmong.slot = held,
+        ChosenCardFromAmong.filter = Filter.And [],
+        ChosenCardFromAmong.count = HowMany.one,
+        ChosenCardFromAmong.total = Nothing,
+        ChosenCardFromAmong.onePer = Nothing,
+        ChosenCardFromAmong.differentIn = Set.empty,
+        ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent,
+        ChosenCardFromAmong.pileChooser = Nothing,
+        ChosenCardFromAmong.faceUpPile = False,
+        ChosenCardFromAmong.selection = CardSelection.ByChoice,
+        ChosenCardFromAmong.rest = False
+      }
+
+-- | The slots the instructions these entries follow fill, and two of their own.
+exiled, destroyed, discarded, chosen, found :: SlotName.SlotName
+found = slot "found"
 exiled = slot "exiled"
 destroyed = slot "destroyed"
 discarded = slot "discarded"
@@ -658,8 +776,8 @@ offered :: (Ord a) => (Meaning -> Maybe a) -> Grammar.Grammar Scope.Scope a
 offered kind =
   let kept = Maybe.mapMaybe (\e -> fmap ((,) (phrase e)) (kind (meaning e))) entries
       heeded = Map.fromList (fmap (\e -> (phrase e, Set.fromList (heeds e))) entries)
-      -- What it speaks of was done.
-      told p s = maybe True (\slots -> Set.isSubsetOf slots (Set.union (Scope.filled s) (Set.fromList (fmap Scope.done (Scope.wrought s))))) (Map.lookup p heeded)
+      -- What it speaks of was done, or paid.
+      told p s = maybe True (\slots -> Set.isSubsetOf slots (Set.unions [Scope.filled s, Set.fromList (fmap Scope.done (Scope.wrought s)), Set.fromList (fmap snd (Scope.yielded s))])) (Map.lookup p heeded)
       heeding p s = s {Scope.unread = Set.difference (Scope.unread s) (Map.findWithDefault Set.empty p heeded)}
       meanings = Map.fromList kept
       phrases = Map.fromList (fmap (\(p, a) -> (a, p)) kept)

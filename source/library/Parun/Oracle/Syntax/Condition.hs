@@ -745,7 +745,11 @@ ofNamed =
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Scope.OverBound _ slot <- Count.Type.scope n -> Just (slot, Count.Type.filter n)
         Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)) comparison _) -> fmap (\(f, _) -> (slot, if comparison == Comparison.Exactly then Filter.Not f else f)) (Foldable.find ((== q) . snd) records)
         _ -> Nothing
-      now slot f = Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And (Filter.IsBound slot : Noun.conjuncts f))))
+      now = lying Zone.Battlefield
+      lying zone slot f = Comparing.least 1 (Quantity.Count (Count.members zone Count.anyone (Filter.And (Filter.IsBound slot : Noun.conjuncts f))))
+      -- A card still where it was targeted: "return target card from your graveyard to
+      -- your hand if it shares ...".
+      inGrave s slot = fmap fst (Syntax.Scope.interred s) == Just slot && Syntax.Scope.risen s /= Just slot
       present c = case c of
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (Filter.IsBound slot : fs@(_ : _)) <- Count.Type.filter n -> Just (slot, Noun.conjunction fs)
         _ -> Nothing
@@ -833,7 +837,8 @@ ofNamed =
           -- "The amount of mana spent to cast that spell was less than its mana value".
           matched (Grammar.before "the amount of mana spent to cast " (Count.spent ManaSpent.Total)) Count.amount,
           Grammar.partial gauging gauged (Grammar.choice (fmap (Grammar.both (another (Grammar.after measuredOf " ")) . Noun.measuredBy) [" is ", " was "] <> [Grammar.both (another (Grammar.after present_ " has ")) Noun.measured, Syntax.Scope.rarely (Grammar.both (another (Grammar.after those " had ")) Noun.measured)])),
-          Grammar.embed (uncurry now) present (Grammar.admitting (\s (slot, _) -> not (aSpell s) && slot /= Target.becameSlot) standing_),
+          Grammar.embed (uncurry (lying Zone.Graveyard)) present (Grammar.admitting (\s (slot, _) -> inGrave s slot) akin),
+          Grammar.embed (uncurry now) present (Grammar.admitting (\s (slot, f) -> not (aSpell s) && slot /= Target.becameSlot && not (inGrave s slot && Maybe.isJust (Noun.likenessOf f))) standing_),
           did,
           exceeding,
           wasCast,

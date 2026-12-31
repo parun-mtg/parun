@@ -263,7 +263,8 @@ selecting doing =
         One _ -> es
         Each relation order -> [loopingIn order relation holder es]
       resting = Grammar.choice [Grammar.word ", then sacrifices the rest", Grammar.word " and sacrifices the rest", Scope.rarely (Grammar.word ", then sacrifices all other creatures they control")]
-      -- Of a permanent that can't be sacrificed there would be no choice (CR 608.2d).
+      -- Of a permanent that can't be sacrificed there would be no choice (CR 608.2d),
+      -- so "and sacrifices it" is 'Player.actions's.
       sacrifices e = case e of
         Effect.Sacrifice _ -> True
         _ -> False

@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Cost where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -566,9 +567,13 @@ component =
         _ -> Nothing
       fromHand (n, f) = CostComponent.MoveCardsFromHand MoveCardsFromHand.MkMoveCardsFromHand {MoveCardsFromHand.count = n, MoveCardsFromHand.whichCards = f, MoveCardsFromHand.destination = CostDestination.Exile}
       exiling (n, f) = CostComponent.ExilePermanents ExilePermanents.MkExilePermanents {ExilePermanents.count = n, ExilePermanents.whichPermanents = f, ExilePermanents.zone = Zone.Battlefield}
-      revealing (n, f) = CostComponent.RevealCardsFromHand CardsFromHand.MkCardsFromHand {CardsFromHand.count = ObjectCount.Exactly n, CardsFromHand.whichCards = f, CardsFromHand.sharing = Nothing}
+      revealing = revealingAlike . flip (,) Nothing
+      revealingAlike ((n, f), alike) = CostComponent.RevealCardsFromHand CardsFromHand.MkCardsFromHand {CardsFromHand.count = ObjectCount.Exactly n, CardsFromHand.whichCards = f, CardsFromHand.sharing = alike}
       returning (n, f) = CostComponent.ReturnPermanents ReturnPermanents.MkReturnPermanents {ReturnPermanents.count = n, ReturnPermanents.whichPermanents = f}
-      tapping (n, f) = CostComponent.TapPermanents TapPermanents.MkTapPermanents {TapPermanents.count = n, TapPermanents.whichPermanents = f, TapPermanents.sharing = Nothing, TapPermanents.becoming = TapState.Tapped}
+      tapping = tappingAlike . flip (,) Nothing
+      tappingAlike ((n, f), alike) = CostComponent.TapPermanents TapPermanents.MkTapPermanents {TapPermanents.count = n, TapPermanents.whichPermanents = f, TapPermanents.sharing = alike, TapPermanents.becoming = TapState.Tapped}
+      -- Several "that share a color" (CR 105.2).
+      alikeIn kind end = Grammar.both (many kind end) (Grammar.before " that share " (Grammar.partial (Just . Just) id (Grammar.spelled (fmap (Bifunctor.first Text.pack) Noun.traits))))
       beholding (n, f) = CostComponent.Behold Behold.MkBehold {Behold.count = n, Behold.whichObjects = f, Behold.chosenType = Nothing, Behold.cardZone = Zone.Hand}
       blighting n = CostComponent.Blight BlightCost.MkBlightCost {BlightCost.amount = n, BlightCost.plain = Nothing}
       placing ((n, kind), f) = CostComponent.Blight BlightCost.MkBlightCost {BlightCost.amount = n, BlightCost.plain = Just ChosenCounters.MkChosenCounters {ChosenCounters.kind = kind, ChosenCounters.whichPermanent = f}}
@@ -721,8 +726,10 @@ component =
             Grammar.embed CostComponent.PutExiledIntoGraveyard (\c -> case c of CostComponent.PutExiledIntoGraveyard f -> Just f; _ -> Nothing) (Grammar.before "Put a " (Grammar.after (Exiled.described Oracle.Filter.Singular) " into its owner's graveyard")),
             Grammar.embed exiling (\c -> case c of CostComponent.ExilePermanents e -> Just (ExilePermanents.count e, ExilePermanents.whichPermanents e); _ -> Nothing) (Grammar.before "Exile " (certain (numbered Noun.Permanent ""))),
             Grammar.embed revealing (\c -> case c of CostComponent.RevealCardsFromHand h | ObjectCount.Exactly n <- CardsFromHand.count h -> Just (n, CardsFromHand.whichCards h); _ -> Nothing) (Grammar.before "Reveal " (Grammar.choice [numbered Noun.Card " from your hand", Scope.rarely (numbered Noun.Card " in your hand")])),
+            Grammar.embed revealingAlike (\c -> case c of CostComponent.RevealCardsFromHand h | ObjectCount.Exactly n <- CardsFromHand.count h -> Just ((n, CardsFromHand.whichCards h), CardsFromHand.sharing h); _ -> Nothing) (Grammar.before "Reveal " (alikeIn Noun.Card " from your hand")),
             Grammar.embed returning (\c -> case c of CostComponent.ReturnPermanents p -> Just (ReturnPermanents.count p, ReturnPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Return " (Grammar.choice [lone Noun.Permanent " to its owner's hand", many Noun.Permanent " to their owner's hand"])),
             Grammar.embed tapping (\c -> case c of CostComponent.TapPermanents p -> Just (TapPermanents.count p, TapPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Tap " (Grammar.choice [numbered Noun.Permanent "", whichever tappedCount Noun.Permanent ""])),
+            Grammar.embed tappingAlike (\c -> case c of CostComponent.TapPermanents p -> Just ((TapPermanents.count p, TapPermanents.whichPermanents p), TapPermanents.sharing p); _ -> Nothing) (Grammar.before "Tap " (alikeIn Noun.Permanent "")),
             Grammar.embed beholding (\c -> case c of CostComponent.Behold b -> Just (Behold.count b, Behold.whichObjects b); _ -> Nothing) (Grammar.before "Behold " (certain (numbered Noun.Permanent ""))),
             Grammar.embed CostComponent.BeholdAndExile (\c -> case c of CostComponent.BeholdAndExile f -> Just f; _ -> Nothing) (Grammar.before "Behold " (Grammar.after (articled Noun.Permanent) " and exile it")),
             Grammar.embed blighting (\c -> case c of CostComponent.Blight b -> Just (BlightCost.amount b); _ -> Nothing) (Grammar.before "Blight " amount),

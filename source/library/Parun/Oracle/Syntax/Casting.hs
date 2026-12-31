@@ -648,6 +648,12 @@ once =
           (\(c, q) -> Just c {CastFromZone.matching = under (CastFromZone.matching c), CastFromZone.amount = Just q})
           (\c -> do q <- CastFromZone.amount c; f <- unbound (CastFromZone.matching c); Just (c {CastFromZone.matching = f, CastFromZone.amount = Nothing}, q))
           (Grammar.both (Grammar.embed make match (Grammar.both limits (Grammar.both taken places))) (Grammar.before " with mana value less than or equal to " Count.amount))
+      -- "If it shares a card type with a card exiled with ~".
+      alike =
+        Grammar.partial
+          (\(c, f) -> Just c {CastFromZone.matching = Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts (CastFromZone.matching c)) <> [f])})
+          (\c -> case List.partition (Maybe.isJust . Noun.likenessOf) (Noun.conjuncts (CastFromZone.matching c)) of ([f], fs) -> Just (c {CastFromZone.matching = Noun.conjunction fs}, f); _ -> Nothing)
+          (Grammar.both (Grammar.embed make match (Grammar.both limits (Grammar.both taken places))) (Grammar.before " if it" (Noun.akinAs " shares " " doesn't share ")))
       limiting = Grammar.embed (\(limit, c) -> c {CastFromZone.limit = limit}) (\c -> Just (CastFromZone.limit c, c {CastFromZone.limit = PermissionLimit.Unlimited})) . Grammar.both limits
       milled = Grammar.choice (fmap (\(how, words_) -> Grammar.exactly ("cast a spell from among cards in your graveyard " <> words_ <> " this turn") (strewn how)) departures)
       -- Whose ability exiled it, not whose card it is (CR 109.5).
@@ -660,6 +666,7 @@ once =
         [ termed Oracle.Filter.Singular (Grammar.embed make match (Grammar.both limits (Grammar.both taken places))),
           limiting landOr,
           bounded,
+          alike,
           limiting milled,
           limiting (Grammar.exactly ("play a land or cast a spell from among the cards exiled with " <> Reference.self <> " without paying its mana cost") (banished (Filter.And [])) {CastFromZone.verb = PermissionVerb.Play, CastFromZone.alternativeCost = Just costless}),
           limiting (funded kept)

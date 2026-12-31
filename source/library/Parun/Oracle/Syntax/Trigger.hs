@@ -2105,7 +2105,6 @@ happening =
         TriggerCondition.PlayerActs t -> TriggerCondition.PlayerActs t {PlayerActsTrigger.frequency = TriggerFrequency.FirstTimeEachTurn}
         c -> c
       plays relation = TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand {PlaysLand.player = relation, PlaysLand.from = Nothing, PlaysLand.filter = Filter.And [], PlaysLand.thisWay = False})
-      cast = TriggerCondition.SpellCast (SpellCast.matching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       life direction turn frequency = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative turn)) Batching.EachOccurrence frequency Nothing Nothing Nothing)
       gaining verb direction =
         Befalling.bringing (lived direction) . Grammar.choice $
@@ -2169,7 +2168,6 @@ happening =
                Grammar.exactly "you play a land" (plays PlayerRelation.You),
                Befalling.befalling (Grammar.exactly "an opponent plays a land" (plays PlayerRelation.Opponent)),
                Befalling.befalling (Grammar.exactly "a player plays a land" (plays PlayerRelation.AnyPlayer)),
-               Grammar.exactly "you play a land or cast a spell" (TriggerCondition.AnyOf [plays PlayerRelation.You, cast]),
                gaining "gain" LifeDirection.Gained,
                gaining "lose" LifeDirection.Lost,
                Befalling.amounting (Grammar.exactly "you gain or lose life during your turn" (TriggerCondition.AnyOf (fmap (\d -> life d PlayerRelation.You TriggerFrequency.EveryTime) [LifeDirection.Gained, LifeDirection.Lost])))
