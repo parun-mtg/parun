@@ -735,6 +735,8 @@ component =
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
             -- CR 903.4.
             Grammar.choice (fmap (\(words_, rounding) -> Grammar.exactly ("Pay half your life, rounded " <> words_) (CostComponent.PayComputedLife (ComputedLife.HalfLife rounding))) [("up", Rounding.Up), ("down", Rounding.Down)]),
+            -- Of whoever may pay it.
+            Scope.rarely (Grammar.exactly "Pay half their life, rounded up" (CostComponent.PayComputedLife (ComputedLife.HalfLife Rounding.Up))),
             Grammar.exactly "Pay life equal to the number of colors in your commanders' color identity" (CostComponent.PayComputedLife ComputedLife.CommanderColorCount),
             Grammar.embed (CostComponent.PayPlayerCounters PlayerCounterKind.Energy) (\c -> case c of CostComponent.PayPlayerCounters PlayerCounterKind.Energy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
             discards_ (discarding CardSelection.ByChoice) (Grammar.before "Discard " (numbered Noun.Card "")),

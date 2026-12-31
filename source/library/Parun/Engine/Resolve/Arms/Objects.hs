@@ -1174,11 +1174,14 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
                 State.put (Event.armDelayed kind (settling ability) (fmap settling declared) (Resolution.source resolution) (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Just (Resolution.resolving resolution)) holder captured (Event.armOnset (Common.oneSeat resolution gs) (Resolution.source resolution) (Resolution.controller resolution) gs onset) (duration >>= \d -> Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) d gs) gs)
 
 replace :: Resolution.Resolution -> Replace.Replace Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-replace resolution (Replace.MkReplace duration uses origin condition re) =
+replace resolution (Replace.MkReplace duration uses origin condition printed) =
   -- CR 614.3 / 615.3: install the floating replacement. CR 113.7: the SOURCE
   -- with the timestamp is the row's CR 614.5 identity. CR 614.15: the ORIGIN
   -- travels with the row rather than being re-derived.
-  State.modify' $ \gs ->
+  --
+  -- One row for each recipient a damage row's slot names, and none where it
+  -- names nobody (CR 608.2b).
+  State.modify' $ \before -> (\install -> Foldable.foldl' install before (Common.bakeRowRecipient resolution before printed)) $ \gs re ->
     let context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
      in case Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs of
           -- CR 611.2b: the duration never started.
@@ -1241,9 +1244,9 @@ bakeAmount :: (Quantity.Type.Quantity -> Maybe Integer) -> ReplacementEffect.Rep
 bakeAmount evaluate re =
   let settled = fmap Quantity.Type.Literal . evaluate
    in case re of
-        ReplacementEffect.DamageR damage@DamageR.MkDamageR {DamageR.rewrite = DamageRewrite.PreventUpTo span_ quantity}
+        ReplacementEffect.DamageR damage@DamageR.MkDamageR {DamageR.rewrite = DamageRewrite.PreventUpTo span_ least quantity}
           | Just literal <- settled quantity ->
-              ReplacementEffect.DamageR damage {DamageR.rewrite = DamageRewrite.PreventUpTo span_ literal}
+              ReplacementEffect.DamageR damage {DamageR.rewrite = DamageRewrite.PreventUpTo span_ least literal}
         ReplacementEffect.DamageR damage@DamageR.MkDamageR {DamageR.rewrite = DamageRewrite.Scale (Scaling.AddMore quantity)}
           | Just literal <- settled quantity ->
               ReplacementEffect.DamageR damage {DamageR.rewrite = DamageRewrite.Scale (Scaling.AddMore literal)}

@@ -39,7 +39,8 @@ replacement :: Target.Context -> PrintedReplacement.PrintedReplacement card abil
 replacement context r = case r of
   PrintedReplacement.MkPrintedReplacement condition (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) zones Nothing
     | Set.null zones -> case condition of
-        Nothing -> [Target.self context <> Text.pack " enters tapped."]
+        -- The older wording is what a playtest card prints (Lazotep Archway).
+        Nothing -> fmap (Target.self context <>) [Text.pack " enters tapped.", Text.pack " enters the battlefield tapped."]
         Just c -> do
           holding <- foldMap pure (Trigger.unless c)
           words' <- Trigger.condition context holding
@@ -57,7 +58,7 @@ replacement context r = case r of
         [Text.pack ("If " <> one <> " would die, return it to its owner's hand instead.")]
   -- CR 615.10: "As long as this artifact is untapped, if a creature would
   -- deal combat damage to you, prevent 1 of that damage." (Thunderstaff)
-  PrintedReplacement.MkPrintedReplacement (Just c) (ReplacementEffect.DamageR (DamageR.MkDamageR (DamagePattern.MkDamagePattern (Just DamageKind.Combat) f Nothing (Just (ControllerRelation.Related PlayerRelation.You)) Nothing Nothing Nothing Nothing) (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient amount) riders False False)) zones Nothing
+  PrintedReplacement.MkPrintedReplacement (Just c) (ReplacementEffect.DamageR (DamageR.MkDamageR (DamagePattern.MkDamagePattern (Just DamageKind.Combat) f Nothing (Just (ControllerRelation.Related PlayerRelation.You)) Nothing Nothing Nothing Nothing) (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient Nothing amount) riders False False)) zones Nothing
     | Set.null zones,
       Seq.null riders -> do
         gate <- Trigger.condition context c

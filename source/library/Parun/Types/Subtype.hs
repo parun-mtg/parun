@@ -115,6 +115,7 @@ data Subtype
   | Liliana
   | Lolth
   | Lukka
+  | Luxior
   | Minsc
   | Mordenkainen
   | Nahiri
@@ -155,10 +156,12 @@ data Subtype
   | Xenagos
   | Yanggu
   | Yanling
+  | You
   | Zariel
   | -- CR 205.3k
     Adventure
   | Arcane
+  | Gunk
   | Lesson
   | Omen
   | Trap
@@ -177,11 +180,13 @@ data Subtype
   | Archer
   | Archon
   | Armadillo
+  | Armored
   | Army
   | Artificer
   | Assassin
   | AssemblyWorker
   | Astartes
+  | Athlete
   | Atog
   | Aurochs
   | Avatar
@@ -381,6 +386,7 @@ data Subtype
   | Mutant
   | Myr
   | Mystic
+  | Naga
   | Nakuhl
   | Nautilid
   | Nautilus
@@ -765,6 +771,7 @@ subtypeWord subtype = case subtype of
   Liliana -> Text.pack "Liliana"
   Lolth -> Text.pack "Lolth"
   Lukka -> Text.pack "Lukka"
+  Luxior -> Text.pack "Luxior"
   Minsc -> Text.pack "Minsc"
   Mordenkainen -> Text.pack "Mordenkainen"
   Nahiri -> Text.pack "Nahiri"
@@ -805,10 +812,12 @@ subtypeWord subtype = case subtype of
   Xenagos -> Text.pack "Xenagos"
   Yanggu -> Text.pack "Yanggu"
   Yanling -> Text.pack "Yanling"
+  You -> Text.pack "You"
   Zariel -> Text.pack "Zariel"
   -- CR 205.3k: the spell types.
   Adventure -> Text.pack "Adventure"
   Arcane -> Text.pack "Arcane"
+  Gunk -> Text.pack "Gunk"
   Lesson -> Text.pack "Lesson"
   Omen -> Text.pack "Omen"
   Trap -> Text.pack "Trap"
@@ -943,11 +952,13 @@ creatureTypeWord subtype = case subtype of
   Archer -> Just (Text.pack "Archer")
   Archon -> Just (Text.pack "Archon")
   Armadillo -> Just (Text.pack "Armadillo")
+  Armored -> Just (Text.pack "Armored")
   Army -> Just (Text.pack "Army")
   Artificer -> Just (Text.pack "Artificer")
   Assassin -> Just (Text.pack "Assassin")
   AssemblyWorker -> Just (Text.pack "Assembly-Worker")
   Astartes -> Just (Text.pack "Astartes")
+  Athlete -> Just (Text.pack "Athlete")
   Atog -> Just (Text.pack "Atog")
   Aurochs -> Just (Text.pack "Aurochs")
   Avatar -> Just (Text.pack "Avatar")
@@ -1147,6 +1158,7 @@ creatureTypeWord subtype = case subtype of
   Mutant -> Just (Text.pack "Mutant")
   Myr -> Just (Text.pack "Myr")
   Mystic -> Just (Text.pack "Mystic")
+  Naga -> Just (Text.pack "Naga")
   Nakuhl -> Just (Text.pack "Na'kuhl")
   Nautilid -> Just (Text.pack "Nautilid")
   Nautilus -> Just (Text.pack "Nautilus")

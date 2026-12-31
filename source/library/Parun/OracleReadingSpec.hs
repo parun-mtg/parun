@@ -5211,6 +5211,51 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     unread "measured among others" "target player sacrifices a creature they control with the greatest power among artifacts they control."
     unread "nothing was revealed" "draw a card, then shuffle the rest into your library."
 
+  Spec.it s "reads halves rounded in a sentence of their own, and other numbers and descriptions few cards have" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        read_ text = Ability.parse Scope.empty (Text.toLower (Text.pack text))
+        unread why text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (read_ text)) 0
+        effectsOf text = do
+          Ability.Spell m <- read_ text
+          foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m)
+        roundings es = do
+          e <- es
+          q <- case e of
+            Effect.Draw d -> [Draw.quantity d]
+            Effect.LoseLife l -> [LifeLoss.quantity l]
+            _ -> []
+          case q of
+            Quantity.Arithmetic (Arithmetic.Quotient x) -> [Quotient.rounding x]
+            _ -> []
+    Foldable.traverse_
+      (uncurry inWording)
+      [ (Scope.empty, "Target player loses half their life, then discards half the cards in their hand. Round up each time."),
+        (Scope.empty, "You gain half X life and draw half X cards. Round down each time."),
+        (Scope.empty, "Draw cards equal to the total number of cards you own in exile and in your graveyard that have an Adventure."),
+        (Scope.empty, "Each opponent creates X minus one 1/1 white Soldier creature tokens."),
+        (Scope.empty, "For each player, choose an artifact card in that player's graveyard. Put those cards onto the battlefield under your control. They're red Goblins in addition to their other colors and types and they gain haste."),
+        (permanent, "At the beginning of each player's upkeep, if that player has less than half their starting life total, draw a card.")
+      ]
+    Foldable.traverse_
+      (uncurry wanting)
+      [ (Scope.empty, "Draw cards equal to the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure."),
+        (Scope.empty, "Draw cards equal to the number of cards you own in exile and in your graveyard that are instant cards, are sorcery cards, and/or have an Adventure."),
+        (permanent, "Whenever ~ attacks, any player may pay half their life, rounded up. If a player does, sacrifice ~.")
+      ]
+    let halves way = roundings (effectsOf ("target player draws half X cards and loses half their life. round " <> way))
+    Spec.assertEqWith s "CR 107.1a both up" (halves "up each time.") [Rounding.Up, Rounding.Up]
+    Spec.assertEqWith s "CR 107.1a both down" (halves "down each time.") [Rounding.Down, Rounding.Down]
+    let short = do
+          Ability.Triggered t <- Ability.parse permanent (Text.pack "at the beginning of each player's upkeep, if that player has less than half their starting life total, draw a card.")
+          Just (Condition.Compares c) <- [TriggeredAbility.intervening t]
+          [Compares.comparison c]
+    Spec.assertEqWith s "half itself is not less" short [Comparison.LessThan]
+    unread "rounded no way" "you gain half X life and draw half X cards."
+    unread "rounded twice" "you gain half X life, rounded up, and draw half X cards. round down each time."
+    unread "nothing was discovered" "discover 4. if the discovered artifact's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference."
+    unread "no friend was chosen" "each friend puts a +1/+1 counter on each creature they control."
+
   Spec.it s "reads who did what was done this way, that it was not done, and what is picked or paid for it" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
         wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text

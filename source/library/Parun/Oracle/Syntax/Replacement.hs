@@ -297,7 +297,7 @@ rewriting saying =
               <> [Scope.rarely (Grammar.exactly "twice that much damage" (Scaling.Multiply 2)), Grammar.exactly "half that damage, rounded down," Scaling.Halve]
           )
       -- CR 615.1a.
-      upTo = Grammar.partial (\n -> Just (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient n, [])) (\(r, es) -> case r of DamageRewrite.PreventUpTo CeilingSpan.EachRecipient n | Foldable.null es -> Just n; _ -> Nothing) (Grammar.before "prevent " (Grammar.after Number.amount " of that damage"))
+      upTo = Grammar.partial (\n -> Just (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient Nothing n, [])) (\(r, es) -> case r of DamageRewrite.PreventUpTo CeilingSpan.EachRecipient Nothing n | Foldable.null es -> Just n; _ -> Nothing) (Grammar.before "prevent " (Grammar.after Number.amount " of that damage"))
       defined :: Grammar (DamageRewrite.DamageRewrite Effect, [Effect])
       defined = Count.defining (const id) (const Nothing) upTo
       riding :: Grammar (RiderObligation.RiderObligation, [Effect]) -> Grammar (DamageRewrite.DamageRewrite Effect, [Effect])

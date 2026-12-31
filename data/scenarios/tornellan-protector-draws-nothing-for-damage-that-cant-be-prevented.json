@@ -1,0 +1,19 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "Upkeep",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Tornellan Protector", "label": "protector", "ready": true}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Mountain", "label": "m0"}, {"card": "Leyline of Punishment"}], "hand": [{"card": "Lightning Bolt", "label": "b0"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 615.12: Tornellan Protector prevents none of a Lightning Bolt under Leyline of Punishment, and no number is drawn",
+  "note": "The board of tornellan-protector-draws-a-number-anew-each-time-damage-is-dealt beside a Leyline of Punishment.",
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "alice", "do": {"Activate": {"object": "$protector", "targets": ["$alice"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$b0", "mana": ["$m0"], "targets": ["$alice"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 17}}}
+  ]
+}

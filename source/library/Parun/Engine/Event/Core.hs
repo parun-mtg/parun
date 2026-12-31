@@ -677,7 +677,8 @@ stepChosen scope progress candidate event = do
         LoopProgress.prevented progress
           <> ( Maybe.maybeToList (Replacement.preventionBy inert candidate event outcome),
                Maybe.maybeToList (Replacement.passageBy candidate event outcome),
-               Maybe.maybeToList (Replacement.insteadBy applied1 (Scratch.causing (GameState.scratch gs)) candidate event outcome)
+               Maybe.maybeToList (Replacement.insteadBy applied1 (Scratch.causing (GameState.scratch gs)) candidate event outcome),
+               []
              )
       progress1 = progress {LoopProgress.applied = applied1, LoopProgress.prevented = prevented1}
   pure $ case outcome of
@@ -1885,13 +1886,14 @@ apply settle batch applied batchPrevented candidate event =
               else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = left}))
           -- CR 702.64a, renewed per source and per time (CR 702.64b), so no
           -- `setShield`. What the row already stopped of this source's damage
-          -- to this recipient (to any, for a CeilingSpan.AcrossRecipients row)
-          -- in the batch comes off the ceiling (Replacement.ceilingLeft;
+          -- to this recipient (or to what its CeilingSpan spans) in the batch
+          -- comes off the ceiling (Replacement.ceilingLeft;
           -- lymph-sliver-absorbs-1-of-earthquake-once-though-pariah-adds-to-it).
           --
           -- The ceiling is read afresh for each event (CR 615.1), in the row's
-          -- own context (Shield of the Avatar).
-          DamageRewrite.PreventUpTo _ _ -> do
+          -- own context (Shield of the Avatar); a random one was drawn as the
+          -- batch began to settle (Replacement.drawCeilings).
+          DamageRewrite.PreventUpTo {} -> do
             gs <- State.gets Game.eventBoard
             Replacement.consume (ReplacementCandidate.identity candidate)
             let amount = DamageEvent.amount de

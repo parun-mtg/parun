@@ -911,7 +911,7 @@ engineMintedDamage rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> False
   -- CR 702.64a's ceiling is the same kind of printed amount, and rule 702.64a is
   -- the rulebook rather than a card, so nothing here is baked either.
-  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.PreventUpTo {} -> False
   -- Gisela, Blade of Goldnight prints hers.
   DamageRewrite.PreventHalf _ -> False
   DamageRewrite.Scale _ -> False
@@ -1158,8 +1158,9 @@ riderWithoutPreventionOffends replacement = case replacement of
 -- Damage.alsoDealt reach a row without going through it, so a rider, a
 -- non-preventing rewrite or a counter removal would apply unasked; and
 -- Replacement.askAllocation and Replacement.allocations divide a countdown or a
--- counter supply as a shield nobody may decline. Battletide Alchemist is the
--- pool's optional row.
+-- counter supply as a shield nobody may decline, a ceiling spanning recipients
+-- or sources likewise; and a random ceiling is drawn before anyone is asked
+-- (Replacement.drawCeilings). Battletide Alchemist is the pool's optional row.
 optionalDamageOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 optionalDamageOffends replacement = case replacement of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders optional _) ->
@@ -1167,7 +1168,7 @@ optionalDamageOffends replacement = case replacement of
           DamageRewrite.PreventNext _ -> True
           DamageRewrite.PreventRemovingShieldCounter -> True
           DamageRewrite.PreventRemovingCounters _ -> True
-          DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients _ -> True
+          DamageRewrite.PreventUpTo span_ least _ -> span_ /= CeilingSpan.EachRecipient || Maybe.isJust least
           _ -> False
      in optional && (not (Foldable.null riders) || not (preventsDamage rewrite) || actsUnasked)
   _ -> False
@@ -1181,7 +1182,7 @@ preventsDamage rewrite = case rewrite of
   DamageRewrite.PreventAll -> True
   DamageRewrite.PreventNext _ -> True
   DamageRewrite.PreventAllBut _ -> True
-  DamageRewrite.PreventUpTo _ _ -> True
+  DamageRewrite.PreventUpTo {} -> True
   DamageRewrite.PreventHalf _ -> True
   DamageRewrite.PreventRemovingShieldCounter -> True
   DamageRewrite.PreventRemovingCounters _ -> True
@@ -4689,7 +4690,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventNext 2)) printed) "the same row as a countdown is rejected"
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten DamageRewrite.PreventRemovingShieldCounter) printed) "the same row removing a shield counter is rejected"
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventRemovingCounters CounterKind.PlusOnePlusOne)) printed) "the same row removing +1/+1 counters is rejected"
-    Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients (Quantity.Type.Literal 1))) printed) "and the same row spanning recipients is rejected"
+    Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients Nothing (Quantity.Type.Literal 1))) printed) "the same row spanning recipients is rejected"
+    Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Just 1) (Quantity.Type.Literal 3))) printed) "and the same row drawing its ceiling is rejected"
   -- CR 614.1a: a token row has to DO something. See idleTokenRowOffends.
   Spec.it s "no card prints a token replacement that neither scales, appends nor takes control" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any idleTokenRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
@@ -4996,7 +4998,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   --
   -- Read through Parun.Engine.PlayerEffect.boundRecipientSlots, so a future arm
   -- carrying a DamagePattern is swept once that traversal grows an arm for it.
-  Spec.it s "no printed static ability names a recipient slot on CR 615.12's damage pattern" $ do
+  --
+  -- So too for a printed static replacement row; a stored one (Effect.Replace) can
+  -- carry it (Tornellan Protector).
+  Spec.it s "no printed static ability names a recipient slot on a damage pattern" $ do
     ps <- S.allPrintings s corpus
     let printedSlots = Foldable.concatMap (CardSpec.overFaces (Foldable.concatMap (PlayerEffect.Engine.boundRecipientSlots . PlayerStaticAbility.effect) . Face.playerAbilities) . Printing.card) ps
         storedSlots = Foldable.concatMap (CardSpec.overFaces (Foldable.concatMap (PlayerEffect.Engine.boundRecipientSlots . snd) . Maybe.mapMaybe storedPlayerScope . CardSpec.cardResolutionEffects) . Printing.card) ps
@@ -5004,6 +5009,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- that can read it.
     Spec.assertBool s (Foldable.elem (SlotName.MkSlotName (Text.pack "target")) storedSlots) "Whippoorwill's stored clause names its target slot"
     Spec.assertEqWith s "a static ability has no slot to name" printedSlots []
+    let rowSlots replacement = case replacement of
+          ReplacementEffect.DamageR r -> Maybe.maybeToList (DamagePattern.boundRecipient (DamageR.matching r))
+          _ -> []
+    Spec.assertEqWith s "nor has a static replacement row" (Foldable.concatMap (CardSpec.overFaces (Foldable.concatMap (rowSlots . PrintedReplacement.effect) . Face.replacementEffects) . Printing.card) ps) []
   -- CR 205.1 gives a card at least one card type and CR 205.2c a token; an
   -- EMBLEM is the one face with none (CR 114.3, 114.5).
   --
