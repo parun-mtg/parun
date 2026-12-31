@@ -135,6 +135,21 @@ conjures verb who =
         paired who
       ]
 
+-- | "Conjure a card named Darksteel Ingot and a card named Darksteel Plate into
+-- your hand", as one action (CR 608.2f).
+conjuresBoth :: Grammar Effect
+conjuresBoth =
+  let make ((a, (n, (cards, _))), to) = case conjuring Reference.you False (a, to) of
+        Effect.Conjure c -> Effect.Conjure c {Conjure.also = [ConjurePart.MkConjurePart {ConjurePart.quantity = n, ConjurePart.cards = cards}]}
+        e -> e
+      match e = case e of
+        Effect.Conjure c | [part] <- Conjure.also c -> do
+          (a, to) <- conjured (Effect.Conjure c {Conjure.also = []})
+          Monad.mfilter ((== e) . make) (Just ((a, (ConjurePart.quantity part, (ConjurePart.cards part, Conjure.defaultSelection))), to))
+        _ -> Nothing
+   in Reference.forgetting . Grammar.embed make match . Grammar.before "conjure " $
+        Grammar.both (Grammar.both called (Grammar.before " and " called)) (destination Reference.you)
+
 -- | "Draft a card from ~'s spellbook", one of three drawn at random from it,
 -- which is put into its drafter's hand unless they are told to exile it.
 drafts :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
@@ -231,7 +246,7 @@ foremost e = case e of
 -- | "A duplicate of that card", "X duplicates of it".
 duplicates :: Grammar Conjured
 duplicates =
-  let singular = Grammar.choice [Reference.pronoun "it", Reference.that, Reference.source, Reference.victim, Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardExiled Oracle.Filter.Singular, inGraveyard]
+  let singular = Grammar.choice [Reference.pronoun "it", Reference.that, Reference.banished False ["that card"], Reference.source, Reference.victim, Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardExiled Oracle.Filter.Singular, inGraveyard]
       inGraveyard = Grammar.choice [Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.Opponent Nothing " in an opponent's graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.AnyPlayer Nothing " in a graveyard" Oracle.Filter.Singular]
       -- "The top card of their library".
       topmost = Grammar.admitting (const (\r -> case r of ObjectRef.TopOfLibrary t -> TopOfLibrary.count t == Quantity.Literal 1; _ -> False)) (Pile.topCards Pile.whoseLibrary)

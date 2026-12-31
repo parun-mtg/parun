@@ -52,24 +52,28 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
+                        "type": "BindObjects",
                         "value": {
-                          "ref": {
-                            "type": "RandomCard",
+                          "objects": {
+                            "type": "AtRandom",
                             "value": {
-                              "filter": {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              },
-                              "zone": "Library"
+                              "type": "EachCardInHiddenZone",
+                              "value": {
+                                "filter": {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                "scope": {
+                                  "type": "Scoped",
+                                  "value": {
+                                    "type": "You"
+                                  }
+                                },
+                                "zone": "Library"
+                              }
                             }
                           },
-                          "slot": "chosen",
-                          "zone": "Hand"
+                          "slot": "chosen"
                         }
                       },
                       {
@@ -79,6 +83,16 @@
                             "type": "InSlot",
                             "value": "chosen"
                           }
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "chosen"
+                          },
+                          "zone": "Hand"
                         }
                       },
                       {

@@ -208,7 +208,8 @@ subject number =
               one (Reference.subject number),
               one (Reference.inSlot (ofYours number)),
               these (Grammar.before "each " (cards number)),
-              Grammar.partial (\rs -> case rs of [r] -> Just (OneOf r); _ -> Nothing) (\w -> case w of OneOf r -> Just [r]; _ -> Nothing) (Grammar.before "a random " (cards number))
+              Grammar.partial (\rs -> case rs of [r] -> Just (OneOf r); _ -> Nothing) (\w -> case w of OneOf r -> Just [r]; _ -> Nothing) (Grammar.before "a random " (cards number)),
+              Grammar.embed OneOf (\w -> case w of OneOf r -> Just r; _ -> Nothing) (Grammar.before "a random " theirs)
             ]
         Oracle.Filter.Plural ->
           Grammar.choice
@@ -221,6 +222,16 @@ subject number =
               one owned,
               these mixed
             ]
+
+-- | "Nonland card in that player's hand".
+theirs :: Grammar ObjectRef.ObjectRef
+theirs =
+  let held (f, slot) = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Just f}
+      match r = case r of
+        ObjectRef.EachCardInHiddenZone c | HiddenZone.Hand <- EachCardInHiddenZone.zone c, ZoneScope.InSlot slot <- EachCardInHiddenZone.scope c -> fmap (flip (,) slot) (EachCardInHiddenZone.filter c)
+        _ -> Nothing
+   in Grammar.mentioning " in that player's hand" . Grammar.embed held match $
+        Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) (Grammar.before " in " (Grammar.after (Reference.possessed Reference.thatPlayer) " hand"))
 
 -- | "Creatures you control and creature cards in your hand".
 mixed :: Grammar [ObjectRef.ObjectRef]

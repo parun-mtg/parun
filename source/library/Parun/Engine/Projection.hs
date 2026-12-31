@@ -5651,6 +5651,7 @@ quantityReads q = case q of
   Quantity.Type.OnEventTeam {} -> Set.empty
   Quantity.Type.IsStartingPlayer _ -> Set.empty
   Quantity.Type.PlayedWholePool _ -> Set.empty
+  Quantity.Type.NamedOutsideTheGame {} -> Set.empty
   Quantity.Type.IsActivePlayer _ -> Set.empty
   Quantity.Type.TurnsBegun {} -> Set.empty
   Quantity.Type.TurnIs _ -> Set.empty
