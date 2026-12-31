@@ -61,6 +61,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.SecretChoice as SecretChoice
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
 -- CR 614.1c / 701.27i / 701.32b: an "as [this] enters", "transforms" or "as you
@@ -77,13 +78,14 @@ choosePlayerAs candidate ordinal relation secret oid = do
         _ -> False
       taken = foldMap (Game.chosenPlayersAmong . Map.filterWithKey (\choice _ -> earlier choice)) (Game.choiceWithLastKnown Chosen.Players (Game.acquisitionOf oid gs) oid gs)
       chooser = Projection.controllerOf oid gs
+      -- CR 801.5a's offer. Nobody left to choose from chooses nobody (CR 104.2a).
+      offered = foldMap (\controller -> filter (\x -> Set.notMember x taken) (Players.offer controller gs relation)) chooser
   picked <- case chooser of
     -- Unreachable: the object is on the battlefield (an entering one is
     -- materialized before the entry loop runs) or a face-up scheme, so
     -- controllerOf falls back to its owner. Chooses NOBODY (CR 101.3).
     Nothing -> pure Nothing
-    -- CR 801.5a's offer. Nobody left to choose from chooses nobody (CR 104.2a).
-    Just controller -> Players.chooseOne controller oid Nothing (filter (\x -> Set.notMember x taken) (Players.offer controller gs relation))
+    Just controller -> Players.chooseOne controller oid Nothing offered
   Replacement.consume (ReplacementCandidate.identity candidate)
   let replaced choice = case choice of
         PlayerChoice.ChosenPlayer other -> other >= ordinal
@@ -94,7 +96,7 @@ choosePlayerAs candidate ordinal relation secret oid = do
   State.modify' $ \g -> Game.recordChoice Chosen.Players (Game.acquisitionOf oid g) withPick oid g
   Monad.when secret . Foldable.for_ ((,) <$> chooser <*> picked) $ \(who, pid) -> do
     acquisition <- State.gets (Game.acquisitionOf oid)
-    recordSecretChoice acquisition (SecretChoice.MkSecretChoice who oid (AnnouncedChoice.MkPlayer pid))
+    recordSecretChoice acquisition (SecretChoice.MkSecretChoice who oid (AnnouncedChoice.MkPlayer pid)) (fmap AnnouncedChoice.MkPlayer offered)
 
 -- CR 614.1c / 607.2d: an "as this enters" or "as this becomes attached" choice,
 -- made by a player in `relation` to the object's controller, the controller
@@ -212,23 +214,19 @@ chooseQuality quality chooser reader acquisition oid = case quality of
         )
           <> (Monad.guard (Maybe.isJust colorless) *> [AnnouncedChoice.MkColorless])
       )
-  ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among selection) -> do
+  ChosenQuality.Subtype choice -> do
     gs <- State.get
-    let earlier = fmap ChosenSubtype.subtype (ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs))
-        -- docs/decisions/illusionary-terrains-two-basic-land-types-differ.md.
-        excluded = case distinct of
-          ChoiceDistinct.MayRepeat -> except
-          ChoiceDistinct.Distinct -> except <> earlier
-        members = filter (\subtype -> Subtype.Engine.offered family Nothing subtype && Foldable.notElem subtype excluded) [minBound .. maxBound]
-    picked <- case among of
+    let family = SubtypeChoice.family choice
+        offers = subtypesOffered choice acquisition oid gs
+    picked <-
       -- CR 701.9b: at random nobody chooses, each subtype equally likely.
-      _ | selection == CardSelection.AtRandom -> Game.drawSelection (maybe members (filter (\x -> Foldable.notElem x excluded) . ListUtils.nubOrd . NonEmpty.toList) among)
-      Nothing
-        | Foldable.null excluded -> Just <$> Game.choose (Prompt.ChooseSubtype (Decide.deciderFor chooser gs) chooser oid family Nothing)
-        | otherwise -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser members
-      -- CR 612.1: a text change can leave the list naming one type twice, which is one option.
-      Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\x -> Foldable.notElem x excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
-    Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt ordinal (ChosenSubtype.MkChosenSubtype chooser subtype)) oid)
+      if SubtypeChoice.selection choice == CardSelection.AtRandom
+        then Game.drawSelection offers
+        else
+          if Maybe.isNothing (SubtypeChoice.among choice) && Foldable.null (subtypesExcluded choice acquisition oid gs)
+            then Just <$> Game.choose (Prompt.ChooseSubtype (Decide.deciderFor chooser gs) chooser oid family Nothing)
+            else Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser offers
+    Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt (SubtypeChoice.ordinal choice) (ChosenSubtype.MkChosenSubtype chooser subtype)) oid)
     pure (fmap AnnouncedChoice.MkSubtype (Maybe.maybeToList picked))
   ChosenQuality.CardType ordinal distinct except offer -> do
     gs <- State.get
@@ -248,9 +246,6 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     pure (fmap AnnouncedChoice.MkCardType (Maybe.maybeToList picked))
   ChosenQuality.Number ordinal least most selection distinct -> do
     gs <- State.get
-    let earlier = case distinct of
-          ChoiceDistinct.MayRepeat -> []
-          ChoiceDistinct.Distinct -> ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Number acquisition oid gs)
     -- At random nobody chooses, each number from the least through
     -- the most equally likely; one number leaves nothing to ask.
     answer <- case (selection, most) of
@@ -259,7 +254,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
         | otherwise -> pure (Just least)
       -- Unprinted (ChosenQuality.Number): an unbounded random number, which
       -- Parun.Codec.ChosenQuality refuses; asked as a choice here.
-      _ -> askNumber least most (Set.fromList earlier) chooser oid
+      _ -> askNumber least most (numbersExcluded ordinal distinct acquisition oid gs) chooser oid
     Foldable.for_ answer $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (Just . ChoiceOrdinal.chooseAt ordinal n) oid)
     pure (fmap AnnouncedChoice.MkNumber (Maybe.maybeToList answer))
   ChosenQuality.Parity -> do
@@ -296,6 +291,47 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     State.modify' (Game.recordChoice Chosen.Names acquisition (const (Just (Map.singleton chooser (Set.singleton name)))) oid)
     pure [AnnouncedChoice.MkName name]
 
+-- The subtypes `choice` cannot pick for `oid` under `acquisition`:
+-- docs/decisions/illusionary-terrains-two-basic-land-types-differ.md.
+subtypesExcluded :: SubtypeChoice.SubtypeChoice -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [Subtype.Subtype]
+subtypesExcluded choice acquisition oid gs = case SubtypeChoice.distinct choice of
+  ChoiceDistinct.MayRepeat -> SubtypeChoice.except choice
+  ChoiceDistinct.Distinct -> SubtypeChoice.except choice <> fmap ChosenSubtype.subtype (ChoiceOrdinal.before (SubtypeChoice.ordinal choice) (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs))
+
+-- The subtypes `choice` offers for `oid` under `acquisition`: the family's, or
+-- the card's list, where a text change can leave one type twice, which is one
+-- option (CR 612.1).
+subtypesOffered :: SubtypeChoice.SubtypeChoice -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [Subtype.Subtype]
+subtypesOffered choice acquisition oid gs =
+  let excluded = subtypesExcluded choice acquisition oid gs
+      members = filter (Subtype.Engine.offered (SubtypeChoice.family choice) Nothing) [minBound .. maxBound]
+   in filter (\x -> Foldable.notElem x excluded) (maybe members (ListUtils.nubOrd . NonEmpty.toList) (SubtypeChoice.among choice))
+
+-- The numbers a choice at `ordinal` cannot pick for `oid` under `acquisition`.
+numbersExcluded :: ChoiceOrdinal.Type.ChoiceOrdinal -> ChoiceDistinct.ChoiceDistinct -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Natural.Type.Natural
+numbersExcluded ordinal distinct acquisition oid gs = case distinct of
+  ChoiceDistinct.MayRepeat -> Set.empty
+  ChoiceDistinct.Distinct -> Set.fromList (ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Number acquisition oid gs))
+
+-- What one player choosing `quality` in secret for `oid` under `acquisition`
+-- chooses among.
+--
+-- Unprinted: any quality but a subtype or a bounded number, which secretChoiceOf
+-- could not read back either. Parun.EffectLintSpec's "one player's secret choice
+-- is of a subtype or a bounded number" keeps it out of card data.
+secretsOffered :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [AnnouncedChoice.AnnouncedChoice]
+secretsOffered quality acquisition oid gs = case quality of
+  ChosenQuality.Subtype choice -> fmap AnnouncedChoice.MkSubtype (subtypesOffered choice acquisition oid gs)
+  ChosenQuality.Number ordinal least (Just most) _ distinct -> fmap AnnouncedChoice.MkNumber (filter (\n -> Set.notMember n (numbersExcluded ordinal distinct acquisition oid gs)) [least .. most])
+  ChosenQuality.Number _ _ Nothing _ _ -> []
+  ChosenQuality.Colors {} -> []
+  ChosenQuality.CardType {} -> []
+  ChosenQuality.Parity -> []
+  ChosenQuality.Word _ -> []
+  ChosenQuality.Letter -> []
+  ChosenQuality.ExiledCard {} -> []
+  ChosenQuality.CardName _ -> []
+
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
 -- above where Nothing) for `oid`, less those in `except`: Nothing where none is
 -- left. An answer outside the range is clamped to it, and one not on offer is
@@ -314,13 +350,13 @@ askNumber least most except chooser oid =
 -- A Killer Among Us's ruling (2024-02-02): a choice just made in secret, and
 -- already written to its object under `acquisition`, remembers its chooser, the
 -- one player who may reveal it, and is shown to them and whoever controls them
--- (CR 724.4) alone.
-recordSecretChoice :: Acquisition.Acquisition -> SecretChoice.SecretChoice -> Game.Type.Game ()
-recordSecretChoice acquisition secret = do
+-- (CR 724.4) alone; what it was made `among` is no secret.
+recordSecretChoice :: Acquisition.Acquisition -> SecretChoice.SecretChoice -> [AnnouncedChoice.AnnouncedChoice] -> Game.Type.Game ()
+recordSecretChoice acquisition secret among = do
   let chooser = SecretChoice.player secret
   State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert PlayerChoice.SecretChooser chooser . Maybe.fromMaybe Map.empty) (SecretChoice.object secret))
   recorded <- State.get
-  State.modify' (Record.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly secret (Decide.privyTo chooser recorded))))
+  State.modify' (Record.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly secret (Decide.privyTo chooser recorded) (Set.fromList among))))
 
 -- The choice made in secret for `oid` under `acquisition` and not yet revealed,
 -- through its last known information (CR 608.2h).

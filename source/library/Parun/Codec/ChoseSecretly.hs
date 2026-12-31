@@ -2,6 +2,7 @@
 
 module Parun.Codec.ChoseSecretly where
 
+import qualified Parun.Codec.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.SecretChoice as SecretChoice
 import qualified Parun.JsonCodec.Codec as Codec
@@ -17,3 +18,4 @@ codec =
     ChoseSecretly.MkChoseSecretly
       <$> Fields.required "choice" SecretChoice.codec ChoseSecretly.choice
       <*> Fields.required "audience" (Common.set PlayerId.codec) ChoseSecretly.audience
+      <*> Fields.required "among" (Common.set AnnouncedChoice.codec) ChoseSecretly.among

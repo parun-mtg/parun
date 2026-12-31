@@ -290,8 +290,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (AnnouncedChoice.MkSubtype Subtype.Merfolk)) (Set.fromList [PlayerId.MkPlayerId 0, PlayerId.MkPlayerId 2])))
-      " {\"type\":\"ChoseSecretly\",\"value\":{\"choice\":{\"player\":0,\"object\":7,\"choice\":{\"type\":\"Subtype\",\"value\":\"Merfolk\"}},\"audience\":[0,2]}} "
+      (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (AnnouncedChoice.MkSubtype Subtype.Merfolk)) (Set.fromList [PlayerId.MkPlayerId 0, PlayerId.MkPlayerId 2]) (Set.fromList [AnnouncedChoice.MkSubtype Subtype.Merfolk, AnnouncedChoice.MkNumber 3])))
+      " {\"type\":\"ChoseSecretly\",\"value\":{\"choice\":{\"player\":0,\"object\":7,\"choice\":{\"type\":\"Subtype\",\"value\":\"Merfolk\"}},\"audience\":[0,2],\"among\":[{\"type\":\"Subtype\",\"value\":\"Merfolk\"},{\"type\":\"Number\",\"value\":3}]}} "
   Spec.it s "Announced" $
     CommonSpec.assertCodec
       s
