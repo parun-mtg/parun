@@ -11,6 +11,7 @@ import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.Except as Except
 import qualified Control.Monad.Trans.Maybe as MaybeT
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
@@ -164,20 +165,25 @@ underneath = Trans.lift . Trans.lift
 -- names it; otherwise the seat the options name, or else one drawn from the
 -- generator, chooses which seat takes the first turn, the bot through 'Bot.starting' and any other seat by
 -- `ask`, which is Nothing at the end of input, a seat that is a bot's by
--- then (`current` reads the options as they stand) choosing as a bot. Each
--- step is told through `tell`. With the seat that plays first, the seat drawn
+-- then (`current` reads the options as they stand) choosing as a bot. A seat
+-- leaving as it is asked, Left, has the next in turn order choose instead (CR
+-- 800.4h), one that left already passed over. Each step is told through `tell`. With the seat that plays first, the seat drawn
 -- to choose it, if one was: one named is not.
-starter :: (Monad m) => (Text.Text -> m ()) -> (Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> m (Maybe Natural.Natural)) -> NonEmpty.NonEmpty Natural.Natural -> m PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe (Natural.Natural, Maybe Natural.Natural))
+starter :: (Monad m) => (Text.Text -> m ()) -> (Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> m (Either () (Maybe Natural.Natural))) -> NonEmpty.NonEmpty Natural.Natural -> m PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe (Natural.Natural, Maybe Natural.Natural))
 starter tell ask seats current = do
   first <- Trans.lift (fmap PlayOptions.first current)
-  let choosing chooser picked = do
+  let choosing chooser = choosingPast [chooser] chooser
+      choosingPast gone chooser picked = do
         let orBot other = do
               options <- Trans.lift current
-              if Map.member chooser (PlayOptions.bots options) then fmap Just (Bot.starting chooser seats) else other
-        chosen <- orBot (Trans.lift (ask chooser seats) >>= maybe (orBot (pure Nothing)) (pure . Just))
-        Traversable.for chosen $ \seat -> do
-          Trans.lift (tell (Text.pack ("Seat " <> show seat <> " plays first.")))
-          pure (seat, picked)
+              if Map.member chooser (PlayOptions.bots options) then fmap (Right . Just) (Bot.starting chooser seats) else other
+            (before, after) = NonEmpty.break (== chooser) seats
+        chosen <- orBot (Trans.lift (ask chooser seats) >>= either (pure . Left) (maybe (orBot (pure (Right Nothing))) (pure . Right . Just)))
+        case chosen of
+          Left () -> maybe (pure Nothing) (\next -> choosingPast (next : gone) next picked) (Foldable.find (\n -> Foldable.notElem n gone) (after <> before))
+          Right seat' -> Traversable.for seat' $ \seat -> do
+            Trans.lift (tell (Text.pack ("Seat " <> show seat <> " plays first.")))
+            pure (seat, picked)
   case first of
     FirstTurn.Taken seat -> pure (Just (seat, Nothing))
     FirstTurn.ChosenBy chooser -> choosing chooser Nothing

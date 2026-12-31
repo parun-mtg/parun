@@ -50,6 +50,7 @@ import qualified Parun.Codec.PlaneswalkSpec
 import qualified Parun.Codec.PlaneswalkedFromSpec
 import qualified Parun.Codec.PlayAllowanceSpec
 import qualified Parun.Codec.PlayAsCopySpec
+import qualified Parun.Codec.PlaySubgameSpec
 import qualified Parun.Codec.PlayerActionSpec
 import qualified Parun.Codec.PlayerActsOnSpec
 import qualified Parun.Codec.PlayerActsTriggerSpec
@@ -163,6 +164,7 @@ spec s = do
   Parun.Codec.PlanarDieRolledSpec.spec s
   Parun.Codec.PlaneswalkedFromSpec.spec s
   Parun.Codec.PlayAsCopySpec.spec s
+  Parun.Codec.PlaySubgameSpec.spec s
   Parun.Codec.PlayerActionSpec.spec s
   Parun.Codec.PlayerActsTriggerSpec.spec s
   Parun.Codec.PlayerChoiceSpec.spec s

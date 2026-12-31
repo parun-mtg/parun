@@ -207,7 +207,7 @@ endeavorBoard s registry = do
 -- nightShiftRun drains the stack after the Endeavor resolves because "whenever
 -- you roll a 6" reaches the stack only at the next placement (CR 603.3).
 nightShiftSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-nightShiftSpec s registry = Spec.describe s "IncreaseOrDecrease" $ do
+nightShiftSpec s registry = Spec.describe s "Shift" $ do
   -- CR 701.67a reaches a waterbend cost wherever it is paid, so CR 118.13's
   -- announcement of a modifier's Phyrexian symbol weighs its taps as the gate
   -- did. A test-local Night Shift costing {1}{W/P} and waterbend {1}, which no
@@ -254,7 +254,7 @@ nightShiftAnswer index p = case p of
     case rerolls of
       h : t -> State.put (rolls, t, shifts, shown) >> pure h
       [] -> pure OptionalDecision.Declines
-  Prompt.AdjustDieRoll _ _ results _ _ -> do
+  Prompt.AdjustDieRoll _ _ results _ _ _ -> do
     (rolls, rerolls, shifts, shown) <- State.get
     case shifts of
       h : t -> State.put (rolls, rerolls, t, Either.rights (NonEmpty.toList results) : shown) >> pure h

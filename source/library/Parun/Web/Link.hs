@@ -105,7 +105,7 @@ data Message
     MkAnswer R.Reply
   | -- | The guest's seat concedes at once: ending a game of two
     -- (Parun.Web.Question.decisive), whoever is asked, or leaving a game of
-    -- more, or a subgame, at a priority (Parun.Web.Question.atPriority).
+    -- more, or a subgame.
     MkConcede
   | -- | The host offers a spectator this seat, a bot's until they take it, or
     -- none any longer.
@@ -386,8 +386,8 @@ seenOf value =
         pure (Ending.MkSeen (Map.fromList marks') (Map.fromList logged') (Seq.fromList lives') Set.empty)
 
 -- | How far each seat has read each game's log (Ending.marks) on the wire.
-marks :: Codec.Codec [((Maybe PlayerId.PlayerId, Natural.Type.Natural), (Natural.Type.Natural, Natural.Type.Natural))]
-marks = Common.list (Common.tuple (Common.tuple (Common.maybe Codec.PlayerId.codec) Common.natural) (Common.tuple Common.natural Common.natural))
+marks :: Codec.Codec [((Maybe PlayerId.PlayerId, Natural.Type.Natural), Log.Mark)]
+marks = Common.list (Common.tuple (Common.tuple (Common.maybe Codec.PlayerId.codec) Common.natural) (Common.tuple Common.natural (Common.tuple Common.natural Common.natural)))
 
 -- | A life trail (Ending.trail) on the wire.
 trail :: Codec.Codec [(Natural.Type.Natural, [(PlayerId.PlayerId, Integer)])]
@@ -613,6 +613,9 @@ data Step
     MkReplied R.Reply
   | -- | Someone else plays this seat from here on.
     MkHanded PlayerId.PlayerId Taker
+  | -- | This seat leaves the game (CR 104.3a) at the next question a seat
+    -- answers, or who plays first at that one's.
+    MkLeft PlayerId.PlayerId
   deriving (Eq, Show)
 
 -- | Who takes a seat over during a game.
@@ -637,12 +640,20 @@ botsAfter =
         MkHanded seat (MkBot _) -> Set.insert seat held
         MkHanded seat (MkPerson _) -> Set.delete seat held
         MkReplied _ -> held
+        MkLeft _ -> held
    in Foldable.foldl' after Set.empty
 
 -- | The next reply, if it is the next step, and the steps after it.
 nextReply :: [Step] -> (Maybe R.Reply, [Step])
 nextReply left = case left of
   MkReplied reply : rest -> (Just reply, rest)
+  _ -> (Nothing, left)
+
+-- | The seat leaving before the next reply, if it is the next step, and the
+-- steps after it.
+nextLeft :: [Step] -> (Maybe PlayerId.PlayerId, [Step])
+nextLeft left = case left of
+  MkLeft seat : rest -> (Just seat, rest)
   _ -> (Nothing, left)
 
 -- | A game as the page playing it keeps it (the host's, for a game with
@@ -889,6 +900,7 @@ savedStep :: (Step, Banks) -> Text.Text
 savedStep (step, clocks) =
   let said = case step of
         MkReplied reply -> Value.pair "reply" (Codec.Reply.toValue reply)
+        MkLeft seat -> Value.pair "left" (Codec.encode Codec.PlayerId.codec seat)
         MkHanded seat taker ->
           Value.pair "handover" . Value.object $
             Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat) : case taker of
@@ -921,7 +933,7 @@ unsaved build kept =
         started <- Common.field "started" fields >>= Common.asInteger
         leaving <- traverse Common.asInteger (Common.optionalField "left" fields)
         pure (Clock.MkKept seat' (Natural.toDouble bank / 1000) started leaving)
-      stepOf fields = (,) <$> maybe (MkReplied <$> (Common.field "reply" fields >>= Codec.Reply.fromValue)) handedOf (Common.optionalField "handover" fields) <*> (Common.field "clocks" fields >>= Codec.decode banksCodec)
+      stepOf fields = (,) <$> maybe (maybe (MkReplied <$> (Common.field "reply" fields >>= Codec.Reply.fromValue)) (fmap MkLeft . Codec.decode Codec.PlayerId.codec) (Common.optionalField "left" fields)) handedOf (Common.optionalField "handover" fields) <*> (Common.field "clocks" fields >>= Codec.decode banksCodec)
       seat value = do
         fields <- Common.asObject value
         (,) <$> (Common.field "deck" fields >>= Common.asText) <*> (Common.field "list" fields >>= Common.asText)

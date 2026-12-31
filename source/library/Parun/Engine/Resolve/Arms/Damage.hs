@@ -101,6 +101,7 @@ import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DiceReading as DiceReading
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EntryController as EntryController
+import qualified Parun.Types.ExcessDestination as ExcessDestination
 import qualified Parun.Types.ExchangeBlocks as ExchangeBlocks
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
@@ -118,6 +119,7 @@ import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -146,6 +148,7 @@ import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
@@ -182,7 +185,7 @@ import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Zone as Zone
 
 dealDamage :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> Resolution.Resolution -> DealDamage.DealDamage -> Game.Type.Game ()
-dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep excess mTally mDamaged mExcessTally unpreventable) = do
+dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep stated mTally mDamaged mExcessTally unpreventable) = do
   -- CR 101.4 / 608.2h: judged on the board the event it is part of began on,
   -- where a payment is part of it too
   -- (osseous-sticktwister-s-damage-counts-a-weakness-sacrificed-beside-it)
@@ -204,6 +207,13 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
         Nothing -> [(Resolution.source resolution, Slots.effectContext gs resolution bindings)]
         Just slot ->
           fmap (\oid -> (oid, Slots.effectContextNaming slot oid gs resolution bindings)) (ListUtils.nubOrd (Slots.objectRefObjects resolution gs (Maybe.fromMaybe (ObjectRef.InSlot slot) sweep)))
+      -- A spell with trample sends its excess to the controller, as
+      -- Super-Duper Death Ray's reminder text says; CR 702.19a covers only an
+      -- attacking creature's
+      -- (super-duper-death-ray-tramples-over-to-the-creatures-controller).
+      source = Resolution.source resolution
+      trampling = Foldable.elem Zone.Stack (fmap Object.zone (Game.lookupObject source gs)) && Projection.hasKeyword Keyword.Trample source gs
+      excess = if trampling && Maybe.isNothing dealer then Just ExcessDestination.ToRecipientController else stated
   pool <- State.gets (Scratch.loopPool . GameState.scratch)
   (dealtEvents, excessDealt) <- do
     -- Read ONCE PER RECIPIENT off the clause that named it, all against the
@@ -1242,9 +1252,15 @@ restartGame performHandAction runSubgame resolution exempt = do
 -- ability (CR 113.7). That object may not survive the subgame (CR 730.4);
 -- bindPlayerSlot then files the winner off-object and liveBindings reads it
 -- back (CR 730.5).
-playSubgame :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> SlotName.SlotName -> Game.Type.Game ()
-playSubgame runSubgame resolving slot = do
+--
+-- A stated starting life total crosses to the runner in Scratch.subgameLife,
+-- closed again for a subgame the next effect plays.
+playSubgame :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlaySubgame.PlaySubgame -> Game.Type.Game ()
+playSubgame runSubgame resolving (PlaySubgame.MkPlaySubgame slot life) = do
+  let startingAt stated g = g {GameState.scratch = (GameState.scratch g) {Scratch.subgameLife = stated}}
+  State.modify' (startingAt life)
   result <- runSubgame
+  State.modify' (startingAt Nothing)
   case result of
     Result.Won winners -> State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList (Foldable.toList winners)))
     -- CR 104.2c.

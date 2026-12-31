@@ -115,6 +115,7 @@ import qualified Parun.Codec.PermanentActed as PermanentActed
 import qualified Parun.Codec.Phase as Phase
 import qualified Parun.Codec.PhaseOut as PhaseOut
 import qualified Parun.Codec.Planeswalk as Planeswalk
+import qualified Parun.Codec.PlaySubgame as PlaySubgame
 import qualified Parun.Codec.PlayerCounters as PlayerCounters
 import qualified Parun.Codec.PlayerQuantity as PlayerQuantity
 import qualified Parun.Codec.PlayerRef as PlayerRef
@@ -351,7 +352,7 @@ codec cardCodec abilityCodec =
           Arm.payload "AttachTargetToEach" AttachTarget.codec Effect.AttachTargetToEach (\x -> case x of Effect.AttachTargetToEach y -> Just y; _ -> Nothing),
           Arm.payload "AttachBound" AttachBound.codec Effect.AttachBound (\x -> case x of Effect.AttachBound y -> Just y; _ -> Nothing),
           Arm.payload "AttachAll" AttachAll.codec Effect.AttachAll (\x -> case x of Effect.AttachAll y -> Just y; _ -> Nothing),
-          Arm.payload "PlaySubgame" SlotName.codec Effect.PlaySubgame (\x -> case x of Effect.PlaySubgame y -> Just y; _ -> Nothing),
+          Arm.payload "PlaySubgame" PlaySubgame.codec Effect.PlaySubgame (\x -> case x of Effect.PlaySubgame y -> Just y; _ -> Nothing),
           Arm.payload "ChoosePlayer" ChoosePlayer.codec Effect.ChoosePlayer (\x -> case x of Effect.ChoosePlayer y -> Just y; _ -> Nothing),
           Arm.payload "ChoosePlayerAtRandom" ChoosePlayerAtRandom.codec Effect.ChoosePlayerAtRandom (\x -> case x of Effect.ChoosePlayerAtRandom y -> Just y; _ -> Nothing),
           Arm.payload "ChoosePermanents" ChoosePermanents.codec Effect.ChoosePermanents (\x -> case x of Effect.ChoosePermanents y -> Just y; _ -> Nothing),

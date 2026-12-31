@@ -109,6 +109,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
+import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -561,7 +562,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating, Grammar.mentioning " escapes with \"" (fugitive quotation)]
+   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating, Grammar.mentioning " escapes with \"" (fugitive quotation)]
 
 -- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
 -- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
@@ -787,7 +788,8 @@ data Rest
 
 -- | "Equipped creature gets +1/+1. If it's a Warrior, it gets +2/+1 instead",
 -- "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as you've
--- completed a dungeon": the first only while the second is not so.
+-- completed a dungeon": the first only while the second is not so. "It gets an
+-- additional +0/+2 as long as you control a Plains": the first as well.
 replacing :: Grammar [Modification] -> Grammar Statics
 replacing quotation =
   let number = Oracle.Filter.Singular
@@ -823,7 +825,19 @@ replacing quotation =
               _ -> Nothing
           )
           (Grammar.both first (Grammar.before ". it " (Grammar.both (Grammar.after said " instead as long as ") Condition.condition)))
-   in Grammar.choice [sorted, gated]
+      further =
+        Grammar.partial
+          (\((f, ms), (ns, c)) -> changing (Affected.Matching f) Nothing ms >>= \a -> changing (Affected.Matching f) (Just c) ns >>= \b -> Just mempty {changes = [a, b]})
+          ( \s -> case changes s of
+              [a, b]
+                | Affected.Matching f <- StaticAbility.affected a,
+                  StaticAbility.affected b == StaticAbility.affected a,
+                  Nothing <- StaticAbility.condition a ->
+                    fmap (\c -> ((f, lefts a), (lefts b, c))) (StaticAbility.condition b)
+              _ -> Nothing
+          )
+          (Grammar.both first (Grammar.before ". it " (Grammar.both (Grammar.after said " as long as ") Condition.condition)))
+   in Grammar.choice [sorted, gated, further]
 
 -- | "As long as ~ is in your graveyard and you control a Mountain, creatures you
 -- control have haste": an ability functioning there (CR 113.6b).
@@ -1726,10 +1740,29 @@ entering quotation =
             always (Grammar.partial (Just . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton) (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> Just e; _ -> Nothing) (Grammar.before ("As " <> Reference.self <> " enters, ") (Conjuring.drafts (\verb _ -> verb <> " ") Reference.you))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
+            always (Grammar.before ("As " <> Reference.self <> " enters, it becomes your choice of ") shaped),
             always (Scope.rarely (Grammar.before "As it enters, choose " chosen)),
             always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price (". if you don't, " <> Reference.self <> " enters tapped")))),
             always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price ". if you don't, it enters tapped")))
           ]
+
+-- | "A 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature
+-- with defender", one of which it is (CR 208.2b).
+shaped :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+shaped =
+  let make kinds ((power, toughness), (tribes, ks)) =
+        EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = toughness, EntryOption.keywords = Set.fromList ks, EntryOption.subtypes = Set.fromList tribes, EntryOption.cardTypes = Set.fromList kinds}
+      match o = Just ((EntryOption.power o, EntryOption.toughness o), (Set.toList (EntryOption.subtypes o), Set.toList (EntryOption.keywords o)))
+      tribe = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      one noun kinds =
+        Grammar.embed (make kinds) match . Grammar.before "a " . Grammar.both (Grammar.both Grammar.digits (Grammar.before "/" Grammar.digits)) . Grammar.before " " $
+          Grammar.both (Grammar.after (Grammar.choice [Grammar.exactly "" [], Grammar.only (Grammar.after tribe " ")]) noun) (Grammar.choice [Grammar.exactly "" [], Grammar.before " with " (Syntax.Keyword.several "and")])
+      options noun kinds = Grammar.embed EntryRewrite.ChoiceOf (\r -> case r of EntryRewrite.ChoiceOf os -> Just os; _ -> Nothing) (Grammar.listed "or" (one noun kinds))
+   in Grammar.choice
+        [ -- What it is already goes unsaid.
+          options "creature" [],
+          Grammar.after (options "artifact creature" [CardType.Artifact, CardType.Creature]) " in addition to its other types"
+        ]
 
 -- | "A flying counter or a hexproof counter on it", one of which it enters with.
 chosenCounters :: Grammar (EntryRewrite.EntryRewrite Ability Effect)

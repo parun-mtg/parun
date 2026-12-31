@@ -328,6 +328,23 @@ stated ofSource sourceStatus =
                   the_ = "you control the " <> Text.unpack noun <> " with " <> best <> " or tied for " <> best
                in fmap (\w -> Grammar.exactly w (ruling (kind, m))) ["you control " <> Text.unpack (Prose.article noun) <> " " <> Text.unpack noun <> " with " <> best <> " among " <> others, the_, the_ <> " among " <> others]
          in Grammar.whereSaid ["with the greatest "] (Grammar.choice (foldMap worded choices))
+      -- "You control artifacts named Crown of Empires and Throne of Empires": some of
+      -- each name, so as many names among them (CR 201.2b).
+      together =
+        let ruling (kind, names) = Comparing.least (List.genericLength names) (Quantity.Count ((permanents (Filter.And [Filter.HasCardType kind, Filter.Or (fmap Filter.HasName names), held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.Names}))
+            nameOf f = case f of
+              Filter.HasName name -> Just name
+              _ -> Nothing
+         in Grammar.mentioning " named " $
+              Grammar.partial
+                (\(kind, names) -> Monad.guard (Foldable.length names > 1) *> Just (ruling (kind, names)))
+                ( \c -> case c of
+                    Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And [Filter.HasCardType kind, Filter.Or fs, _] <- Count.Type.filter n -> do
+                      names <- traverse nameOf fs
+                      Monad.guard (c == ruling (kind, names)) *> Just (kind, names)
+                    _ -> Nothing
+                )
+                (Grammar.before "you control " (Grammar.both (Grammar.spelled (fmap (\t -> (Oracle.Filter.cardType Oracle.Filter.Plural t, t)) [minBound .. maxBound])) (Grammar.before " named " (Grammar.listed "and" Noun.title))))
       isDevotion q = case q of
         Quantity.Devotion _ -> True
         _ -> False
@@ -361,6 +378,8 @@ stated ofSource sourceStatus =
           holding permanents (controlling PlayerRelation.You (Grammar.before "you control " yours)),
           holding permanents (controlling PlayerRelation.Opponent (Grammar.before "an opponent controls " (one Noun.Permanent))),
           holding (const hand) (cardsInHand (Grammar.before "you have " (Grammar.after CounterWord.quantifier " cards in hand"))),
+          -- "You have no land cards in your hand".
+          holding (Count.members Zone.Hand Reference.you) (Grammar.before "you have " (Grammar.after (Grammar.admitting (const ((/= Filter.And []) . snd)) (many Noun.Card)) " in your hand")),
           holding graveyard (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your graveyard")),
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
           Syntax.Scope.rarely (holding (Count.members Zone.Hand Reference.you) (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your hand"))),
@@ -369,6 +388,10 @@ stated ofSource sourceStatus =
           holding permanents (Grammar.before "there are " (Grammar.after (many Noun.Permanent) " on the battlefield")),
           holding permanents (Grammar.after (many Noun.Permanent) " are on the battlefield"),
           holding permanents (Grammar.before "there is " (Grammar.after (one Noun.Permanent) " on the battlefield")),
+          Syntax.Scope.rarely (holding permanents (Grammar.after (one Noun.Permanent) " is on the battlefield")),
+          -- "An Equipment named Groom's Finery is attached to a creature you control".
+          holding permanents (besides (Filter.AttachedTo (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) (Grammar.after (one Noun.Permanent) " is attached to a creature you control")),
+          together,
           holding casts (controlling PlayerRelation.You (Grammar.before "you've cast " (Grammar.after cast " this turn"))),
           drawn (Grammar.before "you've drawn " (Grammar.after CounterWord.quantifier " cards this turn")),
           delirium (Grammar.before "there are " (Grammar.after CounterWord.quantifier " card types among cards in your graveyard")),
@@ -388,6 +411,7 @@ stated ofSource sourceStatus =
           foremost,
           -- CR 700.5.
           Grammar.partial (\(q, k) -> Monad.guard (isDevotion q) *> Just (Comparing.compares q Comparison.LessThan k)) (\c -> case c of Condition.Compares (Compares.MkCompares q Comparison.LessThan (Quantity.Literal k)) | isDevotion q -> Just (q, k); _ -> Nothing) (Grammar.both Count.term (Grammar.before " is less than " Number.several)),
+          Grammar.partial (\(q, k) -> Monad.guard (isDevotion q) *> Just (Comparing.compares q Comparison.AtLeast k)) (\c -> case c of Condition.Compares (Compares.MkCompares q Comparison.AtLeast (Quantity.Literal k)) | isDevotion q -> Just (q, k); _ -> Nothing) (Grammar.both Count.term (Grammar.before " is " (Grammar.after Number.several " or greater"))),
           life (Grammar.before "your life total is " (Grammar.after Grammar.digits " or less")),
           life (Grammar.before "you have " (Grammar.after Grammar.digits " or less life")),
           holding permanents (besides (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)) (Grammar.after (one Noun.Permanent) " is attacking you")),
@@ -509,6 +533,7 @@ happened =
           Syntax.Scope.rarely (Comparing.threshold (Comparing.compares resolved Comparison.Exactly) (Grammar.before "it's the " (Grammar.closed nth " time"))),
           -- CR 505.1.
           Grammar.exactly "it's your main phase" (Condition.Any [phase Phase.PrecombatMain, phase Phase.PostcombatMain]),
+          Grammar.exactly "it's a main phase" (Condition.Any [phaseOf Count.anyone Phase.PrecombatMain, phaseOf Count.anyone Phase.PostcombatMain]),
           -- CR 508.1a: what attacked, with its power as the turn's record has it.
           Comparing.reached stormed (Grammar.before "you attacked with creatures with total power " (Grammar.closed Grammar.digits " or greater this combat")),
           Grammar.exactly "it's the first combat phase of the turn" (Comparing.compares (Quantity.PhasesBegunThisTurn PhaseSelector.CombatPhase) Comparison.Exactly 1)
@@ -529,7 +554,11 @@ attacked ending =
 
 -- | A phase of your turn.
 phase :: Phase.Phase -> Condition.Condition
-phase p = Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn Reference.you))
+phase = phaseOf Reference.you
+
+-- | A phase of those players' turns.
+phaseOf :: PlayerRef.PlayerRef -> Phase.Phase -> Condition.Condition
+phaseOf who p = Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn who))
 
 -- | How players and the source stand now.
 standing :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Conjunct) -> Grammar Condition.Condition
@@ -763,6 +792,37 @@ ofNamed =
           (\(slot, m) -> Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m))) Comparison.GreaterThan (Quantity.Measure m)))
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m))) Comparison.GreaterThan (Quantity.Measure n)) | m == n -> Just (slot, m); _ -> Nothing)
           (Grammar.both (another (Grammar.after present_ " has greater ")) (Grammar.after (Grammar.spelled [(Text.pack "power", Measure.Power), (Text.pack "toughness", Measure.Toughness), (Text.pack "mana value", Measure.ManaValue)]) (" than " <> Reference.self)))
+      -- "It has greater power or toughness than ~": in either.
+      surpassing =
+        let over slot m = Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m))) Comparison.GreaterThan (Quantity.Measure m))
+            ruling slot = Condition.Any (fmap (over slot) [Measure.Power, Measure.Toughness])
+         in Grammar.embed
+              ruling
+              (\c -> case c of Condition.Any (Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot _)) _ _) : _) -> Just slot; _ -> Nothing)
+              (Grammar.after (another present_) (" has greater power or toughness than " <> Reference.self))
+      -- "It entered from your graveyard or you cast it from your graveyard" (CR
+      -- 400.7, CR 601.2a).
+      raised =
+        let ruling (slot, relation) = Condition.Any (fmap (Comparing.least 1 . Quantity.AgainstSlot . AgainstSlot.MkAgainstSlot slot) (risen relation))
+         in Grammar.embed
+              ruling
+              (\c -> case c of Condition.Any (Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.EnteredFrom (InZone.MkInZone _ (PlayerRef.Relative relation))))) _ _) : _) -> Just (slot, relation); _ -> Nothing)
+              (Grammar.both (another (Grammar.after present_ " ")) (Grammar.spelled graves))
+      -- "One or more of them entered from a graveyard or was cast from a graveyard",
+      -- whoever cast it.
+      exhumed =
+        let entered = Quantity.EnteredFrom (InZone.MkInZone Zone.Graveyard Count.anyone)
+            wasCast_ = Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = Count.anyone, CastFrom.from = Just (InZone.MkInZone Zone.Graveyard Count.anyone), CastFrom.ordinal = Nothing}
+            ruling slot = Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound slot) (Filter.And []) (Aggregation.Total (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus entered wasCast_))))))
+         in Grammar.embed
+              ruling
+              (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Scope.OverBound _ slot <- Count.Type.scope n -> Just slot; _ -> Nothing)
+              (Grammar.admitting (\s slot -> Syntax.Scope.much s == Just (Quantity.BoundCount slot)) (Grammar.exactly "one or more of them entered from a graveyard or was cast from a graveyard" Target.becameSlot))
+      -- CR 508.5, of the creature that attacked.
+      besieged =
+        Grammar.admitting
+          (\s _ -> Foldable.elem Trigger.attackingCreature (Syntax.Scope.antecedent s))
+          (Grammar.exactly "you're the defending player" (Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.OverPlayers (PlayerRef.DefendingPlayerOfBound Trigger.attackingCreature)) (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.You)) Aggregation.Members))))
       -- CR 601.2, CR 400.7d.
       wasCast =
         Grammar.embed
@@ -850,6 +910,10 @@ ofNamed =
           level,
           -- A spell targeted.
           paidFor (\s slot -> Foldable.elem slot (Syntax.Scope.spells s)),
+          surpassing,
+          raised,
+          exhumed,
+          besieged,
           wasCast,
           Grammar.embed (uncurry then_) past (Grammar.choice [spent, unspent, having, kicked, described " was " those, Syntax.Scope.rarely carded, denying " wasn't " those, controlled (Grammar.before "you controlled " (another those))]),
           (Grammar.embed (uncurry then_) past standing_) {Grammar.parse = \s t -> Grammar.parse (Grammar.embed (uncurry then_) past (Grammar.admitting (const (\(slot, _) -> aSpell s || Syntax.Scope.lax s || slot == Target.becameSlot)) standing_)) s t}
@@ -895,6 +959,16 @@ bearing existing =
           Grammar.both (Grammar.closed (Grammar.choice [Reference.that, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it")]) " has ") (Grammar.closed amounts " on it")
         ]
           <> (Monad.guard existing *> [flipped (Grammar.both (Grammar.before "there are " (Grammar.closed many " on ")) (Grammar.choice [self, it]))])
+
+-- | Whose graveyard something entered from or you cast it from, in words.
+graves :: [(Text.Text, PlayerRelation.PlayerRelation)]
+graves = fmap (\(whose, relation) -> (Text.pack ("entered from " <> whose <> " graveyard or you cast it from " <> whose <> " graveyard"), relation)) [("your", PlayerRelation.You), ("a", PlayerRelation.AnyPlayer)]
+
+-- | Either of the ways out of it.
+risen :: PlayerRelation.PlayerRelation -> [Quantity.Quantity]
+risen relation =
+  let graveyard = InZone.MkInZone Zone.Graveyard (PlayerRef.Relative relation)
+   in [Quantity.EnteredFrom graveyard, Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = Reference.you, CastFrom.from = Just graveyard, CastFrom.ordinal = Nothing}]
 
 -- | From where the source was cast, by whomever.
 whoeverCast :: Maybe Zone.Zone -> CastFrom.CastFrom
@@ -971,6 +1045,16 @@ paid =
       extra =
         let asking s = Grammar.choice (foldMap (\slot -> [asked (Comparing.least 1 (Quantity.WasBound slot)) (Grammar.choice [Grammar.word (Reference.self <> "'s additional cost was paid"), Grammar.partial (\who -> Monad.guard (who == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Grammar.after (Reference.pronoun "its") " additional cost was paid")])]) (Syntax.Scope.extra s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (asking s) s t, Grammar.render = \s c -> Grammar.render (asking s) s c}
+      -- "The {1}{B} cost was paid", in place of its mana cost (CR 118.9).
+      substituted =
+        let taken = Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatAlternativeCost"))
+            asking m =
+              Grammar.choice
+                [ Grammar.partial (\x -> Monad.guard (x == m) *> Just (Comparing.least 1 taken)) (\c -> Monad.guard (c == Comparing.least 1 taken) *> Just m) (Grammar.before "the " (Grammar.after Cost.mana " cost was paid")),
+                  Grammar.exactly "that cost wasn't paid" (Comparing.compares taken Comparison.Exactly 0)
+                ]
+            asked_ s = Grammar.choice (foldMap (pure . asking) (Syntax.Scope.substitute s))
+         in Grammar.mentioning " cost was" Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (asked_ s) s t, Grammar.render = \s c -> Grammar.render (asked_ s) s c}
       kicked = times (KeywordDesignator.Printed KeywordFamily.Kicker)
       uncastFromHand = Comparing.compares (Quantity.WasCastFrom (youCast (Just Zone.Hand))) Comparison.Exactly 0
       inHand = Filter.WasCastFrom (Just Zone.Hand)
@@ -983,6 +1067,13 @@ paid =
           (Comparing.least 1 . Quantity.CastUsing . KeywordDesignator.OfFamily)
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfFamily k)) Comparison.AtLeast (Quantity.Literal 1)) -> Just k; _ -> Nothing)
           (Grammar.closed (Grammar.choice [Grammar.before (Reference.self <> "'s ") other, Grammar.partial (Just . snd) (\k -> Just ((), k)) (Grammar.both (Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Reference.pronoun "its ")) other)]) " cost was paid")
+      -- Of the spell that became the source this turn (CR 400.7d), whatever has been
+      -- named since: nothing else says what it was cast for.
+      lately =
+        Grammar.embed
+          (\k -> Condition.All [Comparing.least 1 (Quantity.CastUsing (KeywordDesignator.OfFamily k)), Comparing.least 1 Quantity.EnteredThisTurn])
+          (\c -> case c of Condition.All [Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfFamily k)) _ _), _] -> Just k; _ -> Nothing)
+          (Grammar.before "its " (Grammar.closed other " cost was paid this turn"))
       other = Grammar.spelled (Foldable.concatMap (\k -> fmap (\w -> (Text.toLower w, k)) (Oracle.Keyword.family k)) [KeywordFamily.Emerge, KeywordFamily.Freerunning, KeywordFamily.Madness, KeywordFamily.Mayhem, KeywordFamily.Prowl, KeywordFamily.Sneak, KeywordFamily.Spectacle, KeywordFamily.Surge])
       gifted = times (KeywordDesignator.Printed KeywordFamily.Gift)
    in Grammar.choice
@@ -994,6 +1085,7 @@ paid =
           Grammar.exactly "the gift was promised" (Comparing.least 1 gifted),
           Grammar.exactly "the gift wasn't promised" (Comparing.compares gifted Comparison.Exactly 0),
           alternatively,
+          lately,
           was " was cast" (Comparing.least 1 (Quantity.WasCastFrom (whoeverCast Nothing))),
           was " wasn't cast" (Comparing.compares (Quantity.WasCastFrom (whoeverCast Nothing)) Comparison.Exactly 0),
           was " was cast from your graveyard" (Comparing.least 1 (Quantity.WasCastFrom (whoeverCast (Just Zone.Graveyard)))),
@@ -1007,6 +1099,8 @@ paid =
           -- CR 701.4b.
           Grammar.exactly "a Dragon was beheld" (Comparing.least 1 (Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatBeheldObject")))),
           extra,
+          substituted,
+          Grammar.choice (fmap (\(words_, relation) -> was (" " <> Text.unpack words_) (Condition.Any (fmap (Comparing.least 1) (risen relation)))) graves),
           Grammar.exactly "tribute wasn't paid" (Comparing.compares Quantity.TributeWasPaid Comparison.AtMost 0),
           adamant,
           alike,
@@ -1121,6 +1215,7 @@ neverNegative q = case q of
   Quantity.TimesPaid _ -> True
   Quantity.AsCast n -> neverNegative n
   Quantity.CastUsing _ -> True
+  Quantity.EnteredThisTurn -> True
   Quantity.ManaSpent _ -> True
   Quantity.IsMonarch _ -> True
   Quantity.HasDesignation _ -> True

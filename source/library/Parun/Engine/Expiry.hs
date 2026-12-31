@@ -420,8 +420,9 @@ openPermissions pid oid gs = filter (\permission -> permissionOpen pid permissio
 -- CR 611.2: a moment at which a stored duration can end. Each sweep below names
 -- its moment, and endsAt alone says which expiries end there.
 data Moment
-  = -- | CR 514.2: the cleanup step.
-    Cleanup
+  = -- | CR 514.2: the cleanup step, and whether "until end of turn" and "this
+    -- turn" effects end at it (PlayerEffect.turnEffectsLast).
+    Cleanup Bool
   | -- | CR 500.1 / 611.2a: the turn ends, after its last step.
     TurnEnded
   | -- | CR 611.2a / 800.4m: this seat's turn begins, or would have.
@@ -456,7 +457,11 @@ data Moment
 -- ONE test every sweep and every early ending asks.
 endsAt :: GameState.GameState -> Moment -> ObjectId.ObjectId -> Expiry.Expiry -> Bool
 endsAt gs moment source expiry =
-  let departedTurnOf p = moment == TurnOf p && Foldable.notElem p (Game.stillPlaying gs)
+  let atCleanup = case moment of
+        Cleanup _ -> True
+        _ -> False
+      turnEffectsEnd = moment == Cleanup True
+      departedTurnOf p = moment == TurnOf p && Foldable.notElem p (Game.stillPlaying gs)
       -- CR 500.1 / 725.1f: the turn ends. At its cleanup step, except that a turn
       -- whose phases are reversed (Topsy Turvy) takes that step second, so its
       -- cleanup step ends it only when nothing but cleanup steps is left
@@ -465,7 +470,7 @@ endsAt gs moment source expiry =
       -- gone.
       turnEnding =
         moment == TurnEnded
-          || ( moment == Cleanup
+          || ( atCleanup
                  && ( not (TurnRegisters.phasesReversed (GameState.turn gs))
                         || Foldable.all (== Phase.Ending EndingStep.Cleanup) (TurnRegisters.remaining (GameState.turn gs))
                     )
@@ -478,14 +483,14 @@ endsAt gs moment source expiry =
         )
           || Foldable.any departedTurnOf (AfterTurn.player afterTurn)
    in case expiry of
-        Expiry.AtCleanup -> moment == Cleanup
+        Expiry.AtCleanup -> turnEffectsEnd
         -- CR 611.2a.
         Expiry.Never -> False
         Expiry.Perpetual _ -> False
         -- CR 514.2: a stated "until end of turn" ends it at cleanup as well.
         Expiry.While (While.MkWhile you cond Nothing limit) ->
           (moment == Settle && not (conditionHolds you source cond gs))
-            || (moment == Cleanup && limit == WhileLimit.UntilEndOfTurn)
+            || (turnEffectsEnd && limit == WhileLimit.UntilEndOfTurn)
         -- CR 611.2b: not yet begun, so nothing ends it; sweepConditional begins it
         -- or holds it off the board.
         Expiry.While (While.MkWhile _ _ (Just _) _) -> False
@@ -510,7 +515,7 @@ endsAt gs moment source expiry =
         -- (CR 702.26d), so its step waits. Dropped as hygiene once its object is
         -- gone.
         Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf step oid) ->
-          (moment == Cleanup && Maybe.isNothing (Game.lookupObject oid gs))
+          (atCleanup && Maybe.isNothing (Game.lookupObject oid gs))
             || ( Set.member oid (GameState.battlefield gs)
                    && Foldable.any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) (View.controllerOf oid gs)
                )
@@ -542,10 +547,10 @@ endsAt gs moment source expiry =
         -- CR 611.2a / 500.8: reachCombatPhase ends or pins it as its phase is
         -- reached, so only a row whose phase the turn never reached (CR 725.1d) is
         -- left for the cleanup. Hygiene: `begun` never applies the row.
-        Expiry.DuringAddedCombatPhase _ -> moment == Cleanup
+        Expiry.DuringAddedCombatPhase _ -> atCleanup
         -- CR 506.1: nothing ends it before reachCombatPhase pins it. Hygiene:
         -- dropped once its object is gone.
-        Expiry.DuringCombatPhaseOfControllerOf oid -> moment == Cleanup && Maybe.isNothing (Game.lookupObject oid gs)
+        Expiry.DuringCombatPhaseOfControllerOf oid -> atCleanup && Maybe.isNothing (Game.lookupObject oid gs)
         -- CR 500.5a: EQUALITY on the selector -- dropAtEndOf says why.
         Expiry.AtEndOf window -> moment == EndOf window
         -- CR 500.5 / 500.5a: the first combat phase of that turn to end ends
@@ -558,7 +563,7 @@ endsAt gs moment source expiry =
         Expiry.WhenPaid paid -> moment == PaidFor (PaidExpiry.resolution paid)
         -- CR 611.2a: ended by its use, and at cleanup, since every printed
         -- producer also says "this turn".
-        Expiry.WhenUsed _ -> moment == Used || moment == Cleanup
+        Expiry.WhenUsed _ -> moment == Used || turnEffectsEnd
         -- CR 611.2a / 701.27b. A source that has left the game's objects (CR
         -- 400.7) can never turn face down, so the row is dropped at the next
         -- settle: Parun.Engine.Interchangeable still reads every row's timestamp.
@@ -620,11 +625,16 @@ sweep moment gs = keepWhere (\source -> not . endsAt gs moment source) gs
 -- ruling;
 -- data/scenarios/stolen-uniform-unattaches-the-equipment-when-control-returns-at-cleanup.json).
 dropAtCleanup :: GameState.GameState -> GameState.GameState
-dropAtCleanup gs =
-  let swept = sweep Cleanup gs
+dropAtCleanup = dropAtCleanupIf True
+
+-- `dropAtCleanup`, or for False one at which "until end of turn" and "this turn"
+-- effects don't end, saddled (CR 702.171b) among them.
+dropAtCleanupIf :: Bool -> GameState.GameState -> GameState.GameState
+dropAtCleanupIf turnEffectsEnd gs =
+  let swept = sweep (Cleanup turnEffectsEnd) gs
       -- The group Engine.cleanupSecondAction's bracket froze.
       ended = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
-      ending entry = Foldable.any (endsAt gs Cleanup (DelayedTrigger.source entry)) (DelayedTrigger.expiry entry)
+      ending entry = Foldable.any (endsAt gs (Cleanup turnEffectsEnd) (DelayedTrigger.source entry)) (DelayedTrigger.expiry entry)
       -- Only an entry that could fire now: one waiting for a later turn's onset
       -- has nothing left to see, and goes as any other row does.
       lapse entry
@@ -638,7 +648,7 @@ dropAtCleanup gs =
       kept = Seq.fromList (Maybe.mapMaybe lapse (Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))))
    in -- Rule 702.171b's mark holds no Expiry, so traverseExpiries does not walk it.
       swept
-        { GameState.objects = clearedSaddles (GameState.objects swept),
+        { GameState.objects = (if turnEffectsEnd then clearedSaddles else id) (GameState.objects swept),
           GameState.stored = (GameState.stored swept) {StoredEffects.delayedTriggers = kept}
         }
 

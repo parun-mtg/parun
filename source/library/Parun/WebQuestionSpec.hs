@@ -178,6 +178,7 @@ import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.ScenarioFailure as Failure
@@ -905,7 +906,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     -- The note on the first half's side.
     Spec.assertEqWith s "given flashback" (sheetIn Zone.Graveyard withLier) (Just (Right (take 1 printedText <> [Text.pack "Its abilities have changed; this text may be out of date."] <> drop 1 printedText)))
 
-  Spec.it s "CR 104.3a the question's foot carries the auto-pass level and the turn bar the settings button, whose concession leaves at the seat's priority" $ do
+  Spec.it s "CR 104.3a the question's foot carries the auto-pass level and the turn bar the settings button, whose concession leaves at once" $ do
     let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         asked = Question.Web.view Wording.unnamed request Question.Web.blank
         watched = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] False request Question.Web.blank)
@@ -916,7 +917,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         level html = foot html >>= \inner -> Html.labelled (Text.pack "button") (Text.pack "Auto") inner >>= \path -> Html.handler (Text.pack "click") path inner
         stepped pending = fmap (\event -> Question.Web.step Wording.unnamed pending Set.empty event Text.empty) (conceding (Question.Web.view Wording.unnamed pending Question.Web.blank))
     Spec.assertEqWith s "the menu's Concede leaves at once" (stepped request) (Just Question.Web.MkConceded)
-    Spec.assertEqWith s "CR 724.6 but passes where the seat decides for another" (stepped request {Request.question = (Request.question request) {Question.for = Just S.bob}}) (Just (Question.Web.MkReplied (R.Number 0)))
+    Spec.assertEqWith s "CR 724.6 its own, where the seat decides for another" (stepped request {Request.question = (Request.question request) {Question.for = Just S.bob}}) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "CR 730.1a in a subgame too" (stepped request {Request.depth = 1}) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "and while the engine moves on, the board only watched" (conceding watched) (Just Question.Web.MkConcede)
     Spec.assertEqWith s "the level is chosen in the foot" (level asked) (Just (Question.Web.MkLevel Stops.auto))
@@ -924,18 +925,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "aria-pressed=\"false\">Auto</button>") . Html.toText) (foot watched)) "not disabled while watching"
     Spec.assertBool s (maybe False (not . Text.isInfixOf (Text.pack "Concede") . Html.content) prompt) "the prompt does not concede"
 
-  Spec.it s "CR 104.3a / 104.2a in a game of two the menu concedes at once at any question, which ends the game" $ do
+  Spec.it s "CR 104.3a / 104.2a the menu concedes at once at any question of a game, which ends one of two" $ do
     let choosing gs = requestFor gs (Prompt.DeclareMulligan (Decider.MkDecider S.alice) S.alice (MulliganOffer.MkMulliganOffer 0 1))
         menu = Html.search (Text.isPrefixOf (Text.pack "<button class=\"settings-button\"") . Html.toText)
         conceding request = let html = Question.Web.view Wording.unnamed request Question.Web.blank in menu html >>= \path -> Html.handler (Text.pack "concede") path html
         stepped request = fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (conceding request)
-        waiting gs conceded = maybe Text.empty Html.toText (Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] conceded (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank)
     Spec.assertEqWith s "at priority" (stepped (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "at another question" (stepped (choosing (Setup.emptyGame S.bothPlayers))) (Just Question.Web.MkConceded)
-    Spec.assertEqWith s "not offered at another question of a game of three" (conceding (choosing S.threePlayerGame)) Nothing
-    Spec.assertEqWith s "nor of a subgame (CR 730.1a)" (conceding (choosing (Setup.emptyGame S.bothPlayers)) {Request.depth = 1}) Nothing
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "You concede when") (waiting (Setup.emptyGame S.bothPlayers) True))) "nothing left to wait for"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (waiting S.threePlayerGame True)) "but in a game of three"
+    Spec.assertEqWith s "at another question of a game of three" (stepped (choosing S.threePlayerGame)) (Just Question.Web.MkConceded)
+    Spec.assertEqWith s "and of a subgame (CR 730.1a)" (stepped (choosing (Setup.emptyGame S.bothPlayers)) {Request.depth = 1}) (Just Question.Web.MkConceded)
+    Spec.assertEqWith s "not before the game begins (CR 103.1)" (conceding (choosing S.threePlayerGame) {Request.view = Nothing}) Nothing
 
   Spec.it s "CR 117.1 the board watched says no one holds priority, not redrawn as it passes" $ do
     let gs = inMain (Setup.emptyGame S.bothPlayers)
@@ -990,9 +989,6 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "concedes" (on "concede" (waiting False)) (Just Question.Web.MkConcede)
     Spec.assertEqWith s "and once conceded, leaves" (on "home" (waiting True)) (Just (Question.Web.MkAway Question.Web.MkHome))
     Spec.assertEqWith s "but concedes no more" (on "concede" (waiting True)) Nothing
-    Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (Html.toText (Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] True request Question.Web.blank)))) "saying so while the engine moves on too"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (Html.toText (waiting True))) "saying when it lands"
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "You concede") (Html.toText (waiting False)))) "and only once conceded"
 
   Spec.it s "CR 402.3 a request the screen's seat was not asked draws no board of the seat asked" $ do
     elves <- S.printingOf s registry "Llanowar Elves"
@@ -1462,7 +1458,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (named (Prompt.ChooseRollModifier alice S.alice ((Just w1, Just (0, chaos)) :| [(Nothing, Nothing)])) "Your Wall of Fortune 0/4: die 1, showing {CHAOS}") "CR 901.3a a modifier names the planar die's face"
     Spec.assertBool s (named (Prompt.RerollDice alice S.alice (chaos :| []) Nothing) "The die showing {CHAOS}") "CR 901.3a a reroll of several names the planar die's face"
     Spec.assertBool s (named (Prompt.RerollDice alice S.alice (ThrowResult.DieCameUp 5 :| [ThrowResult.DieCameUp 2]) Nothing) "The die showing 5") "CR 706.2b a reroll of several names each die by its result"
-    Spec.assertBool s (named (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 Nothing) "Decrease the die showing {CHAOS} by 1") "CR 901.3a an adjustment names the planar die's face"
+    Spec.assertBool s (named (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 RollShift.eitherWay Nothing) "Decrease the die showing {CHAOS} by 1") "CR 901.3a an adjustment names the planar die's face"
     let reflip = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads.") (Html.content reflip)) "a reflip names its coin and every coin of its unit"
     Spec.assertBool s (button "Reflip" reflip && button "Keep it" reflip) "a reflip is a yes or no"
@@ -1477,7 +1473,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "The coins: tails (your Wall of Fortune 0/4), heads (Player 2).") (Html.content reflipFor)) "CR 608.2d a reflip's coins beside whom each is for"
     Spec.assertBool s (Text.isInfixOf (Text.pack "For Player 2.") (Html.content reflipFor)) "CR 608.2d whom the coin offered is for"
     let thrownBeside = gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownBeside = Seq.singleton (ThrownBeside.MkThrownBeside S.bob [(Nothing, ThrowResult.DieCameUp 10)])}}
-        shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (Right 10 :| []) 1 Nothing)) Question.Web.blank
+        shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (Right 10 :| []) 1 RollShift.eitherWay Nothing)) Question.Web.blank
     Spec.assertBool s (Text.isInfixOf (Text.pack "Thrown at the same time by Player 2: 10.") (Html.content shift)) "CR 608.2f a result is adjusted beside another player's"
     Spec.assertBool s (button "Increase the die showing 10 by 1" shift && button "None" shift) "CR 706.2b an adjustment names its die, or none"
     let results = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 3], [])]))
@@ -4344,7 +4340,7 @@ playedThrough dataRoot s registry name at kind taps = do
             IORef.writeIORef after (Just (Asked.game asked))
             Exception.Extra.throw PlayedThrough.MkPlayedThrough
           _ -> pure (S.identityAnswer prompt)
-  ended <- Exception.try (Scenario.branch registry at (const False) onward scenario)
+  ended <- Exception.try (Scenario.branch const registry at (const False) onward scenario)
   done <- IORef.readIORef after
   shown <- IORef.readIORef answered'
   case (ended, done) of

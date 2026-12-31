@@ -17,6 +17,13 @@ spec s = Spec.describe s "Parun.Codec.Supertype" $ do
       Supertype.Basic
       " \"Basic\" "
 
+  Spec.it s "Host" $
+    CommonSpec.assertCodec
+      s
+      Supertype.codec
+      Supertype.Host
+      " \"Host\" "
+
   Spec.it s "Legendary" $
     CommonSpec.assertCodec
       s

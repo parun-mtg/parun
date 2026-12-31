@@ -15,6 +15,7 @@ import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollModifier as RollModifier
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
@@ -85,8 +86,8 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
       ModifiedRoll.MkModifiedRoll
         { ModifiedRoll.sides = Nothing,
           ModifiedRoll.natural = Nothing,
-          ModifiedRoll.modifier = RollModifier.IncreaseOrDecrease 1,
+          ModifiedRoll.modifier = RollModifier.Shift (RollShift.MkRollShift 1 RollShift.eitherWay),
           ModifiedRoll.cost = Just Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.PayLife (CostAmount.Fixed 1)]},
           ModifiedRoll.limit = PermissionLimit.OnceEachTurn
         }
-      " {\"modifier\":{\"type\":\"IncreaseOrDecrease\",\"value\":1},\"cost\":{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":1}}]},\"limit\":\"OnceEachTurn\"} "
+      " {\"modifier\":{\"type\":\"Shift\",\"value\":{\"amount\":1}},\"cost\":{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":1}}]},\"limit\":\"OnceEachTurn\"} "
