@@ -18,7 +18,8 @@ codec =
       Arm.nullary "Defending" SourcePlayer.Defending,
       Arm.nullary "Attacking" SourcePlayer.Attacking,
       Arm.nullary "AttackedThisTurn" SourcePlayer.AttackedThisTurn,
-      Arm.nullary "Owner" SourcePlayer.Owner
+      Arm.nullary "Owner" SourcePlayer.Owner,
+      Arm.nullary "Controller" SourcePlayer.Controller
     ]
 
 tagOf :: SourcePlayer.SourcePlayer -> String
@@ -31,3 +32,4 @@ tagOf x = case x of
   SourcePlayer.Attacking -> "Attacking"
   SourcePlayer.AttackedThisTurn -> "AttackedThisTurn"
   SourcePlayer.Owner -> "Owner"
+  SourcePlayer.Controller -> "Controller"

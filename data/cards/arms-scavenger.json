@@ -1,0 +1,210 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Arms Scavenger",
+      "oracleText": "At the beginning of your upkeep, draft a card from Arms Scavenger's spellbook, then exile it. Until end of turn, you may play that card.\nEquip abilities you activate cost {1} less to activate.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "ModifyCost",
+            "value": {
+              "change": {
+                "type": "Reduce",
+                "value": {
+                  "amount": [
+                    {
+                      "type": "Generic",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              "matching": {
+                "type": "And",
+                "value": []
+              },
+              "subject": {
+                "type": "Activations",
+                "value": {
+                  "grantedBy": {
+                    "type": "OfFamily",
+                    "value": "Equip"
+                  }
+                }
+              }
+            }
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Beginning",
+                "value": "Upkeep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Boots of Speed"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ceremonial Knife"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cliffhaven Kitesail"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Colossus Hammer"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Dueling Rapier"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Goldvein Pick"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jousting Lance"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mask of Immolation"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mirror Shield"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Relic Axe"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Rogue's Gloves"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Scavenged Blade"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Shield of the Realm"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spare Dagger"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Tormentor's Helm"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice",
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          },
+                          "slot": "exiled",
+                          "zone": "Exile"
+                        }
+                      },
+                      {
+                        "type": "GrantPlayFromExile",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "exiled"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Warrior"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

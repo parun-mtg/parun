@@ -293,6 +293,7 @@ commands mood =
     Copying.whichever,
     Grammar.only Offer.copying,
     Grammar.only Offer.elected,
+    Offer.raided,
     Picking.picked Counters.counters,
     Grammar.only Counters.distributed,
     Grammar.only (Counters.numbered Counters.uncounting),

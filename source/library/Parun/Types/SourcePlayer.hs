@@ -7,7 +7,9 @@ import qualified Numeric.Natural as Natural
 -- | Which players an ability's source names, read off the source itself by
 -- Parun.Engine.SourceContext.sourcePlayersOf.
 data SourcePlayer
-  = -- | CR 303.4b: the player the source enchants.
+  = -- | CR 109.5: the source's controller, where a filter's "you" is someone else.
+    Controller
+  | -- | CR 303.4b: the player the source enchants.
     Enchanted
   | -- | CR 303.4b / 110.2: the controller of the object the source is attached to.
     HostController

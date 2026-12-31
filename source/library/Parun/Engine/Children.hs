@@ -784,6 +784,7 @@ filterChildren children predicate = case predicate of
   -- A nest rather than a connective: the same candidate, but under another "you".
   Filter.FromPerspective (FilterPerspective.OfBound name) f -> liftA2 (Filter.FromPerspective . FilterPerspective.OfBound) (slot children SlotArity.One name) (nest children f)
   Filter.FromPerspective whose@(FilterPerspective.OfHolder _) f -> fmap (Filter.FromPerspective whose) (nest children f)
+  Filter.FromPerspective whose@(FilterPerspective.NamedBySource _) f -> fmap (Filter.FromPerspective whose) (nest children f)
   Filter.HoldsBoundAtLeast (HoldsBound.MkHoldsBound holder reading n name f) -> Filter.HoldsBoundAtLeast <$> liftA2 (HoldsBound.MkHoldsBound holder reading n) (slot children SlotArity.Many name) (nest children f)
   Filter.TappedForManaThisTurn f -> fmap Filter.TappedForManaThisTurn (nest children f)
   Filter.IsAttackedBy f -> fmap Filter.IsAttackedBy (nest children f)
@@ -4108,6 +4109,7 @@ sourcePlayerReads which = case which of
   SourcePlayer.Attacking -> Nothing
   SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
   SourcePlayer.Owner -> Nothing
+  SourcePlayer.Controller -> Nothing
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
 ruleAbilitiesChildren :: (Applicative f) => RuleChildren f -> RuleAbilities.RuleAbilities -> f RuleAbilities.RuleAbilities

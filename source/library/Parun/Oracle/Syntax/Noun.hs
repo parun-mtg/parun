@@ -726,7 +726,16 @@ qualifiers kind number =
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
       produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource]
       more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, chosen, unchosen number, namesake, prevalent, equalled, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
-      equalled = likened " with the same mana value as " (Filter.Shares Trait.ManaValue) (\f -> case f of Filter.Shares Trait.ManaValue a -> Just a; _ -> Nothing) (const (Grammar.choice []))
+      -- "With the same mana value as that spell", as it last was on the stack (CR
+      -- 202.3e, CR 608.2h).
+      equalled =
+        let worth a = case a of
+              Anchor.Bound Nothing slot -> Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.OfBound (BoundMeasure.MkBoundMeasure slot Measure.ManaValue)))
+              _ -> Filter.Shares Trait.ManaValue a
+            bound f = case f of
+              Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.OfBound (BoundMeasure.MkBoundMeasure slot Measure.ManaValue))) -> Just (Anchor.Bound Nothing slot)
+              _ -> Nothing
+         in likened " with the same mana value as " worth bound (const (Grammar.choice []))
       prevalent :: Grammar.Grammar Scope.Scope Conjunct
       prevalent = Grammar.exactly " of the most prevalent creature type in your library" (Filter.Shares Trait.CreatureType (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.LibraryCards SelfInclusion.IncludesCandidate (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons

@@ -191,6 +191,7 @@ within s =
           Scope.quoted = True,
           Scope.title = Scope.title s,
           Scope.spellbook = Scope.spellbook s,
+          Scope.forgone = Scope.forgone s,
           Scope.permanent = True,
           Scope.kinds = kinds,
           Scope.host = (Monad.guard (attached Subtype.Equipment) *> [Text.pack "equipped creature"]) <> (Monad.guard (attached Subtype.Aura) *> [Text.pack "enchanted creature"]),

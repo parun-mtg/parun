@@ -91,6 +91,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -168,6 +169,7 @@ import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -221,12 +223,12 @@ entries =
     entry "your opponents can't cast spells with mana value greater than the number of turns they have begun" . Governed . forbidding PlayerRelation.Opponent $
       PlayerEffect.CantCastMatching (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan Operand.EnclosingAmount)) (Just (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan you)),
     entry "it's in your graveyard" . Asked . least 1 $
-      Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound Target.becameSlot, Count.filter = Filter.And [Filter.IsInZone Zone.Graveyard, owned], Count.aggregation = Aggregation.Members},
+      Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Graveyard you), Count.filter = Filter.IsBound Target.becameSlot, Count.aggregation = Aggregation.Members},
     entry "cast from among cards you drew this turn" (Described (drawnBy PlayerRelation.You)),
     entry "cast from among cards your opponents drew this turn" (Described (drawnBy PlayerRelation.Opponent)),
     after [exiled] "for as long as each of them remain exiled, its owner may play it" $
       let each = slot "exiledCard"
-       in Instructed [loop (ObjectRef.InSlot exiled) each True [Effect.GrantPlayFromExile (granting (ObjectRef.InSlot each)) {GrantPlayFromExile.player = PlayerRef.HolderOfBound Holder.Owner Hop.Itself each}]],
+       in Instructed [loop (ObjectRef.InSlot exiled) each False [Effect.GrantPlayFromExile (granting (ObjectRef.InSlot each)) {GrantPlayFromExile.player = PlayerRef.HolderOfBound Holder.Owner Hop.Itself each}]],
     entry "put a random instant card from your library into your graveyard. then put a random sorcery card from your library into your graveyard" $
       Instructed (fmap (\kind -> moving Zone.Graveyard (seeking you (Filter.HasCardType kind) (Quantity.Literal 1)) Nothing LibraryPlacement.defaultValue) [CardType.Instant, CardType.Sorcery]),
     after [slot "sought"] "put one of them onto the battlefield and shuffle the other into your library" $
@@ -280,13 +282,6 @@ entries =
       Instructed [moving Zone.Hand (seeking you (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) weeded) Nothing LibraryPlacement.defaultValue],
     entry "the mana value of that card plus one" . Amount . Quantity.Arithmetic . Arithmetic.Plus $
       Plus.MkPlus (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Quantity.Measure Measure.ManaValue))) (Quantity.Literal 1),
-    -- CR 508.1a, CR 608.2i.
-    entry "exile a nonland card from their library at random. during any turn you attacked with a Wolf or Werewolf, you may cast that card and mana of any type can be spent to cast it" $
-      let attacked = recorded (EventShape.AttackerDeclared AttackWindow.ThisTurn) [Filter.Or [Filter.HasSubtype Subtype.Wolf, Filter.HasSubtype Subtype.Werewolf], yours]
-       in Instructed
-            [ placing (seeking (PlayerRef.InSlot Trigger.thatPlayer) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1)) Zone.Exile (Just exiled) EntryRiders.defaultValue,
-              Effect.GrantPlayFromExile (granting (ObjectRef.InSlot exiled)) {GrantPlayFromExile.verb = PermissionVerb.Cast, GrantPlayFromExile.spending = ManaSpending.AnyType, GrantPlayFromExile.condition = Just (least 1 attacked)}
-            ],
     entry "it becomes a black Bird in addition to its other colors and types, has flying, and has base power and toughness 1/1" $
       let become m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = m, ModifyTarget.ref = ObjectRef.InSlot Trigger.castSpell, ModifyTarget.each = Nothing}
        in Instructed
@@ -300,7 +295,8 @@ entries =
             ),
     after [exiled] "a card was exiled this way" (Asked (least 1 (Quantity.BoundCount exiled))),
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
-    entry "the number of turns you've begun since it was foretold" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you)),
+    -- CR 400.7d: asked of the spell, the permanent not being foretold.
+    entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
     after [slot "permanent"] "activated abilities of that permanent can't be activated this turn" $
       Instructed [Effect.Prohibit Prohibit.MkProhibit {Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named (ObjectRef.InSlot (slot "permanent")), Prohibit.what = Prohibition.Activate}],
     after [] "return it to the battlefield and it perpetually gets +1/+1" $
@@ -707,9 +703,10 @@ foreach individually whose =
 forbidding :: PlayerRelation.PlayerRelation -> PlayerEffect.PlayerEffect -> PlayerStaticAbility.PlayerStaticAbility
 forbidding who e = PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related who, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = e}
 
--- | A spell that was a card such a player drew this turn, its owner (CR 121.1).
+-- | A spell, whoever casts it, that was a card such a player drew this turn, its
+-- owner (CR 121.1). A cost change's own "you" is the caster.
 drawnBy :: PlayerRelation.PlayerRelation -> Filter.Filter Keyword.Keyword
-drawnBy who = Filter.And [Filter.BeforeMove (Filter.LeftLibraryThisTurn LibraryDeparture.Drawn), Filter.HeldBy Holder.Owner (ControllerRelation.Related who)]
+drawnBy who = Filter.And [Filter.BeforeMove (Filter.LeftLibraryThisTurn LibraryDeparture.Drawn), Filter.FromPerspective (FilterPerspective.NamedBySource SourcePlayer.Controller) (Filter.HeldBy Holder.Owner (ControllerRelation.Related who))]
 
 -- | So many random cards of a description in a player's library.
 seeking :: PlayerRef.PlayerRef -> Filter.Filter Keyword.Keyword -> Quantity.Quantity -> ObjectRef.ObjectRef

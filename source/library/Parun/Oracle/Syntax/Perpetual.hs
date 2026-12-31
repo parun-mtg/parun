@@ -141,7 +141,7 @@ change quotation mood =
               ]
       -- What was moved since it was named is another object (CR 400.7).
       still s who = case who of
-        These rs -> not (Foldable.any (\r -> case r of ObjectRef.InSlot x -> Set.member x (Scope.moved s); _ -> False) rs)
+        These rs -> not (Foldable.any (\r -> case r of ObjectRef.InSlot x -> Set.member x (Scope.moved s); ObjectRef.EachMatching f -> Scope.gathered s == Just f && Maybe.isJust (Scope.exiled s); _ -> False) rs)
         OneOf _ -> True
         Beside one _ -> still s (These [one])
       said number = Grammar.both (Grammar.after (Grammar.admitting still (subject number)) " perpetually ") (Becoming.joined Becoming.separate (verb number))
@@ -194,10 +194,17 @@ subject number =
               one (Reference.inSlot (ofYours number)),
               beside,
               these (cards number),
+              one banished,
               one owned,
               these mixed,
               these eachOf
             ]
+
+-- | "They", the cards that several permanents just exiled have become (CR 400.7).
+banished :: Grammar ObjectRef.ObjectRef
+banished =
+  let g = Reference.inSlot . Grammar.admitting (\s slot -> Scope.exiled s == Just (slot, True)) $ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["they"], Grammar.parse = \s t -> foldMap (\(slot, _) -> Grammar.parse (Grammar.exactly "they" slot) s t) (Scope.exiled s), Grammar.render = \s slot -> Grammar.render (Grammar.exactly "they" slot) s slot}
+   in Grammar.admitting (\s _ -> Maybe.isJust (Scope.gathered s)) g
 
 -- | "Creatures you control and creature cards in your hand".
 mixed :: Grammar [ObjectRef.ObjectRef]

@@ -269,12 +269,12 @@ actions verb who = do
         Reference.forgetting detained,
         partly,
         parading,
-        chosenly,
         greatest,
         Grammar.exactly (verb "shuffle" "shuffles" <> hand <> " and graveyard into " <> their <> " library") shuffled,
         Reference.forgetting disposes
       ]
-        <> (if who == Reference.you then [] else [Reference.forgetting banishes])
+        -- What you may discard is a cost ('Payment.gated').
+        <> (if who == Reference.you then [] else [Reference.forgetting banishes, chosenly])
     else [Move.exiling (Reference.forgetting (Grammar.choice [exiles, blindly]))]
 
 -- | "Discards all the cards in their hand, then draws that many cards" (CR
@@ -344,7 +344,7 @@ oneOf h =
           (Grammar.both (Grammar.after g " from it") (Noun.qualifiers Noun.Card Oracle.Filter.Singular))
       lone = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f)
       described = Grammar.choice [parted (Cost.articled Noun.Card), Scope.rarely (Grammar.after (Cost.articled Noun.Card) " from it")]
-   in lone (if Scope.entire h then described else Grammar.choice (fmap (`Grammar.exactly` Filter.And []) ["one of them", "one of those cards", "a card from among those cards"]))
+   in lone (if Scope.entire h then described else Grammar.choice (fmap (\w -> Grammar.exactly w (Filter.And [])) ["one of them", "one of those cards", "a card from among those cards"]))
 
 -- | "You choose a nonland card from it. That player discards that card": the
 -- choice and what is done with what is chosen are one instruction. After "you
