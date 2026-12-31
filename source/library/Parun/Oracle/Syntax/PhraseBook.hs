@@ -842,11 +842,6 @@ entries =
           moving Zone.Hand (ObjectRef.InSlot (slot "chosen")) Nothing LibraryPlacement.defaultValue,
           moving Zone.Library (those (slot "shown") (Filter.Not (Filter.IsBound (slot "chosen")))) Nothing (LibraryPlacement.RandomOrder LibraryPosition.Bottom)
         ],
-    entry "starting with you, each player chooses up to one permanent with mana value 3 or greater from among permanents your opponents control. exile those permanents" $
-      Instructed
-        [ loopIn (LoopOrder.StartingWith you Nothing) (eachOf (PlayerRef.Relative PlayerRelation.AnyPlayer)) (slot "chooser") False [picking (PlayerRef.InSlot (slot "chooser")) (HowMany.UpTo (Just (Quantity.Literal 1))) Zone.Battlefield (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent), Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.Literal 3))]) (slot "chosen")],
-          moving Zone.Exile (ObjectRef.InSlot (slot "chosen")) Nothing LibraryPlacement.defaultValue
-        ],
     after [slot "chosen"] "tap and goad the chosen creatures" $
       Instructed
         [ Effect.Tap (Tap.MkTap (ObjectRef.EachMatching (Filter.IsBound (slot "chosen"))) Nothing Nothing),
