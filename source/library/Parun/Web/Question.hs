@@ -1498,7 +1498,11 @@ form naming request texts picked focused typed =
         Monad.guard (Foldable.all (maybe True ((== Zone.Library) . fst) . Wording.located shown) among)
         Monad.guard (Foldable.any (Maybe.isJust . Wording.recalled shown) among)
         pure (looking naming shown among (Board.object (cues naming request picked focused)))
-      -- The check mark is drawn only: aria-pressed says it.
+      -- What a picked option starts with, drawn only: aria-pressed, or a
+      -- shared row's count, says it.
+      tick on = do
+        Monad.guard on
+        [Element.el "span" [] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "\x2713 "]]
       toggle attrs g i label =
         let on = Set.member (g, i) picked
          in pressable
@@ -1506,12 +1510,7 @@ form naming request texts picked focused typed =
               attrs
               (pressedIf on)
               (MkToggle g i)
-              ( ( do
-                    Monad.guard on
-                    [Element.el "span" [] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "\x2713 "]]
-                )
-                  <> Mana.rich label
-              )
+              (tick on <> Mana.rich label)
       -- Options the seat can't tell apart share a row: their label and a
       -- stepper, whose plus picks the first unpicked while the group has
       -- room and whose minus drops the last picked, so every count from none
@@ -1538,7 +1537,7 @@ form naming request texts picked focused typed =
                                   "div"
                                   ["amount-row", "shared"]
                                   [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" spokenName]
-                                  [ Element.el "span" ["amount-label"] [] (Mana.rich named),
+                                  [ Element.el "span" ["amount-label"] [] (tick (not (Foldable.null chosen)) <> Mana.rich named),
                                     stepper
                                       g
                                       spokenName

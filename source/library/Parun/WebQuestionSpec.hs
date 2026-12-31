@@ -1507,6 +1507,15 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "then the next" (click "One more " (Set.singleton (0, 0))) (Just (Question.Web.MkToggle 0 1))
     Spec.assertEqWith s "the count between" (counted (Set.fromList [(0, 0), (0, 2)])) [Text.pack "2"]
     Spec.assertBool s (Maybe.isJust (Html.search (\node -> Html.spoken node == Text.pack named) (page (Set.singleton (0, 0))))) "the row named alike whatever is picked"
+    let ticks picked = do
+          row@(Html.MkElement node) <- Html.elements (Text.pack "div") (page picked)
+          Monad.guard (Html.propertyOf (Text.pack "aria-label") node == Just (Text.pack named))
+          mark@(Html.MkElement span') <- Html.elements (Text.pack "span") row
+          Just hidden <- [Html.propertyOf (Text.pack "aria-hidden") span']
+          pure (Html.content mark, hidden)
+    Spec.assertEqWith s "unticked with none picked" (ticks Set.empty) []
+    Spec.assertEqWith s "ticked with one picked" (ticks (Set.singleton (0, 1))) [(Text.pack "\x2713 ", Text.pack "true")]
+    Spec.assertEqWith s "ticked once with every one picked" (ticks every) [(Text.pack "\x2713 ", Text.pack "true")]
     Spec.assertEqWith s "minus, the last picked" (click "One fewer " (Set.fromList [(0, 0), (0, 2)])) (Just (Question.Web.MkToggle 0 2))
     Spec.assertEqWith s "no minus before a pick" (click "One fewer " Set.empty) Nothing
     Spec.assertEqWith s "from three, two, one, then none" (down every >>= down >>= down) (Just Set.empty)

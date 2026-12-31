@@ -247,11 +247,12 @@ button {
 
 /* A button: a control's edge on the surface, 15/600. Primary (act) is the
    one thing to do; End turn (turn) is in the turn's amber; quiet has no
-   edge until hovered; danger gives something up. */
+   edge until hovered; danger gives something up. A shared row
+   (Question.toggles) has a button's box, its stepper the control. */
 #app button:where(:not(.card, .stack-item, .pack-card, .scrim, .who, .seat-pick, .deck, .log-card, .tile)),
 .chrome button,
-#keys button {
-  appearance: none;
+#keys button,
+.amount-row.shared {
   min-height: 44px;
   padding: 0.55em 1.1em;
   border: 1px solid var(--control);
@@ -260,8 +261,14 @@ button {
   color: var(--text);
   font: inherit;
   font-weight: 600;
-  cursor: pointer;
   text-align: left;
+}
+
+#app button:where(:not(.card, .stack-item, .pack-card, .scrim, .who, .seat-pick, .deck, .log-card, .tile)),
+.chrome button,
+#keys button {
+  appearance: none;
+  cursor: pointer;
   transition:
     transform 0.08s ease,
     background-color 0.15s ease;
@@ -5054,7 +5061,8 @@ body.dragging .sheet-backdrop {
   color: var(--turn);
 }
 
-#app .prompt button {
+#app .prompt button,
+#app .prompt .amount-row.shared {
   min-height: 48px;
   min-width: 0;
   max-width: 100%;
@@ -5091,7 +5099,8 @@ body.dragging .sheet-backdrop {
 }
 
 /* A card's action: the act's tint, as the card you can play is ringed. */
-#app .prompt .actions > button {
+#app .prompt .actions > button,
+#app .prompt .actions > .amount-row.shared {
   background: var(--act-soft);
   border-color: var(--act-line);
 }
@@ -5174,9 +5183,22 @@ body.dragging .sheet-backdrop {
 }
 
 /* Options you can't tell apart: their label and a stepper counting those
-   picked, the whole width of the options (Question.toggles). */
+   picked, the whole width of the options (Question.toggles). A long label
+   wraps beside the stepper, and a short prompt scrolls rather than flatten
+   the row. */
 .amount-row.shared {
+  flex: none;
+  flex-wrap: nowrap;
   grid-column: 1 / -1;
+}
+
+.shared > .amount-label {
+  min-width: 0;
+  font-size: inherit;
+}
+
+.shared > .stepper {
+  flex: none;
 }
 
 /* A long amount row's or a shared row's minus, what it steps, and plus
@@ -5425,7 +5447,8 @@ body.dragging .sheet-backdrop {
     font-size: 22px;
   }
 
-  #app .prompt button {
+  #app .prompt button,
+  #app .prompt .amount-row.shared {
     min-height: 52px;
   }
 
