@@ -59,6 +59,12 @@
       },
       {
         "name": "bob",
+        "counters": [
+          {
+            "key": "Poison",
+            "value": 4
+          }
+        ],
         "library": [
           {
             "card": "Wastes"
@@ -103,7 +109,7 @@
         "Cast": {
           "object": "$l",
           "targets": [
-            "$alice"
+            "$bob"
           ]
         }
       }
@@ -120,7 +126,7 @@
       "player": "alice",
       "check": {
         "PlayerCounters": {
-          "player": "alice",
+          "player": "bob",
           "kind": "Poison",
           "count": 0
         }
@@ -132,8 +138,8 @@
       "player": "alice",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 17
+          "player": "bob",
+          "life": 16
         }
       }
     }
