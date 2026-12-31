@@ -289,7 +289,11 @@ activating =
    in Grammar.choice
         [ by PlayerRelation.You restrictions,
           by PlayerRelation.AnyPlayer (said " Any player may activate this ability" " but only "),
-          by PlayerRelation.Opponent (said " Only your opponents may activate this ability" " and only ")
+          by PlayerRelation.Opponent (said " Only your opponents may activate this ability" " and only "),
+          -- CR 508.1b.
+          Grammar.exactly
+            (" Only the player " <> Reference.self <> " is attacking may activate this ability and only during the declare attackers step.")
+            (Activator.Player (PlayerRef.AttackedByBound Nothing Target.selfSlot), [ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Combat CombatStep.DeclareAttackers)) (turn PlayerRelation.AnyPlayer))])
         ]
 
 -- | An activated ability of that cost and no more words.
@@ -361,6 +365,8 @@ restrictions =
             Grammar.exactly "during your turn, before attackers are declared" [turn PlayerRelation.You, before],
             Grammar.exactly "before attackers are declared" [before],
             Grammar.exactly "before blockers are declared" [sooner],
+            Grammar.exactly "during the declare attackers step" [step (Phase.Combat CombatStep.DeclareAttackers) PlayerRelation.AnyPlayer],
+            Grammar.exactly "during the declare blockers step" [step (Phase.Combat CombatStep.DeclareBlockers) PlayerRelation.AnyPlayer],
             Grammar.embed (pure . ActivationRestriction.OnlyIf) (\rs -> case rs of [ActivationRestriction.OnlyIf c] -> Just c; _ -> Nothing) (Grammar.before "if " (Reference.sourceAlone (Grammar.choice [Condition.condition, Reference.laxly Condition.bare])))
           ]
    in Grammar.choice
