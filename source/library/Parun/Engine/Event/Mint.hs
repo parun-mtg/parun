@@ -143,7 +143,7 @@ conjure pid card copied dest position concealed = do
         State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True, Object.exileLookers = Set.map ExileLooker.ThePlayer lookers}) oid (GameState.objects g)})
       -- Toralf's Disciple's ruling (2024-11-08): a conjured card is "put" into
       -- its zone.
-      Record.recordExiled True dest [oid]
+      Record.recordPlaced True dest [oid]
       pure (Just oid)
 
 -- Write a duplicate's CR 707.2 snapshot onto an object already minted. Between

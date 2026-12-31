@@ -1,0 +1,201 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Kayla's Kindling",
+      "oracleText": "When this enchantment enters, it deals 2 damage to any target.\nAt the beginning of your upkeep, draft a card from Kayla's Kindling's spellbook and exile it. Until end of turn, you may cast that card.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "DealDamage",
+                        "value": {
+                          "parts": [
+                            {
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "AnyTarget"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Beginning",
+                "value": "Upkeep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Abrade"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Banefire"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cleansing Wildfire"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Crackle with Power"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Dualcaster Mage"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Electrodominance"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Explosive Singularity"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Guttersnipe"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Lightning Bolt"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Seasoned Pyromancer"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Siege-Gang Commander"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Terror of the Peaks"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Unexpected Windfall"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Volcanic Fallout"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Young Pyromancer"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Exile"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice",
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "GrantPlayFromExile",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          },
+                          "verb": "Cast"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

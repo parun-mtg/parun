@@ -267,7 +267,7 @@ knownHand pid gs seat =
       -- An owner no record gives may be this seat.
       ofSeat oid = maybe True (== seat) (Game.liveOrLastKnown Object.owner LastKnown.owner oid gs)
       leaving logged = case LoggedEvent.event logged of
-        GameEvent.Moved moved | ZoneChange.from (Moved.change moved) == Zone.Hand -> filter ofSeat (Foldable.toList (Moved.departures moved))
+        GameEvent.Moved moved | ZoneChange.from (Moved.change moved) == Zone.Hand, Game.leftOrigin (Moved.change moved) -> filter ofSeat (Foldable.toList (Moved.departures moved))
         GameEvent.LeftTheGame left | LeftTheGame.from left == Zone.Hand -> filter ofSeat [LeftTheGame.object left]
         _ -> []
       (since, cleared) = break (\logged -> not (witnessed logged) && not (Foldable.null (leaving logged))) newestFirst

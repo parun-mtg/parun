@@ -1204,30 +1204,31 @@ exileHandThenDraw settle controller = do
 -- CR 607.2e: a note filed against the SOURCE, under the acquisition the noting
 -- ability came with (CR 607.5). ManaSpent's is the ACTIVATION's CR 602.2b
 -- payment; Ice Cauldron's ruling counts the mana spent and not X. Number's is
--- its quantity evaluated now, replacing the earlier note. With a player it is
--- CR 607.1's linked action instead, ADDED to each named player's running total,
--- so a repeated resolution counts too (CR 607.3). An undetermined number leaves
--- the earlier note.
+-- its quantity evaluated now, replacing the earlier such note. With a player it
+-- is CR 607.1's linked action instead, ADDED to each named player's running
+-- total, so a repeated resolution counts too (CR 607.3). Each of those leaves
+-- the other alone (Spark Fiend), and an undetermined number changes neither.
 noteFor :: Resolution.Resolution -> NoteKind.NoteKind -> Game.Type.Game ()
 noteFor resolution kind = do
   acquisition <- State.gets (\gs -> Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution))
   let viewOf = Slots.effectViewOf resolution
       contextOf gs = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      numbersBefore gs = case Game.noteUnder acquisition (Resolution.source resolution) gs of
+        Just (Noted.NotedNumbers latest tally) -> (latest, tally)
+        _ -> (Nothing, Map.empty)
   noted <- case kind of
     NoteKind.ManaSpent -> do
       spent <- State.gets (foldMap (Mana.Type.unwrap . Object.manaSpent) . Game.lookupObject (Resolution.resolving resolution))
       pure (Just (Noted.NotedMana (Seq.fromList (fmap ManaUnit.manaType spent))))
     NoteKind.Number quantity Nothing -> do
       gs <- State.get
-      pure (Noted.NotedNumber <$> Quantity.evaluateFor (viewOf gs) (contextOf gs) gs (Resolution.resolving resolution) (Resolution.source resolution) quantity)
+      pure ((\n -> Noted.NotedNumbers (Just n) (snd (numbersBefore gs))) <$> Quantity.evaluateFor (viewOf gs) (contextOf gs) gs (Resolution.resolving resolution) (Resolution.source resolution) quantity)
     NoteKind.Number quantity (Just ref) -> do
       gs <- State.get
-      let earlier = case Game.noteUnder acquisition (Resolution.source resolution) gs of
-            Just (Noted.NotedTally tally) -> tally
-            _ -> Map.empty
+      let (latest, earlier) = numbersBefore gs
           numberFor pid = (,) pid <$> Common.evaluateForRecipient (viewOf gs) (contextOf gs) gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity
           numbers = Map.fromList (Maybe.mapMaybe numberFor (Slots.playerRefPlayers resolution gs ref))
-      pure (if Map.null numbers then Nothing else Just (Noted.NotedTally (Map.unionWith (+) earlier numbers)))
+      pure (if Map.null numbers then Nothing else Just (Noted.NotedNumbers latest (Map.unionWith (+) earlier numbers)))
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union (Resolution.source resolution) (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new
@@ -1326,7 +1327,7 @@ choosePlayer resolution choice = do
     -- CR 608.2d: announced, unless secret.
     Foldable.for_ seat $ \who ->
       if ChoosePlayer.secret choice
-        then Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice who (Resolution.source resolution) (AnnouncedChoice.MkPlayer pid))
+        then Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice who (Resolution.source resolution) (AnnouncedChoice.MkPlayer pid)) (fmap AnnouncedChoice.MkPlayer offered)
         else Event.announce who (Resolution.source resolution) [AnnouncedChoice.MkPlayer pid]
 
 -- ChoosePlayer's twin with the decision replaced by randomness (CR 701.9b): the
@@ -1423,7 +1424,7 @@ choosePermanents resolution (ChoosePermanents.MkChoosePermanents choice slot pil
         Monad.unless (Foldable.null picked) $ do
           State.modify' (Common.recordLoopPick (LoopPick.MkLoopPick seat (Set.fromList (filter public picked)) secret))
           Monad.when secret . Foldable.for_ picked $ \oid ->
-            State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice seat (Resolution.source resolution) (AnnouncedChoice.MkCard oid)) (Decide.privyTo seat gs))))
+            State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice seat (Resolution.source resolution) (AnnouncedChoice.MkCard oid)) (Decide.privyTo seat gs) (Set.fromList (fmap AnnouncedChoice.MkCard candidates)))))
       Monad.when (Maybe.isJust rest) $
         State.modify' (Common.recordPiles resolution (ChosenPermanents.chooser choice) asked candidates)
       pure picked

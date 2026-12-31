@@ -1030,7 +1030,9 @@ wounded :: Grammar (Affected.Affected, [Either Modification Rule])
 wounded =
   let make who = (who, [Right (Waived RuleWaiver.CleanupDamage)])
       match (who, said) = Monad.guard (said == [Right (Waived RuleWaiver.CleanupDamage)]) *> Just who
-   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice (fmap subject [Oracle.Filter.Singular, Oracle.Filter.Plural])) " during cleanup steps"))
+      -- After "as long as ~ is on the battlefield".
+      it = Scope.rarely (Grammar.exactly "it" (Affected.Matching Filter.IsSource))
+   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice (it : fmap subject [Oracle.Filter.Singular, Oracle.Filter.Plural])) " during cleanup steps"))
 
 -- | "Creatures with power less than ~'s power can't block it", "creatures with
 -- flying can't block creatures you control": a rule on what is blocked, where the
@@ -2160,8 +2162,14 @@ entrant =
         Effect.Replace r | ReplacementEffect.EntryR x <- Replace.effect r -> Just (EntryR.rewrite x)
         _ -> Nothing
       cast = Grammar.admitting (\s _ -> Scope.befallen s == [Trigger.castSpell]) (Grammar.choice (Grammar.word "that creature enters with " : fmap (Scope.rarely . Grammar.word) ["that planeswalker enters with ", "it enters with "]))
+      -- "An additional +1/+1 counter, trample counter, and vigilance counter".
+      various =
+        Grammar.partial
+          (\kinds -> Monad.guard (Foldable.length kinds > 1 && Set.size (Set.fromList kinds) == Foldable.length kinds) *> Just (EntryRewrite.WithCounters (WithCounters.MkWithCounters (Map.fromList (fmap (flip (,) (Quantity.Literal 1)) kinds)))))
+          (\r -> case r of EntryRewrite.WithCounters c | held <- WithCounters.counters c, Map.size held > 1, Foldable.all (== Quantity.Literal 1) held -> Just (Map.keys held); _ -> Nothing)
+          (Grammar.before "an additional " (Grammar.after (Grammar.listed "and" (Grammar.after CounterWord.counterKind " counter")) " on it"))
    in Grammar.partial (Just . make . snd) (\e -> Monad.mfilter ((== e) . make) (match e) >>= \r -> Just ((), r)) $
-        Grammar.both cast (Grammar.choice [Count.defining (const id) (const Nothing) (ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied])), Grammar.before "your choice of " chosenCounters])
+        Grammar.both cast (Grammar.choice [Count.defining (const id) (const Nothing) (Grammar.choice [ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied]), various]), Grammar.before "your choice of " chosenCounters])
 
 -- | The counters something enters with (CR 614.1c): "two +1/+1 counters on it",
 -- "a +1/+1 counter on it for each creature you control", "a number of +1/+1

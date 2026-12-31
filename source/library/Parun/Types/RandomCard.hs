@@ -19,7 +19,10 @@ import qualified Parun.Types.Quantity as Quantity
 -- The count is of DISTINCT cards per seat, CR 609.3 covering a shortfall.
 --
 -- Seek is digital-only, so Arena's text is its authority: nobody looks at the
--- library, nothing is revealed and nothing is shuffled. Heist looks at the cards
+-- library, nothing is revealed and nothing is shuffled. Its reminder text makes
+-- any 'Parun.Types.MoveToZone.MoveToZone' of these from a library into a hand
+-- one, so a card that puts a random card there without seeking it binds the
+-- card first (Higure, the Still Wind Avatar). Heist looks at the cards
 -- named through 'Parun.Types.LookAt.LookAt'.
 data RandomCard = MkRandomCard
   { zone :: HiddenZone.HiddenZone,

@@ -30,6 +30,7 @@ import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
+import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Reveal as Event
@@ -39,6 +40,7 @@ import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
@@ -50,11 +52,14 @@ import qualified Parun.Play.Search.Tree as Tree
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action
+import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Face as Face
@@ -66,9 +71,11 @@ import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayOptions as PlayOptions
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Playout as Playout
 import qualified Parun.Types.Printing as Printing
@@ -78,8 +85,10 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SearchMethod as SearchMethod
+import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -128,6 +137,87 @@ spec s registry =
             Spec.assertEqWith s "its instructions" (instructions world) [n]
             Spec.assertEqWith s "the view" (PlayerView.viewFor (Viewpoint.Seat pid) world) (PlayerView.viewFor (Viewpoint.Seat pid) gs)
 
+        Spec.it s "a sampled world makes an opponent's secret choice of a subtype, a player or a number anew, unless its viewer was told it" $ do
+          let secretOf world oid = fmap SecretChoice.choice (Event.secretChoiceOf Acquisition.Own oid world)
+              answer :: Prompt.Prompt r -> r
+              answer prompt = case prompt of
+                Prompt.ChooseSubtype {} -> Subtype.Goblin
+                Prompt.ChooseOpponent {} -> S.carol
+                Prompt.ChoosePlayer {} -> S.carol
+                _ -> S.identityAnswer prompt
+              entered name land lands start = do
+                card <- S.printingOf s registry name
+                basic <- S.printingOf s registry land
+                let (spell, holding) = S.addHandCard card S.bob (S.landsFor basic S.bob lands start)
+                    gs = S.runPure answer holding (S.cast S.bob spell >> Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop)
+                oid <- maybe (Spec.assertFailure s (name <> " is on the battlefield")) pure (Foldable.find (\x -> printingsOf gs [x] == [card]) (Set.toList (GameState.battlefield gs)))
+                pure (oid, gs)
+              chosenFor pid gs oid = do
+                worlds <- sampledFor s Sample.known Sample.blank pid gs
+                Foldable.for_ worlds $ \world ->
+                  Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat pid) world) (PlayerView.viewFor (Viewpoint.Seat pid) gs)
+                pure (Set.fromList (fmap (\world -> secretOf world oid) worlds))
+              creatureTypes = fmap (Just . AnnouncedChoice.MkSubtype) [Subtype.Human, Subtype.Merfolk, Subtype.Goblin]
+          (killer, choosing) <- entered "A Killer Among Us" "Forest" 5 S.threePlayerGame
+          told <- chosenFor viewer choosing killer
+          Spec.assertEqWith s "A Killer Among Us, to an opponent" told (Set.fromList creatureTypes)
+          own <- chosenFor S.bob choosing killer
+          Spec.assertEqWith s "A Killer Among Us, to its chooser" own (Set.singleton (Just (AnnouncedChoice.MkSubtype Subtype.Goblin)))
+          (watchedKiller, controlled) <- entered "A Killer Among Us" "Forest" 5 S.threePlayerGame {GameState.control = S.turnControl S.alice S.bob}
+          watched <- chosenFor viewer controlled {GameState.control = Map.empty} watchedKiller
+          Spec.assertEqWith s "CR 724.4 A Killer Among Us, to the player who controlled its chooser then" watched (Set.singleton (Just (AnnouncedChoice.MkSubtype Subtype.Goblin)))
+          now <- chosenFor viewer choosing {GameState.control = S.turnControl S.alice S.bob} killer
+          Spec.assertEqWith s "CR 724.4 and to the player who controls its chooser now" now (Set.singleton (Just (AnnouncedChoice.MkSubtype Subtype.Goblin)))
+          (leonin, stalking) <- entered "Stalking Leonin" "Plains" 3 S.threePlayerGame
+          stalked <- chosenFor viewer stalking leonin
+          Spec.assertEqWith s "Stalking Leonin, either of its controller's opponents" stalked (Set.fromList (fmap (Just . AnnouncedChoice.MkPlayer) [S.alice, S.carol]))
+          beast <- S.printingOf s registry "Six-y Beast"
+          mountain <- S.printingOf s registry "Mountain"
+          let (spell, holding) = S.addHandCard beast S.bob (S.landsFor mountain S.bob 4 (Setup.emptyGame S.bothPlayers))
+              guessing :: Asked.Asked GameState.GameState r -> State.State (Maybe GameState.GameState) r
+              guessing asked = do
+                case Asked.prompt asked of
+                  Prompt.ChooseNumber _ chooser _ _ _ _ _ | chooser == viewer -> State.put (Just (Asked.game asked))
+                  _ -> pure ()
+                pure (answer (Asked.prompt asked))
+          asked <- maybe (Spec.assertFailure s "the opponent guesses") pure (State.execState (Engine.runGameAsked guessing holding (S.cast S.bob spell >> Stack.resolveTop)) Nothing)
+          numbers <- fmap Set.unions (traverse (chosenFor viewer asked) (filter (\x -> printingsOf asked [x] == [beast]) (Map.keys (GameState.objects asked))))
+          Spec.assertEqWith s "Six-y Beast's number as its opponent guesses, any from zero to six" numbers (Set.fromList (fmap (Just . AnnouncedChoice.MkNumber) [0 .. 6]))
+
+        Spec.it s "CR 315.7 / 702.106a a sampled world deals an opponent's face-down conspiracy, and the names its agenda chose, anew" $ do
+          let printing = S.printingOf s registry
+          favor <- printing "Brago's Favor"
+          bond <- printing "Summoner's Bond"
+          action <- printing "Immediate Action"
+          backup <- printing "Backup Plan"
+          bears <- printing "Grizzly Bears"
+          courser <- printing "Centaur Courser"
+          forest <- printing "Forest"
+          let named = CardName.MkCardName . Text.pack
+              names world x = foldMap (Foldable.fold . Map.lookup S.bob) (Engine.Game.choiceWithLastKnown Chosen.Names Acquisition.Own x world)
+              stocked = Foldable.foldl' (\g card -> snd (S.addObjectIn Zone.Library card S.bob g)) (Setup.emptyGame S.bothPlayers) [bears, courser, forest]
+              (oid, placed) = S.addObjectIn Zone.Command favor S.bob stocked
+              hiding = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.HiddenAgenda, Object.chosen = (Object.chosen o) {ObjectChoices.names = Map.singleton Acquisition.Own (Map.singleton S.bob (Set.singleton (named "Raging Goblin")))}}) oid
+              (bench, interned) = Foldable.foldl' (\(ids, g) card -> let (pid, g') = Engine.Game.intern card g in (Map.insert pid 1 ids, g')) (Map.empty, placed {GameState.objects = hiding (GameState.objects placed)}) [bond, backup]
+              gs = interned {GameState.players = Map.adjust (\p -> p {Player.outsideTheGame = bench}) S.bob (GameState.players interned)}
+              held world = (printingsOf world [oid], names world oid)
+              dealt prior memory pid = do
+                worlds <- sampledFor s prior memory pid gs
+                Foldable.for_ worlds $ \world ->
+                  Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat pid) world) (PlayerView.viewFor (Viewpoint.Seat pid) gs)
+                pure (Set.fromList (fmap held worlds))
+              kept = Set.singleton ([favor], Set.singleton (named "Raging Goblin"))
+              either' card = [([card], Set.singleton (named "Grizzly Bears")), ([card], Set.singleton (named "Centaur Courser"))]
+          fromList <- dealt Sample.known Sample.blank viewer
+          Spec.assertEqWith s "their list known, it or the agenda in their sideboard, naming their nonland cards" fromList (Set.fromList (([bond], Set.fromList [named "Grizzly Bears", named "Centaur Courser"]) : either' favor))
+          prior <- maybe (Spec.assertFailure s "a pool") pure (Sample.pooled (Command.agendasAmong (fmap (Just . Printing.card) [action, backup, courser])) (Seq.singleton (Just bears)))
+          fromPool <- dealt prior Sample.blank viewer
+          Spec.assertEqWith s "their list not known, any agenda, naming the cards that world deals them" fromPool (Set.singleton ([action], Set.singleton (named "Grizzly Bears")))
+          toOwner <- dealt Sample.known Sample.blank S.bob
+          Spec.assertEqWith s "its own to its controller" toOwner kept
+          remembering <- dealt Sample.known Sample.blank {Sample.remembered = Map.singleton oid (S.bob, Zone.Command, favor)} viewer
+          Spec.assertEqWith s "and to a viewer who saw it" remembering kept
+
         Spec.it s "a meta's posterior moves to the deck playing a card the opponent showed, once they show it" $ do
           (bear, meta) <- bearsOrCoursers s registry
           after <- showing s registry (Map.member bear)
@@ -141,7 +231,7 @@ spec s registry =
           (bear, meta) <- bearsOrCoursers s registry
           before <- showing s registry (\shown -> not (Map.null shown) && Map.notMember bear shown)
           after <- showing s registry (Map.member bear)
-          let from decks gs = traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Sample.sample (Sample.inferred decks) Sample.blank viewer gs) (S.seeded n))) [1 .. 8 :: Word.Word32]
+          let from decks gs = traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Sample.sample (Sample.inferred [] decks) Sample.blank viewer gs) (S.seeded n))) [1 .. 8 :: Word.Word32]
               worlds = from meta
               bears = snd (NonEmpty.last meta)
               rest gs = Map.differenceWith (\k n -> if k > n then Just (k - n) else Nothing) (Deck.cards bears) (Sample.seen Sample.blank viewer gs S.bob)
@@ -198,7 +288,7 @@ spec s registry =
           Spec.assertEqWith s "the Grizzly Bears, loose among the opponent's" (Map.lookup S.bob (Sample.loose memory)) (Just (Map.singleton bear 1))
           Spec.assertEqWith s "the weights, remembering it" (weights memory) (0 :| [1])
           Spec.assertEqWith s "the weights, forgetting it" (weights Sample.blank) (1 / 2 :| [1 / 2])
-          worlds <- traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Sample.sample (Sample.inferred meta) memory viewer shuffled) (S.seeded n))) [1 .. 8 :: Word.Word32]
+          worlds <- traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Sample.sample (Sample.inferred [] meta) memory viewer shuffled) (S.seeded n))) [1 .. 8 :: Word.Word32]
           Foldable.for_ worlds $ \world ->
             Spec.assertEqWith s "the opponent's unseen cards, the bears deck less what they showed, the Grizzly Bears dealt among them" (List.sort (printingsOf world (Sample.unseen memory viewer shuffled S.bob))) (List.sort (bear : Sample.spread rest))
           let library' = Foldable.toList (Map.findWithDefault mempty S.bob (GameState.library shuffled))
@@ -407,6 +497,10 @@ poolSpec dataRoot s registry =
           cards <- traverse (fmap Printing.card . S.printingOf s registry) ["Centaur Courser", "Agyrem", "Bumper Cars", "Arms Depot", "Backup Plan", "Synthetic Ability Audit"]
           found <- Command.poolOf (pure (Left (Text.pack "no pool, so no table"))) Nothing (fmap Right cards)
           Spec.assertEqWith s "the pool" (fmap (fmap (Face.name . Card.combined . Printing.card) . Maybe.catMaybes . Foldable.toList) found) (Right [CardName.MkCardName (Text.pack "Centaur Courser")])
+
+-- Worlds sampled for a player from sixteen seeds.
+sampledFor :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Sample.Prior -> Sample.Memory -> PlayerId.PlayerId -> GameState.GameState -> m [GameState.GameState]
+sampledFor s prior memory pid gs = traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Sample.sample prior memory pid gs) (S.seeded n))) [1 .. 16 :: Word.Word32]
 
 -- Seat 1's first priority decision with a choice from turn 3 on, in
 -- 'capturing''s game, at which seat 2 shows cards `shown` takes.

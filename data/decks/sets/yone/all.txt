@@ -1,0 +1,31 @@
+1 Arek, False Goldwarden
+1 Bladehold Cleaver
+1 Blightwing Whelp
+1 Contagion Dispenser
+1 Darksteel Hydra
+1 Ghalma the Shaper
+1 Glistening Extractor
+1 Gyox, Brutal Carnivora
+1 Hexgold Sledge
+1 Ichor Aberration
+1 Innovative Metatect
+1 Kemba's Outfitter
+1 Magmatic Scorchwing
+1 March Toward Perfection
+1 Mephidross Slime
+1 Nettling Host
+1 Norn's Fetchling
+1 Phyresis Roach
+1 Phyrexian Harvester
+1 Phyrexian Scrapyard
+1 Quicksilver Lapidary
+1 Quicksilver Servitor
+1 Rothga, Bonded Engulfer
+1 Seething Skitter-Priest
+1 Sheoldred's Assimilator
+1 Skullpiercer Gnat
+1 Soul of New Phyrexia
+1 Spawning Pod
+1 Surgical Metamorph
+1 Tezzeret's Reckoning
+1 Vexyr, Ich-Tekik's Heir

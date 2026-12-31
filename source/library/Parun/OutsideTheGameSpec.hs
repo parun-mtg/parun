@@ -93,6 +93,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Response as Response
@@ -410,6 +411,21 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "the pool card is what arrived" (printingsIn Zone.Hand S.alice after) [dragon]
     Spec.assertEqWith s "the main-game creature is untouched: the answer did not take it" (Map.member bearId (GameState.outsideObjects after)) True
     Spec.assertEqWith s "and the pool entry was spent" (poolOf S.alice after) Map.empty
+  -- Bob's card, and one in alice's subgame library, tell "you have with you
+  -- outside the game" from every copy there is.
+  Spec.it s "CR 730.4/400.11a Cardboard Carapace in a subgame counts its controller's main-game cards and sideboard" $ do
+    carapace <- S.printingOf s registry "Cardboard Carapace"
+    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
+    let (carapaceId, parent0) = Game.intern carapace (Setup.emptyGame S.bothPlayers)
+        stock p = p {Player.outsideTheGame = Map.singleton carapaceId 2}
+        parent1 = parent0 {GameState.players = Map.adjust stock S.alice (GameState.players parent0)}
+        (_, parent2) = S.addObjectIn Zone.Graveyard carapace S.alice parent1
+        (_, parent3) = S.addObjectIn Zone.Graveyard carapace S.bob parent2
+        (_, parent) = S.addLibraryCard carapace S.alice parent3
+        (sorcererId, sub0) = S.addPermanent sorcerer S.alice (Setup.subgameStateFrom S.alice parent)
+        (auraId, sub1) = S.addPermanent carapace S.alice sub0
+        sub = S.attachTo auraId (Recipient.ToCreature sorcererId) sub1
+    Spec.assertEqWith s "a 1/1 with +1/+1 for the one in the graveyard and the two in the sideboard" (S.powerToughnessOf sorcererId sub) (Just (4, 4))
   -- CR 108.3b: the reach outside the game is scoped to the acting player's OWN
   -- cards. Bob's creature sits in the same outsideObjects map; alice's wish must
   -- not see it.

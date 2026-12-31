@@ -266,14 +266,21 @@ endings gs =
 -- CR 511.3 marks.
 eventsThisCombat :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 eventsThisCombat gs =
-  let logged = eventsThisTurn gs
-      combatBegan entry = case LoggedEvent.event entry of
-        GameEvent.StepBegan began -> StepBegan.phase began == Phase.Combat CombatStep.BeginningOfCombat
-        _ -> False
-      ownBegan = Foldable.find combatBegan (List.reverse (Foldable.toList (TurnRegisters.events (GameState.turn gs))))
+  let ownBegan = combatBegan gs
    in case TurnRegisters.phase (GameState.turn gs) of
-        Phase.Combat _ -> Seq.reverse (Seq.takeWhileL (\entry -> Just entry /= ownBegan) (Seq.reverse logged))
+        Phase.Combat _ -> Seq.reverse (Seq.takeWhileL (\entry -> Just entry /= ownBegan) (Seq.reverse (eventsThisTurn gs)))
         _ -> Seq.empty
+
+-- | CR 506.1: the beginning of the combat phase GameState.turn is in, none
+-- outside one.
+combatBegan :: GameState.GameState -> Maybe LoggedEvent.LoggedEvent
+combatBegan gs =
+  let began entry = case LoggedEvent.event entry of
+        GameEvent.StepBegan step -> StepBegan.phase step == Phase.Combat CombatStep.BeginningOfCombat
+        _ -> False
+   in case TurnRegisters.phase (GameState.turn gs) of
+        Phase.Combat _ -> Foldable.find began (List.reverse (Foldable.toList (TurnRegisters.events (GameState.turn gs))))
+        _ -> Nothing
 
 -- | CR 103.8: whether the game's first turn is yet to begin: the players
 -- mulligan (CR 103.5) and take opening-hand actions (CR 103.6), the turn
