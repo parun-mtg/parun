@@ -936,6 +936,7 @@ effectPlayerRefs effect = case effect of
   Effect.Undesignate {} -> []
   Effect.SetHalfLocked {} -> []
   Effect.CounterAndMark {} -> []
+  Effect.Specialize _ -> []
   Effect.BecomeProtector {} -> []
   Effect.Mentor {} -> []
   Effect.Exploit -> []
@@ -1386,6 +1387,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- WHICH half is chosen at resolution and is no slot.
   Effect.SetHalfLocked _ -> Map.empty
   Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () () () ()) -> oneSlot slot
+  Effect.Specialize _ -> Map.empty
   Effect.BecomeProtector slot -> oneSlot slot
   Effect.Mentor slot -> oneSlot slot
   Effect.Exploit -> Map.empty
@@ -2200,6 +2202,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Undesignate _ -> True
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> True
   Effect.CounterAndMark _ -> True
+  Effect.Specialize _ -> True
   Effect.BecomeProtector _ -> True
   Effect.Mentor _ -> True
   Effect.Exploit -> True
@@ -2475,6 +2478,7 @@ hasRead wanted =
         Effect.Undesignate _ -> False
         Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> False
         Effect.CounterAndMark _ -> False
+        Effect.Specialize _ -> False
         Effect.BecomeProtector _ -> False
         Effect.Mentor _ -> False
         Effect.Exploit -> False
@@ -2786,6 +2790,7 @@ boundSlots effect = case effect of
   Effect.Undesignate _ -> Set.empty
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
   Effect.CounterAndMark _ -> Set.empty
+  Effect.Specialize _ -> Set.empty
   Effect.BecomeProtector _ -> Set.empty
   Effect.Mentor _ -> Set.empty
   Effect.Exploit -> Set.empty
@@ -3933,6 +3938,7 @@ foreseen effect = case effect of
   Effect.CopyStackObject {} -> Nothing
   Effect.Counter {} -> Nothing
   Effect.CounterAndMark {} -> Nothing
+  Effect.Specialize _ -> Nothing
   Effect.Crank {} -> Nothing
   Effect.Create {} -> Nothing
   Effect.CreateCopy {} -> Nothing

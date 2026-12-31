@@ -2072,6 +2072,7 @@ effectObjectRefs effect =
         Effect.Undesignate (Undesignate.MkUndesignate _ ref) -> read_ [ref]
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
+        Effect.Specialize _ -> []
         Effect.BecomeProtector {} -> []
         Effect.Mentor {} -> []
         Effect.Exploit -> []

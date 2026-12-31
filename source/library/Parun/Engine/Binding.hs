@@ -755,7 +755,8 @@ optionalCostPaid index = SlotName.MkSlotName (Text.pack ("thatOptionalCost" <> s
 -- the face's printed cost choice at this index into
 -- CastingCosts.additionalCostChoices. "If the modified creature was sacrificed"
 -- (Lethal Throwdown) reads the choice and not the creature. Bound for every
--- cast of a face printing one.
+-- cast of a face printing one, and through CR 602.2b for every activation of an
+-- ability with choices inside its cost (ActivatedAbility.costChoices).
 additionalCostChosen :: Natural.Natural -> SlotName.SlotName
 additionalCostChosen index = SlotName.MkSlotName (Text.pack ("thatAdditionalCostChoice" <> show (index + 1)))
 
@@ -1728,6 +1729,11 @@ turnCopy m = case (Map.lookup ownCopySource m, Map.lookup turnedCopySource m) of
 -- no card's.
 withoutCopyEffect :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 withoutCopyEffect m = maybe id (Map.insert ownCopySource) (Map.lookup shownMergeSource m) (Map.delete copySource (withoutEntryShape m))
+
+-- These bindings with no copiable values stamped of any kind: a permanent that
+-- becomes another card (Parun.Engine.Event.Specialize).
+withoutCopies :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+withoutCopies m = Map.withoutKeys m (Set.fromList [copySource, ownCopySource, turnedCopySource, upMergeSource, shownMergeSource, beneathShape])
 
 -- The binding environment stamped on a stack object at cast. The reserved names
 -- cannot collide with a target slot (lint-enforced), so the merges below never

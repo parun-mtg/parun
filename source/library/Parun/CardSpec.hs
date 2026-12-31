@@ -606,6 +606,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpecialAction as SpecialAction
+import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
@@ -3869,6 +3870,7 @@ keywordPayloadFilters keyword = case keyword of
   -- other keyword's is: rule 702.167a writes the materials into the ability's
   -- cost, so both halves are the card's own words.
   Keyword.Craft crafting -> costFilters (Craft.cost crafting) <> (ExileMaterials.whichObjects (Craft.materials crafting) : ExileMaterials.oneEach (Craft.materials crafting))
+  Keyword.Specialize specializing -> costFilters (Specialize.cost specializing)
   -- CR 702.47a's payload is a [quality] and a Cost, both printed.
   Keyword.Splice splicing -> Splice.onto splicing : costFilters (Splice.cost splicing)
 
@@ -6279,6 +6281,7 @@ effectFilters effect = case effect of
   Effect.Undesignate (Undesignate.MkUndesignate _ ref) -> frame SourceHostFramed (objectRefFilters ref)
   Effect.SetHalfLocked halves -> frame SourceHostFramed (objectRefFilters (SetHalfLocked.ref halves))
   Effect.CounterAndMark _ -> []
+  Effect.Specialize _ -> []
   Effect.BecomeProtector _ -> []
   Effect.Mentor _ -> []
   Effect.Exploit -> []

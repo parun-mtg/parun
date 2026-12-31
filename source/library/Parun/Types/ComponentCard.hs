@@ -13,7 +13,7 @@ data ComponentCard = MkComponentCard
   { printing :: PrintingId.PrintingId,
     -- | CR 108.3: Object.identity of the card, Nothing where the object had none.
     identity :: Maybe CardIdentity.CardIdentity,
-    -- | CR 707.2: a conjured duplicate's copiable values (Object.duplicate).
+    -- | CR 707.2: a conjured duplicate's or a specialized card's copiable values (Object.duplicate).
     duplicate :: Maybe ProjectedCharacteristics.ProjectedCharacteristics
   }
   deriving (Eq, Ord, Show)

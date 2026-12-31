@@ -8,6 +8,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Reflexive as Reflexive
@@ -121,6 +122,20 @@ prompted sentence modal =
               Monad.guard (not (Foldable.null es) && not (Foldable.any (\e -> creates e || sacrifices e) es)) *> Just (es, a)
           )
           (Grammar.both sentence (whenDone ". when you do, " modal))
+
+-- | "You may discard your hand and draw two cards. When you do, ...", of what no
+-- cost is, a draw being none.
+accepted :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+accepted optional modal =
+  let draws e = case e of
+        Effect.Draw _ -> True
+        _ -> False
+      with c es = c {Clause.effects = Seq.fromList es}
+   in Grammar.mentioning ". when you do, " $
+        Grammar.embed
+          (\(c, a) -> with c (Sentence.effects c <> [a]))
+          (\c -> do (es, a) <- List.unsnoc (Sentence.effects c); Monad.guard (Foldable.any draws es) *> Just (with c es, a))
+          (Grammar.both (Grammar.admitting (const (Foldable.any draws . Sentence.effects)) optional) (whenDone ". when you do, " modal))
 
 -- | "Put two +1/+1 counters on target creature. When you do, ...", as many times
 -- over as that many were put there, by Craig Boone, Novac Guard's ruling.

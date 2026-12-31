@@ -9,6 +9,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -59,6 +60,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
@@ -147,7 +149,7 @@ borne =
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, partnering, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing, upkept] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
+  let every = Grammar.choice ([bare, partnering, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing, specializing, upkept] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every
         { Grammar.render = \s k -> case Keyword.printed (Text.pack Reference.self) k of
             [] -> Grammar.render every s k
@@ -324,6 +326,16 @@ backing =
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens number,
           Grammar.parse = \s t -> fmap (\(n, after, rest) -> (Keyword.Type.Backup Backup.MkBackup {Backup.count = Integer.toNaturalSaturating n, Backup.kind = CounterKind.PlusOnePlusOne, Backup.printedAbove = Scope.above s}, after, rest)) (Grammar.parse number s t),
+          Grammar.render = \_ _ -> []
+        }
+
+-- | "Specialize {2}", whose cards its text does not say.
+specializing :: Grammar Keyword.Type.Keyword
+specializing =
+  let priced_ = Grammar.before "specialize " Cost.cost
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens priced_,
+          Grammar.parse = \s t -> if Map.null (Scope.forms s) then Grammar.parse (Grammar.choice []) s t else fmap (\(c, after, rest) -> (Keyword.Type.Specialize Specialize.MkSpecialize {Specialize.cost = c, Specialize.forms = Scope.forms s}, after, rest)) (Grammar.parse priced_ s t),
           Grammar.render = \_ _ -> []
         }
 

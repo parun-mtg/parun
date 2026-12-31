@@ -19,6 +19,7 @@ import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Earthbend as Earthbend
 import qualified Parun.Engine.Mint as Mint
+import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
@@ -130,6 +131,7 @@ import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.DevourCount as DevourCount
+import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
@@ -285,6 +287,7 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
@@ -1143,6 +1146,7 @@ expansionOf keyword = case keyword of
         -- optional additional cost is optionalCost's.
         KeywordExpansion.triggered = const []
       }
+  Keyword.Specialize spec -> mempty {KeywordExpansion.onBattlefield = perInstance [specialize spec]}
   Keyword.Craft spec ->
     mempty
       { -- CR 702.167a states an ACTIVATED ability and no triggered one, so
@@ -1645,6 +1649,43 @@ craft spec =
 -- NO REVEAL in the destination: rule 702.71a states none (CR 701.23e).
 transfigure :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 transfigure cost = searchForSameManaValue (cost {Cost.components = Cost.components cost <> [CostComponent.SacrificeThis]}) (Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.OfSource Measure.ManaValue))]) SearchDestination.Battlefield
+
+-- Alchemy's "[cost], Choose a color, discard a card of that color or associated
+-- basic land type: This creature perpetually specializes into that color.
+-- Activate only as a sorcery." Digital-only, so there is no rule to cite; the
+-- words are those https://mtg.wiki/page/Specialize quotes.
+--
+-- The color is a choice inside the cost (CR 602.2b, 601.2b), one option for each
+-- color the card has a form for, so only a color that can be paid for is
+-- offered; the effect reads which was announced (Binding.additionalCostChosen).
+specialize :: Specialize.Specialize Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+specialize spec =
+  let forms = Map.toAscList (Specialize.forms spec)
+      associated color = fmap Filter.HasSubtype (filter ((== Just (ManaType.Colored color)) . Subtype.Engine.subtypeMana) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
+      discarding (color, _) =
+        Cost.MkCost
+          { Cost.mana = Just (ManaCost.MkManaCost []),
+            Cost.components = [CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.Or (Filter.HasColor color : associated color), DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}]
+          }
+      becoming index (_, name) =
+        Mint.mandatoryIf
+          (Condition.Compares (Compares.MkCompares (Quantity.InSlot (Binding.additionalCostChosen 0)) Comparison.Exactly (Quantity.Literal index)))
+          (Seq.singleton (Effect.Specialize name))
+   in ActivatedAbility.MkActivatedAbility
+        { ActivatedAbility.costChoices = foldMap (pure . CostChoice.MkCostChoice . fmap discarding) (NonEmpty.nonEmpty forms),
+          ActivatedAbility.cost = Specialize.cost spec,
+          ActivatedAbility.modal =
+            Mint.oneModeOf Map.empty (Seq.fromList (zipWith becoming [0 ..] forms)),
+          ActivatedAbility.maximumX = [],
+          ActivatedAbility.definedX = Nothing,
+          ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
+          ActivatedAbility.activator = Activator.Related PlayerRelation.You,
+          ActivatedAbility.condition = Nothing,
+          ActivatedAbility.name = Nothing,
+          ActivatedAbility.keyword = Nothing,
+          ActivatedAbility.copyability = Copyability.Copyable,
+          ActivatedAbility.chosenPlayer = Nothing
+        }
 
 -- What CR 702.53a and CR 702.71a share once the cost, the quality and the
 -- destination are named.
@@ -2245,6 +2286,7 @@ numberOf keyword = case keyword of
   Keyword.Recover _ -> Nothing
   Keyword.Bargain -> Nothing
   Keyword.Craft _ -> Nothing
+  Keyword.Specialize _ -> Nothing
   Keyword.WebSlinging _ -> Nothing
   Keyword.Sneak _ -> Nothing
   Keyword.Foretell _ -> Nothing
@@ -4356,6 +4398,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.ClassLevel _ -> True
   Keyword.Compleated -> True
   Keyword.Craft _ -> True
+  Keyword.Specialize _ -> True
   Keyword.Crew _ -> True
   Keyword.CumulativeUpkeep _ -> True
   Keyword.Dash _ -> True
@@ -4822,6 +4865,7 @@ familyOf keyword = case keyword of
   Keyword.Bargain -> Nothing
   Keyword.Teamwork _ -> Just KeywordFamily.Teamwork
   Keyword.Craft _ -> Just KeywordFamily.Craft
+  Keyword.Specialize _ -> Just KeywordFamily.Specialize
   Keyword.WebSlinging _ -> Just KeywordFamily.WebSlinging
   Keyword.Sneak _ -> Just KeywordFamily.Sneak
   Keyword.Foretell _ -> Just KeywordFamily.Foretell

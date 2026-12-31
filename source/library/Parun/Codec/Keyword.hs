@@ -29,6 +29,7 @@ import qualified Parun.Codec.PartnerText as PartnerText
 import qualified Parun.Codec.Protection as Protection
 import qualified Parun.Codec.Prototype as Prototype
 import qualified Parun.Codec.Reinforce as Reinforce
+import qualified Parun.Codec.Specialize as Specialize
 import qualified Parun.Codec.Splice as Splice
 import qualified Parun.Codec.Suspend as Suspend
 import qualified Parun.Codec.Ward as Ward
@@ -244,6 +245,7 @@ codec =
       Arm.nullary "StartYourEngines" Keyword.StartYourEngines,
       Arm.nullary "Bargain" Keyword.Bargain,
       Arm.payload "Craft" (Craft.codec codec) Keyword.Craft (\x -> case x of Keyword.Craft y -> Just y; _ -> Nothing),
+      Arm.payload "Specialize" (Specialize.codec codec) Keyword.Specialize (\x -> case x of Keyword.Specialize y -> Just y; _ -> Nothing),
       Arm.nullary "Spree" Keyword.Spree,
       Arm.nullary "JobSelect" Keyword.JobSelect,
       Arm.nullary "Tiered" Keyword.Tiered,
@@ -457,6 +459,7 @@ tagOf x = case x of
   Keyword.StartYourEngines {} -> "StartYourEngines"
   Keyword.Bargain {} -> "Bargain"
   Keyword.Craft {} -> "Craft"
+  Keyword.Specialize {} -> "Specialize"
   Keyword.Spree {} -> "Spree"
   Keyword.JobSelect {} -> "JobSelect"
   Keyword.Tiered {} -> "Tiered"

@@ -1568,6 +1568,7 @@ effect context e = case e of
   Effect.Undesignate {} -> []
   Effect.SetHalfLocked {} -> []
   Effect.CounterAndMark {} -> []
+  Effect.Specialize _ -> []
   Effect.Mentor {} -> []
   Effect.Exploit {} -> []
   Effect.ExileHaunting {} -> []

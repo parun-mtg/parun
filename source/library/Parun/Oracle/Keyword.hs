@@ -71,6 +71,7 @@ import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.SelfInclusion as SelfInclusion
+import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -461,6 +462,7 @@ printed self keyword = case keyword of
   Keyword.Firebending c -> counted "Firebending" c
   Keyword.Transmute c -> Cost.keyworded self (keywordWord self) (Text.pack "Transmute") c
   Keyword.Transfigure c -> Cost.keyworded self (keywordWord self) (Text.pack "Transfigure") c
+  Keyword.Specialize s -> Cost.keyworded self (keywordWord self) (Text.pack "Specialize") (Specialize.cost s)
   Keyword.Warp c -> Cost.keyworded self (keywordWord self) (Text.pack "Warp") c
   Keyword.Disturb c -> Cost.keyworded self (keywordWord self) (Text.pack "Disturb") c
   Keyword.Harmonize c -> Cost.keyworded self (keywordWord self) (Text.pack "Harmonize") c

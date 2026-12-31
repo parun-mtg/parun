@@ -92,6 +92,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
+import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetRestriction as TargetRestriction
@@ -261,6 +262,7 @@ scopeOf face =
           Scope.choices = Set.unions (chosen <> recited <> agenda),
           Scope.melded = Maybe.listToMaybe (Melding.results face),
           Scope.spellbook = Conjuring.spellbooks face,
+          Scope.forms = foldMap (\k -> case k of Keyword.Type.Specialize spec -> Specialize.forms spec; _ -> Map.empty) (Map.keys (Face.keywords face)),
           Scope.above = printedAbove,
           Scope.offers = offered,
           Scope.overloaded = Foldable.any (Text.isPrefixOf (Text.pack "overload ") . Text.strip) (Text.lines lowered),

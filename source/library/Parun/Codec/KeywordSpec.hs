@@ -3,6 +3,7 @@
 module Parun.Codec.KeywordSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -51,6 +52,7 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Reinforce as Reinforce
+import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -1845,6 +1847,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Keyword.Transfigure cost)
       " {\"type\":\"Transfigure\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
     Spec.assertBool s (Codec.encode Keyword.codec (Keyword.Transmute cost) /= Codec.encode Keyword.codec (Keyword.Transfigure cost)) "CR 702.53a is not CR 702.71a"
+  Spec.it s "Specialize carries its cost and the card for each color" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Specialize (Specialize.MkSpecialize (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) (Map.singleton Color.White (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind")))))
+      " {\"type\":\"Specialize\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},\"forms\":[{\"key\":\"White\",\"value\":\"Alora, Cheerful Mastermind\"}]}} "
   -- CR 702.146a's and CR 702.180a's payloads are whole Costs, and neither may
   -- share Flashback's tag: all three permit a cast from a graveyard, but rule
   -- 702.146a casts the card TRANSFORMED and rule 702.180a adds a tap and a
