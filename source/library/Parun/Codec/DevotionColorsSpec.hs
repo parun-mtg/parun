@@ -24,3 +24,5 @@ spec s = Spec.describe s "Parun.Codec.DevotionColors" $ do
       DevotionColors.codec
       DevotionColors.SourceChosen
       " {\"type\":\"SourceChosen\"} "
+  Spec.it s "Hybrid" $
+    CommonSpec.assertCodec s DevotionColors.codec DevotionColors.Hybrid " {\"type\":\"Hybrid\"} "

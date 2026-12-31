@@ -1,0 +1,1 @@
+Its power and toughness are printed as stars, so the ability defines them (CR 604.3); the text is read as an ability setting them.

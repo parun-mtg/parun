@@ -119,7 +119,9 @@
                               },
                               "ref": {
                                 "type": "AttackedBy",
-                                "value": "self"
+                                "value": {
+                                  "slot": "self"
+                                }
                               }
                             }
                           ]

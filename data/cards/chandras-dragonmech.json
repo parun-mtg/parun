@@ -1,0 +1,116 @@
+{
+  "faces": [
+    {
+      "deckLimit": {
+        "type": "NotOnEventTeam",
+        "value": "SpeedDemons"
+      },
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        }
+      ],
+      "name": "Chandra's Dragonmech",
+      "oracleText": "You can't include this card in your deck if you're on Team Speed Demons.\nFlying\nWhenever this creature deals combat damage to a player, create a copy of one of the following, chosen at random: Chandra's Fury, Chandra's Ignition, Chandra's Magmutt, Chandra's Regulator, Chandra's Spitfire, or Chandra's Outrage. You may cast the copy without paying its mana cost.",
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "DealsDamage",
+            "value": {
+              "actor": {
+                "type": "Self"
+              },
+              "kind": "Combat",
+              "recipients": [
+                {
+                  "type": "Player",
+                  "value": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
+                }
+              ]
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "OfferNamedCopy",
+                        "value": {
+                          "names": {
+                            "type": "AtRandom",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Chandra's Fury"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Chandra's Ignition"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Chandra's Magmutt"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Chandra's Regulator"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Chandra's Spitfire"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Chandra's Outrage"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "offer": {
+                            "withoutPayingManaCost": true
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Dragon"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
