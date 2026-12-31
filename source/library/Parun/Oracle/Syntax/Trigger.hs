@@ -2170,6 +2170,7 @@ happening =
           (PlayerAction.Discover, "discover", "discovers"),
           (PlayerAction.Seek, "seek one or more cards", "seeks one or more cards"),
           (PlayerAction.Clash, "clash", "clashes"),
+          (PlayerAction.LoseUnspentMana, "lose one or more unspent mana", "loses one or more unspent mana"),
           (PlayerAction.SearchLibrary, "search your library", "searches their library"),
           (PlayerAction.Shuffle, "shuffle your library", "shuffles their library")
         ]

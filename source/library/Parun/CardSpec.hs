@@ -477,6 +477,7 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayBranch as PayBranch
@@ -609,6 +610,7 @@ import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.Splice as Splice
+import qualified Parun.Types.StartingHandSize as StartingHandSize
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -3093,6 +3095,8 @@ namedTokens =
       -- Yotia Declares War's "a 0/2 colorless Thopter artifact creature token
       -- with flying named Ornithopter".
       CardName.MkCardName (Text.pack "Ornithopter"),
+      -- Ratatwotwo's Chef Role, which no rule defines.
+      CardName.MkCardName (Text.pack "Chef"),
       -- Questing Cosplayer's Questing Role, which no rule defines.
       CardName.MkCardName (Text.pack "Questing"),
       CardName.MkCardName (Text.pack "Rabid Sheep"),
@@ -3443,8 +3447,8 @@ keywordPayloadFilters keyword = case keyword of
   -- rule's own nouns, so neither reaches a Filter.
   Keyword.Ravenous -> []
   -- CR 702.157a and CR 702.175a: the squad and offspring costs, kicker's shape.
-  Keyword.Squad cost -> costFilters cost
-  Keyword.Offspring cost -> costFilters cost
+  Keyword.Squad copies -> costFilters (PaidCopies.cost copies)
+  Keyword.Offspring copies -> costFilters (PaidCopies.cost copies)
   -- CR 702.174a: the [something], which carries no Filter.
   Keyword.Gift _ -> []
   -- CR 702.56a: the replicate cost, kicker's shape.
@@ -6670,9 +6674,14 @@ faceFilters surveyed =
                    pure (Unframed, matching)
                )
             <> ( do
+                   DeckRule.AnyNumberOf matching <- Set.toList (Face.deckRules card)
+                   pure (Unframed, matching)
+               )
+            <> ( do
                    DeckRule.NoneMatching matching <- Set.toList (Face.deckRules card)
                    pure (Unframed, matching)
                )
+            <> Foldable.concatMap conditionFilters (StartingHandSize.condition =<< Face.startingHandSize card)
             <> fmap (\exile -> (Unframed, PregameExile.filter exile)) (Maybe.maybeToList (Face.pregameExile card))
         )
         -- AffectedSetFramed: CR 604.3's characteristic-defining ability is a static

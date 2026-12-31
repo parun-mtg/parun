@@ -28,6 +28,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
@@ -131,6 +132,8 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Neighbor as Neighbor
+import qualified Parun.Types.Ninjutsu as Ninjutsu
+import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -1123,6 +1126,11 @@ prohibitsCounters pid kind gs =
 -- CR 726.3 only ALLOW a crowning.
 prohibitsBecomingMonarch :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsBecomingMonarch = forbids (== ForbiddenAct.BecomeMonarch)
+
+-- CR 122.1 / 101.2: is `pid` forbidden from removing counters of this kind from a
+-- player?
+prohibitsRemovingPlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> Bool
+prohibitsRemovingPlayerCounters kind = forbids (== ForbiddenAct.RemovePlayerCounters kind)
 
 -- CR 732.1 / 101.2: can the game not become this? The rule names no player, so
 -- one the effect reaches is enough.
@@ -2503,8 +2511,16 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
         | Foldable.any Keyword.reducesByManaCostOnEntry (AbilityFacts.keyword facts) && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
             fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
         | otherwise = []
+      -- CR 903.8's tax, on the one ability that says it owes it.
+      commanderTax = do
+        Just (Keyword.Type.Ninjutsu payload) <- [AbilityFacts.keyword facts]
+        Monad.guard (Ninjutsu.variant payload == NinjutsuVariant.FixedCommander)
+        let casts = Commander.taxedCasts pid srcId gs
+        Monad.guard (casts > 0)
+        pure (ManaCost.MkManaCost [ManaSymbol.Generic (2 * casts)])
    in gathered
-        { CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered,
+        { CostAdjustments.increases = commanderTax <> CostAdjustments.increases gathered,
+          CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered,
           -- The cost adjusted is the one paid alone, an alternative one
           -- included.
           CostAdjustments.keywordCost = keywordCostChange (const effects) (AbilityFacts.keyword facts) 0 pid srcId gs
@@ -4838,6 +4854,7 @@ prohibitsMore act count pid gs =
         ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.RemovePlayerCounters _ -> False
         ForbiddenAct.BecomeDaytime _ -> False
         ForbiddenAct.CommitCrime -> False
         ForbiddenAct.CausedTo {} -> False
@@ -4859,6 +4876,7 @@ prohibitsPayingLife subject pid gs =
         ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.MoreThanEachTurn {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.RemovePlayerCounters _ -> False
         ForbiddenAct.BecomeDaytime _ -> False
         ForbiddenAct.CommitCrime -> False
         ForbiddenAct.CausedTo {} -> False

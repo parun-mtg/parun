@@ -24,6 +24,7 @@ import qualified Parun.Codec.KeywordCost as KeywordCost
 import qualified Parun.Codec.KeywordCount as KeywordCount
 import qualified Parun.Codec.Morph as Morph
 import qualified Parun.Codec.Ninjutsu as Ninjutsu
+import qualified Parun.Codec.PaidCopies as PaidCopies
 import qualified Parun.Codec.PartnerText as PartnerText
 import qualified Parun.Codec.Protection as Protection
 import qualified Parun.Codec.Prototype as Prototype
@@ -148,8 +149,8 @@ codec =
       Arm.payload "Impending" (Impending.codec codec) Keyword.Impending (\x -> case x of Keyword.Impending y -> Just y; _ -> Nothing),
       Arm.payload "Spectacle" (Cost.codec codec) Keyword.Spectacle (\x -> case x of Keyword.Spectacle y -> Just y; _ -> Nothing),
       Arm.nullary "Ravenous" Keyword.Ravenous,
-      Arm.payload "Squad" (Cost.codec codec) Keyword.Squad (\x -> case x of Keyword.Squad y -> Just y; _ -> Nothing),
-      Arm.payload "Offspring" (Cost.codec codec) Keyword.Offspring (\x -> case x of Keyword.Offspring y -> Just y; _ -> Nothing),
+      Arm.payload "Squad" (PaidCopies.codec codec) Keyword.Squad (\x -> case x of Keyword.Squad y -> Just y; _ -> Nothing),
+      Arm.payload "Offspring" (PaidCopies.codec codec) Keyword.Offspring (\x -> case x of Keyword.Offspring y -> Just y; _ -> Nothing),
       Arm.payload "Gift" Gift.codec Keyword.Gift (\x -> case x of Keyword.Gift y -> Just y; _ -> Nothing),
       Arm.payload "Replicate" (Cost.codec codec) Keyword.Replicate (\x -> case x of Keyword.Replicate y -> Just y; _ -> Nothing),
       Arm.payload "Graft" Common.natural Keyword.Graft (\x -> case x of Keyword.Graft y -> Just y; _ -> Nothing),

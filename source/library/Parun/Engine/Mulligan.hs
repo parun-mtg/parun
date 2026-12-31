@@ -28,6 +28,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Effect as Effect
@@ -51,6 +52,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.StartingHandSize as StartingHandSize
 import qualified Parun.Types.Zone as Zone
 
 -- CR 103.5. Deliberately NOT shared with CR 402.2's maximum hand size
@@ -59,13 +61,17 @@ openingHand :: Numeric.Natural.Natural
 openingHand = 7
 
 -- CR 103.5's seven, or what a face-up card in their command zone states instead
--- (CR 315.5a), as modified by CR 313.6's hand modifier (CR 902.5). A mulligan
--- draws the same number (CR 902.5a).
+-- under its own condition (CR 315.5a), as modified by CR 313.6's hand modifier
+-- (CR 902.5). A mulligan draws the same number (CR 902.5a).
 --
 -- Unprinted: two cards stating different sizes, of which the first is read.
 startingHandSize :: PlayerId.PlayerId -> GameState.GameState -> Numeric.Natural.Natural
 startingHandSize pid gs =
-  let stated = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face.startingHandSize) (Game.zoneMembers Zone.Command pid gs)
+  let stated = do
+        oid <- Game.zoneMembers Zone.Command pid gs
+        size <- Maybe.maybeToList (Game.faceOf oid gs >>= Face.startingHandSize)
+        Monad.guard (Foldable.all (holdsFor pid oid gs) (StartingHandSize.condition size))
+        pure (StartingHandSize.size size)
    in Vanguard.handSize (Maybe.fromMaybe openingHand (Maybe.listToMaybe stated)) pid gs
 
 -- CR 103.5. Assumes each player's library is already built and shuffled.
@@ -167,7 +173,12 @@ actionsFor zone field pid gs =
 allows :: PlayerId.PlayerId -> ObjectId.ObjectId -> HandAction.HandAction Card.Card -> GameState.GameState -> Bool
 allows pid oid action gs = case HandAction.condition action of
   Nothing -> True
-  Just condition -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs oid condition
+  Just condition -> holdsFor pid oid gs condition
+
+-- A condition a card outside the battlefield states before the first turn, its
+-- owner CR 109.5's "you".
+holdsFor :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Condition.Type.Condition -> Bool
+holdsFor pid oid gs = Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs oid
 
 -- CR 103.6b: does taking this action reveal the granting card itself?
 --

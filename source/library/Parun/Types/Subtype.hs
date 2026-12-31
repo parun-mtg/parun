@@ -527,6 +527,7 @@ data Subtype
   | TimeLord
   | Tosk
   | Toy
+  | Tree
   | Treefolk
   | Tribble
   | Trill
@@ -1312,6 +1313,7 @@ creatureTypeWord subtype = case subtype of
   TimeLord -> Just (Text.pack "Time Lord")
   Tosk -> Just (Text.pack "Tosk")
   Toy -> Just (Text.pack "Toy")
+  Tree -> Just (Text.pack "Tree")
   Treefolk -> Just (Text.pack "Treefolk")
   Tribble -> Just (Text.pack "Tribble")
   Trill -> Just (Text.pack "Trill")

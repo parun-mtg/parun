@@ -119,6 +119,7 @@ import qualified Parun.Codec.SpliceSpec
 import qualified Parun.Codec.StackObjectKindSpec
 import qualified Parun.Codec.StackPlacementSpec
 import qualified Parun.Codec.StackedAbilitySpec
+import qualified Parun.Codec.StartingHandSizeSpec
 import qualified Parun.Codec.StateBasedActionSpec
 import qualified Parun.Codec.StatedFlipSpec
 import qualified Parun.Codec.StaticAbilitySpec
@@ -258,6 +259,7 @@ spec s = do
   Parun.Codec.StackObjectKindSpec.spec s
   Parun.Codec.StackPlacementSpec.spec s
   Parun.Codec.StackedAbilitySpec.spec s
+  Parun.Codec.StartingHandSizeSpec.spec s
   Parun.Codec.StateBasedActionSpec.spec s
   Parun.Codec.StatedFlipSpec.spec s
   Parun.Codec.StaticAbilitySpec.spec s

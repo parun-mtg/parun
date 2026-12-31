@@ -1551,6 +1551,8 @@ library
     Parun.Codec.OwnedZoneSpec
     Parun.Codec.OwnPrice
     Parun.Codec.OwnPriceSpec
+    Parun.Codec.PaidCopies
+    Parun.Codec.PaidCopiesSpec
     Parun.Codec.PaidExpiry
     Parun.Codec.PaidExpirySpec
     Parun.Codec.PaidResource
@@ -2033,6 +2035,8 @@ library
     Parun.Codec.StackObjectKindSpec
     Parun.Codec.StackPlacement
     Parun.Codec.StackPlacementSpec
+    Parun.Codec.StartingHandSize
+    Parun.Codec.StartingHandSizeSpec
     Parun.Codec.StartingLifeTotal
     Parun.Codec.StateBasedAction
     Parun.Codec.StateBasedActionSpec
@@ -3890,6 +3894,7 @@ library
     Parun.Types.OwnedZone
     Parun.Types.OwnershipChange
     Parun.Types.OwnPrice
+    Parun.Types.PaidCopies
     Parun.Types.PaidExpiry
     Parun.Types.PaidResource
     Parun.Types.PairedAction
@@ -4220,6 +4225,7 @@ library
     Parun.Types.StackTop
     Parun.Types.Staged
     Parun.Types.Start
+    Parun.Types.StartingHandSize
     Parun.Types.StartingLifeTotal
     Parun.Types.StateBasedAction
     Parun.Types.StatedFlip

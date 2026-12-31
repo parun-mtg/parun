@@ -35,6 +35,8 @@ otherwise. Every other card of these sets is in the pool.
 | Mystery Booster playtest cards (CMB1, CMB2), no list | Reading what no card data holds: Metagamer (the deck that won the latest major tournament) |
 | Mystery Booster 2 (MB2), no list | Reading what no card data holds: Abbot of the Sacred Meeple (another game's board and sheep) |
 | Mystery Booster 2 (MB2), no list | Until their issue lands: 26 of the playtest names from A to L (#16673); 24 of those from M to Z (#16691) |
+| Unknown Event (UNK), no list | Reading what no card data holds, names L to R: Mark Ritual (a signature on the card), May of the Machine (today's date), Minnea, Planar Tourist (a card's plane), Noyd, Keeper of the Void (a 30-minute timer) |
+| Unknown Event (UNK), no list | Until their issue lands: 21 of the names from L to R (#16727); Lava, Axe; Must Be Knights; Phila, Unsealed; Rampant, Growth; Ransack, the Lab (#16705); Leech Medic (#16663); Naming Screen (#16673); Margle, Cousin of Yargle (#16691) |
 | Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |
 | Unsanctioned (UND), no list | Art: Acornelia, Fashionable Filcher; Goblin Haberdasher |
 | Unsanctioned (UND), no list | Dexterity: Boomstacker, Pointy Finger of Doom, Slaying Mantis |

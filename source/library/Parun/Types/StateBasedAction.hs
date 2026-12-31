@@ -10,6 +10,8 @@ data StateBasedAction
     ZeroLoyalty
   | -- | CR 704.5j: the legend rule.
     LegendRule
+  | -- | CR 704.5z: Roles one player controls on this permanent, all but the newest.
+    RoleRule
   | -- | CR 704: every one, those about the player themselves included.
     Every
   deriving (Bounded, Enum, Eq, Ord, Show)

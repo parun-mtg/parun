@@ -126,6 +126,7 @@ printedOnly =
       Subtype.Pony, -- Princess Twilight Sparkle
       Subtype.Shrimp, -- Auspicious Aquarium's list
       Subtype.Svega, -- Svega, the Unconventional
+      Subtype.Tree, -- Maître Tree
       Subtype.Ulamogs, -- Processing Plant
       Subtype.You, -- Liliana's Undead Minion
       -- The planar types (Mojave Desert).

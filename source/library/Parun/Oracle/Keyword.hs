@@ -63,6 +63,7 @@ import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Protection as Protection
@@ -155,6 +156,7 @@ printed self keyword = case keyword of
       host <- equippable self f
       Cost.keyworded self (keywordWord self) (Text.pack "Equip " <> host) (Equip.cost e)
     (Nothing, EquipTarget.Planeswalker, Nothing) | plainly e -> Cost.keyworded self (keywordWord self) (Text.pack "Equip planeswalker") (Equip.cost e)
+    (Nothing, EquipTarget.CreatureOrPlaneswalker, Nothing) | plainly e -> Cost.keyworded self (keywordWord self) (Text.pack "Equip creature or planeswalker") (Equip.cost e)
     (Nothing, EquipTarget.Creature, Nothing) -> do
       text <- case Equip.costChoices e of
         [] -> Cost.keyworded self (keywordWord self) (Text.pack "Equip") (Equip.cost e)
@@ -254,6 +256,7 @@ printed self keyword = case keyword of
     let name = case Ninjutsu.variant n of
           NinjutsuVariant.Plain -> "Ninjutsu"
           NinjutsuVariant.Commander -> "Commander ninjutsu"
+          NinjutsuVariant.FixedCommander -> "Fixed commander ninjutsu"
      in Cost.keyworded self (keywordWord self) (Text.pack name) (Ninjutsu.cost n)
   Keyword.Epic -> [Text.pack "Epic"]
   Keyword.Paradigm -> [Text.pack "Paradigm"]
@@ -399,7 +402,8 @@ printed self keyword = case keyword of
   Keyword.ReadAhead -> [Text.pack "Read ahead"]
   Keyword.BedtimeStory -> [Text.pack "Bedtime story"]
   Keyword.Ravenous -> [Text.pack "Ravenous"]
-  Keyword.Squad c -> Cost.keyworded self (keywordWord self) (Text.pack "Squad") c
+  -- Tokens that aren't legendary are a sentence of the grant's, not worded here.
+  Keyword.Squad c -> Cost.keyworded self (keywordWord self) (Text.pack "Squad") (PaidCopies.cost c)
   -- CR 719.1: the inset frame's mana cost, power and toughness.
   Keyword.Prototype p -> [Text.unwords [Text.pack "Prototype", Cost.manaCost (Prototype.cost p), Text.pack "\8212", Text.pack (show (Prototype.power p) <> "/" <> show (Prototype.toughness p))]]
   Keyword.ForMirrodin -> [Text.pack "For Mirrodin!"]
@@ -414,7 +418,7 @@ printed self keyword = case keyword of
   Keyword.Plot c -> Cost.keyworded self (keywordWord self) (Text.pack "Plot") c
   Keyword.Saddle n -> [numbered "Saddle" n]
   Keyword.Spree -> [Text.pack "Spree"]
-  Keyword.Offspring c -> Cost.keyworded self (keywordWord self) (Text.pack "Offspring") c
+  Keyword.Offspring c -> Cost.keyworded self (keywordWord self) (Text.pack "Offspring") (PaidCopies.cost c)
   Keyword.Gift g -> [Text.pack "Gift " <> gift g]
   Keyword.Freerunning c -> Cost.keyworded self (keywordWord self) (Text.pack "Freerunning") c
   Keyword.Impending i -> do
@@ -781,6 +785,7 @@ costedKeywords =
     \c -> Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Planeswalker, Equip.timesEachTurn = Nothing},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Plain},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Commander},
+    \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.FixedCommander},
     \c -> Keyword.Emerge Emerge.MkEmerge {Emerge.cost = c, Emerge.quality = Nothing},
     Keyword.MoreThanMeetsTheEye,
     \c -> Keyword.Ward Ward.MkWard {Ward.cost = NonEmpty.singleton c, Ward.perEach = Nothing},
@@ -817,10 +822,10 @@ costedKeywords =
     Keyword.Cleave,
     Keyword.Reconfigure . NonEmpty.singleton,
     Keyword.Blitz,
-    Keyword.Squad,
+    \c -> Keyword.Squad (PaidCopies.MkPaidCopies c False),
     Keyword.Disguise,
     Keyword.Plot,
-    Keyword.Offspring,
+    \c -> Keyword.Offspring (PaidCopies.MkPaidCopies c False),
     Keyword.Freerunning,
     Keyword.Bestow,
     Keyword.Mutate,

@@ -299,16 +299,19 @@ partnersWithItself card =
    in Set.member (Keyword.PartnerWith (Face.name face)) (Face.keywordSet face)
 
 -- CR 100.2a / 100.4a: at most so many cards of one English name, among the
--- cards `counted` picks: one for a card the pool restricts, else the card's
--- own deckLimit where it prints one, else the format's limit, and none for a
--- basic land card; `pile` names the supplementary deck counted, if one is.
+-- cards `counted` picks: one for a card the pool restricts, else any number where
+-- a commander says so (anyNumberAllowed), else the card's own deckLimit where it
+-- prints one, else the format's limit, and none for a basic land card; `pile`
+-- names the supplementary deck counted, if one is.
 -- Names are compared as Parun.Engine.Card.combined has them;
 -- no card in the pool has an interchangeable name (CR 201.3b), so equal names
 -- are the whole of it.
 copiesAtMost :: Maybe SideDeck.SideDeck -> (Card.Type.Card -> Bool) -> Maybe Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
 copiesAtMost pile restricted limit counted deck =
-  let limitOf card
+  let freed = anyNumberAllowed deck
+      limitOf card
         | restricted card = Just 1
+        | freed card = Nothing
         | otherwise = case Face.deckLimit (Card.combined card) of
             Nothing -> if partnersWithItself card then fmap (max 2) limit else limit
             Just (DeckLimit.UpTo most) -> Just most
@@ -336,6 +339,14 @@ copiesAtMost pile restricted limit counted deck =
                    Monad.guard (Face.deckLimit face == Just DeckLimit.NotInStartingDeck)
                    pure (Violation.TooManyCopies pile (Face.name face) count 0)
                )
+
+-- CR 101.1: does a commander of this deck let it hold any number of this card,
+-- by the card's printed characteristics (Mister Cheddar, Cheese Sliver)?
+anyNumberAllowed :: Deck.Deck -> Card.Type.Card -> Bool
+anyNumberAllowed deck card = Foldable.any (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfCard (Card.combined card))) $ do
+  printing <- Map.keys (Deck.commander deck)
+  DeckRule.AnyNumberOf matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
+  pure matching
 
 -- CR 100.4a: a maximum sideboard size.
 sideboardAtMost :: Natural.Natural -> Deck.Deck -> [Violation.Violation]

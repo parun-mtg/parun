@@ -558,12 +558,15 @@ worldVictims pcs gs =
 -- makes the order total.
 roleVictims :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> [ObjectId.ObjectId]
 roleVictims pcs grants gs =
-  let keyed oid = do
+  let exempt = PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.RoleRule gs
+      keyed oid = do
         pc <- Map.lookup oid pcs
         Monad.guard (Set.member Subtype.Role (PC.subtypes pc))
         obj <- Game.lookupObject oid gs
         host <- Recipient.objectOf =<< Object.attachedTo obj
         controller <- Projection.controllerOfGiven grants oid gs
+        -- "Any number of Roles can be attached to" the host (Maeve).
+        Monad.guard (not (Foldable.any (\holder -> exempt holder host) (Projection.controllerOfGiven grants host gs)))
         pure ((host, controller), [(Object.timestamp obj, oid)])
       groups = Map.fromListWith (<>) (Maybe.mapMaybe keyed (Set.toList (GameState.battlefield gs)))
       older members = fmap snd (List.delete (Foldable.maximum members) members)
