@@ -4880,7 +4880,12 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     unread "no type was chosen" "Destroy all creatures that aren't of a type chosen this way."
     unread "only a card put onto the battlefield is that" "Return target creature card from your graveyard to your hand. That creature is a black Zombie in addition to its other colors and types."
     unread "nothing was destroyed" "Draw a card. For each land destroyed this way, ~ deals 1 damage to that land's controller unless they pay {2}."
-    -- CR 121.1: a replaced draw is no card drawn, but a player drew all the same.
+    unread "nothing was exiled" "Draw a card. Choose an instant or sorcery card exiled this way and copy it three times. You may cast the copies without paying their mana costs."
+    let asked text = do
+          Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- Foldable.concatMap (Foldable.toList . Clause.condition) (clauses text)
+          [Count.Type.filter n]
+    Spec.assertEqWith s "whose it was" (asked "Destroy target creature. If a creature you controlled was destroyed this way, draw a card.") [yours]
+    -- Card data asks who drew, a replaced draw's cards being others (CR 121.6c).
     Spec.assertEqWith s "those who drew" (do Effect.GainLife g <- effects "Each player may draw a card, then each player who drew a card this way gains 1 life."; [PlayerQuantity.player g]) [PlayerRef.EachInSlot (named "drew")]
     Spec.assertEqWith s "those who discarded" (do Effect.Draw d <- effects "Each player may discard a card. Each player who discarded a card this way draws a card."; [Draw.player d]) [PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (named "discarded" NonEmpty.:| [])]
     let diverting text = do
