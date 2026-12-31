@@ -1341,7 +1341,7 @@ play shell dealt invited watching resuming = do
                     Monad.unless entered $ IORef.writeIORef (opponent shell) bots
                     links <- IORef.readIORef (linking between)
                     Foldable.traverse_ Browser.linkClose (filter (\n -> Foldable.notElem n links) (Map.elems far))
-                    sideboarding shell (hearSpectator shell guests) between
+                    sideboarding shell (hearSpectator guests) between
                       >>= either (closeAll guests >>) (\(readied, links') -> tableNow guests >>= onward shell readied links')
                   MkTapped (Screen.MkEnding Ending.MkRematch) _ -> do
                     -- One a bot took over is the default bot's.
@@ -1359,7 +1359,7 @@ play shell dealt invited watching resuming = do
                     | Ending.goesOn match -> do
                         told <- heardBetween shell reg between heard'
                         case told of
-                          MkElse -> hearSpectator shell guests heard' >> go said leaving
+                          MkElse -> hearSpectator guests heard' >> go said leaving
                           MkOver -> closeAll guests >> matchOver shell
                           MkCarryOn -> go said leaving
                           -- Asked to rejoin once the host goes on.
@@ -1883,11 +1883,11 @@ guestsOver shell started matchup match watching resumed host = do
 -- until they play it, whatever screen the game shows.
 hearingSpectators :: Shell -> Guests -> IO a -> IO a
 hearingSpectators shell guests =
-  Browser.minding (page shell) (\n -> Table.invites n <$> tableNow guests) (hearSpectator shell guests)
+  Browser.minding (page shell) (\n -> Table.invites n <$> tableNow guests) (hearSpectator guests)
 
 -- | What a spectator's channel, or that of a player invited to a seat, said.
-hearSpectator :: Shell -> Guests -> Browser.Linked -> IO ()
-hearSpectator shell guests linked =
+hearSpectator :: Guests -> Browser.Linked -> IO ()
+hearSpectator guests linked =
   let n = Browser.link linked
    in case Text.unpack (Browser.kind linked) of
         "offer" -> changeTable guests (\table -> (Table.offered n (Browser.said linked) table, []))
