@@ -2605,7 +2605,7 @@ dredging :: ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCand
 dredging event candidates = case event of
   ProposedEvent.WouldDraw pid _ -> do
     offers <- traverse (\candidate -> fmap (\offer -> (offer, candidate)) (dredgeOf (entryOf candidate))) candidates
-    fmap ((,) pid) (NonEmpty.nonEmpty (ListUtils.nubOrdOn fst offers))
+    fmap ((,) pid) (NonEmpty.nonEmpty offers)
   _ -> Nothing
 
 -- CR 702.52a: which of `dredging`'s offers the drawer takes, if any. An answer
