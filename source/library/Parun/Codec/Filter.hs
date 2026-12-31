@@ -114,7 +114,7 @@ codec keywordCodec =
       Arm.payload "CouldProduceTypeOf" ProducedType.codec Filter.CouldProduceTypeOf (\x -> case x of Filter.CouldProduceTypeOf y -> Just y; _ -> Nothing),
       Arm.payload "HasName" CardName.codec Filter.HasName (\x -> case x of Filter.HasName y -> Just y; _ -> Nothing),
       Arm.payload "HasNameOriginallyPrintedIn" Expansion.codec Filter.HasNameOriginallyPrintedIn (\x -> case x of Filter.HasNameOriginallyPrintedIn y -> Just y; _ -> Nothing),
-      Arm.payload "NameHasLetter" Common.text Filter.NameHasLetter (\x -> case x of Filter.NameHasLetter y -> Just y; _ -> Nothing),
+      Arm.payload "NameContains" Common.text Filter.NameContains (\x -> case x of Filter.NameContains y -> Just y; _ -> Nothing),
       Arm.nullary "NameBeginsWithChosenLetter" Filter.NameBeginsWithChosenLetter,
       Arm.payload "NameWordsAtLeast" Common.natural Filter.NameWordsAtLeast (\x -> case x of Filter.NameWordsAtLeast y -> Just y; _ -> Nothing),
       Arm.payload "HasKeyword" keywordCodec Filter.HasKeyword (\x -> case x of Filter.HasKeyword y -> Just y; _ -> Nothing),
@@ -438,7 +438,7 @@ tagOf x = case x of
   Filter.CouldProduceTypeOf {} -> "CouldProduceTypeOf"
   Filter.HasName {} -> "HasName"
   Filter.HasNameOriginallyPrintedIn {} -> "HasNameOriginallyPrintedIn"
-  Filter.NameHasLetter {} -> "NameHasLetter"
+  Filter.NameContains {} -> "NameContains"
   Filter.NameBeginsWithChosenLetter {} -> "NameBeginsWithChosenLetter"
   Filter.NameWordsAtLeast {} -> "NameWordsAtLeast"
   Filter.HasKeyword {} -> "HasKeyword"

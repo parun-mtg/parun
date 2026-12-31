@@ -20,7 +20,7 @@
                 }
               },
               "matching": {
-                "type": "NameHasLetter",
+                "type": "NameContains",
                 "value": "T"
               },
               "subject": {
@@ -45,7 +45,7 @@
                   "value": "Creature"
                 },
                 {
-                  "type": "NameHasLetter",
+                  "type": "NameContains",
                   "value": "T"
                 }
               ]

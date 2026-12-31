@@ -672,16 +672,6 @@ finishSpell settle oid face controller =
   let -- Mint one of CR 608.2n's riders when its rule's own condition holds, keeping
       -- the timestamp that identifies the row to Replacement.rowApplied.
       rowWhen holds install = if holds then fmap Just (State.state (install oid controller)) else pure Nothing
-      -- CR 702.88a's two conditions. The keyword is read off the PROJECTION and
-      -- not off `face` (CR 613.1f). The zone is Object.castFrom's, Nothing for
-      -- a copy not cast (CR 707.10).
-      --
-      -- "YOUR hand" (CR 109.5;
-      -- data/scenarios/cast-restriction/cr-702-88a-a-rebound-spell-alice-casts-out-of-bob-s-hand-is-not-exiled.json).
-      reboundApplies gs =
-        Keyword.Engine.hasRebound (Map.keysSet (Projection.keywordsOf oid gs))
-          && maybe False fromOwnHand (Game.lookupObject oid gs)
-      fromOwnHand obj = Object.castFrom obj == Just (CastOrigin.FromZone Zone.Hand) && Object.castFromPileOf obj == Just controller
       -- For as long as the card stays exiled (CR 716.3d): leaving exile mints a
       -- new incarnation, which clears the field (CR 400.7).
       permission newId =
@@ -697,7 +687,7 @@ finishSpell settle oid face controller =
         Monad.when bought (State.modify' (snd . Replacement.installBuybackReturn oid controller))
         -- The Omen row shuffles by itself, so its timestamp is not kept.
         Monad.when (Card.isOmen face) (State.modify' (snd . Replacement.installOmenShuffle oid controller))
-        rebounds <- State.gets reboundApplies
+        rebounds <- State.gets (reboundApplies oid controller)
         reboundRow <- rowWhen rebounds Replacement.installReboundExile
         adventureRow <- rowWhen (Card.isAdventure face) Replacement.installAdventureExile
         landed <- Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Graveyard) {Relocation.resolving = True}
@@ -714,6 +704,18 @@ finishSpell settle oid face controller =
               { GameState.objects =
                   Map.adjust (\o -> o {Object.playPermissions = Object.playPermissions o <> [permission newId]}) newId (GameState.objects gs)
               }
+
+-- CR 702.88a's two conditions. The keyword is read off the PROJECTION and not
+-- off the face (CR 613.1f). The zone is Object.castFrom's, Nothing for a copy not
+-- cast (CR 707.10).
+--
+-- "YOUR hand" (CR 109.5;
+-- data/scenarios/cast-restriction/cr-702-88a-a-rebound-spell-alice-casts-out-of-bob-s-hand-is-not-exiled.json).
+reboundApplies :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
+reboundApplies oid controller gs =
+  let fromOwnHand obj = Object.castFrom obj == Just (CastOrigin.FromZone Zone.Hand) && Object.castFromPileOf obj == Just controller
+   in Keyword.Engine.hasRebound (Map.keysSet (Projection.keywordsOf oid gs))
+        && maybe False fromOwnHand (Game.lookupObject oid gs)
 
 -- CR 608.2: the executor shared by an activated and a triggered ability on the
 -- stack, `srcId` being the effect source (CR 113.7) and `stackId` the ability

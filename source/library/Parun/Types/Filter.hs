@@ -95,8 +95,8 @@ data Filter keyword
     HasNameOriginallyPrintedIn Expansion.Expansion
   | -- | CR 123.6a: its names together have at least this many words, a blank not being one.
     NameWordsAtLeast Natural.Natural
-  | -- | CR 201.1: one of these letters, either case, is in one of its names.
-    NameHasLetter Text.Text
+  | -- | CR 201.1: one of its names contains this text, in either case.
+    NameContains Text.Text
   | -- | CR 607.2d: one of its names begins with the letter the source chose (NameWords.initialLetter).
     NameBeginsWithChosenLetter
   | -- | CR 702.1: it has this keyword as written, so `HasKeyword (Toxic 2)` is not toxic 1.
