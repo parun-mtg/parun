@@ -250,6 +250,7 @@ data Subtype
   | Cockatrice
   | Construct
   | Cow
+  | Critter
   | Coward
   | Coyote
   | Crab
@@ -363,6 +364,7 @@ data Subtype
   | Kavu
   | Kelpien
   | Killbot
+  | Koala
   | Kirin
   | Kithkin
   | Klingon
@@ -1044,6 +1046,7 @@ creatureTypeWord subtype = case subtype of
   Cockatrice -> Just (Text.pack "Cockatrice")
   Construct -> Just (Text.pack "Construct")
   Cow -> Just (Text.pack "Cow")
+  Critter -> Just (Text.pack "Critter")
   Coward -> Just (Text.pack "Coward")
   Coyote -> Just (Text.pack "Coyote")
   Crab -> Just (Text.pack "Crab")
@@ -1157,6 +1160,7 @@ creatureTypeWord subtype = case subtype of
   Kavu -> Just (Text.pack "Kavu")
   Kelpien -> Just (Text.pack "Kelpien")
   Killbot -> Just (Text.pack "Killbot")
+  Koala -> Just (Text.pack "Koala")
   Kirin -> Just (Text.pack "Kirin")
   Kithkin -> Just (Text.pack "Kithkin")
   Klingon -> Just (Text.pack "Klingon")

@@ -5,6 +5,7 @@ module Parun.Types.ObjectRef where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Parun.Types.AttachedToBound as AttachedToBound
+import qualified Parun.Types.AttackedBy as AttackedBy
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
@@ -91,8 +92,8 @@ data ObjectRef
     ChosenPermanents ChosenPermanents.ChosenPermanents
   | -- | CR 303.4b / 301.5a / 608.2h / 400.7f: what is or last was attached to a slot's object.
     AttachedToBound AttachedToBound.AttachedToBound
-  | -- | CR 508.1b / 608.2h: the player or planeswalker, never a battle, a slot's creature attacks.
-    AttackedBy SlotName.SlotName
+  | -- | CR 508.1b / 608.2h: the player, planeswalker or, where it says so, battle a slot's creature attacks.
+    AttackedBy AttackedBy.AttackedBy
   | -- | CR 303.4b / 301.5a / 608.2h: what a slot's object is attached to, or was as it left.
     HostOfBound HostOfBound.HostOfBound
   | -- | CR 120.1 / 608.2h: who then controlled the latest source admitted to damage you this turn.
