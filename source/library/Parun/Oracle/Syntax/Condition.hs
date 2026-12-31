@@ -454,8 +454,11 @@ happened =
       loaded = Record.inHistory EventShape.CountersMoved
       put = Filter.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.You)
       stormed = Quantity.Count ((Record.inHistory (EventShape.AttackerDeclared AttackWindow.ThisCombat) yours) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})
+      -- CR 508.1b, of the creatures a declaration was of.
+      beset = Quantity.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound Trigger.attackingCreatures) (Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingPlaneswalker PlayerRelation.You]) Aggregation.Members)
    in Grammar.choice
-        [ Comparing.tallying (Record.inHistory (arrivedIn Zone.Battlefield)) [yours] (Grammar.closed (Comparing.anySome Noun.Permanent) " entered the battlefield under your control this turn"),
+        [ Comparing.reached beset (Grammar.admitting (\s _ -> Syntax.Scope.antecedent s == [Trigger.attackingCreatures]) (Grammar.closed Number.several " or more of those creatures are attacking you and/or planeswalkers you control")),
+          Comparing.tallying (Record.inHistory (arrivedIn Zone.Battlefield)) [yours] (Grammar.closed (Comparing.anySome Noun.Permanent) " entered the battlefield under your control this turn"),
           Grammar.exactly "you had a land enter the battlefield under your control this turn" (Comparing.least 1 (Quantity.Count (Record.inHistory (arrivedIn Zone.Battlefield) (Filter.And [Filter.HasCardType CardType.Land, yours])))),
           Comparing.tallying (Record.inHistory (arrivedIn Zone.Battlefield)) [theirs] (Grammar.closed (Comparing.anySome Noun.Permanent) " entered the battlefield under an opponent's control this turn"),
           -- "Another" is than the source.

@@ -27,7 +27,9 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
@@ -51,6 +53,7 @@ import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryBearer as EntryBearer
 import qualified Parun.Types.EntryWindow as EntryWindow
+import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
@@ -182,6 +185,8 @@ causing =
       by (literal, relation) =
         [ (if relation == PlayerRelation.Opponent then culprit else id) $ Subject.shaped [] (\f -> caused relation (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f, LeavesTrigger.removal = RemovalIs.Destroyed})) (Grammar.before (literal <> "destroys ") (departs (Cost.articled Noun.Permanent))),
           Subject.shaped [Subject.owned] (\f -> caused relation (TriggerCondition.Leaves (gone Zone.Graveyard PlayerRelation.AnyPlayer) {LeavesTrigger.permanent = LeavingPermanent.Matching f})) (Grammar.before (literal <> "causes ") (Grammar.after (departs (Cost.articled Noun.Permanent)) " to be put into your graveyard from the battlefield")),
+          Subject.numbering (Grammar.exactly (literal <> "causes one or more cards to be exiled from an opponent's library") (caused relation (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Exile) {PutIntoZoneTrigger.card = ActingPermanent.Matching (Filter.And [Filter.IsCard, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent)]), PutIntoZoneTrigger.from = Set.singleton Zone.Library, PutIntoZoneTrigger.batching = Batching.OneOrMore}))),
+          Befalling.noting (\s -> s {Scope.antecedent = [Target.becameSlot], Scope.befallen = [Target.becameSlot], Scope.called = [Text.pack "card"], Scope.plural = True}) . Subject.numbering $ Grammar.exactly (literal <> "causes you to discard cards") (caused relation (TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.And []))) DiscardWay.AnyDiscard Batching.OneOrMore TriggerFrequency.EveryTime))),
           Subject.nothing (Grammar.exactly (literal <> "causes you to discard a card") (caused relation (Befalling.discarding (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.And []))))))
         ]
       anyone = caused PlayerRelation.AnyPlayer (acts PlayerRelation.AnyPlayer PlayerAction.Shuffle)
@@ -305,6 +310,7 @@ casting =
       unexiled = onStack (Filter.And [Filter.IsSource, Filter.Not (Filter.WasCastFrom (Just Zone.Exile))])
       -- CR 601.2a: from any other zone, or another player's hand.
       afar = Filter.Not (Filter.And [Filter.WasCastFrom (Just Zone.Hand), Filter.ControllerIs Holder.CastFromPile])
+      enchanteds = Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted)
       word = Noun.nounWord Oracle.Filter.Singular
       kindred = Noun.subtyped Oracle.Filter.Singular
       -- CR 110.4b.
@@ -349,7 +355,9 @@ casting =
               alone "an Equipment spell or a spell that targets a creature you control" [Filter.Or [Filter.HasSubtype Subtype.Equipment, Filter.TargetsMatching (Filter.And [Subject.battlefield, creature, Subject.yours])]],
               Grammar.exactly "you cast a spell other than your first spell each turn" (with (cast Subject.yours) {SpellCast.while = Just (Subject.least (Quantity.SpellsCast (SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Relative PlayerRelation.You, SpellTally.turn = WhichTurn.ThisTurn})) 2)}),
               Befalling.befalling (Grammar.exactly "an opponent casts an instant spell other than the first instant spell that player casts each turn" (with (cast (Filter.And [Subject.theirs, Filter.HasCardType CardType.Instant])) {SpellCast.ordinal = Just 2, SpellCast.comparison = Comparison.AtLeast})),
-              Befalling.befalling (Grammar.exactly "another player casts a spell from anywhere other than their hand" (with (cast (Filter.And [Filter.Not Subject.yours, afar]))))
+              Befalling.befalling (Grammar.exactly "another player casts a spell from anywhere other than their hand" (with (cast (Filter.And [Filter.Not Subject.yours, afar])))),
+              Befalling.befalling (Grammar.exactly "enchanted player casts a spell other than the first spell they cast each turn" (with (cast enchanteds) {SpellCast.while = Just (Subject.least (Quantity.Count (Count.MkCount (Scope.Type.InHistory (EventShape.SpellCast CastWindow.ThisTurn)) enchanteds Aggregation.Members)) 2)})),
+              Befalling.befalling (Grammar.exactly "enchanted player copies a spell" (with (cast enchanteds) {SpellCast.copies = Copies.OnlyCopies}))
             ],
           Befalling.about [Target.selfSlot] (Grammar.exactly ("you cast " <> Reference.self <> " from anywhere other than exile") (with SpellCast.self {SpellCast.while = Just unexiled})),
           gated " while " Condition.Syntax.condition id,
@@ -407,8 +415,16 @@ watching =
 putting :: Grammar TriggerCondition.TriggerCondition
 putting =
   let puts to from extra = (PutIntoZoneTrigger.self to) {PutIntoZoneTrigger.card = ActingPermanent.Matching (Noun.conjunction (Filter.IsCard : extra)), PutIntoZoneTrigger.from = Set.fromList from, PutIntoZoneTrigger.batching = Batching.OneOrMore}
+      -- CR 701.13a: from your hand, or off the battlefield by what is yours.
+      banished =
+        TriggerCondition.AnyOf
+          [ TriggerCondition.PutIntoZone (puts Zone.Exile [Zone.Hand] [Subject.owned]),
+            TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.You, CausedBy.toController = False, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching (Filter.And []), LeavesTrigger.destinations = Set.singleton OwnedZone.MkOwnedZone {OwnedZone.zone = Zone.Exile, OwnedZone.owner = PlayerRelation.AnyPlayer}, LeavesTrigger.batching = Batching.OneOrMore}}
+          ]
+      counted = Quantity.Count (Count.MkCount (Scope.Type.OverBound BoundReading.AsBound Target.becameSlot) (Filter.IsBound Target.becameSlot) Aggregation.Members)
       leaves from = TriggerCondition.LeavesZone (LeavesZoneTrigger.self from) {LeavesZoneTrigger.card = ActingPermanent.Matching (Filter.Not Filter.IsToken), LeavesZoneTrigger.to = Just Zone.Exile, LeavesZoneTrigger.whose = Just PlayerRelation.You, LeavesZoneTrigger.batching = Batching.OneOrMore}
-   in Grammar.choice . (Befalling.amounting (Grammar.exactly "one or more cards are put into exile from your graveyard" (leaves Zone.Graveyard)) :) . pure . fixed $
+      numbering = Befalling.noting (\s -> s {Scope.much = Just counted, Scope.antecedent = [], Scope.befallen = []})
+   in Grammar.choice . ([Befalling.amounting (Grammar.exactly "one or more cards are put into exile from your graveyard" (leaves Zone.Graveyard)), numbering (Grammar.exactly "one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield" banished)] <>) . pure . fixed $
         [ ("one or more cards are put into a library from anywhere", TriggerCondition.PutIntoZone (puts Zone.Library [] [])),
           ("one or more cards are put into exile from your library and/or your graveyard", TriggerCondition.AnyOf (fmap leaves [Zone.Library, Zone.Graveyard])),
           ("one or more cards are put into exile during your turn", TriggerCondition.PutIntoZone (puts Zone.Exile [] []) {PutIntoZoneTrigger.orFromNothing = True, PutIntoZoneTrigger.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)})

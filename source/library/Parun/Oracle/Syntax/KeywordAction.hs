@@ -133,6 +133,8 @@ special =
       numbered name make match = Grammar.embed make match (Grammar.before (name <> " ") Number.amount)
    in Grammar.choice
         [ Grammar.exactly ("abandon " <> Reference.self) Effect.Abandon,
+          -- CR 104.4c.
+          Grammar.exactly "the game is a draw" Effect.DrawGame,
           Grammar.exactly "proliferate" (Effect.Proliferate Nothing),
           Grammar.exactly "populate" (Effect.Populate Nothing),
           Grammar.exactly "learn" Effect.Learn,
@@ -212,11 +214,12 @@ acts mood =
             (\(r, n) -> Effect.Connive Connive.MkConnive {Connive.quantity = n, Connive.ref = r})
             (\e -> case e of Effect.Connive c -> Just (Connive.ref c, Connive.quantity c); _ -> Nothing)
             (Grammar.both (doing "connive" "connives") connived),
-          Grammar.embed
-            (\((first, hop), second) -> Effect.Fight Fight.MkFight {Fight.first = first, Fight.second = second, Fight.hop = hop, Fight.excessTally = Nothing, Fight.paired = False})
-            (\e -> case e of Effect.Fight f -> Just ((Fight.first f, Fight.hop f), Fight.second f); _ -> Nothing)
-            -- Nothing is told to fight itself.
-            (Grammar.admitting (const (\((first, _), second) -> first /= second)) (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.that]))),
+          Reference.foretold ["excess damage"] "excess" (\e -> case e of Effect.Fight f -> Fight.excessTally f; _ -> Nothing) (\slot e -> case e of Effect.Fight f -> Effect.Fight f {Fight.excessTally = slot}; _ -> e) (\slot _ s -> s {Scope.excess = Just slot}) $
+            Grammar.embed
+              (\((first, hop), second) -> Effect.Fight Fight.MkFight {Fight.first = first, Fight.second = second, Fight.hop = hop, Fight.excessTally = Nothing, Fight.paired = False})
+              (\e -> case e of Effect.Fight f -> Just ((Fight.first f, Fight.hop f), Fight.second f); _ -> Nothing)
+              -- Nothing is told to fight itself.
+              (Grammar.admitting (const (\((first, _), second) -> first /= second)) (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.that]))),
           pairing
         ]
 

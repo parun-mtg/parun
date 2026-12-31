@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Record as Record
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
@@ -32,8 +33,11 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CopyClause as CopyClause
@@ -54,6 +58,7 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HostOfBound as HostOfBound
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -175,7 +180,7 @@ excepted quotation voice =
       described = through (Becoming.described quotation Count.amount (number voice))
       -- "It's a Food artifact and it loses all other card types" says that twice
       -- (CR 205.1a).
-      shorn = Grammar.admitting (const (Foldable.any replacing)) (Grammar.choice (fmap (\v -> Grammar.after described (" and " <> loses v <> "all other card types")) [voice, unsaid (number voice)]))
+      shorn = Grammar.admitting (const (Foldable.any replacing)) (Grammar.choice (fmap (\(v, joint) -> Grammar.after described (joint <> loses v <> "all other card types")) [(voice, " and "), (unsaid (number voice), " and "), (voice, ", and ")]))
       replacing e = case e of
         CopyException.CardTypes ChangeMode.Replace _ -> True
         _ -> False
@@ -291,6 +296,8 @@ original =
               [ Reference.source,
                 Grammar.admitting (\s _ -> buried s) (Reference.banished False ["it", "that card"]),
                 Grammar.admitting (\s _ -> not (buried s)) (Grammar.choice [Reference.pronoun "it", Reference.that]),
+                -- The spell cast, whatever has been targeted since.
+                Grammar.admitting (\s _ -> Scope.befallen s == [Trigger.castSpell]) (Grammar.exactly "that spell" Trigger.castSpell),
                 Scope.rarely (Reference.banished False ["the exiled card"]),
                 Reference.targetPermanent Oracle.Filter.Singular,
                 Reference.targetCardIn (graveyard PlayerRelation.You) Nothing " in your graveyard" Oracle.Filter.Singular,
@@ -433,6 +440,20 @@ mirrored quotation who =
             [(t1 <> t2, after {Scope.antecedent = Scope.antecedent s})]
         }
 
+-- | "Create a token that's a copy of a nonlegendary enchantment you control",
+-- the one picked as this happens (CR 608.2d).
+duplicatePicked :: Grammar [Effect]
+duplicatePicked =
+  let slot = SlotName.MkSlotName (Text.pack "chosen")
+      made = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot slot), CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+      choosing c = Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = c, ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}
+      make f = [choosing (Picking.pick HowMany.one f), made]
+   in Reference.forgetting $
+        Grammar.embed
+          make
+          (\es -> case es of Effect.ChoosePermanents p : _ -> Just (ChosenPermanents.filter (ChoosePermanents.permanents p)); _ -> Nothing)
+          (Grammar.before "create a token that's a copy of " (Grammar.admitting (const (Foldable.any Noun.isHeld . Noun.conjuncts)) (Cost.articled Noun.Permanent)))
+
 -- | "Copy that spell twice. You may choose new targets for the copies" (CR
 -- 707.10), "copy it, except the copy isn't legendary", or what another player may
 -- do: "copy ~ and may choose a new target for that copy".
@@ -466,7 +487,27 @@ spell quotation who =
                 (copies, distant) <- [("the copy", False), ("the copies", False), ("that copy", True)]
                 [(if rare || unusual || distant then Scope.rarely else id) (Grammar.exactly (joint <> targets <> copies) CopyTargets.ChosenByController)]
           )
-   in Grammar.embed make match (Grammar.before "copy " (Grammar.both (Grammar.both onStack times) (Grammar.both except choosing)))
+      -- CR 707.10d: a copy for each, of what is said to have one target.
+      fanned :: Grammar Effect
+      fanned =
+        let creature = Filter.HasCardType CardType.Creature
+            others = Filter.Not Filter.IsSource
+            each f = CopyTargets.ForEach (ObjectRef.EachMatching (Noun.conjunction (Noun.conjuncts f <> [others])))
+            ending noun = Grammar.choice (fmap (\w -> Grammar.word (" " <> w <> " " <> noun <> " could target. each copy targets a different one of those creatures")) ["that", "that the"])
+            described = Grammar.admitting (const (Foldable.elem creature . Noun.conjuncts)) (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
+            one noun slot =
+              Grammar.partial
+                (\(r, (f, ())) -> Just (make ((ObjectRef.InSlot r, CopyStackObject.defaultQuantity), ([], each f))))
+                ( \e -> case match e of
+                    Just ((ObjectRef.InSlot r, _), (_, CopyTargets.ForEach (ObjectRef.EachMatching f)))
+                      | let g = Noun.conjunction (List.delete others (Noun.conjuncts f)),
+                        e == make ((ObjectRef.InSlot r, CopyStackObject.defaultQuantity), ([], each g)) ->
+                          Just (r, (g, ()))
+                    _ -> Nothing
+                )
+                (Grammar.both slot (Grammar.before " for each other " (Grammar.both described (ending noun))))
+         in Grammar.mentioning " could target" (Grammar.before "copy " (Grammar.choice [one "spell" Reference.thatSpell, one "ability" (Reference.thatCalled (const [Text.pack "ability"])), one "ability" Reference.asWorded]))
+   in Grammar.choice [Grammar.embed make match (Grammar.before "copy " (Grammar.both (Grammar.both onStack times) (Grammar.both except choosing))), Grammar.admitting (const (const yours)) fanned]
 
 -- | "Copy that spell or ability", of whichever of the two the event was: the
 -- other is none to copy.

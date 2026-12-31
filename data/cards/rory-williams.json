@@ -145,17 +145,8 @@
                             }
                           },
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasKeywordFamily",
-                                  "value": "Suspend"
-                                }
-                              },
-                              "slot": "exiled"
-                            }
+                            "type": "InSlot",
+                            "value": "exiled"
                           }
                         }
                       },
