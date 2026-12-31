@@ -10,8 +10,8 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor as Functor
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -41,8 +41,10 @@ import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -55,6 +57,7 @@ import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -75,6 +78,7 @@ import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -392,6 +396,21 @@ renewed =
       described kind = Noun.filtered (Noun.phrase kind Oracle.Filter.Plural)
    in Reference.forgetting . Grammar.embed make match . Grammar.mentioning " they exiled this way onto the battlefield" . Grammar.before "each player exiles all " $
         Grammar.both (Grammar.after (described Noun.Card) " from their graveyard, then sacrifices all ") (Grammar.after (described Noun.Permanent) " they control, then puts all cards they exiled this way onto the battlefield")
+
+-- | "Each player discards their hand and returns to their hand each card they exiled
+-- this way", of the hands exiled before.
+regained :: Grammar [Effect]
+regained =
+  let everywhere = related PlayerRelation.AnyPlayer
+      hands = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = everywhere, EachCardInHiddenZone.filter = Nothing}
+      back slot = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Just (Filter.IsBound slot), EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+      make slot =
+        [ Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = hands, TheseDiscard.discarded = Nothing}),
+          moving (MkTaken Oracle.Filter.Plural False Nothing (back slot)) Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue
+        ]
+      worded slot = Reference.noting (const (Reference.reading slot)) (Grammar.exactly "each player discards their hand and returns to their hand each card they exiled this way" (make slot))
+      named s = Grammar.choice (foldMap (pure . worded . fst) (Scope.exiled s))
+   in Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each player "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s es -> Grammar.render (named s) s es}
 
 moved :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Grammar Riders -> Grammar Effect
 moved taken zone placement =

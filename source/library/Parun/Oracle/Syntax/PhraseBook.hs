@@ -50,15 +50,12 @@ import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
-import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
-import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
-import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -96,7 +93,6 @@ import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
@@ -122,7 +118,6 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.Zone as Zone
-import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- | What a phrase stands for, by the place in the grammar it is offered at.
 data Meaning
@@ -214,11 +209,6 @@ entries =
                     Search.sharing = Nothing
                   }
             ],
-    after [exiled] "each player discards their hand and returns to their hand each card they exiled this way" $
-      Instructed
-        [ Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = everywhere, EachCardInHiddenZone.filter = Nothing}, TheseDiscard.discarded = Nothing}),
-          moving (ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Just (Filter.IsBound exiled), EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}) Zone.Hand Nothing EntryRiders.defaultValue
-        ],
     after [discarded] "each player who discarded a card with the greatest mana value among cards discarded this way loses life equal to that mana value" $
       let leaders = slot "leaders"
           greatest = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound discarded, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}
@@ -353,9 +343,6 @@ chosen = slot "chosen"
 
 slot :: String -> SlotName.SlotName
 slot = SlotName.MkSlotName . Text.pack
-
-everywhere :: ZoneScope.ZoneScope
-everywhere = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)
 
 -- | One card you pick of those a slot holds.
 among :: SlotName.SlotName -> Filter.Filter Keyword.Keyword -> ChosenCardFromAmong.ChosenCardFromAmong

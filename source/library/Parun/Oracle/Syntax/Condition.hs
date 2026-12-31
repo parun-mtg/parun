@@ -968,7 +968,7 @@ paid =
           was " wasn't kicked" (Comparing.compares kicked Comparison.Exactly 0),
           withCost,
           -- CR 702.138b.
-          was " escaped" (Comparing.least 1 (times (KeywordDesignator.OfFamily KeywordFamily.Escape))),
+          was " escaped" (Comparing.least 1 (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Escape))),
           Grammar.exactly "the gift was promised" (Comparing.least 1 gifted),
           Grammar.exactly "the gift wasn't promised" (Comparing.compares gifted Comparison.Exactly 0),
           alternatively,

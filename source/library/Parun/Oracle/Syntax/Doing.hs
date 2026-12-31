@@ -244,7 +244,8 @@ kept g =
       -- "If you don't draw a card this way".
       shirked rest h = Foldable.any (\w -> Text.isInfixOf (Text.pack w) rest && Text.isInfixOf (Text.pack " this way, ") rest) (Foldable.concatMap shirks (Scope.participles (deed h)))
       -- "Each player who discarded a card this way".
-      performed rest h = Foldable.any (\w -> Foldable.any (Text.isInfixOf (Text.pack " this way") . Text.takeWhile (/= '.')) (drop 1 (Text.splitOn (Text.pack w) rest))) (foldMap (\verb -> fmap (\w -> " who " <> w <> " ") (pastOf verb) <> foldMap (\w -> [" who didn't " <> w <> " "]) (lookup verb presents)) (fmap Text.unpack (Scope.participles (deed h))))
+      performed rest h = Foldable.any (\w -> Foldable.any (Text.isInfixOf (Text.pack " this way") . Text.takeWhile (/= '.')) (drop 1 (Text.splitOn (Text.pack w) rest))) (foldMap (agents . Text.unpack) (Scope.participles (deed h)))
+      agents verb = fmap (\w -> " who " <> w <> " ") (pastOf verb) <> foldMap (\w -> [" who didn't " <> w <> " "]) (lookup verb presents)
       -- "Sacrifice a creature. You gain life equal to that creature's toughness":
       -- the one thing it was done to, which is then the object named last.
       done h w = fmap (\verb -> Text.pack "the " <> verb <> Text.pack " " <> w) (Scope.participles (deed h))
@@ -443,11 +444,11 @@ happened =
       spoken c s
         | Condition.Type.Compares (Compares.MkCompares _ Comparison.Exactly _) <- c = Scope.heeding (asked c) s
         | otherwise =
-        let one = take 1 (filter (Maybe.isJust . Scope.subject) (take 1 (asking_ c (Scope.wrought s) <> Scope.wrought s)))
-            -- What is held is told from the rest by what was asked of it.
-            held_ d = Scope.subject d == Just (Scope.done d)
-            (kept_, others) = List.partition held_ one
-         in (Scope.heeding (asked c) s) {Scope.antecedent = Foldable.concatMap (Foldable.toList . Scope.subject) others, Scope.sifted = Monad.guard (not (Foldable.null kept_)) *> counted_ c, Scope.gathered = Nothing, Scope.plural = False}
+            let one = take 1 (filter (Maybe.isJust . Scope.subject) (take 1 (asking_ c (Scope.wrought s) <> Scope.wrought s)))
+                -- What is held is told from the rest by what was asked of it.
+                held_ d = Scope.subject d == Just (Scope.done d)
+                (kept_, others) = List.partition held_ one
+             in (Scope.heeding (asked c) s) {Scope.antecedent = Foldable.concatMap (Foldable.toList . Scope.subject) others, Scope.sifted = Monad.guard (not (Foldable.null kept_)) *> counted_ c, Scope.gathered = Nothing, Scope.plural = False}
       counted_ c = case asked c of
         Quantity.Count n -> Just n
         _ -> Nothing
@@ -510,17 +511,7 @@ shirkers :: (PlayerRef.PlayerRef -> Grammar [Effect]) -> Grammar Effect
 shirkers does =
   let slot = SlotName.MkSlotName (Text.pack "player")
       make d who f es =
-        Effect.ForEach
-          ForEach.MkForEach
-            { ForEach.ref = ObjectRef.Players (PlayersWho.MkPlayersWho who (Just (Filter.Not (Filter.HoldsBoundAtLeast HoldsBound.MkHoldsBound {HoldsBound.atLeast = 1, HoldsBound.filter = f, HoldsBound.holder = if Scope.carded d then Holder.Owner else Holder.Controller, HoldsBound.reading = Scope.reading d, HoldsBound.slot = Scope.done d}))) Nothing),
-              ForEach.members = LoopMembers.Every,
-              ForEach.slot = slot,
-              ForEach.body = Seq.fromList es,
-              ForEach.individually = False,
-              ForEach.payGate = Nothing,
-              ForEach.outcomes = Map.empty,
-              ForEach.order = LoopOrder.Apnap
-            }
+        Effect.ForEach (overEach (ObjectRef.Players (PlayersWho.MkPlayersWho who (Just (Filter.Not (Filter.HoldsBoundAtLeast HoldsBound.MkHoldsBound {HoldsBound.atLeast = 1, HoldsBound.filter = f, HoldsBound.holder = if Scope.carded d then Holder.Owner else Holder.Controller, HoldsBound.reading = Scope.reading d, HoldsBound.slot = Scope.done d}))) Nothing)) slot (Seq.fromList es))
       match d who e = case e of
         Effect.ForEach x | ObjectRef.Players p <- ForEach.ref x, Just (Filter.Not (Filter.HoldsBoundAtLeast h)) <- PlayersWho.who p, es <- Foldable.toList (ForEach.body x), make d who (HoldsBound.filter h) es == e -> Just (HoldsBound.filter h, es)
         _ -> Nothing
@@ -691,6 +682,33 @@ occurring =
 presents :: [(String, String)]
 presents = [("destroyed", "destroy"), ("discarded", "discard"), ("exiled", "exile"), ("sacrificed", "sacrifice")]
 
+-- | The same done for each of some objects or players, all at once (CR 608.2f).
+overEach :: ObjectRef.ObjectRef -> SlotName.SlotName -> Seq.Seq Effect -> ForEach.ForEach Effect
+overEach ref slot body =
+  ForEach.MkForEach
+    { ForEach.ref = ref,
+      ForEach.members = LoopMembers.Every,
+      ForEach.slot = slot,
+      ForEach.body = body,
+      ForEach.individually = False,
+      ForEach.payGate = Nothing,
+      ForEach.outcomes = Map.empty,
+      ForEach.order = LoopOrder.Apnap
+    }
+
+-- | A clause of nothing but instructions.
+clause :: Seq.Seq Effect -> Clause.Clause Card.Card Ability
+clause es =
+  Clause.MkClause
+    { Clause.ifTaken = Nothing,
+      Clause.condition = Nothing,
+      Clause.orElse = Nothing,
+      Clause.optionality = Optionality.Mandatory,
+      Clause.payGate = Nothing,
+      Clause.simultaneous = False,
+      Clause.effects = es
+    }
+
 -- | "For each creature destroyed this way, its controller creates a 1/1 white
 -- Spirit creature token": the same for each, "it" being the one (CR 608.2f).
 severally :: Grammar [Effect] -> Grammar Effect
@@ -700,17 +718,7 @@ severally g =
       -- 400.7).
       loops s = filter (\d -> Scope.reading d == BoundReading.AsBound && not (Scope.carded d)) (Scope.wrought s)
       loop each slot es =
-        Effect.ForEach
-          ForEach.MkForEach
-            { ForEach.ref = ObjectRef.InSlot slot,
-              ForEach.members = LoopMembers.Every,
-              ForEach.slot = each,
-              ForEach.body = Seq.fromList es,
-              ForEach.individually = Foldable.any inTurn es,
-              ForEach.payGate = Nothing,
-              ForEach.outcomes = Map.empty,
-              ForEach.order = LoopOrder.Apnap
-            }
+        Effect.ForEach ((overEach (ObjectRef.InSlot slot) each (Seq.fromList es)) {ForEach.individually = Foldable.any inTurn es})
       -- CR 608.2f: what cannot be done for each at once.
       inTurn e = case e of
         Effect.Draw _ -> True
@@ -742,28 +750,8 @@ pricedly :: Grammar (Clause.Clause Card.Card Ability) -> Grammar Effect
 pricedly g =
   let slot = SlotName.MkSlotName (Text.pack "each")
       loops s = filter (\d -> Scope.reading d == BoundReading.AsBound && not (Scope.carded d)) (Scope.wrought s)
-      plain es gate =
-        Clause.MkClause
-          { Clause.ifTaken = Nothing,
-            Clause.condition = Nothing,
-            Clause.orElse = Nothing,
-            Clause.optionality = Optionality.Mandatory,
-            Clause.payGate = gate,
-            Clause.simultaneous = False,
-            Clause.effects = es
-          }
       loop done_ c =
-        Effect.ForEach
-          ForEach.MkForEach
-            { ForEach.ref = ObjectRef.InSlot done_,
-              ForEach.members = LoopMembers.Every,
-              ForEach.slot = slot,
-              ForEach.body = Clause.effects c,
-              ForEach.individually = False,
-              ForEach.payGate = Clause.payGate c,
-              ForEach.outcomes = Map.empty,
-              ForEach.order = LoopOrder.Apnap
-            }
+        Effect.ForEach ((overEach (ObjectRef.InSlot done_) slot (Clause.effects c)) {ForEach.payGate = Clause.payGate c})
       inside s = s {Scope.antecedent = [slot], Scope.befallen = [], Scope.called = fmap Text.pack ["land", "creature", "permanent"], Scope.gathered = Nothing, Scope.plural = False, Scope.person = Nothing, Scope.unread = Set.insert slot (Scope.unread s)}
    in Reference.forgetting . Grammar.mentioning " unless " $
         Grammar.MkGrammar
@@ -777,7 +765,7 @@ pricedly g =
             Grammar.render = \s e -> case e of
               Effect.ForEach f | Maybe.isJust (ForEach.payGate f) -> do
                 d <- loops s
-                let c = plain (ForEach.body f) (ForEach.payGate f)
+                let c = (clause (ForEach.body f)) {Clause.payGate = ForEach.payGate f}
                 Monad.guard (loop (Scope.done d) c == e)
                 (t1, s1) <- Grammar.render (foreach d) s ()
                 (t2, after) <- Grammar.render g (inside s1) c
@@ -795,16 +783,7 @@ regrown search =
       make d e = case e of
         Effect.Search x
           | Search.quantity x == Just (Quantity.Literal 1) ->
-              Just
-                Clause.MkClause
-                  { Clause.ifTaken = Nothing,
-                    Clause.condition = Nothing,
-                    Clause.orElse = Nothing,
-                    Clause.optionality = Optionality.Optional (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (Scope.done d :| [])) MayPass.AllSeatsFirst,
-                    Clause.payGate = Nothing,
-                    Clause.simultaneous = False,
-                    Clause.effects = Seq.singleton (Effect.Search x {Search.quantity = Just (each d)})
-                  }
+              Just (clause (Seq.singleton (Effect.Search x {Search.quantity = Just (each d)}))) {Clause.optionality = Optionality.Optional (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (Scope.done d :| [])) MayPass.AllSeatsFirst}
         _ -> Nothing
       match c = case Foldable.toList (Clause.effects c) of
         [Effect.Search x] -> Just (Effect.Search x {Search.quantity = Just (Quantity.Literal 1)})
@@ -832,17 +811,7 @@ singled :: Grammar [Effect] -> Grammar Effect
 singled g =
   let slot = SlotName.MkSlotName (Text.pack "chosen")
       make (ref, es) =
-        Effect.ForEach
-          ForEach.MkForEach
-            { ForEach.ref = ref,
-              ForEach.members = LoopMembers.Every,
-              ForEach.slot = slot,
-              ForEach.body = Seq.fromList es,
-              ForEach.individually = False,
-              ForEach.payGate = Nothing,
-              ForEach.outcomes = Map.empty,
-              ForEach.order = LoopOrder.Apnap
-            }
+        Effect.ForEach (overEach ref slot (Seq.fromList es))
       match e = case e of
         Effect.ForEach f | ObjectRef.ChosenCardFromAmong _ <- ForEach.ref f, x <- (ForEach.ref f, Foldable.toList (ForEach.body f)), make x == e -> Just x
         _ -> Nothing
@@ -882,17 +851,7 @@ apiece g =
       -- Overload is why it is said so.
       whereOverloaded named = named {Grammar.render = \s a -> Monad.guard (Scope.overloaded s || Maybe.isJust (Scope.wanted s)) *> Grammar.render named s a}
       loop each ref es =
-        Effect.ForEach
-          ForEach.MkForEach
-            { ForEach.ref = ref,
-              ForEach.members = LoopMembers.Every,
-              ForEach.slot = each,
-              ForEach.body = Seq.fromList es,
-              ForEach.individually = False,
-              ForEach.payGate = Nothing,
-              ForEach.outcomes = Map.empty,
-              ForEach.order = LoopOrder.Apnap
-            }
+        Effect.ForEach (overEach ref each (Seq.fromList es))
       together each ref es = case es of
         [Effect.CreateCopy c]
           | CreateCopy.original c == CopyOriginal.OfObject (ObjectRef.InSlot each),

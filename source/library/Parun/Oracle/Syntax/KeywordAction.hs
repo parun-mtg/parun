@@ -98,14 +98,13 @@ stack =
 -- countered this way".
 swept :: Grammar Effect
 swept =
-  let make (r, noun) slot = (Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = slot, Counter.sources = Nothing, Counter.instead = Nothing}, noun)
-      ways =
+  let ways =
         [ ("counter all other spells", ObjectRef.EachSpell (Filter.Not Filter.IsSource), ("spell countered", "spells countered")),
           ("counter all spells your opponents control and all abilities your opponents control", ObjectRef.EachOnStack (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)), ("spell and ability countered", "spells and abilities countered"))
         ]
       one (literal, r, noun) =
         Reference.foretold [" countered this way"] "countered" (\e -> case e of Effect.Counter c -> Counter.slot c; _ -> Nothing) (\slot e -> case e of Effect.Counter c -> Effect.Counter c {Counter.slot = slot}; _ -> e) (\slot _ -> Scope.tallying False noun (Quantity.InSlot slot)) $
-          Grammar.exactly literal (fst (make (r, noun) Nothing))
+          Grammar.exactly literal (Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing})
    in Reference.forgetting (Grammar.choice (fmap one ways))
 
 -- | "If that spell is countered this way, exile it instead of putting it into its

@@ -196,6 +196,7 @@ stated =
     Grammar.exactly "it becomes night" [Effect.ItBecomes Daytime.Night],
     Grammar.only Voting.vote,
     Grammar.only Choosing.everyone,
+    Return.regained,
     Grammar.only InTurn.paying,
     Grammar.only InTurn.putting,
     Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
