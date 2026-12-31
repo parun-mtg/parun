@@ -4460,6 +4460,7 @@ library
     Parun.Web.TournamentSpec
     Parun.Web.Wire
     Parun.Web.WireSpec
+    Parun.Web.Yields
     Parun.WebCardSpec
     Parun.WebManabrewHostSpec
     Parun.WebManabrewSpec
