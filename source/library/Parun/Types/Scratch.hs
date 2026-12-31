@@ -21,12 +21,12 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpenSearch as OpenSearch
+import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OwedDraw as OwedDraw
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 
 -- | What is meaningful only while something resolves, enters, is announced or
@@ -89,15 +89,13 @@ data Scratch = MkScratch
     choosingLoops :: !(Set.Set SlotName.SlotName),
     -- | CR 608.2f: what a loop's members acting all together have put toward their action so far.
     loopPool :: !(Maybe LoopPool.LoopPool),
-    -- | CR 706.2 / 705.1: what the die or coin came up, while throwing it again is on offer.
-    throwing :: !(Maybe ThrowResult.ThrowResult),
-    -- | CR 706.2b: whether an ability activated in that window asked for the reroll or reflip.
-    rethrowRequested :: !Bool,
+    -- | CR 706.2b / 705.1: the dice and coins an ability may throw again, innermost first.
+    throwing :: ![OpenThrow.OpenThrow],
     -- | CR 608.2f: the other throws of the instruction being settled, as they stand.
     thrownBeside :: !(Seq.Seq ThrownBeside.ThrownBeside),
     -- | CR 608.2d: what the asked-about coin or die is thrown for; Nothing for no one thing.
     thrownFor :: !(Maybe Recipient.Recipient),
-    -- | CR 706.2b: the Die creatures being rerolled, which nothing activated inside may choose.
+    -- | CR 706.2b: the Die creatures being rerolled, each rerolled again only through `throwing`.
     rerolling :: !(Set.Set ObjectId.ObjectId),
     -- | CR 608.2c / 608.2e: libraries to shuffle once the open event closes, by cause (CR 609.1).
     pendingShuffles :: !(Seq.Seq (Maybe Cause.Cause, PlayerId.PlayerId)),

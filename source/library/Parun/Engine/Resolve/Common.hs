@@ -271,6 +271,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OnePer as OnePer
+import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PayBranch as PayBranch
@@ -355,7 +356,6 @@ import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
-import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
@@ -4587,16 +4587,23 @@ withEnteringHeldOff act = do
       State.modify' (\g -> g {GameState.battlefield = Set.union (GameState.battlefield g) held})
       pure result
 
--- | Stamps the throw for ActivationRestriction.DuringThrow and Effect.Rethrow,
--- open for `act` and restored on the way out so a roll nested inside the
--- window's own resolution cannot leave it open.
-withThrowing :: ThrowResult.ThrowResult -> Game.Type.Game a -> Game.Type.Game a
-withThrowing landed act = do
-  previous <- State.get
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = Just landed, Scratch.rethrowRequested = False}})
+-- | Opens the throw being made (Scratch.throwing) for
+-- ActivationRestriction.DuringThrow and Effect.Rethrow while `act` runs,
+-- answering beside it who is to throw it again. Closed by dropping it alone: a
+-- roll nested in `act` can ask for a throw further out.
+withThrowing :: Game.Type.Game a -> Game.Type.Game (a, [PlayerId.PlayerId])
+withThrowing act = do
+  let set open = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = open}})
+  scratch <- State.gets GameState.scratch
+  let die = do
+        oid <- Scratch.thrownFor scratch >>= Recipient.objectOf
+        Monad.guard (Set.member oid (Scratch.rerolling scratch))
+        pure oid
+  set (OpenThrow.MkOpenThrow {OpenThrow.die = die, OpenThrow.askedBy = []} : Scratch.throwing scratch)
   result <- act
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = Scratch.throwing (GameState.scratch previous), Scratch.rethrowRequested = Scratch.rethrowRequested (GameState.scratch previous)}})
-  pure result
+  (here, outer) <- State.gets (List.splitAt 1 . Scratch.throwing . GameState.scratch)
+  set outer
+  pure (result, foldMap OpenThrow.askedBy here)
 
 -- CR 123.6e's "that sticker", on bindSlot's holder. Written only when a sticker
 -- was placed, so happenedBetween needs no copy-across.
