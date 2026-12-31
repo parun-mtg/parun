@@ -34,6 +34,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -563,6 +564,16 @@ move manner =
 -- | It came to be in a graveyard this turn, from there or discarded (CR 701.9a).
 interredThisTurn :: Set.Set Zone.Zone -> Bool -> Noun.Conjunct
 interredThisTurn from discarded = Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = from, EnteredZone.to = Zone.Graveyard, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = discarded}
+
+-- | "Turn the exiled card face up. If it's a creature card, put it onto the
+-- battlefield under your control", of what another ability of the source exiled
+-- (CR 607.2a).
+unveiled :: Grammar [Effect]
+unveiled =
+  Reference.forgetting . Grammar.exactly "turn the exiled card face up. if it's a creature card, put it onto the battlefield under your control" $
+    [ Effect.TurnFaceUp (PhraseBook.exiledWith Nothing),
+      PhraseBook.moving Zone.Battlefield (PhraseBook.exiledWith (Just (Filter.HasCardType CardType.Creature))) Nothing LibraryPlacement.defaultValue
+    ]
 
 -- | Every card of a description in your graveyard, with what the words after it
 -- say of when it was put there.

@@ -799,7 +799,7 @@ attached =
       named s =
         Grammar.choice $
           fmap (Grammar.exactly " attached to it") (Monad.guard (not (Scope.plural s)) *> it s)
-            <> [Grammar.exactly " attached to ~" (Filter.IsAttachedTo Anchor.Source)]
+            <> [Grammar.exactly " attached to ~" (Filter.IsAttachedTo Anchor.Source), Grammar.exactly " attached to you" (bound Target.youSlot)]
             <> foldMap (\slot -> [Grammar.exactly " attached to that creature" (bound slot)]) (last_ s)
             <> foldMap (\slot -> [Grammar.exactly " attached to that player" (bound slot), Grammar.exactly " attached to them" (bound slot)]) (Scope.person s)
             <> foldMap (\slot -> [Grammar.exactly " attached to them" (bound slot)]) (Monad.guard (Scope.plural s) *> take 1 (Scope.antecedent s))

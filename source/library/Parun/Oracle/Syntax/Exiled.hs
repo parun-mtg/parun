@@ -32,7 +32,7 @@ kinds = kindsBy [Grammar.word (" exiled with " <> Reference.self), itself]
 -- | The same, the exile in the words given.
 kindsBy :: [Grammar ()] -> Oracle.Filter.Number -> Grammar Noun.Conjunct
 kindsBy ways number =
-  let phrase = Grammar.partial (\(fs, own) -> Just (fs <> own)) (Just . List.partition (/= owned)) (Grammar.both (Noun.phrase Noun.Card number) whose)
+  let phrase = Grammar.partial (\(fs, own) -> Just (fs <> own)) (Just . List.partition (/= owned)) (Grammar.both (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Scope.rarely (Noun.together Noun.Card)]))) whose)
       later = Grammar.partial (\(fs, qs) -> if Foldable.null qs then Nothing else Just (fs <> qs)) (Just . List.partition (not . Noun.isQualifier)) (Grammar.both (ended phrase) (Noun.qualifiers Noun.Card number))
       ended g = Grammar.partial (Just . fst) (\fs -> Just (fs, ())) (Grammar.both g with)
       with = Grammar.choice ways
@@ -49,6 +49,18 @@ itselfBetween :: String -> String -> Grammar ()
 itselfBetween words_ rest =
   let sole s = Scope.departed s == Just Target.selfSlot || Foldable.all (== Target.selfSlot) (Scope.antecedent s)
    in Scope.rarely (Grammar.admitting (\s _ -> Scope.permanent s && sole s) (Grammar.word (words_ <> " exiled with it" <> rest)))
+
+-- | "Exiled cards used to craft it" (CR 702.167c).
+crafted :: Oracle.Filter.Number -> Grammar ()
+crafted number =
+  let cards = case number of
+        Oracle.Filter.Singular -> "exiled card used to craft "
+        Oracle.Filter.Plural -> "exiled cards used to craft "
+      sole s = Foldable.all (== Target.selfSlot) (Scope.antecedent s)
+   in Grammar.choice [Grammar.admitting (\s _ -> sole s) (Grammar.word (cards <> "it")), Grammar.word (cards <> Reference.self)]
+
+materials :: Noun.Conjunct
+materials = Filter.IsExiledWithSource ExiledPile.CraftMaterials
 
 -- | Whose the cards are.
 whose :: Grammar [Noun.Conjunct]
