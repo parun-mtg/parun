@@ -40,3 +40,4 @@ codec =
       <*> Fields.defaulted "permission" Nothing (Common.maybe ObjectId.codec) SpellWasCast.permission
       <*> Fields.defaulted "manaSpent" (Mana.MkMana []) Mana.codec SpellWasCast.manaSpent
       <*> Fields.defaulted "faceDown" False Common.boolean SpellWasCast.faceDown
+      <*> Fields.defaulted "sacrificed" Set.empty (Common.set ObjectId.codec) SpellWasCast.sacrificed

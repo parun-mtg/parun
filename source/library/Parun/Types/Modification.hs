@@ -27,6 +27,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
 import qualified Parun.Types.NameSource as NameSource
@@ -168,6 +169,8 @@ data Modification ability
     TapsCounting (Map.Map TapKeyword.TapKeyword (Filter.Filter Keyword.Keyword)) TapCount.TapCount
   | -- | Adds N to the object's intensity, which no CR rule names (Static Discharge).
     Intensify Quantity.Quantity
+  | -- | CR 601.2f / 113.12: costs this much more to cast, by no ability of its own.
+    IncreaseCost ManaCost.ManaCost
   | -- | Its toughness becomes its loyalty, in no CR rule
     -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
     LoyaltyIsToughness

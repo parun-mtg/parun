@@ -341,12 +341,12 @@ unpayable :: Cost.Cost Keyword.Type.Keyword
 unpayable = Cost.MkCost {Cost.mana = Nothing, Cost.components = []}
 
 -- CR 118.9's alternative cost: the printed cost with the mana part replaced by
--- the amount the effect stated, and never Nothing, CR 118.6's unpayable cost. The
--- additional costs ride along (CR 118.9d), and the face is the one being CAST (CR
--- 709.3a / 712.8a).
+-- the amount the effect stated, and never Nothing, CR 118.6's unpayable cost.
+-- The additional costs ride along (CR 118.9d), and the face is the one being
+-- CAST (CR 709.3a / 712.8a).
 --
--- The face's CHOICE costs do not ride here, one of them being more than one
--- cost: every caller passes the result through `choiceVariants`.
+-- The face's CHOICE costs do not ride here: every caller passes the result
+-- through `choiceVariants`.
 insteadOfManaCost :: ManaCost.ManaCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword
 insteadOfManaCost mana face =
   fixedXUnlessPaid face $
@@ -357,18 +357,17 @@ insteadOfManaCost mana face =
 
 -- CR 107.3b: `cost`, laid in place of the face's mana cost, with the X its kept
 -- additional costs carry fixed at 0 where the face's mana cost has an {X} and
--- `cost`'s mana has none: Bond of Agony cast free pays 0 life. A face without
--- {X} keeps its X (Hatred cast free still names one), and so does a face
--- whose text defines it (CR 107.3c). The scenarios bond-of-agony-cast-free-*
--- prove it, and paidInstead's Bolas's Citadel scenario the defined X.
+-- `cost`'s mana has none (the scenario
+-- bond-of-agony-cast-free-under-omniscience-pays-no-life). A face without {X}
+-- keeps its X, and so does a face whose text defines it (CR 107.3c;
+-- permissionCost names the proof).
 fixedXUnlessPaid :: Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 fixedXUnlessPaid face cost = if choosesX face && not (manaHasVariable cost) then CostAmount.Engine.substituteAnnounced Binding.variableX 0 cost else cost
 
 -- CR 107.3b: the optional additional cost `extra` as a cast paying `paying`
 -- owes it, its X fixed at 0 where the face's mana cost has an {X} and `paying`
--- has none anywhere (a Blaze cast free). An X the paid cost names outside its
--- mana (Conflagrate's flashback discard) is announced and shared (CR 107.3a).
--- The scenarios
+-- has none anywhere. An X the paid cost names outside its mana (Conflagrate's
+-- flashback discard) is announced and shared (CR 107.3a). The scenarios
 -- a-blaze-cast-free-under-djinn-illuminatus-replicates-for-red-alone and
 -- conflagrate-flashed-back-under-djinn-illuminatus-replicates-at-the-announced-x
 -- prove both.
@@ -388,11 +387,10 @@ choosesX face = Maybe.isNothing (Face.definedX face) && manaHasVariable (Cost.Mk
 -- licence scoped to it.
 --
 -- Each amount is read off the FACE and not the card (CR 202.3d, 709.3b). X in
--- that face's own cost counts 0 (CR 202.3e) and is fixed at 0 (CR 107.3b,
--- fixedXUnlessPaid's). An X the face's text defines counts (CR 107.3c), so each
--- payment carries it once per {X} as the cast binds it: the scenario
+-- that face's own cost counts 0 (CR 202.3e) and is fixed at 0 (CR 107.3b). An X
+-- the face's text defines counts (CR 107.3c), so each payment carries it once
+-- per {X} as the cast binds it. Proved by the scenario
 -- spoils-of-war-from-bolas-s-citadel-pays-life-equal-to-its-defined-mana-value
--- proves it.
 permissionCost :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword
 permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)}
 
@@ -405,8 +403,7 @@ paidInstead alternative face cost =
       defined :: Int
       defined = if Maybe.isJust (Face.definedX face) then maybe 0 (Integer.toIntSaturating . Quantity.variablesOf) (Face.manaCost face) else 0
       generic = ManaCost.MkManaCost ((Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue]) <> replicate defined ManaSymbol.Variable)
-      -- The mana value as a payment outside the mana part, ahead of the kept
-      -- components.
+      -- The mana value as a payment outside the mana part.
       paidAs component =
         Cost.MkCost
           { Cost.mana = Just (ManaCost.MkManaCost []),
@@ -426,27 +423,24 @@ paidInstead alternative face cost =
         PermissionCost.PayManaValue ManaValuePayment.Life -> paidAs CostComponent.PayLife
         PermissionCost.PayManaValue ManaValuePayment.Energy -> paidAs (CostComponent.PayPlayerCounters PlayerCounterKind.Energy)
 
--- CR 118.9's "without paying its mana cost", which is insteadOfManaCost of an
--- EMPTY ManaCost -- {0} (CR 118.5a).
+-- CR 118.9's "without paying its mana cost": an EMPTY ManaCost, {0} (CR
+-- 118.5a), and not Nothing.
 withoutPayingManaCost :: Face.Face card -> Cost.Cost Keyword.Type.Keyword
 withoutPayingManaCost = insteadOfManaCost (ManaCost.MkManaCost [])
 
--- A candidate no keyword ability offered: the printed cost, a printed
--- alternative, or a cost an effect applied (CR 118.9).
+-- A candidate no keyword ability offered.
 untagged :: Cost.Cost Keyword.Type.Keyword -> CandidateCost.CandidateCost
 untagged = CandidateCost.plain Nothing
 
--- The first offered candidate, or `unpayable` when none was offered.
 firstOffered :: [CandidateCost.CandidateCost] -> CandidateCost.CandidateCost
 firstOffered candidates = case candidates of
   c : _ -> c
   [] -> CandidateCost.unpayable
 
 -- CR 702.37a and CR 702.168a: what a face-down cast pays, an alternative cost
--- (CR 118.9) both rules fix at {3}. Not Keyword.Morph's or Keyword.Disguise's
--- payload, which is the special-action cost to turn it up. No additional costs:
--- the cast is measured against the face-down characteristics (CR 702.37c,
--- 702.168b).
+-- (CR 118.9). Not Keyword.Morph's or Keyword.Disguise's payload, which is the
+-- special-action cost to turn it up. No additional costs: the cast is measured
+-- against the face-down characteristics (CR 702.37c, 702.168b).
 faceDownCost :: Cost.Cost Keyword.Type.Keyword
 faceDownCost =
   Cost.MkCost
@@ -454,10 +448,8 @@ faceDownCost =
       Cost.components = []
     }
 
--- CR 702.143d: the foretell cost an effect gave this card -- the mana cost of
--- the face being cast, reduced by the amount the effect stated (Ethereal
--- Valkyrie's {2}) -- beside that payload. Nothing when no effect gave one, or
--- for a face with no mana cost (CR 202.1b).
+-- CR 702.143d: the foretell cost an effect gave this card, beside its payload.
+-- Nothing when no effect gave one, or for a face with no mana cost (CR 202.1b).
 --
 -- Settled HERE, at CR 601.2b, and not when the effect resolved, since the cost
 -- is that of the face being cast (CR 712.8b). It is a COST and not a CR 601.2f
@@ -482,36 +474,30 @@ grantedForetellCost face obj = do
 costsFor :: PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [Cost.Cost Keyword.Type.Keyword]
 costsFor pid name oid gs = fmap CandidateCost.cost (candidateCostsFor pid name oid gs)
 
--- costsFor's list with WHICH ability offered each candidate recorded -- the fact
--- CR 702.34a's "if the flashback cost was paid", CR 702.133a's jump-start clause
--- and CR 702.103b's rewrite of a spell cast bestowed are conditioned on. The
--- GRAVEYARD arm tags the first two, and `bestowed` below tags from every zone
--- the printed cost is offered in, which is the zone half of rule 702.103a; CR
--- 702.127a's aftermath asks about the ZONE instead and needs no tag of its own.
+-- costsFor's list with WHICH ability offered each candidate recorded, which CR
+-- 702.34a, 702.133a and 702.103b are conditioned on. CR 702.127a's aftermath
+-- asks about the ZONE instead and needs no tag of its own.
 candidateCostsFor :: PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
 candidateCostsFor pid name oid gs = candidateCostsGiven False (Projection.project oid gs) (asSpellProjected pid oid gs) pid name oid gs
 
 -- Every casting permission a card has where it lies (CR 113.6, 613.1f): the
 -- ones its projection carries, printed or granted, plus the ones rule 702 gives
 -- it for its projected keywords. Both are read off the OBJECT, so the CR 709.3a
--- half the caller stamped is the one projected. data/scenarios/cast's "CR 601.3
--- a granted permission lets a creature card be cast while searching" proves the
--- grant reaches a library.
+-- half the caller stamped is the one projected (data/scenarios/cast's "CR 601.3
+-- a granted permission lets a creature card be cast while searching").
 --
 -- The PROPOSED face's type line answers rule 702.34a's "if the resulting spell
--- is an instant or sorcery spell", as in CR 601.3e's Melek example.
+-- is an instant or sorcery spell" (CR 601.3e).
 --
--- `projected` is the card's projection on `gs`, which candidateCostsGiven
--- shares with its other readers (#9709). `pid` is the player who would cast
--- it, whom a permission's condition is asked of (PlayerEffect.permissionHolds).
+-- `projected` is the card's projection on `gs`. `pid` is the player who would
+-- cast it, whom a permission's condition is asked of.
 permissionsOf :: PlayerId.PlayerId -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [CastingPermission.CastingPermission]
 permissionsOf pid projected oid face gs =
   filter (PlayerEffect.permissionHolds pid oid gs) (PC.castingPermissions projected)
     <> Keyword.castingPermissionsOf (TypeLine.types (Face.typeLine face)) (Map.keysSet (PC.keywords projected))
 
 -- CR 601.3 / 113.6f: does this permission the card carries for itself open
--- `zone` to its owner, whichever cost it admits? candidateCostsGiven prices
--- the cast, and offers nothing where the permission admits nothing.
+-- `zone` to its owner, whichever cost it admits?
 permitsFromZone :: Zone.Zone -> CastingPermission.CastingPermission -> Bool
 permitsFromZone zone permission = case permission of
   CastingPermission.CastFrom own -> ZonePermission.from own == zone
@@ -519,18 +505,14 @@ permitsFromZone zone permission = case permission of
   CastingPermission.CastFromLibraryWhileSearching -> False
   CastingPermission.CastAsThoughItHadFlash {} -> False
 
--- CR 601.3 / 109.5: does a permission the card carries for itself (Khan,
--- Vengeful Heart's "you may cast this card from exile") open `zone` to `pid`,
--- its owner?
+-- CR 601.3 / 109.5: does a permission the card carries for itself open `zone`
+-- to `pid`, its owner?
 ownPermissionOpens :: Zone.Zone -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 ownPermissionOpens zone pid oid face gs =
   fmap Object.owner (Game.lookupObject oid gs) == Just pid && Foldable.any (permitsFromZone zone) (permissionsOf pid (Projection.project oid gs) oid face gs)
 
 -- CR 118.8 / 118.9 / 614.1d: a graveyard permission the card carries for itself
--- that prices or adds to a cast made under it -- an additional cost (Demonic
--- Embrace), an alternative cost (Squee, Dubious Monarch), entry counters
--- (Hundred-Battle Veteran) or an exile rider (Glimpse the Cosmos) -- and so is
--- a way of its own
+-- that prices or adds to a cast made under it, and so is a way of its own
 -- (Parun.Engine.Cast.ownGraveyardWays).
 addsToItsCast :: CastingPermission.CastingPermission -> Bool
 addsToItsCast permission = case permission of
@@ -540,21 +522,19 @@ addsToItsCast permission = case permission of
   CastingPermission.CastAsThoughItHadFlash {} -> False
 
 -- CR 712.8d / 613.1f: the keywords a double-faced card's FRONT face has where
--- the card lies: its projection with the object stamped as that face, face up,
--- so granted and removed keywords count. A card exiled face down is read turned
--- up (CR 406.3a): Parun.CastPermissionSpec's "CR 406.3a / 702.162a a Ratchet
--- exiled face down with Urianger is offered and cast converted".
--- Parun.TransformSpec's "CR 702.146a a disturb granted to a card in a graveyard
--- casts it transformed" proves the grant.
+-- the card lies, granted and removed ones counted (Parun.TransformSpec's "CR
+-- 702.146a a disturb granted to a card in a graveyard casts it transformed").
+-- A card exiled face down is read turned up (CR 406.3a;
+-- Parun.CastPermissionSpec's "CR 406.3a / 702.162a a Ratchet exiled face down
+-- with Urianger is offered and cast converted").
 frontFaceKeywords :: ObjectId.ObjectId -> Card.Type.Card -> GameState.GameState -> Set.Set Keyword.Type.Keyword
 frontFaceKeywords oid card gs =
   let front o = o {Object.face = Just (Face.name (Card.frontFace card)), Object.facing = Facing.FaceUp, Object.exiledFaceDown = False}
    in Map.keysSet (Projection.keywordsOf oid gs {GameState.objects = Map.adjust front oid (GameState.objects gs)})
 
 -- | CR 601.2h: the face's own "Spend only ... to cast this spell" rides every
--- candidate, the printed cost and each alternative alike, beside any spend rule
--- an alternative brings (Myr Superion). A face whose spend rules a layer-6 wipe
--- took (Projection.wipedFace) brings none.
+-- candidate, beside any spend rule an alternative brings. A face whose spend
+-- rules a layer-6 wipe took (Projection.wipedFace) brings none.
 withSpendRules :: Face.Face card -> CandidateCost.CandidateCost -> CandidateCost.CandidateCost
 withSpendRules face candidate =
   candidate
@@ -565,10 +545,9 @@ withSpendRules face candidate =
             pure specified
     }
 
--- CR 118.8 / 601.2b: one candidate per way of paying this face's CHOICE costs
--- -- Caustic Exhale's "behold a Dragon or pay {1}" -- and the PRODUCT over
--- several such choices (CR 118.8a). Folded into every candidate, since an
--- additional cost rides an alternative one too (CR 118.9d).
+-- CR 118.8 / 601.2b: one candidate per way of paying this face's CHOICE costs,
+-- the PRODUCT over several such choices (CR 118.8a). Folded into every
+-- candidate, since an additional cost rides an alternative one too (CR 118.9d).
 --
 -- The branch is settled at CR 601.2b by Prompt.ChooseCost beside every other
 -- candidate, so an option the board cannot pay (CR 118.3) is not offered.
@@ -582,9 +561,7 @@ choiceVariants face candidate =
   fmap (\(chosen, cost) -> candidate {CandidateCost.cost = cost, CandidateCost.printedChoices = chosen}) (indexedChoices (CastingCosts.additionalCostChoices (Face.castingCosts face)) (CandidateCost.cost candidate))
 
 -- | One cost per way of paying these choices beside `cost`, the product over
--- them in printed order. A spell's (`choiceVariants`) and an activated
--- ability's (Parun.Engine.Activatable.costsFor, CR 602.2b) are the same
--- expansion.
+-- them in printed order.
 withChoices :: [CostChoice.CostChoice] -> Cost.Cost Keyword.Type.Keyword -> [Cost.Cost Keyword.Type.Keyword]
 withChoices choices = fmap snd . indexedChoices choices
 
@@ -634,28 +611,28 @@ emergeVictim candidate = case CandidateCost.keyword candidate of
 
 -- | CR 118.8a / 601.2b: each optional additional cost an effect offers
 -- (Parun.Engine.PlayerEffect.spellOptionalAdditions) doubles the candidates:
--- one without it, one with its components added at their scale
--- (`plusComponents`) and its reduction and entry payoff brought along, so that
--- CR 601.2f takes the reduction only from a cast that pays. An alternative cost
--- takes it too (CR 118.9d).
+-- one without it, one with its components, its reduction and its payoffs, so
+-- that CR 601.2f takes the reduction only from a cast that pays. An alternative
+-- cost takes it too (CR 118.9d).
 --
 -- Asked of the board the candidate's announcement makes: a prototype
 -- candidate's `gs` is already that board (prototypedBoards; the scenario
--- defiler-of-dreams-offers-2-life-to-a-prototyped-hulking-metamorph proves it),
--- and a bestow candidate is an Aura spell and no creature spell (CR 702.103b;
--- the scenario chorus-of-the-conclave-offers-nothing-to-a-bestowed-boon-satyr
--- proves it). Mutate keeps it a creature spell (CR 702.140a), and a face-down
--- or half cast is stamped before pricing (Parun.Engine.Cast.asProposed).
+-- defiler-of-dreams-offers-2-life-to-a-prototyped-hulking-metamorph), and a
+-- bestow candidate is an Aura spell and no creature spell (CR 702.103b; the
+-- scenario chorus-of-the-conclave-offers-nothing-to-a-bestowed-boon-satyr).
+-- Mutate keeps it a creature spell (CR 702.140a), and a face-down or half cast
+-- is stamped before pricing (Parun.Engine.Cast.asProposed).
 withOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 withOptionalAdditions pid oid gs candidate =
   let board = case CandidateCost.keyword candidate of
         Just (Keyword.Type.Bestow _) -> Game.stampBestowed oid gs
         _ -> gs
-      paying sofar (addition, reduction) =
+      paying sofar (source, addition, reduction) =
         sofar
           { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) [] KeywordCostChange.none) (CandidateCost.cost sofar),
             CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
-            CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition)
+            CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition),
+            CandidateCost.additionArms = CandidateCost.additionArms sofar <> Maybe.maybeToList ((,,) <$> RowSource.object source <*> pure (Maybe.fromMaybe pid (RowSource.controller source)) <*> CostAddition.arms addition)
           }
       variants candidates offer = Foldable.concatMap (\sofar -> [sofar, paying sofar offer]) candidates
    in Foldable.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
@@ -672,10 +649,8 @@ gateDeclarations :: Set.Set Keyword.Type.Keyword -> [Map.Map Keyword.Type.Keywor
 gateDeclarations onStack =
   Map.empty : fmap (\keyword -> Map.singleton keyword (Map.singleton (KeywordInstance.Own 1) 1)) (Keyword.optionalCosts onStack)
 
--- | CR 601.2b's record, written onto the spell's own stack incarnation, CR
--- 702.33d's "that spell has been kicked" among it. Read back by
--- Quantity.TimesPaid through the projection. Nothing clears it: CR 400.7 ends
--- it with the incarnation.
+-- | CR 601.2b's record, written onto the spell's own stack incarnation. Nothing
+-- clears it: CR 400.7 ends it with the incarnation.
 --
 -- Filed under Keyword.paymentKey, so a later CR 612 text change of the
 -- keyword's word does not lose the payment.
@@ -700,28 +675,26 @@ flashConditionHolds aiming pid oid face gs =
 -- "you". A free one widens the candidate's window in place. One naming an
 -- additional cost offers the candidate once more with that cost added (CR
 -- 601.2f) and the window carried; one naming an alternative cost does so with
--- that cost paid instead (CR 118.9, overPrinted), and only for the printed
--- candidate (the scenarios qasali-ambusher-*). Offered at sorcery timing too
--- (CR 702.8a, 117.1a): the scenario
--- harbinger-of-the-tides-cast-in-a-main-phase-may-pay-two-more proves it.
+-- that cost paid instead (CR 118.9), and only for the printed candidate (the
+-- scenarios qasali-ambusher-*). Offered at sorcery timing too (CR 702.8a,
+-- 117.1a; the scenario
+-- harbinger-of-the-tides-cast-in-a-main-phase-may-pay-two-more).
 --
 -- The condition is asked of the board after CR 601.2a's move
 -- (Game.withoutBeingCast), so a card cast from a graveyard does not count
 -- itself there (the scenarios swift-reckoning-from-a-graveyard-*). The
 -- candidate carries the condition (CandidateCost.windowIf), and
--- Parun.Engine.Cast.flashRefusedAt re-asks it once X is announced: Silver
--- Scrutiny's "if X is 3 or less" holds of the card's X of 0 (CR 107.3g) and not
--- always of the spell's. CR 601.3c's "if it's cast using teamwork" (Quantum
--- Reduction) holds as the cast begins where some optional cost's declaration
--- (gateDeclarations) would make it.
+-- Parun.Engine.Cast.flashRefusedAt re-asks it once X is announced: "if X is 3
+-- or less" holds of the card's X of 0 (CR 107.3g) and not always of the
+-- spell's. CR 601.3c's "if it's cast using teamwork" holds as the cast begins
+-- where some optional cost's declaration (gateDeclarations) would make it.
 --
--- One naming a target slot (CR 601.2c, Flash Photography) is offered whatever
--- the targets could be: Parun.Engine.Cast.aimedWindow holds the gate to an
--- aiming meeting it, and the cast to the targets announced (CR 601.2e).
+-- One naming a target slot (CR 601.2c) is offered whatever the targets could
+-- be: Parun.Engine.Cast.aimedWindow holds the gate to an aiming meeting it, and
+-- the cast to the targets announced (CR 601.2e).
 --
 -- One naming a delayed ability (CR 603.7g) is offered as a candidate of its own
--- too, tagged with the name, since which permission a cast used is the caster's
--- to say
+-- too, since which permission a cast used is the caster's to say
 -- (docs/decisions/who-says-which-permission-a-cast-of-spider-climb-used.md).
 -- Parun.Engine.Cast.windowedCandidates keeps it only where CR 307.5a's test
 -- holds.
@@ -753,13 +726,12 @@ withFlashPermission projected onStack pid oid face gs =
                     }
               )
 
--- CR 118.9 / 118.9a / 118.9d: `candidate`'s cost with `alternative` paid
--- rather than its printed share, every additional cost kept, where the
--- candidate is the printed cost (no keyword's, its mana the face's own followed
--- by any additional mana `plus` appended) or a prototyped cast's own (CR
--- 719.3b). Nothing where it is already an
--- alternative cost, a keyword's or an effect's grant (Warped Space's {0}),
--- since only one applies to a spell (CR 118.9a).
+-- CR 118.9 / 118.9d: `candidate`'s cost with `alternative` paid rather than its
+-- printed share, every additional cost kept, where the candidate is the printed
+-- cost (no keyword's, its mana the face's own followed by any additional mana
+-- `plus` appended) or a prototyped cast's own (CR 719.3b). Nothing where it is
+-- already an alternative cost, a keyword's or an effect's grant, since only one
+-- applies to a spell (CR 118.9a).
 overPrinted :: PermissionCost.PermissionCost -> Face.Face card -> CandidateCost.CandidateCost -> Maybe (Cost.Cost Keyword.Type.Keyword)
 overPrinted alternative printedFace candidate = do
   let cost = CandidateCost.cost candidate
@@ -771,16 +743,14 @@ overPrinted alternative printedFace candidate = do
     _ -> Nothing
   pure (plus (paidInstead alternative face cost) (Cost.MkCost (Just (ManaCost.MkManaCost added)) []))
 
--- CR 702.170d: may this player cast this PLOTTED card? It is stamped
--- Object.plotted, `pid` OWNS it, the turn is later than the stamp
--- (TurnRegisters.turnNumber counts extra turns too) and the rule's main-phase
--- window is open.
+-- CR 702.170d: may this player cast this PLOTTED card?
+-- TurnRegisters.turnNumber counts extra turns too.
 --
 -- The window is asked HERE and not in Cast.timingOk, a disjunction that can
--- widen a window and never narrow one: an effect may plot an instant (Kellan
--- Joins Up), which CR 117.1a would otherwise allow at any priority.
--- data/scenarios/special-action's "CR 702.170d a plotted instant is castable
--- only in its owner's main phase with the stack empty" proves it.
+-- widen a window and never narrow one: an effect may plot an instant, which CR
+-- 117.1a would otherwise allow at any priority (data/scenarios/special-action's
+-- "CR 702.170d a plotted instant is castable only in its owner's main phase
+-- with the stack empty").
 permitsCastPlotted :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsCastPlotted pid oid gs = Maybe.fromMaybe False $ do
   obj <- Game.lookupObject oid gs
@@ -804,25 +774,23 @@ permitsCastForetold pid oid gs = Maybe.fromMaybe False $ do
 -- A card in a GRAVEYARD is offered the printed cost and its alternatives only
 -- where some permission lets this player cast it from there. CR 608.2g's offer
 -- is such a permission, and is written nowhere on the board for
--- Parun.Engine.PlayerEffect.mayCastFrom to find (#2795). It adds none of the
--- costs a graveyard keyword's own permission states.
+-- Parun.Engine.PlayerEffect.mayCastFrom to find. It adds none of the costs a
+-- graveyard keyword's own permission states.
 --
 -- `projected` is the card's Projection.project on `gs` and `spell` its
--- asSpellProjected there, shared with the caller's other readers (#10803).
+-- asSpellProjected there.
 --
 -- CR 719.3: a prototype card's list is followed by the same list for a
 -- prototyped cast, LAST, so `firstOffered` still reads the printed cost.
 -- Prototyping is no alternative cost, so every alternative one may be applied
 -- to it, each asked on the prototyped board and priced off the inset frame's
--- mana cost (CR 719.3a). The scenario
--- as-foretold-casts-a-prototyped-blitz-automaton-for-0-at-3-time-counters
--- proves it.
+-- mana cost (CR 719.3a; the scenario
+-- as-foretold-casts-a-prototyped-blitz-automaton-for-0-at-3-time-counters).
 --
 -- So is a cost an effect grants "equal to its mana cost": it is re-read off the
 -- prototyped mana cost (CR 601.3e, 719.3a, 702.1b), CR 719.4 notwithstanding.
--- The scenario
+-- Proved by the scenario
 -- underworld-breach-escapes-a-prototyped-blitz-automaton-for-its-prototype-cost
--- proves it.
 candidateCostsGiven :: Bool -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
 candidateCostsGiven permitted projected spell pid name oid gs =
   candidateCostsOn id permitted projected spell pid name oid gs
@@ -854,17 +822,16 @@ asPrototyped prototype candidate =
 candidateCostsOn :: (Face.Face Card.Type.Card -> Face.Face Card.Type.Card) -> Bool -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
 candidateCostsOn framed permitted projected spell pid name oid gs =
   let -- CR 613.1: the keywords the card HAS where it lies (CR 113.6f), read
-      -- once for every keyword-offered cost below rather than once per keyword
-      -- -- each read projects the card, and that gathers the whole board (#435).
-      -- Its casting permissions are read off the same projection (#9709).
+      -- once rather than once per keyword: each read projects the card, which
+      -- gathers the whole board.
       keywords = Map.keysSet (PC.keywords projected)
       -- CR 113.6d / 601.2a: what the SPELL has once it is on the stack, where
       -- an ability offering an alternative cost functions, so a grant to
-      -- "spells you cast" (Hunting Velociraptor) reaches it. Bestow and the
-      -- graveyard's arms keep `keywords`, their rules naming the zone the card
-      -- is cast from; evoke and sneak are read off both. data/scenarios/cast's
-      -- "CR 113.6d a Hunting Velociraptor's granted prowl buys a Ridgetop
-      -- Raptor for {2}{R}" proves it.
+      -- "spells you cast" reaches it (data/scenarios/cast's "CR 113.6d a
+      -- Hunting Velociraptor's granted prowl buys a Ridgetop Raptor for
+      -- {2}{R}"). Bestow and the graveyard's arms keep `keywords`, their rules
+      -- naming the zone the card is cast from; evoke and sneak are read off
+      -- both.
       --
       -- With the ones only some announced X gives it (keywordXs), CR 601.2e
       -- judging the X named:
@@ -873,9 +840,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
       -- `keywords` as the spell will have them: a printed one takes the text
       -- changes that reach the spell (CR 612.1), so one ability is not read as
       -- two, its hand text beside its stack text; a granted one takes none (CR
-      -- 612.3). The scenario
+      -- 612.3). Proved by the scenario
       -- cr-612-1-an-endurance-under-swirl-the-mists-is-evoked-for-a-blue-card-alone
-      -- proves it.
       keywordsAsSpell = case fmap (\swap -> (ChangeWord.from swap, ChangeWord.to swap)) (PC.wordChanges spell) of
         [] -> keywords
         swaps ->
@@ -900,16 +866,13 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
       -- `face` for whatever it could be cast for, naming no cost of its own? A
       -- card outside a graveyard and exile is always so.
       --
-      -- In a graveyard: an effect's (Yawgmoth's Will), CR 702.187c's costless
-      -- mayhem, one in Object.playPermissions stating no cost,
-      -- CastingPermission.PlayFromGraveyard and a bare graveyard CastFrom
-      -- (Skaab Ruinator). The mayhem is a regression fence: its one printing is
-      -- a land, which is played rather than cast.
+      -- mayPlayByMayhem is a regression fence: costless mayhem's one printing
+      -- is a land, which is played rather than cast (CR 702.187c).
       --
       -- CR 118.8 / 614.1d: a permission stating an additional cost or entry
       -- counters is one too, and Parun.Engine.Cast.castWays adds what it
-      -- states. One stating an alternative cost (Squee, Dubious Monarch) admits
-      -- the printed cost alone, which that cost replaces (CR 118.9a,
+      -- states. One stating an alternative cost admits the printed cost alone,
+      -- which that cost replaces (CR 118.9a,
       -- Parun.Engine.Cast.underAlternative).
       opensAnyCost face = case Game.zoneOf oid gs of
         Just Zone.Graveyard ->
@@ -935,8 +898,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
       -- let the card be cast from a graveyard for any cost it could be cast
       -- for, `candidates`, an alternative one included (CR 118.9, 118.9d),
       -- retrace and jump-start adding one discard however many such abilities
-      -- the card has. Tagged with the keyword (CandidateCost.permittedBy), and
-      -- named as what offered the cost where nothing else did. The scenario
+      -- the card has. The keyword is named as what offered the cost only where
+      -- nothing else did. The scenario
       -- fires-of-invention-jump-starts-radical-idea-for-a-discard-alone proves
       -- it, and harness-the-storm-does-not-offer-flame-jab-for-its-retrace-cost
       -- that a cast an effect offers is under none of them (`yours`' reason).
@@ -956,33 +919,27 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   <> offered (Keyword.hasAftermath keywords) Keyword.Type.Aftermath []
                   <> offered (yours && Keyword.hasJumpStart keywords) Keyword.Type.JumpStart (discarding (Filter.Type.And []))
               else []
-      -- The card-backed body the two printing-carrying arms above share. CR 601.2
-      -- is why they share it rather than the copy getting a price of its own: a
-      -- cast copy goes through that rule's steps like any other spell, so every
-      -- alternative cost, every additional cost and every zone clause below reads
-      -- the same for both.
+      -- What a card and a copy of one share: a cast copy goes through CR 601.2
+      -- like any other spell.
       costsOfPrinting obj printingId = case Game.cardOfPrinting printingId gs of
         -- Unreachable: a PrintingId is minted only by Game.intern, which inserts.
         Nothing -> []
         Just card ->
-          let -- CR 707.2: the costs are copiable values, so a card carrying a
-              -- copy stamp, a stored copy row (`obj` is Game.lookupLayerOne's) or
-              -- a conjured duplicate's values is priced off those
-              -- (Game.castingFaceOf).
-              -- As the spell states them on the stack (Projection.faceAsCast).
+          let -- CR 707.2: the costs are copiable values, so a copy is priced off
+              -- the values it copied (Game.castingFaceOf; `obj` is
+              -- Game.lookupLayerOne's), and as the spell states them on the
+              -- stack (Projection.faceAsCast).
               face = framed (Projection.faceAsCast spell (Game.castingFaceNamed obj card name))
               printed = Cost.MkCost {Cost.mana = Face.manaCost face, Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)}
               -- CR 118.9d: an alternative replaces only the MANA cost; every
-              -- additional cost still applies. CR 702.34a's last sentence sends
-              -- flashback through the same rules, so its cost is wrapped the same.
+              -- additional cost still applies, flashback's too (CR 702.34a).
               withAdditional alternative =
                 alternative {Cost.components = Cost.components alternative <> CastingCosts.additionalCosts (Face.castingCosts face)}
               -- CR 611.3a: an alternative cost whose "as long as" clause does
               -- not hold is not offered at all.
               --
-              -- CR 109.5's "you" is the CASTER, a card in a hand or a graveyard
-              -- having no controller to supply (CR 108.4); a permission naming
-              -- somebody else's hand separates caster and owner (see #2169).
+              -- CR 109.5's "you" is the CASTER and not the owner, a card in a
+              -- hand or a graveyard having no controller to supply (CR 108.4).
               available alternative = case AlternativeCost.condition alternative of
                 Nothing -> True
                 Just cond ->
@@ -995,22 +952,20 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- CR 113.6d: a printed alternative cost is an ability that
               -- functions on the stack, so `Projection.faceAsCast` has dropped
               -- it where a layer-6 wipe reaches the spell. A GRANTED one is
-              -- read off `spell`, whose projection has already applied any
-              -- wipe. The scenario
-              -- cr-118-9-the-kavu-mine-security-conjured-is-cast-for-0 proves
-              -- it.
+              -- read off `spell`, whose projection has already applied any wipe
+              -- (the scenario
+              -- cr-118-9-the-kavu-mine-security-conjured-is-cast-for-0).
               --
               -- A printed one is tagged with its index (CR 601.2b), so the cast
-              -- records which printed cost was paid; a granted one is not. Either
-              -- carries its spend rule (CR 601.2h).
+              -- records which printed cost was paid; a granted one is not.
+              -- Either carries its spend rule (CR 601.2h).
               alternatives =
                 fmap (\(index, alternative) -> ((untagged (withAdditional (AlternativeCost.cost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = Maybe.maybeToList (AlternativeCost.spendOnly alternative)})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (CastingCosts.alternativeCosts (Face.castingCosts face)) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
               -- CR 702.103a: bestow, offered from EVERY zone the printed cost
               -- is, so it joins `ordinary` below, after the printed cost so
-              -- that `firstOffered` still reads that. An alternative cost
-              -- replaces only the mana cost, hence `withAdditional` (CR
-              -- 118.9d). The keywords are projected, so one granted where the
-              -- card lies counts (CR 613.1).
+              -- that `firstOffered` still reads that. The keywords are
+              -- projected, so one granted where the card lies counts (CR
+              -- 613.1).
               bestowed =
                 fmap
                   (\cost -> CandidateCost.plain (Just (Keyword.Type.Bestow cost)) (withAdditional cost))
@@ -1018,16 +973,15 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- CR 702.140a: mutate, offered from EVERY zone (CR 113.6e), so it
               -- joins the zone's own list, LAST, so `firstOffered` still reads
               -- the printed cost. Read off `onStack`, functioning while the
-              -- spell is on the stack; `withAdditional` is CR 118.9d.
+              -- spell is on the stack.
               mutated =
                 fmap
                   (\cost -> CandidateCost.plain (Just (Keyword.Type.Mutate cost)) (withAdditional cost))
                   (Keyword.mutateCosts onStack)
               -- CR 702.74a, 702.109a, 702.113a, 702.148a and 702.152a: evoke,
-              -- dash, blitz, cleave and awaken, offered from EVERY zone,
-              -- wrapped in `withAdditional` (CR 118.9d) and tagged with the
-              -- keyword. All but evoke and sneak are read off `onStack`,
-              -- functioning while the spell is on the stack.
+              -- dash, blitz, cleave and awaken, offered from EVERY zone and
+              -- tagged with the keyword. All but evoke and sneak are read off
+              -- `onStack`, functioning while the spell is on the stack.
               --
               -- Evoke is read off BOTH, functioning in the zone the card is
               -- cast from (CR 702.74a; the scenario
@@ -1038,9 +992,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               --
               -- So is sneak: rule 702.190a's ability functions on the stack,
               -- and Ninja Teen's grant to cards in a graveyard ends as the card
-              -- leaves that zone. The scenario
+              -- leaves that zone. Proved by the scenario
               -- ninja-teen-drains-pumps-and-sneaks-creatures-out-of-the-graveyard
-              -- proves it.
               isEvoke keyword = case keyword of
                 Keyword.Type.Evoke _ -> True
                 _ -> False
@@ -1056,17 +1009,16 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- begins in.
               --
               -- The victim is rule 702.119b's [quality] where the payload
-              -- carries one and a creature otherwise; the scenario
+              -- carries one and a creature otherwise. Proved by the scenario
               -- cast/cr-702-119b-the-emerge-cost-sacrifices-a-permanent-of-the-stated-quality-not-a-creature
-              -- proves it.
               --
               -- ONE CANDIDATE PER SACRIFICEABLE VICTIM, each naming that
               -- permanent outright (Filter.IsObject): CR 702.119c chooses it
               -- with the cost, and the reduction is its mana value. So a victim
               -- eaten for mana at CR 601.2g reverses the cast (CR 734.1) rather
-              -- than letting another of that mana value pay; the scenario
+              -- than letting another of that mana value pay. Proved by the
+              -- scenario
               -- cast/cr-702-119c-an-ashnod-s-altar-that-eats-the-chosen-creature-reverses-the-cast
-              -- proves it.
               --
               -- The pool is Replacement.sacrificeCandidates, which asks CR
               -- 701.21a's restrictions and holds only the caster's permanents,
@@ -1093,13 +1045,14 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         Nothing
                         Nothing
                         []
+                        []
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
-              -- CR 702.117a and CR 702.137a: surge and spectacle, evoked's
-              -- offer with a GATE, read off `onStack` and offered from every
-              -- zone (CR 113.6e). The clauses are read live at CR 601.2b, of
-              -- the CASTER; one that does not hold is no offer at all.
+              -- CR 702.117a and CR 702.137a: surge and spectacle, read off
+              -- `onStack` and offered from every zone (CR 113.6e). The clauses
+              -- are read live at CR 601.2b, of the CASTER; one that does not
+              -- hold is no offer at all.
               surged =
                 if Game.yourTeamCastASpellThisTurn pid gs
                   then fmap (\cost -> CandidateCost.plain (Just (Keyword.Type.Surge cost)) (withAdditional cost)) (Keyword.surgeCosts onStack)
@@ -1108,14 +1061,10 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 if Game.opponentLostLifeThisTurn pid gs
                   then fmap (\cost -> CandidateCost.plain (Just (Keyword.Type.Spectacle cost)) (withAdditional cost)) (Keyword.spectacleCosts onStack)
                   else []
-              -- CR 702.76a and CR 702.173a: prowl and freerunning, surged's
-              -- shape with a clause of their own: a player dealt combat damage
-              -- this turn by something that was then yours.
-              --
-              -- Rule 702.76a's clause names THIS SPELL's creature types, so the
-              -- gate is passed the subtypes `spell` projects on the stack
-              -- rather than the printed face's (CR 613.1), filtered to creature
-              -- types.
+              -- CR 702.76a and CR 702.173a: prowl and freerunning. Rule
+              -- 702.76a's clause names THIS SPELL's creature types, so the gate
+              -- is passed the subtypes `spell` projects on the stack rather
+              -- than the printed face's (CR 613.1).
               prowled =
                 if Game.prowlDamageThisTurn pid (Set.filter Subtype.isCreatureType (PC.subtypes spell)) gs
                   then fmap (\cost -> CandidateCost.plain (Just (Keyword.Type.Prowl cost)) (withAdditional cost)) (Keyword.prowlCosts onStack)
@@ -1124,43 +1073,37 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 if Game.freerunningDamageThisTurn pid gs
                   then fmap (\cost -> CandidateCost.plain (Just (Keyword.Type.Freerunning cost)) (withAdditional cost)) (Keyword.freerunningCosts onStack)
                   else []
-              -- CR 702.185a: warp, evoked's offer with ONE ZONE, "from your
-              -- hand", so it is joined at the hand arm below rather than into
-              -- `ordinary`, and at the graveyard arm only under a permission
-              -- naming it. A warped card in exile is thereby priced at its
-              -- printed cost: rule 702.185a's second ability states no cost.
+              -- CR 702.185a: warp, offered from ONE ZONE, "from your hand", so
+              -- it is joined at the hand arm below rather than into `ordinary`,
+              -- and at the graveyard arm only under a permission naming it. A
+              -- warped card in exile is thereby priced at its printed cost:
+              -- rule 702.185a's second ability states no cost.
               --
-              -- Read off `onStack` and tagged with the keyword, which
-              -- Keyword.resolutionDelayedAbility reads back off
-              -- Object.castUsing to arm rule 702.185a's exile.
+              -- Tagged with the keyword, which Keyword.resolutionDelayedAbility
+              -- reads back off Object.castUsing to arm rule 702.185a's exile.
               --
-              -- Read off `keywords` too: a grant to cards in a hand (Tannuk,
-              -- Steadfast Second) ends as the card leaves it, and CR 400.7g
-              -- carries it onto the spell
+              -- Read off `keywords` as well as `onStack`: a grant to cards in a
+              -- hand ends as the card leaves it, and CR 400.7g carries it onto
+              -- the spell
               -- (docs/decisions/whether-a-warp-granted-to-a-card-in-a-hand-carries-onto-the-spell.md).
-              -- The scenario
+              -- Proved by the scenario
               -- tannuk-steadfast-second-warps-a-red-creature-card-that-is-exiled-at-the-next-end-step
-              -- proves it.
               warped =
                 fmap
                   (\cost -> CandidateCost.plain (Just (Keyword.Type.Warp cost)) (withAdditional cost))
                   (Keyword.warpCosts (keywords <> onStack))
-              -- CR 712.8d: the face this card may be cast TRANSFORMED or CONVERTED
-              -- as, which is what Parun.Engine.Card.convertedFaceGiven answers and
-              -- what Parun.Engine.Cast.castableFacesFor offers. Asked through that
-              -- function, of the same front-face keywords, rather than against
-              -- Card.backFace so the pricing below cannot come to disagree with the
-              -- offer about which half either rule reaches.
+              -- CR 712.8d: is this the face the card may be cast TRANSFORMED or
+              -- CONVERTED as? Asked through Card.convertedFaceGiven, which
+              -- Parun.Engine.Cast.castableFacesFor offers by, rather than
+              -- against Card.backFace, so the price cannot disagree with the
+              -- offer.
               front = frontFaceKeywords oid card gs
               isConvertedFace = fmap Face.name (Card.convertedFaceGiven front card) == Just (Face.name face)
               -- CR 702.162a: more than meets the eye, read from EVERY zone and
               -- offered only for the BACK face, a card cast converted being put
-              -- on the stack with that face up (CR 712.8a).
-              -- Parun.Engine.Card.castableFaces puts that face on the table (CR
-              -- 712.8d); this prices it.
-              --
-              -- The keywords are `front`, the FRONT face's (CR 712.8d), not
-              -- those of the half being proposed.
+              -- on the stack with that face up (CR 712.8a). The keywords are
+              -- `front`, the FRONT face's (CR 712.8d), not those of the half
+              -- being proposed.
               converted =
                 if isConvertedFace
                   then
@@ -1168,9 +1111,9 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       (\cost -> CandidateCost.plain (Just (Keyword.Type.MoreThanMeetsTheEye cost)) (withAdditional cost))
                       (Keyword.moreThanMeetsTheEyeCosts front)
                   else []
-              -- CR 702.146a: disturb, `converted`'s offer from the graveyard
-              -- alone. That half is asked at `orConverted` below; the matching
-              -- CR 601.3 permission is Parun.Engine.Cast.permitsDisturb's.
+              -- CR 702.146a: disturb, from the graveyard alone, which
+              -- `orConverted` below asks; the matching CR 601.3 permission is
+              -- Parun.Engine.Cast.permitsDisturb's.
               disturbed =
                 fmap
                   (\cost -> CandidateCost.plain (Just (Keyword.Type.Disturb cost)) (withAdditional cost))
@@ -1188,10 +1131,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- retrace-casts-ratchet-converted-by-discarding-a-land prove it.
               --
               -- Rule 702.146a's cost is offered in the caster's GRAVEYARD
-              -- (`yours`) and nowhere else, so a disturb card's back face
-              -- proposed from a hand is offered nothing: the scenario
+              -- (`yours`) and nowhere else. Proved by the scenario
               -- havengul-lich-casts-an-opponent-s-baithook-angler-but-not-disturbed
-              -- proves whose graveyard.
               --
               -- Dropping the printed cost is unobservable: no nonmodal back
               -- face in this pool prints a mana cost (CR 118.6).
@@ -1207,20 +1148,16 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- cast admits either. Not where the permission itself fixes the
               -- cost: a plotted card (CR 702.170d), a foretold one (CR
               -- 702.143a), a permission's own free cast, flashback's or
-              -- escape's own cost, or rule 702.162a's converted cast.
-              -- data/scenarios/cast's "CR 702.170d a Mulldrifter Aven
-              -- Interrupter plotted is offered no evoke cost" proves it.
+              -- escape's own cost, or rule 702.162a's converted cast
+              -- (data/scenarios/cast's "CR 702.170d a Mulldrifter Aven
+              -- Interrupter plotted is offered no evoke cost").
               --
               -- An alternative cost "applied to it from another effect" (CR
               -- 118.9) rides there too, LAST so that `firstOffered` still reads
-              -- the printed cost: a STANDING grant (Omniscience) or a one-shot
-              -- one (World War Hulk). CR 107.3b's X of 0 is fixedXUnlessPaid's,
-              -- which permissionCost applies.
-              --
-              -- A grant stating a payment (Dream Halls' discard) lays it beside
-              -- the face's additional costs (CR 118.9d); its filter reads the
-              -- spell, discardCandidates' Source. One lending flash (CR 601.3c,
-              -- Primal Prayers) opens the window to this candidate alone.
+              -- the printed cost. A grant stating a payment lays it beside the
+              -- face's additional costs (CR 118.9d); its filter reads the
+              -- spell, discardCandidates' Source. One lending flash (CR 601.3c)
+              -- opens the window to this candidate alone.
               freeCast =
                 do
                   offer@(price, _, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
@@ -1228,47 +1165,36 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   pure ((untagged (free {Cost.components = grantedComponents (Just offer) <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
               ordinary = untagged printed : alternatives <> bestowed <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
-              -- costs, whichever of them the caster announces, so the expansion
-              -- wraps the whole list rather than any one arm of it. The zone is
+              -- costs, so the expansion wraps the whole list. The zone is
               -- Game.zoneOf's, so a CR 707.13 copy outside the game (CR 400.11)
               -- takes the `_` arm. A regression fence: none of Garth One-Eye's
               -- six cards prints a cost the graveyard arm offers.
               fmap (withSpendRules face) . Foldable.concatMap (withOptionalAdditions pid oid gs) . Foldable.concatMap (withOffering onStack pid oid gs) . Foldable.concatMap (withFlashPermission projected onStack pid oid face gs) . Foldable.concatMap (choiceVariants face) . orConverted $ case Game.zoneOf oid gs of
                 -- Flashback (CR 702.34a), escape (CR 702.138a), mayhem (CR
-                -- 702.187b) and beam me up (CR 702.196a) REPLACE the mana cost,
-                -- so `withAdditional` wraps them; aftermath (CR 702.127a),
-                -- jump-start (CR 702.133a) and retrace (CR 702.81a) replace
-                -- nothing (usingGraveyardKeyword); a CR 601.3 effect stating no
-                -- cost (Yawgmoth's Will) offers the hand's list BESIDE the
-                -- rest. Rule 702.34a's "if the resulting spell is an instant or
-                -- sorcery spell" gates the permission and the cost alike
-                -- (Keyword.permissionsFor, `stated`), as rule 702.196a's clause
-                -- does its own; rule 702.187b's is asked at the mayhem offer
-                -- below.
+                -- 702.187b) and beam me up (CR 702.196a) REPLACE the mana cost;
+                -- aftermath (CR 702.127a), jump-start (CR 702.133a) and retrace
+                -- (CR 702.81a) replace nothing (usingGraveyardKeyword); a CR
+                -- 601.3 effect stating no cost offers the hand's list BESIDE
+                -- the rest. Rule 702.34a's "if the resulting spell is an
+                -- instant or sorcery spell" gates the permission and the cost
+                -- alike (Keyword.permissionsFor, `stated`), as rule 702.196a's
+                -- clause does its own.
                 Just Zone.Graveyard ->
                   let -- `keywords` is what the card HAS in the graveyard, not
-                      -- what it prints: an ability granted there (CR 113.6f)
-                      -- states rule 702.34a's cost as much as a printed one. Read
-                      -- off the OBJECT, so the caller's CR 709.3a half is measured.
-                      --
-                      -- The flashback keyword AS IT WAS READ: rule 702.34a's ability
-                      -- and its cost are one sentence, so the cost is what
-                      -- distinguishes one instance from another.
+                      -- what it prints: an ability granted there counts (CR
+                      -- 113.6f). The cost is what distinguishes one flashback
+                      -- instance from another (CR 702.34a).
                       flashback cost = CandidateCost.plain (Just (Keyword.Type.Flashback cost)) (withAdditional cost)
-                      -- CR 702.138a's cost, read as flashback's is and wrapped by
-                      -- `withAdditional` for the same reason -- rule 702.138a replaces
-                      -- the mana cost and CR 601.2f-h still adds the card's additional
-                      -- costs on top. Its "exile N other cards from your graveyard"
-                      -- rides in the Cost's own components, which is why no arm here
-                      -- spells it; the "other" needs no exclusion, exileCandidates'
-                      -- CR 601.2a note below.
+                      -- CR 702.138a. Its "exile N other cards from your
+                      -- graveyard" rides in the Cost's own components; the
+                      -- "other" needs no exclusion, exileCandidates' CR 601.2a
+                      -- note below.
                       escape cost = CandidateCost.plain (Just (Keyword.Type.Escape cost)) (withAdditional cost)
-                      -- CR 702.196a: flashback's candidate with the payload's
-                      -- components plus returning one creature you control to
-                      -- its owner's hand. `Not (CantPayKeywordCost BeamMeUp)`
-                      -- is CR 702.196b, and this is its ONLY minter, crew's
-                      -- posture (Keyword.crew). The instance's own unreturnable
-                      -- (Scotty, Miracle Worker) is already baked.
+                      -- CR 702.196a: the payload's components plus returning
+                      -- one creature you control to its owner's hand. `Not
+                      -- (CantPayKeywordCost BeamMeUp)` is CR 702.196b, and this
+                      -- is its ONLY minter. The instance's own unreturnable is
+                      -- already baked.
                       beamedUp beamMeUp =
                         let cost = BeamMeUp.cost beamMeUp
                             yourCreature =
@@ -1282,29 +1208,27 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                          in CandidateCost.plain
                               (Just (Keyword.Type.BeamMeUp beamMeUp))
                               (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) yourCreature)]})
-                      -- CR 702.187b's cost, read and wrapped as flashback's is,
-                      -- offered only while its "as long as you discarded this
-                      -- card this turn" holds of the CASTER. A madness card
-                      -- declined into the graveyard was discarded too (CR
-                      -- 702.35c). The scenarios
+                      -- CR 702.187b's cost, offered only while its "as long as
+                      -- you discarded this card this turn" holds of the CASTER.
+                      -- A madness card declined into the graveyard was
+                      -- discarded too (CR 702.35c). The scenarios
                       -- shamans-trance-does-not-cast-a-card-its-owner-discarded-for-its-mayhem-cost
                       -- and
                       -- a-declined-madness-swarm-is-cast-for-its-mayhem-cost
                       -- prove them.
                       mayhem cost = CandidateCost.plain (Just (Keyword.Type.Mayhem (Just cost))) (withAdditional cost)
                       -- CR 702.180a: `emerged` above, with a tap for the
-                      -- sacrifice and power for the mana value: the tap rides in
-                      -- the candidate's components and the generic reduction in
-                      -- CandidateCost.reductions. ONE CANDIDATE PER TAPPABLE
-                      -- CREATURE, naming it outright (CR 702.180b), so one tapped
-                      -- for mana at CR 601.2g reverses the cast; the scenario
+                      -- sacrifice and power for the mana value. ONE CANDIDATE
+                      -- PER TAPPABLE CREATURE, naming it outright (CR
+                      -- 702.180b), so one tapped for mana at CR 601.2g reverses
+                      -- the cast; the scenario
                       -- cast/cr-702-180b-tapping-the-chosen-creature-for-mana-reverses-the-cast
                       -- proves it. The criterion keeps `untappedYours`, so the
                       -- payment re-asks it.
                       --
                       -- The zero-creature candidate comes first, for the rule's
-                      -- "up to one". A creature with power 0 or less still gets a
-                      -- candidate, reducing by nothing (CR 107.1b).
+                      -- "up to one". A creature with power 0 or less still gets
+                      -- a candidate, reducing by nothing (CR 107.1b).
                       --
                       -- The pool is `tapCandidates`, the one the payment draws
                       -- on.
@@ -1332,17 +1256,16 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 Nothing
                                 Nothing
                                 []
+                                []
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)
                               (Keyword.harmonizeCosts keywords)
                       stated keyword = not . Foldable.null . Keyword.permissionsFor (TypeLine.types (Face.typeLine face)) . keyword
-                      -- CR 601.3: a permission naming the cost it admits --
-                      -- Tenacious Underdog's "cast this card from your graveyard
-                      -- using its blitz ability" -- opens only the candidates a
-                      -- keyword of that family offers, never the printed cost.
-                      -- Parun.CastSpec's "Blitz from a graveyard" group proves
-                      -- both halves.
+                      -- CR 601.3: a permission naming the cost it admits opens
+                      -- only the candidates a keyword of that family offers,
+                      -- never the printed cost (Parun.CastSpec's "Blitz from a
+                      -- graveyard" group).
                       usingFamilies = do
                         CastingPermission.CastFrom own <- permissionsOf pid projected oid face gs
                         Monad.guard (ZonePermission.from own == Zone.Graveyard)
@@ -1359,28 +1282,23 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         <> (if yours && Game.discardedThisTurn (Just pid) oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
                         <> ifYours harmonized
                         <> usingGraveyardKeyword ordinary
-                        -- UNTAGGED: opensAnyCost's permission states no cost, so neither
-                        -- rule 702.34a's clause nor rule 702.133a's is satisfied by
-                        -- paying it.
+                        -- UNTAGGED: opensAnyCost's permission states no cost, so
+                        -- paying it satisfies neither rule 702.34a's clause nor
+                        -- rule 702.133a's.
                         <> (if opensAnyCost face then ordinary else filter usingPermitted ordinary)
-                        -- CR 118.9b: one stating an alternative cost (Sins of
-                        -- the Past's "without paying its mana cost") offers that
-                        -- cost instead, the exile arm's reason below; the first
-                        -- open one, as there.
+                        -- CR 118.9b: one stating an alternative cost offers
+                        -- that cost instead, the exile arm's reason below.
                         <> heldCost
-                        -- CR 601.3: rule 702.185a's cost names the hand, so only a
-                        -- permission naming warp (Timeline Culler's "using its warp
-                        -- ability") offers it here, and only out of "your
-                        -- graveyard": the scenario
+                        -- CR 601.3: rule 702.185a's cost names the hand, so only
+                        -- a permission naming warp offers it here, and only out
+                        -- of "your graveyard". Proved by the scenario
                         -- tinybones-the-pickpocket-offers-an-opponent-s-timeline-culler-no-warp-cost
-                        -- proves it.
                         <> ifYours (filter usingPermitted warped)
                 -- CR 702.170d: a PLOTTED card is cast "without paying its mana
                 -- cost" (CR 118.9) only while rule 702.170d permits the cast;
                 -- one made under another permission pays what that one prices.
-                -- The scenario
+                -- Proved by the scenario
                 -- khan-vengeful-heart-plotted-by-aven-interrupter-is-cast-the-same-turn-for-its-mana-cost-and-the
-                -- proves it.
                 --
                 -- CR 601.3: where the card's own permission or a player's grant
                 -- opens it too, its owner casts under either, so the printed
@@ -1397,20 +1315,17 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 Just Zone.Exile
                   | permitsCastPlotted pid oid gs ->
                       untagged (withoutPayingManaCost face) : (if opensAnyCost face then ordinary else [])
-                -- CR 702.143a: a FORETOLD card is cast for its foretell cost,
-                -- CR 118.9's alternative cost, wrapped by withAdditional as
-                -- flashback's is. INSTEAD of the printed cost, the plotted
-                -- arm's reason, and only while CR 702.143a permits the cast.
-                -- That gate is a regression fence: every route into the stamp
-                -- exiles the card face down, which Cast.faceDownGateOk closes
-                -- to the card's own permission.
+                -- CR 702.143a: a FORETOLD card is cast for its foretell cost
+                -- INSTEAD of the printed cost, and only while CR 702.143a
+                -- permits the cast. That gate is a regression fence: every
+                -- route into the stamp exiles the card face down, which
+                -- Cast.faceDownGateOk closes to the card's own permission.
                 --
-                -- "ANY foretell cost it has": an effect may give a foretold
-                -- card a cost of its own (CR 702.143d, Ethereal Valkyrie),
-                -- which grantedForetellCost settles from the reduction that
-                -- effect stated, beside each its own foretell keywords print
-                -- (Synthetic Twice-Foretold Omen). All are offered, the granted
-                -- one first. A card foretold with NEITHER is not castable.
+                -- "ANY foretell cost it has": the one an effect gave it (CR
+                -- 702.143d), which grantedForetellCost settles against THIS
+                -- face, beside each its own foretell keywords print. All are
+                -- offered, the granted one first. A card foretold with NEITHER
+                -- is not castable.
                 --
                 -- Each is tagged with its foretell keyword, so Cast.castWays
                 -- opens CR 702.143a's own permission to a foretell cost alone
@@ -1424,11 +1339,6 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- and
                 -- singing-towers-of-darillium-chaos-leaves-a-foretold-card-no-evoke-cost-from-exile
                 -- prove it.
-                --
-                -- The granted cost is settled against THIS face, which is why
-                -- the object carries the reduction rather than a cost: a modal
-                -- double-faced card's faces print different mana costs (CR
-                -- 712.8b).
                 Just Zone.Exile
                   | permitsCastForetold pid oid gs ->
                       ( do
@@ -1441,10 +1351,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       )
                         <> (if opensAnyCost face then ordinary else [])
                 -- CR 118.9b: a CR 601.3 permission stating an alternative cost
-                -- -- "without paying its mana cost" (Extract Power), rule
-                -- 701.65a's {2}, or a waterbend -- REPLACES the printed cost,
-                -- being the only thing making this cast legal. CR 118.5 still
-                -- makes the caster announce and pay it.
+                -- REPLACES the printed cost, being the only thing making this
+                -- cast legal.
                 --
                 -- Scoped to the permission's OWN holder and window
                 -- (Expiry.permissionOpen). The first open one, the one a cast
@@ -1455,17 +1363,15 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   | permission : _ <- openHeld,
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
                       [untagged (permissionCost alternative face)]
-                -- CR 702.185a: warp names "your hand", `warped`'s note. The
-                -- scenario sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand
-                -- proves whose.
+                -- CR 702.185a: warp names "your hand" (the scenario
+                -- sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand).
                 Just Zone.Hand | Game.pileHolderOf oid gs == Just pid -> ordinary <> warped
                 _ -> ordinary
    in case Game.lookupLayerOne oid gs of
         Nothing -> []
         -- CR 702.37c / 702.168b: a face-down cast pays {3}, an alternative
-        -- cost, so not where the permission prices the cast itself (CR 118.9a):
-        -- airbend's {2}, a free cast, a plotted or a foretold card's, escape's.
-        -- Six's retrace adds its discard to the {3} (CR 118.9d). The scenarios
+        -- cost, so not where the permission prices the cast itself (CR 118.9a).
+        -- Retrace adds its discard to the {3} (CR 118.9d). The scenarios
         -- an-airbent-bubble-smuggler-is-cast-for-two-and-not-face-down-for-three
         -- and retrace-casts-a-bubble-smuggler-face-down-by-discarding-a-land
         -- prove it.
@@ -1475,36 +1381,28 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 <> (if opensAnyCost (Card.faceDownFace (FaceDownState.listed state)) then [untagged faceDownCost] else [])
         Just obj -> case Object.source obj of
           Source.OfCard printingId -> costsOfPrinting obj printingId
-          -- CR 701.42a puts a melded permanent onto the battlefield rather than onto
-          -- the stack, so it is never announced and there is no cost to offer for it.
+          -- CR 701.42a: melded onto the battlefield, so never announced.
           Source.OfMeld _ -> []
-          -- CR 731.2 merges an object into a permanent on the battlefield, so a merged
-          -- permanent is never announced either.
+          -- CR 731.2: merged on the battlefield, so never announced.
           Source.OfMerge _ -> []
           Source.OfToken _ -> []
           Source.OfAbility _ -> []
           Source.OfTrigger _ -> []
           Source.OfEmblem _ -> []
-          -- CR 707.10: "a copy of a spell isn't cast", so it is never announced and
-          -- there is no cost to offer for it.
+          -- CR 707.10: "a copy of a spell isn't cast".
           Source.OfSpellCopy _ -> []
-          -- A copy of a card is CAST -- CR 723.3c's "the prepared permanent's
-          -- controller may cast the copy", CR 707.12's "cast a copy of an object" --
-          -- so CR 601.2 announces it like any other spell and it is priced exactly as
-          -- the card-backed arm above prices a card, off whichever printing its source
-          -- names.
+          -- A copy of a card is CAST (CR 707.12, 723.3c), so it is priced as a
+          -- card is.
           Source.OfCardCopy printingId -> costsOfPrinting obj printingId
           Source.OfInherentTrigger _ -> []
 
--- CR 601.2f: the mana or alternative cost, plus additional costs and increases,
--- minus reductions. `cost` arrives with X already substituted (CR 601.2b precedes
+-- CR 601.2f. `cost` arrives with X already substituted (CR 601.2b precedes
 -- 601.2f), and the mana part alone is adjusted: an added component is
 -- `plusComponents`'.
 --
 -- CR 601.2f's LOCK-IN is the CALLER's: total once per announcement and hand the
--- VALUE to `pay`, which never re-reads the state. The scenario
--- cost/cr-601-2f-the-locked-total-is-what-cr-601-2h-pays-off-one-swamp proves
--- it.
+-- VALUE to `pay`, which never re-reads the state. Proved by the scenario
+-- cost/cr-601-2f-the-locked-total-is-what-cr-601-2h-pays-off-one-swamp
 total :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword
 total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs) cost Map.empty pid oid gs) cost
 
@@ -1516,20 +1414,19 @@ total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs
 -- in life joins the components, which no reduction reaches.
 --
 -- `aiming` is CR 601.2c's announcement, slot by slot, which the spell's own
--- sentence may read (selfReductions), and so may another object's per-target
--- change (PlayerEffect.perTargetCount); empty for a caller standing before CR
--- 601.2c, where neither applies.
+-- sentence and another object's per-target change (PlayerEffect.perTargetCount)
+-- may read; empty for a caller standing before CR 601.2c, where neither
+-- applies.
 --
 -- `cost` is the cost being totalled, its hybrid symbols as printed and its X
 -- bound on the spell once announced: the records it will bind
--- (announcedRecords) are what the spell's own sentence may also read
--- (selfReductions), and its generic mana past the cast-for keyword's own cost
--- is what a change to that cost leaves alone (PlayerEffect.keywordCostChange).
--- The scenarios catalyst-stone-takes-nothing-off-a-kicker and
--- henzie-s-discount-reaches-* prove the latter.
+-- (announcedRecords) are what the spell's own sentence may also read, and its
+-- generic mana past the cast-for keyword's own cost is what a change to that
+-- cost leaves alone (PlayerEffect.keywordCostChange). The scenarios
+-- catalyst-stone-takes-nothing-off-a-kicker and henzie-s-discount-reaches-*
+-- prove the latter.
 --
--- `spell` is asSpellProjected's answer on `gs`, which a caller reading the
--- spell several times on one board projects once (#9713).
+-- `spell` is asSpellProjected's answer on `gs`.
 --
 -- What changes the cost is judged with the spell on the stack (CR 601.2a,
 -- Game.asSpell), so a gate one step ahead of the move answers as the total
@@ -1550,20 +1447,19 @@ spellAdjustments spell cost aiming pid oid gs =
       withSelf =
         adjustments
           { CostAdjustments.reductions =
-              -- Floored at zero and never confined to coloured mana: Thrasta's
-              -- and Ertai's Scorn's sentences state neither restriction, so CR
-              -- 601.2f's own {0} and CR 118.7b-d's spill both stand.
+              -- Floored at zero and never confined to coloured mana: a self
+              -- reduction states neither restriction, so CR 601.2f's own {0}
+              -- and CR 118.7b-d's spill both stand.
               CostAdjustments.reductions adjustments
                 <> do
                   (CostDirection.Less, amount, _) <- self
                   pure (AppliedReduction.MkAppliedReduction amount 0 Nothing),
-            -- Dragon's Prey's "costs {2} more".
             CostAdjustments.increases =
               CostAdjustments.increases adjustments
                 <> do
                   (CostDirection.More, amount, _) <- self
                   pure amount,
-            -- Phyrexian Purge's "3 life more", already repeated per each.
+            -- Already repeated per each (selfReductions).
             CostAdjustments.components =
               CostAdjustments.components adjustments
                 <> do
@@ -1580,11 +1476,11 @@ spellAdjustments spell cost aiming pid oid gs =
             }
 
 -- | CR 903.8: the commander tax `pid` owes to cast `oid` from the command zone,
--- Nothing where there is none: {2} for each previous cast, or what the spell's
--- own sentence has them pay in its place (CostDirection.InsteadOfTax, Liesa,
--- Shroud of Dusk), a fixed life payment summed as one (CR 119.4).
+-- Nothing where there is none, or what the spell's own sentence has them pay in
+-- its place (CostDirection.InsteadOfTax), a fixed life payment summed as one
+-- (CR 119.4).
 --
--- `spell` is asSpellProjected's answer on `gs`, as spellAdjustments takes it.
+-- `spell` is asSpellProjected's answer on `gs`.
 --
 -- Unprinted: two such sentences on one spell, of which the first is read.
 commanderTax :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe (Cost.Cost Keyword.Type.Keyword)
@@ -1605,25 +1501,31 @@ plusCommanderTax :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId
 plusCommanderTax spell pid oid gs cost = maybe cost (plus cost) (commanderTax spell pid oid gs)
 
 -- CR 601.2c / 601.2f: the increase a CR 601.3 permission states, as a sentence
--- selfReductions reads -- Lightstall Inquisitor's "each spell cast this way
--- costs {1} more", or one the announced targets can waive, Mavinda, Students'
--- Advocate's "If that spell doesn't target a creature you control, it costs {8}
--- more to cast this way". Read off the pre-move card by selfSentences and
--- stamped on the spell by Parun.Engine.Cast (Object.castCostChanges), since CR
--- 400.7's spell on the stack has no permission.
+-- selfReductions reads, which the announced targets may waive (increaseUnless).
+-- Read off the pre-move card by selfSentences and stamped on the spell by
+-- Parun.Engine.Cast (Object.castCostChanges), since CR 400.7's spell on the
+-- stack has no permission.
 permissionCostChanges :: ExilePlayPermission.ExilePlayPermission -> [CostReduction.CostReduction]
 permissionCostChanges permission = do
   Monad.guard (ExilePlayPermission.increase permission > 0)
-  [ CostReduction.MkCostReduction
-      { CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic (ExilePlayPermission.increase permission)],
-        CostReduction.components = [],
-        CostReduction.perEach = Quantity.Type.Literal 1,
-        CostReduction.condition = Nothing,
-        CostReduction.whichTargets = ExilePlayPermission.increaseUnless permission,
-        CostReduction.noneTargeted = True,
-        CostReduction.direction = CostDirection.More
+  [ (costsMore (ManaCost.MkManaCost [ManaSymbol.Generic (ExilePlayPermission.increase permission)]))
+      { CostReduction.whichTargets = ExilePlayPermission.increaseUnless permission,
+        CostReduction.noneTargeted = True
       }
     ]
+
+-- CR 601.2f: "this spell costs {1} more to cast", whatever its targets.
+costsMore :: ManaCost.ManaCost -> CostReduction.CostReduction
+costsMore more =
+  CostReduction.MkCostReduction
+    { CostReduction.amount = more,
+      CostReduction.components = [],
+      CostReduction.perEach = Quantity.Type.Literal 1,
+      CostReduction.condition = Nothing,
+      CostReduction.whichTargets = Nothing,
+      CostReduction.noneTargeted = False,
+      CostReduction.direction = CostDirection.More
+    }
 
 -- CR 400.7h: the keywords the CR 601.3 permission an exiled `oid` carries gives
 -- `pid`'s spell of it. Asked of the pre-move card, the spell on the stack
@@ -1646,43 +1548,40 @@ castPermission zones pid oid gs = case Game.lookupObject oid gs of
         Just permission
   _ -> Nothing
 
--- CR 601.2f / 113.6d: the reductions a spell's OWN text applies to its own cost
--- -- Thrasta, Tempest's Roar's sentence, and the one CR 702.41a's affinity and
--- CR 702.125a's undaunted state as a keyword (Keyword.selfCostReductionsOf) --
--- each Quantity evaluated and its amount REPEATED that many times rather than
--- multiplied, so a typed amount falls out with no arithmetic. A NEGATIVE or
--- UNDETERMINABLE Quantity contributes nothing. Each comes back with its
--- direction, a "costs more" sentence being the same shape (Dragon's Prey), and
--- its non-mana components repeated alike (Phyrexian Purge's 3 life per target,
--- summed into one payment).
+-- CR 601.2f / 113.6d: the reductions a spell's OWN text applies to its own
+-- cost, those a keyword states (Keyword.selfCostReductionsOf) among them, each
+-- Quantity evaluated and its amount REPEATED that many times, so a typed amount
+-- falls out with no arithmetic. A NEGATIVE or UNDETERMINABLE Quantity
+-- contributes nothing. Each comes back with its direction, a "costs more"
+-- sentence being the same shape, and its non-mana components repeated alike
+-- (Phyrexian Purge's 3 life per target, summed into one payment).
 --
 -- CR 601.2c's announced `aiming` answers a sentence's whichTargets: ANY object
 -- target matching, against its own view with the spell as the source and `pid`
--- as the perspective. Parun.CostSpec's "a cost that reads the spell's targets"
--- group proves it. Its slots frame the count too, so Fireball's "for each
--- target beyond the first" is a BoundCount of its own slot less one --
--- data/scenarios/divided-evenly proves it.
+-- as the perspective (Parun.CostSpec's "a cost that reads the spell's targets"
+-- group). Its slots frame the count too, so Fireball's "for each target beyond
+-- the first" is a BoundCount of its own slot less one. Proved by the scenario
+-- divided-evenly/cr-601-2f-fireball-on-one-target-costs-only-its-mana-cost
 --
--- A sentence asking whether an optional additional cost was chosen (CR 601.2b;
--- Bite Down on Crime's "if evidence was collected") reads `announced`, the
--- records the cost will bind (announcedRecords), as present: Cast's `settledAs`
--- stand-in, one step later. The scenario
+-- A sentence asking whether an optional additional cost was chosen (CR 601.2b)
+-- reads `announced`, the records the cost will bind (announcedRecords), as
+-- present. The scenario
 -- bite-down-on-crime-costs-two-less-when-evidence-was-collected proves it.
 --
 -- The PRINTED reductions come straight off the object rather than through a
 -- projection: it is the half Cast.asProposed already stamped (CR 709.3b), with
 -- its copy stamp's costs laid over it (Game.castingFaceOf, CR 707.2), as the
 -- spell words them (CR 612.1, Projection.faceAsCast). They are abilities (CR
--- 113.6d), so a layer-6 wipe in force on the spell takes them (CR 613.1f) --
--- the scenario cost/cr-601-2f-a-humiliated-thrasta-is-not-reduced proves it.
--- The GRANTED ones (CR 613.1f) are read off the projection -- the scenario
+-- 113.6d), so a layer-6 wipe in force on the spell takes them (CR 613.1f; the
+-- scenario cost/cr-601-2f-a-humiliated-thrasta-is-not-reduced). The GRANTED
+-- ones (CR 613.1f) are read off the projection, and so are the KEYWORDS,
+-- printed and granted alike (CR 702.41a, 702.125a). The scenarios
 -- cost/cr-601-2f-the-perpetually-discounted-sliver-is-cast-off-four-islands-and-enters-
--- proves it. So are the KEYWORDS, printed and granted alike (CR 702.41a, CR
--- 702.125a) -- the scenario
+-- and
 -- cost/cr-702-41a-a-granted-affinity-takes-3-off-a-5-artifact-creature-spell
--- proves it.
+-- prove both.
 --
--- `spell` is asSpellProjected's answer on `gs`, as spellAdjustments takes it.
+-- `spell` is asSpellProjected's answer on `gs`.
 selfReductions :: PC.ProjectedCharacteristics -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostDirection.CostDirection, ManaCost.ManaCost, [CostComponent.CostComponent Keyword.Type.Keyword])]
 selfReductions spell announced aiming pid oid gs =
   let -- CR 601.2a: the counts and conditions are read with the spell on the
@@ -1690,14 +1589,11 @@ selfReductions spell announced aiming pid oid gs =
       onStack = Game.asSpell pid oid gs
       -- CR 109.5: the perspective is the would-be controller, `pid` -- not
       -- Projection.controllerOf, which answers Nothing for a card in a hand.
-      -- The source is the spell itself, the reduction being printed on it.
       framed = Projection.framedBySlots onStack aiming (Projection.sourceContext onStack (Just pid) oid)
       -- Presence alone, all Quantity.WasBound asks, so the amount is a stand-in.
-      -- CR 106.7 as the total is determined (Obsidian Charmaw).
+      -- CR 106.7 as the total is determined.
       context = framed {Filter.boundAmounts = Map.union (Filter.boundAmounts framed) (Map.fromSet (const 0) announced), Filter.couldProduce = Production.couldProduce onStack}
       targets = Set.fromList (Maybe.mapMaybe Recipient.objectOf (Set.toList (Set.unions (Map.elems aiming))))
-      -- CR 601.2f: a conditional reduction is asked here, as the total is
-      -- determined, against the same perspective as its count.
       applies reduction =
         Foldable.all (Condition.holds (Projection.fullView onStack) context onStack oid) (CostReduction.condition reduction)
           && Foldable.all (\wanted -> CostReduction.noneTargeted reduction /= Foldable.any (\target -> Filter.matches context (Projection.viewOfObject target onStack) wanted) (Set.toList targets)) (CostReduction.whichTargets reduction)
@@ -1713,9 +1609,10 @@ selfReductions spell announced aiming pid oid gs =
          in fmap (\n -> (CostReduction.direction reduction, ManaCost.MkManaCost (times n (ManaCost.unwrap (CostReduction.amount reduction))), added n)) copies
    in Maybe.mapMaybe scaled (filter applies (selfSentences spell pid oid gs))
 
--- The sentences selfReductions reads, printed, granted and keyword alike. The
--- granted and keyword ones are read off `spell`, asSpellProjected's answer on
--- `gs`, so the keywords are `spellKeywords`' reading.
+-- The sentences selfReductions reads, printed, granted, keyword and
+-- Modification.IncreaseCost alike. All but the printed ones are read off
+-- `spell`, asSpellProjected's answer on `gs`, so the keywords are
+-- `spellKeywords`' reading.
 selfSentences :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [CostReduction.CostReduction]
 selfSentences spell pid oid gs =
   let own = case (Game.lookupLayerOne oid gs, Game.cardOf oid gs, Game.faceOf oid gs) of
@@ -1726,23 +1623,22 @@ selfSentences spell pid oid gs =
       -- The permission's own, off the card before the move or the spell after
       -- it, whatever face the spell has: a face-down one is cast under it too.
       permitted = foldMap Object.castCostChanges (Game.lookupObject oid gs) <> foldMap permissionCostChanges (castPermission [Zone.Exile, Zone.Graveyard] pid oid gs)
-   in own <> permitted
+      -- Likewise whatever face it has, being no ability of the spell (CR 113.12).
+      increases = fmap costsMore (PC.costIncreases spell)
+   in own <> permitted <> increases
 
 -- CR 601.2a / 613.1f: the keywords of the spell `pid` is casting, printed and
 -- granted alike, with how many instances of each -- the one reader for what the
--- spell has once it is on the stack: its cost reductions (affinity, undaunted),
--- its additional costs (kicker, casualty, buyback, entwine, escalate), its mana
--- substitutes (convoke, delve, improvise) and assist. The scenarios
+-- spell has once it is on the stack. The scenarios
 -- cost/cr-702-41a-a-granted-affinity-takes-3-off-a-5-artifact-creature-spell
 -- and
 -- cost/cr-702-51a-a-granted-convoke-pays-a-5-artifact-spell-by-tapping-five-creatures
 -- and data/scenarios/keyword-trigger's "CR 702.153a a granted casualty copies
 -- Lightning Bolt" prove a grant reaching it.
 --
--- What the CARD has where it lies, before the move -- the keywords that permit
--- the cast from that zone (Cast.projectedKeywords) -- is a different question,
--- asked of the proposal board. candidateCostsGiven asks both, each alternative
--- cost of the one its keyword's rule names.
+-- NOT what the CARD has where it lies, before the move, the keywords that
+-- permit the cast from that zone (Cast.projectedKeywords). candidateCostsGiven
+-- asks both, each alternative cost of the one its keyword's rule names.
 spellKeywords :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
 spellKeywords pid oid gs = PC.keywords (asSpellProjected pid oid gs)
 
@@ -1752,9 +1648,8 @@ withSpellX x oid gs =
   let bound o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty (Just x) Seq.empty) (Object.bindings o)}
    in gs {GameState.objects = Map.adjust bound oid (GameState.objects gs)}
 
--- | CR 202.3e / 601.2b: the values of X to ask the spell's keywords at, enough to
--- see every verdict of an effect granting one by mana value (Henzie "Toolbox"
--- Torre), as PlayerEffect.proposedViews samples a permission's; empty where no
+-- | CR 202.3e / 601.2b: the values of X to ask the spell's keywords at, enough
+-- to see every verdict of an effect granting one by mana value; empty where no
 -- X, or no such effect, can change them. CR 107.3c's defined X is asked at its
 -- own values alone.
 --
@@ -1764,9 +1659,8 @@ keywordXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [N
 keywordXs pid oid gs = manaValueXs (Projection.offBattlefieldAbilityFilters (Game.asSpell pid oid gs)) pid oid gs
 
 -- | CR 202.3e / 601.2f / 106.6: keywordXs' question of the effects changing a
--- spell's cost by its mana value (The Scarlet Witch), of those letting other
--- mana pay it by that (Emissary's Ploy) and of the pooled mana restricted by
--- it (Ashling, Rimebound), which can make a greater X payable
+-- spell's cost by its mana value, of those letting other mana pay it by that
+-- and of the pooled mana restricted by it, which can make a greater X payable
 -- where a lesser is not. `effects` is `pid`'s PlayerEffect.applying on `gs`.
 --
 -- Unprinted: a source whose mana, not yet added, is restricted by mana value
@@ -1803,18 +1697,17 @@ offeredAt x pid oid gs candidate = case CandidateCost.keyword candidate of
         xs = keywordXs pid oid gs
      in Foldable.null xs || hasAt x || not (Foldable.any hasAt xs)
 
--- The spell's projection off Game.asSpell's board.
 asSpellProjected :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 asSpellProjected pid oid gs = Projection.project oid (Game.asSpell pid oid gs)
 
 -- Whether the spell's CR 601.2f adjustments read CR 601.2c's targets -- one of
--- its own cost sentences, by a match (Bury in Books), a count naming a slot
--- (Fireball) or a condition naming a target slot (Lullmage's Domination), or
--- another object's per-target change (PlayerEffect.spellCostReadsTargets) -- so
--- a gate measuring the cost before them has to search the aimings
--- (Parun.Engine.Cast.payableCostAt). The count is a REGRESSION FENCE.
+-- its own cost sentences, by a match, a count naming a slot or a condition
+-- naming a target slot, or another object's per-target change
+-- (PlayerEffect.spellCostReadsTargets) -- so a gate measuring the cost before
+-- them has to search the aimings (Parun.Engine.Cast.payableCostAt). The count
+-- is a REGRESSION FENCE.
 --
--- `spell` is asSpellProjected's answer on `gs`, as spellAdjustments takes it.
+-- `spell` is asSpellProjected's answer on `gs`.
 readsTargets :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 readsTargets spell pid oid gs =
   let readsSlots sentence =
@@ -1825,9 +1718,8 @@ readsTargets spell pid oid gs =
         || PlayerEffect.spellCostReadsTargets pid oid gs
 
 -- Whether a cost sentence's CR 601.2f condition names one of the spell's CR
--- 601.2c target slots: Lullmage's Domination's count of the players who control
--- its target. Another slot, Bite Down on Crime's optional-cost record, cannot
--- vary by aiming.
+-- 601.2c target slots. Another slot, an optional cost's record, cannot vary by
+-- aiming.
 conditionReadsTarget :: ObjectId.ObjectId -> GameState.GameState -> CostReduction.CostReduction -> Bool
 conditionReadsTarget oid gs = Foldable.any (namesTargetSlot oid gs) . CostReduction.condition
 
@@ -1844,21 +1736,17 @@ spellSentences :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState 
 spellSentences pid oid gs = selfSentences (asSpellProjected pid oid gs) pid oid gs
 
 -- CR 601.2f's adjustments for an ACTIVATION cost (CR 602.2b). No commander tax:
--- CR 903.8 taxes casting. A MANA ability's cost reaches this through
--- manaActivationAdjustments (CR 605.3b).
+-- CR 903.8 taxes casting.
 --
 -- The ObjectIds are CR 601.2c's ANNOUNCED TARGETS, empty for a caller standing
--- before that step, where a reducer naming a target (Dwarven Mauler) does not
--- apply.
+-- before that step, where a reducer naming a target does not apply.
 activationAdjustments :: Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationAdjustments = PlayerEffect.activationCostAdjustments
 
--- Every way CR 118.7e's choice could resolve the reductions that apply --
--- `announceReductions` below with the prompt replaced by the list of halves,
--- sharing `Production.hybridHalvesOf` so the two cannot offer different ones. The GATE's
--- shape: nobody has been asked yet, so the honest question is whether SOME
--- resolution pays (CR 601.2f). One entry where no reduction holds a hybrid
--- symbol, at most 2^(hybrid symbols) otherwise.
+-- Every way CR 118.7e's choice could resolve the reductions that apply, sharing
+-- `Production.hybridHalvesOf` with `announceReductions` below so the two cannot
+-- offer different halves. The GATE's shape: nobody has been asked yet, so the
+-- question is whether SOME resolution pays (CR 601.2f).
 adjustmentResolutions :: CostAdjustments.CostAdjustments -> [CostAdjustments.CostAdjustments]
 adjustmentResolutions adjustments =
   let resolveOne symbol = case Production.hybridHalvesOf symbol of
@@ -1873,11 +1761,9 @@ adjustmentResolutions adjustments =
         (\reductions -> adjustments {CostAdjustments.reductions = reductions})
         (traverse resolveAll (CostAdjustments.reductions adjustments))
 
--- CR 601.2f's "if multiple cost reductions apply, the player may apply them in
--- any order", enumerated: each order the payer could pick paired with the total
--- it reaches, DEDUPLICATED by that total, which is all an order changes, and
--- CHEAPEST FIRST (CR 202.3's mana value is the key, through
--- Quantity.symbolValue).
+-- CR 601.2f's reductions in every order: each order the payer could pick paired
+-- with the total it reaches, DEDUPLICATED by that total, which is all an order
+-- changes, and CHEAPEST FIRST by mana value.
 --
 -- The total is CR 601.2h's CONFINED one (`confineX`, given the confinement and
 -- the X): two orders a floor brings to one total can still leave different
@@ -1913,15 +1799,14 @@ reductionOrders confinement x adjustments manaCost =
       manaValue (_, ManaCost.MkManaCost symbols) = Foldable.sum (fmap Quantity.symbolValue symbols)
    in ListUtils.nubOrdOn snd (List.sortOn manaValue (Foldable.concatMap withTotal (orders (CostAdjustments.reductions adjustments))))
 
--- The same totalling over adjustments the CALLER already has, which is what CR
--- 118.7e's prompt needs: `announceReductions`' answers have to reach
--- applyAdjustments rather than being read out of the game state a second time.
+-- The same totalling over adjustments the CALLER already has: CR 118.7e's
+-- answers (`announceReductions`) have to reach applyAdjustments rather than
+-- being read out of the game state a second time.
 totalWith :: CostAdjustments.CostAdjustments -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 totalWith adjustments cost = cost {Cost.mana = fmap (CostAdjustments.Engine.applyAdjustments adjustments) (Cost.mana cost)}
 
 -- CR 601.2f's "plus all additional costs", the half that is not mana: the
--- components an effect ADDS to a cost, appended to the printed ones (Brutal
--- Suppression's "Sacrifice a land", CR 602.2b).
+-- components an effect ADDS to a cost, appended to the printed ones.
 --
 -- SEPARATE from `totalWith`, which keeps the components from being added twice:
 -- the gate measures a cost before CR 601.2b's completion while `totalWith` runs
@@ -1930,8 +1815,8 @@ totalWith adjustments cost = cost {Cost.mana = fmap (CostAdjustments.Engine.appl
 -- by `combineLoyalty` (CR 606.5).
 --
 -- The SCALE is cashed here, on THIS cost before any reduction (CR 601.2f).
--- Drought counts colored mana symbols through ManaSymbolText.symbolColors, so
--- CR 107.4e's and 107.4f's count too.
+-- Colored symbols are counted through ManaSymbolText, so CR 107.4e's and
+-- 107.4f's count too.
 --
 -- Applied AFTER `substituteX`, so an ADDED component may not carry CR 601.2b's
 -- X: a CostAmount.Announced arriving this way would never be substituted and
@@ -1946,27 +1831,23 @@ plusComponents adjustments cost =
       added = Foldable.concatMap expand (CostAdjustments.components adjustments)
    in cost {Cost.components = combineLoyalty (Cost.components cost <> added)}
 
--- CR 601.2f's totalling of the MANA part alone, curried over one mana cost --
--- what `announce` and `canPaySomeCompletion` need of candidates that never
--- become a Cost of their own. MANY answers, because CR 118.7e leaves a choice
--- inside the reduction and CR 601.2f leaves the ORDER of the reductions outside
--- it, and this runs before either has been made: every total some pair of choices
--- reaches, and a caller asks `any` of them. Takes the ADJUSTMENTS rather than
--- gathering them, so the two moments CR 601.2f reaches share one totalling.
+-- CR 601.2f's totalling of the MANA part alone. MANY answers, because this runs
+-- before CR 118.7e's choice inside the reductions and CR 601.2f's of their
+-- ORDER: every total some pair of choices reaches, and a caller asks `any` of
+-- them.
 totalManas :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [ManaCost.ManaCost]
 totalManas adjustments = fmap (fmap snd) (resolvedTotals Nothing 0 adjustments)
 
--- `totalManas` with each total paired with the adjustments that reached it: CR
--- 118.7e's halves resolved and CR 601.2f's order applied, which is what
--- `splitX` measures a total's reduction from -- each total CONFINED by the
+-- `totalManas` with each total paired with the adjustments that reached it,
+-- which `splitX` measures a total's reduction from, and CONFINED by the
 -- confinement and X given (`reductionOrders`).
 resolvedTotals :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
 resolvedTotals confinement x adjustments =
   let resolutions = adjustmentResolutions adjustments
    in \manaCost -> Foldable.concatMap (\resolved -> reductionOrders confinement x resolved manaCost) resolutions
 
--- CR 601.2h: Consume Spirit's "Spend only black mana on X", or by CR 602.2b
--- Crypt Rats', laid onto a cost `totalled` from `untotalled` (X substituted, CR
+-- CR 601.2h: Consume Spirit's "Spend only black mana on X", or by CR 602.2b an
+-- ability's, laid onto a cost `totalled` from `untotalled` (X substituted, CR
 -- 601.2f not yet applied): as much of its generic mana as X still accounts for
 -- becomes one ManaSymbol.ConfinedX per mana. Only a TOTALLED cost is changed,
 -- so nothing upstream -- the mana value, a reduction, an added component --
@@ -1986,10 +1867,10 @@ resolvedTotals confinement x adjustments =
 -- the increase.
 --
 -- A spend-as-though clause (CR 609.4b) does not reach the confinement, which
--- asks what the mana actually is (Mana.demandActual).
--- docs/decisions/whether-spend-as-though-reaches-a-spend-only-on-x-restriction.md;
--- data/scenarios/cost's "Chromatic Orrery does not let green mana pay Consume
--- Spirit's black-only X" proves it.
+-- asks what the mana actually is (Mana.demandActual):
+-- docs/decisions/whether-spend-as-though-reaches-a-spend-only-on-x-restriction.md
+-- (data/scenarios/cost's "Chromatic Orrery does not let green mana pay Consume
+-- Spirit's black-only X").
 confineX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [ManaCost.ManaCost]
 confineX confinement x adjustments untotalled totalled = case confinement of
   Nothing -> [totalled]
@@ -2009,15 +1890,14 @@ confinedTypes = foldMap (\(demand, _, _) -> foldMap Mana.demandTypes demand) . M
 -- confineX's two halves, once per way to spend the X: the rest of the total, and
 -- the part X still accounts for -- one ManaSymbol.ConfinedX per mana, naming the
 -- types the confinement lets it actually be, or that much generic mana where
--- nothing confines X. What Mana.xShares splits the spent mana by.
+-- nothing confines X.
 --
 -- XConfinement.OneOfEachColor spends the X as one mana per color, of distinct
 -- colors: a way per set of that many of CR 105.1's five colors. Past five, the
 -- one way takes every color and makes the rest ManaSymbol.ConfinedX of no type,
 -- which no mana pays and convoke, improvise or delve still may
--- (docs/decisions/whether-convoke-pays-a-spend-only-on-x-restriction.md);
--- the scenario emblazoned-golem-with-granted-convoke-convokes-an-x-of-six
--- proves it.
+-- (docs/decisions/whether-convoke-pays-a-spend-only-on-x-restriction.md; the
+-- scenario emblazoned-golem-with-granted-convoke-convokes-an-x-of-six).
 splitX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
 splitX confinement x adjustments untotalled totalled =
   let generic = CostAdjustments.Engine.genericIn
@@ -2032,7 +1912,6 @@ splitX confinement x adjustments untotalled totalled =
         Just (XConfinement.EachAs symbol) -> [List.genericReplicate onX (ManaSymbol.ConfinedX (confinedTypes symbol))]
         Just XConfinement.OneOfEachColor ->
           let colors = fmap ManaType.Colored [minBound .. maxBound]
-              -- Past one mana of each color, X is paid only without mana.
               beyond = Natural.minusSaturating onX (Natural.length colors)
            in fmap (\chosen -> fmap (ManaSymbol.ConfinedX . Set.singleton) chosen <> List.genericReplicate beyond (ManaSymbol.ConfinedX Set.empty)) (filter ((== onX - beyond) . List.genericLength) (List.subsequences colors))
    in fmap ((,) (withoutMana (ManaSymbol.Generic 0) onX totalled) . ManaCost.MkManaCost) ways
@@ -2084,7 +1963,8 @@ recordTapsToPay source keywords permanents = do
 -- total split by `splitX`. Nothing to write for a cost with no X.
 --
 -- Read off `payment` and never the board, which the cost's other parts have
--- changed since; data/scenarios/soul-burn proves it.
+-- changed since (the scenario
+-- soul-burn/soul-burn-paid-by-sacrificing-k-rrik-still-counts-the-black-on-x).
 --
 -- An assisting player's mana is on the record and not in `payment`, and paid
 -- generic mana (CR 702.132a), so that much is put back. Where X is confined
@@ -2093,11 +1973,11 @@ recordTapsToPay source keywords permanents = do
 -- soul-burn/bob-s-black-mana-paid-through-assist-is-black-spent-on-x proves it.
 --
 -- No rule assigns mana to symbols, so where the payment leaves several shares
--- the split is the payer's, asked here and stored once. Asked only when
--- `readsIt`, the object's text reading that mana (Resolve.Slots.hasRead):
--- otherwise no share is distinguishable from another, and the first is stored.
--- data/scenarios/soul-burn's "Soul Burn under an opponent's Tainted Remedy"
--- proves the answer is the payer's.
+-- the split is the payer's, asked here and stored once
+-- (data/scenarios/soul-burn's "Soul Burn under an opponent's Tainted Remedy").
+-- Asked only when `readsIt`, the object's text reading that mana
+-- (Resolve.Slots.hasRead): otherwise no share is distinguishable from another,
+-- and the first is stored.
 recordXShares :: Maybe ManaPayment.ManaPayment -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> Maybe (ManaCost.ManaCost, ManaCost.ManaCost) -> Game.Type.Game ()
 recordXShares payment pid oid readsIt split = Foldable.for_ ((,) <$> payment <*> split) $ \(paid, halves) -> do
   recorded <- State.gets (maybe (Mana.Type.MkMana []) Object.manaSpent . Game.lookupObject oid)
@@ -2133,40 +2013,35 @@ recordXShares payment pid oid readsIt split = Foldable.for_ ((,) <$> payment <*>
 --
 -- The count offered is CAPPED by how many objects the substitute's criterion
 -- admits. An enumeration bound, not a correctness condition (`jointlyPayable`
--- refuses an unsatisfiable set): a {8} cost beside two creatures offers three
--- entries rather than nine.
+-- refuses an unsatisfiable set).
 --
--- The keywords are `spell`'s, asSpellProjected's answer on `gs`
--- (`spellKeywords`' reading), so a granted convoke (Chief Engineer) substitutes
--- as a printed one does. `supposed` is the board each offer's objects are
--- counted on.
+-- The keywords are `spell`'s, asSpellProjected's answer, so a granted convoke
+-- substitutes as a printed one does. `supposed` is the board each offer's
+-- objects are counted on.
 --
 -- CR 701.67a's waterbend is offered beside them, but rides the COST
 -- (CostComponent.Waterbend) rather than the object, which lets rule 701.67b
--- scope it to one component of the total: `statedOffers` caps it at the
--- waterbend cost's own generic amount.
+-- scope it to one component of the total (`statedOffers`).
 manaSubstitutions :: PC.ProjectedCharacteristics -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]
 manaSubstitutions spell components slots pid oid supposed =
   let keywords = Map.keysSet (PC.keywords spell)
    in substitutionsOffering (\symbol -> fmap (\substitute -> (substitute, Nothing)) (Keyword.manaSubstitutesFor symbol keywords) <> statedOffers components symbol) components slots pid oid supposed
 
 -- The COST's half of the offer alone (CR 701.67a's waterbend, CR 602.1e's
--- CostComponent.TapInsteadOfMana), which is what every payment but a cast gets
--- -- an activation, and CR 118.12's resolution-time payment of a ward or an
--- unless cost: CR 702.51a, CR 702.66a and CR 702.126a all function while a
--- SPELL is on the stack. A cost stating neither gets exactly one entry,
--- substituting nothing.
+-- CostComponent.TapInsteadOfMana), which is what every payment but a cast gets:
+-- CR 702.51a, CR 702.66a and CR 702.126a all function while a SPELL is on the
+-- stack.
 statedSubstitutions :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]
 statedSubstitutions components slots pid oid gs = substitutionsOffering (statedOffers components) components slots pid oid (asItStands gs)
 
 -- CR 701.67a as an offer, and CR 701.67b as the CEILING on it: the waterbend
--- cost's generic mana, not the total cost's. Nothing where the cost states no
--- waterbend. SUMMED over the components, which no printed card exercises.
+-- cost's generic mana, not the total cost's. SUMMED over the components, which
+-- no printed card exercises.
 --
 -- CR 602.1e's offer beside it (CostComponent.TapInsteadOfMana) reaches every
--- symbol of the TOTAL cost, so it has no ceiling but the symbol's own count.
--- data/scenarios' "CR 602.1e Heirloom Epic taxed by Suppression Field is paid
--- by tapping six creatures" proves it.
+-- symbol of the TOTAL cost, so it has no ceiling but the symbol's own count
+-- (data/scenarios' "CR 602.1e Heirloom Epic taxed by Suppression Field is paid
+-- by tapping six creatures").
 statedOffers :: [CostComponent.CostComponent Keyword.Type.Keyword] -> ManaSymbol.ManaSymbol -> [(Keyword.Substitute, Maybe Natural.Type.Natural)]
 statedOffers components symbol =
   let allowance =
@@ -2189,10 +2064,9 @@ statedOffers components symbol =
         CostComponent.TapInsteadOfMana criterion <- components
         pure (Keyword.TapUntapped criterion, Nothing)
 
--- Rule 701.67a's "an untapped artifact or creature you control", MINTED here for
--- Parun.Engine.Keyword.manaSubstitutesFor's reason: the rule's own words are what
--- say what is eligible, so CR 612.2 has no word of a card's to swap in it and
--- Parun.CardSpec's filter traversals never see it.
+-- Rule 701.67a's "an untapped artifact or creature you control", MINTED here:
+-- the rule's own words say what is eligible, so CR 612.2 has no word of a
+-- card's to swap in it and Parun.CardSpec's filter traversals never see it.
 waterbendCriterion :: Filter.Type.Filter Keyword.Type.Keyword
 waterbendCriterion =
   Filter.Type.And
@@ -2201,10 +2075,9 @@ waterbendCriterion =
       Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
     ]
 
--- The body both offers share: one entry per set of symbols the substitutes could
--- cover. Each offer carries its own CEILING beside the symbol's own count -- rule
--- 701.67b's, or Nothing where the rule stating the substitute bounds it by the
--- symbol alone.
+-- The body both offers share. Each offer carries its own CEILING beside the
+-- symbol's own count: rule 701.67b's, or Nothing where the rule stating the
+-- substitute bounds it by the symbol alone.
 substitutionsOffering :: (ManaSymbol.ManaSymbol -> [(Keyword.Substitute, Maybe Natural.Type.Natural)]) -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]
 substitutionsOffering offersFor components slots pid oid supposed manaCost =
   let -- The cost's symbols as one entry per KIND, a Generic counting for its own
@@ -2228,14 +2101,12 @@ substitutionsOffering offersFor components slots pid oid supposed manaCost =
         ManaSymbol.Endless _ -> False
         _ -> True
       offers = Foldable.concatMap offered (filter (ending . fst) kinds)
-      -- The cartesian product over how many of each offer is substituted for,
-      -- ascending, which is what puts the substitute-nothing entry first.
+      -- Ascending, which is what puts the substitute-nothing entry first.
       vectors = filter withinCost (traverse (\(symbol, n, substitute, cap) -> fmap (\k -> (symbol, n, substitute, k)) [0 .. cap]) offers)
-      -- One symbol kind can carry TWO offers -- convoke and delve both substitute
-      -- for generic mana -- and rule 702.51a's "for each generic mana" bounds the
-      -- two together rather than apiece (Hogaak, Arisen Necropolis). A spell's
-      -- waterbend cost beside one of those keywords is the other pair, bounded
-      -- here the same way.
+      -- One symbol kind can carry TWO offers -- convoke and delve both
+      -- substitute for generic mana, as a waterbend cost does -- and rule
+      -- 702.51a's "for each generic mana" bounds the two together rather than
+      -- apiece.
       withinCost vector =
         Foldable.all
           ( \(symbol, n, _, _) ->
@@ -2250,29 +2121,23 @@ substitutionsOffering offersFor components slots pid oid supposed manaCost =
         )
    in fmap entry vectors
 
--- The objects a Keyword.Substitute may be paid with, per its arm: CR 702.51a's
--- and CR 702.126a's out of the battlefield, CR 702.66a's out of the payer's own
--- graveyard. Read for its SIZE by `substitutionsOffering` above, which is how
--- many of a symbol kind the offer can reach.
+-- The objects a Keyword.Substitute may be paid with, out of the battlefield (CR
+-- 702.51a, 702.126a) or the payer's own graveyard (CR 702.66a).
 substituteCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Keyword.Substitute -> GameState.GameState -> [ObjectId.ObjectId]
 substituteCandidates slots pid oid substitute gs = case substitute of
   Keyword.TapUntapped criterion -> tapCandidates (Snapshot.each gs) slots pid oid criterion
   Keyword.TapToConvoke criterion -> tapCandidates (Snapshot.each gs) slots pid oid criterion
   Keyword.ExileFromGraveyard criterion -> exileCandidates (Snapshot.each gs) slots pid oid yourGraveyard criterion
 
--- The component that SPENDS this many of a Keyword.Substitute's objects. Carrying
--- the substitution as a component is what puts it on the same ClaimAxis as every
--- other claim on those objects (`claimOf`) and what makes `payComponent`'s
--- existing arm ask WHICH ones -- Prompt.ChooseTaps for the one, and
--- Prompt.ChooseExilesFromGraveyard for the other.
+-- The component that SPENDS this many of a Keyword.Substitute's objects: as a
+-- component it sits on the same ClaimAxis as every other claim on those objects
+-- (`claimOf`), and `payComponent` asks WHICH ones.
 substituteComponent :: Keyword.Substitute -> Natural.Type.Natural -> CostComponent.CostComponent Keyword.Type.Keyword
 substituteComponent substitute n = case substitute of
   Keyword.TapUntapped criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
   Keyword.TapToConvoke criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
   Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) criterion CostDestination.Exile yourGraveyard Nothing)
 
--- The components an offer's substitutes are paid as, `substituteComponent` over
--- each.
 substituteComponents :: [(Keyword.Substitute, Natural.Type.Natural)] -> [CostComponent.CostComponent Keyword.Type.Keyword]
 substituteComponents = fmap (uncurry substituteComponent)
 
@@ -2291,12 +2156,11 @@ convokes substitute = case substitute of
   Keyword.ExileFromGraveyard _ -> False
 
 -- A SUBSTITUTION's mana halves folded into a TOTALLING, the shape
--- Mana.announce's `total` parameter takes. That offer decides whether to ask
--- which half of a hybrid symbol is announced, and asks only where two halves
--- are payable, so a totalling blind to CR 702.51b would leave a convoked Merrow
--- Skyswimmer's choice to the fallback instead of the payer:
--- data/scenarios/cost's "CR 601.2b the payer announces a convoked spell's
--- hybrid halves, both blue" proves it.
+-- Mana.announce's `total` parameter takes. That offer asks which half of a
+-- hybrid symbol is announced only where two halves are payable, so a totalling
+-- blind to CR 702.51b would leave a convoked spell's choice to the fallback
+-- instead of the payer (data/scenarios/cost's "CR 601.2b the payer announces a
+-- convoked spell's hybrid halves, both blue").
 --
 -- The CLAIMS are dropped, unlike the gate's: this decides what to ASK, and a
 -- route offered whose taps cannot all be satisfied fails a payment CR 601.2h
@@ -2307,10 +2171,9 @@ substitutedManas substitute total_ manaCost = Foldable.concatMap (fmap fst . sub
 
 -- This much of ONE kind of mana taken out of a cost: a generic amount comes off
 -- the generic symbols in printed order, and any other kind drops that many
--- occurrences of itself. A TOTALLED cost is canonical -- `applyAdjustments`
--- leaves the generic component as one leading symbol -- so the generic walk sees
--- at most one, and it is written for the general case anyway because `plus`
--- concatenates two mana parts without canonicalising.
+-- occurrences of itself. A TOTALLED cost has at most one generic symbol
+-- (`applyAdjustments`), but `plus` concatenates without canonicalising, so the
+-- walk takes several.
 withoutMana :: ManaSymbol.ManaSymbol -> Natural.Type.Natural -> ManaCost.ManaCost -> ManaCost.ManaCost
 withoutMana kind n (ManaCost.MkManaCost symbols) =
   let generic left rest = case rest of
@@ -2332,19 +2195,16 @@ withoutMana kind n (ManaCost.MkManaCost symbols) =
         )
 
 -- CR 118.3 asked of the non-mana half alone: every component payable on its own,
--- and all of them payable TOGETHER out of the objects they draw on. The two
--- questions the mana-side gates pair with `Mana.canPayCommittingGiven`, shared so
--- that a gate and an offer cannot ask different ones of a set of components one
--- of them assembled.
+-- and all of them payable TOGETHER out of the objects they draw on. Shared so
+-- that a gate and an offer cannot ask different questions of one set of
+-- components.
 componentsPayable :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Bool
 componentsPayable board slots pid oid components =
   Maybe.isJust (payableUnder [] board slots pid oid components (const board))
 
--- CR 601.2f's ADDITIONAL-COSTS clause alone, bolted onto one candidate -- the
--- shape CR 702.42a's entwine needs. Applied to whichever candidate the caster
--- announced, per CR 118.9d. The mana parts CONCATENATE and the components are
--- appended in order; CR 118.6a leaves the whole thing unpayable if either side
--- is Nothing, which the applicative on Maybe gives free.
+-- CR 601.2f's ADDITIONAL-COSTS clause alone, applied to whichever candidate the
+-- caster announced (CR 118.9d). CR 118.6a leaves the whole thing unpayable if
+-- either side's mana part is Nothing.
 plus :: Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 plus base extra =
   let combine (ManaCost.MkManaCost xs) (ManaCost.MkManaCost ys) = ManaCost.MkManaCost (xs <> ys)
@@ -2410,7 +2270,8 @@ withManaCostsOf pid srcId gs printed =
 
 -- CR 601.2f / 102.3: each amount counting players fixed to how many there are
 -- as the total cost is determined; one who has left the game isn't counted (CR
--- 800.4a). The scenarios named for Araumi of the Dead Tide are the proof.
+-- 800.4a; the scenario
+-- araumi-of-the-dead-tide-exiles-one-card-once-an-opponent-has-left-the-game).
 --
 -- Unprinted: such an amount anywhere but in an activation cost of an ability
 -- that isn't a mana ability, unpayable here as it is never fixed;
@@ -2448,8 +2309,7 @@ picksSummed cost =
    in cost {Cost.components = Foldable.foldl' into [] (Cost.components cost)}
 
 -- CR 119.4: every fixed life payment of one cost summed into ONE PayLife, so
--- the life is paid as one event and the total, not each part, is what CR 119.4
--- measures. `together`'s and `repeated`'s.
+-- the life is paid as one event and the total, not each part, is measured.
 lifeSummed :: Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 lifeSummed cost =
   let life =
@@ -2508,24 +2368,22 @@ drawsForAnother component = case component of
 -- constant `Just (MkManaCost [])` unit would answer a payable {0}. N of zero
 -- over a PAYABLE cost is {0} with no components (CR 118.5).
 --
--- Fixed life is `lifeSummed`: Phyrexian Fleshgorger's ward, PayLife 1 per point
--- of power, pays its life once. Every other copy is paid as its own event
+-- Fixed life is `lifeSummed`, paid once. Every other copy is paid as its own
+-- event
 -- (docs/decisions/each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md).
 repeated :: Natural.Type.Natural -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 repeated n cost = lifeSummed $ Foldable.foldr plus (Cost.MkCost (fmap (const (ManaCost.MkManaCost [])) (Cost.mana cost)) []) (List.genericReplicate n cost)
 
--- CR 601.2b: substitute the chosen value of X everywhere in this cost -- the mana
--- part's ManaSymbol.Variable, and every component's X
--- (CostAmount.Engine.substituteAnnounced).
--- BOTH halves, CR 107.3a giving one announced value to the whole cost, so
--- Hatred's X is the same X whichever half it sits in (CR 107.3i).
+-- CR 601.2b: substitute the chosen value of X everywhere in this cost. BOTH the
+-- mana part and every component, CR 107.3a giving one announced value to the
+-- whole cost (CR 107.3i).
 substituteX :: Natural.Type.Natural -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 substituteX x cost = (CostAmount.Engine.substituteAnnounced Binding.variableX x cost) {Cost.mana = fmap (Mana.substituteX x) (Cost.mana cost)}
 
 -- CostAmount.Engine.substituteAnnounced for every count in the map, and each
 -- announced amount of mana the counts fix folded into the mana part as generic
--- mana (CR 601.2f, Chorus of the Conclave), where CR 601.2f's increases and
--- reductions reach it as they reach the rest of the total.
+-- mana (CR 601.2f), where increases and reductions reach it as they reach the
+-- rest of the total.
 substituteCounts :: Map.Map SlotName.SlotName Natural.Type.Natural -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 substituteCounts counts cost =
   let substituted = Map.foldrWithKey CostAmount.Engine.substituteAnnounced cost counts
@@ -2535,8 +2393,7 @@ substituteCounts counts cost =
       kept = filter (\component -> case component of CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Fixed _)) -> False; _ -> True) (Cost.components substituted)
    in Foldable.foldl' (\summed n -> plus summed (Cost.MkCost (amountMana (CostAmount.Fixed n)) [])) substituted {Cost.components = kept} fixed
 
--- CR 601.2b: does this cost pay an amount of mana announced under the slot
--- (Chorus of the Conclave)?
+-- CR 601.2b: does this cost pay an amount of mana announced under the slot?
 paysManaAmount :: SlotName.SlotName -> Cost.Cost Keyword.Type.Keyword -> Bool
 paysManaAmount slot = Foldable.elem (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot))) . Cost.components
 
@@ -2549,8 +2406,8 @@ amountMana amount = case amount of
   CostAmount.PlayerCount _ -> Nothing
 
 -- CR 601.2b: the variables OTHER than X this cost's components leave to be
--- announced, in the order the components name them -- March of Wretched
--- Sorrow's count of cards exiled. X is `hasVariable`'s, asked by its own prompt.
+-- announced, in the order the components name them. X is `hasVariable`'s, asked
+-- by its own prompt.
 announcedCounts :: Cost.Cost Keyword.Type.Keyword -> [SlotName.SlotName]
 announcedCounts cost =
   ListUtils.nubOrd
@@ -2562,40 +2419,35 @@ announcedCounts cost =
     )
 
 -- Does this cost contain an X (CR 107.3)? What decides whether the caster is
--- asked for a value at CR 601.2b. BOTH HALVES: CR 601.2b names the mana cost as
--- an EXAMPLE and CR 107.3a lists the additional cost beside it, so Hatred, whose
--- only X is in "pay X life", is asked exactly as Blaze is.
+-- asked for a value at CR 601.2b. BOTH HALVES: CR 107.3a lists the additional
+-- cost beside the mana cost, so a cost whose only X is in "pay X life" is asked
+-- too.
 hasVariable :: Cost.Cost Keyword.Type.Keyword -> Bool
 hasVariable cost = manaHasVariable cost || Foldable.any CostAmount.Engine.componentHasVariable (Cost.components cost)
 
 -- CR 107.3b, asked of ONE of CR 601.2b's candidates: whether announcing this
--- cost leaves X the caster's to name or fixes it at 0. The same predicate
+-- cost leaves X the caster's to name or fixes it at 0. The predicate
 -- Cast.castProposed asks before raising Prompt.ChooseX, so a gate that reads
 -- this and the announcement itself cannot disagree about which cost has an X.
 variableChoice :: Cost.Cost Keyword.Type.Keyword -> VariableChoice.VariableChoice
 variableChoice cost = if hasVariable cost then VariableChoice.Announced else VariableChoice.FixedAtZero
 
--- Does the MANA half of this cost carry CR 107.3's {X}? Nothing is CR 118.6's
--- unpayable cost, which declares nothing.
+-- Does the MANA half of this cost carry CR 107.3's {X}?
 manaHasVariable :: Cost.Cost Keyword.Type.Keyword -> Bool
 manaHasVariable cost = case Cost.mana cost of
   Nothing -> False
   Just (ManaCost.MkManaCost symbols) -> Foldable.elem ManaSymbol.Variable symbols
 
 -- CR 107.3 / 601.2b: the narrowing a payment of this cost carries, with the
--- cost's {X} kept for CR 106.6's restriction on a cost's symbols (Rosheen
--- Meanderer). A cost with no {X} left -- one totalled already, or one never
--- printing it -- leaves the narrowing as it was.
+-- cost's {X} kept for CR 106.6's restriction on a cost's symbols. A cost with
+-- no {X} left -- one totalled already, or one never printing it -- leaves the
+-- narrowing as it was.
 announcing :: Cost.Cost Keyword.Type.Keyword -> ManaNarrowing.ManaNarrowing -> ManaNarrowing.ManaNarrowing
 announcing cost narrowing = case Cost.mana cost of
   Just manaCost | manaHasVariable cost -> narrowing {ManaNarrowing.announcedCost = manaCost}
   _ -> narrowing
 
--- `announcing` asked of a payment's subject, for the arms carrying a
--- narrowing: Aeon Chronicler's suspend cost and Bane of the Living's morph
--- cost (`payAction`), and Power Sink's "pays {X}"
--- (Parun.Engine.Resolve.Common.gateSubject), keep their {X} as a cast's and an
--- activation's do.
+-- `announcing` asked of a payment's subject, for the arms carrying a narrowing.
 announcingFor :: Cost.Cost Keyword.Type.Keyword -> PaymentSubject.PaymentSubject -> PaymentSubject.PaymentSubject
 announcingFor cost subject = case subject of
   PaymentSubject.ForNeither stamp narrowing -> PaymentSubject.ForNeither stamp (announcing cost narrowing)
@@ -2675,7 +2527,6 @@ endlessX cost =
     then Just (withManaBeside [ManaSymbol.Endless ManaSymbol.Variable] cost)
     else Nothing
 
--- This cost with these symbols beside its mana part's own.
 withManaBeside :: [ManaSymbol.ManaSymbol] -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 withManaBeside symbols cost = cost {Cost.mana = fmap (ManaCost.MkManaCost . (<> symbols) . ManaCost.unwrap) (Cost.mana cost)}
 
@@ -2688,8 +2539,7 @@ demandGrowsWithX cost = manaHasVariable cost || Foldable.any (componentDemandGro
 
 -- CostAmount.Engine.componentHasVariable's question sharpened, and exhaustive
 -- for its reason: a new X-carrying component owes an answer here as well as
--- there. Asked of the
--- variable named, X or a count announced beside it.
+-- there. Asked of the variable named, X or a count announced beside it.
 componentDemandGrowsWith :: SlotName.SlotName -> CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 componentDemandGrowsWith slot component =
   let announced = CostAmount.Announced slot
@@ -2697,8 +2547,7 @@ componentDemandGrowsWith slot component =
       -- object's measure no choice meets.
       criterionBounds = Foldable.any ((\x -> Foldable.elem x [Comparison.Exactly, Comparison.AtLeast, Comparison.GreaterThan]) . Measures.comparison) (CostAmount.Engine.criterionReads slot component)
    in case component of
-        -- CR 119.4: payable only out of a life total at least that large, so a big
-        -- enough X refuses.
+        -- CR 119.4: payable only out of a life total at least that large.
         CostComponent.PayLife amount -> amount == announced
         -- CR 118.3: refuses past the counters the player has.
         CostComponent.PayPlayerCounters _ amount -> amount == announced
@@ -2712,9 +2561,9 @@ componentDemandGrowsWith slot component =
         CostComponent.SacrificeThis -> False
         CostComponent.ReturnThis -> False
         -- CR 701.21a: one permanent per sacrifice, so an X past the matching
-        -- permanents the payer controls refuses. So does one past every measure a
-        -- criterion requires to reach it (Sidisi, Regent of the Mire's "with mana
-        -- value X"), there being finitely many permanents.
+        -- permanents the payer controls refuses. So does one past every measure
+        -- a criterion requires to reach it, there being finitely many
+        -- permanents.
         CostComponent.Sacrifice sacrifice ->
           Sacrifice.count sacrifice == ObjectCount.Exactly announced || criterionBounds
         CostComponent.TapForTotalPower {} -> False
@@ -2724,19 +2573,18 @@ componentDemandGrowsWith slot component =
         CostComponent.ReturnPermanents ret -> ReturnPermanents.count ret == announced
         CostComponent.ExilePermanents {} -> False
         CostComponent.Unattach _ -> False
-        -- One card per discard out of a finite hand, Sacrifice's reason, criterion
-        -- included (Kozilek, the Great Distortion's "a card with mana value X").
+        -- One card per discard out of a finite hand, Sacrifice's reason,
+        -- criterion included.
         CostComponent.DiscardCards discard -> DiscardCards.count discard == ObjectCount.Exactly announced || criterionBounds
         CostComponent.DiscardThis _ -> False
         CostComponent.RevealThis -> False
         CostComponent.PutCardFromHandOntoBattlefield _ -> False
         CostComponent.AddLoyaltyToThis _ -> False
-        -- CR 606.6 measures the announced X against the loyalty counters present, so
-        -- a big enough X refuses.
+        -- CR 606.6 measures the announced X against the loyalty counters.
         CostComponent.RemoveLoyaltyFromThis amount -> amount == announced
         CostComponent.RemoveCountersFromThis _ -> False
-        -- CR 118.3 measures the announced count against the counters the criterion
-        -- admits between them, so a big enough X refuses.
+        -- CR 118.3 measures the announced count against the counters the
+        -- criterion admits between them.
         CostComponent.RemoveCounters remove -> CountersFromPermanents.count remove == ObjectCount.Exactly announced
         CostComponent.PutCountersOnThis _ -> False
         CostComponent.PutCountersOnPayer _ -> False
@@ -2748,9 +2596,8 @@ componentDemandGrowsWith slot component =
         CostComponent.AddMana _ -> False
         CostComponent.GainControl _ -> False
         CostComponent.ChooseQuality _ -> False
-        -- False even when announced: the licence itself demands nothing, and the
-        -- mana the announcement grows is the cost's own mana part, which
-        -- `manaHasVariable` answers for.
+        -- False even when announced: the mana the announcement grows is the
+        -- cost's own mana part, which `manaHasVariable` answers for.
         CostComponent.Waterbend _ -> False
         CostComponent.WaterbendInstead _ -> False
         CostComponent.TapInsteadOfMana _ -> False
@@ -2768,8 +2615,8 @@ componentDemandGrowsWith slot component =
         -- A finite pool's total refuses a big enough X, unless the total is a
         -- ceiling.
         CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.threshold exile == announced && Foldable.elem (ExileCardsTotalling.comparison exile) [Comparison.AtLeast, Comparison.Exactly, Comparison.GreaterThan]
-        -- One card per exile out of a finite hand, Sacrifice's reason, criterion
-        -- included (Sickening Shoal's "a black card with mana value X").
+        -- One card per exile out of a finite hand, Sacrifice's reason,
+        -- criterion included.
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.count exile == announced || criterionBounds
         -- One distinct card per reveal out of a finite hand, the arm above's reason.
         CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == ObjectCount.Exactly announced
@@ -2780,10 +2627,10 @@ componentDemandGrowsWith slot component =
         CostComponent.DrawCard -> False
         CostComponent.RevealSecretChoice -> False
 
--- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X
--- (Soul Immolation), or Nothing. Less a layer-6 wipe reaching the spell (CR
--- 113.6e, Projection.wipedFace). The LEAST where the face states more than one
--- (CR 101.2), as a fused split card can (CR 709.4c).
+-- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X,
+-- or Nothing. Less a layer-6 wipe reaching the spell (CR 113.6e,
+-- Projection.wipedFace). The LEAST where the face states more than one (CR
+-- 101.2), as a fused split card can (CR 709.4c).
 --
 -- Evaluated ONCE, at the announcement: a creature that leaves in response does
 -- not shrink an X already announced (CR 601.2b). `oid` is the spell on the
@@ -2794,11 +2641,9 @@ componentDemandGrowsWith slot component =
 maximumX :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face card -> GameState.GameState -> Maybe Natural.Type.Natural
 maximumX pid oid face gs = ceilingOf Nothing pid oid (Face.maximumX (Projection.wipedFace (asSpellProjected pid oid gs) face)) gs
 
--- The same reduction over ceilings a caller has already gathered, shared with
--- Parun.Engine.Activate: CR 602.2b routes an activation through rule 601.2b, so an
--- ability's own ceilings (Parun.Types.ActivatedAbility.maximumX) are read exactly
--- as a face's are, off the ability's source and its activator, as the ability
--- named `reader` reads them (Filter.reader, CR 607.5).
+-- The same reduction over ceilings a caller has already gathered, an activated
+-- ability's among them (CR 602.2b), read off the source and its activator as
+-- the ability named `reader` reads them (Filter.reader, CR 607.5).
 ceilingOf :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Quantity.Type.Quantity] -> GameState.GameState -> Maybe Natural.Type.Natural
 ceilingOf reader pid oid quantities gs = case fmap (xValue reader pid oid gs) quantities of
   [] -> Nothing
@@ -2825,9 +2670,8 @@ definedX :: Maybe (SlotName.SlotName, PlayerId.PlayerId) -> Maybe ObjectId.Objec
 definedX player chosen aimed pid oid ability gs = fmap (\defined -> definedXOf (ActivatedAbility.name ability) player chosen aimed pid oid (DefinedX.quantity defined) gs) (ActivatedAbility.definedX ability)
 
 -- | CR 601.2b / 107.3c: the target slots among `slots` whose recipients the X
--- this ability's own text defines reads (Reflecting Mirror's "twice the mana
--- value of that spell"): a choice made later in the announcement, so made as X
--- would be announced.
+-- this ability's own text defines reads: a choice made later in the
+-- announcement, so made as X would be announced.
 definingSlots :: ActivatedAbility.ActivatedAbility card ability -> Map.Map SlotName.SlotName slot -> Set.Set SlotName.SlotName
 definingSlots ability slots = maybe Set.empty (\defined -> Set.intersection (Quantity.objectSlots (DefinedX.quantity defined)) (Map.keysSet slots)) (ActivatedAbility.definedX ability)
 
@@ -2903,12 +2747,10 @@ unattaching chosen cost =
         _ -> component
    in cost {Cost.components = fmap named (Cost.components cost)}
 
--- | CR 107.3c: is the X this ability's own text defines undefined, so the
--- ability can't be activated? So where its defining choice (definingCandidates)
--- or the pile its value is read off (Quantity.aimedPile) holds no card
--- (Prototype Portal's ruling of 2011-01-01).
--- data/scenarios/soul-foundry-is-not-offered-with-no-exiled-card.json proves
--- the read pile.
+-- | CR 107.3c: is this ability's own X undefined, so that it can't be
+-- activated? So where its defining choice, or the pile its value is read off,
+-- holds no card (Prototype Portal's ruling, 2011-01-01)
+-- (data/scenarios/soul-foundry-is-not-offered-with-no-exiled-card.json).
 undefinedX :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Bool
 undefinedX pid oid ability gs = case ActivatedAbility.definedX ability of
   Nothing -> False
@@ -2926,7 +2768,6 @@ abilityPile pid oid ability gs pile =
 xValue :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Quantity.Type.Quantity -> Natural.Type.Natural
 xValue reader pid oid gs = xValueIn (xContext reader pid oid gs) oid gs
 
--- xValue's context: `oid` as the ability named `reader` reads it.
 xContext :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context
 xContext reader pid oid gs = Projection.sourceContextFor reader gs (Just pid) oid
 
@@ -2934,35 +2775,30 @@ xValueIn :: Filter.Context -> ObjectId.ObjectId -> GameState.GameState -> Quanti
 xValueIn context oid gs quantity =
   Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.fullView gs) context gs oid quantity))
 
--- CR 118.13: a mana symbol payable in multiple ways has its payment chosen by
--- the payer -- CR 107.4f's Phyrexian symbol and both of CR 107.4e's hybrids.
--- WHEN is the caller's (CR 118.13a, 118.13b, 118.13c). `announceToll` below is
--- the same choice at a moment rule 118.13 states none for.
+-- CR 118.13: the payer chooses how to pay each mana symbol payable in multiple
+-- ways (CR 107.4e, 107.4f). WHEN is the caller's (CR 118.13a, 118.13b,
+-- 118.13c); `announceToll` is the same choice where rule 118.13 states no
+-- moment.
 --
--- The life the announcement committed becomes a CostComponent.PayLife (CR
--- 107.4f, 119.4). The Natural beside the cost is how many of CR 107.4f's
--- symbols took that route, which only a cast stores
--- (Parun.Types.Object.phyrexianLifePaid, CR 400.7d, 702.150a). `lifeOwedBy`'s
--- sum goes IN, as the life this cost owes OUTSIDE its mana part: without it a
--- route the player cannot afford gets offered. A PayComputedLife is fixed to
--- its number first (`fixComputedLife`).
+-- The life committed becomes a CostComponent.PayLife (CR 107.4f, 119.4). The
+-- Natural is how many Phyrexian symbols took that route, which only a cast
+-- stores (Parun.Types.Object.phyrexianLifePaid, CR 400.7d, 702.150a).
+-- `lifeOwedBy`'s sum goes IN, as the life owed OUTSIDE the mana part: without
+-- it a route the player cannot afford gets offered.
 --
 -- `total` is CR 601.2f's totalling, and must be the SAME cost the caller's own
 -- gate measured: against the printed cost a reduction could hide a route and
--- this function elide the prompt. It answers a LIST because CR 118.7e's choice
--- of half is not made until CR 601.2f. `spending` is CR 118.14's permission,
--- and comes back with its mana cost announced as the cost was (Mana.announce),
--- for the payment.
+-- elide the prompt. It answers a LIST because CR 118.7e's choice of half is not
+-- made until CR 601.2f. `spending` is CR 118.14's permission, returned with its
+-- mana cost announced as the cost was (Mana.announce).
 announce :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, ManaSpending.ManaSpending, Natural.Type.Natural)
 announce subject spending pid oid total_ printed = do
   gs <- State.get
   let cost = fixComputedLife pid oid gs printed
   case Cost.mana cost of
-    -- CR 118.6: an object with no mana cost has no mana symbols to announce.
+    -- CR 118.6.
     Nothing -> pure (cost, spending, 0)
     Just manaCost -> do
-      -- The claims are read here rather than inside Mana.announce, which cannot
-      -- reach claimOf -- this module imports that one, not the other way about.
       -- Off the first board that pays the components, the gate's reading
       -- (`canPaySomeCompletionGiven`): Crackleburr's hybrid mana may tap what
       -- its cost then untaps.
@@ -2984,23 +2820,20 @@ announce subject spending pid oid total_ printed = do
         )
 
 -- CR 118.7e: the payer chooses one half of each hybrid symbol in a reduction,
--- as the reduction is applied, and the answers come back as the adjustments
--- `totalWith` then applies. The answer is the nonhybrid symbol the chosen half
--- resolves to, so no hybrid symbol reaches applyAdjustments.
+-- as the reduction is applied. The answers come back as the adjustments
+-- `totalWith` applies, so no hybrid symbol reaches applyAdjustments.
 --
 -- NOT FILTERED BY PAYABILITY, unlike `announce`: a player may take the half
 -- that reduces nothing and strand a payment the gate allowed; CR 601.2h refuses
--- it and CR 734.1 reverses the cast. The INCREASES and the FLOOR ride through
--- untouched.
+-- it and CR 734.1 reverses the cast.
 --
--- CR 601.2f's OTHER choice, the order reductions apply in, rides here too,
--- after the halves. Asked as the TOTAL each order reaches (`reductionOrders`),
--- and only where two totals differ, unfiltered by payability like the halves.
--- Each total is CR 601.2h's confined one under the `confinement` and `x` given,
--- Nothing and 0 where no "spend only" clause confines an X, so a floor bringing
--- two orders to one total still asks where they leave different amounts on X.
--- The cheapest is offered first, so it is also the default a short transcript
--- replays.
+-- CR 601.2f's OTHER choice, the order reductions apply in, comes after the
+-- halves. Asked as the TOTAL each order reaches (`reductionOrders`), only where
+-- two totals differ, and unfiltered by payability too. Each total is CR
+-- 601.2h's confined one under the `confinement` and `x` given, Nothing and 0
+-- where no "spend only" clause confines an X, so a floor bringing two orders to
+-- one total still asks where they leave different amounts on X. The cheapest is
+-- offered first, the default a short transcript replays.
 --
 -- The ANNOUNCED COST must be the one `totalWith` is about to be handed: a
 -- different cost could rank the orders differently.
@@ -3009,18 +2842,15 @@ announceReductions pid oid gs cost adjustments = fst <$> announceTotal Nothing 0
 
 -- `announceReductions` with the mana total chosen beside the adjustments
 -- reaching it, Nothing for a cost with no mana part. Where a confinement spends
--- the X more than one way (Emblazoned Golem's colors), the same prompt asks which
--- way, unfiltered by payability like the orders: no way a payment could take is
--- withheld, and CR 601.2h refuses one the payer cannot pay.
+-- the X more than one way (Emblazoned Golem's colors), the same prompt asks
+-- which, unfiltered by payability like the orders.
 announceTotal :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> CostAdjustments.CostAdjustments -> Game.Type.Game (CostAdjustments.CostAdjustments, Maybe ManaCost.ManaCost)
 announceTotal confinement x pid oid gs cost adjustments =
   let chooseOne symbol = case Production.hybridHalvesOf symbol of
-        -- Not a hybrid symbol, so CR 118.7e has nothing to ask about it.
         Nothing -> pure symbol
-        -- Unreachable: Production.hybridHalvesOf answers Just only where it has halves
-        -- to offer. Left rather than made partial, and the symbol survives.
-        -- Through Game.chooseAmong. The degenerate `Hybrid t t` offers one
-        -- half, so the answer cannot be observed and nothing is asked.
+        -- The fallback is unreachable: hybridHalvesOf's Just always has a half
+        -- to offer. The degenerate `Hybrid t t` offers one, so nothing is
+        -- asked.
         Just halves -> Maybe.fromMaybe symbol <$> Game.chooseAmong (\decider who -> Prompt.ChooseHybridHalf decider who oid symbol) pid halves
       chooseAll reduction =
         fmap
@@ -3032,45 +2862,39 @@ announceTotal confinement x pid oid gs cost adjustments =
             (\reductions -> adjustments {CostAdjustments.reductions = reductions})
             (traverse chooseAll (CostAdjustments.reductions adjustments))
         case Cost.mana cost of
-          -- CR 118.6: an object with no mana cost has no generic component for a
-          -- reduction to come off, so no order changes anything.
+          -- CR 118.6: no generic component for a reduction to come off.
           Nothing -> pure (halved, Nothing)
           Just manaCost -> case reductionOrders confinement x halved manaCost of
             -- Unreachable: no way to spend the X is an unpayable cost, which
-            -- castSpell's gate refuses at the announced X before this is asked;
-            -- see #417. Left rather than made partial, and the total is unconfined.
+            -- castSpell's gate refuses at the announced X before this is asked.
             [] -> pure (halved, Just (CostAdjustments.Engine.applyAdjustments halved manaCost))
-            -- One total, so every order CR 601.2f allows pays the same mana and
-            -- the prompt would have one outcome. Elided, and the reductions keep
-            -- the order they were gathered in.
+            -- Every order CR 601.2f allows pays the same mana, so no prompt.
             [only] -> pure (Just <$> only)
             first : others -> do
               answer <-
                 Game.choose
                   (Prompt.ChooseReducedCost (Decide.deciderFor pid gs) pid oid (fmap snd (first :| others)))
-              -- FILTERED, NOT TRUSTED, `chooseOne`'s posture again: an answer that
-              -- is not one of the offered totals falls back to the cheapest.
+              -- An answer not among the offered totals falls back to the
+              -- cheapest.
               pure (Just <$> Maybe.fromMaybe first (Foldable.find ((==) answer . snd) (first : others)))
 
 -- CR 302.6: does paying this cost put the object's ability behind the
--- summoning-sickness gate? The CLASSIFICATION Parun.Engine.Activate reads.
+-- summoning-sickness gate?
 --
--- BOTH symbols, CR 302.6 naming CR 107.5's tap symbol and CR 107.6's untap one.
 -- TapForTotalPower and TapPermanents are deliberately NOT here: those tap OTHER
--- permanents by written instruction, so a Vehicle that arrived this turn may be
--- crewed and a summoning-sick creature tapped for Springleaf Drum.
+-- permanents by written instruction (Springleaf Drum), not by CR 107.5's or
+-- 107.6's symbol.
 requiresSicknessCheck :: Cost.Cost Keyword.Type.Keyword -> Bool
 requiresSicknessCheck cost =
   Foldable.any (\c -> Foldable.elem c (Cost.components cost)) [CostComponent.TapThis, CostComponent.UntapThis]
 
--- CR 302.6 asked of one activation COST. The ONE reading, asked on both paths
--- an activated ability takes: the stack's (Parun.Engine.Activate) and a mana
--- ability's (manaActivations, CR 605.3b).
+-- CR 302.6 asked of one activation COST, on both paths an activated ability
+-- takes: the stack's (Parun.Engine.Activate) and a mana ability's
+-- (manaActivations, CR 605.3b).
 --
--- Reads PROJECTED creature-ness. Keyed to the creature's CONTROLLER, not to
--- `pid`, the player activating, which differs where an effect lets another
--- player tap it for mana (Piracy); `pid` stands in only where it has no
--- controller.
+-- Keyed to the creature's CONTROLLER, not to `pid`, the player activating,
+-- which differs where an effect lets another player tap it for mana (Piracy);
+-- `pid` stands in only where it has no controller.
 --
 -- A RuleWaiver.ActivationSickness permission (Thousand-Year Elixir) lifts the
 -- gate without granting haste, so it stays out of
@@ -3079,7 +2903,7 @@ requiresSicknessCheck cost =
 -- creature's controller.
 --
 -- `grants` is the board's Projection.controlGrants, which an enumeration takes
--- once rather than once per ability (#1448).
+-- once rather than once per ability.
 sicknessOkGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 sicknessOkGiven grants pcs pid oid cost gs =
   let controller = Maybe.fromMaybe pid (Projection.controllerOfGiven grants oid gs)
@@ -3088,10 +2912,9 @@ sicknessOkGiven grants pcs pid oid cost gs =
         || Summoning.settledOrHastyGiven pcs controller oid gs
         || (pid == controller && Map.member (oid, RuleWaiver.ActivationSickness) (RulePermission.waivers [oid] gs))
 
--- CR 606.5: multiple costs to add or remove loyalty counters are combined into
--- a single one. Carth the Lion's added [+1] on a printed [-10] is one cost of
--- -9, which 9 loyalty pays, where canPayComponent's CR 606.6 arm would refuse
--- the pair asked separately.
+-- CR 606.5: Carth the Lion's added [+1] on a printed [-10] is one cost of -9,
+-- which 9 loyalty pays, where canPayComponent's CR 606.6 arm would refuse the
+-- pair asked separately.
 --
 -- ONE component whenever the cost had any, even at a net of zero, so that CR
 -- 606.3/606.4's battlefield-and-control floor is still asked and
@@ -3116,10 +2939,9 @@ combineLoyalty components =
 
 -- CR 609.1 / 101.2: the act a component makes its payer perform, or lets them,
 -- that an effect can say a spell or ability can't cause
--- (Parun.Types.CausedAct), Nothing for every other. Read by
--- withoutForbiddenPayments.
+-- (Parun.Types.CausedAct). Read by withoutForbiddenPayments.
 --
--- EXHAUSTIVE with no wildcard, statesHiddenQuality's posture.
+-- EXHAUSTIVE with no wildcard.
 causedActOf :: CostComponent.CostComponent keyword -> Maybe CausedAct.CausedAct
 causedActOf component = case component of
   CostComponent.SacrificeThis -> Just CausedAct.Sacrifice
@@ -3183,58 +3005,45 @@ causedActOf component = case component of
   CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 
--- CR 118.8c: does this cost include "actions involving cards with a stated
--- quality in a hidden zone"? Two conjuncts, BOTH required: the zone must be
--- hidden (CR 400.2), and the cards must be described by a STATED QUALITY rather
--- than a bare quantity (Filter.statesAQuality). NOT zoneOfComponent, which
--- answers CR 113.6m's different question.
+-- CR 118.8c: does this cost act on cards with a stated quality in a hidden
+-- zone? BOTH conjuncts: the zone is hidden (CR 400.2), and a STATED QUALITY
+-- describes the cards, not a bare quantity (Filter.statesAQuality). NOT
+-- zoneOfComponent, which answers CR 113.6m's different question.
 --
--- EXHAUSTIVE with no wildcard, Loyalty.loyaltyAmountOf's posture.
+-- EXHAUSTIVE with no wildcard.
 statesHiddenQuality :: Cost.Cost Keyword.Type.Keyword -> Bool
 statesHiddenQuality cost = Foldable.any componentStatesHiddenQuality (Cost.components cost)
 
 componentStatesHiddenQuality :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 componentStatesHiddenQuality component = case component of
-  -- CR 701.9a discards from the HAND, CR
-  -- 400.2's hidden zone, and the criterion is the rule's stated quality --
-  -- Magmatic Insight's "discard a land card" states one, Cathartic Reunion's
-  -- "discard two cards" does not. A shared name states one too (Sphinx of the
-  -- Chimes), as different names do (Ormos, Archive Keeper), a FENCE: each is an
-  -- activated ability's cost, which CR 118.8c never asks about.
+  -- CR 701.9a: from the hand, so the criterion decides. A shared name states a
+  -- quality too (Sphinx of the Chimes), as different names do (Ormos, Archive
+  -- Keeper), a FENCE: each is an activated ability's cost, which CR 118.8c
+  -- never asks about.
   CostComponent.DiscardCards d -> Filter.statesAQuality (DiscardCards.whichCards d) || Maybe.isJust (DiscardCards.sharing d) || not (Set.null (DiscardCards.differentIn d))
-  -- CR 406.2's exile reads the same hidden hand, so the criterion
-  -- decides -- Jhoira of the Ghitu's "a nonland card" states a quality,
-  -- Cadaverous Bloom's "a card" does not.
+  -- CR 406.2: from the hand, so the criterion decides.
   CostComponent.MoveCardsFromHand exile -> Filter.statesAQuality (MoveCardsFromHand.whichCards exile)
-  -- CR 701.20a reveals out of the same hidden hand, and the criterion
-  -- decides -- Living Destiny's "a creature card" states a quality. CR 701.20b
-  -- leaving the card in the hand does not matter here: rule 118.8c asks what the
-  -- cost's cards are described BY, not where they end up. A shared colour states
-  -- one too, DiscardCards' shared name; a FENCE, Illuminated Folio's cost being
-  -- an activated ability's, which CR 118.8c never asks about.
+  -- CR 701.20a: from the hand, so the criterion decides; that the card stays
+  -- there (CR 701.20b) does not matter. A shared colour states a quality too, a
+  -- FENCE: Illuminated Folio's cost is an activated ability's, which CR 118.8c
+  -- never asks about.
   CostComponent.RevealCardsFromHand reveal -> Filter.statesAQuality (CardsFromHand.whichCards reveal) || Maybe.isJust (CardsFromHand.sharing reveal)
-  -- CR 118.12's hand-to-battlefield cost reads the same hidden zone,
-  -- and every printing of it names a quality -- Hakbal of the Surging Soul's "a
-  -- land card". The DESTINATION is not what rule 118.8c asks about; the zone the
-  -- cards are described IN is, and that is the hand.
+  -- CR 118.12: rule 118.8c asks about the zone the cards are described IN, the
+  -- hand, not the DESTINATION.
   CostComponent.PutCardFromHandOntoBattlefield criterion -> Filter.statesAQuality criterion
-  -- CR 118.8c asks whether the cost INCLUDES such an action rather than whether
-  -- it forces one, so the battlefield half offered instead does not take this
-  -- arm out. The card half's zone decides the first conjunct: Close Encounter's
-  -- exile is public (CR 400.2). The scenario
+  -- CR 118.8c asks whether the cost INCLUDES such an action, not whether it
+  -- forces one, so the battlefield half does not take this arm out. The card
+  -- half's zone decides: Close Encounter's exile is public (CR 400.2);
   -- data/scenarios/investigate/cr-118-8c-a-behold-offering-exile-and-the-battlefield-is-not-excused.json
-  -- proves it.
   CostComponent.Behold behold -> Game.isHiddenZone (Behold.cardZone behold) && Filter.statesAQuality (Behold.whichObjects behold)
-  -- Behold's arm above: the exile after the behold changes nothing
-  -- about which cards the cost is described by.
+  -- Behold's answer: the exile after it changes nothing.
   CostComponent.BeholdAndExile criterion -> Filter.statesAQuality criterion
-  -- The hidden zone WITHOUT a quality: CR 702.29a names the object the cost is
-  -- on, so no card is described and the player has none to fail to find.
+  -- A hidden zone WITHOUT a quality: CR 702.29a names the object the cost is
+  -- on.
   CostComponent.DiscardThis _ -> False
-  -- The same, CR 701.20a naming the object the cost is on.
+  -- The same (CR 701.20a).
   CostComponent.RevealThis -> False
-  -- Cards, but in a PUBLIC zone (CR 400.2), so the first conjunct fails however
-  -- specific the filter is: the battlefield, then the graveyard, then exile.
+  -- Cards in PUBLIC zones (CR 400.2), however specific the filter.
   CostComponent.Sacrifice {} -> False
   CostComponent.TapForTotalPower {} -> False
   CostComponent.TapPermanents {} -> False
@@ -3249,14 +3058,12 @@ componentStatesHiddenQuality component = case component of
   CostComponent.CollectEvidence {} -> False
   CostComponent.CollectEvidenceOfTargets -> False
   CostComponent.ExileCardsTotalling _ -> False
-  -- No cards at all, so there is no "action involving cards" to classify.
+  -- No cards described.
   CostComponent.TapThis -> False
   CostComponent.UntapThis -> False
   CostComponent.ExertThis -> False
   CostComponent.SacrificeThis -> False
-  -- CR 118.8c: the hand is a hidden zone, but this names the object the cost is
-  -- ON rather than describing a card, so nothing is stated for a player to fail
-  -- to find -- DiscardThis' answer above and for its reason.
+  -- DiscardThis's reason: this names the object the cost is ON.
   CostComponent.ReturnThis -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
@@ -3268,9 +3075,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.PutCountersOnThis _ -> False
   CostComponent.PutCountersOnPayer _ -> False
   CostComponent.Blight _ -> False
-  -- Cards, but in PUBLIC zones (CR 400.2) on both halves of rule 701.61a, so the
-  -- first conjunct fails -- the Sacrifice and MoveCardsFromGraveyard arms above,
-  -- for their reason. Rule 701.61a states no quality either way.
+  -- Public zones (CR 400.2) on both halves of CR 701.61a.
   CostComponent.Forage _ -> False
   CostComponent.RollDie _ -> False
   CostComponent.FlipCoin -> False
@@ -3285,19 +3090,15 @@ componentStatesHiddenQuality component = case component of
   CostComponent.VariableAtLeast _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
-  -- The other hidden zone (CR 400.2), and the FIRST conjunct is satisfied where
-  -- no other arm's is -- but the second is not: this component takes the cards
-  -- off the top, so "mill a card" describes no quality for a player to fail to find.
-  -- The whole of CR 118.8c's phrase is "cards with a stated quality in a hidden
-  -- zone", and this component can never state one, having no Filter at all.
+  -- A hidden zone (CR 400.2), but no Filter to state a quality with.
   CostComponent.MoveTopOfLibrary _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
--- Binding.discardedCard off what ARRIVED in a public zone (CR 400.7j),
--- DiscardThis's posture: Necromancer's Stockpile's "the discarded card".
+-- Binding.discardedCard off what ARRIVED in a public zone (CR 400.7j):
+-- Necromancer's Stockpile's "the discarded card".
 discardsBound :: CardSelection.CardSelection -> Settle.Settle -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game Payment.Payment
 discardsBound selection settle pid cards = do
   arrived <- Event.simultaneously $ do
@@ -3309,19 +3110,18 @@ discardsBound selection settle pid cards = do
 -- What a sacrifice or a discard may take, as `candidates` reads it off the one
 -- board the event this payment is part of began on, less what that event has
 -- already moved (CR 101.4: Parun.Engine.Resolve.Effect.payRehearsed); off the
--- live board where no event is open. The scenario
--- torment-of-hailfire-later-opponent-chooses-before-an-earlier-one-acts proves
--- it: another payer's sacrifice adds nothing to what this one offers. For a
--- discard it is a regression fence: no test has a payment fill another hand.
+-- live board where no event is open
+-- (torment-of-hailfire-later-opponent-chooses-before-an-earlier-one-acts). For
+-- a discard it is a regression fence: no test has a payment fill another hand.
 offeredFrom :: (GameState.GameState -> [ObjectId.ObjectId]) -> Game.Type.Game [ObjectId.ObjectId]
 offeredFrom candidates = State.gets $ \live -> case Snapshots.enclosingEvent (GameState.snapshots live) of
   Nothing -> candidates live
   Just enclosing -> filter (\x -> Maybe.isJust (Game.lookupObject x live)) (candidates (EnclosingEvent.board enclosing))
 
 -- The board CR 118.3 is asked of a component on as it is paid: `offeredFrom`'s
--- for the two that read it, the live one for any other. The scenario
+-- for the two that read it, the live one for any other. For a discard it is a
+-- regression fence; a sacrifice's test is
 -- cr-101-4-an-artifact-only-an-earlier-payer-s-march-animates-still-pays-braids-arisen-nightmare
--- proves it for a sacrifice; for a discard it is a regression fence.
 judgedOn :: CostComponent.CostComponent keyword -> GameState.GameState -> GameState.GameState
 judgedOn component live =
   let event = maybe live EnclosingEvent.board (Snapshots.enclosingEvent (GameState.snapshots live))
@@ -3331,18 +3131,16 @@ judgedOn component live =
         _ -> live
 
 -- The cards this player may discard to pay a cost on `oid`: their hand, in its
--- own order, narrowed by the criterion and minus `oid` itself (CR 601.2a; see
--- canPayComponent's DiscardCards arm). And minus the card being CAST
--- (Game.beingCast): a mana source paying for a spell may not spend the spell.
+-- own order, narrowed by the criterion, minus `oid` itself (CR 601.2a) and the
+-- card being CAST: a mana source paying for a spell may not spend the spell.
 --
 -- `slots` is what the announcement bound (announcedSlots), which every pool
 -- below takes too: CR 601.2c chooses the targets before CR 601.2h pays, so a
--- criterion may name one (Filter.IsBound). Parun.CostSpec's "Synthetic Spiteful
--- Rite" group proves it.
+-- criterion may name one (Filter.IsBound) (Parun.CostSpec's "Synthetic Spiteful
+-- Rite").
 --
--- Matched through the card's own CR 613 projection: the scenario
+-- Matched through the card's own CR 613 projection:
 -- cost/cr-613-1d-maskwood-nexus-makes-a-hand-goblin-a-zombie-and-putrid-raptor-s-morph-takes-it
--- proves it.
 discardCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 discardCandidates slots pid oid criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
@@ -3350,28 +3148,22 @@ discardCandidates slots pid oid criterion gs =
       matches candidate = Filter.matches context (viewOf candidate) criterion
    in filter (\candidate -> candidate /= oid && not (Game.beingCast gs candidate) && matches candidate) (Game.cardsIn Zone.Hand pid gs)
 
--- The cards this player may put onto the battlefield to pay a CR 118.12
--- PutCardFromHandOntoBattlefield component on `oid`: discardCandidates' pool.
--- Its exclusion of `oid` is inert here, every printing paying this cost at
--- resolution.
+-- CR 118.12: the cards that may pay a PutCardFromHandOntoBattlefield component
+-- on `oid`. The exclusion of `oid` is inert here, every printing paying this
+-- cost at resolution.
 putOntoBattlefieldCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 putOntoBattlefieldCandidates = discardCandidates
 
--- The cards this player may move to pay a MoveCardsFromHand component on `oid`:
--- the same pool, whatever the destination.
 moveFromHandCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 moveFromHandCandidates = discardCandidates
 
--- The cards this player may reveal to pay a RevealCardsFromHand component on
--- `oid`: the same pool again (CR 701.20a restricts nothing). A spell cannot
--- reveal itself out of a hand it has left (CR 601.2a).
+-- CR 701.20a restricts nothing. A spell cannot reveal itself out of a hand it
+-- has left (CR 601.2a).
 revealFromHandCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 revealFromHandCandidates = discardCandidates
 
--- The objects this player may behold to pay a Behold component on `oid`: CR
--- 701.4a's two pools as one list, `revealFromHandCandidates`' hand (or
--- Behold.cardZone's exile, Close Encounter's) ahead of the matching battlefield
--- permanents.
+-- The objects this player may behold to pay a Behold component on `oid`
+-- (CR 701.4a), the cards in `cardZone` ahead of the battlefield permanents.
 --
 -- NARROWED to what the payer controls, unlike `criterionPool` and
 -- `returnCandidates`: the restriction is rule 701.4a's and not the card's.
@@ -3388,17 +3180,16 @@ beholdCandidates supposed cardZone slots pid oid criterion gs =
    in filter matches (beholdPool cardZone pid oid gs)
 
 -- CR 701.4a's two pools before any criterion: the cards this player owns in
--- `cardZone` (`revealFromHandCandidates`' hand, for a behold), less `oid` and
--- any card being cast (CR 601.2a), ahead of the permanents this player controls.
+-- `cardZone`, less `oid` and any card being cast (CR 601.2a), ahead of the
+-- permanents this player controls.
 beholdPool :: Zone.Zone -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 beholdPool cardZone pid oid gs =
   filter (\candidate -> candidate /= oid && not (Game.beingCast gs candidate)) (Game.cardsIn cardZone pid gs)
     <> List.sort (Projection.controls pid gs)
 
--- CR 118.3: the subtypes of `family` this player may choose for a
--- Behold whose Behold.chosenType asks for one: those under which the pool holds
--- at least `n` objects the criterion admits. Choosing any other leaves the cost
--- unpayable and the cast illegal (CR 601.2h), so it is no option.
+-- CR 118.3: the subtypes of `family` this player may choose for a Behold whose
+-- Behold.chosenType asks for one. Any other leaves the cost unpayable and the
+-- cast illegal (CR 601.2h), so it is no option.
 --
 -- Asked only of the subtypes an object in the pool has: under any other,
 -- Filter.HasChosenSubtype admits nothing.
@@ -3409,13 +3200,12 @@ beholdableTypes slots pid oid behold family gs =
       enough subtype = Natural.length (beholdCandidates (Just subtype) (Behold.cardZone behold) slots pid oid (Behold.whichObjects behold) gs) >= Behold.count behold
    in filter enough (Set.toAscList worn)
 
--- CR 701.4a `n` times over `beholdCandidates`' one pool, or Nothing where it
--- holds fewer than `n`. The pool is read HERE so an earlier component of the
--- same cost that emptied it leaves the component Unpaid.
+-- CR 701.4a `n` times over one pool, or Nothing where it holds fewer than `n`.
+-- The pool is read HERE so an earlier component of the same cost that emptied
+-- it leaves the component Unpaid.
 --
--- DISTINCT: each pick is withheld from the asks after it -- the scenario
--- cr-701-4a-three-elementals-are-three-objects is the proof. Asked only while
--- the pool left holds more than the objects still owed.
+-- DISTINCT: each pick is withheld from the asks after it
+-- (cr-701-4a-three-elementals-are-three-objects).
 beholdObjects :: Maybe ObjectId.ObjectId -> Zone.Zone -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Type.Natural -> Filter.Type.Filter Keyword.Type.Keyword -> Game.Type.Game (Maybe [ObjectId.ObjectId])
 beholdObjects paidFor cardZone slots pid oid n criterion = do
   gs <- State.get
@@ -3424,10 +3214,9 @@ beholdObjects paidFor cardZone slots pid oid n criterion = do
     Monad.when (fmap Object.zone (Game.lookupObject chosen gs) == Just Zone.Hand) (revealPaying paidFor pid chosen)
   pure beheld
 
--- `n` distinct objects of `pool` for `pid` to pay with, in the order chosen,
--- each asked through `question` over what the earlier picks left; Nothing where
--- the pool holds fewer. A pick is elided only once as many are left as are owed,
--- every remaining answer then taking them all.
+-- `n` distinct objects of `pool` for `pid` to pay with, in the order chosen;
+-- Nothing where the pool holds fewer. A pick is elided only once as many are
+-- left as are owed, every remaining answer then taking them all.
 pickDistinct :: (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt.Prompt ObjectId.ObjectId) -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Natural.Type.Natural -> Game.Type.Game (Maybe [ObjectId.ObjectId])
 pickDistinct question pid pool =
   let go chosen owed
@@ -3441,11 +3230,11 @@ pickDistinct question pid pool =
             maybe (pure Nothing) (\one -> go (one : chosen) (owed - 1)) picked
    in go []
 
--- CR 701.20a: reveal a card as part of a cost, kept revealed from the
--- announcement until `paidFor`, the spell or ability object paid for, leaves the
--- stack. Nothing where no stack object exists -- a combat toll, a mana ability
--- (CR 605.3b), a CR 116 special action (`payAction`) or CR 118.12's payment at
--- resolution -- and then the reveal is the log entry alone.
+-- CR 701.20a: kept revealed from the announcement until `paidFor`, the spell or
+-- ability object paid for, leaves the stack. Nothing where no stack object
+-- exists -- a combat toll, a mana ability (CR 605.3b), a CR 116 special action
+-- (`payAction`) or CR 118.12's payment at resolution -- and then the reveal is
+-- the log entry alone.
 revealPaying :: Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 revealPaying paidFor pid card = do
   Event.reveal RevealCause.Ordinary pid card
@@ -3467,17 +3256,17 @@ secretChoiceOf pid oid gs = do
 -- order, narrowed by the criterion. Per-owner by CR 400.3 with CR 108.4, so a
 -- stolen Lamplight Phoenix's "exile it" reaches its owner's graveyard only
 -- through a scope naming that player (data/scenarios/'s "stolen Lamplight
--- Phoenix" file proves it).
+-- Phoenix").
 --
 -- Matched through the card's own CR 613 projection (the scenario
 -- cost/cr-613-1d-maskwood-nexus-makes-a-graveyard-goblin-a-treefolk-everbark-shaman-takes-it).
 --
 -- No `oid` exclusion, unlike discardCandidates: CR 602.2a leaves an ability
 -- activated FROM a graveyard with its source still there, a legal candidate for
--- its own cost unless its criterion's "other" excludes it -- Despoiler of
--- Souls' scenario proves that. The card being CAST is excluded
--- (Game.beingCast), for the callers asking BEFORE CR 601.2a's move: Loathsome
--- Chimera cannot be exiled for its own escape cost.
+-- its own cost unless its criterion's "other" excludes it (data/scenarios's
+-- Despoiler of Souls file, "by exiling two other creature cards"). The card
+-- being CAST is excluded, for the callers asking BEFORE CR 601.2a's move:
+-- Loathsome Chimera cannot be exiled for its own escape cost.
 exileCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerScope.PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 exileCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid scope criterion =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
@@ -3485,14 +3274,13 @@ exileCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid 
       owners = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just oid) (Just pid) (Just pid) gs scope)
    in Foldable.concatMap (\owner -> filter offered (Game.cardsIn Zone.Graveyard owner gs)) owners
 
--- CR 109.5: "your graveyard", the payer's own.
+-- CR 109.5.
 yourGraveyard :: PlayerScope.PlayerScope
 yourGraveyard = PlayerScope.Related PlayerRelation.You
 
--- The objects this player may exile to pay an ExileMaterials component on
--- `oid`: CR 702.167a's permanents you control and cards in your graveyard as
--- one list. ONE criterion is read over both halves (CR 702.167b's exception to
--- rule 109.2).
+-- The objects this player may exile to pay an ExileMaterials component on `oid`
+-- (CR 702.167a), the permanents ahead of the cards. ONE criterion is read over
+-- both halves (CR 702.167b's exception to rule 109.2).
 --
 -- `oid` IS EXCLUDED from the battlefield half, unlike `exileCandidates`'
 -- graveyard pool: rule 702.167a exiles this permanent as part of the same cost,
@@ -3503,18 +3291,15 @@ materialCandidates slots pid oid criterion gs =
   materialsAmong (List.sort (Projection.controls pid gs)) slots pid oid criterion gs
     <> exileCandidates (Snapshot.each gs) slots pid oid yourGraveyard criterion
 
--- Those of these objects meeting an ExileMaterials criterion, `oid` never one.
 materialsAmong :: [ObjectId.ObjectId] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 materialsAmong objects slots pid oid criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
       viewOf = Projection.viewsOf gs
    in filter (\candidate -> candidate /= oid && Filter.matches context (viewOf candidate) criterion) objects
 
--- CR 702.167a's [materials] as a list, "a Dinosaur, a Merfolk, a Pirate, and a
--- Vampire": whether these objects meet every criterion, each by a different
+-- CR 702.167a: whether these objects meet every criterion, each by a different
 -- one. A maximum bipartite matching (Claim.countable), so a changeling answers
--- for one criterion and not four. Each criterion is read over the pools as
--- `materialCandidates` reads the shared one.
+-- for one criterion and not four.
 materialsMatch :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Filter.Type.Filter Keyword.Type.Keyword] -> Set.Set ObjectId.ObjectId -> GameState.GameState -> Bool
 materialsMatch slots pid oid criteria objects gs =
   Claim.countable (fmap (\criterion -> (Set.intersection objects (Set.fromList (materialCandidates slots pid oid criterion gs)), 1)) criteria)
@@ -3525,18 +3310,18 @@ materialsMatch slots pid oid criteria objects gs =
 --
 -- The LAST of exileCandidates' answer is the top: CR 404.1 puts an arrival on
 -- top and Game.insertIntoZone appends, the opposite end from a library. No
--- prompt: CR 404.2 fixes the order. The scenarios under data/scenarios/cost
--- named for Spinning Darkness are the proof.
+-- prompt: CR 404.2 fixes the order (data/scenarios/cost's Spinning Darkness
+-- file "skipping a nonblack one").
 topExileCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileTopFromGraveyard.ExileTopFromGraveyard Keyword.Type.Keyword -> GameState.GameState -> Maybe [ObjectId.ObjectId]
 topExileCandidates slots pid oid (ExileTopFromGraveyard.MkExileTopFromGraveyard n criterion) gs =
   let top = List.genericTake n (reverse (exileCandidates (Snapshot.each gs) slots pid oid yourGraveyard criterion))
    in if Natural.length top == n then Just top else Nothing
 
--- The cards a PutExiledIntoGraveyard component may take: every card in exile
--- the criterion admits whose owner is in the payer's range of influence (CR
--- 801.5a, 108.4a), ascending. A face-down card has no characteristics (CR
--- 406.3a), so only a public fact admits one -- its owner, or its link to the
--- source (CR 607.2a).
+-- The cards a PutExiledIntoGraveyard component may take: every exiled card the
+-- criterion admits whose owner is in the payer's range of influence (CR 801.5a,
+-- 108.4a), ascending. A face-down card has no characteristics (CR 406.3a), so
+-- only a public fact admits one -- its owner, or its link to the source (CR
+-- 607.2a).
 exiledCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 exiledCandidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
@@ -3557,11 +3342,9 @@ drawsFromPile :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Play
 drawsFromPile slots pid oid criterion gs =
   Foldable.any (\candidate -> not (Exile.mayChoose (Just pid) candidate gs)) (exiledCandidatesGiven (Snapshot.each gs) slots pid oid criterion)
 
--- CR 701.59a's collect evidence N as the threshold exile it is: the WHOLE
--- graveyard by mana value -- "any number of cards from your graveyard" names no
--- quality, so the trivial predicate is the criterion rather than a stand-in for
--- one. Game.beingCast's exclusion rides along from `exileCandidates`, and is CR
--- 601.2a for the offer paths that ask before the card moves.
+-- CR 701.59a's collect evidence N as a threshold exile over the WHOLE graveyard
+-- by mana value: it names no quality, so the trivial predicate IS the
+-- criterion.
 evidenceExile :: Natural.Type.Natural -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword
 evidenceExile n =
   ExileCardsTotalling.MkExileCardsTotalling
@@ -3573,10 +3356,6 @@ evidenceExile n =
       ExileCardsTotalling.zone = Zone.Graveyard
     }
 
--- The objects a threshold exile on `oid` may take: the payer's graveyard
--- (`exileCandidates`), or the permanents its criterion admits, Food Chain's
--- pool (`returnCandidates`), each matched as `exileCandidates` matches.
---
 -- Unprinted: any other zone, which Parun.Codec.ExileCardsTotalling refuses;
 -- it offers nothing here.
 totallingCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> [ObjectId.ObjectId]
@@ -3590,8 +3369,7 @@ totallingCandidates board slots pid oid exile =
 -- CR 601.2b: the values of X at which a threshold exile comparing against an
 -- announced X other than as a floor can change its answer -- every total some
 -- subset of its pool reaches, and the one after it -- since payability is then
--- not monotone in X (Fabrication Foundry's exact total). Activatable.gateXs
--- asks at each.
+-- not monotone in X (Fabrication Foundry's exact total).
 totallingXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 totallingXs pid oid gs cost =
   Set.toAscList
@@ -3607,12 +3385,11 @@ totallingXs pid oid gs cost =
     )
 
 -- Does a component's total compare against the announced X other than as a
--- floor, so that payability is not monotone in X (`totallingXs`)?
+-- floor, so that payability is not monotone in X?
 totalReadsX :: ExileCardsTotalling.ExileCardsTotalling keyword -> Bool
 totalReadsX exile =
   ExileCardsTotalling.threshold exile == CostAmount.Announced Binding.variableX && Foldable.notElem (ExileCardsTotalling.comparison exile) [Comparison.AtLeast, Comparison.GreaterThan]
 
--- Does any component's total (`totalReadsX`)?
 costTotalReadsX :: Cost.Cost Keyword.Type.Keyword -> Bool
 costTotalReadsX cost =
   Foldable.or
@@ -3621,8 +3398,7 @@ costTotalReadsX cost =
         pure (totalReadsX exile)
     )
 
--- CR 118.3: whether some choice out of the pool meets the payload at this
--- threshold (Filter.someSubsetMeets).
+-- CR 118.3.
 totallingPayable :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> Natural.Type.Natural -> Bool
 totallingPayable board slots pid oid exile n =
   Filter.someSubsetMeets
@@ -3631,14 +3407,13 @@ totallingPayable board slots pid oid exile n =
     (ExileCardsTotalling.fewest exile)
     (fmap (tallyShareGiven (ExileCardsTotalling.tally exile) (Snapshot.views board)) (totallingCandidates board slots pid oid exile))
 
--- CR 202.3's mana value of one card, read off its CR 613 projection.
+-- CR 202.3.
 evidenceValue :: (ObjectId.ObjectId -> Filter.View) -> ObjectId.ObjectId -> Integer
 evidenceValue viewOf candidate = Filter.shareTotal [tallyShareGiven CardTally.ManaValue viewOf candidate]
 
--- One card's share of a tally, read off its CR 613 projection -- `tapPower`'s
--- posture one zone over, and through the same projection `exileCandidates` matches the
--- criterion against, so the pool and the total describe each card the same way.
--- 0 where there is no mana cost to read, CR 202.3a's own answer for mana value.
+-- One card's share of a tally, read off the same CR 613 projection
+-- `exileCandidates` matches the criterion against, so the pool and the total
+-- describe each card the same way. 0 where there is no mana cost (CR 202.3a).
 tallyShare :: CardTally.CardTally -> ObjectId.ObjectId -> GameState.GameState -> TallyShare.TallyShare
 tallyShare tally candidate gs = tallyShareGiven tally (Projection.viewsOf gs) candidate
 
@@ -3654,7 +3429,7 @@ tallyShareGiven tally viewOf candidate =
         CardTally.CardTypes -> TallyShare.Holds (Filter.cardTypes view)
 
 -- CR 601.2h's payment of a threshold exile: the payer chooses WHICH objects and
--- HOW MANY, so the prompt is NEVER elided, TapForTotalPower's posture.
+-- HOW MANY, so the prompt is NEVER elided.
 --
 -- Reject-not-repair: Nothing where the answer strays outside the pool, misses
 -- the total or holds too few, or where the threshold is still unannounced. The
@@ -3683,11 +3458,10 @@ exileTotalling perform slots pid oid exile@(ExileCardsTotalling.MkExileCardsTota
 -- printed when the component is one its own card states (printedCastCost), and
 -- Event.carryOver hands the link to the permanent the spell becomes. An
 -- activated ability's links under that ability's name and the acquisition it
--- froze going on the stack (Game.readingAcquisition's reason); one another
--- object lent is named for its lender (Projection.namedForGranter), so it links
--- to its own pair (CR 607.5). A keyword's substitute links in
--- linkSubstitutedExiles. data/scenarios/cost's cr-607-2a and cr-607-2q files
--- prove what neither links.
+-- froze going on the stack; one another object lent is named for its lender
+-- (Projection.namedForGranter), so it links to its own pair (CR 607.5). A
+-- keyword's substitute links in linkSubstitutedExiles.
+-- data/scenarios/cost's cr-607-2a and cr-607-2q files prove what neither links.
 --
 -- Unprinted: a mana ability's cost, which has no stack object to name its
 -- ability, links nothing to a reader of its pile; Parun.AbilitySlotLintSpec's
@@ -3708,9 +3482,9 @@ linkPaidExiles pid paidFor oid component arrived = do
 -- spell `oid` to it, as printed, when every substitute that exiles is one a
 -- keyword printed on the face cast states (Soulflayer's delve) and not one
 -- another object grants (Teval, Arbiter of Virtue's). Told by the keyword that
--- produced the exile, never by the component's shape, which a printed exile cost
--- shares (Skyway Robber's escape); data/scenarios/cast's "the escaped Skyway
--- Robber offers nothing Teval's delve exiled" proves it.
+-- produced the exile, never by the component's shape, which a printed exile
+-- cost shares (data/scenarios/cast's "the escaped Skyway Robber offers nothing
+-- Teval's delve exiled").
 linkSubstitutedExiles :: PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> ObjectId.ObjectId -> [Keyword.Substitute] -> [ObjectId.ObjectId] -> Game.Type.Game ()
 linkSubstitutedExiles pid paidFor oid substitutes arrived = do
   gs <- State.get
@@ -3720,8 +3494,7 @@ linkSubstitutedExiles pid paidFor oid substitutes arrived = do
       printed = foldMap (Keyword.manaSubstitutesFor (ManaSymbol.Generic 0) . Map.keysSet . Face.keywords) (faceCast oid gs)
   Monad.when (paidFor == Just oid && not (Foldable.null exiling) && Foldable.all (\x -> Foldable.elem x printed) exiling) (linkExiles oid (printedLink pid oid) arrived)
 
--- The link an ability printed on the spell `oid` that `pid` pays for makes (CR
--- 607.2q).
+-- CR 607.2q.
 printedLink :: PlayerId.PlayerId -> ObjectId.ObjectId -> ExileLink.ExileLink
 printedLink pid oid = exileLink pid oid Nothing Acquisition.Own
 
@@ -3731,8 +3504,7 @@ exileLink :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.Ability
 exileLink pid oid ability acquisition = ExileLink.MkExileLink {ExileLink.source = oid, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = False, ExileLink.controller = Just pid, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
 
 -- File `link` for each of `arrived` still in exile. A new link ends a
--- DurationEvent.SourceExiledCard duration, as Resolve.Common.recordExiledWith's
--- does.
+-- DurationEvent.SourceExiledCard duration.
 linkExiles :: ObjectId.ObjectId -> ExileLink.ExileLink -> [ObjectId.ObjectId] -> Game.Type.Game ()
 linkExiles oid link arrived = do
   gs <- State.get
@@ -3745,9 +3517,9 @@ linkExiles oid link arrived = do
 -- one another object's ability offered (Conspiracy Unraveler's). A keyword's
 -- substitute is never one: linkSubstitutedExiles decides it. Compared with
 -- every amount blanked, since CR 601.2b's announced counts and X are
--- substituted into the component paid; Gorex, the Tombshell's scenario proves
--- it. The printed ones take the spell's text changes (CR 612.1), as the
--- component paid did: a regression fence.
+-- substituted into the component paid (Gorex, the Tombshell's scenario). The
+-- printed ones take the spell's text changes (CR 612.1), as the component paid
+-- did: a regression fence.
 printedCastCost :: ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Bool
 printedCastCost oid component gs =
   let keywordCosts = Const.getConst . Children.keywordChildren Children.keywordLeaves {Children.keywordCost = \c -> Const.Const [c]}
@@ -3760,7 +3532,6 @@ printedCastCost oid component gs =
       changes = Projection.textChangesAffecting oid gs
    in Foldable.any (Foldable.elem (withoutAmounts component) . fmap (withoutAmounts . WordSwap.rewriteComponent changes) . printed) (faceCast oid gs)
 
--- A component with every amount blanked.
 withoutAmounts :: CostComponent.CostComponent Keyword.Type.Keyword -> CostComponent.CostComponent Keyword.Type.Keyword
 withoutAmounts = Identity.runIdentity . CostAmount.Engine.traverseAmount (const (Identity.Identity (CostAmount.Fixed 0)))
 
@@ -3773,22 +3544,19 @@ faceCast oid gs = do
   Game.castingFaceOf obj card <$> Game.faceOf oid gs
 
 -- The permanents this player may tap to pay a TapForTotalPower or TapPermanents
--- component on `oid`: every battlefield object matching the criterion,
--- ascending.
+-- component on `oid`, ascending.
 --
 -- NOT Replacement.sacrificeCandidates: this CONTEXT carries CR 702.122d's and
 -- 702.196b's prohibitions and the source's colours (CR 702.78a), and nothing is
 -- narrowed to what `pid` controls. The permanent whose ability is being paid
 -- for is the source; without it a Vehicle already a creature could crew itself.
 --
--- CR 101.2 / 118.3: less every permanent an effect says can't become tapped
--- (Event.tapPermitted), so the gate and the payment both pass it over.
+-- CR 101.2 / 118.3: less every permanent an effect says can't become tapped.
 tapCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 tapCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
   filter (\candidate -> Event.tapPermitted TapCause.OtherTap candidate gs) (criterionPool board slots pid oid criterion)
 
--- The permanents a TapForTotalPower payment on `oid` may choose: `tapCandidates`
--- for a tap, and for a sacrifice Sacrifice's pool, the matching permanents the
+-- `tapCandidates` for a tap, and for a sacrifice the matching permanents the
 -- payer controls less any CR 101.2 says can't be sacrificed (CR 701.21a).
 totalPowerCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapForTotalPower.TapForTotalPower Keyword.Type.Keyword -> [ObjectId.ObjectId]
 totalPowerCandidates board slots pid oid payload =
@@ -3797,30 +3565,24 @@ totalPowerCandidates board slots pid oid payload =
         TotalPowerAct.Tap -> tapCandidates board slots pid oid criterion
         TotalPowerAct.Sacrifice -> Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion
 
--- What a TapForTotalPower payment spends of each permanent it chooses: its
--- untapped-ness, or the permanent itself, Sacrifice's axis.
 totalPowerAxis :: TotalPowerAct.TotalPowerAct -> ClaimAxis.ClaimAxis
 totalPowerAxis act = case act of
   TotalPowerAct.Tap -> ClaimAxis.Tapping
   TotalPowerAct.Sacrifice -> ClaimAxis.Removal Zone.Battlefield
 
--- CR 613.1b / 101.2: `criterionPool` less what the payer can't gain
--- control of (Guardian Beast), the GainControl cost's pool, so the CR 118.3
--- gate, the claim and the choice ask one question.
+-- CR 613.1b / 101.2: `criterionPool` less what the payer can't gain control of
+-- (Guardian Beast), so the CR 118.3 gate, the claim and the choice ask one
+-- question.
 controllablePoolGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 controllablePoolGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
   let pool = criterionPool board slots pid oid criterion
       barred = ObjectRestriction.uncontrollable pid pool gs
    in filter (\x -> Set.notMember x barred) pool
 
--- Every battlefield object a cost's criterion admits, ascending: the pool
--- `tapCandidates` narrows, and the one a return reads whole.
+-- Every battlefield object a cost's criterion admits, ascending.
 criterionPool :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 criterionPool board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion = criterionAmongGiven board slots pid oid criterion (Set.toList (GameState.battlefield gs))
 
--- The objects among `pool` a cost's criterion admits, ascending: the
--- battlefield's for `criterionPool`, the stack's spells for
--- `exilePermanentsCandidatesGiven`.
 criterionAmongGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 criterionAmongGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion pool =
   let -- CR 702.122d's and 702.196b's prohibitions ride the CONTEXT rather
@@ -3839,17 +3601,15 @@ criterionAmongGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid 
           (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
             { Filter.cantPayKeywordCost = Snapshot.cantPayKeywordCost board
             }
-      -- CR 801.5a: the payer chooses only among objects in their range of
-      -- influence.
+      -- CR 801.5a.
       inRange candidate = Projection.objectInRangeGiven (Snapshot.grants board) pid candidate gs
       matches candidate =
         inRange candidate && Filter.matches context (Snapshot.views board candidate) criterion
    in List.sort (filter matches pool)
 
--- The permanents a TapPermanents component on `oid` may turn: `tapCandidates`'
--- pool for a tap, and for an untap only the tapped ones (CR 701.26b) no effect
--- says can't become untapped (CR 614.17b), UntapThis' two conjuncts read over
--- another permanent.
+-- The permanents a TapPermanents component on `oid` may turn: for an untap,
+-- only the tapped ones (CR 701.26b) no effect says can't become untapped (CR
+-- 614.17b).
 turnCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapPermanents.TapPermanents Keyword.Type.Keyword -> [ObjectId.ObjectId]
 turnCandidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid tap =
   let criterion = TapPermanents.whichPermanents tap
@@ -3860,7 +3620,6 @@ turnCandidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid 
         TapState.Tapped -> tapCandidates board slots pid oid criterion
         TapState.Untapped -> filter untappable (criterionPool board slots pid oid criterion)
 
--- The axis a TapPermanents component's turning spends.
 turnAxis :: TapState.TapState -> ClaimAxis.ClaimAxis
 turnAxis becoming = case becoming of
   TapState.Tapped -> ClaimAxis.Tapping
@@ -3879,8 +3638,8 @@ returnCandidates = criterionPool
 
 -- The objects an ExilePermanents component on `oid` may exile: Food Chain's
 -- permanents, or the spells its criterion admits on every stack
--- (Game.allStacks), copies included (CR 112.1a, 704.5e). Nivmagus Elemental's
--- copy scenario proves it.
+-- (Game.allStacks), copies included (CR 112.1a, 704.5e)
+-- (data/scenarios/nivmagus-elemental-exiles-a-copy-of-a-spell.json).
 --
 -- Unprinted: any other zone, which Parun.Codec.ExilePermanents refuses; it
 -- offers nothing here.
@@ -3893,9 +3652,8 @@ exilePermanentsCandidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs})
         _ -> []
 
 -- The permanents a plain counter cost (BlightCost.plain) on `oid` may put its
--- counters on: `criterionPool` narrowed to the ones that can take that
--- kind, CR 118.3 with CR 101.2 and Suncleanser's ruling, as Blight.payable
--- narrows a blight's. Chosen, not targeted (Sheltering Ancient's ruling), so
+-- counters on: the ones that can take that kind, CR 118.3 with CR 101.2 and
+-- Suncleanser's ruling. Chosen, not targeted (Sheltering Ancient's ruling), so
 -- hexproof and protection do not enter into it.
 plainCounterPool :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ChosenCounters.ChosenCounters Keyword.Type.Keyword -> PlayerId.PlayerId -> [ObjectId.ObjectId]
 plainCounterPool board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots oid chosen pid =
@@ -3925,18 +3683,16 @@ costActors slots pid cost gs =
    in if payable && not (Foldable.null able) then Just able else Nothing
 
 -- The permanents this player may unattach to pay an Unattach component on
--- `oid`: `criterionPool` narrowed to the ones attached to something, since CR
--- 701.3d's unattach of an Equipment equipping nothing does nothing and so cannot
--- pay the cost (CR 118.3). Not narrowed to what the payer controls,
--- `returnCandidates`' reading and for its reason.
+-- `oid`: only the attached ones, since CR 701.3d's unattach of an Equipment
+-- equipping nothing does nothing and so cannot pay the cost (CR 118.3). Not
+-- narrowed to what the payer controls, for `returnCandidates`' reason.
 unattachCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 unattachCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
   filter (\candidate -> Maybe.isJust (Game.lookupObject candidate gs >>= Object.attachedTo)) (criterionPool board slots pid oid criterion)
 
 -- CR 613.1b / 611.2c: one stored layer-2 effect from `source` giving
--- `recipient` the frozen `targets` until `expiry`. CR 302.6 is the caller's, once
--- the action is over (Summoning.checkControlContinuity).
--- Resolve.Common.installControl's write and the GainControl cost's.
+-- `recipient` the frozen `targets` until `expiry`. CR 302.6 is the caller's,
+-- once the action is over (Summoning.checkControlContinuity).
 storeControl :: ObjectId.ObjectId -> PlayerId.PlayerId -> Expiry.Type.Expiry -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 storeControl source recipient expiry targets gs =
   let (ts, gs1) = Game.freshTimestamp gs
@@ -3954,9 +3710,8 @@ storeControl source recipient expiry targets gs =
         }
 
 -- The permanents this player may take `n` counters of the kinds `which` reaches
--- off to pay a RemoveCounters component spread FromOne on `oid`: `removalPool`
--- narrowed to those carrying `n` (CR 118.3), HERE so that the gate and the
--- payment ask one question.
+-- off to pay a RemoveCounters component spread FromOne on `oid`: those carrying
+-- `n` (CR 118.3), HERE so that the gate and the payment ask one question.
 --
 -- NOT narrowed to what the payer controls, for `returnCandidates`' reason.
 counterRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Type.Natural -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
@@ -3965,21 +3720,17 @@ counterRemovalCandidates slots pid oid n which partner criterion gs =
 
 -- `counterRemovalCandidates` for a removal spread FROM AMONG the permanents
 -- (CounterSpread.FromAmong): every admitted permanent carrying at least one
--- counter `which` reaches, with how many it carries, since CR 118.3 now asks of
--- the total rather than of any one permanent.
+-- counter `which` reaches, with how many, since CR 118.3 now asks of the total.
 spreadRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId Natural.Type.Natural
 spreadRemovalCandidates slots pid oid which partner criterion gs =
   fmap Foldable.sum (mixedRemovalCandidates slots pid oid which partner criterion gs)
 
--- `spreadRemovalCandidates` kept BY KIND, for a cost naming none (CR 122.1:
--- counters of different names are not interchangeable, so which kind comes off
--- is the payer's choice as well as which permanent).
+-- `spreadRemovalCandidates` kept BY KIND, for a cost naming none: which kind
+-- comes off is the payer's choice too (CR 122.1).
 mixedRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 mixedRemovalCandidates slots pid oid which partner criterion gs =
   Map.filter (not . Map.null) (Map.fromList (fmap (\candidate -> (candidate, removableCounters which candidate gs)) (removalPool slots pid oid partner criterion gs)))
 
--- The objects a RemoveCounters component's criterion admits: `criterionPool`
--- over the permanents and the cost's partner (CountersFromPermanents.partner).
 removalPool :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 removalPool slots pid oid partner criterion gs =
   criterionAmongGiven (Snapshot.each gs) slots pid oid criterion (Game.permanentsAnd partner gs)
@@ -3994,10 +3745,10 @@ removableCounters which candidate gs =
         WhichCounters.OfAnyKind -> removable
 
 -- The division of `owed` counters that takes them off the candidates in
--- ascending order, emptying each before the next. It is the ONLY division where
--- there is one candidate or the candidates carry exactly `owed` between them,
--- which is where payComponent elides the prompt, and Parun.Engine.Replay's
--- default answer otherwise.
+-- ascending order, emptying each before the next: Parun.Engine.Replay's default
+-- answer. It is the ONLY division where there is one candidate or the
+-- candidates carry exactly `owed` between them, which is where payComponent
+-- elides the prompt.
 fillInOrder :: (Ord key) => Natural.Type.Natural -> Map.Map key Natural.Type.Natural -> Map.Map key Natural.Type.Natural
 fillInOrder owed offered =
   let go left candidates = case candidates of
@@ -4007,24 +3758,19 @@ fillInOrder owed offered =
           | otherwise -> (candidate, min left carried) : go (left - min left carried) rest
    in Map.fromList (go owed (Map.toAscList offered))
 
--- Is this division of `owed` counters one the offer allows? Every permanent it
--- names offered and carrying at least what it gives, and the whole adding up to
--- `owed` exactly -- CR 601.2h's "partial payments are not allowed".
+-- CR 601.2h: partial payments are not allowed, so the whole is `owed` exactly.
 dividesRemoval :: Natural.Type.Natural -> Map.Map ObjectId.ObjectId Natural.Type.Natural -> Map.Map ObjectId.ObjectId Natural.Type.Natural -> Bool
 dividesRemoval owed offered division = Foldable.sum division == owed && withinOffer offered division
 
--- `dividesRemoval` for a count the payer chooses (CounterSpread.FromAmongAtLeast):
--- the whole reaching `least` rather than equalling it.
+-- `dividesRemoval` for CounterSpread.FromAmongAtLeast.
 dividesRemovalAtLeast :: Natural.Type.Natural -> Map.Map ObjectId.ObjectId Natural.Type.Natural -> Map.Map ObjectId.ObjectId Natural.Type.Natural -> Bool
 dividesRemovalAtLeast least offered division = Foldable.sum division >= least && withinOffer offered division
 
--- Every permanent a division names is offered and carries at least what the
--- division takes off it.
 withinOffer :: (Ord key) => Map.Map key Natural.Type.Natural -> Map.Map key Natural.Type.Natural -> Bool
 withinOffer offered = Foldable.and . Map.mapWithKey (\candidate taken -> taken <= Map.findWithDefault 0 candidate offered)
 
--- A division by permanent (or player) AND kind, flattened to one key per pair so that
--- `fillInOrder` and `withinOffer` read it as they read a one-kind division.
+-- One key per pair, so that `fillInOrder` and `withinOffer` read it as they
+-- read a one-kind division.
 flattenMixed :: (Ord holder, Ord kind) => Map.Map holder (Map.Map kind Natural.Type.Natural) -> Map.Map (holder, kind) Natural.Type.Natural
 flattenMixed division =
   Map.fromList
@@ -4035,7 +3781,6 @@ flattenMixed division =
         pure ((candidate, kind), taken)
     )
 
--- `flattenMixed`'s inverse.
 unflattenMixed :: (Ord holder, Ord kind) => Map.Map (holder, kind) Natural.Type.Natural -> Map.Map holder (Map.Map kind Natural.Type.Natural)
 unflattenMixed flat =
   Map.fromListWith
@@ -4069,9 +3814,8 @@ onlyMixedDivision spread owed offered =
         CounterSpread.FromAmong -> exact
         CounterSpread.FromOne -> exact
 
--- `fillInOrder` for a division by permanent and kind; under a spread FromOne,
--- off the first permanent offered alone, and under a ceiling, nothing, the
--- answer Prompt.ChooseCounterRemovalUpTo defaults to.
+-- `fillInOrder` for a division by permanent and kind; under a ceiling, nothing,
+-- the answer Prompt.ChooseCounterRemovalUpTo defaults to.
 fillMixedInOrder :: (Ord holder, Ord kind) => CounterSpread.CounterSpread -> Natural.Type.Natural -> Map.Map holder (Map.Map kind Natural.Type.Natural) -> Map.Map holder (Map.Map kind Natural.Type.Natural)
 fillMixedInOrder spread owed offered =
   let from = case spread of
@@ -4081,10 +3825,7 @@ fillMixedInOrder spread owed offered =
         CounterSpread.FromAmongAtMost -> Map.empty
    in unflattenMixed (fillInOrder owed (flattenMixed from))
 
--- Is this division by permanent and kind one the offer allows? Every pair it
--- names offered and carrying what it takes, the whole `owed` exactly (at least
--- `owed` under FromAmongAtLeast, at most under FromAmongAtMost), and under
--- FromOne off a single permanent.
+-- Is this division by permanent and kind one the offer allows?
 dividesMixedRemoval :: (Ord holder, Ord kind) => CounterSpread.CounterSpread -> Natural.Type.Natural -> Map.Map holder (Map.Map kind Natural.Type.Natural) -> Map.Map holder (Map.Map kind Natural.Type.Natural) -> Bool
 dividesMixedRemoval spread owed offered division =
   let flat = flattenMixed division
@@ -4099,20 +3840,17 @@ dividesMixedRemoval spread owed offered division =
 --
 -- Raised by the candidate's Modification.TapsCounting offsets and multipliers
 -- for the keyword whose cost this is, where `oid`, the permanent the cost is
--- on, matches the grant's filter (Parun.Engine.Keyword.tapsCounted); by none
--- for a cost printed outside a keyword. The scenario
+-- on, matches the grant's filter; by none for a cost printed outside a keyword:
 -- `deathless-pilot-crews-a-crew-4-vehicle-alone-where-a-bear-of-its-power-cannot`
--- proves it.
 --
 -- Replaced by its toughness where a TapsCounting substitution names that
--- keyword, proved by the scenario
--- `interface-ace-crews-and-saddles-using-its-toughness-untapping-once`. The
--- offsets then go unread
+-- keyword
+-- (`interface-ace-crews-and-saddles-using-its-toughness-untapping-once`).
+-- The offsets then go unread
 -- (docs/decisions/whether-a-crew-power-offset-raises-a-toughness-crewer.md).
 tapPower :: Maybe TapKeyword.TapKeyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Integer
 tapPower keyword = tapPowerGiven keyword Map.empty
 
--- The same power read off a board the caller already projected.
 tapPowerGiven :: Maybe TapKeyword.TapKeyword -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Integer
 tapPowerGiven keyword pcs pid oid candidate gs =
   let pc = Projection.projectGiven pcs candidate gs
@@ -4130,7 +3868,7 @@ sharedValuesOf trait gs =
    in Filter.traitValues trait . viewOf
 
 -- Do these objects hold one value of the trait in common (CR 205.3m, 201.2a)?
--- False for none at all, since no value is held; True where no trait is asked.
+-- False for none at all, since no value is held.
 sharesOne :: Maybe Trait.Trait -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
 sharesOne sharing chosen gs = case sharing of
   Nothing -> True
@@ -4139,8 +3877,7 @@ sharesOne sharing chosen gs = case sharing of
     first : rest -> not (Set.null (Foldable.foldl' Set.intersection first rest))
 
 -- The most of these candidates a cost may take together: every one where no
--- trait is asked, else the largest group holding one value in common,
--- Parun.Engine.Count's MostSharing over cost candidates.
+-- trait is asked, else the largest group holding one value in common.
 sharingCount :: Maybe Trait.Trait -> [ObjectId.ObjectId] -> GameState.GameState -> Natural.Type.Natural
 sharingCount sharing candidates gs = case sharing of
   Nothing -> Natural.length candidates
@@ -4158,22 +3895,21 @@ sharingCount sharing candidates gs = case sharing of
               )
           )
 
--- Do no two of these objects share a value on any of these axes (CR 201.2b)?
--- False where one holds none to compare, a nameless object among them; True
--- where no axis is asked.
+-- CR 201.2b. False where one holds none to compare, a nameless object among
+-- them; True where no axis is asked.
 allApart :: Set.Set DifferentIn.DifferentIn -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
 allApart axes chosen gs = maybe False Target.keptApart (traverse (Target.objectDiffering axes gs) chosen)
 
 -- The most of these candidates a cost may take with no two sharing a value on
--- any of these axes: every one where no axis is asked.
+-- any of these axes.
 apartCount :: Set.Set DifferentIn.DifferentIn -> [ObjectId.ObjectId] -> GameState.GameState -> Natural.Type.Natural
 apartCount axes candidates gs
   | Set.null axes = Natural.length candidates
   | otherwise = Target.mostApart (Maybe.mapMaybe (Target.objectDiffering axes gs) candidates)
 
--- The candidates a selection of `n` sharing one value can include: every one
--- where no trait is asked, else those holding a value at least `n` of them
--- hold -- Jötun Grunt's cards in the graveyards holding two.
+-- The candidates a selection of `n` sharing one value can include: those
+-- holding a value at least `n` of them hold -- Jötun Grunt's cards in the
+-- graveyards holding two.
 sharingAtLeast :: Maybe Trait.Trait -> Natural.Type.Natural -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
 sharingAtLeast sharing n candidates gs = case sharing of
   Nothing -> candidates
@@ -4182,24 +3918,19 @@ sharingAtLeast sharing n candidates gs = case sharing of
         tally = Map.fromListWith (+) (fmap (\value -> (value, 1 :: Natural.Type.Natural)) (foldMap (Set.toList . valuesOf) candidates))
      in filter (Foldable.any (\value -> Map.findWithDefault 0 value tally >= n) . valuesOf) candidates
 
--- CR 701.26a: tap one permanent, through Parun.Engine.Event's funnel so that
--- paying a tap cost is a becomes-tapped event like any other route. Shared by
--- every component that taps -- see payComponent's TapThis arm -- which is what
--- gave all of them the event for one call. The payer is the tapper.
+-- CR 701.26a: through Parun.Engine.Event's funnel, so that paying a tap cost is
+-- a becomes-tapped event. The payer is the tapper.
 tapObject :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 tapObject = Event.tap TapCause.OtherTap
 
--- CR 602.2b: what paying for an activation of this non-mana ability is, asked
--- by every step below that prices or pays it.
+-- CR 602.2b: what paying for an activation of this non-mana ability is.
 activatingSubject :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ManaNarrowing.ManaNarrowing -> PaymentSubject.PaymentSubject
 activatingSubject srcId ability =
   PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) (ActivatedAbility.keyword ability)
 
 -- CR 601.2b through CR 602.2b: `announce` for a non-mana ability's activation
 -- cost, CR 601.2f's `gathered` components on it and `x` the X announced, which
--- the ability's "spend only" clause may confine (`confineX`). Shared by the road
--- through the stack (Parun.Engine.Activate) and the one that skips it
--- (Parun.Engine.Resolve.Effect.activateWhileRolling), as payNonManaActivation is.
+-- the ability's "spend only" clause may confine (`confineX`).
 announceNonManaActivation :: ManaNarrowing.ManaNarrowing -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> CostAdjustments.CostAdjustments -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword)
 announceNonManaActivation paying x pid srcId ability gathered gs cost = do
   let totalled = plusComponents gathered cost
@@ -4215,13 +3946,12 @@ payNonManaActivation refused perform before onStack paying pid srcId ability sta
   (payment, _, manaPayment) <- paySubstituting refused perform before [] PaymentMoment.OutsideResolution (activatingSubject srcId ability paying) onStack ManaSpending.AsProduced pid srcId (announceSubstitutions statedSubstitutions pid srcId) (substitutesOffered statedSubstitutions pid srcId charged) Set.empty (addedPast stated) charged
   pure (payment, manaPayment)
 
--- What this component SPENDS out of a pool of objects: which resource it draws
--- on (Parun.Types.ClaimAxis), which objects are in that pool, and how many it
--- claims. Nothing for a component that spends no object.
+-- What this component SPENDS out of a pool of objects. Nothing for a component
+-- that spends no object.
 --
 -- TAPPING IS NOT A REMOVAL: a tapped permanent is still on the battlefield (CR
 -- 110.5, CR 701.26a), so keying its claim as a Removal would merge it with
--- Sacrifice's pool and REFUSE costs the rules allow. Hence ClaimAxis.Tapping.
+-- Sacrifice's pool and REFUSE costs the rules allow.
 --
 -- The ZONE alone keys a Removal soundly though a hand and a graveyard are
 -- per-player (CR 400.3, CR 108.4): every such claim is on `pid`'s own, or, for
@@ -4234,11 +3964,10 @@ claimOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Rec
 claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid component =
   let claim a p n = Just (Claim.Type.MkClaim {Claim.Type.axis = a, Claim.Type.pool = p, Claim.Type.count = n, Claim.Type.selection = Nothing})
       -- One selection of `n` candidates kept together by `selection`, out of
-      -- the candidates holding values; the values read once each.
+      -- those holding values.
       grouped a selection n valuesOf candidates =
         let values = Map.fromList (Maybe.mapMaybe (\candidate -> fmap ((,) candidate) (valuesOf candidate)) candidates)
          in Just (Claim.Type.MkClaim {Claim.Type.axis = a, Claim.Type.pool = Map.keysSet values, Claim.Type.count = 1, Claim.Type.selection = Just (selection n values)})
-      -- One selection of `candidates` whose amounts reach `needed`.
       reaching a needed amountOf candidates =
         Just
           ( Claim.Type.MkClaim
@@ -4248,14 +3977,13 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
                 Claim.Type.selection = Just (Selection.Reaching (Threshold.MkThreshold {Threshold.total = needed, Threshold.amounts = Map.fromList (fmap (\candidate -> (candidate, amountOf candidate)) candidates)}))
               }
           )
-      -- A `*This` arm's pool: the object itself where `canPayComponent` pays the
-      -- component, so the two agree by construction.
+      -- The object itself where `canPayComponent` pays the component, so the
+      -- two agree by construction.
       itself = if canPayComponentGiven board slots pid oid component then Set.singleton oid else Set.empty
    in case component of
-        -- CR 701.21a: the permanents this player controls that match the criterion.
-        -- Where they must have different names (CR 201.2b), one selection of
-        -- `n` kept apart, so a mana source sacrificed for the mana cannot also
-        -- be the group's third name (CR 118.3).
+        -- CR 701.21a. Where they must have different names (CR 201.2b), one
+        -- selection of `n` kept apart, so a mana source sacrificed for the mana
+        -- cannot also be the group's third name (CR 118.3).
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion axes) ->
           let candidates = Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion
            in if Set.null axes
@@ -4263,78 +3991,63 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
                 else grouped (ClaimAxis.Removal Zone.Battlefield) Selection.KeptApart n (Target.objectDiffering axes gs) candidates
         -- Nothing until CR 601.2b fixes the count.
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly _) _ _) -> Nothing
-        -- Nothing, the whole-hand discard's reason below: every matching
-        -- permanent, none included, so it spends nothing another component
-        -- could run short of. A FENCE: Soulblast states no other component
-        -- drawing on the battlefield.
+        -- Every matching permanent, none included, so it spends nothing another
+        -- component could run short of. A FENCE: Soulblast states no other
+        -- component drawing on the battlefield.
         CostComponent.Sacrifice (Sacrifice.MkSacrifice ObjectCount.Every _ _) -> Nothing
         CostComponent.SacrificeThis -> claim (ClaimAxis.Removal Zone.Battlefield) itself 1
-        -- The same battlefield pool SacrificeThis draws on -- a permanent returned to
-        -- hand is as gone from the battlefield as one sacrificed.
-        --
         -- On the Removal axis, so Ovinomancer's {T} beside it claims another:
         -- ovinomancer-returns-itself-to-destroy-a-creature-whose-controller-gets-a-sheep
-        -- proves it.
         CostComponent.ReturnThis -> claim (ClaimAxis.Removal Zone.Battlefield) itself 1
         -- One selection of `n` holding a value in common where the cards must
-        -- share one (CR 201.2a), TapPermanents' grouping below. Redundant with
-        -- canPayComponent's arm while no cost states a second hand component
-        -- beside it.
+        -- share one (CR 201.2a). Redundant with canPayComponent's arm while no
+        -- cost states a second hand component beside it.
         --
         -- Where they must have different names (CR 201.2b), one selection of
-        -- `n` kept apart: the scenario
-        -- ormos-archive-keeper-cannot-discard-the-card-that-pays-its-mana.
+        -- `n` kept apart
+        -- (ormos-archive-keeper-cannot-discard-the-card-that-pays-its-mana).
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ sharing axes) ->
           let candidates = discardCandidates slots pid oid criterion gs
            in case sharing of
                 Just trait -> grouped (ClaimAxis.Removal Zone.Hand) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
                 Nothing | not (Set.null axes) -> grouped (ClaimAxis.Removal Zone.Hand) Selection.KeptApart n (Target.objectDiffering axes gs) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Hand) (Set.fromList candidates) n
-        -- Nothing until CR 601.2b fixes the count, Sacrifice's posture.
+        -- Nothing until CR 601.2b fixes the count.
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ _ _ _) -> Nothing
-        -- Nothing: a whole-hand discard is paid by whatever the hand
-        -- holds, an empty one included, so it spends nothing another component
-        -- could run short of. A FENCE: Slate of Ancestry states no other
-        -- component drawing on the hand.
+        -- Paid by whatever the hand holds, an empty one included. A FENCE:
+        -- Slate of Ancestry states no other component drawing on the hand.
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _ _ _) -> Nothing
         CostComponent.DiscardThis _ -> claim (ClaimAxis.Removal Zone.Hand) itself 1
-        -- Nothing, RevealCardsFromHand's reason below: CR 701.20b leaves the card
-        -- in the hand, so nothing leaves any pool.
+        -- CR 701.20b leaves the card in the hand.
         CostComponent.RevealThis -> Nothing
-        -- The same hand pool the two arms above claim, and on the same axis: what the
-        -- payment spends is a card leaving the hand, and the battlefield end adds a
-        -- permanent rather than competing for one. A FENCE and not proven behaviour --
-        -- every printing of this cost is a CR 118.12 offer, which `repeatsOf` never
+        -- What the payment spends is a card leaving the hand. A FENCE: every
+        -- printing of this cost is a CR 118.12 offer, which `repeatsOf` never
         -- measures, so no board separates this from any other axis.
         CostComponent.PutCardFromHandOntoBattlefield criterion ->
           claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (putOntoBattlefieldCandidates slots pid oid criterion gs)) 1
-        -- The same hand pool and axis. LOAD-BEARING: Cadaverous Bloom's cost
-        -- has no mana part, so `repeatsOf` reads this claim to decide how many
-        -- times the ability can be activated.
-        --
-        -- The pool excludes the card being CAST (Game.beingCast): CR 601.2a has
-        -- it on the stack by the time CR 601.2h pays.
+        -- LOAD-BEARING: Cadaverous Bloom's cost has no mana part, so
+        -- `repeatsOf` reads this claim to decide how many times the ability can
+        -- be activated.
         CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed n) criterion _) ->
           claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (moveFromHandCandidates slots pid oid criterion gs)) n
-        -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
+        -- Nothing until CR 601.2b fixes the count.
         CostComponent.MoveCardsFromHand _ -> Nothing
         -- One selection of `n` sharing an owner where they come from a single
-        -- graveyard (CR 400.3), DiscardCards' grouping: two of Jötun Grunt's
-        -- repetitions cannot both draw on a graveyard holding three cards.
+        -- graveyard (CR 400.3): two of Jötun Grunt's repetitions cannot both
+        -- draw on a graveyard holding three cards.
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ scope sharing) ->
           let candidates = exileCandidates board slots pid oid scope criterion
            in case sharing of
                 Just trait -> grouped (ClaimAxis.Removal Zone.Graveyard) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList candidates) n
-        -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
+        -- Nothing until CR 601.2b fixes the count.
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly _) _ _ _ _) -> Nothing
-        -- Nothing: a whole-graveyard exile is paid by whatever the graveyards
-        -- hold, an empty one included (Grip of Amnesia's 2004-10-04 ruling),
-        -- DiscardCards' whole-hand reason above. A FENCE: Grip of Amnesia states
-        -- no other component drawing on the graveyard.
+        -- Paid by whatever the graveyards hold, an empty one included (Grip of
+        -- Amnesia's 2004-10-04 ruling). A FENCE: Grip of Amnesia states no
+        -- other component drawing on the graveyard.
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every _ _ _ _) -> Nothing
-        -- The same pool and axis, as ONE selection reaching the threshold, for
-        -- TapForTotalPower's reason below.
+        -- ONE selection reaching the threshold, for TapForTotalPower's reason
+        -- below.
         --
         -- Any other comparison or a fewest claims what every answer must hold,
         -- a NECESSARY condition: Fabrication Foundry's exact X reaches X, and
@@ -4362,63 +4075,56 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
                   if fewest > 0
                     then claim (ClaimAxis.Removal zone) (Set.fromList pool) fewest
                     else Nothing
-        -- Nothing until CR 601.2b fixes the threshold, Sacrifice's arm.
+        -- Nothing until CR 601.2b fixes the threshold.
         CostComponent.ExileCardsTotalling _ -> Nothing
-        -- The arm above over CR 701.59a's whole graveyard by mana value.
+        -- CR 701.59a.
         CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> claimOf board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n))
-        -- Nothing until CR 107.3f fixes the amount, Sacrifice's arm.
+        -- Nothing until CR 107.3f fixes the amount.
         CostComponent.CollectEvidence {} -> Nothing
-        -- The Fixed arm above at the amount these slots fix (fixComputed).
+        -- At the amount these slots fix.
         CostComponent.CollectEvidenceOfTargets -> claimOf board slots pid oid (fixComputed slots gs component)
         -- A pool of exactly the cards CR 404.2's order picked, or none.
         CostComponent.ExileTopFromGraveyard exile ->
           claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList (Maybe.fromMaybe [] (topExileCandidates slots pid oid exile gs))) (ExileTopFromGraveyard.count exile)
-        -- Every exiled card the criterion admits, a face-down one included: CR
-        -- 406.4 reaches it through its pile, so it is a card the payment can spend.
+        -- A face-down card included: CR 406.4 reaches it through its pile.
         CostComponent.PutExiledIntoGraveyard criterion ->
           claim (ClaimAxis.Removal Zone.Exile) (Set.fromList (exiledCandidatesGiven board slots pid oid criterion)) 1
         CostComponent.MoveThisFrom move -> claim (ClaimAxis.Removal (MoveThisFrom.zone move)) itself 1
-        -- CR 701.17a and CR 406.2 spend cards out of the paying player's own
-        -- library, so the pool is that library and the count is how many the move
-        -- takes -- the ZONE keying a Removal soundly for the header's reason. What it
-        -- buys is two moves of one cost needing two cards rather than one, which
-        -- Hall's condition then asks; a FENCE, no card in `data/cards/` moving the
+        -- The paying player's own library (CR 701.17a, CR 406.2). Two moves of
+        -- one cost need two cards; a FENCE, no card in `data/cards/` moving the
         -- top of its library twice in one cost.
         CostComponent.MoveTopOfLibrary move ->
           claim (ClaimAxis.Removal Zone.Library) (Set.fromList (Game.cardsIn Zone.Library pid gs)) (MoveTopOfLibrary.count move)
-        -- CR 701.20b removes nothing: the cards stay where they were.
+        -- CR 701.20b.
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
-        -- CR 107.5: {T} spends exactly the untapped-ness the TapPermanents arm below
-        -- claims, so it is the same axis, on a pool of one.
+        -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
-        -- Nothing: CR 107.6's {Q} spends TAPPED-ness, a third axis, and names the
-        -- object the cost is on, so two such claims come from one cost carrying {Q}
-        -- twice or from two mana abilities of one permanent that a board takes
-        -- together (Mana.sourceOptions). data/cards/ prints neither.
+        -- CR 107.6's {Q} spends TAPPED-ness, a third axis. Two such claims take
+        -- a cost carrying {Q} twice, or two mana abilities of one permanent
+        -- that a board takes together (Mana.sourceOptions); data/cards/ prints
+        -- neither.
         CostComponent.UntapThis -> Nothing
-        -- Nothing: CR 701.43b lets an exerted permanent be exerted again, so the
-        -- exert spends nothing another claim could run short of.
+        -- CR 701.43b: an exerted permanent may be exerted again.
         CostComponent.ExertThis -> Nothing
         -- ONE selection of candidates whose powers reach the threshold
         -- (Parun.Engine.Claim.assignable), the number being a THRESHOLD on an
         -- aggregate and no count of objects; 0 is paid by the empty set and
-        -- claims nothing. The scenario
+        -- claims nothing:
         -- mana/cr-601-2g-the-dynamo-beside-a-heritage-druid-is-one-activation
-        -- proves it. `repeatsOf` must not divide this pool, so
-        -- `uncountedCeiling` counts this component's repeats itself.
+        --
+        -- `repeatsOf` must not divide this pool, so `uncountedCeiling` counts
+        -- this component's repeats itself.
         --
         -- Tapped candidates are included, as in TapPermanents' below; CR
-        -- 702.122a's own criterion excludes them. A sacrifice's pool and axis
-        -- are Sacrifice's above (`totalPowerCandidates`,
-        -- `totalPowerAxis`).
+        -- 702.122a's own criterion excludes them.
         CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower threshold _ keyword act)
           | threshold > 0 -> reaching (totalPowerAxis act) (toInteger threshold) (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs) (totalPowerCandidates board slots pid oid payload)
           | otherwise -> Nothing
-        -- CR 601.2f's "tapping permanents", on the TAPPING axis: the scenario
+        -- CR 601.2f's "tapping permanents", on the TAPPING axis, kept
+        -- apart from removals:
         -- mana-source/cr-601-2h-a-creature-tapped-for-mana-can-still-be-sacrificed
-        -- proves the axes stay apart.
         --
         -- The pool is every candidate the criterion admits, tapped ones
         -- included. Where a criterion omits "untapped", `repeatsOf` dividing
@@ -4429,37 +4135,30 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- selection of `n` holding one, so a mana creature tapped for the mana
         -- cannot also be one of the group (CR 118.3).
         --
-        -- An untap spends TAPPED-ness instead, on ClaimAxis.Untapping, out of a
-        -- pool `turnCandidatesGiven` confines to tapped permanents.
+        -- An untap spends TAPPED-ness instead, out of tapped permanents alone.
         CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ sharing becoming) ->
           let candidates = turnCandidatesGiven board slots pid oid tap
            in case sharing of
                 Just trait -> grouped (turnAxis becoming) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
                 Nothing -> claim (turnAxis becoming) (Set.fromList candidates) n
-        -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
+        -- Nothing until CR 601.2b fixes the count.
         CostComponent.TapPermanents _ -> Nothing
-        -- On SacrificeThis' and ReturnThis' axis and not the tapping one, so a
-        -- cost that returns and a cost that sacrifices compete for the same
-        -- objects while a permanent tapped for the mana can still be returned:
-        -- the scenario
+        -- Not the tapping axis: a permanent tapped for the mana can still be
+        -- returned:
         -- cr-601-2b-infernal-harvest-pays-with-three-untapped-swamps-then-returns-them-all
-        -- proves it.
         CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion) ->
           claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidates board slots pid oid criterion)) n
-        -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
+        -- Nothing until CR 601.2b fixes the count.
         CostComponent.ReturnPermanents _ -> Nothing
-        -- CR 406.2's exile out of the same pool, ReturnPermanents' reading, or
-        -- out of the stack's spells on that zone's axis. A FENCE for the
-        -- stack: Nivmagus Elemental's cost states one object-claiming component.
+        -- CR 406.2. A FENCE for the stack: Nivmagus Elemental's cost states one
+        -- object-claiming component.
         CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ zone) ->
           claim (ClaimAxis.Removal zone) (Set.fromList (exilePermanentsCandidatesGiven board slots pid oid exile)) n
         -- Its own axis: CR 701.3d leaves the permanent on the battlefield, so a
-        -- removal paid after it still finds it, but a second unattach does not.
-        -- One a mana ability takes first is gone (Mana.keepings), which the
-        -- scenario
+        -- removal paid after it still finds it, but a second unattach does not
+        -- (A FENCE: Toralf's Hammer's cost states one object-claiming
+        -- component). One a mana ability takes first is gone (Mana.keepings):
         -- captain-america-first-avenger-is-not-offered-when-its-mana-takes-his-only-equipment
-        -- proves.
-        -- A FENCE: Toralf's Hammer's cost states one object-claiming component.
         CostComponent.Unattach criterion ->
           claim ClaimAxis.Unattaching (Set.fromList (unattachCandidates board slots pid oid criterion)) 1
         CostComponent.PayLife _ -> Nothing
@@ -4467,30 +4166,24 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.PayPlayerCounters _ _ -> Nothing
         CostComponent.AddLoyaltyToThis _ -> Nothing
         CostComponent.RemoveLoyaltyFromThis _ -> Nothing
-        -- Nothing: CR 122.1's counter is a marker rather than an object, so no object
-        -- leaves any pool -- the two arms either side of this one, for their reason. A
-        -- FENCE: `repeatsOf` counts them through `counterClaimsOf`.
+        -- CR 122.1: a counter is a marker, not an object. A FENCE: `repeatsOf`
+        -- counts them through `counterClaimsOf`.
         CostComponent.RemoveCountersFromThis _ -> Nothing
-        -- Nothing, the arm above's rule 122.1 reason, though this one DOES pick
-        -- an object out of a pool: what it spends is the counters on that
-        -- object, which are markers rather than objects, so no pool shrinks --
-        -- the Blight arm below's shape.
+        -- The same, though this one picks the object out of a pool.
         CostComponent.RemoveCounters {} -> Nothing
         CostComponent.PutCountersOnThis _ -> Nothing
         CostComponent.PutCountersOnPayer _ -> Nothing
-        -- Nothing, though this one DOES pick an object out of a pool: CR 701.68a takes
-        -- nothing out of a zone. Two blights in one cost may choose the same creature,
-        -- which is right -- no rule caps the counters a creature can bear.
+        -- CR 701.68a takes nothing out of a zone, so two blights in one cost
+        -- may choose the same creature.
         CostComponent.Blight _ -> Nothing
-        -- Nothing, though this one DOES take objects out of a pool: CR 701.61a's two
-        -- halves spend out of DIFFERENT pools on different axes -- three cards off a
-        -- graveyard, or one Food off the battlefield -- and a Claim names one axis, so
-        -- no single claim describes the component. A FENCE, no card in `data/cards/`
-        -- printing two forages in one cost.
+        -- CR 701.61a's two halves spend out of DIFFERENT pools on different
+        -- axes, and a Claim names one, so no single claim describes the
+        -- component. A FENCE, no card in `data/cards/` printing two forages in
+        -- one cost.
         CostComponent.Forage _ -> Nothing
         CostComponent.RollDie _ -> Nothing
         CostComponent.FlipCoin -> Nothing
-        -- CR 702.174a's choice spends nothing, FlipCoin's answer just above.
+        -- CR 702.174a.
         CostComponent.ChooseOpponent _ -> Nothing
         CostComponent.PlayersAct _ -> Nothing
         CostComponent.AddMana _ -> Nothing
@@ -4499,7 +4192,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- counter needs that many distinct permanents.
         CostComponent.GainControl criterion ->
           claim ClaimAxis.Controlling (Set.fromList (controllablePoolGiven board slots pid oid criterion)) 1
-        -- CR 205.3's choice spends nothing either.
+        -- CR 205.3.
         CostComponent.ChooseQuality _ -> Nothing
         -- No claim: rule 701.67a's taps are a component of their own once the
         -- payer takes the offer (`manaSubstitutions`), and that one claims them.
@@ -4509,31 +4202,25 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.VariableAtLeast _ -> Nothing
         CostComponent.OneInstruction _ -> Nothing
         CostComponent.PayManaCostOf _ -> Nothing
-        -- Nothing, Blight's arm above and for its reason one rule over: CR 701.20b
-        -- leaves the revealed card in the hand, so nothing leaves any pool. CR
-        -- 701.20c is what makes the shared-choice half right here too -- a card
-        -- already revealed may be revealed again.
+        -- CR 701.20b leaves the card in the hand, and CR 701.20c lets one
+        -- already revealed be revealed again.
         CostComponent.RevealCardsFromHand _ -> Nothing
-        -- Nothing, RevealCardsFromHand's arm just above and for a reason that covers
-        -- both of CR 701.4a's halves: neither revealing a card nor choosing a permanent
-        -- takes anything out of any pool.
+        -- CR 701.4a takes nothing out of any pool.
         CostComponent.Behold _ -> Nothing
-        -- Nothing, ExileMaterials' arm below and for its reason: CR 701.4a's pool
-        -- spans the hand and the battlefield, two DIFFERENT axes, and a Claim names
-        -- one. A FENCE: Champion of the Weird's cost states no second component
-        -- that draws on either zone.
+        -- CR 701.4a's pool spans the hand and the battlefield, two DIFFERENT
+        -- axes, and a Claim names one. A FENCE: Champion of the Weird's cost
+        -- states no second component that draws on either zone.
         CostComponent.BeholdAndExile _ -> Nothing
-        -- Nothing, Forage's arm above and for its reason: CR 702.167a's pool spans the
-        -- battlefield and the payer's graveyard, two DIFFERENT axes, and a Claim names
-        -- one. A FENCE, no cost in `data/cards/` printing this component beside a
-        -- second one that draws on either zone.
+        -- CR 702.167a's pool spans the battlefield and the payer's graveyard,
+        -- two DIFFERENT axes, and a Claim names one. A FENCE, no cost in
+        -- `data/cards/` printing this component beside a second one that draws
+        -- on either zone.
         CostComponent.ExileMaterials {} -> Nothing
 
 -- CR 118.3's "fully", asked of a cost's components TOGETHER: CR 601.2h pays
 -- them in any order, so the question is whether SOME assignment of distinct
 -- objects pays every one (Jarad, Golgari Lich Lord's "Sacrifice a Swamp and a
--- Forest" beside one Bayou). Parun.Engine.Claim.satisfiable carries the
--- per-axis grouping and Hall's condition.
+-- Forest" beside one Bayou).
 --
 -- The draws are weighed together too, CR 121.2b's limit applying to individual
 -- draws, those the cost has another player make among them (`drawPart`).
@@ -4556,7 +4243,6 @@ jointlyPayable beside supposed slots pid oid components gs =
 -- abilities activated for the cost resolving before any of it is paid.
 type Supposition = CostComponent.CostComponent Keyword.Type.Keyword -> Snapshot.Snapshot
 
--- Every component judged on the board at hand.
 asItStands :: GameState.GameState -> Supposition
 asItStands gs = const (Snapshot.each gs)
 
@@ -4603,7 +4289,6 @@ afterMana slots payee sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) 
                 else if costRemovesCounters component then marked else if costUntaps component then turnedFor component else metBy slots pid payee component base changed
    in over board : (if Set.null holding then [] else [over (Snapshot.each (without holding gs))])
 
--- This board with these permanents tapped.
 tappedOn :: (Foldable.Foldable t) => GameState.GameState -> t ObjectId.ObjectId -> GameState.GameState
 tappedOn state turned = state {GameState.objects = Foldable.foldr (Map.adjust (\object -> object {Object.tapped = TapState.Tapped})) (GameState.objects state) turned}
 
@@ -4657,8 +4342,7 @@ withCounters sources pid gs state =
           [] -> board
    in Foldable.foldl' put state placements
 
--- Does this part remove counters, which a mana ability may first put
--- (`withCounters`)?
+-- Does this part remove counters, which a mana ability may first put?
 costRemovesCounters :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 costRemovesCounters component = case component of
   CostComponent.RemoveCounters _ -> True
@@ -4739,10 +4423,9 @@ selfFed slots pid oid components supposed =
 -- with overlapping pools as one, can over-admit; CR 734.1 reverses that
 -- payment.
 --
--- The -by-exiling-the-* escape scenarios in data/scenarios/cost prove the
--- graveyard, and
--- cr-601-2h-familiars-ruse-discards-the-creature-it-returns-to-dream-halls the
--- hand.
+-- (data/scenarios/cost's
+-- cr-601-2h-village-rites-escapes-by-exiling-the-creature-it-sacrifices and
+-- cr-601-2h-familiars-ruse-discards-the-creature-it-returns-to-dream-halls.)
 fedInto :: Zone.Zone -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Supposition -> Maybe (Supposition, [Claim.Type.Claim])
 fedInto zone slots pid oid components supposed = do
   let reads_ component = costReads component == Just zone
@@ -4935,7 +4618,6 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
           lifeOf board,
           fmap (Natural.length . Set.filter (standsOn board) . Claim.Type.pool) claimed
         )
-      -- Is this object still where, and as tapped as, it was?
       standsOn board candidate =
         let placed on = fmap (\object -> (Object.zone object, Object.tapped object)) (Game.lookupObject candidate on)
          in Maybe.isJust (placed board) && placed board == placed gs
@@ -5207,7 +4889,6 @@ steady from gs =
 offersSubstitutes :: [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])] -> Bool
 offersSubstitutes = not . Foldable.null . drop 1
 
--- The most mana any of these costs asks for.
 mostAsked :: [ManaCost.ManaCost] -> Natural.Type.Natural
 mostAsked = Foldable.foldl' max 0 . fmap (Foldable.foldl' max 0 . fmap Mana.demandSize . Mana.resolutions ManaSpending.AsProduced)
 
@@ -5301,8 +4982,6 @@ movedTo zone pid gs card =
                 arrive state component = let (oid, minted) = Game.freshObjectId state in placed minted oid (apart component)
              in Foldable.foldl' arrive (placed left card (apart first)) rest
 
--- The cards `movedTo` over these objects adds to the zone, on the board it
--- leaves.
 arrivedCards :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId
 arrivedCards zone pid before after = Set.difference (Set.fromList (Game.cardsIn zone pid after)) (Set.fromList (Game.cardsIn zone pid before))
 
@@ -5327,14 +5006,13 @@ climbedOver slot components =
   let fed = zonesFed slot components
    in filter (Foldable.all (\zone -> Set.notMember zone fed) . costReads) components
 
--- CR 107.6 / 701.26b: does this component untap a permanent?
+-- CR 107.6 / 701.26b.
 costUntaps :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 costUntaps component = case component of
   CostComponent.UntapThis -> True
   CostComponent.TapPermanents turned -> TapPermanents.becoming turned == TapState.Untapped
   _ -> False
 
--- Does this part only tap or untap permanents?
 turnsOnly :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 turnsOnly component = case component of
   CostComponent.TapThis -> True
@@ -5349,14 +5027,12 @@ leavesTaps component = case component of
   CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Tap
   _ -> turnsOnly component || not (orderSensitive component)
 
--- Everything these components will spend out of a pool of objects, on whichever
--- axis each spends it (Parun.Types.ClaimAxis) -- what `jointlyPayable` asks
--- Hall's condition of, and what the MANA side is handed to ask it of these
--- claims and its sources' together.
+-- Everything these components will spend out of a pool of objects: what
+-- `jointlyPayable` asks Hall's condition of, and what the MANA side is handed
+-- to ask it of these claims and its sources' together.
 claimsOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Claim.Type.Claim]
 claimsOf board = claimsUnder (const board)
 
--- The same claims, each read off the board `supposed` has it paid on.
 claimsUnder :: Supposition -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Claim.Type.Claim]
 claimsUnder supposed slots pid oid = Maybe.mapMaybe (\component -> claimOf (supposed component) slots pid oid component)
 
@@ -5418,10 +5094,10 @@ stayingUnder supposed board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pi
       filled = Foldable.foldl' (movedToGraveyard pid) gs arrivals
    in (if rootedIn components then (staying [oid] 1 :) else id) (Maybe.mapMaybe candidatesOf components)
 
--- CR 118.3: a player can't pay a cost without the resources to pay it fully.
--- The mana part AND every component, measured against the CURRENT state, before
--- any part is paid: the mana window precedes the payment (CR 601.2g, 601.2h),
--- so a Mountain tapped for mana is still there to be sacrificed.
+-- CR 118.3, asked of the mana part AND every component against the CURRENT
+-- state, before any part is paid: the mana window precedes the payment (CR
+-- 601.2g, 601.2h), so a Mountain tapped for mana is still there to be
+-- sacrificed.
 --
 -- LIFE is measured across the two halves, a mana symbol being payable with life
 -- (CR 107.4f, K'rrik): measured separately, {G/P} plus "pay 2 life" reads as
@@ -5445,9 +5121,8 @@ canPay = canPayReading Map.empty
 -- order: payable as `canPay` measures it, or with its mills paid FIRST, so a
 -- toll's own mill feeds its graveyard exile (`payTagged` pays in that order).
 -- CR 601.2h's second pass puts a spell's mill last, so `canPay` itself does not
--- ask this. The combat-cost scenario
--- cr-508-1j-milling-first-feeds-the-exile-a-tithe-of-ashes-attacks is the
--- proof.
+-- ask this
+-- (cr-508-1j-milling-first-feeds-the-exile-a-tithe-of-ashes-attacks).
 --
 -- The milled board is the plain move, read off the library as `Event.millFrom`
 -- takes it: a replacement redirecting the mill (CR 614.1a) is the payment's
@@ -5468,15 +5143,15 @@ canPayToll pid oid cost gs =
           && canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost {Cost.components = rest} (Foldable.foldl' (movedToGraveyard pid) gs milled)
    in canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost gs || millsFirst
 
--- `canPay` with a slot map its components' criteria read, which is CR 118.12's
+-- `canPay` with the slot map its components' criteria read, for CR 118.12's
 -- resolution-time payment: the resolving object's slots, so Calim, Djinn
 -- Emperor's "two OTHER cards named Calim" can exclude the card its own discard
--- cost moved (Binding.discardedCard). `payReadingThen` is the payment it measures,
--- which takes out what `subject` can't pay as this does.
+-- cost moved (Binding.discardedCard). `payReadingThen` is the payment it
+-- measures.
 canPayReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPayReading slots subject pid oid stated gs =
   let swept = midPaymentSources pid gs
-      -- CR 601.2f: a computed payment is what the board at hand makes it.
+      -- CR 601.2f.
       fixed = fixComputedLife pid oid gs stated
       components = Cost.components stated
       totals = Maybe.maybeToList (Cost.mana stated)
@@ -5495,14 +5170,12 @@ canPayFrom opened sources slots subject pid oid stated gs = case withoutForbidde
   Nothing -> False
   Just Cost.MkCost {Cost.mana = Nothing} -> False
   Just cost@Cost.MkCost {Cost.mana = Just manaCost} ->
-    -- CR 701.67a's taps, weighed against the cost's own components as
-    -- canPaySomeCompletionGiven weighs them: `any` entry of the offer, on the
-    -- board at hand and then on those the mana abilities could leave
-    -- (`afterMana`).
+    -- CR 701.67a's taps, weighed against the cost's own components: `any` entry
+    -- of the offer, on the board at hand and then on those the mana abilities
+    -- could leave (`afterMana`).
     --
     -- No printed CR 118.14 clause reaches a caller of this one, so the mana is
-    -- spent as it is. Which CR 106.6-restricted mana is a supply is the
-    -- subject's question.
+    -- spent as it is.
     --
     -- The energy committed is a fence.
     let (pcs, off) = Projection.projectBoard gs
@@ -5529,8 +5202,8 @@ canPayFrom opened sources slots subject pid oid stated gs = case withoutForbidde
 -- components can't be paid as the board stands: a hand too short for one is no
 -- bar while Mana.mayDrawMidPayment holds, and CR 734.1 reverses the payment if
 -- it stays short. Only a discard stating no quality, a shared name being one
--- and different names another: the drawn card is face down (CR 121.8). The
--- scenario ormos-archive-keeper-cannot-discard-a-card-drawn-for-its-mana.
+-- and different names another: the drawn card is face down (CR 121.8)
+-- (ormos-archive-keeper-cannot-discard-a-card-drawn-for-its-mana).
 afterDraws :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [CostComponent.CostComponent Keyword.Type.Keyword]
 afterDraws board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid paysMana components =
   let discardsAnyCards component = case component of
@@ -5551,11 +5224,11 @@ afterDraws board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid paysM
 -- ability's OWN activation cost (CR 602.2b), rather than of the source: CR
 -- 107.5 and CR 302.6 gate only a cost holding {T} or {Q}.
 --
--- `canPay` above, with the mana half asked through Mana.supplyCapacity rather
--- than through this function: asking back through the plain capacity would not
--- terminate -- Transmogrant Altar's "{B}, {T}, Sacrifice a creature" would ask
--- whether its own {B} is payable by a walk that asks the same of the Altar --
--- and Mana.ForSupply cuts that question, the mana being carried as a DEMAND one
+-- The mana half is asked through Mana.supplyCapacity rather than through this
+-- function: asking back through the plain capacity would not terminate --
+-- Transmogrant Altar's "{B}, {T}, Sacrifice a creature" would ask whether its
+-- own {B} is payable by a walk that asks the same of the Altar -- and
+-- Mana.ForSupply cuts that question, the mana being carried as a DEMAND one
 -- level up instead.
 --
 -- CR 118.3 wants the Mana.ForOffer read: an activation whose mana part nothing
@@ -5569,15 +5242,14 @@ afterDraws board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid paysM
 -- unscaled.
 --
 -- CR 601.2f's TOTAL and not the printed route (CR 602.2b): under Heartstone,
--- Coal Golem's {3} is {2}. `manaActivationAdjustments` is the gather, and
--- Cost.tapForManaWith charges off the same one.
+-- Coal Golem's {3} is {2}. Cost.tapForManaWith must charge off the same gather,
+-- `manaActivationAdjustments`.
 --
 -- What a board says once for every route is read off `asked` ahead of the
--- route, so a sweep that applies this to one board and player shares it. No
--- test asserts it stays hoisted, by choice; see #578. The supply sweep under
--- this very capacity, which CR 118.3's read of a route's own mana part pays
--- from, is among it (#9296). The knot holds because that sweep asks ForSupply
--- alone (Mana.supplyCapacity), which never reads it.
+-- route, so a sweep that applies this to one board and player shares it, the
+-- supply sweep under this very capacity included. No test asserts it stays
+-- hoisted. The knot holds because that sweep asks ForSupply alone
+-- (Mana.supplyCapacity), which never reads it.
 manaActivations :: Mana.Capacity
 manaActivations asked@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
   let effects = Snapshot.playerRowsOf asked pid
@@ -5597,22 +5269,22 @@ manaActivations asked@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
             -- `charged`, every total it could come to, CR 118.7e and CR 601.2f
             -- leaving choices nobody has made yet.
             --
-            -- CR 107.3a: an X in a COMPONENT is announced only as the ability is
-            -- activated (tapForManaWith's Prompt.ChooseX), so the gate measures it at
-            -- X = 0, which no larger X charges less than: Springjack Pasture's
-            -- "Sacrifice X Goats" is offered beside no Goat
-            -- (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
+            -- CR 107.3a: an X in a COMPONENT is announced only as the ability
+            -- is activated (tapForManaWith's Prompt.ChooseX), so the gate
+            -- measures it at X = 0, which no larger X charges less than:
+            -- Springjack Pasture's "Sacrifice X Goats" is offered beside no
+            -- Goat (data/scenarios/mana's
+            -- cr-107-3a-405-6c-springjack-pasture-with-x-0 file).
             --
             -- CR 101.2 / 602.2b: and without what an effect forbids paying toward a
             -- mana ability (Yasharn, Implacable Earth), CR 118.6's unpayable Nothing
             -- where none of it is payable, so both readers refuse the route alike.
             adjusted = plusComponents adjustments (CostAmount.Engine.substituteAnnounced Binding.variableX 0 printedCost)
             cost = Maybe.fromMaybe adjusted {Cost.mana = Nothing} (withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ability) Nothing ManaNarrowing.none) pid oid gs adjusted)
-            -- CR 118.3 asked of the route's OWN mana part, which is the one conjunct
-            -- the two readers differ on. Mana.ForSupply models that mana as a DEMAND
-            -- instead (Mana.payableResolutionsGiven), so asking it here would both
-            -- double-charge the route and recurse forever -- an Altar asking whether
-            -- its own {B} is payable by a walk that asks the same of the Altar. CR
+            -- CR 118.3 asked of the route's OWN mana part, the one conjunct the
+            -- two readers differ on. Mana.ForSupply models that mana as a
+            -- DEMAND instead (Mana.payableResolutionsGiven), so asking it here
+            -- would both double-charge the route and recurse forever. CR
             -- 118.6's Nothing is still unpayable under both.
             charged = chargedUnder adjustments
             chargedUnder adjusting = foldMap (ListUtils.nubOrd . totalManas adjusting . Mana.substituteX 0) (Cost.mana cost)
@@ -5642,26 +5314,25 @@ manaActivations asked@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
             leftOf = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs)
          in if payable
               && sicknessOkGiven (Snapshot.grants asked) (Snapshot.projected asked) pid oid cost gs
-              -- CR 701.35a's "its activated abilities can't be activated", which reaches a
-              -- mana ability too. Here rather than in Mana.manaSourcesGiven, because this
-              -- is what BOTH of CR 605.3a's windows consult -- sickness's position above.
+              -- CR 701.35a reaches a mana ability too. Here rather than in
+              -- Mana.manaSourcesGiven, because this is what BOTH of CR 605.3a's
+              -- windows consult.
               && not (Detain.detained oid gs)
               -- CR 101.2 over CR 605.3a's permission: an effect saying this
-              -- permanent's activated abilities can't be activated, printed (Arrest)
-              -- or stored by a resolution (Deadlock Trap). Here for detain's reason,
-              -- BOTH of CR 605.3a's windows consulting this. Asked as ManaAbility, so
-              -- a row naming NonManaAbility is no answer here.
+              -- permanent's activated abilities can't be activated, printed
+              -- (Arrest) or stored by a resolution (Deadlock Trap). Asked as
+              -- ManaAbility, so a row naming NonManaAbility is no answer here.
               && not (ActivationProhibition.prohibitedGiven (Snapshot.projected asked) (Snapshot.grants asked) (Snapshot.activationProhibitions asked) (Game.abilityFacts AbilityKind.ManaAbility ability) oid gs)
-              -- CR 602.5's player-axis prohibition (Sen Triplets), read here for
-              -- detain's reason; CR 702.61b by contrast carves mana abilities out.
-              -- Reading the facts a row's criteria compare (Kang the Conqueror's
-              -- power-up) is a regression fence here. Asked as ManaAbility, so a row
-              -- naming NonManaAbility is no answer.
+              -- CR 602.5's player-axis prohibition (Sen Triplets); CR 702.61b
+              -- by contrast carves mana abilities out. Reading the facts a
+              -- row's criteria compare (Kang the Conqueror's power-up) is a
+              -- regression fence here. Asked as ManaAbility, so a row naming
+              -- NonManaAbility is no answer.
               && not (PlayerEffect.prohibitsActivatingGiven (Game.abilityFacts AbilityKind.ManaAbility ability) oid gs effects)
-              -- CR 602.5's printed "activate only ..." rider (CR 605.1), here for
-              -- sickness's and detain's reason: Parun.Engine.Activate refuses a mana
-              -- ability one conjunct before it reads the rider, so a rider read only
-              -- there is a rider nothing reads.
+              -- CR 602.5's printed "activate only ..." rider (CR 605.1):
+              -- Parun.Engine.Activate refuses a mana ability one conjunct
+              -- before it reads the rider, so a rider read only there is a
+              -- rider nothing reads.
               --
               -- CR 109.4a and CR 113.8 make `pid` the rider's "you", which Mana
               -- Cache's "during their turn" reads
@@ -5669,8 +5340,8 @@ manaActivations asked@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
               -- CR 602.1b's other instruction, who may activate at all, is
               -- Mana.routeAccess.
               --
-              -- Relaxed by the grants reaching it as Parun.Engine.Activatable's is
-              -- (Elvish Refueler), which data/scenarios' elvish-refueler cases prove.
+              -- Relaxed by the grants reaching it (data/scenarios's Elvish
+              -- Refueler file, "reactivates a spent exhaust ability").
               && ActivationRestriction.riderOk pid oid ability restrictions riderGrants gs
               then
                 Activations.MkActivations
@@ -5696,18 +5367,14 @@ manaActivations asked@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
 
 -- CR 601.2f's adjustments for a MANA ability's activation cost, gathered where
 -- CR 605.3b leaves no stack window for Parun.Engine.Activate to gather them in.
---
--- NO TARGETS either, and CR 605.1a is why there can be none: a mana ability
--- "doesn't target", so the set a reducer would be asked about is empty by the
--- rule rather than by this caller's position.
+-- The target set is empty by CR 605.1a.
 --
 -- The rule-702 keyword comes off the route's own ability
 -- (Production.manaRoutesOfGiven), since a mana ability can carry exhaust (CR
--- 702.177a; Loot, the Pathfinder), which Boom Scholar names.
+-- 702.177a).
 --
 -- AbilityKind.ManaAbility is exact by CR 605.1a, which also rules out a loyalty
--- ability: Carth the Lion, Suppression Field and Zirda, the Dawnwaker spare
--- every activation gathered here.
+-- ability.
 --
 -- `effects` is `pid`'s PlayerEffect.applying list on `gs`, or the part of it a
 -- supply is charged (manaActivations).
@@ -5715,9 +5382,9 @@ manaActivationAdjustments :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffe
 manaActivationAdjustments effects pid ability = PlayerEffect.activationCostAdjustmentsGiven effects pid Set.empty (Game.abilityFacts AbilityKind.ManaAbility ability)
 
 -- CR 107.3 / 602.2b: a mana ability's payment, with its printed {X} kept
--- (`announcing`) for Rosheen Meanderer's mana: Wizard's Rockets' "{X}, {T},
--- Sacrifice this artifact". The ability's own cost and not the route's, which
--- a caller may have substituted already (Cost.tapForManaWith's `payableAt`).
+-- (`announcing`) for Rosheen Meanderer's mana. The ability's own cost and not
+-- the route's, which a caller may have substituted already
+-- (Cost.tapForManaWith's `payableAt`).
 manaAbilityNarrowing :: Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ManaNarrowing.ManaNarrowing
 manaAbilityNarrowing = maybe ManaNarrowing.none (\ability -> announcing (ActivatedAbility.cost ability) ManaNarrowing.none)
 
@@ -5729,10 +5396,9 @@ manaAbilityNarrowing = maybe ManaNarrowing.none (\ability -> announcing (Activat
 -- across the two halves of one cost. The narrowing keeps the ability's printed
 -- {X} (`manaAbilityNarrowing`), which the cost here no longer has.
 --
--- ANY total CR 601.2f could reach (`charged`, manaActivations'): the
--- reduction's hybrid halves (CR 118.7e) and the order of several reductions are
--- the payer's, so a cost this refuses has to be one NO resolution could have
--- paid.
+-- ANY total CR 601.2f could reach (`charged`, manaActivations'): the hybrid
+-- halves (CR 118.7e) and the order of several reductions are the payer's, so a
+-- cost this refuses has to be one NO resolution could have paid.
 manaPartPayable :: Mana.Sources -> [ManaCost.ManaCost] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> Cost.Cost Keyword.Type.Keyword -> [CounterClaim.CounterClaim Keyword.Type.Keyword] -> [Claim.Type.Claim] -> GameState.GameState -> Bool
 manaPartPayable sources charged pid oid named narrowing cost counters claims gs =
   let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing
@@ -5758,29 +5424,24 @@ manaPartPayable sources charged pid oid named narrowing cost counters claims gs 
           charged
 
 -- How many times IN A ROW a cost already known to be payable once could be
--- paid: what makes Ashnod's Altar beside two creatures two mana activations,
--- and Treasonous Ogre ("Pay 3 life: Add {R}") at 20 life six.
+-- paid: two for Ashnod's Altar beside two creatures.
 --
 -- The SMALLEST ceiling the cost's resources impose (CR 118.3's "fully"). Four
 -- are counted, each totalled over the WHOLE cost and then divided, since two
 -- components spending the same resource and asked separately would each get the
 -- whole of it: OBJECTS, through Parun.Engine.Claim.repeats, untapped-ness among
--- them (ClaimAxis.Tapping), so Heritage Druid beside nine untapped Elves is
--- three activations; LIFE (CR 119.4, `lifeOwedBy`); ENERGY (CR 107.14,
--- `energyOwedBy`); and COUNTERS (CR 122.1), through Claim.counterRepeats, so
--- Workhorse's four +1\/+1 counters are four.
+-- them (ClaimAxis.Tapping); LIFE (CR 119.4, `lifeOwedBy`); ENERGY (CR 107.14,
+-- `energyOwedBy`); and COUNTERS (CR 122.1), through Claim.counterRepeats.
 --
 -- Anything else is `uncountedCeiling`'s, one component at a time: a THRESHOLD
 -- on an aggregate there counts the disjoint selections reaching it, and most of
 -- the rest cap the answer at 1. A cost imposing no ceiling at all -- a CR
--- 701.68a blight alone -- answers 1 too. A cost of mana ALONE (Orochi
--- Leafcaller's {G}) is limited by nothing here and answers
--- Mana.unlimitedRepeats: a mana part is a demand the supply walk charges once
--- per activation, and Mana.repeatsWithin holds the count to what that walk
--- could use, save where Mana.converts takes the route off the walk. One costing
--- {0} is limited by nothing at all (Mana.endless). An announced {X} in it
--- answers 1, each activation announcing its own. The offer paths
--- (Mana.manaSourcesGiven, tapForMana) read only whether the count exceeds 0.
+-- 701.68a blight alone -- answers 1 too. A cost of mana ALONE is limited by
+-- nothing here and answers Mana.unlimitedRepeats: a mana part is a demand the
+-- supply walk charges once per activation, and Mana.repeatsWithin holds the
+-- count to what that walk could use, save where Mana.converts takes the route
+-- off the walk. One costing {0} is limited by nothing at all (Mana.endless). An
+-- announced {X} in it answers 1, each activation announcing its own.
 --
 -- Understating is the safe direction, and why the uncounted components cap
 -- rather than divide: a supply too large offers a cast that then cannot be
@@ -5815,9 +5476,9 @@ repeatsOf pid oid cost gs =
 
 -- The ceiling ONE component imposes that `repeatsOf`'s four totals do not
 -- already carry, or Nothing where one of them does or where it spends nothing
--- that runs out. 1 for every resource this module cannot count. EXACT for CR
--- 107.5's {T}, CR 107.6's {Q} and CR 606.4's loyalty (CR 606.3 allows one
--- loyalty ability per turn whatever the counters allow).
+-- that runs out. 1 for every resource this module cannot count, an
+-- UNDERSTATEMENT and `repeatsOf`'s safe direction. EXACT for CR 107.5's {T}, CR
+-- 107.6's {Q} and CR 606.4's loyalty (CR 606.3).
 --
 -- `claims` are the whole cost's, which a threshold arm reads to learn whether
 -- it is the only component drawing on its pool. EXHAUSTIVE with no wildcard.
@@ -5831,12 +5492,12 @@ uncountedCeiling pid oid claims gs component =
           then thresholdRepeats (toInteger threshold) amounts
           else 1
    in case component of
-        -- Zero, not the 1 the uncounted components take: an unannounced X cannot be
-        -- paid even once (`canPayComponent`). Unreachable, since `manaActivations`
-        -- asks canPayComponent of every component before reaching `repeatsOf`.
+        -- Zero, not the 1 the uncounted components take: an unannounced X
+        -- cannot be paid even once. Unreachable, since `manaActivations` asks
+        -- `canPayComponent` of every component before reaching `repeatsOf`.
         _ | componentUnannounced component -> Just 0
         -- 1 for a group kept apart, whose repeats `objectCeiling` overstates
-        -- (Claim.repeats): an UNDERSTATEMENT and the header's safe direction.
+        -- (Claim.repeats).
         CostComponent.Sacrifice sacrifice | not (Set.null (Sacrifice.differentIn sacrifice)) -> Just 1
         -- Counted by `objectCeiling`.
         CostComponent.Sacrifice {} -> Nothing
@@ -5856,9 +5517,7 @@ uncountedCeiling pid oid claims gs component =
         -- 1 where the cards must share a value, DiscardCards' arm above.
         CostComponent.MoveCardsFromGraveyard move | Maybe.isJust (MoveCardsFromGraveyard.sharing move) -> Just 1
         CostComponent.MoveCardsFromGraveyard {} -> Nothing
-        -- 1, and counted by none of the four totals: `claimOf` states no claim for
-        -- this component either, Forage's answer below and for its reason. An
-        -- UNDERSTATEMENT and the header's safe direction.
+        -- 1: `claimOf` states no claim for this component.
         CostComponent.ExileMaterials {} -> Just 1
         CostComponent.ExileTopFromGraveyard _ -> Nothing
         CostComponent.PutExiledIntoGraveyard _ -> Nothing
@@ -5873,14 +5532,13 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.PayComputedLife _ -> Nothing
         CostComponent.TapThis -> Just 1
         CostComponent.UntapThis -> Just 1
-        -- 1, an UNDERSTATEMENT and the header's safe direction: CR 701.43b lets one
-        -- permanent pay any number of exerts.
+        -- 1, an UNDERSTATEMENT: CR 701.43b lets one permanent pay any number of
+        -- exerts.
         CostComponent.ExertThis -> Just 1
-        -- A THRESHOLD on an aggregate, so NOT `objectCeiling`'s division: four 1/1s
-        -- pay a total power of 3 once, not four times. `thresholdRepeats` over the
-        -- candidates' powers, `canPayComponent`'s pool and reading -- six 1/1s are two
-        -- activations of Synthetic Muster Dynamo (Parun.ManaSpec). A threshold of 0
-        -- taps nothing and imposes nothing.
+        -- A THRESHOLD on an aggregate, so NOT `objectCeiling`'s division: four
+        -- 1/1s pay a total power of 3 once, not four times (Parun.ManaSpec's
+        -- Synthetic Muster Dynamo). A threshold of 0 taps nothing and imposes
+        -- nothing.
         CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower threshold _ keyword act)
           | threshold > 0 ->
               Just
@@ -5891,12 +5549,11 @@ uncountedCeiling pid oid claims gs component =
                 )
           | otherwise -> Nothing
         -- TapForTotalPower's arm above one zone over: CR 701.59a's number is a
-        -- threshold on total mana value, so three one-drops collect evidence 3 once,
-        -- not three times. A FENCE: Cryptex, the one printed mana ability collecting
-        -- evidence, also charges {T}.
+        -- threshold on total mana value. A FENCE: the one printed mana ability
+        -- collecting evidence also charges {T}.
         CostComponent.ExileCardsTotalling exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed threshold) Comparison.AtLeast 0 tally _ zone)
-          -- 1 for card types, the header's understatement: one card's are no
-          -- amount `alone` can divide the pool by.
+          -- 1 for card types: one card's are no amount `alone` can divide the
+          -- pool by.
           | threshold > 0 && tally == CardTally.CardTypes -> Just 1
           | threshold > 0 ->
               Just
@@ -5906,8 +5563,8 @@ uncountedCeiling pid oid claims gs component =
                     (fmap (\candidate -> Filter.shareTotal [tallyShare tally candidate gs]) (totallingCandidates (Snapshot.each gs) Map.empty pid oid exile))
                 )
           | otherwise -> Nothing
-        -- 1, the header's understatement: an exact total or a fewest is not a
-        -- floor `alone` can divide the pool by. Unannounced, the guard's answer.
+        -- 1: an exact total or a fewest is not a floor `alone` can divide the
+        -- pool by. Unannounced, the guard's answer.
         CostComponent.ExileCardsTotalling _ -> Just 1
         CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> uncountedCeiling pid oid claims gs (CostComponent.ExileCardsTotalling (evidenceExile n))
         -- The guard's answer above, which this arm never reaches.
@@ -5915,10 +5572,8 @@ uncountedCeiling pid oid claims gs component =
         -- The Fixed arm above at the amount no targets fix: CR 605.3b's mana ability has no
         -- CR 601.2c step (fixComputed).
         CostComponent.CollectEvidenceOfTargets -> uncountedCeiling pid oid claims gs (fixComputed Map.empty gs component)
-        -- Counted by `objectCeiling`, on `turnAxis`: the count is exact, so the
-        -- pool of candidates divided by it is how many times in a row the
-        -- component can be paid. Heritage Druid's nine Elves are three activations
-        -- (Parun.ManaSpec). 1 where they must share a creature type, Sacrifice's
+        -- Counted by `objectCeiling`, on `turnAxis` (Parun.ManaSpec's Heritage
+        -- Druid). 1 where they must share a creature type, Sacrifice's
         -- different names above and for its reason.
         CostComponent.TapPermanents tap | Maybe.isJust (TapPermanents.sharing tap) -> Just 1
         CostComponent.TapPermanents {} -> Nothing
@@ -5929,40 +5584,35 @@ uncountedCeiling pid oid claims gs component =
         -- Counted by `counterCeiling`, CR 122.1.
         CostComponent.RemoveCountersFromThis _ -> Nothing
         -- Counted by `counterCeiling` too, but for one removing every counter,
-        -- which `counterClaimOf` states no claim for: 1, the header's
-        -- understatement.
+        -- which `counterClaimOf` states no claim for.
         CostComponent.RemoveCounters removal
           | CountersFromPermanents.count removal == ObjectCount.Every -> Just 1
           | otherwise -> Nothing
-        -- Nothing: this component PUTS counters on, so it spends nothing that runs
-        -- out, and repeating it is bounded by whatever else the cost spends. Blight's
-        -- arm below and for its reason; a FENCE, no mana ability in `data/cards/`
-        -- pairing it with a counted resource.
+        -- Nothing: this component PUTS counters on, so it spends nothing that
+        -- runs out. A FENCE, no mana ability in `data/cards/` pairing it with a
+        -- counted resource.
         CostComponent.PutCountersOnThis _ -> Nothing
         CostComponent.PutCountersOnPayer _ -> Nothing
-        -- Nothing, the arm above's answer: CR 701.20c lets a revealed card be
-        -- revealed again, so CR 701.20b spends nothing. A FENCE, the arm above's.
+        -- Nothing: CR 701.20c lets a revealed card be revealed again, so CR
+        -- 701.20b spends nothing. A FENCE, the arm above's.
         CostComponent.RevealCardsFromHand _ -> Nothing
-        -- Nothing, the arm above's answer: neither of CR 701.4a's halves spends
-        -- anything. A FENCE, the arm above's.
+        -- Nothing: neither of CR 701.4a's halves spends anything. A FENCE, the
+        -- arm above's.
         CostComponent.Behold _ -> Nothing
-        -- 1, ExileMaterials' answer above and for its reason: `claimOf` states no
-        -- claim for this component. An understatement, the header's safe direction.
+        -- 1: `claimOf` states no claim for this component.
         CostComponent.BeholdAndExile _ -> Just 1
-        -- Nothing: CR 701.68a puts counters on a creature and takes nothing out of
-        -- any pool, and CR 704.3 checks no state-based action inside CR 601.2g's
-        -- mana window, so the creature blighted stays to be blighted again. The rest
-        -- of the cost is the bound -- Synthetic Withering Font's life (Parun.ManaSpec).
+        -- Nothing: CR 701.68a takes nothing out of any pool, and CR 704.3
+        -- checks no state-based action inside CR 601.2g's mana window, so the
+        -- creature blighted stays to be blighted again (Parun.ManaSpec's
+        -- Synthetic Withering Font).
         CostComponent.Blight _ -> Nothing
-        -- 1, and counted by none of the four totals: `claimOf` states no claim for
-        -- this component, so `objectCeiling` has no pool to divide. An UNDERSTATEMENT
-        -- -- a graveyard of nine pays three forages -- and the header's safe direction.
+        -- 1: `claimOf` states no claim for this component. An UNDERSTATEMENT: a
+        -- graveyard of nine pays three forages.
         CostComponent.Forage _ -> Just 1
-        -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+        -- CR 706.1's roll, FlipCoin's answer just below.
         CostComponent.RollDie _ -> Nothing
-        -- Nothing, Blight's answer above: nothing in rule 705 bounds how many coins a
-        -- player may flip, so the rest of the cost is the bound. A FENCE,
-        -- PutCountersOnThis' above.
+        -- Nothing: nothing in rule 705 bounds how many coins a player may flip.
+        -- A FENCE, PutCountersOnThis' above.
         CostComponent.FlipCoin -> Nothing
         -- 1: `claimOf` states no claim, so there is no pool to divide, and rule
         -- 702.174a's cost is offered once per gift ability
@@ -5971,11 +5621,10 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.PlayersAct _ -> Nothing
         CostComponent.AddMana _ -> Nothing
         CostComponent.GainControl _ -> Nothing
-        -- 1: `claimOf` states no claim, and each card printing it prints the cost once.
+        -- 1: `claimOf` states no claim.
         CostComponent.ChooseQuality _ -> Just 1
-        -- 1, and counted by none of the four totals: rule 701.67a's licence spends
-        -- nothing, so `objectCeiling` has no pool to divide. An
-        -- UNDERSTATEMENT and the header's safe direction.
+        -- 1: rule 701.67a's licence spends nothing, so `objectCeiling` has no
+        -- pool to divide.
         CostComponent.Waterbend _ -> Just 1
         CostComponent.WaterbendInstead _ -> Just 1
         CostComponent.TapInsteadOfMana _ -> Just 1
@@ -6052,8 +5701,6 @@ lifeTotalOf pid gs = case Map.lookup pid (GameState.players gs) of
 
 -- CR 118.3 for the castability / activatability gate: is SOME nonhybrid
 -- equivalent of this cost (CR 601.2b) payable, measured at CR 601.2f's total?
--- The same predicate Mana.announce's `stillPayable` asks of the routes it
--- offers.
 --
 -- The COMPLETION has to come first: CR 118.7a's reductions come off the generic
 -- mana component, and a symbol still spelled {2/R} has none for them to bite
@@ -6063,7 +5710,7 @@ lifeTotalOf pid gs = case Map.lookup pid (GameState.players gs) of
 -- 107.4f), having already removed the symbol that commits it, so it joins the
 -- components' demand without double-counting. `total_` answers one total per CR
 -- 118.7e resolution, and this asks `any` of them: a cost this gate refuses has
--- to be one NO half could have paid (#595).
+-- to be one NO half could have paid.
 --
 -- `substitute` is CR 702.51b's, CR 702.66b's, CR 702.126b's and CR 701.67a's
 -- offer, applied AFTER `total_` because those rules place it after the total
@@ -6202,10 +5849,9 @@ drawsOnCards component = case component of
   CostComponent.PayManaCostOf _ -> False
 
 -- The mana sources CR 605.3a OFFERS: every object whose mana ability this
--- player could activate right now, whatever that activation itself costs.
--- Exactly Action.legalActions' ActivateManaAbility offers, and NOT the list a
--- payability GATE is judged against: that is supplyManaSourcesGiven below, and
--- NEITHER contains the other.
+-- player could activate right now, whatever that activation itself costs. NOT
+-- the list a payability GATE is judged against: that is supplyManaSourcesGiven
+-- below, and NEITHER contains the other.
 activationManaSourcesGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> [ObjectId.ObjectId]
 activationManaSourcesGiven = Mana.manaSourcesGiven Set.empty manaActivations
 
@@ -6220,8 +5866,7 @@ activationManaSourcesGiven = Mana.manaSourcesGiven Set.empty manaActivations
 --
 -- `stackedManaActivations` only REMOVES them: every caller is gating an action
 -- CR 601.2a or CR 602.2a puts on the stack BEFORE its cost is paid, which
--- closes CR 307.5's window. Grinning Ignus in that window is an offer that is
--- no supply.
+-- closes CR 307.5's window.
 supplyManaSourcesGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> Mana.Sources
 supplyManaSourcesGiven = Mana.supplySourcesGiven (stackedManaActivations manaActivations)
 
@@ -6232,8 +5877,8 @@ supplyManaSourcesGiven = Mana.supplySourcesGiven (stackedManaActivations manaAct
 -- CR 307.5's empty-stack conjunct is the only window that move closes. Asked of
 -- the RIDER (ActivationRestriction.needsEmptyStack) and not of the live
 -- TurnRegisters.stack: this runs one step ahead of the move, and an empty stack
--- here would count Grinning Ignus as a supply for a cast that closes its window
--- (#2005).
+-- here would count Grinning Ignus as a supply for a cast that closes its
+-- window.
 --
 -- CR 605.3a's priority window is untouched (activationManaSourcesGiven), so the
 -- mana can be floated first. The IN-PAYMENT window needs no arm of its own: the
@@ -6244,14 +5889,11 @@ stackedManaActivations = midPayment . narrowedBy ActivationRestriction.needsEmpt
 
 -- CR 602.5e inside CR 605.3a's payment windows: a route whose rider keeps it to
 -- the priority window (ActivationRestriction.refusedMidPayment) is no route
--- while something is being paid for. Rhystic Cave's "Activate only as an
--- instant", which its ruling reads as forbidding exactly this, is what keeps
--- its "unless any player pays {1}" from leaving a payment short: the mana a
--- paid gate withholds was never counted as supply and never offered mid-payment.
+-- while something is being paid for (Rhystic Cave's ruling), so the mana a paid
+-- gate withholds is never counted as supply or offered mid-payment.
 midPayment :: Mana.Capacity -> Mana.Capacity
 midPayment = narrowedBy ActivationRestriction.refusedMidPayment
 
--- This capacity less every route with such a rider.
 narrowedBy :: (ActivationRestriction.Type.ActivationRestriction -> Bool) -> Mana.Capacity -> Mana.Capacity
 narrowedBy refuses capacity board pid =
   let measured = capacity board pid
@@ -6260,11 +5902,10 @@ narrowedBy refuses capacity board pid =
           then Mana.noActivations
           else measured measure oid cost restrictions ability
 
--- The same question given a board the CALLER has already walked. Build
--- `sources` with supplyManaSourcesGiven. The
--- components are asked over `board` after withoutForbiddenPayments has taken
--- out what `subject` can't pay. `costClauses` is Mana.costClausesFor's answer
--- for `subject` on `gs`.
+-- `canPaySomeCompletion` given a board the CALLER has already walked. Build
+-- `sources` with supplyManaSourcesGiven. The components are asked over `board`
+-- after withoutForbiddenPayments has taken out what `subject` can't pay.
+-- `costClauses` is Mana.costClausesFor's answer for `subject` on `gs`.
 canPaySomeCompletionGiven :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> Bool
 canPaySomeCompletionGiven slots subject spending costClauses sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid total_ substitute stated =
   let -- The total and what each part of it reads are settled before the mana
@@ -6273,7 +5914,6 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board@(Snap
       completed = fmap (\(symbols, life) -> (total_ (ManaCost.MkManaCost symbols), life)) (foldMap (Mana.completions . ManaCost.unwrap) (Cost.mana stated))
       totals = Foldable.concatMap fst completed
       owesLife = lifeOwedBy pid oid gs (Cost.components stated) > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife sources
-      -- Swept with the spell on the stack, as Parun.Engine.Cast.castSources is.
       sweeping state = supplyManaSourcesGiven (Snapshot.whole (Game.asSpell pid oid state)) pid
       -- Delve reads the graveyard a sacrifice for mana would first fill, with a
       -- card and no token (CR 111.7). What exiles the card now may be sacrificed
@@ -6294,17 +5934,16 @@ canPaySomeCompletionOn opened slots subject spending costClauses sources board@(
   Just Cost.MkCost {Cost.mana = Nothing} -> False
   Just permitted@Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost symbols)} ->
     let cost = permitted {Cost.components = afterDraws board slots pid oid paysMana (Cost.components permitted)}
-        -- CR 601.2g asks of the TOTAL cost, so Thalia, Guardian of Thraben's
-        -- {1} opens the window over an alternative cost printing no mana.
+        -- CR 601.2g asks of the TOTAL cost, so an increase opens the window
+        -- over an alternative cost printing no mana.
         paysMana = Foldable.any (\(completed, _) -> not (Foldable.all (Foldable.null . ManaCost.unwrap) (total_ (ManaCost.MkManaCost completed)))) (Mana.completions symbols)
         outside = lifeOwedBy pid oid gs (Cost.components cost)
         outsideEnergy = energyOwedBy (Cost.components cost)
         outsideCounters supposed = counterClaimsUnder supposed slots pid oid (Cost.components cost)
         -- CR 702.51b's and CR 702.66b's substitutes come with components of
         -- their own (`manaSubstitutions`), which CR 118.3 weighs together with
-        -- the cost's: a creature tapped for convoke is one the printed cost
-        -- cannot also tap. So the claims are asked of the UNION, once per
-        -- entry; the no-substitute entry is answered out of the hoisted `own`.
+        -- the cost's. So the claims are asked of the UNION, once per entry; the
+        -- no-substitute entry is answered out of the hoisted `own`.
         claimsWith supposed own extra = if Foldable.null extra then own else payableUnder [] board slots pid oid (Cost.components cost <> substituteComponents extra) supposed
         completions = Mana.completionsUnder spending symbols
         payable supposed own entries =
@@ -6328,11 +5967,9 @@ canPaySomeCompletionOn opened slots subject spending costClauses sources board@(
         ownStanding = ownUnder standing
         -- CR 601.2g-h: a cost the board at hand can't pay is asked of the
         -- boards the mana abilities could leave (`afterMana`), but only where
-        -- one of them lets a component be paid or a substitute reach further:
-        -- Ashnod's Altar may sacrifice the card a delve then exiles, one may
-        -- put the last counter a part removes (`withCounters`), and a cost part
-        -- and a mana ability may both draw on the graveyard.
-        -- data/scenarios/cost's cr-601-2g files are the proof.
+        -- one of them lets a component be paid or a substitute reach further
+        -- (data/scenarios/cost's "treasure cruise delves the bears ashnod's
+        -- altar sacrificed").
         entriesUnder supposed mana =
           let entries = substitute supposed mana
            in if Maybe.isNothing ownStanding || Foldable.any costFedByMana (Cost.components cost) || Natural.length entries > Natural.length (substitute standing mana) then entries else []
@@ -6342,9 +5979,9 @@ canPaySomeCompletionOn opened slots subject spending costClauses sources board@(
 -- CR 601.2g's other half: the zone whose cards this component draws on, a
 -- graveyard or the payer's hand, so more of them there never make it harder to
 -- pay. Craft's materials and a forage draw on a graveyard beside the
--- battlefield. `fedInto` reads it.
+-- battlefield.
 --
--- EXHAUSTIVE with no wildcard, ManaAbility.costFills' posture.
+-- EXHAUSTIVE with no wildcard.
 costReads :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Zone.Zone
 costReads component = case component of
   CostComponent.Forage _ -> Just Zone.Graveyard
@@ -6357,9 +5994,9 @@ costReads component = case component of
   CostComponent.DiscardCards {} -> Just Zone.Hand
   CostComponent.MoveCardsFromHand _ -> Just Zone.Hand
   CostComponent.PutCardFromHandOntoBattlefield _ -> Just Zone.Hand
-  -- Goldmeadow Stalwart reveals the card its sneak cost returned. A card beheld
-  -- may be on the battlefield instead (CR 701.4a), but not where only the card
-  -- has the quality, as with a face-down permanent (CR 708.2).
+  -- The card revealed may be one the cost returned. A card beheld may be on the
+  -- battlefield instead (CR 701.4a), but not where only the card has the
+  -- quality, as with a face-down permanent (CR 708.2).
   --
   -- Unprinted: a cost listing one of these ahead of the part returning the card,
   -- which `payKeeping` would then pay first.
@@ -6423,11 +6060,6 @@ costReadsGraveyard component = costReads component == Just Zone.Graveyard
 -- CR 903.4 / 702.124c: the colours in the payer's commanders' combined colour
 -- identity, undefined without a commander (CR 903.4f). An empty identity is 0
 -- (War Room's ruling, 2020-11-10).
---
--- CR 402.1: the cards in the payer's hand.
---
--- CR 122.1: the counters of one kind on `oid`, the permanent the cost is on,
--- times the life each asks.
 computedLifeOf :: ComputedLife.ComputedLife Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Type.Natural
 computedLifeOf computed pid oid gs = case computed of
   ComputedLife.HalfLife rounding ->
@@ -6441,14 +6073,14 @@ computedLifeOf computed pid oid gs = case computed of
 
 -- CR 101.2 / 601.2h / 602.2b / 118.12: the cost as `pid` may pay it toward
 -- `subject` under the effects saying they can't make some payment toward it
--- (Karn's Sylex, Yasharn, Implacable Earth) or that the resolving spell or
--- ability can't cause it (Tamiyo, Collector of Tales), read on `gs`. Nothing
--- where it can't be paid at all: it owes life that can't be paid (CR 119.4b),
--- acts on its own source, which can't be so acted on, or on every matching
--- object where one can't be. Otherwise each other sacrifice's, discard's or
--- exile's candidates, a forage's Food among them (CR 701.61a), lose the objects
--- that can't be paid with. data/scenarios/yasharn-implacable-earth and
--- data/scenarios/cant-pay-life prove it.
+-- (Yasharn, Implacable Earth) or that the resolving spell or ability can't
+-- cause it (Tamiyo, Collector of Tales), read on `gs`. Nothing where it can't
+-- be paid at all: it owes life that can't be paid (CR 119.4b), acts on its own
+-- source, which can't be so acted on, or on every matching object where one
+-- can't be. Otherwise each other sacrifice's, discard's or exile's candidates,
+-- a forage's Food among them (CR 701.61a), lose the objects that can't be paid
+-- with (data/scenarios/yasharn-implacable-earth's "village rites sacrifices the
+-- dryad arbor").
 withoutForbiddenPayments :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Maybe (Cost.Cost Keyword.Type.Keyword)
 withoutForbiddenPayments slots subject pid oid gs cost =
   let components = Cost.components cost
@@ -6474,7 +6106,6 @@ withoutForbiddenPayments slots subject pid oid gs cost =
       without act criterion
         | Map.member act forbidden = Filter.Type.And [criterion, Filter.Type.Not (Filter.Type.Or (fmap Filter.Type.IsObject (filter (forbids act) (among act))))]
         | otherwise = criterion
-      -- `Every` matching object is refused where one of them is forbidden.
       counted act candidates count narrowing = case count of
         ObjectCount.Every
           | Foldable.any (forbids act) candidates -> Nothing
@@ -6487,8 +6118,8 @@ withoutForbiddenPayments slots subject pid oid gs cost =
           | forbids CausedAct.Discard oid -> Nothing
         CostComponent.MoveThisFrom move
           | MoveThisFrom.destination move == CostDestination.Exile && forbids CausedAct.Exile oid -> Nothing
-        -- CR 701.61a's Food is a sacrifice too, so only the Foods left
-        -- stay candidates; three graveyard cards still pay it.
+        -- CR 701.61a's Food is a sacrifice too; three graveyard cards still pay
+        -- it.
         CostComponent.Forage foods -> Just (CostComponent.Forage (without CausedAct.Sacrifice foods))
         CostComponent.Sacrifice sacrifice ->
           let criterion = Sacrifice.whichPermanents sacrifice
@@ -6512,19 +6143,17 @@ withoutForbiddenPayments slots subject pid oid gs cost =
             then Just cost
             else (\allowed -> cost {Cost.components = allowed}) <$> traverse narrowed components
 
--- Does a forage cost's Filter admit this Food, read from `oid`'s frame as
--- every other cost criterion is? Not one that can't be sacrificed (CR 101.2,
--- 118.3): Assault Suit's 2014-11-07 ruling. The cr-701-61a scenarios under
--- data/scenarios/forage named for it prove both halves.
+-- Does a forage cost's Filter admit this Food, read from `oid`'s frame? Not one
+-- that can't be sacrificed (CR 101.2, 118.3): Assault Suit's 2014-11-07 ruling
+-- (data/scenarios/forage's "a food assault suit keeps from being sacrificed").
 admitsFood :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> ObjectId.ObjectId -> Bool
 admitsFood pid oid foods gs candidate = Filter.matches (Projection.sourceContext gs (Just pid) oid) (Projection.viewOfObject candidate gs) foods && not (ObjectRestriction.cantBeSacrificed candidate gs)
 
 -- CR 601.2f: a computed life cost is fixed to a number once, against the board
 -- as the total cost is determined, so a CR 601.2g mana ability that pays life
--- cannot move it. Applied by `announce`, the seam a cast, an activation and a
--- CR 118.12 payment each pass before paying; Parun.CostSpec's Murderous
--- Betrayal case is the proof. An undefined amount stays unfixed, which
--- `canPayComponent` refuses (CR 903.4f).
+-- cannot move it (data/scenarios/cost's
+-- cr-601-2f-murderous-betrayal-s-half-is-fixed-before-mana). An undefined
+-- amount stays unfixed, which `canPayComponent` refuses (CR 903.4f).
 fixComputedLife :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 fixComputedLife pid oid gs cost =
   let fixed component = case component of
@@ -6533,11 +6162,9 @@ fixComputedLife pid oid gs cost =
    in cost {Cost.components = fmap fixed (Cost.components cost)}
 
 -- CR 601.2f: a component whose amount the targets compute, fixed to the amount
--- `slots` give it -- CR 601.2c's targets, or the aiming a gate measures. Urgent
--- Necropsy's "the total mana value of the permanents this spell targets": each
--- DISTINCT object once, so an artifact creature named by two of its slots counts
--- once, and only those still on the battlefield, which is what a permanent is
--- (CR 110.1). A player target has no mana value and is not in `slots`.
+-- `slots` give it -- CR 601.2c's targets, or the aiming a gate measures. Each
+-- DISTINCT object counts once, so an artifact creature named by two slots
+-- counts once, and only those still on the battlefield (CR 110.1).
 fixComputed :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> CostComponent.CostComponent Keyword.Type.Keyword -> CostComponent.CostComponent Keyword.Type.Keyword
 fixComputed slots gs component
   | targetComputed component =
@@ -6546,9 +6173,8 @@ fixComputed slots gs component
   | otherwise = component
 
 -- fixComputed over a whole cost. Urgent Necropsy's ruling locks its X in once
--- the targets are chosen and before any of the cost is paid, which is where
--- Parun.Engine.Cast.castProposed and Parun.Engine.Activate.activateAbility call
--- this.
+-- the targets are chosen and before any of the cost is paid, which is where a
+-- caller must call this.
 fixComputedIn :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 fixComputedIn slots gs cost = cost {Cost.components = fmap (fixComputed slots gs) (Cost.components cost)}
 
@@ -6615,14 +6241,9 @@ targetComputed component = case component of
 
 -- | CR 601.2b: the reserved slot a payment of this component binds for a later
 -- "if" to read through Quantity.WasBound, known from the announcement alone --
--- what CR 700.2's mode count asks of a cost not yet paid (Pyrrhic Strike's "if
--- this spell's additional cost was paid, choose both instead";
--- Parun.Engine.Cast's `settledAs`), and what CR 601.2f's total asks of one
--- (Bite Down on Crime's "if evidence was collected"; selfReductions). Blight's
--- arm is the one a printing's mode count reaches and CollectEvidence's the one
--- a printing's reduction does; the others are the same fact about
--- `payComponent`'s arms, and Parun.CardSpec's slot lint reads them all.
--- EXHAUSTIVE with no wildcard, so a new recording component answers here.
+-- what CR 700.2's mode count and CR 601.2f's total ask of a cost not yet paid
+-- (selfReductions). Must agree with `payComponent`'s arms. EXHAUSTIVE with no
+-- wildcard, so a new recording component answers here.
 announcedRecord :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe SlotName.SlotName
 announcedRecord component = case component of
   CostComponent.CollectEvidenceOfTargets -> Just Binding.collectedEvidence
@@ -6690,21 +6311,20 @@ announcedRecords = Set.fromList . Maybe.mapMaybe announcedRecord . Cost.componen
 
 -- CR 119.4's payments a cost owes OUTSIDE its mana part, added up -- what CR
 -- 118.3 makes the mana part's own life share a total with. Total, so a new
--- life-spending component cannot be added without answering here. The payer and
--- the board are PayComputedLife's, whose amount is measured against them.
+-- life-spending component cannot be added without answering here.
 lifeOwedBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Natural.Type.Natural
 lifeOwedBy pid oid gs = Foldable.sum . fmap (lifeOwedByComponent pid oid gs)
 
 lifeOwedByComponent :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostComponent.CostComponent Keyword.Type.Keyword -> Natural.Type.Natural
 lifeOwedByComponent pid oid gs component = case component of
   CostComponent.PayLife (CostAmount.Fixed n) -> n
-  -- 0, an unannounced X naming no amount to owe. Not a claim that this component
-  -- is free: `canPayComponent` refuses it outright.
+  -- 0, an unannounced X naming no amount to owe. NOT free: `canPayComponent`
+  -- refuses it outright.
   CostComponent.PayLife _ -> 0
-  -- CR 118.3: shares a total with the life a mana ability spends. Parun.CostSpec's
-  -- "CR 118.3 Murderous Betrayal's half and Mana Confluence's life are weighed
-  -- together" is the proof.
-  -- 0 where undefined, which `canPayComponent` refuses outright.
+  -- CR 118.3: shares a total with the life a mana ability spends
+  -- (Parun.CostSpec's "CR 118.3 Murderous Betrayal's half and Mana Confluence's
+  -- life are weighed together"). 0 where undefined, which `canPayComponent`
+  -- refuses outright.
   CostComponent.PayComputedLife computed -> Maybe.fromMaybe 0 (computedLifeOf computed pid oid gs)
   CostComponent.TapThis -> 0
   CostComponent.UntapThis -> 0
@@ -6760,17 +6380,15 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
 
--- CR 107.14's payments a cost owes outside its mana part, added up --
--- `lifeOwedBy`'s energy sibling, and what `repeatsOf`'s energyCeiling divides
--- by. Total for lifeOwedBy's reason.
+-- CR 107.14's payments a cost owes outside its mana part, added up. Total for
+-- lifeOwedBy's reason.
 energyOwedBy :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Natural.Type.Natural
 energyOwedBy = Foldable.sum . fmap energyOwedByComponent
 
 energyOwedByComponent :: CostComponent.CostComponent Keyword.Type.Keyword -> Natural.Type.Natural
 energyOwedByComponent component = case component of
   CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed n) -> n
-  -- 0, an unannounced PayLife's answer in lifeOwedByComponent and for its
-  -- reason.
+  -- 0, as an unannounced PayLife in lifeOwedByComponent.
   CostComponent.PayPlayerCounters _ _ -> 0
   CostComponent.PayLife _ -> 0
   CostComponent.PayComputedLife _ -> 0
@@ -6827,10 +6445,9 @@ energyOwedByComponent component = case component of
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
 
--- The counters a cost removes (CR 118.3, 122.1), `claimsOf`'s counter sibling:
--- what the mana paying the cost cannot also spend and what `repeatsOf`'s
--- counterCeiling divides by. Total, so a new component removing counters must
--- answer here.
+-- The counters a cost removes (CR 118.3, 122.1): what the mana paying the cost
+-- cannot also spend. Total, so a new component removing counters must answer
+-- here.
 --
 -- Only the REMOVING component counts. Netting CostComponent.PutCountersOnThis
 -- against it would be wrong: CR 601.2h leaves the payment's ORDER to the payer,
@@ -6855,7 +6472,7 @@ counterClaimOf slots pid oid component gs =
           Just
             ( CounterClaim.MkCounterClaim
                 ( case (criterion, partner) of
-                    -- Morselhoarder, Petalmane Baku: no pool to walk the board for.
+                    -- No pool to walk the board for.
                     (Filter.Type.IsSource, Nothing) -> carriedBy which oid
                     _ -> flattenMixed (mixedRemovalCandidates slots pid oid which partner criterion gs)
                 )
@@ -6924,19 +6541,18 @@ counterClaimOf slots pid oid component gs =
 canPayComponent :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPayComponent slots pid oid component gs = canPayComponentGiven (Snapshot.each gs) slots pid oid component
 
--- The same gate read off a snapshot the caller already took.
+-- `canPayComponent` read off a snapshot the caller already took.
 canPayComponentGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid component = case component of
-  -- CR 107.5: a permanent that's already tapped can't be tapped again to pay the
-  -- cost; CR 101.2: nor one an effect says can't become tapped.
+  -- CR 107.5, and CR 101.2: nor one an effect says can't become tapped.
   CostComponent.TapThis -> case Game.lookupObject oid gs of
     Nothing -> False
     Just obj ->
       Set.member oid (GameState.battlefield gs)
         && Object.tapped obj == TapState.Untapped
         && Event.tapPermitted TapCause.OtherTap oid gs
-  -- CR 107.6: the mirror of TapThis above, and CR 614.17b: not while an effect
-  -- says it can't become untapped (Blossombind's ruling).
+  -- CR 107.6, and CR 614.17b: not while an effect says it can't become untapped
+  -- (Blossombind's ruling).
   CostComponent.UntapThis -> case Game.lookupObject oid gs of
     Nothing -> False
     Just obj ->
@@ -6945,85 +6561,77 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
         && not (UntapRestriction.cantBecomeUntapped oid gs)
   -- CR 701.43c: only a permanent; CR 701.43b asks nothing else of it.
   CostComponent.ExertThis -> Set.member oid (GameState.battlefield gs)
-  -- CR 701.21a: only a permanent, and only one this player controls -- and CR
-  -- 101.2, only one no effect says can't be sacrificed. Read here and not left to
-  -- the funnel, a cost announced as payable and then unpayable spending an
-  -- activation for nothing (CR 118.3).
+  -- CR 701.21a, and CR 101.2: only one no effect says can't be sacrificed. Read
+  -- here and not left to the funnel: a cost announced as payable and then
+  -- unpayable spends an activation for nothing (CR 118.3).
   CostComponent.SacrificeThis ->
     Set.member oid (GameState.battlefield gs)
       && Projection.controllerOf oid gs == Just pid
       && not (ObjectRestriction.cantBeSacrificed oid gs)
-  -- CR 118.1 as a cost: SacrificeThis' two conjuncts above, control being no
-  -- rule's doing (`returnCandidates`) but every printing's.
+  -- CR 118.1 as a cost, control being no rule's doing (`returnCandidates`) but
+  -- every printing's.
   --
   -- WITHOUT CR 101.2's prohibition, deliberately: an effect saying a permanent
-  -- can't be sacrificed says nothing about returning it. data/scenarios/mana's
-  -- cr-118-1-grinning-ignus-that-can-t-be-sacrificed-still-returns-for-its-cost
-  -- proves it.
+  -- can't be sacrificed says nothing about returning it (data/scenarios/mana's
+  -- "grinning ignus that can't be sacrificed still returns for its cost").
   CostComponent.ReturnThis ->
     Set.member oid (GameState.battlefield gs)
       && Projection.controllerOf oid gs == Just pid
-  -- CR 119.4: payable only if the life total is at least the amount. This
-  -- component ALONE, which is not CR 118.3's question -- canPay hands
-  -- `lifeOwedBy`'s sum to the mana side, and this can only be the weaker check.
+  -- CR 119.4. This component ALONE, which is not CR 118.3's question -- canPay
+  -- hands `lifeOwedBy`'s sum to the mana side, and this can only be the weaker
+  -- check.
   CostComponent.PayLife amount -> payableAnnounced amount (\n -> Event.canPayLife pid n gs)
   -- CR 119.4 over the amount `computedLifeOf` measures; CR 903.4f makes an
   -- undefined one unpayable.
   CostComponent.PayComputedLife computed -> maybe False (\n -> Event.canPayLife pid n gs) (computedLifeOf computed pid oid gs)
-  -- CR 701.21a: this player must control at least `n` matching permanents. This
-  -- component ALONE, PayLife's caveat: two Sacrifice components of one cost can
-  -- each find the same permanent here, and `jointlyPayable` asks them together.
+  -- CR 701.21a. This component ALONE, PayLife's caveat: two Sacrifice
+  -- components of one cost can each find the same permanent here, and
+  -- `jointlyPayable` asks them together.
   --
   -- Every matching permanent (Soulblast) is paid by however many there are,
   -- none included.
   --
-  -- CR 201.2b where the permanents must have different names (Transmutation
-  -- Font): payable iff `n` candidates keep apart, Target.mostApart's largest
-  -- such group. With no axis to keep apart that is every candidate.
+  -- CR 201.2b where the permanents must have different names: payable iff `n`
+  -- candidates keep apart, Target.mostApart's largest such group. With no axis
+  -- to keep apart that is every candidate.
   CostComponent.Sacrifice (Sacrifice.MkSacrifice count criterion axes) -> case count of
     ObjectCount.Exactly amount -> payableAnnounced amount $ \n ->
       apartCount axes (Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion) gs >= n
     ObjectCount.Every -> True
   -- CR 702.122a: payable iff SOME subset of the candidates reaches the
   -- threshold, decided without enumerating one -- the greatest total any subset
-  -- can reach is the sum of the candidates' POSITIVE powers, since adding one of
-  -- power 0 or less cannot raise it and the player is never obliged to. Exact
-  -- rather than a bound, and `>=` because CR 702.122a says "or greater". A
-  -- threshold of 0 is payable by the empty set, with no special case.
+  -- can reach is the sum of the candidates' POSITIVE powers, since adding one
+  -- of power 0 or less cannot raise it and the player is never obliged to.
+  -- Exact rather than a bound. A threshold of 0 is payable by the empty set,
+  -- with no special case.
   CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower n _ keyword _) ->
     Foldable.sum (fmap (max 0 . (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs)) (totalPowerCandidates board slots pid oid payload)) >= toInteger n
-  -- Sacrifice's arm read over tapping: the count is HOW MANY, so the question
-  -- is a size and not a sum. "Untapped" is not asked here and is not missing --
-  -- CR 107.5's exclusion is not this component's, so a card that wants it
-  -- prints it (Springleaf Drum's criterion carries `Not IsTapped`). This
-  -- component ALONE, Sacrifice's caveat; ManaSourceSpec's "one creature cannot
-  -- pay for both Drums" is the test that `jointlyPayable` asks them together.
+  -- "Untapped" is not asked here and is not missing -- CR 107.5's exclusion is
+  -- not this component's, so a card that wants it prints it (Springleaf Drum's
+  -- criterion carries `Not IsTapped`). This component ALONE, Sacrifice's caveat
+  -- (ManaSourceSpec's "one creature cannot pay for both Drums").
   --
   -- CR 205.3m where the permanents must share a creature type: payable iff n
   -- candidates hold ONE type in common, the largest such group.
   CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents amount _ sharing _) -> payableAnnounced amount $ \n ->
     sharingCount sharing (turnCandidatesGiven board slots pid oid tap) gs >= n
-  -- CR 118.3: this player must have at least `n` permanents the criterion
-  -- admits to return, WITHOUT CR 101.2's sacrifice prohibition, as in
-  -- ReturnThis' arm. `claimOf` must agree.
+  -- CR 118.3, WITHOUT CR 101.2's sacrifice prohibition, as in ReturnThis' arm.
+  -- `claimOf` must agree.
   --
-  -- REDUNDANT with that claim on every board this pool can build, so
-  -- Parun.CostSpec asks this function directly.
+  -- REDUNDANT with that claim on every board this pool can build. A FENCE, not
+  -- proven behaviour.
   CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> payableAnnounced amount $ \n ->
     Natural.length (returnCandidates board slots pid oid criterion) >= n
-  -- CR 118.3 for the exile, the arm above's reading over the same pool.
+  -- CR 118.3 for the exile.
   CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ _) ->
     Natural.length (exilePermanentsCandidatesGiven board slots pid oid exile) >= n
-  -- CR 118.3: payable only if a permanent the criterion admits is attached to
-  -- something.
+  -- CR 118.3: only a permanent attached to something.
   CostComponent.Unattach criterion -> not (Foldable.null (unattachCandidates board slots pid oid criterion))
-  -- CR 118.3: payable only if the hand holds at least that many cards the
-  -- criterion admits.
+  -- CR 118.3.
   --
   -- `oid` is excluded: CR 601.2a moves the card to the stack, so it cannot be
   -- discarded to pay its own additional cost. Load-bearing for the OFFER, which
-  -- Cast.castable measures while the card is still in hand: a hand of Cathartic
-  -- Reunion plus one other card must not offer the Reunion.
+  -- Cast.castable measures while the card is still in hand.
   --
   -- CR 201.2a where the cards must share a name: TapPermanents' largest group
   -- above. CR 201.2b where they must have different ones: Sacrifice's largest
@@ -7032,27 +6640,22 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
     let candidates = discardCandidates slots pid oid criterion gs
      in sharingCount sharing candidates gs >= n && apartCount axes candidates gs >= n
   -- "Discard your hand" discards every card there is, so an empty hand pays it
-  -- (CR 118.3 asks for no resource it lacks). data/scenarios/cost's "Slate of
-  -- Ancestry's discard-your-hand cost is paid with an empty hand" proves it.
+  -- (data/scenarios/cost's
+  -- cr-701-9a-slate-of-ancestry-is-activated-with-an-empty-hand).
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _ _ _) -> True
-  -- CR 118.3: payable only if the hand holds a card the criterion admits. This
-  -- is what keeps Hakbal of the Surging Soul's landless controller from being
-  -- offered a cost they cannot pay -- CR 118.12's offer is gated on
-  -- affordability by Resolve.payGatePaidBy, so an empty pool takes the "doesn't"
-  -- branch with no prompt at all.
+  -- CR 118.3. CR 118.12's offer is gated on affordability by
+  -- Resolve.payGatePaidBy, so an empty pool takes the "doesn't" branch with no
+  -- prompt at all.
   CostComponent.PutCardFromHandOntoBattlefield criterion ->
     not (Foldable.null (putOntoBattlefieldCandidates slots pid oid criterion gs))
-  -- CR 118.3: payable only if the hand holds a card the criterion admits, the
-  -- arm above's reading. `claimOf` must agree.
+  -- CR 118.3. `claimOf` must agree.
   --
-  -- REDUNDANT with that claim on every board Cadaverous Bloom can build, the
-  -- ReturnPermanents arm's note above: relaxing this arm to True leaves
-  -- data/scenarios/cost's Cadaverous Bloom cases green, the empty claim pool
-  -- refusing the same activation. A FENCE, not proven behaviour.
+  -- REDUNDANT with that claim on every board Cadaverous Bloom can build: the
+  -- empty claim pool refuses the same activation. A FENCE, not proven
+  -- behaviour.
   CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand amount criterion _) ->
     payableAnnounced amount (\n -> Natural.length (moveFromHandCandidates slots pid oid criterion gs) >= n)
-  -- CR 118.3: payable only if the hand holds that many cards the criterion
-  -- admits. What it decides is the OFFER, `payComponent` answering Unpaid on
+  -- CR 118.3. What it decides is the OFFER, `payComponent` answering Unpaid on
   -- too small a pool anyway: Parun.CostSpec's "CR 118.3 the cast is not offered
   -- at all".
   --
@@ -7061,32 +6664,29 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- illuminated-folio-is-not-offered-without-two-cards-sharing-a-color.
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (ObjectCount.Exactly amount) criterion sharing) ->
     payableAnnounced amount (\n -> sharingCount sharing (revealFromHandCandidates slots pid oid criterion gs) gs >= n)
-  -- "Reveal your hand" reveals every card there is, so an empty hand pays it,
-  -- the whole-hand discard's reading above; Sasaya, Orochi Ascendant's ruling
-  -- (2005-06-01) asks no land to activate it.
+  -- "Reveal your hand" reveals every card there is, so an empty hand pays it:
+  -- Sasaya, Orochi Ascendant's ruling (2005-06-01).
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every _ _) -> True
-  -- CR 118.3: payable only if the payer's two CR 701.4a zones together hold at
-  -- least `n` objects the criterion admits. What it decides is the OFFER, as
-  -- above: Parun.CostSpec's "CR 118.3 two Elementals cannot behold three" is
-  -- the proof.
+  -- CR 118.3 over the payer's two CR 701.4a zones together. What it decides is
+  -- the OFFER, as above: Parun.CostSpec's "CR 118.3 two Elementals cannot
+  -- behold three".
   --
   -- Where the payer first chooses a type (Behold.chosenType), payable while
   -- some type leaves that many: `beholdableTypes`.
   CostComponent.Behold behold -> case Behold.chosenType behold of
     Nothing -> Natural.length (beholdCandidates Nothing (Behold.cardZone behold) slots pid oid (Behold.whichObjects behold) gs) >= Behold.count behold
     Just family -> not (Foldable.null (beholdableTypes slots pid oid behold family gs))
-  -- The arm above at a count of one: CR 118.3 asks the same pool, the exile
-  -- spending what it beheld.
+  -- The arm above at a count of one.
   CostComponent.BeholdAndExile criterion ->
     not (Foldable.null (beholdCandidates Nothing Zone.Hand slots pid oid criterion gs))
-  -- CR 702.29a: payable only while the card is in the paying player's hand.
-  -- Asked of the zone and the owner rather than of control, CR 108.4 giving a
-  -- card in a hand no controller and CR 400.3 putting it in its OWNER's.
+  -- CR 702.29a. Asked of the zone and the owner rather than of control, CR
+  -- 108.4 giving a card in a hand no controller and CR 400.3 putting it in its
+  -- OWNER's.
   CostComponent.DiscardThis _ -> case Game.lookupObject oid gs of
     Nothing -> False
     Just obj -> Object.zone obj == Zone.Hand && Object.owner obj == pid
-  -- CR 701.20a: the same gate, the card revealed being in the payer's hand, or
-  -- in the command zone for commander ninjutsu (CR 702.49d).
+  -- CR 701.20a: in the payer's hand, or in the command zone for commander
+  -- ninjutsu (CR 702.49d).
   CostComponent.RevealThis -> case Game.lookupObject oid gs of
     Nothing -> False
     Just obj -> Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Command] && Object.owner obj == pid
@@ -7095,9 +6695,8 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   --
   -- Off the battlefield it is ReturnThis' two conjuncts above instead, CONTROL
   -- and not ownership (CR 108.3, 602.2), and WITHOUT CR 101.2's prohibition,
-  -- for ReturnThis' reason. Parun.CostSpec's "CR 406.2 a MoveThisFrom off the
-  -- battlefield needs a permanent this player controls" and
-  -- data/scenarios/timestream-navigator/ prove it.
+  -- for ReturnThis' reason (Parun.CostSpec's "CR 406.2 a MoveThisFrom off the
+  -- battlefield needs a permanent this player controls").
   CostComponent.MoveThisFrom move -> case MoveThisFrom.zone move of
     Zone.Battlefield ->
       Set.member oid (GameState.battlefield gs)
@@ -7105,10 +6704,10 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
     zone -> case Game.lookupObject oid gs of
       Nothing -> False
       Just obj -> Object.zone obj == zone && Object.owner obj == pid
-  -- CR 118.3: payable only if the graveyards the scope names hold at least that
-  -- many matching cards. This component ALONE, Sacrifice's caveat. Where the
-  -- cards share an owner, one graveyard must hold that many (CR 400.3),
-  -- redundant with claimOf's grouping for a one-component cost.
+  -- CR 118.3 over the graveyards the scope names. This component ALONE,
+  -- Sacrifice's caveat. Where the cards share an owner, one graveyard must hold
+  -- that many (CR 400.3), redundant with claimOf's grouping for a one-component
+  -- cost.
   --
   -- Every matching card is paid by however many there are, none included (Grip
   -- of Amnesia's ruling).
@@ -7129,70 +6728,58 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
      in sharingCount sharing candidates gs >= n
           && (orMore || n >= Natural.length oneEach)
           && materialsMatch slots pid oid oneEach (Set.fromList candidates) gs
-  -- CR 118.3, and CR 701.59b for collect evidence: a player who cannot meet the
-  -- total can't pay at all. The arm above read as a TOTAL rather than a size,
-  -- TapForTotalPower's question one zone over: whether SOME subset of the pool
-  -- meets the comparison and the fewest (Filter.someSubsetMeets), which for
-  -- Baron Helmut Zemo's "or more" is every matching card together, and for
-  -- Fabrication Foundry's exact X a search. Unpayable while unannounced.
+  -- CR 118.3, and CR 701.59b for collect evidence. Read as a TOTAL rather than
+  -- a size: whether SOME subset of the pool meets the comparison and the fewest
+  -- (Filter.someSubsetMeets), which for "or more" is every matching card
+  -- together, and for an exact X a search. Unpayable while unannounced.
   CostComponent.ExileCardsTotalling exile ->
     payableAnnounced (ExileCardsTotalling.threshold exile) (totallingPayable board slots pid oid exile)
   CostComponent.CollectEvidence _ amount -> payableAnnounced amount (canPayComponentGiven board slots pid oid . CostComponent.ExileCardsTotalling . evidenceExile)
   -- The arm above at the amount these slots fix (fixComputed).
   CostComponent.CollectEvidenceOfTargets -> canPayComponentGiven board slots pid oid (fixComputed slots gs component)
-  -- CR 118.3 again: payable only if the graveyard holds enough matching cards,
-  -- since the top ones are then determined.
+  -- CR 118.3. Only the count is asked: which cards are the top matching ones
+  -- is no choice.
   CostComponent.ExileTopFromGraveyard exile ->
     Maybe.isJust (topExileCandidates slots pid oid exile gs)
-  -- CR 118.3: payable only if exile holds a card the criterion admits.
+  -- CR 118.3.
   CostComponent.PutExiledIntoGraveyard criterion ->
     not (Foldable.null (exiledCandidatesGiven board slots pid oid criterion))
-  -- CR 107.14 / CR 118.3: payable only if the player has at least that many
-  -- counters of the kind.
+  -- CR 107.14 / CR 118.3.
   CostComponent.PayPlayerCounters kind amount -> payableAnnounced amount (Game.playerCountersOf kind pid gs >=)
   -- CR 606.4: always payable, CR 606.6 gating only the removing half -- but the
   -- permanent must still be one this player controls (CR 606.3) on the
-  -- battlefield, rule 606.4 putting the counters on "that permanent". CR
-  -- 614.17b with CR 101.2: a prohibition on loyalty counters going on it makes
-  -- a nonzero one unpayable, PutCountersOnThis below's gate; CR 107.7's [0]
-  -- puts none and stays payable, and so does a loyalty that is toughness
+  -- battlefield. CR 614.17b with CR 101.2: a prohibition on loyalty counters
+  -- going on it makes a nonzero one unpayable; CR 107.7's [0] puts none and
+  -- stays payable, and so does a loyalty that is toughness
   -- (Event.loyaltyAsToughness), no counter moving.
   CostComponent.AddLoyaltyToThis n ->
     Set.member oid (GameState.battlefield gs)
       && Projection.controllerOf oid gs == Just pid
       && (n == 0 || Event.loyaltyAsToughness oid CounterKind.Loyalty gs || not (CounterRestriction.prohibited CounterAct.Put oid CounterKind.Loyalty gs))
-  -- CR 606.6: a negative loyalty cost can't be activated unless the permanent
-  -- has at least that many loyalty counters -- its loyalty,
-  -- Projection.loyaltyOn. "At least that many" is >=, so a -1 at exactly 1
-  -- loyalty IS activatable and CR 704.5i then buries the planeswalker. Rule
-  -- 606.6's "taking into account any additional costs" is
-  -- already answered, `plusComponents` having combined the symbols (CR 606.5).
+  -- CR 606.6, over its loyalty, Projection.loyaltyOn. Rule 606.6's "taking into
+  -- account any additional costs" is already answered, `plusComponents` having
+  -- combined the symbols (CR 606.5).
   CostComponent.RemoveLoyaltyFromThis amount -> payableAnnounced amount $ \n ->
     Set.member oid (GameState.battlefield gs)
       && Projection.controllerOf oid gs == Just pid
       && Projection.loyaltyOn oid gs >= n
-  -- CR 118.3: payable only while the permanent still carries at least that many
-  -- counters of the kind. CR 606.6 is the loyalty-only analogue and is NOT the
-  -- rule here.
+  -- CR 118.3. CR 606.6 is the loyalty-only analogue and is NOT the rule here.
   --
   -- Deliberately NOT gated on control, unlike the loyalty arms above: CR 122
   -- qualifies a counter by the object it sits on alone, and CR 602.1a fixes the
-  -- payer as the player activating the ability. The scenario
-  -- data/scenarios/mana/cr-605-3a-bob-pays-for-his-spell-from-alice-s-cache-and-not-from-her-workhorse.json
-  -- proves an opponent's activation spends its counter.
+  -- payer as the player activating the ability
+  -- (data/scenarios/mana's "bob pays for his spell from alice's cache").
   CostComponent.RemoveCountersFromThis removal -> payableAnnounced (CountersOnThis.count removal) $ \n -> case counterHolder slots oid removal of
     Nothing -> False
     Just holder ->
       Set.member holder (GameState.battlefield gs)
         && Foldable.sum (removableCounters (WhichCounters.OfKind (CountersOnThis.kind removal)) holder gs) >= n
-  -- CR 118.3 again, asked of the payer's BOARD rather than of `oid`: payable
-  -- only while some permanent the criterion admits carries at least that many
-  -- counters, the count and the criterion read TOGETHER
+  -- CR 118.3 again, asked of the payer's BOARD rather than of `oid`: some ONE
+  -- permanent must meet the count and the criterion TOGETHER
   -- (`counterRemovalCandidates`).
   --
   -- Spread FROM AMONG several permanents, the count is read against the
-  -- counters they carry BETWEEN them: two creatures with one counter each pay
-  -- Novijen Sages' two.
+  -- counters they carry BETWEEN them.
   --
   -- This component ALONE, Sacrifice's caveat: the counters it shares with
   -- another component, or with the mana abilities paying the cost, are
@@ -7207,28 +6794,25 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
     -- Refused by Parun.Codec.CountersFromPermanents: no cost removes up to a
     -- count.
     CounterSpread.FromAmongAtMost -> False
-  -- CR 701.63a puts the counters on "that permanent" (`counterHolder`), and
-  -- Yisan, the Wanderer Bard on itself, so what can make this unpayable is the
-  -- permanent no longer being there, or CR 118.3 with CR 101.2: an effect saying
-  -- counters of that kind can't be put on it (Suncleanser's ruling). Deliberately
-  -- NOT gated on control, unlike the loyalty arms above: CR 122.6 asks nothing of
-  -- who controls the permanent, and who pays is the card's `payer`.
+  -- CR 701.63a puts the counters on "that permanent" (`counterHolder`), so what
+  -- can make this unpayable is the permanent no longer being there, or CR 118.3
+  -- with CR 101.2: an effect saying counters of that kind can't be put on it
+  -- (Suncleanser's ruling). Deliberately NOT gated on control, unlike the
+  -- loyalty arms above: CR 122.6 asks nothing of who controls the permanent,
+  -- and who pays is the card's `payer`.
   CostComponent.PutCountersOnThis placement -> payableAnnounced (CountersOnThis.count placement) $ \_ -> case counterHolder slots oid placement of
     Nothing -> False
     Just holder ->
       Set.member holder (GameState.battlefield gs)
         && not (CounterRestriction.prohibited CounterAct.Put holder (CountersOnThis.kind placement) gs)
   -- PutCountersOnThis' gate on CR 122.1's other holder: CR 118.3 with CR 101.2
-  -- makes it unpayable while an effect says the payer can't get counters of
-  -- that kind (Melira, Sylvok Outcast; Solemnity's ruling of 2017-07-14).
-  -- Nothing else can refuse it, no player lacking room for a counter.
+  -- (Solemnity's ruling of 2017-07-14).
   CostComponent.PutCountersOnPayer placement ->
     not (PlayerEffect.prohibitsCounters pid (CountersOnPayer.kind placement) gs)
-  -- CR 701.68b: a player unable to put the counters on a creature they control
-  -- can't choose to blight. Nothing about `oid` and nothing about N; the CR
-  -- 118.3 counter gate is inside Blight.payable. A plain counter cost is CR
-  -- 118.3 over its own candidates (`plainCounterPool`): Sheltering Ancient's
-  -- ruling makes it unpayable where no opponent controls a creature.
+  -- CR 701.68b. Nothing about `oid` and nothing about N; the CR 118.3 counter
+  -- gate is inside Blight.payable. A plain counter cost is CR 118.3 over its
+  -- own candidates (`plainCounterPool`): Sheltering Ancient's ruling makes it
+  -- unpayable where no opponent controls a creature.
   CostComponent.Blight blight -> payableAnnounced (BlightCost.amount blight) $ \_ -> case BlightCost.plain blight of
     Nothing -> Blight.canBlight pid gs
     Just chosen -> not (Foldable.null (plainCounterPool board slots oid chosen pid))
@@ -7241,27 +6825,21 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- repeated per age counter asks `jointlyPayable` for that many distinct
   -- ones (Herald of Leshrac's ruling).
   CostComponent.GainControl criterion -> not (Foldable.null (controllablePoolGiven board slots pid oid criterion))
-  -- CR 118.3: a player who can neither exile three cards from their graveyard
-  -- nor sacrifice a Food can't choose either half, which is how a forage COST is
-  -- unpayable rather than a no-op -- CR 601.2h's "unpayable costs can't be paid",
-  -- reaching an activation through CR 602.2b, so the ability is never offered.
-  -- Nothing about `oid`: rule 701.61a's candidates are qualified by the FORAGER's
-  -- own graveyard and control, the Blight arm above's shape.
+  -- CR 118.3: a player who can take neither half can't pay a forage COST, so
+  -- the ability is never offered (CR 601.2h, 602.2b). Nothing about `oid`: rule
+  -- 701.61a's candidates are qualified by the FORAGER's own graveyard and
+  -- control.
   CostComponent.Forage foods -> Forage.canForage (admitsFood pid oid foods gs) pid gs
-  -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+  -- CR 706.1's roll, FlipCoin's answer just below.
   CostComponent.RollDie _ -> True
-  -- Always payable: CR 705.1's coin is not one of CR 118.3's resources, so there
-  -- is no board on which a player lacks it. The OUTCOME does not enter into it --
-  -- a flip the payer goes on to lose pays the cost exactly as a won one does.
+  -- Always payable: CR 705.1's coin is not one of CR 118.3's resources. A flip
+  -- the payer goes on to lose pays the cost exactly as a won one does.
   CostComponent.FlipCoin -> True
   -- CR 102.2 / CR 104.2a: rule 702.174a's cost names an opponent, so a payer
-  -- with none left, or none in range (CR 801.5a), cannot pay it -- the payment
-  -- arm's own offer. Nothing about `oid`: the choice is about the table, not
-  -- about the object the cost is on.
+  -- with none left, or none in range (CR 801.5a), cannot pay it.
   CostComponent.ChooseOpponent _ -> not (Foldable.null (Players.offer pid gs PlayerRelation.Opponent))
-  -- Always payable: every printed choice offers an option (a family's closed
-  -- list, CR 205.3m, 205.3j, 305.6, is never empty; a number's range holds its
-  -- least), and choosing spends nothing.
+  -- Always payable: every printed choice offers an option (CR 205.3m, 205.3j,
+  -- 305.6; a number's range holds its least), and choosing spends nothing.
   CostComponent.ChooseQuality _ -> True
   -- Always payable once announced: rule 701.67a's licence spends nothing of
   -- its own, and the mana it scopes is the cost's own mana part, which the mana
@@ -7277,14 +6855,12 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- the mana half gates it there.
   CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced _)) -> True
   CostComponent.PayManaCostOf _ -> False
-  -- CR 701.17b's last sentence: a player can't pay a cost that includes milling
-  -- more cards than their library holds, unlike an INSTRUCTION to mill. CR
-  -- 118.3 says the same of an exile.
+  -- CR 701.17b, unlike an INSTRUCTION to mill. CR 118.3 says the same of an
+  -- exile.
   --
-  -- This component ALONE, Sacrifice's caveat: two moves in one cost can each
-  -- see the same cards here, and `jointlyPayable` asks them together.
+  -- This component ALONE, Sacrifice's caveat.
   CostComponent.MoveTopOfLibrary move -> Natural.length (Game.cardsIn Zone.Library pid gs) >= MoveTopOfLibrary.count move
-  -- CR 118.3: there must be that many cards to show.
+  -- CR 118.3.
   CostComponent.RevealTopOfLibrary n -> Natural.length (Game.cardsIn Zone.Library pid gs) >= n
   -- CR 121.3: a draw from an empty library is still a draw the payer may choose,
   -- unless an effect says they can't draw (CR 121.2b's limit, counted across the
@@ -7295,11 +6871,9 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   CostComponent.RevealSecretChoice -> Maybe.isJust (secretChoiceOf pid oid gs)
 
 -- CR 601.2b: a component BEFORE X is announced names no amount to measure, so
--- it is unpayable -- CR 601.2 reverses a casting a player cannot comply with
--- rather than choosing a value for them. Unreachable from every cast and
--- activation path, each of which substitutes before it measures or pays; a
--- fence, with Parun.CostSpec's "an unannounced X is unpayable" cases as the
--- test.
+-- it is unpayable (CR 601.2). Unreachable from every cast and activation path,
+-- each of which substitutes before it measures or pays; a fence
+-- (Parun.CostSpec's "an unannounced X is unpayable").
 payableAnnounced :: CostAmount.CostAmount -> (Natural.Type.Natural -> Bool) -> Bool
 payableAnnounced amount payable = case amount of
   CostAmount.Fixed n -> payable n
@@ -7307,9 +6881,8 @@ payableAnnounced amount payable = case amount of
   CostAmount.PlayerCount _ -> False
 
 -- The permanent a counter cost puts its counters on or takes them off: the one
--- the cost is on, or the one object its slot names (CR 701.63a's "that
--- permanent", Warden of the Grove's creature that entered). Nothing where the
--- slot names none or several, which leaves the cost unpayable (CR 118.3).
+-- the cost is on, or the one object its slot names (CR 701.63a). Nothing where
+-- the slot names none or several, which leaves the cost unpayable (CR 118.3).
 counterHolder :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> CountersOnThis.CountersOnThis keyword -> Maybe ObjectId.ObjectId
 counterHolder slots oid counters = case CountersOnThis.holder counters of
   Nothing -> Just oid
@@ -7332,13 +6905,13 @@ paidCount count every pay' = case count of
   ObjectCount.Exactly amount -> paidAnnounced amount pay'
   ObjectCount.Every -> pay' every
 
--- CR 601.2c / 602.2b: what the announcement had bound by the time CR 601.2h pays
--- -- the targets, and CR 601.2b's X -- read off the stack object `pay` is handed
--- as `announced`, the one holder both Parun.Engine.Cast and Parun.Engine.Activate
--- stamp before paying. Nothing for a payment with no announcement behind it.
+-- CR 601.2c / 602.2b: what the announcement had bound by the time CR 601.2h
+-- pays -- the targets, and CR 601.2b's X -- read off the stack object `pay` is
+-- handed as `announced`, which a caller must stamp before paying. Nothing for a
+-- payment with no announcement behind it.
 --
--- Parun.Engine.Binding.slotObjects rather than the raw bindings, so a batch slot
--- is visible whole -- the same map every resolution-time Context carries.
+-- Parun.Engine.Binding.recipientsBySlot rather than the raw bindings, so a
+-- batch slot is visible whole.
 announcedSlots :: Maybe ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 announcedSlots announced gs = case announced >>= \a -> Game.lookupObject a gs of
   Nothing -> Map.empty
@@ -7347,8 +6920,7 @@ announcedSlots announced gs = case announced >>= \a -> Game.lookupObject a gs of
 -- Does this cost's payability DEPEND on what CR 601.2c binds? A criterion that
 -- names no slot answers the same against every slot map, so a gate may read the
 -- empty one and be exact; one that names a slot owes the lookahead over the
--- announcements still open (Parun.Engine.Cast.payableCostAt,
--- Parun.Engine.Activatable.aimingSomewhere).
+-- announcements still open.
 --
 -- So does an amount the targets compute (targetComputed), priced per aiming. A
 -- REGRESSION FENCE: Urgent Necropsy's slots all take "up to one", so the empty
@@ -7359,8 +6931,7 @@ readsBoundSlot = Foldable.any (\component -> targetComputed component || not (Se
 -- CR 601.2c's targets as a payability gate can tell them apart: two targets
 -- with one signature are interchangeable to every reader of the aiming, so
 -- Parun.Engine.Target.aimingsBy may try one of them in place of each. Without
--- this the lookahead is exponential in a plural slot's legal set (Clever
--- Concealment under Hinata, Dawn-Crowned).
+-- this the lookahead is exponential in a plural slot's legal set.
 --
 -- The readers, each answered here: a cost change's per-target questions
 -- (PlayerEffect.targetQuestions); the spell's own whichTargets sentences
@@ -7488,8 +7059,7 @@ excludedSlots criterion =
         _ -> excluded criterion
 
 -- Does this criterion read a slot only as "isn't a target" -- a top-level
--- Not (IsBound _) or Not IsTarget, alone or as a conjunct beside slotless ones? aimingSignature's
--- condition.
+-- Not (IsBound _) or Not IsTarget, alone or as a conjunct beside slotless ones?
 onlyExcludesTargets :: Filter.Type.Filter Keyword.Type.Keyword -> Bool
 onlyExcludesTargets criterion =
   let excludes f = case f of
@@ -7502,8 +7072,8 @@ onlyExcludesTargets criterion =
    in Foldable.all (Set.null . BoundSlots.boundSlots) rest
 
 -- Every criterion a cost component carries, as the Filters a slot name could
--- hide in. EXHAUSTIVE with no wildcard, claimOf's posture: a new component with
--- a criterion has to answer here or the gate above stops seeing it.
+-- hide in. EXHAUSTIVE with no wildcard: a new component with a criterion has to
+-- answer here or `readsBoundSlot` stops seeing it.
 criteriaOf :: CostComponent.CostComponent Keyword.Type.Keyword -> [Filter.Type.Filter Keyword.Type.Keyword]
 criteriaOf component = case component of
   CostComponent.Sacrifice sacrifice -> [Sacrifice.whichPermanents sacrifice]
@@ -7526,12 +7096,10 @@ criteriaOf component = case component of
   CostComponent.RemoveCounters remove -> [CountersFromPermanents.whichPermanent remove]
   -- A plain counter cost's permanent; CR 701.68a's blight names none.
   CostComponent.Blight blight -> foldMap (pure . ChosenCounters.whichPermanent) (BlightCost.plain blight)
-  -- No criterion: rule 701.59a describes the cards by a TOTAL and by nothing else,
-  -- so this belongs with the amount-carrying arms below.
+  -- No criterion: rule 701.59a describes the cards by a TOTAL and by nothing
+  -- else.
   CostComponent.CollectEvidence {} -> []
   CostComponent.CollectEvidenceOfTargets -> []
-  -- The rest carry no criterion at all: each names either the source object or
-  -- a bare amount.
   CostComponent.TapThis -> []
   CostComponent.UntapThis -> []
   CostComponent.ExertThis -> []
@@ -7556,9 +7124,8 @@ criteriaOf component = case component of
   CostComponent.AddMana _ -> []
   CostComponent.GainControl criterion -> [criterion]
   CostComponent.ChooseQuality _ -> []
-  -- The criterion the licence leads to is MINTED by `waterbendCriterion` from
-  -- rule 701.67a's own words rather than printed, `manaSubstitutesFor`'s posture:
-  -- no word of a card's is in it, so CR 612.2 has nothing to swap.
+  -- The criterion the licence leads to is MINTED by `waterbendCriterion` rather
+  -- than printed, so CR 612.2 has no word of a card's to swap.
   CostComponent.Waterbend _ -> []
   CostComponent.WaterbendInstead _ -> []
   -- PRINTED, unlike the two above, so CR 612.2 has a word to swap in it.
@@ -7576,16 +7143,14 @@ criteriaOf component = case component of
 --
 -- `before` is where the failed ACTION began, which the caller names: ahead of
 -- CR 601.2a's move for a cast, of CR 602.2a's reveal for an activation, of CR
--- 508.1a's or 509.1a's record for a combat declaration. No caller unwinds a
--- wider snapshot afterwards, so nothing discards what a payer kept. The
--- announcement and every payment made are undone by going back to it.
+-- 508.1a's or 509.1a's record for a combat declaration. No caller may unwind a
+-- wider snapshot afterwards, or what a payer kept is discarded.
 --
 -- `windows` are the CR 605.3a mana windows the action opened, oldest first,
 -- each holding the states it opened and closed on, its activations -- nested
 -- ones included -- and the stretches each of them wrote. A window's `closed` is
 -- what its payer gets by keeping every activation: the sources stay tapped, the
--- mana stays in the pool (CR 106.4), and CR 405.6c's other effects -- Ancient
--- Tomb's 2 damage -- stay done.
+-- mana stays in the pool (CR 106.4), and CR 405.6c's other effects stay done.
 --
 -- The CHOICE is each payer's, one question per activation. Most actions open
 -- one window; a cast with CR 702.132a's assist opens the chosen player's ahead
@@ -7599,11 +7164,10 @@ criteriaOf component = case component of
 -- mana a kept one spent is not asked, the rule leaving nothing to ask.
 -- `spendable` is that check: replayed in the order they finished, each kept
 -- activation must still be able to take what it spent out of the pool the
--- window opened on and what the kept ones before it added. Where two equal
--- units could have paid, either is taken to have. CostSpec's Skyshroud Elf case
--- and the scenario
--- cost/cr-734-1-the-plains-whose-w-paid-a-kept-mystic-gate-is-not-offered-back
--- are the proof.
+-- window opened on and what the kept ones before it added
+-- (data/scenarios/cost's "the plains whose w paid a kept mystic gate is not
+-- offered back"). Where two equal units could have paid, either is taken to
+-- have.
 --
 -- Everything between one kept stretch's close (or `before`) and the next one's
 -- opening is reversed, and everything a kept stretch wrote stays:
@@ -7622,22 +7186,14 @@ criteriaOf component = case component of
 -- The special actions and CR 118.12's payment announce nothing that writes:
 -- their two states differ only in CR 104.4b's tallies and, at
 -- Parun.Engine.Companion.take, in Bookkeeping.nextObjectId, both of which ride
--- at `closed`'s value by rule, so the composed state IS `closed` there.
---
--- Proved at CR 118.12's payment by CostSpec's "Reversal" group; at a special
--- action and at CR 508.1's and CR 509.1's declarations by the cr-734-1
--- scenarios in data/scenarios/face-down and data/scenarios/combat-cost; and by
--- CostSpec's "Reversal after an announcement" (a cast, an activation, a mana
--- ability's own cost), "Charging Binox" (an assisted cast's two windows) and
--- "Reversing some mana abilities" (a subset, a nested activation, the "unless"
--- clause) groups.
+-- at `closed`'s value by rule, so the composed state IS `closed` there
+-- (data/scenarios/cost's "the payer may keep the mana ability they activated").
 --
 -- A nested window's kept activations come back to the enclosing window when the
 -- activation they paid for failed, each re-based onto the states keeping only
 -- it and the ones before it, so the enclosing reversal offers each again on its
--- own; the scenario
--- cost/cr-734-1-what-a-nested-window-kept-is-offered-again-one-activation-at-a-time
--- is the proof.
+-- own (data/scenarios/cost's "what a nested window kept is offered again one
+-- activation at a time").
 --
 -- Unprinted: a re-based state that does not compose, which needs the same
 -- irreconcilable leaf; they come back as one (`groupActivations`).
@@ -7664,8 +7220,8 @@ reverseIllegal = reverseAmong (const True)
 --
 -- CR 724.7: a payer who may activate only for mana the play spends
 -- (Decide.landManaOnly) keeps nothing the reversal can take back, so is not
--- asked. The scenario
--- cr-724-7-word-of-command-keeps-no-mana-from-a-cast-taken-back proves it.
+-- asked (the scenario
+-- cr-724-7-word-of-command-keeps-no-mana-from-a-cast-taken-back).
 reverseAmong :: ((Int, Int) -> Bool) -> [ManaWindow.ManaWindow] -> GameState.GameState -> Game.Type.Game ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
 reverseAmong among windows before =
   let indexed = do
@@ -7680,16 +7236,14 @@ reverseAmong among windows before =
               segment <- ManaWindow.segments window
               pure ((w, ManaSegment.activation segment), [segment])
           )
-      -- CR 734.1's last sentence (`touchedLibrary`): an activation that moved a
-      -- card to or from a library, shuffled one, or revealed or looked at a
-      -- card in one stands WHOLE and unasked, its tap and its mana included; so
-      -- does a combat toll's mill or reveal (ManaWindow.unreversible). The
+      -- CR 734.1's last sentence (`touchedLibrary`): an activation that touched
+      -- a library stands WHOLE and unasked, its tap and its mana included; so
+      -- does a combat toll's mill or reveal (ManaWindow.unreversible; the
       -- scenario
-      -- cost/cr-734-1-the-skyscraper-s-scry-keeps-the-whole-mana-ability is the
-      -- proof. CR 734.1 offers back mana abilities alone, so Channel's special
-      -- action stands too (ManaActivation.reversible); the scenario
-      -- channel/channel-stands-when-the-cast-it-paid-for-is-reversed is the
-      -- proof.
+      -- cost/cr-734-1-the-skyscraper-s-scry-keeps-the-whole-mana-ability). CR
+      -- 734.1 offers back mana abilities alone, so Channel's special action
+      -- stands too (ManaActivation.reversible; the scenario
+      -- channel/channel-stands-when-the-cast-it-paid-for-is-reversed).
       touchedLibraryAt key = Foldable.any (\segment -> touchedLibrary (ManaSegment.opened segment) (ManaSegment.closed segment)) (Map.findWithDefault [] key segmentsOf)
       askers = do
         entry@(key, window, activation) <- indexed
@@ -7741,10 +7295,9 @@ reverseAmong among windows before =
               (List.sortOn rank (reverse askers))
           settle reversed
           live <- State.get
-          -- What stands, each re-based onto the states keeping only it and
-          -- the ones that finished before it, so that the window this one is
-          -- nested in can offer each back on its own; the last closes on the
-          -- live state, the enclosing window's next activation opening on it.
+          -- Each re-based so that the window this one is nested in can offer it
+          -- back on its own; the last closes on the live state, the enclosing
+          -- window's next activation opening on it.
           let standing = do
                 (key, _, activation) <- indexed
                 Monad.guard (Set.notMember key reversed)
@@ -7768,7 +7321,7 @@ replayActivations =
 -- Activations `reverseIllegal` cannot tell apart, as the one it offers back:
 -- it spent what its members took from outside the group and added what they
 -- left of their own mana, so `replayActivations` reads it as it reads them in
--- order. CostSpec's "Grouped mana activations" group is the proof.
+-- order (CostSpec's "Grouped mana activations").
 groupActivations :: NonEmpty.NonEmpty ManaActivation.ManaActivation -> ManaActivation.ManaActivation
 groupActivations activations =
   let step (outside, own) activation =
@@ -7801,7 +7354,6 @@ takeUnit held unit = case break (== unit) held of
   (above, _ : below) -> Just (above <> below)
   (_, []) -> Nothing
 
--- No activations, and so no stretches.
 noActivations :: ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
 noActivations = ([], [])
 
@@ -7839,8 +7391,7 @@ withParent pid oid start end (children, childSegments) spentUnits =
 -- NEWEST FIRST: that function reads the log of its first state as a prefix of
 -- its third's, which holds only while nothing earlier has been cut out. A
 -- stretch past the newest kept one is dropped by going back to that one's
--- close, keeping the library actions the rest performed
--- (`keepingLibraryActions`).
+-- close, keeping the library actions the rest performed.
 composeReversal :: GameState.GameState -> [ManaWindow.ManaWindow] -> (Int -> Int -> Bool) -> Maybe GameState.GameState
 composeReversal before windows keeps = case NonEmpty.nonEmpty windows of
   Nothing -> Just before
@@ -7873,21 +7424,20 @@ composeReversal before windows keeps = case NonEmpty.nonEmpty windows of
              in Foldable.foldr (\(start, (opened, _, _, between)) rest -> rest >>= Reversal.withoutAnnouncement start opened between) (Just tailState) (zip starts keptRuns)
 
 -- CR 734.1's last sentence: shuffling a library or revealing cards from one --
--- or looking at them, which CR 701.20e has follow a reveal's rules -- is never
--- reversed. A mana ability that did so stands whole (`touchedLibrary`); this is
--- for the rest of the action. Restoring `snapshot` with those things taken from
--- `since` (the state as the mana window closed, still carrying them) keeps
--- every OTHER write reversed while they stand.
+-- or looking at them (CR 701.20e) -- is never reversed. A mana ability that did
+-- so stands whole (`touchedLibrary`); this is for the rest of the action.
+-- Restoring `snapshot` with those things taken from `since` (the state as the
+-- mana window closed, still carrying them) keeps every OTHER write reversed
+-- while they stand.
 --
 -- A library takes `since`'s ORDER, with whatever `snapshot` held that `since`
 -- lacks put back at the index it held (Parun.Engine.Reversal.restoredOrder): a
--- spell cast from a library (Panglacial Wurm) returns, and a shuffle performed
--- beside it stands. Parun.CastSpec's "a refused library cast puts Panglacial
--- back" is the proof that the card comes back; ReversalSpec's `restoredOrder`
--- case that the shuffle stands. A MoveTopOfLibrary cost never reaches this: CR
--- 601.2h pays it in a second pass that nothing can refuse after (`pay`), and a
--- combat toll whose LATER tag refuses keeps it by composition instead
--- (`unreversibleStretch`).
+-- spell cast from a library returns (Parun.CastSpec's "a refused library cast
+-- puts Panglacial back"), and a shuffle performed beside it stands
+-- (Parun.ReversalSpec's "reversing the whole action still keeps the window's
+-- shuffle"). A MoveTopOfLibrary cost never reaches this: CR 601.2h pays it in a
+-- second pass that nothing can refuse after (`pay`), and a combat toll whose
+-- LATER tag refuses keeps it by composition instead (`unreversibleStretch`).
 --
 -- `events` keeps only the reveals and looks (`shownCard`) `since` gained past
 -- `snapshot`'s own length whose card is in a library on BOTH sides, not the
@@ -7922,8 +7472,8 @@ keepingLibraryActions since snapshot =
    in Foldable.foldl' (\g logged -> maybe g (\x -> Event.expose x g) (shownCard logged)) (Game.keepingDrawnModes since restored) kept
 
 -- The restore every caller that reverts a failed payment to its own snapshot
--- performs: `before` with what CR 734.1's last sentence keeps standing, read off
--- the live state. One body so a new caller cannot regress to a bare State.put.
+-- performs, never a bare State.put: `before` with what CR 734.1's last sentence
+-- keeps standing, read off the live state.
 restoreKeepingLibraryActions :: GameState.GameState -> Game.Type.Game ()
 restoreKeepingLibraryActions before = do
   gs <- State.get
@@ -7942,16 +7492,15 @@ restoreKeepingLibraryActions before = do
 -- ELIDED where one entry is left, the "you may" then having nothing to ask.
 --
 -- RUN INSIDE THE PAYMENT (paySubstituting), once CR 601.2g's window has closed
--- and before a symbol is spent; data/scenarios/cost's "CR 601.2g the mana
--- window opens before the payer says how much of a Siege Wurm's cost is
--- convoked" is the proof.
+-- and before a symbol is spent (data/scenarios/cost's "the mana window opens
+-- before the payer says how much of a siege wurm's cost is").
 announceSubstitutions :: ([CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])
 announceSubstitutions substituting pid oid cost = do
   slots <- State.gets (announcedSlots (Just oid))
   announceSubstitutionsReading slots substituting pid oid cost
 
 -- `announceSubstitutions` with the slot map its component criteria read handed
--- in (`payReadingThen`).
+-- in.
 announceSubstitutionsReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ([CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])
 announceSubstitutionsReading slots substituting pid oid cost = case Cost.mana cost of
   -- CR 118.6: an unpayable cost states no symbol to substitute for.
@@ -7962,12 +7511,10 @@ announceSubstitutionsReading slots substituting pid oid cost = case Cost.mana co
         whole (candidate, extra) = candidate {Cost.components = Cost.components candidate <> substituteComponents extra}
         offered = filter (componentsPayable (Snapshot.each gs) slots pid oid . Cost.components . whole) (fmap variant (substituting (Cost.components cost) slots pid oid gs manaCost))
     case offered of
-      -- REACHABLE, and not by the gate's measurement: this runs after CR 601.2g's
-      -- window, so a mana ability may have tapped the very permanent the cost's
-      -- own component needed and left even the substitute-nothing entry
-      -- unpayable. Answered with the cost unchanged rather than with an error,
-      -- because the offer is not the place that reports an unpayable cost -- CR
-      -- 601.2h's payment is, and CR 734.1 reverses the cast.
+      -- REACHABLE, this running after CR 601.2g's window: a mana ability may
+      -- have tapped the very permanent the cost's own component needed and left
+      -- even the substitute-nothing entry unpayable. The cost goes back
+      -- unchanged, CR 601.2h's payment being what refuses it.
       [] -> pure (cost, [])
       [only] -> pure only
       first : rest -> do
@@ -7975,10 +7522,10 @@ announceSubstitutionsReading slots substituting pid oid cost = case Cost.mana co
         pure (Maybe.fromMaybe first (Foldable.find ((== chosen) . untagged . whole) offered))
 
 -- CR 601.2h: where the subject's spend rule admits no mana, the entries of a
--- substitution offer that leave none to spend (Hogaak, Arisen Necropolis); every
--- other entry is unpayable whatever the payer's pool holds. K'rrik's life still
--- pays a symbol, so the residue is asked of `canPayReading`. Any other subject's
--- offer stands whole.
+-- substitution offer that leave none to spend (Hogaak, Arisen Necropolis);
+-- every other entry is unpayable whatever the payer's pool holds. K'rrik's life
+-- still pays a symbol, so the residue is asked of `canPayReading`. Any other
+-- subject's offer stands whole.
 withoutSpending :: PaymentSubject.PaymentSubject -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])] -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]
 withoutSpending subject slots pid oid cost gs
   | Mana.admitsNothing (Mana.narrowingOf subject) =
@@ -7992,8 +7539,7 @@ withoutSpending subject slots pid oid cost gs
 substitutesOffered :: ([CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 substitutesOffered substituting pid oid cost gs = substitutesOfferedReading (announcedSlots (Just oid) gs) substituting pid oid cost gs
 
--- `substitutesOffered` with the slot map handed in
--- (`announceSubstitutionsReading`).
+-- `substitutesOffered` with the slot map handed in.
 substitutesOfferedReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ([CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana cost of
   Nothing -> False
@@ -8003,22 +7549,21 @@ substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana co
 -- is the PAYER's (payComponents below).
 --
 -- The cost is the one the CALLER determined, taken as a value and never re-read
--- -- CR 601.2f's lock-in (see `total`). CR 118.14's `spending` arrives the same
--- way: CR 601.2a moved the card to the stack, so the object that granted the
--- permission is not the one being paid for.
+-- -- CR 601.2f's lock-in. CR 118.14's `spending` arrives the same way: CR
+-- 601.2a moved the card to the stack, so the object that granted the permission
+-- is not the one being paid for.
 --
 -- A payment can still go Unpaid where `canPay` called the cost payable: an
 -- order, or an answer to a component's own prompt, that spends the wrong object
 -- loses it.
 --
 -- All or nothing (CR 601.2h). An Unpaid result has already unwound the whole
--- ACTION, and the caller does nothing more: the announcement and the payments
--- go unasked, and the mana abilities activated in the CR 605.3a window only if
--- the payer says so (`reverseIllegal` above).
+-- ACTION, and the caller must do nothing more: the announcement and the
+-- payments go unasked, and the mana abilities activated in the CR 605.3a window
+-- only if the payer says so (`reverseIllegal` above).
 --
--- Rule 734.1's MOVE limb -- an action that moved cards to or from a library may
--- NOT be reversed -- reaches the window through CR 605.1b alone: CR 605.1a
--- disqualifies an ACTIVATED ability that does
+-- Rule 734.1's MOVE limb reaches the window through CR 605.1b alone: CR 605.1a
+-- disqualifies an ACTIVATED ability that moves a card to or from a library
 -- (Parun.Engine.ManaAbility.costMovesLibraryCard is the cost half), but a
 -- triggered mana ability may draw, and `reverseIllegal` leaves a window that
 -- moved one standing. A component that moved one stands likewise though a later
@@ -8026,44 +7571,38 @@ substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana co
 --
 -- Its SHUFFLE and REVEAL clauses, which CR 605.1a does NOT exclude, are why
 -- `reverseIllegal` restores through `keepingLibraryActions` rather than a bare
--- State.put: CostSpec's "Reversal" group proves the library stands at CR
--- 118.12's moment, and the scenario
--- cost/cr-734-1-an-unpayable-activation-keeps-the-mana-ability-that-shuffled at
--- an activation.
+-- State.put (the scenario
+-- cost/cr-734-1-an-unpayable-activation-keeps-the-mana-ability-that-shuffled).
 --
 -- `began` is WHERE the failed action began, ahead of its own announcement.
 -- Everything between it and the window is what rule 734.1 reverses unasked
 -- (Parun.Engine.Reversal).
 --
--- `moment` is which of CR 601.2h and CR 118.12 this payment is
--- (Parun.Types.PaymentMoment), which only the caller knows.
+-- `moment` is which of CR 601.2h and CR 118.12 this payment is, which only the
+-- caller knows.
 --
--- `subject` is WHAT this payment is for (Parun.Types.PaymentSubject), which CR
--- 106.6's restrictions name (Mana.spendableFor). Not `oid`, whatever object the
--- cost belongs to.
+-- `subject` is WHAT this payment is for, which CR 106.6's restrictions name
+-- (Mana.spendableFor). Not `oid`, whatever object the cost belongs to.
 --
 -- `announced` is the object the announcement put on the stack -- CR 601.2a's
 -- spell, or CR 602.2a's ability object rather than the source `subject` carries
 -- -- and nothing for every other payment. It is where CR 400.7d's record of the
 -- mana spent goes (`recordSpent`), its Object.bindings are the targets a
--- component's criterion can name (announcedSlots below), so both callers stamp
--- them first, and it is what CR 701.20a keeps a cost's revealed card revealed
--- for (`revealPaying`).
+-- component's criterion can name (announcedSlots), so a caller must stamp them
+-- first, and it is what CR 701.20a keeps a cost's revealed card revealed for
+-- (`revealPaying`).
 --
 -- `perform` is CR 405.6c's executor, carried down to the mana window for a mana
--- ability that has an effect beyond its mana
--- (Parun.Types.ManaAbilityPerformer).
+-- ability that has an effect beyond its mana.
 --
 -- CR 701.67a's taps are offered (`statedSubstitutions`), as `canPay` offers
 -- them, so the gate and the payment agree about a waterbend cost.
 pay :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game Payment.Payment
 pay perform began moment subject announced spending pid oid cost = fmap (\(payment, _, _) -> payment) (paySubstituting (const False) perform began [] moment subject announced spending pid oid (announceSubstitutions statedSubstitutions pid oid) (substitutesOffered statedSubstitutions pid oid cost) Set.empty [] cost)
 
--- CR 116's special actions pay their costs here, every one of them: gate at the
--- least X (`actionPayableAt`), name CR 107.3d's X, gate again at the named X,
--- announce CR 118.13c's symbols, pay. Answers the X named (0 for a cost with
--- none) when the cost was paid, and Nothing when the action does not happen,
--- which it notes (Bookkeeping.undone).
+-- CR 116's special actions pay their costs here, every one of them. Answers the
+-- X named (CR 107.3d; 0 for a cost with none) when the cost was paid, and
+-- Nothing when the action does not happen, which it notes (Bookkeeping.undone).
 --
 -- `leastX` is CR 101.1's least legal X: 0, or a card's own ("Suspend X ... X
 -- can't be 0"). The X prompt's bound is advisory (Prompt.ChooseX) and states no
@@ -8078,16 +7617,15 @@ pay perform began moment subject announced spending pid oid cost = fmap (\(payme
 -- docs/decisions/a-special-action-that-spends-its-own-card-is-reversed.md).
 --
 -- `before` is where the action began, and CR 734.1's reversal returns there
--- inside Cost.pay, so nothing is left for the caller to restore. The cr-734-1
--- scenarios in data/scenarios/face-down prove it. The payment's bound slots are
--- dropped: a special action puts nothing on the stack (CR 116.1), so no
--- resolving object can read one.
+-- inside the payment, so nothing is left for the caller to restore
+-- (data/scenarios/face-down's "the payer who reverses it gets the mana and the
+-- tap back"). The payment's bound slots are dropped: a special action puts
+-- nothing on the stack (CR 116.1), so no resolving object can read one.
 --
 -- CR 601.2f's totalling is `pure`: a special action is neither a spell nor an
--- ability, so the announced cost IS the cost paid (see #90). A cost an effect
--- changes (CR 118.7) arrives changed from the caller, as Room.unlock's and
--- Plot.plot's do. The announcement's Phyrexian count is discarded: rule
--- 702.150a asks about the player who CAST the object.
+-- ability, so the announced cost IS the cost paid. A cost an effect changes (CR
+-- 118.7) must arrive changed from the caller. The announcement's Phyrexian
+-- count is discarded: rule 702.150a asks about the player who CAST the object.
 payAction :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentSubject.PaymentSubject -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe Natural.Type.Natural)
 payAction perform before unannounced leastX pid oid printed =
   let subject = announcingFor printed unannounced
@@ -8095,7 +7633,6 @@ payAction perform before unannounced leastX pid oid printed =
       payableAt = payableOf printed
       reversed = Nothing <$ Game.noteUndoing pid Undoing.UnpaidCost
       withdrawn = restoreKeepingLibraryActions before >> reversed
-      -- Whether paying moved what the action acts on.
       displaced entry gs = Foldable.any (\acted -> Game.zoneOf acted gs /= Game.zoneOf acted entry) (actedOn subject)
    in if not (payableAt leastX)
         then withdrawn
@@ -8113,13 +7650,11 @@ payAction perform before unannounced leastX pid oid printed =
                   case payment of
                     Payment.Unpaid -> reversed
                     Payment.Paid _ -> pure (Just named)
-            -- A withdrawal takes the action away as a refused X does.
             _ -> withdrawn
 
 -- CR 107.3d: is a special action's cost payable with its X named as this
--- number? Cost.canPay and not CR 601.2f's totalling, `payAction`'s reason. The
--- substitution is the identity on a cost with no X, and the subject keeps the
--- cost as announced (`announcingFor`).
+-- number? Cost.canPay and not CR 601.2f's totalling, for `payAction`'s reason.
+-- The subject keeps the cost as announced (`announcingFor`).
 actionPayableAt :: PaymentSubject.PaymentSubject -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 actionPayableAt subject x pid oid cost = canPay (announcingFor cost subject) pid oid (substituteX x cost)
 
@@ -8128,8 +7663,8 @@ actionPayableAt subject x pid oid cost = canPay (announcingFor cost subject) pid
 -- therefore goes on no object: a paid one binds it under Binding.paidMana,
 -- which PayGate.marks reports (Balduvian Fallen).
 --
--- CR 701.67a's taps are offered against the same `slots` (Parun.CostSpec's
--- groups for The Unagi of Kyoshi Island and Waterbending Lesson).
+-- CR 701.67a's taps are offered against the same `slots`
+-- (data/scenarios/cost's "alice waterbends 2 by tapping two pikers").
 --
 -- Split at its mana window (`paySubstitutingReadingThen`), the rest handed what
 -- other players did in between.
@@ -8149,14 +7684,13 @@ payReadingThen slots perform began moment subject spending pid oid cost = fmap (
 -- (`convokes`).
 --
 -- `earlier` are the mana windows the announcement already ran for OTHER
--- players, oldest first (CR 702.132a's assisting player). A refused payment
--- reverses them with its own, so each of those players is asked too
--- (`reverseIllegal`).
+-- players, oldest first (CR 702.132a's assisting player), which a refused
+-- payment reverses with its own (`reverseIllegal`).
 --
 -- `refuses` asks of the state a completed payment leaves whether CR 733.3
--- forbids the game choice it completes (Parun.Engine.Activate), or whether the
--- special action it pays for can no longer be completed (`payAction`); a
--- refused one is reversed as an unpaid one is.
+-- forbids the game choice it completes, or whether the special action it pays
+-- for can no longer be completed (`payAction`); a refused one is reversed as an
+-- unpaid one is.
 --
 -- `picked` is what else the caller chose for this payment (`pickedBy`). `lent`
 -- marks, by position, the components of `cost` another effect's cost lent it
@@ -8171,14 +7705,14 @@ paySubstituting refuses perform began earlier moment subject announced spending 
   paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows picked lent cost
 
 -- `paySubstituting` with the slot map its component criteria read handed in
--- rather than read off `announced` (`payReadingThen`).
+-- rather than read off `announced`.
 paySubstitutingReading :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Set.Set ObjectId.ObjectId -> [Bool] -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment)
 paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows picked lent cost = ($ []) =<< paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows picked lent cost
 
 -- CR 118.5: no symbol, or only {0}s, asks for no mana, so no window opens
--- (docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md). The
--- {0}s are a gate's (`Clash of Wills` at X of 0) and a toll's (Collective Restraint
--- with no basic land type); a cast's or an activation's total drops the symbol.
+-- (docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md). Only a
+-- gate's or a toll's total can hold a {0}; a cast's or an activation's drops
+-- the symbol.
 requiresNoMana :: ManaCost.ManaCost -> Bool
 requiresNoMana = Foldable.all (== ManaSymbol.Generic 0) . ManaCost.unwrap
 
@@ -8191,14 +7725,13 @@ requiresNoMana = Foldable.all (== ManaSymbol.Generic 0) . ManaCost.unwrap
 paySubstitutingReadingThen :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Set.Set ObjectId.ObjectId -> [Bool] -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game ([ManaWindow.ManaWindow] -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment))
 paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows picked lent cost =
   case Cost.mana cost of
-    -- CR 118.6: attempting to pay an unpayable cost is an illegal action, and
-    -- CR 734.1 reverses it with no window to ask about.
+    -- CR 118.6: an illegal action, reversed (CR 734.1) with no window to ask
+    -- about.
     Nothing -> pure $ \beside -> do
       Monad.void (reverseIllegal (earlier <> beside) began)
       pure (Payment.Unpaid, Map.empty, Nothing)
-    -- CR 601.2g: the window PROMPTS for which sources to activate, so it is
-    -- monadic, and it hands back how to reverse itself rather than reversing
-    -- itself -- one question has to cover the components below too.
+    -- CR 601.2g: the window hands back how to reverse itself rather than
+    -- reversing itself -- one question has to cover the components below too.
     Just manaCost -> do
       let announceMana mc = do
             (chosen, extra) <- substituting cost {Cost.mana = Just mc}
@@ -8214,8 +7747,8 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
             arrived <- State.gets (Set.toAscList . (\x -> Set.difference x before) . GameState.exile)
             linkSubstitutedExiles pid announced oid (fmap fst substitutes) arrived
             pure paid
-      -- CR 601.2g / 605.3a: no window where the total cost holds no mana payment
-      -- (docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md).
+      -- CR 601.2g / 605.3a: no window where the total cost holds no mana
+      -- payment (`requiresNoMana`).
       entry <- State.get
       settle <-
         if requiresNoMana manaCost
@@ -8223,21 +7756,20 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
           else payManaWindowThen perform Set.empty (pickedBy (Set.insert oid picked) slots (Cost.components cost)) announced subject spending pid (Just (oid, \gs -> lifeOwedBy pid oid gs (Cost.components cost))) announceMana (\gs -> announced <* Monad.guard (not (follows gs))) manaCost
       pure $ \beside -> do
         (paidMana, substitutes, symbolLife, own) <- settle
-        -- CR 101.2 / 601.2h: what an effect forbids paying toward this
-        -- subject (Karn's Sylex, Yasharn, Implacable Earth) is taken out on
-        -- the board the window left. The gates refuse it ahead of the cast;
-        -- this is what refuses a cost CR 601.2f added after them (Terror of
-        -- the Peaks's), and what keeps a forbidden permanent out of the
-        -- sacrifice prompt. data/scenarios/cant-pay-life and
-        -- data/scenarios/yasharn-implacable-earth prove it.
+        -- CR 101.2 / 601.2h: what an effect forbids paying toward this subject
+        -- is taken out on the board the window left. The gates refuse it ahead
+        -- of the cast; this is what refuses a cost CR 601.2f added after them,
+        -- and what keeps a forbidden permanent out of the sacrifice prompt
+        -- (data/scenarios/cant-pay-life's "terror of the peaks's life tax
+        -- rewinds a bolt at it").
         allowed <- State.gets (\gs -> withoutForbiddenPayments slots subject pid oid gs cost)
         -- CR 601.2h pays the parts in any order, so a substitute is paid while
         -- what it spends is there: a tap after the parts that only tap and
         -- ahead of the first other one, which may take the creature tapped
         -- (Inspiring Statuary's ruling of 2017-02-09); an exile after them all,
-        -- which may put the card there, and ahead of the second pass. The
-        -- cr-601-2h-* scenarios in data/scenarios/cost named for Fling,
-        -- Wretched Gryff, Heirloom Epic and Sonic Burst prove it.
+        -- which may put the card there, and ahead of the second pass
+        -- (data/scenarios/cost's "fling delves the creature it sacrifices" and
+        -- "fling sacrifices the memnite tapped for its improvise").
         --
         -- The convoking taps are paid as a group of their own so that their
         -- bindings stay apart (CR 702.51c). The payer still picks every
@@ -8279,8 +7811,8 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
             unwinding = earlier <> [own] <> beside <> keptAhead <> keptBehind <> keptSecond
         -- CR 733.3 via 734.1: a payment completing a game choice the caller
         -- may not make again (Parun.Engine.Fragmented.forbidden) is reversed
-        -- like an unpaid one, each window its payer's to keep, and noted as
-        -- refused, which the caller's note of an unpaid cost leaves standing.
+        -- like an unpaid one, and noted as refused, which the caller's note of
+        -- an unpaid cost leaves standing.
         refused <- State.gets refuses
         case outcome of
           Payment.Paid _
@@ -8288,14 +7820,11 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
                 Monad.void (reverseIllegal unwinding began)
                 Game.noteUndoing pid Undoing.RepeatedLoop
                 pure (Payment.Unpaid, Map.empty, Nothing)
-          -- The components' bound slots ride out unchanged: the mana window
-          -- above binds none, and a caller that has a binding environment to
-          -- write them into is the only thing between here and CR 608.2h. The
-          -- window's payment rides beside them, for payReadingThen and
-          -- recordXShares.
+          -- The components' bound slots ride out unchanged, for the caller to
+          -- write into a binding environment (CR 608.2h). The window's payment
+          -- rides beside them, for payReadingThen and recordXShares.
           Payment.Paid _ -> pure (outcome, substituted, ManaWindow.payment own)
-          -- CR 734.1: the action is reversed back to `began`, and each window is
-          -- its payer's to keep.
+          -- CR 734.1.
           Payment.Unpaid -> do
             Monad.void (reverseIllegal unwinding began)
             pure (Payment.Unpaid, Map.empty, Nothing)
@@ -8307,8 +7836,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- The mana halves are ADDED and the non-mana halves are not: two Ghostly
 -- Prisons owe {4} in one payment, two Exalted Dragons two sacrifices. ONE mana
 -- window opens, here, and the components follow it (CR 508.1i, 509.1e). It is
--- skipped at {0}, both rules opening it only "if any of the costs require
--- mana".
+-- skipped at {0}.
 --
 -- ALL OR NOTHING (CR 508.1j, CR 509.1f). A Nothing here has reversed the whole
 -- declaration (CR 734.1) back to `began`, the caller's snapshot ahead of CR
@@ -8323,25 +7851,18 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- standing -- their mana windows and their unreversible stretches, oldest first
 -- -- and a Just hands it back with this payer's appended, so that a later
 -- payer's refusal reverses the WHOLE declaration with each of them asked
--- (Parun.Engine.Combat.payTolls). The scenario
--- team/cr-734-1-a-card-one-teammate-milled-to-attack-stays-milled-when-the-other-s-toll-fails
--- is the proof.
---
--- The bound slots ride out unread: a combat toll is paid for no resolving
--- object that holds a binding environment.
+-- (data/scenarios/team's "a card one teammate milled to attack stays milled
+-- when the other's toll fails").
 --
 -- The ORDER is the payer's across every charge's parts at once (`payTagged`).
--- The scenario
--- combat-cost/cr-508-1j-the-payer-orders-the-two-taxing-permanents-hollow-warrior-before-exalt
--- is the proof. The pooled MANA is paid first by parun's choice, CR 508.1j and
--- 509.1f taking any order.
+-- The pooled MANA is paid first by parun's choice, CR 508.1j and 509.1f taking
+-- any order.
 --
 -- `held` is the permanents CR 508.1g's optional costs already tapped or exerted
 -- at the choice, ahead of the window rather than among CR 508.1j's payments. A
 -- window that takes one off the battlefield leaves that cost unpayable (CR
--- 118.3), so the toll is refused. The combat-cost scenarios
--- cr-508-1i-the-enlisted-creature-sacrificed-for-the-toll-reverses-the-attack
--- and its exerted sibling, each feeding Ashnod's Altar, are the proof.
+-- 118.3), so the toll is refused (data/scenarios/combat-cost's "the enlisted
+-- creature sacrificed for the toll reverses the attack").
 payToll :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> Set.Set ObjectId.ObjectId -> [ManaWindow.ManaWindow] -> PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Cost Keyword.Type.Keyword)] -> Game.Type.Game (Maybe [ManaWindow.ManaWindow])
 payToll perform began held earlier pid charges =
   let refused windows = Nothing <$ reverseIllegal windows began
@@ -8379,9 +7900,8 @@ payToll perform began held earlier pid charges =
                 Payment.Unpaid -> refused (earlier <> windows <> stretches)
 
 -- Which way each of the toll's symbols payable in more than one way will be
--- paid, chosen by the PAYER immediately before CR 508.1j's and CR 509.1f's
--- payment: after CR 508.1h's and CR 509.1d's lock-in, and before CR 508.1i's
--- and CR 509.1e's mana window, which `payToll` opens. NOT one of rule 118.13's
+-- paid, chosen by the PAYER after CR 508.1h's and CR 509.1d's lock-in, and
+-- before CR 508.1i's and CR 509.1e's mana window. NOT one of rule 118.13's
 -- moments, but the placement 118.13b and 118.13c use. Only Norn's Annex reaches
 -- it (Scryfall, 2026-09-01).
 --
@@ -8410,9 +7930,6 @@ announceToll pid charges = do
           Nothing -> go ((tag, cost) : done) committed rest
           Just manaCost -> do
             gs <- State.get
-            -- Order within the probe carries nothing, so `done` rides in
-            -- reversed.
-            --
             -- `others` and `committed` below are REDUNDANT with each other on
             -- every board `data/cards/` can build; dropping both reddens the
             -- scenario
@@ -8451,26 +7968,23 @@ announceToll pid charges = do
 --
 -- ONE PASS over every charge's parts together, in the payer's order
 -- (`orderPass`): CR 508.1j and CR 509.1f have none of CR 601.2h's two passes,
--- so a mill may come before the other parts. The scenario
--- combat-cost/cr-508-1j-milling-first-feeds-the-exile-a-tithe-of-ashes-attacks
--- is the proof, and
--- combat-cost/cr-508-1j-an-annex-s-life-is-paid-before-transcendence-is-returned
--- that two charges' parts are ordered together.
+-- so a mill may come before the other parts (data/scenarios/combat-cost's
+-- "milling first feeds the exile a tithe of ashes attacks" and "an annex's life
+-- is paid before transcendence is returned").
 --
 -- The stretches CR 734.1 forbids reversing come back with it (`payKeeping`).
 payTagged :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> [(ObjectId.ObjectId, [CostComponent.CostComponent Keyword.Type.Keyword])] -> Game.Type.Game (Payment.Payment, [ManaWindow.ManaWindow])
 payTagged perform pid charges =
   -- No slots: a declaration announces no targets (CR 508.1, CR 509.1 list no
-  -- such step), so there is nothing for a toll's criterion to be bound to. CR
-  -- 508.1j / 509.1f: a toll is paid during the declaration, which is a turn-based
-  -- action and not a resolution (PaymentMoment's own reason).
+  -- such step). CR 508.1j / 509.1f: a toll is paid during the declaration, a
+  -- turn-based action and not a resolution.
   payKeeping perform PaymentMoment.OutsideResolution Nothing Map.empty pid =<< orderPass Map.empty pid (Foldable.concatMap (\(oid, components) -> partsOf oid [] components) charges)
 
 -- A stretch of a payment that did what CR 734.1's last sentence names
--- (`touchedLibrary`), which that rule forbids reversing, or what other players
--- did in the middle of it (`paySubstitutingReadingThen`), shaped as a window
--- holding one activation so that `composeReversal` keeps it in order beside the real ones.
--- It is NOT a CR 605.3a window: `oid` is the permanent whose charge it paid, and
+-- (`touchedLibrary`), or what other players did in the middle of it
+-- (`paySubstitutingReadingThen`), shaped as a window holding one activation so
+-- that `composeReversal` keeps it in order beside the real ones. It is NOT a CR
+-- 605.3a window: `oid` is the permanent whose charge it paid, and
 -- ManaWindow.unreversible keeps `reverseIllegal` from offering it back.
 unreversibleStretch :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> ManaWindow.ManaWindow
 unreversibleStretch pid oid opened closed =
@@ -8484,31 +7998,27 @@ unreversibleStretch pid oid opened closed =
       ManaWindow.unreversible = True
     }
 
--- CR 734.1's last sentence, whole: between the two states, did a card go into
--- or out of a library, a library get shuffled, or a card in one get revealed or
--- looked at? An action that did any of it may not be reversed.
+-- CR 734.1's last sentence, whole: an action that did any of it may not be
+-- reversed.
 touchedLibrary :: GameState.GameState -> GameState.GameState -> Bool
 touchedLibrary opened closed = libraryMembershipChanged opened closed || shuffledLibrary opened closed || revealsLibraryCard opened closed
 
--- CR 734.1: did a card go into or out of a library between the two states? Its
--- "moved cards to a library [or] from a library to any zone other than the
--- stack", read off membership: nothing that reaches here moves a card from a
--- library to the stack.
+-- CR 734.1: did a card go into or out of a library between the two states? Read
+-- off membership, though the rule excepts a move to the stack: nothing that
+-- reaches here moves a card from a library to the stack.
 libraryMembershipChanged :: GameState.GameState -> GameState.GameState -> Bool
 libraryMembershipChanged opened closed =
   let held gs = Set.fromList (foldMap Foldable.toList (GameState.library gs))
    in held opened /= held closed
 
 -- CR 734.1: did the log gain a reveal or a look (`shownCard`) of a card that is
--- in a library, its "caused cards from a library to be revealed"?
--- `keepingLibraryActions`' test, read over one stretch.
+-- in a library?
 revealsLibraryCard :: GameState.GameState -> GameState.GameState -> Bool
 revealsLibraryCard opened closed =
   let inLibrary oid = Foldable.any (Foldable.elem oid) (GameState.library closed)
    in Foldable.any (Foldable.any inLibrary . shownCard) (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn opened))) (TurnRegisters.events (GameState.turn closed)))
 
--- CR 734.1: did the log gain a shuffle (CR 701.24a), its "caused a library to
--- be shuffled"?
+-- CR 734.1: did the log gain a shuffle (CR 701.24a)?
 shuffledLibrary :: GameState.GameState -> GameState.GameState -> Bool
 shuffledLibrary opened closed =
   let shuffle logged = case LoggedEvent.event logged of
@@ -8516,8 +8026,7 @@ shuffledLibrary opened closed =
         _ -> False
    in Foldable.any shuffle (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn opened))) (TurnRegisters.events (GameState.turn closed)))
 
--- Event.shownCard off the log: CR 734.1's last sentence keeps a reveal and a
--- look standing alike.
+-- Event.shownCard off the log.
 shownCard :: LoggedEvent.LoggedEvent -> Maybe ObjectId.ObjectId
 shownCard = Event.shownCard . LoggedEvent.event
 
@@ -8527,8 +8036,7 @@ shownCard = Event.shownCard . LoggedEvent.event
 --
 -- TWO PASSES: everything that moves no card out of a library into a public zone
 -- first, then everything left (`paidInSecondPass`). Each is ordered on its own,
--- so a cost holding one part of each kind asks NOTHING (Millikin's "{T}, Mill a
--- card").
+-- so a cost holding one part of each kind asks NOTHING.
 --
 -- FILTERED, NOT TRUSTED: Game.permute keeps the printed order for an answer
 -- that is not a permutation of the offered indices.
@@ -8556,13 +8064,11 @@ passesOf slots pid parts gs = List.partition (\part -> not (Foldable.any (paidIn
 
 -- ONE of CR 601.2h's two passes: the payer orders it where the order is
 -- observable, then it is paid in that order. A loop's payments are made at once
--- (CR 101.4, PaymentMoment.DuringResolution), so nobody orders them: the
--- scenario rottenmouth-viper-each-opponent-makes-every-choice-before-the-next
--- proves it.
+-- (CR 101.4, PaymentMoment.DuringResolution), so nobody orders them (the
+-- scenario rottenmouth-viper-each-opponent-makes-every-choice-before-the-next).
 payPass :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> Game.Type.Game (Payment.Payment, [ManaWindow.ManaWindow])
 payPass perform moment paidFor slots pid instructions = payKeeping perform moment paidFor slots pid =<< orderedFor moment slots pid instructions
 
--- One pass's parts in the order they are paid in.
 orderedFor :: PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> Game.Type.Game [Part]
 orderedFor moment slots pid instructions =
   let atOnce = case moment of
@@ -8570,7 +8076,6 @@ orderedFor moment slots pid instructions =
         PaymentMoment.DuringResolution _ simultaneous -> simultaneous
    in if atOnce then pure instructions else orderPass slots pid instructions
 
--- One instruction of a cost.
 data Part = MkPart
   { -- | The object whose cost it is part of: for a combat toll's, the permanent
     -- that taxed (CR 508.1h, 509.1d).
@@ -8588,9 +8093,9 @@ partsOf :: ObjectId.ObjectId -> [Bool] -> [CostComponent.CostComponent Keyword.T
 partsOf oid lent components = fmap (\group -> MkPart {costOf = oid, stillAllowed = const True, isLent = Foldable.all fst group, instruction = fmap snd group}) (instructionsBy snd (zip (lent <> repeat False) components))
 
 -- CR 601.2h: the life the payer pays for colored symbols (K'rrik, Son of
--- Yawgmoth) as a part of the cost, payable while an effect still lets them
--- (CR 604.2). The scenarios under data/scenarios/krrik-son-of-yawgmoth named
--- for Vilis and for K'rrik's own sacrifice prove both.
+-- Yawgmoth) as a part of the cost, payable while an effect still lets them (CR
+-- 604.2; data/scenarios/krrik-son-of-yawgmoth's "k'rrik sacrificed before his
+-- life is paid makes the order illegal").
 --
 -- Unprinted: a second effect letting life pay for another color, whose leaving
 -- this doesn't tell from K'rrik's.
@@ -8634,17 +8139,16 @@ movesLast parts =
 -- CR 601.2h: can the payer tell paying this pass's life before a part that
 -- takes permanents off the battlefield from paying it after? Only where one of
 -- the permanents that part may take matters to the life lost (CR 119.4): some
--- ability triggers on the loss differently with it gone (CR 603.2, Vilis,
--- Broker of Blood), some effect replaces the loss differently (CR 614.6,
--- Ashiok, Wicked Manipulator), or the permanent itself reads the life total or
--- the life lost this turn, so what it last was (CR 608.2h) turns on the order
--- (Death's Shadow). The scenarios under data/scenarios/cost named for each
--- prove it.
+-- ability triggers on the loss differently with it gone (CR 603.2), some effect
+-- replaces the loss differently (CR 614.6), or the permanent itself reads the
+-- life total or the life lost this turn, so what it last was (CR 608.2h) turns
+-- on the order (data/scenarios/cost's "Death's Shadow sacrificed before the
+-- life was a three three").
 --
 -- Gone, it also ends what lasted only while it stayed (CR 611.2b, 610.3), and
--- what goes back or returns may be what hears the loss: the combat-cost scenarios
--- cr-508-1j-an-annex-s-life-is-paid-while-the-akroan-war-holds-vilis and
--- cr-508-1j-an-annex-s-life-is-paid-before-exquisite-blood-is-freed prove them.
+-- what goes back or returns may be what hears the loss
+-- (data/scenarios/combat-cost's "an Annex's life is paid before Exquisite Blood
+-- is freed").
 --
 -- Each candidate is taken off alone, and all of them together where the parts
 -- take more than one, since two permanents may matter only as a pair. That last
@@ -8672,41 +8176,33 @@ lifeOrderObservable slots pid parts gs =
                 GameState.exile = Set.difference (GameState.exile board) freed,
                 GameState.objects = Foldable.foldl' (flip (Map.adjust arrive)) (GameState.objects board) freed
               }
-      -- With the loss in the turn's log, for one reading it (Essence Channeler).
+      -- With the loss in the turn's log, for one reading it.
       readsLife candidate = Projection.project candidate gs /= Projection.project candidate paid
    in owed > 0
         && not (Set.null leaving)
         && (Foldable.any ((/= heard Set.empty) . heard) taken || Foldable.any readsLife leaving)
 
 -- CR 601.2h: is this part paid in the SECOND pass, the random elements and the
--- moves from the library to a public zone? CostComponent.FlipCoin,
--- CostComponent.RollDie, a random CostComponent.DiscardCards and a
--- CostComponent.PutExiledIntoGraveyard drawn out of a pile are the RANDOM
--- half's arms; every other answer is decided by the library half.
+-- moves from the library to a public zone?
 --
 -- EXHAUSTIVE with no wildcard. Asked of the board and the payer because
 -- PutExiledIntoGraveyard is random for one payer and not another (CR 406.4).
 paidInSecondPass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 paidInSecondPass slots pid oid gs component = case component of
-  -- CR 701.17a moves cards from a library to a graveyard, CR 406.2 to exile,
-  -- and CR 400.2 makes the one hidden and the others public.
+  -- CR 701.17a, 406.2: out of the library to a public zone (CR 400.2).
   CostComponent.MoveTopOfLibrary _ -> True
-  -- CR 701.20a shows the cards and CR 701.20b moves none, so the first pass holds it.
+  -- CR 701.20b: moves no card.
   CostComponent.RevealTopOfLibrary _ -> False
-  -- CR 121.1 moves the card into the hand, a hidden zone (CR 400.2), so the
-  -- first pass holds it.
+  -- CR 121.1: into the hand, a hidden zone (CR 400.2).
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.RevealThis -> False
-  -- CR 601.2h's RANDOM half reaches a discard only at random; Parun.CostSpec's
-  -- "a random discard is paid after a chosen one" proves it, and the scenario
+  -- Only at random. Proved by the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
-  -- at gameplay level.
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.AtRandom _ _) -> True
   CostComponent.DiscardCards {} -> False
-  -- A HAND is not a library (CR 400.2 makes both hidden, which is not what rule
-  -- 601.2h asks), and a graveyard, a battlefield and a stack are not either, so
-  -- every other component that moves an object stays in the first pass.
+  -- A hand, a graveyard, a battlefield and a stack are not libraries, so every
+  -- other component that moves an object stays in the first pass.
   CostComponent.DiscardThis _ -> False
   CostComponent.PutCardFromHandOntoBattlefield _ -> False
   CostComponent.SacrificeThis -> False
@@ -8723,10 +8219,8 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.CollectEvidenceOfTargets -> False
   CostComponent.ExileCardsTotalling _ -> False
   CostComponent.MoveCardsFromHand {} -> False
-  -- CR 601.2h's RANDOM half where CR 406.4 would have the payer draw out of a
-  -- pile, and the first pass where every candidate is one they may name.
-  -- Parun.CostSpec's "CR 601.2h a draw out of a face-down pile is paid after a
-  -- chosen discard" proves it.
+  -- CR 406.4: random where the payer would draw out of a pile (Parun.CostSpec's
+  -- "CR 601.2h a draw out of a face-down pile is paid after a chosen discard").
   CostComponent.PutExiledIntoGraveyard criterion -> drawsFromPile slots pid oid criterion gs
   -- These move no object at all.
   CostComponent.TapThis -> False
@@ -8744,18 +8238,14 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.PutCountersOnThis _ -> False
   CostComponent.PutCountersOnPayer _ -> False
   CostComponent.Blight _ -> False
-  -- CR 701.61a moves cards from a graveyard to exile, or a Food from the
-  -- battlefield to a graveyard, and neither is a library, so the first pass holds
-  -- it -- the header's reading.
+  -- CR 701.61a: no card leaves a library.
   CostComponent.Forage _ -> False
-  -- CR 601.2h's RANDOM half too: a die roll (CR 706.1). A fence: Clay Golem's
-  -- cost has no other component to pay ahead of it.
+  -- CR 706.1: random. A fence: Clay Golem's cost has no other component to pay
+  -- ahead of it.
   CostComponent.RollDie _ -> True
-  -- CR 601.2h's RANDOM half: a coin flip (CR 705.1) is a cost involving a
-  -- random element, so it is paid after every part that does not.
+  -- CR 705.1: random.
   CostComponent.FlipCoin -> True
-  -- CR 702.174a's choice moves no object and involves no random element, so
-  -- neither half of rule 601.2h's first criterion reaches it.
+  -- CR 702.174a: moves no object and is not random.
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -8767,13 +8257,11 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.VariableAtLeast _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
-  -- CR 701.20b moves nothing out of any zone, so rule 601.2h's library half has
-  -- nothing to ask of it.
+  -- CR 701.20b: moves no card.
   CostComponent.RevealCardsFromHand _ -> False
-  -- CR 701.4a moves nothing out of any zone, RevealCardsFromHand's arm above.
+  -- CR 701.4a: moves nothing.
   CostComponent.Behold _ -> False
-  -- The exile moves a card out of a hand or off the battlefield, neither a
-  -- library, so the header's first pass holds it.
+  -- Out of a hand or off the battlefield, not out of a library.
   CostComponent.BeholdAndExile _ -> False
 
 -- One pass's parts, paid in this order, and the slots they bind.
@@ -8781,18 +8269,14 @@ paidInSecondPass slots pid oid gs component = case component of
 -- CR 607.2i: a part another effect's cost lent binds only what a keyword
 -- ability it came with, or an activation's record, reads (`lentBound`): the
 -- paid-for object's own "the sacrificed creature" means its own cost (Fling's
--- ruling of 2019-10-04). The cr-607-2i-* scenarios in data/scenarios/cost prove
--- it.
+-- ruling of 2019-10-04; data/scenarios/cost's "Fling through Maestros
+-- Ascendancy reads only its own sacrifice").
 --
 -- With it the parts, oldest first, that did what CR 734.1's last sentence names
 -- (`touchedLibrary`), as stretches that rule forbids reversing
 -- (`unreversibleStretch`): one may finish before a LATER part refuses, and the
--- reversal that follows must keep it. The scenario
--- combat-cost/cr-734-1-a-card-milled-to-attack-stays-milled-when-a-later-toll-fails
--- is the proof for a mill, CombatCostSpec's "CR 734.1 a card revealed to attack
--- stays revealed when a later toll fails" for a reveal, and
--- tresserhorns-lord-returned/cr-734-1-cards-drawn-to-pay-stay-drawn-when-the-sacrifice-then-fails
--- for a draw.
+-- reversal that follows must keep it (data/scenarios/combat-cost's "a card
+-- milled to attack stays milled when a later toll fails").
 payKeeping :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> Game.Type.Game (Payment.Payment, [ManaWindow.ManaWindow])
 payKeeping perform moment paidFor slots pid parts = case parts of
   [] -> pure (bindsNothing, [])
@@ -8822,26 +8306,23 @@ payPart perform moment paidFor slots pid part = do
   -- cast (CR 601.2i) and before a chosen creature attacks (CR 508.1k); filing
   -- the board it leaves is a fence. A payment made during a resolution is
   -- observed by it (Resolve.Common.observeAction). {T} alone moves nothing, and
-  -- is every tap for mana. The cr-610-3-*-freed-by-the-priest-* scenarios in
-  -- data/scenarios/cost prove it, and
-  -- combat-cost/cr-508-1k-a-thief-the-returned-akroan-war-had-stolen-never-attacks
-  -- for a toll.
+  -- is every tap for mana. Proved by data/scenarios/cost's "Eidolon freed by
+  -- the priest Village Rites sacrifices sees that spell cast".
   Monad.when (moment == PaymentMoment.OutsideResolution && instruction part /= CostComponent.TapThis :| []) $ do
     Settle.observed (ManaAbilityPerformer.settle perform)
     State.modify' Trigger.fileBoards
   pure outcome
 
 -- What a lent keyword's own rules read of its cost: the creature sneak returned
--- (CR 702.190a, Parun.Engine.Keyword; the scenario
--- ninja-teen-drains-pumps-and-sneaks-creatures-out-of-the-graveyard proves it)
--- and the creatures teamwork tapped, a fence.
+-- (CR 702.190a;
+-- ninja-teen-drains-pumps-and-sneaks-creatures-out-of-the-graveyard) and the
+-- creatures teamwork tapped, a fence.
 --
 -- And what was paid to activate the ability, which a lent part is as much as
 -- its own (CR 601.2f, Game.activationPaidFor): the life, a Phyrexian symbol's
 -- included (`addedPast`), and the permanents sacrificed, apart from the
--- ability's own. The scenario
--- ashnod-counts-the-land-brutal-suppression-has-a-rebel-s-ability-sacrifice
--- proves it.
+-- ability's own
+-- (ashnod-counts-the-land-brutal-suppression-has-a-rebel-s-ability-sacrifice).
 lentBound :: Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
 lentBound bound =
   Binding.mergePaid
@@ -8851,8 +8332,7 @@ lentBound bound =
 -- Which of `components`, by position, are these `lent` ones: each takes the last
 -- it equals with every amount blanked, CR 601.2b's announced counts and X being
 -- substituted into the one paid. Last, since a permission's cost joins after the
--- spell's own (Cast.withPermissionCosts), so Fling's own sacrifice is the first
--- asked for beside Maestros Ascendancy's equal one.
+-- spell's own (Cast.withPermissionCosts).
 lentAt :: [CostComponent.CostComponent Keyword.Type.Keyword] -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Bool]
 lentAt lent components =
   let step component (left, marks) =
@@ -8866,11 +8346,9 @@ addedPast :: Cost.Cost Keyword.Type.Keyword -> [Bool]
 addedPast own = fmap (const False) (Cost.components own) <> repeat True
 
 -- CR 118.8 / 118.9: the components another effect lends the spell `sid` as it
--- is cast for `candidate`: the cost a grant applies (Dream Halls) or the effect
--- offering the cast states (The Infamous Cruelclaw), what a
--- keyword ability its face doesn't print asks (an escape Underworld Breach
--- gives), and the optional costs `paid` for such a keyword (a casualty
--- Silverquill, the Disputant gives).
+-- is cast for `candidate`: the cost a grant applies or the effect offering the
+-- cast states, what a keyword ability its face doesn't print asks (an escape
+-- Underworld Breach gives), and the optional costs `paid` for such a keyword.
 lentBy :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> [CostComponent.CostComponent Keyword.Type.Keyword]
 lentBy sid gs candidate paid =
   let applied = grantedComponents (CandidateCost.granted candidate) <> CandidateCost.stated candidate
@@ -8901,14 +8379,12 @@ grantedComponents granted =
         _ -> component
    in foldMap (\(_, components, _, _) -> fmap alternative components) granted
 
--- The slots two components of one cost bound, in one map: see
--- Parun.Engine.Binding.mergePaid.
+-- The slots two components of one cost bound, in one map (Binding.mergePaid).
 mergeBound :: Map.Map SlotName.SlotName Binding.Type.Binding -> Payment.Payment -> Payment.Payment
 mergeBound bound outcome = case outcome of
   Payment.Unpaid -> Payment.Unpaid
   Payment.Paid rest -> Payment.Paid (Binding.mergePaid bound rest)
 
--- A component that bound no slot.
 bindsNothing :: Payment.Payment
 bindsNothing = Payment.Paid Map.empty
 
@@ -8927,7 +8403,6 @@ bindExiled = bindArrivals Binding.exiledCard . Foldable.toList
 bindFindable :: (Foldable.Foldable t) => SlotName.SlotName -> GameState.GameState -> t ObjectId.ObjectId -> Payment.Payment
 bindFindable slot gs arrived = bindArrivals slot (filter (\a -> maybe False (not . Game.isHiddenZone . Object.zone) (Game.lookupObject a gs)) (Foldable.toList arrived))
 
--- The binding bindExiled and bindFindable make, of arrivals already picked.
 bindArrivals :: SlotName.SlotName -> [ObjectId.ObjectId] -> Payment.Payment
 bindArrivals slot arrived = case arrived of
   [] -> bindsNothing
@@ -8939,18 +8414,15 @@ bindArrivals slot arrived = case arrived of
 -- TWO OR MORE parts that touch objects (`orderSensitive`); a life payment's
 -- place in the order is `lifeOrderObservable`'s question.
 --
--- NOT ALL EQUAL, Prompt.OrderTriggers' `interchangeable` elision: equal parts
--- draw on one pool for one count each and are asked their own choices when
--- their turn comes. Where another effect's cost lent one of them, the spell's
--- own is asked first (`lentAt`): the scenario
--- cr-607-2i-fling-through-maestros-ascendancy-reads-only-its-own-sacrifice
--- proves it. A combat toll's parts are compared without the permanents that
--- taxed.
+-- NOT ALL EQUAL: equal parts draw on one pool for one count each and are asked
+-- their own choices when their turn comes. Where another effect's cost lent one
+-- of them, the spell's own is asked first (`lentAt`; data/scenarios/cost's
+-- "Fling through Maestros Ascendancy reads only its own sacrifice"). A combat
+-- toll's parts are compared without the permanents that taxed.
 --
 -- NOT `sourceForced`: CR 601.2h's "unpayable costs can't be paid" leaves one
--- order where the source's own parts are all there is. data/scenarios/cost's
--- "CR 601.2h Evolving Wilds is tapped then sacrificed without being asked" is
--- the proof.
+-- order where the source's own parts are all there is (data/scenarios/cost's
+-- "CR 601.2h Evolving Wilds is tapped then sacrificed without being asked").
 orderObservable :: [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> Bool
 orderObservable instructions = case filter (Foldable.any orderSensitive) instructions of
   sensitive@(first : rest@(_ : _)) -> not (Foldable.all (== first) rest) && not (sourceForced sensitive)
@@ -8966,10 +8438,9 @@ sourceForced sensitive =
    in Foldable.all Maybe.isJust touched && Foldable.elem (Just True) touched
 
 -- `sourceOnly` over one instruction: one taking the source with other objects
--- moves it ("Sacrifice this land and a creature you control"), the parts of an
--- instruction being paid together. The scenario
--- great-hall-of-starnheim-enters-tapped-and-sacrifices-with-a-creature-for-an-angel-as-a-sorcery
--- proves it.
+-- moves it, the parts of an instruction being paid together
+-- (data/scenarios' "Great Hall of Starnheim enters tapped and sacrifices with a
+-- creature").
 sourceTouch :: NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword) -> Maybe Bool
 sourceTouch components =
   let touched = fmap sourceOnly components
@@ -8979,7 +8450,7 @@ sourceTouch components =
 -- source out of its zone, Just False where it leaves it there, Nothing where it
 -- reaches another object or none.
 --
--- EXHAUSTIVE with no wildcard, `orderSensitive`'s posture and for its reason.
+-- EXHAUSTIVE with no wildcard.
 sourceOnly :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Bool
 sourceOnly component = case component of
   CostComponent.SacrificeThis -> Just True
@@ -9043,7 +8514,7 @@ sourceOnly component = case component of
 rootedIn :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Bool
 rootedIn components =
   let fromSource component = case component of
-        -- Morselhoarder, Petalmane Baku.
+        -- Morselhoarder.
         CostComponent.RemoveCounters removal -> CountersFromPermanents.whichPermanent removal == Filter.Type.IsSource
         _ -> sourceOnly component == Just False
    in Foldable.any fromSource components && Foldable.notElem (Just True) (fmap sourceOnly components)
@@ -9057,20 +8528,17 @@ orderSensitive :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 orderSensitive component = case component of
   CostComponent.Sacrifice {} -> True
   CostComponent.SacrificeThis -> True
-  -- Blighted Nightmare pays this beside a blight:
+  -- Paid beside a blight; proved by
   -- activate/cr-101-1-601-2c-whole-card-blighted-nightmare-at-x-3-returns-the-mana-value-3-ca
-  -- proves it.
   CostComponent.ReturnThis -> True
-  -- Master Transmuter pays this beside its {T}:
+  -- Paid beside a {T}; proved by
   -- master-transmuter-returns-an-artifact-to-put-an-artifact-card-from-hand-onto-the-battlefield
-  -- proves it.
   CostComponent.ReturnPermanents {} -> True
   CostComponent.ExilePermanents {} -> True
   CostComponent.Unattach _ -> True
   CostComponent.DiscardCards {} -> True
   CostComponent.DiscardThis _ -> True
-  -- CR 701.20b leaves the card in the hand and changes nothing another part
-  -- pays with.
+  -- CR 701.20b: the card stays in the hand.
   CostComponent.RevealThis -> False
   CostComponent.PutCardFromHandOntoBattlefield _ -> True
   CostComponent.MoveCardsFromGraveyard {} -> True
@@ -9081,98 +8549,80 @@ orderSensitive component = case component of
   CostComponent.CollectEvidenceOfTargets -> True
   CostComponent.ExileCardsTotalling _ -> True
   CostComponent.MoveCardsFromHand {} -> True
-  -- FALSE, one of the two object-choosing components that answer so: CR 701.20b
-  -- leaves the card where it was, so paying this changes no other part's pool.
+  -- FALSE though it chooses objects: CR 701.20b leaves the card where it was.
   CostComponent.RevealCardsFromHand _ -> False
-  -- FALSE, RevealCardsFromHand's arm above and for its reason: CR 701.4a leaves the
-  -- card in the hand and the permanent on the battlefield, so paying this changes
-  -- no other part's pool.
+  -- FALSE likewise: CR 701.4a leaves the card in the hand and the permanent on
+  -- the battlefield.
   CostComponent.Behold _ -> False
-  -- TRUE, unlike Behold above: the exile takes the object out of a pool another
-  -- part could draw on.
+  -- TRUE, unlike Behold: the exile takes the object out of a pool another part
+  -- could draw on.
   CostComponent.BeholdAndExile _ -> True
   CostComponent.MoveThisFrom _ -> True
   CostComponent.TapThis -> True
   CostComponent.UntapThis -> True
-  -- False: CR 701.43a changes only the permanent's next untap step, which no
-  -- other part pays with.
+  -- CR 701.43a changes only the permanent's next untap step.
   CostComponent.ExertThis -> False
   CostComponent.TapForTotalPower {} -> True
   CostComponent.TapPermanents {} -> True
   CostComponent.AddLoyaltyToThis _ -> True
-  -- True: the counters come off the permanent the cost is on, an object. A FENCE
-  -- rather than proven behaviour: Barkhide Troll's cost has no second
-  -- order-sensitive part, and Hickory Woodlot's {T} beside it makes the order a
-  -- question no board in the suite reads.
+  -- A FENCE: Barkhide Troll's cost has no second order-sensitive part, and no
+  -- board in the suite reads the order beside Hickory Woodlot's {T}.
   CostComponent.RemoveCountersFromThis _ -> True
-  -- True, the arm above's reading over another permanent: paying this takes the
-  -- counters a second part of the same cost could have taken. A FENCE rather
-  -- than proven behaviour -- Zameck Guildmage's cost's other part is mana, which
-  -- is not a component at all, so `orderObservable` is False either way.
+  -- A FENCE: Zameck Guildmage's cost's other part is mana, which is no
+  -- component, so `orderObservable` is False either way.
   CostComponent.RemoveCounters {} -> True
   CostComponent.RemoveLoyaltyFromThis _ -> True
   CostComponent.PutCountersOnThis _ -> True
   CostComponent.PutCountersOnPayer _ -> False
   CostComponent.Blight _ -> True
-  -- True: CR 701.61a moves three cards out of a graveyard or a Food off the
-  -- battlefield, either of which another part of the same cost could have spent.
-  -- Thornvault Forager is the one card in `data/cards/` printing this
-  -- component, and its "{T}, Forage" is asked its order on this answer, though
-  -- no board in the suite reads that order.
+  -- CR 701.61a: either the three cards or the Food could have paid another
+  -- part. Thornvault Forager's "{T}, Forage" is asked its order on this answer,
+  -- though no board in the suite reads that order.
   CostComponent.Forage _ -> True
-  -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+  -- CR 706.1: a roll spends nothing another part could have.
   CostComponent.RollDie _ -> False
-  -- False: CR 705.1's flip spends nothing another part of the same cost could
-  -- have spent, the per-player scalars' answer. Alone in CR 601.2h's second pass
-  -- on this pool, so `orderObservable` is False either way.
+  -- CR 705.1: a flip spends nothing another part could have.
   CostComponent.FlipCoin -> False
-  -- False: rule 702.174a's choice spends nothing another part of the same cost
-  -- could have spent, FlipCoin's answer just above.
+  -- CR 702.174a: the choice spends nothing another part could have.
   CostComponent.ChooseOpponent _ -> False
-  -- False: a life gain is a per-player scalar, and the token another player
-  -- creates is one no part the payer pays spends; Varchild's War-Riders, the
-  -- one printed creator, has no other part. True for a draw, which a permanent
-  -- the payer sacrifices for another part may replace (Notion Thief): the
-  -- scenarios under data/scenarios/tresserhorns-lord-returned named for it
-  -- prove it.
+  -- A life gain is a per-player scalar, and the token another player creates is
+  -- one no part the payer pays spends. True for a draw, which a permanent the
+  -- payer sacrifices for another part may replace
+  -- (data/scenarios/tresserhorns-lord-returned's "drawing before Notion Thief
+  -- is sacrificed gives Alice the cards").
   CostComponent.PlayersAct cost -> case PlayersActCost.action cost of
     PlayerCostAction.GainLife _ -> False
     PlayerCostAction.CreateToken _ -> False
     PlayerCostAction.DrawCards _ -> True
-  -- False: mana is no object, so what it adds is spent by no other part
-  -- whichever order CR 601.2h pays them in -- the per-player scalars' answer.
+  -- Mana is no object, so no other part spends what it adds.
   CostComponent.AddMana _ -> False
-  -- True: a permanent the payer now controls is one a later part, a
-  -- sacrifice of one they control, can spend.
+  -- A permanent the payer now controls is one a later part can spend.
   CostComponent.GainControl _ -> True
-  -- False, ChooseOpponent's answer and for its reason.
   CostComponent.ChooseQuality _ -> False
-  -- False: rule 701.67a's licence spends nothing another part of the same cost
-  -- could have spent, ChooseOpponent's answer above.
+  -- CR 701.67a: the licence spends nothing another part could have.
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
-  -- CR 701.17a puts a card into a graveyard, and CR 406.2 one into exile, which
-  -- another part of the same cost could then spend. Observable where a combat
-  -- toll pays in one pass (`payTagged`): the scenario
-  -- combat-cost/cr-508-1j-milling-first-feeds-the-exile-a-tithe-of-ashes-attacks
-  -- is the proof.
+  -- CR 701.17a, 406.2: another part could then spend the card where it went.
+  -- Observable where a combat toll pays in one pass (`payTagged`;
+  -- data/scenarios/combat-cost's "milling first feeds the exile, a Tithe of
+  -- Ashes attacks").
   CostComponent.MoveTopOfLibrary _ -> True
-  -- CR 701.20b leaves the cards where they were, so no other part's pool changes.
+  -- CR 701.20b: the cards stay where they were.
   CostComponent.RevealTopOfLibrary _ -> False
-  -- CR 121.1 takes the top card out of the library and puts it in the hand,
-  -- both pools another part could spend.
+  -- CR 121.1: out of the library and into the hand, both pools another part
+  -- could spend.
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
   CostComponent.PayPlayerCounters _ _ -> False
 
--- CR 601.2g: if the total cost includes a mana payment, the player then has a
--- chance to activate mana abilities. Reached from an ability too, by CR 602.2b.
+-- CR 601.2g: the chance to activate mana abilities before a mana payment.
+-- Reached from an ability too, by CR 602.2b.
 --
 -- HERE rather than in Parun.Engine.Mana because CR 602.2b makes the window
 -- recursive -- a mana ability is activated by paying ITS cost -- and Mana
@@ -9182,29 +8632,25 @@ orderSensitive component = case component of
 -- the prompts are NOT rolled back: they live in the Program, outside the state.
 --
 -- Failure is REACHABLE: canPay asks whether SOME sequence of choices pays the
--- cost, and this asks the player to make them, so they may tap their only Birds
--- of Paradise for green and then be unable to pay {B}, or decline to tap
--- anything (CR 118.3c). One prompt per source tapped, against a shrinking
--- candidate list; the window CLOSES when the player says so and not when the
--- cost is covered (CR 605.3a).
+-- cost, and this asks the player to make them. One prompt per source tapped,
+-- against a shrinking candidate list; the window CLOSES when the player says so
+-- and not when the cost is covered (CR 605.3a).
 --
 -- `refused` keeps the loop finite: re-offering an untapped source that just
 -- refused to pay would ask the same question forever. Keyed by ROUTE, the
 -- (permanent, ability) pair Mana.InFlight uses, since CR 605.3a goes on
--- offering a permanent's other mana abilities: declining Skyshroud Elf's {1}
--- leaves its {T} on the window (data/scenarios'
--- skyshroud-elf-declined-route-keeps-tap is the proof).
+-- offering a permanent's other mana abilities
+-- (data/scenarios/skyshroud-elf-declined-route-keeps-tap).
 --
 -- The life budget binds only a cost NOTHING ANNOUNCED for, and every road here
 -- runs `announce` first, so it is a regression fence, which Parun.ManaSpec
 -- drives by calling `payMana` directly. Recomputed on EVERY pass, a tap being
 -- able to change it.
 --
--- `subject` is payMana's own first argument, what this payment is for.
--- `inFlight` is Parun.Engine.Mana.InFlight, the ABILITIES mid-activation,
--- non-empty only where `subject` is not a Casting. CR 605.3c forbids activating
--- one again until it has resolved, which TERMINATES the recursion, every nested
--- activation adding one (permanent, ability) pair to a bounded set.
+-- `inFlight` is the ABILITIES mid-activation, non-empty only where `subject` is
+-- not a Casting. CR 605.3c forbids activating one again until it has resolved,
+-- which TERMINATES the recursion, every nested activation adding one
+-- (permanent, ability) pair to a bounded set.
 payManaExcept :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> Maybe ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Type.Game Bool
 payManaExcept perform inFlight record subject spending pid cost = do
   before <- State.get
@@ -9221,9 +8667,9 @@ payManaExcept perform inFlight record subject spending pid cost = do
 -- have settled. The state the payment began in is the CALLER's, since a payment
 -- goes on past the window and one question has to cover the whole reversal.
 --
--- `substituting` is CR 702.51b's, CR 702.66b's and CR 702.126b's offer, run
--- once the window has CLOSED and before a symbol is spent: it takes the total
--- cost's mana and answers what is left of it, beside the components the chosen
+-- `substituting` is the offer of CR 702.51b, 702.66b and 702.126b, run once the
+-- window has CLOSED and before a symbol is spent: it takes the total cost's
+-- mana and answers what is left of it, beside the components the chosen
 -- substitutes are written as, which the caller pays (`paySubstituting`). The
 -- window LOOP still reads the unsubstituted cost (CR 118.3c).
 payManaWindow :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> Maybe ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, GameState.GameState -> Natural.Type.Natural) -> (ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])) -> ManaCost.ManaCost -> Game.Type.Game (Bool, [(Keyword.Substitute, Natural.Type.Natural)], ManaWindow.ManaWindow)
@@ -9235,9 +8681,8 @@ payManaWindow perform inFlight record subject spending pid paidFor substituting 
 -- What a payment's own choices single out while no state records the pick, so
 -- that its mana window offers each beside its twin (Prompt.ChooseManaSource):
 -- the object whose cost it is and any other the caller names, what the cost's
--- slots hold (Cut the Tethers' Spirit), and a permanent a component was built
--- for at CR 601.2b, which has to be able to pay it at CR 601.2h (harmonize's
--- creature, CR 702.180b; emerge's, CR 702.119c; offering's, CR 702.48b).
+-- slots hold, and a permanent a component was built for at CR 601.2b, which has
+-- to be able to pay it at CR 601.2h (CR 702.180b, 702.119c, 702.48b).
 pickedBy :: Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [CostComponent.CostComponent Keyword.Type.Keyword] -> ObjectId.ObjectId -> Bool
 pickedBy named slots components oid =
   Set.member oid named
@@ -9261,16 +8706,15 @@ pickedBy named slots components oid =
 -- which `payManaWindow` pays at once.
 payManaWindowThen :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> (ObjectId.ObjectId -> Bool) -> Maybe ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, GameState.GameState -> Natural.Type.Natural) -> (ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Maybe ObjectId.ObjectId) -> ManaCost.ManaCost -> Game.Type.Game (Game.Type.Game (Bool, [(Keyword.Substitute, Natural.Type.Natural)], Natural.Type.Natural, ManaWindow.ManaWindow))
 payManaWindowThen perform inFlight picked record subject spending pid paidFor substituting withdrawn cost = do
-  -- Where the window OPENED, which is the far end of the announcement's diff:
-  -- everything between the caller's own snapshot and this is what the
-  -- announcement wrote, and everything after it is the window's. Taken here
-  -- because this is the one place that can name the boundary (`reverseIllegal`).
+  -- Where the window OPENED: everything between the caller's own snapshot and
+  -- this is what the announcement wrote, and everything after it is the
+  -- window's (`reverseIllegal`).
   entry <- State.get
   let -- What the pool would leave if the cost were paid out of it right now.
       --
       -- CR 609.4b's clauses are resolved from the board on EVERY pass rather
-      -- than captured at entry: a Celestial Dawn that leaves mid-payment stops
-      -- applying (CR 604.2, 613.11), the opposite of `spending`, which rule
+      -- than captured at entry, since one that leaves mid-payment stops
+      -- applying (CR 604.2, 613.11): the opposite of `spending`, which CR
       -- 118.14 fixes when the cast was permitted.
       --
       -- `life` is Mana.lifeNeeded's answer on `gs`, asked only where some
@@ -9305,8 +8749,7 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
       sourcesPass refused activated = do
         gs <- State.get
         let covered = Maybe.isJust (settlement (Mana.lifeNeededGiven subject windowCapacity spending board pid cost) gs)
-            -- One snapshot per pass, shared by the settlement, the enumeration
-            -- and the interchangeability test rather than taken again.
+            -- One snapshot per pass, shared rather than taken again.
             board = Snapshot.whole gs
             -- CR 605.3a offers every source, and this window narrows it by CR
             -- 605.3c alone: the ABILITY mid-activation is off this window and
@@ -9317,8 +8760,7 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
             --
             -- The capacity is taken on the board of the PASS rather than once
             -- for the payment, a tap changing the board. The payer controls
-            -- every mana ability activated here (CR 113.8), so the capacity's
-            -- own `pid` is this one.
+            -- every mana ability activated here (CR 113.8).
             windowCapacity = midPayment manaActivations
             -- The routes this window saw REFUSED join the in-flight ones for the
             -- offer alone: a permanent stays on while some other route of it is
@@ -9326,9 +8768,8 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
             offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity board pid
         case offered of
           [] -> shut activated
-          -- CR 724.7: no more mana could be spent on the play. The scenario
-          -- cr-724-7-word-of-command-taps-no-land-past-the-covered-cost proves
-          -- it.
+          -- CR 724.7: no more mana could be spent on the play
+          -- (cr-724-7-word-of-command-taps-no-land-past-the-covered-cost).
           _ | covered && Decide.landManaOnly pid gs -> shut activated
           candidate : rest -> do
             answer <- chooseSource covered cost pid (Interchangeable.representatives picked (Snapshot.projected board) gs (candidate :| rest)) (withdrawn gs <* Monad.guard (not (lifeCovers gs))) gs
@@ -9338,12 +8779,12 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
                 start <- State.get
                 (produced, nested, nestedSpent, failed) <- tapForManaWith perform midPayment picked inFlight refused pid oid
                 end <- State.get
-                -- An activation that FAILED reversed itself already (payActivation
-                -- below), so it is not one of rule 734.1's to offer back -- but
-                -- the activations its own nested window ran and the payer KEPT
-                -- are, since they stand in this window. One that PAID is offered
-                -- back beside the nested activations that paid for it: CR 734.1
-                -- offers "any legal mana abilities", and a nested one is one.
+                -- An activation that FAILED reversed itself already
+                -- (payActivation), so it is not one of CR 734.1's to offer
+                -- back, but the activations its own nested window ran and the
+                -- payer KEPT are, since they stand in this window. One that
+                -- PAID is offered back beside the nested activations that paid
+                -- for it.
                 window (Set.union failed refused) (spliceActivations activated (if produced then withParent pid oid start end nested nestedSpent else nested))
       -- CR 601.2h: the window is closed, so the cost is paid out of what is
       -- there, or not paid when the player floated too little. WHICH mana goes
@@ -9358,18 +8799,13 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
       shut activated = fmap (\x -> settle x activated) State.get
       settle :: GameState.GameState -> ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]) -> Game.Type.Game (Bool, [(Keyword.Substitute, Natural.Type.Natural)], Natural.Type.Natural, ManaWindow.ManaWindow)
       settle closed (activated, segments) = do
-        -- CR 601.2g then the reminder text: the substitutes are offered HERE,
-        -- with the window shut and nothing spent, so the payer answers knowing
-        -- what their mana abilities produced.
+        -- CR 601.2g: the substitutes are offered HERE, with the window shut and
+        -- nothing spent, so the payer answers knowing what their mana abilities
+        -- produced.
         (unsubstituted, extra) <- substituting cost
         gs <- State.get
-        -- The window's own facts, which CR 734.1's reversal (`reverseIllegal`)
-        -- takes beside the state the caller's action began in. Built here and
-        -- not in the caller because this is the one place that holds them.
-        --
         -- CR 106.6: the payment sees only the mana it may spend, and the rest of
-        -- the pool goes back beside what it leaves (CR 106.4 -- unspent mana stays
-        -- unspent, it does not vanish because one cost could not use it).
+        -- the pool goes back beside what it leaves (CR 106.4).
         let shutWindow = ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = activated, ManaWindow.segments = segments, ManaWindow.payment = Nothing, ManaWindow.opened = entry, ManaWindow.closed = closed, ManaWindow.unreversible = False}
             (available, withheld) = Mana.spendableFor subject cost pid gs
             (colors, budget) = lifeForSymbolsWithin gs
@@ -9381,10 +8817,8 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
           Nothing -> pure (False, extra, 0, shutWindow)
           Just (steps, life) -> do
             (Mana.Type.MkMana left, spent) <- Mana.spendChosen pid (Mana.withSpending residualSpending clauses) steps (Mana.Type.MkMana available)
-            -- Three writes in the order the one composed `State.modify'` they
-            -- replace applied them in: the pool goes back, then the life is paid,
-            -- then CR 400.7d's record of what was spent. Event.payLife is monadic
-            -- because CR 119.4's loss goes through the replacement funnel.
+            -- In this order: the pool goes back, the life is paid, then CR
+            -- 400.7d's record of what was spent.
             leftover <- takingBackIdle closed shutWindow (Mana.Type.unwrap spent) (withheld <> left)
             State.modify' (Mana.setPool pid (Mana.Type.MkMana leftover))
             _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid life
@@ -9396,7 +8830,8 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
       -- it, so that no nested one hands back a stretch it undid; a fence. One
       -- spent in part stands with the rest of its mana
       -- (docs/decisions/what-word-of-command-leaves-of-mana-spent-in-part.md).
-      -- The cr-724-7-word-of-command-* scenarios prove it.
+      -- Proved by data/scenarios' "Word of Command takes back a land whose mana
+      -- the cost leaves".
       takingBackIdle closed shutWindow spent left = do
         gs <- State.get
         let idle = idleActivations spent (ManaWindow.activated shutWindow)
@@ -9408,23 +8843,20 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
             pool <- State.gets (Mana.Type.unwrap . Game.poolOf pid)
             pure (Maybe.fromMaybe left (Foldable.foldlM takeUnit pool spent))
           _ -> pure left
-      -- CR 400.7d's cost record for the MANA, which CR 107.4h's {S} asks about
-      -- afterwards (Berg Strider).
+      -- CR 400.7d's cost record for the MANA.
       --
       -- `record` is the object it goes on, and it is the CALLER's rather than
-      -- the subject's: the spell (Parun.Engine.Cast), or the CR 602.2a ability
-      -- object on the stack (Parun.Engine.Activate). Writing an activation's
-      -- units onto the source PaymentSubject.Activating carries would clobber
-      -- the record of the mana that cast it. Nothing for the payments with no
-      -- object to name, a mana ability's own cost among them (CR 605.3b).
+      -- the subject's: the spell, or the CR 602.2a ability object on the stack.
+      -- Writing an activation's units onto the source PaymentSubject.Activating
+      -- carries would clobber the record of the mana that cast it. Nothing for
+      -- the payments with no object to name, a mana ability's own cost among
+      -- them (CR 605.3b).
       --
-      -- Written HERE because this is where the caster's units are known (an
-      -- assisting player's are `payAssist`'s), and only once the payment has
-      -- settled.
+      -- Written only once the payment has settled. An assisting player's units
+      -- are recorded by `payAssist`.
       recordSpent spent gs = maybe gs (\sid -> recordPayment sid spent gs) record
   window Set.empty noActivations
 
--- PlayerEffect.lifeForSymbols toward one payment on this board.
 lifeForSymbols :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> GameState.GameState -> Set.Set Color.Color
 lifeForSymbols pid subject gs = PlayerEffect.lifeForSymbolsOf (PlayerEffect.lifeForSymbols (PlayerEffect.applying pid gs)) subject pid gs
 
@@ -9433,8 +8865,8 @@ lifeForSymbols pid subject gs = PlayerEffect.lifeForSymbolsOf (PlayerEffect.life
 --
 -- CR 106.6a's eagerly created effects go up beside the record:
 -- ManaRider.granted mints one continuous effect or entry row per unit whose
--- rider the paid-for object matches (Generator Servant, Guildmages' Forum).
--- AFTER the record, so that a rider clause reading the payment sees it.
+-- rider the paid-for object matches. AFTER the record, so that a rider clause
+-- reading the payment sees it.
 recordPayment :: ObjectId.ObjectId -> Mana.Type.Mana -> GameState.GameState -> GameState.GameState
 recordPayment sid spent gs =
   let add o = o {Object.manaSpent = Mana.Type.MkMana (Mana.Type.unwrap (Object.manaSpent o) <> Mana.Type.unwrap spent)}
@@ -9476,8 +8908,8 @@ armSpendTriggers watches captured spent gs =
 -- spell" is bound as Binding.castSpell.
 --
 -- Called as the spell becomes cast (CR 601.2i), not as the mana is paid (Path
--- of Ancestry's 2023-07-28 ruling); data/scenarios/commander's cr-601-2i-903-3e
--- pair proves it.
+-- of Ancestry's 2023-07-28 ruling; data/scenarios/commander's "Path of Ancestry
+-- reads the commander's types once the spell is cast").
 armSpentOnSpell :: PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Maybe ManaPayment.ManaPayment -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 armSpentOnSpell caster helper payment sid gs =
   let recorded = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
@@ -9515,9 +8947,7 @@ firstLifeForMana pid offers gs = case offers of
 -- player at 1 life may rather not pay Mana Confluence's.
 --
 -- The CANDIDATES are collapsed, one per interchangeability class
--- (Parun.Engine.Interchangeable.representatives): two Llanowar Elves are one
--- option only where nothing on the board or picked for this payment
--- (`pickedBy`) tells them apart.
+-- (Parun.Engine.Interchangeable.representatives).
 --
 -- FILTERED, NOT TRUSTED: an unrecognised id reads as declining, since the
 -- fallback must not tap something for the player.
@@ -9533,10 +8963,10 @@ chooseSource covered cost pid candidates withdrawn gs = do
     Just oid | Foldable.elem oid (NonEmpty.toList candidates) -> Just oid
     _ -> Nothing
 
--- CR 107.4b: how much GENERIC mana a cost states -- the amount CR 702.132a's
--- chosen player may pay any part of. Only the generic symbol: CR 107.4e's {2/B}
--- is one symbol two mana pay rather than a generic component, and rule 702.132a
--- names the component. A confined X's mana is generic too (CR 107.4b).
+-- CR 107.4b: how much GENERIC mana a cost states, which CR 702.132a's chosen
+-- player may pay any part of. Only the generic symbol: CR 107.4e's {2/B} is one
+-- symbol two mana pay rather than a generic component. A confined X's mana is
+-- generic too.
 genericMana :: Cost.Cost Keyword.Type.Keyword -> Natural.Type.Natural
 genericMana = maybe 0 (\mana -> CostAdjustments.Engine.genericIn mana + Natural.length (filter isConfinedX (ManaCost.unwrap mana))) . Cost.mana
 
@@ -9545,16 +8975,11 @@ genericMana = maybe 0 (\mana -> CostAdjustments.Engine.genericIn mana + Natural.
 confinedParts :: ManaCost.ManaCost -> [[ManaSymbol.ManaSymbol]]
 confinedParts = fmap Foldable.concat . traverse (List.inits . Foldable.toList) . NonEmpty.group . List.sort . filter isConfinedX . ManaCost.unwrap
 
--- A cost less these symbols of it.
 withoutSymbols :: [ManaSymbol.ManaSymbol] -> ManaCost.ManaCost -> ManaCost.ManaCost
 withoutSymbols symbols (ManaCost.MkManaCost whole) = ManaCost.MkManaCost (whole List.\\ symbols)
 
--- CR 702.132a's first three sentences: before the caster activates mana
--- abilities they may choose another player, and that player then has a chance
--- to activate mana abilities of their own. Answers WHO was chosen; `payAssist`
+-- CR 702.132a's first three sentences, answering WHO was chosen; `payAssist`
 -- below is the rule's last sentence.
---
--- Asked only where the total cost holds generic mana, the rule's own condition.
 --
 -- The candidates are every OTHER player still in the game (CR 104.2a) within
 -- the caster's range (CR 801.5a), not the caster's opponents: a teammate is
@@ -9640,13 +9065,10 @@ assistable spell subject pid oid gs manaCost
                 then [withoutMana (ManaSymbol.Generic 0) generic ending]
                 else [withoutMana (ManaSymbol.Generic 0) best manaCost]
 
--- CR 702.132a's last sentence: before the caster begins to pay the total cost,
--- the player they chose may pay for any amount of the generic mana in it.
--- Answers the cost that is LEFT for the caster.
+-- CR 702.132a's last sentence. Answers the cost that is LEFT for the caster.
 --
--- Run with both windows shut and no symbol of the cost spent, which is where
--- `paySubstituting` already runs CR 702.51b's substitution offer, so this rides
--- that hook (Parun.Engine.Cast.castProposed).
+-- Run with both windows shut and no symbol of the cost spent, on
+-- `payManaWindow`'s `substituting` hook (Parun.Engine.Cast.castProposed).
 --
 -- The BOUND offered is what their pool actually pays (CR 118.3), walked up from
 -- one: a generic demand any unit serves makes the payable amounts a prefix.
@@ -9654,24 +9076,20 @@ assistable spell subject pid oid gs manaCost
 -- Where the total holds a confined X (CR 601.2h's "Spend only black mana on
 -- X"), which of the generic mana they pay for matters beside how much, so the
 -- parts their pool pays are offered as costs instead, nothing first. What of
--- theirs paid X is stored (Object.manaSpentOnX) for `recordXShares` to add to.
--- The scenarios
--- soul-burn/bob-s-black-mana-paid-through-assist-is-black-spent-on-x and its
--- -control prove it.
+-- theirs paid X is stored (Object.manaSpentOnX) for `recordXShares` to add to
+-- (soul-burn/bob-s-black-mana-paid-through-assist-is-black-spent-on-x).
 --
--- CLAMPED, not rejected -- Prompt.ChoosePaidEnergy's posture: rule 702.132a
--- states an amount a player may pay rather than an announcement the cast rests
--- on.
+-- CLAMPED, not rejected: CR 702.132a states an amount a player may pay rather
+-- than an announcement the cast rests on.
 --
 -- CR 118.14's permission is the CASTER's and is not extended here, the
 -- assisting player not casting. CR 609.4b's per-player half IS theirs, so
 -- `spendManaAsThough` is read off them.
 --
 -- The units spent go on CR 400.7d's record of the spell (`recordPayment`), so
--- CR 106.6a's rider on the helper's mana matches the spell it paid for -- the
--- scenario
--- cost/cr-106-6-the-binox-bob-s-generator-servant-helped-pay-for-attacks-the-turn-it-arrives
--- is the proof.
+-- CR 106.6a's rider on the helper's mana matches the spell it paid for
+-- (data/scenarios/cost's "Bob's Generator Servant helped pay for attacks the
+-- turn it arrives").
 payAssist :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword)
 payAssist helper subject sid cost = case Cost.mana cost of
   Nothing -> pure cost
@@ -9721,9 +9139,9 @@ payAssist helper subject sid cost = case Cost.mana cost of
 -- paying its whole cost (CR 602.2b) and then adding what it yields. CR 605.3b
 -- keeps it off the stack, so the colour choice is made HERE and not by Resolve.
 --
--- CR 118.3 GATES the options first, so Phyrexian Tower with no creature offers
--- only its {C}. Asked here as well as at the offer (Mana.manaSourcesGiven): a
--- source is offered on having SOME payable option, and this picks among those.
+-- CR 118.3 GATES the options first. Asked here as well as at the offer
+-- (Mana.manaSourcesGiven): a source is offered on having SOME payable option,
+-- and this picks among those.
 --
 -- The ability's NON-MANA clauses run too (CR 405.6c), through the injected
 -- Parun.Types.ManaAbilityPerformer, Parun.Engine.Resolve sitting above this
@@ -9742,19 +9160,17 @@ tapForMana perform pid oid = fmap (\(produced, _, _, _) -> produced) (tapForMana
 --
 -- `singled` is payManaWindowThen's `picked`, for the window this ability's own
 -- cost opens. `window` narrows the capacity to the window the activation is
--- made in: `midPayment` inside a payment, the identity at priority
--- (`tapForMana`).
+-- made in: `midPayment` inside a payment, the identity at priority.
 --
--- `refused` is payManaWindow's routes already declined on this window, kept off
--- the choice here as on the offer there; the answer's last part is the route
--- this activation adds to them, empty when it paid. Its second and third are
--- what CR 734.1 reads of the activation's own cost: the nested activations that
--- stand (`payActivation`) and the mana it took from the pool.
+-- `refused` is payManaWindow's routes already declined on this window; the
+-- answer's last part is the route this activation adds to them, empty when it
+-- paid. Its second and third are what CR 734.1 reads of the activation's own
+-- cost: the nested activations that stand (`payActivation`) and the mana it
+-- took from the pool.
 tapForManaWith :: ManaAbilityPerformer.ManaAbilityPerformer -> (Mana.Capacity -> Mana.Capacity) -> (ObjectId.ObjectId -> Bool) -> Mana.InFlight -> Mana.InFlight -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Bool, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit], Mana.InFlight)
 tapForManaWith perform window singled inFlight refused activator oid = do
   gs <- State.get
-  -- Every route of this permanent, off the offer's own list
-  -- (Production.manaRoutesOfGiven), which is what a source with no route left to
+  -- Every route of this permanent, which is what a source with no route left to
   -- choose answers as refused. A FENCE: the offer and the filter below agree,
   -- so this only keeps payManaWindow's loop finite should they ever not.
   let everyRoute = Set.fromList (fmap (\(_, _, ability, _) -> (oid, ability)) (Production.manaRoutesOfGiven (Just activator) (Projection.project oid gs) oid gs))
@@ -9764,15 +9180,11 @@ tapForManaWith perform window singled inFlight refused activator oid = do
       -- CR 109.4a/113.8: the mana ability's controller is the player activating
       -- it, who need not be the permanent's (CR 602.1b, or Piracy;
       -- Mana.routeAccess). That player makes the colour choice and pays the
-      -- cost (CR 602.1a).
-      --
-      -- Not whose POOL the mana lands in, which each AddMana's own reference
-      -- names (CR 106.4): Yurlok of Scorch Thrash's "Each player adds
-      -- {B}{R}{G}" fills the whole table's.
+      -- cost (CR 602.1a). Not whose POOL the mana lands in, which each
+      -- AddMana's own reference names (CR 106.4).
       let controller = activator
           -- ONE gather of the player's effects for the grants and for every option
-          -- this permanent offers, rather than one per option, off the snapshot
-          -- (#1073).
+          -- this permanent offers, rather than one per option.
           board = Snapshot.each gs
           effects = Snapshot.playerRowsOf board controller
           borrowed = PlayerEffect.tapForManaGrants effects gs oid
@@ -9786,18 +9198,16 @@ tapForManaWith perform window singled inFlight refused activator oid = do
         first : rest -> do
           -- CR 106.3 / 608.2d: the activator picks the route and the mana for
           -- their OWN pool (@Relative You@). A share under any other reference
-          -- is its recipient's to pick as it is added (`pickShare` below), so routes differing only
-          -- there are one choice here -- Spectral Searchlight's five colours
-          -- are one route until "that player" is known.
+          -- is its recipient's to pick as it is added (`pickShare` below), so
+          -- routes differing only there are one choice here.
           let ownPart option = option {ManaOption.yield = Map.filterWithKey (\ref _ -> ref == you) (ManaOption.yield option), ManaOption.steps = fmap (fmap (Map.filterWithKey (\ref _ -> ref == you))) (ManaOption.steps option)}
               you = PlayerRef.Relative PlayerRelation.You
           -- A color somebody else is to choose is no choice of theirs, so it
           -- is one route too (Production.undecided).
           chosen <- chooseManaYield controller oid (distinctOn ownPart (fmap Production.undecided (first :| rest))) gs
           let alike = filter (\option -> ownPart (Production.undecided option) == ownPart chosen) (first : rest)
-          -- CR 601.2f, reached by CR 602.2b: what is paid is the TOTAL the gate
-          -- took as `measured`. Off ONE gather
-          -- (`manaActivationAdjustments`), so the offer and the payment cannot
+          -- CR 601.2f, 602.2b: what is paid is the TOTAL the gate took as
+          -- `measured`, off ONE gather, so the offer and the payment cannot
           -- read different reducers. `gs` is still current: chooseManaYield
           -- only prompts.
           let gathered = manaActivationAdjustments effects controller (ManaOption.ability chosen) oid gs
@@ -9807,8 +9217,7 @@ tapForManaWith perform window singled inFlight refused activator oid = do
           -- first, bounded by what the gate above measures (Prompt.ChooseX),
           -- and bound under Binding.variableX for the yield's price below
           -- (data/scenarios/mana/cr-106-1a-601-2b-wizard-s-rockets-adds-x-mana-in-any-combination-of-colors.json).
-          -- An X the board cannot pay loses the activation at the payment, and
-          -- a withdrawal loses it likewise.
+          -- An X the board cannot pay loses the activation at the payment.
           xAnswer <- if printedX then Game.choose (Prompt.ChooseX (Decide.deciderFor controller gs) controller oid Binding.variableX 0 (greatestPayableX 0 Nothing payableOf (ManaOption.cost chosen))) else pure (XDecision.Announces 0)
           case xAnswer of
             XDecision.Withdraws -> pure (False, noActivations, [], Set.singleton (oid, ManaOption.ability chosen))
@@ -9819,16 +9228,14 @@ tapForManaWith perform window singled inFlight refused activator oid = do
               -- CR 118.13a, 602.2b: a symbol payable in several ways is
               -- announced as the ability is activated rather than left to the
               -- payment, and BEFORE announceReductions, which is CR 601.2f
-              -- (scenario
-              -- mana/cr-118-13a-the-player-announces-the-w-u-in-a-mana-ability-s-own-activation-cost).
+              -- (data/scenarios/mana's "the player announces the W/U in a mana
+              -- ability's own activation cost").
               --
-              -- The Phyrexian life record is DISCARDED: rule 702.150a reads
-              -- what the player who CAST a spell announced.
+              -- The Phyrexian life record is DISCARDED: CR 702.150a reads what
+              -- the player who CAST a spell announced.
               (announcedCost, _, _) <- announce (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ManaOption.ability chosen) Nothing narrowing) ManaSpending.AsProduced controller oid (totalManas gathered) withComponents
               -- CR 118.7e's half of each hybrid symbol in a reduction, and CR
-              -- 601.2f's order of several reductions -- both the payer's, and both
-              -- elided by announceReductions wherever the answers cannot differ,
-              -- which is every board `data/cards/` can build today.
+              -- 601.2f's order of several reductions, both the payer's.
               announced <- announceReductions controller oid gs announcedCost gathered
               (outcome, nested, nestedSpent) <- payActivation perform singled (Set.insert (oid, ManaOption.ability chosen) inFlight) controller oid (ActivatedAbility.name =<< ManaOption.ability chosen) narrowing (addedPast printed) (totalWith announced announcedCost)
               case outcome of
@@ -9843,11 +9250,10 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   -- (Parun.ManaSpec's Food Chain group), and a yield the slots
                   -- leave unchanged asks nothing. It is priced on gsPaid, the
                   -- board the payment LEFT, where CR 605.3b resolves the
-                  -- ability (Production.manaRepricingsGiven): a Nyxbloom
-                  -- Ancient sacrificed to the cost triples nothing. A color
-                  -- another player's replacement effect gives them to choose is
-                  -- asked here too (settleManaYield). The slots' amounts reach
-                  -- CR 405.6c's other effects through the clause fold below.
+                  -- ability. A color another player's replacement effect gives
+                  -- them to choose is asked here too (settleManaYield). The
+                  -- slots' amounts reach CR 405.6c's other effects through the
+                  -- clause fold below.
                   --
                   -- Unprinted: the objects they name reaching those effects, which
                   -- run with none of them. Parun.AbilitySlotLintSpec's "CR 405.6c no
@@ -9862,8 +9268,7 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   let pricedShares = filter (\option -> ownPart option == ownPart pricedChosen) pricedAlike
                   -- CR 608.2c: the clauses in printed order, each decided as it
                   -- is reached, on the board the cost and the earlier clauses
-                  -- left -- Hickory Woodlot's "if there are no depletion
-                  -- counters" reads the counter its own cost removed
+                  -- left
                   -- (data/scenarios/mana/cr-608-2c-the-sacrifice-reads-the-counter-its-own-cost-removed.json).
                   -- The source stands in for the ability object CR 605.3b
                   -- leaves uncreated, and CR 608.2h's last-known information
@@ -9871,19 +9276,15 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   --
                   -- A clause that happens adds its share of the yield, then
                   -- runs the other effects printed after it (CR 405.6c), inside
-                  -- this window: Ancient Tomb's 2 damage is charged before the
-                  -- rest of the payment can spend the mana it just made (the
-                  -- scenario
-                  -- mana/cr-405-6c-ancient-tomb-charges-its-damage-for-the-mana-it).
-                  -- The performer runs them
-                  -- (Parun.Engine.Resolve.Effect.performManaAbility).
+                  -- this window, before the rest of the payment can spend the
+                  -- mana it just made (data/scenarios/mana's "Ancient Tomb
+                  -- charges its damage for the mana it").
                   --
                   -- CR 106.4: each share goes to the players its own reference
                   -- names, through Mana.recipientsOf, which
                   -- Mana.manaSuppliesGiven also reads, so the offer and the
-                  -- payment agree.
+                  -- payment agree. Proved by
                   -- data/scenarios/mana/cr-106-4-a-mana-ability-s-named-recipient-may-spend-what-it-adds-mid-payment.json
-                  -- proves it.
                   --
                   -- A clause offers mana only where its "if" held at the OFFER,
                   -- so one whose "if" only the cost makes true adds none.
@@ -9892,21 +9293,17 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   -- refute this.
                   --
                   -- CR 118.12 after the "if", Parun.Types.Clause's printed
-                  -- order: Rhystic Cave's "unless any player pays {1}" is
-                  -- offered to the table by the performer, and a clause whose
-                  -- gate says no adds no mana.
+                  -- order: a clause whose gate says no adds no mana.
                   --
                   -- CR 608.2c / 608.2d inside a clause: the effects printed
                   -- BEFORE its first addition run first, and the slots they
-                  -- bind are what the addition's recipient reads --
-                  -- Valleymaker's "Choose a player. That player adds {G}{G}{G}"
-                  -- (scenario
-                  -- mana/cr-608-2c-the-player-chosen-as-the-mana-ability-resolves-is-the-one-who-adds-its-mana).
-                  -- The slots are threaded through the performer, CR 605.3b
-                  -- leaving no ability object to hold them. A share under any
-                  -- reference but @Relative You@ is then picked by each
-                  -- RECIPIENT among the routes alike in the activator's own
-                  -- part: Spectral Searchlight's "any color they choose"
+                  -- bind are what the addition's recipient reads
+                  -- (data/scenarios/mana's "the player chosen as the mana
+                  -- ability resolves is the one who adds its mana"). The slots
+                  -- are threaded through the performer, CR 605.3b leaving no
+                  -- ability object to hold them. A share under any reference
+                  -- but @Relative You@ is then picked by each RECIPIENT among
+                  -- the routes alike in the activator's own part
                   -- (data/scenarios/mana/cr-608-2d-the-chosen-player-picks-the-colour-of-the-mana-they-add.json).
                   let shareAt i ref option = Map.lookup ref . snd =<< Maybe.listToMaybe (drop i (ManaOption.steps option))
                       pickShare shares i ref recipient mana = case ListUtils.nubOrdOn (shareAt i ref) shares of
@@ -9923,14 +9320,13 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                         Nothing -> pure (True, answers)
                         Just gate -> ManaAbilityPerformer.payGate perform oid controller cIdx gate answers
                       -- CR 613.1f: the ability's name, which is how its effects
-                      -- read the card it was acquired from (CR 605.3b leaves no
-                      -- ability object to carry it).
+                      -- read the card it was acquired from.
                       reader = ActivatedAbility.name =<< ManaOption.ability chosen
                       -- CR 608.2c: a count reading what the ability's own
                       -- earlier effects bound or settled is read once they have
-                      -- run: Sacellum Godspeaker's "for each card revealed this
-                      -- way" (data/scenarios/sacellum-godspeaker-*). Once they
-                      -- do either, the chosen route is priced again with those
+                      -- run (data/scenarios' "Sacellum Godspeaker adds green
+                      -- for each big creature card it reveals"). Once they do
+                      -- either, the chosen route is priced again with those
                       -- slots beside the cost's, on the board they left, which
                       -- holds the reveal Count.findableAfterMove reads. The
                       -- share picked at the offer stands where it is still one
@@ -9968,22 +9364,22 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                                 -- offered share where it reached nobody.
                                 produced = Foldable.concat (zipWith (\(_, mana) part -> maybe (Production.unitsOf mana) snd (Maybe.listToMaybe part)) (Map.toList share) parts)
                             -- CR 106.6: mana made under a grant (Piracy) carries the
-                            -- grant's restriction, whoever's pool it reaches, as
-                            -- Mana.manaSuppliesGiven counted it.
+                            -- grant's restriction, whoever's pool it reaches.
                             let activated = fmap (fmap (fmap (maybe id Mana.restrictUnit (Monad.join (access chosen))))) shares
                             State.modify' (\g -> Foldable.foldl' (\acc (recipient, units) -> Mana.addMana recipient units acc) g activated)
-                            -- CR 608.2c: the "that color" the trailing effects read,
-                            -- Resolve.Arms.Damage.addMana's write. A clause's shares
-                            -- are added as one, so its additions are not told apart:
-                            -- Parun.CardSpec keeps a choosing addition alone in its clause.
+                            -- CR 608.2c: the "that color" the trailing effects
+                            -- read. A clause's shares are added as one, so its
+                            -- additions are not told apart: Parun.CardSpec
+                            -- keeps a choosing addition alone in its clause.
                             --
                             -- The write ends with the clause, the source's
                             -- choice put back as it stood: "that color" is this
                             -- ability's own, no CR 607.2d choice another
                             -- ability or a later unit of mana
-                            -- (Production.sourceChoicesOf) may read. Proved by
-                            -- data/scenarios/mana-source's two Foraging
-                            -- Wickermaw scenarios.
+                            -- (Production.sourceChoicesOf) may read
+                            -- (data/scenarios/mana-source's "Foraging
+                            -- Wickermaw's later mana carries no earlier
+                            -- colour").
                             let choosing = Foldable.any ManaAddition.choosesColor (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))
                                 acquisition = Game.readingAcquisition oid oid gsNow oid
                                 standing = Game.choiceWithLastKnown Chosen.Colors acquisition oid gsNow
@@ -9993,24 +9389,24 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                             Monad.when choosing $
                               State.modify' (Game.recordChoice Chosen.Colors acquisition (const standing) oid)
                             pure (answers2, bound2, filled <> shares, made <> produced)
-                  -- CR 602.2's history, off `gs`, the board the activation began on:
-                  -- a Treasure its own cost sacrificed is still logged as what it was.
-                  -- The intrinsic route is logged too; CR 305.6 makes it an activated
-                  -- ability all the same. Ahead of the clauses, which resolve after it is
-                  -- activated (CR 605.3b): Initiates of the Ebon Hand's
-                  -- "has been activated four or more times" counts this one.
+                  -- CR 602.2's history, off `gs`, the board the activation
+                  -- began on: a Treasure its own cost sacrificed is still
+                  -- logged as what it was. The intrinsic route is logged too,
+                  -- an activated ability all the same (CR 305.6). Ahead of the
+                  -- clauses, which resolve after it is activated (CR 605.3b)
+                  -- and may count this activation.
                   State.modify' (ActivationRestriction.logActivation gs controller oid (ManaOption.ability chosen) AbilityKind.ManaAbility Set.empty)
-                  -- CR 602.2b / 605.3b: the activation, at the same moment and for
-                  -- the same reason, with no stack object to name.
+                  -- CR 602.2b / 605.3b: the activation, at the same moment,
+                  -- with no stack object to name.
                   State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen)))))
                   -- CR 106.6: the delayed abilities on the mana spent to activate it.
                   State.modify' (armSpentOnAbility controller nestedSpent Nothing)
-                  -- CR 107.3a / 608.2h: the other effects read the amounts the cost
-                  -- paid, as the yield does -- Springjack Pasture's "You gain X
-                  -- life" (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
-                  -- CR 605.3b leaves no ability object to bind them on, so they are
-                  -- published on Scratch.ambientAmounts for the fold's span and
-                  -- restored after it, Resolve.runPreventionRider's posture.
+                  -- CR 107.3a / 608.2h: the other effects read the amounts the
+                  -- cost paid, as the yield does (data/scenarios/mana's
+                  -- "Springjack Pasture gains the X life its cost paid"). CR
+                  -- 605.3b leaves no ability object to bind them on, so they
+                  -- are published on Scratch.ambientAmounts for the fold's span
+                  -- and restored after it.
                   ambientBefore <- State.gets (Scratch.ambientAmounts . GameState.scratch)
                   let setAmbient amounts = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.ambientAmounts = amounts}})
                   setAmbient (Map.union (Map.mapMaybe Binding.Type.amount paid) ambientBefore)
@@ -10024,11 +9420,8 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                           Set.union
                           (fmap (\(recipient, units) -> (recipient, Set.fromList (fmap ManaUnit.manaType units))) (filter (\(_, units) -> not (Foldable.null units)) shares))
                   -- CR 602.5b: record that THIS ability of this permanent has
-                  -- now been activated, which both counted riders read. CR
-                  -- 605.3b leaves a mana ability no stack object, so
-                  -- Activate.activateAbility never sees it;
-                  -- ActivationRestriction.recordActivation is the writer both
-                  -- roads share.
+                  -- now been activated, which both counted riders read;
+                  -- Activate.activateAbility never sees a mana ability.
                   --
                   -- Only after Payment.Paid, so a route refused mid-payment
                   -- leaves no record. CR 305.6's intrinsic route has no ability
@@ -10038,38 +9431,27 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                     Nothing -> pure ()
                   -- CR 106.12: this activation "tapped [the permanent] for
                   -- mana" exactly when {T} was in its cost and it produced mana
-                  -- (CR 106.12a). Recorded LAST, after CR 405.6c's other
-                  -- effects, because CR 605.4a puts what it triggers
-                  -- immediately after the whole mana ability.
-                  --
-                  -- Every unit produced and not the payer's share: CR 106.12a
-                  -- asks whether the activation PRODUCED mana, whoever's pool
-                  -- it went to.
+                  -- (CR 106.12a), whoever's pool it went to. Recorded LAST,
+                  -- after CR 405.6c's other effects, because CR 605.4a puts
+                  -- what it triggers immediately after the whole mana ability.
                   --
                   -- The snapshot is off `gs`, the board the activation began
-                  -- on: a land its own cost sacrificed (Crystal Vein) was still
-                  -- a land tapped for mana.
+                  -- on: a land its own cost sacrificed was still a land tapped
+                  -- for mana.
                   let tappedForMana =
                         fmap (\snapshot -> GameEvent.TappedForMana (TappedForMana.MkTappedForMana {TappedForMana.permanent = oid, TappedForMana.mana = Set.fromList (fmap ManaUnit.manaType producedUnits), TappedForMana.player = controller, TappedForMana.snapshot = snapshot})) (filter (\_ -> Foldable.elem CostComponent.TapThis (Cost.components (ManaOption.cost chosen)) && not (Foldable.null producedUnits)) (Maybe.maybeToList (Projection.objectSnapshot oid gs)))
-                      -- CR 605.1b's other event, whether or not {T} was paid, and
-                      -- recorded at the same moment for the same CR 605.4a reason.
+                      -- CR 605.1b's other event, whether or not {T} was paid.
                       manaAdded = fmap (\(recipient, types) -> GameEvent.ManaAdded (ManaAdded.MkManaAdded {ManaAdded.player = recipient, ManaAdded.source = oid, ManaAdded.mana = types, ManaAdded.cause = ManaAddedCause.ManaAbility})) (Map.toList added)
                       -- CR 605.3b's own moment. UNCONDITIONAL where the tap
                       -- event is gated on {T} and on a yield: CR 605.2 keeps an
                       -- ability that produced nothing a mana ability, and it
-                      -- resolved either way. Every unit produced and not the
-                      -- payer's share, TappedForMana's reason.
+                      -- resolved either way.
                       manaAbilityResolved = GameEvent.ManaAbilityResolved (ManaAbilityResolved.MkManaAbilityResolved {ManaAbilityResolved.permanent = oid, ManaAbilityResolved.amount = Natural.length producedUnits})
                   applyManaTriggers perform (tappedForMana <> manaAdded <> [manaAbilityResolved])
                   pure (True, nested, nestedSpent, Set.empty)
 
--- CR 605.4a: record the events one activated mana ability wrote -- CR 106.12a's
--- tap for mana, CR 605.1b's mana being added and CR 605.3b's own resolution --
--- and apply, where they stand, the triggered mana abilities they fired.
---
--- Each event carries the mana TYPES it is about, which the "of a specified
--- type" narrowings read (Gauntlet of Power, Caged Sun): the mana itself is a
--- Parun.Types.ManaUnit in a pool carrying no reference to its source.
+-- CR 605.4a: record the events one activated mana ability wrote and apply,
+-- where they stand, the triggered mana abilities they fired.
 --
 -- The events are recorded whatever they fire: an ordinary triggered ability
 -- watching the same moment reaches the stack through
@@ -10082,8 +9464,6 @@ tapForManaWith perform window singled inFlight refused activator oid = do
 -- taps' triggers have already been applied here. The watermark is deliberately
 -- NOT moved -- it belongs to the CR 117.5 scan, and moving it would swallow the
 -- ordinary triggers these same events owe that scan.
---
--- CR 603.4's intervening "if" is applied, Event.reactionTriggers doing it.
 --
 -- Implementation-defined: where ONE activation fires several triggered mana
 -- abilities -- two Wild Growths enchanting one Forest -- they run in gather
@@ -10101,9 +9481,9 @@ applyManaTriggers perform events = do
       isMana p = ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy p)) (PendingTrigger.ability p)
       watches = ManaAbility.mayBeTriggeredManaAbility . DelayedTrigger.ability
       store = StoredEffects.delayedTriggers (GameState.stored gs)
-  -- CR 605.1b holds of a delayed ability too (Molten Tide), so CR 603.7's store
-  -- is scanned here, only its entries that could be mana abilities, and a
-  -- one-shot entry is spent here rather than by the CR 117.5 gather.
+  -- CR 605.1b holds of a delayed ability too, so CR 603.7's store is scanned
+  -- here, only its entries that could be mana abilities, and a one-shot entry
+  -- is spent here rather than by the CR 117.5 gather.
   (delayed, kept) <- Trigger.delayedPending recorded gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter watches store}}
   State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.delayedTriggers = keepSurvivors watches kept store}})
   Foldable.traverse_ (ManaAbilityPerformer.triggered perform) (filter isMana (Event.reactionTriggers recorded gs <> delayed))
@@ -10121,14 +9501,13 @@ keepSurvivors watched kept store = case Seq.viewl store of
         _ -> keepSurvivors watched kept rest
 
 -- CR 602.2b sends an activation cost through CR 601.2b-i, so a mana ability
--- pays its whole cost. All or nothing, `pay`'s posture and for CR 601.2h's
--- reason, and CR 734.1's question with it: the mana abilities a NESTED window
--- activated are the payer's to keep, and the outer window goes on with them. A
--- part that did what that rule forbids reversing stands (`payKeeping`): the
--- scenario
--- cost/cr-734-1-a-mana-source-sacrificed-into-a-library-stays-there-when-its-own-tap-then-fails
--- proves it. Nothing is written between `before` and the nested window, so no
--- announcement is undone here.
+-- pays its whole cost, all or nothing (CR 601.2h), and CR 734.1's question
+-- comes with it: the mana abilities a NESTED window activated are the payer's
+-- to keep, and the outer window goes on with them. A part that did what that
+-- rule forbids reversing stands (`payKeeping`; data/scenarios/cost's "a mana
+-- source sacrificed into a library stays there when its own tap then fails").
+-- Nothing is written between `before` and the nested window, so no announcement
+-- is undone here.
 --
 -- MANA FIRST (CR 601.2g), then the components (CR 601.2h), which lets
 -- Transmogrant Altar's "{B}, {T}, Sacrifice a creature" tap the one creature
@@ -10147,23 +9526,22 @@ payActivation perform picked inFlight pid oid named narrowing lent cost = do
     -- CR 609.4b's clause about an activation reaches this through the subject
     -- (PlayerEffect.spendManaAsThoughFor).
     --
-    -- CR 106.6 is a different sentence and answers differently: this is CR 602.2b's
-    -- payment, so mana restricted to activations may pay it -- Omen Hawker's {C} into
-    -- Chromatic Star's {1} -- and mana restricted to casts may not. `oid` is the
-    -- ability's SOURCE, which is what "abilities of artifacts" reads.
+    -- CR 106.6: mana restricted to activations may pay this, and mana
+    -- restricted to casts may not. `oid` is the ability's SOURCE, which is what
+    -- "abilities of artifacts" reads.
     Just manaCost -> do
       let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing
       (windowPaid, _, symbolLife, window) <- Monad.join (payManaWindowThen perform inFlight (\x -> picked x || pickedBy (Set.singleton oid) Map.empty (Cost.components cost) x) Nothing subject ManaSpending.AsProduced pid (Just (oid, \gs -> lifeOwedBy pid oid gs (Cost.components cost))) (\mc -> pure (mc, [])) (const Nothing) manaCost)
       pure (windowPaid, [window], lifeForSymbolsPart pid oid subject symbolLife)
-    -- CR 118.6: attempting to pay an unpayable cost is an illegal action.
+    -- CR 118.6: an unpayable cost.
     Nothing -> pure (False, [], [])
-  -- CR 602.2b sends this through CR 601.2h, so no resolution is behind it. No
-  -- slots, by CR 605.1a: a mana ability doesn't require a target.
+  -- No resolution is behind it (CR 602.2b), and no slots: a mana ability
+  -- doesn't require a target (CR 605.1a).
   --
-  -- withoutForbiddenPayments on the board the window left, as
-  -- paySubstitutingReadingThen reads it: Yasharn, Implacable Earth's reach past
-  -- manaActivations' gate, which a Dryad Arbor beside Ashnod's Altar passes.
-  -- Its scenario under data/scenarios/yasharn-implacable-earth proves it.
+  -- withoutForbiddenPayments on the board the window left: the reach of
+  -- Yasharn, Implacable Earth past manaActivations' gate
+  -- (data/scenarios/yasharn-implacable-earth's "under Yasharn Ashnod's Altar
+  -- sacrifices the Dryad Arbor and not the Bears").
   allowed <- State.gets (\gs -> withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none) pid oid gs cost)
   (outcome, kept) <- case allowed of
     Just payable | paid -> payingToward pid (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing) (payParts perform PaymentMoment.OutsideResolution Nothing Map.empty pid (symbolLife <> partsOf oid lent (Cost.components payable)))
@@ -10173,10 +9551,10 @@ payActivation perform picked inFlight pid oid named narrowing lent cost = do
         Payment.Unpaid -> False
   standing <- if settled then pure (Foldable.foldr (spliceActivations . \window -> (ManaWindow.activated window, ManaWindow.segments window)) noActivations windows) else reverseIllegal (windows <> kept) before
   -- `outcome` and not a fresh Paid: the components' bound slots are what the
-  -- payment bound, the mana half binding none of its own. `standing` is the
-  -- nested activations that stand -- every one of a paid window's, and what
-  -- the payer chose to keep of a refused one's -- and the mana is what the
-  -- payment took from the pool, which CR 734.1's "unless" clause reads.
+  -- payment bound. `standing` is the nested activations that stand -- every one
+  -- of a paid window's, and what the payer chose to keep of a refused one's --
+  -- and the mana is what the payment took from the pool, which CR 734.1's
+  -- "unless" clause reads.
   pure (if settled then outcome else Payment.Unpaid, standing, if settled then foldMap (foldMap ManaPayment.units . ManaWindow.payment) windows else [])
 
 -- Which way this source is tapped -- which mana ability, in which mode, and
@@ -10187,13 +9565,11 @@ payActivation perform picked inFlight pid oid named narrowing lent cost = do
 -- Mana Confluence adds {B} for {T} and {B} for {T} plus a life, so a yield-only
 -- answer names both.
 --
--- Elided exactly when the source offers ONE option. FILTERED, NOT TRUSTED:
--- honouring an option the source does not offer would mint mana out of nothing,
--- or charge the wrong cost for it.
+-- FILTERED, NOT TRUSTED: honouring an option the source does not offer would
+-- mint mana out of nothing, or charge the wrong cost for it.
 --
 -- `pid` is whoever picks: the activator for the route and their own share, and
--- the recipient for a share under any other reference (tapForManaWith's
--- `pickShare`).
+-- the recipient for a share under any other reference.
 chooseManaYield :: PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaOption.ManaOption -> GameState.GameState -> Game.Type.Game ManaOption.ManaOption
 chooseManaYield pid oid candidates gs = case candidates of
   only :| [] -> pure only
@@ -10207,9 +9583,9 @@ chooseManaYield pid oid candidates gs = case candidates of
 -- CR 608.2d / 109.5: which of these priced routes a resolving mana ability
 -- takes, told apart by `part`: the activator's pick among the ones they can tell
 -- apart, then, where a replacement gives its color to another player
--- (ManaOption.chooser), that player's among the colors. Bob's Pulse of Llanowar
--- under alice's Piracy is the scenario
--- cr-105-4-pulse-of-llanowar-s-controller-chooses-the-color-another-player-taps-for.
+-- (ManaOption.chooser), that player's among the colors
+-- (data/scenarios/mana-activator's "Pulse of Llanowar's controller chooses the
+-- color another player taps for").
 settleManaYield :: (Ord a) => (ManaOption.ManaOption -> a) -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaOption.ManaOption -> GameState.GameState -> Game.Type.Game ManaOption.ManaOption
 settleManaYield part activator oid options gs = do
   route <- chooseManaYield activator oid (distinctOn part (fmap Production.undecided options)) gs
@@ -10225,10 +9601,9 @@ distinctOn part options = Maybe.fromMaybe options (NonEmpty.nonEmpty (ListUtils.
 -- first instance Parun.Engine.Cast's announcement paid for that has no promise
 -- yet, Object.paidCosts being keyed by the instances as announced. So a granter
 -- that leaves between CR 601.2b's announcement and this payment moves no other
--- instance's payment; the scenario
--- cr-601-2f-the-altar-eats-the-first-host-mid-payment-and-carol-still-gets-the-second-s-gift
--- proves it. The gift is put back as printed (Keyword.printedGift), the key the
--- payment was filed under.
+-- instance's payment (data/scenarios/cast's "the Altar eats the first host
+-- mid-payment and Carol still gets the second's gift"). The gift is put back as
+-- printed (Keyword.printedGift), the key the payment was filed under.
 nextPromise :: ObjectId.ObjectId -> Gift.Gift -> GameState.GameState -> PlayerChoice.PlayerChoice
 nextPromise oid printed gs =
   let gift = Keyword.printedGift printed
@@ -10244,23 +9619,16 @@ nextPromise oid printed gs =
 -- CR 118.3 asked AGAIN as each component is paid, and not only at the gate: CR
 -- 601.2g's window activates mana abilities before any part is paid and CR
 -- 601.2h lets the payer order the parts, so either can spend what a later part
--- needs -- Brittle Effigy's exile of itself ahead of its own {T}, Cadaverous
--- Bloom exiling the Trumpeting Carnosaur whose "discard this card" is still
--- owed. That makes the ORDER unpayable rather than the cost, so `canPay` was
+-- needs. That makes the ORDER unpayable rather than the cost, so `canPay` was
 -- right to allow it, and the payment is refused whole: Unpaid rather than a
 -- funnel's silent no-op or floor, which `pay` turns into CR 734.1's reversal of
 -- the entire action.
 --
--- ONE guard ahead of every arm, so the gate and the payment ask one question.
--- The scenarios cost/cr-107-5-tapping-the-source-for-mana-loses-its-own-t,
--- cost/cr-118-3-the-altar-eats-the-replica-before-its-own-sacrifice-is-paid and
--- cost/cr-406-2-paying-the-cost-exiles-the-effigy-before-the-ability-resolves,
--- Parun.CostSpec's "Trumpeting Carnosaur" group and Parun.ActivateSpec's "CR
--- 601.2h energy an Aether Hub spends mid-payment is not there for Pay X {E}" are
--- the proofs.
+-- ONE guard ahead of every arm, so the gate and the payment ask one question
+-- (cost/cr-118-3-the-altar-eats-the-replica-before-its-own-sacrifice-is-paid).
 --
--- `paidFor` is the stack object the cost is paid for, `pay`'s `announced`,
--- which a cost's reveal is kept for (`revealPaying`).
+-- `paidFor` is the stack object the cost is paid for, which a cost's reveal is
+-- kept for (`revealPaying`).
 --
 -- CR 609.1: a cost to cast or activate causes nothing (Guerrilla Tactics'
 -- ruling of 2004-10-04), so nothing a component moves records a cause, though a
@@ -10326,9 +9694,9 @@ payInstruction perform moment paidFor slots pid oid parts = case parts of
 -- pays which part, in the order printed, and one object pays one part (Angel's
 -- Herald's ruling of 2008-10-01); a part naming the source has it from the
 -- start, a FENCE where such a part is printed after the choosing one. An
--- assignment leaving a later part short is Unpaid: the scenario
--- cost/cr-601-2h-the-payer-s-choice-decides-whether-one-bayou-and-one-swamp-pay--control
--- proves it. Each part binds and links what it would alone.
+-- assignment leaving a later part short is Unpaid (the control of
+-- data/scenarios/cost's "the payer's choice decides whether one Bayou and one
+-- Swamp pay"). Each part binds and links what it would alone.
 --
 -- Unprinted: parts of more than one verb, or of one `jointAct` doesn't
 -- name; Parun.CardSpec's "one instruction of a cost groups two or more parts of
@@ -10446,15 +9814,13 @@ earlierPayers moment = case moment of
 -- `payComponent`'s arms, each reached only once CR 118.3 holds.
 payPayable :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Game.Type.Game Payment.Payment
 payPayable perform moment paidFor slots pid oid component = case component of
-  -- CR 701.26a through tapObject; CR 107.5's "already tapped" is `payComponent`'s
-  -- guard.
+  -- CR 701.26a; an already tapped source (CR 107.5) is `payComponent`'s guard.
   CostComponent.TapThis -> do
     tapObject pid oid
     pure bindsNothing
-  -- Through Parun.Engine.Event.Propose.untap, the CR 701.26b funnel: a
-  -- permanent with a stun counter stays tapped and sheds a counter (CR 122.1d)
-  -- when this cost is paid. The payment is still MADE then: CR 614.6 replaces
-  -- the EVENT the paying produces, and that is no unpayable part.
+  -- Through the CR 701.26b funnel: a permanent with a stun counter stays tapped
+  -- and sheds a counter (CR 122.1d). The payment is still MADE then: CR 614.6
+  -- replaces the EVENT the paying produces, and that is no unpayable part.
   CostComponent.UntapThis -> do
     Event.untap oid
     pure bindsNothing
@@ -10464,25 +9830,20 @@ payPayable perform moment paidFor slots pid oid component = case component of
     State.modify' (Event.exert pid Nothing oid)
     pure bindsNothing
   -- Through Event.sacrifice, the CR 701.21 funnel, and never a direct zone poke:
-  -- a cost payment is a game event, so dies-triggers, replacement effects and the
-  -- turn history all see it. `pid` is the player paying, who for "sacrifice
-  -- this" is its controller.
+  -- a cost payment is a game event.
   CostComponent.SacrificeThis -> do
     Event.sacrifice (ManaAbilityPerformer.settle perform) pid oid
     pure (Payment.Paid (Binding.paidObjects Binding.sacrificedBeside (Set.singleton (Recipient.ToObject oid))))
-  -- Through Event.changeZone, the CR 400.7 funnel, and never a direct zone poke,
-  -- SacrificeThis' call above and for its reason. CR 400.3 is what makes the bare
-  -- Zone.Hand right: an object that would go to a hand other than its owner's
-  -- goes to its owner's, so the funnel already spells the printed "its owner's".
+  -- Through Event.changeZone, never a direct zone poke. CR 400.3 is what makes
+  -- the bare Zone.Hand right: it is the owner's.
   CostComponent.ReturnThis -> do
     Event.changeZone (ManaAbilityPerformer.settle perform) oid Zone.Hand
     pure bindsNothing
-  -- CR 119.4: the payment is subtracted from the life total. A component a
-  -- cost effect adds per target (Terror of the Peaks' `whichTargets`) reached
-  -- the gate under SOME aiming only, so for the one CR 601.2c chose
-  -- `payComponent`'s guard is the only CR 119.4 check it gets.
-  -- The cast-restriction scenario "CR 601.2h a caster without the life to pay
-  -- has the cast rewound" is the proof.
+  -- CR 119.4. A component a cost effect adds per target (Terror of the Peaks'
+  -- `whichTargets`) reached the gate under SOME aiming only, so for the one CR
+  -- 601.2c chose `payComponent`'s guard is the only CR 119.4 check it gets
+  -- (data/scenarios/cast-restriction's "CR 601.2h a caster without the life to
+  -- pay has the cast rewound").
   CostComponent.PayLife amount -> paidAnnounced amount $ \n -> do
     paid <- Event.payLife (ManaAbilityPerformer.settle perform) pid n
     pure (Payment.Paid (Binding.setLifePaid paid Map.empty))
@@ -10493,24 +9854,20 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.PayComputedLife computed -> do
     gs <- State.get
     maybe (pure Payment.Unpaid) (payPayable perform moment paidFor slots pid oid . CostComponent.PayLife . CostAmount.Fixed) (computedLifeOf computed pid oid gs)
-  -- CR 701.17a: the top `n` cards of the PAYING player's own library (CR
-  -- 400.3), moved to their graveyard. `canPayComponent` has already refused a
-  -- cost milling more than the library holds (CR 701.17b); an InstructionR row
-  -- resizing the instruction can still take it past that, which is why the
-  -- funnel clamps.
-  --
+  -- CR 701.17a: `canPayComponent` has already refused a cost milling more than
+  -- the library holds (CR 701.17b); an InstructionR row resizing the
+  -- instruction can still take it past that, which is why the funnel clamps.
   -- Through Event.millFrom, which records the mill and runs its replacements
-  -- (CR 614.1a), as a resolution's.
+  -- (CR 614.1a).
   --
   -- Binds Binding.milledCard off what ARRIVED, a card put into a library
   -- included
-  -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md):
-  -- Charmed Pendant's "the milled card".
+  -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md).
   --
   -- CR 406.2: an exile instead is no mill, so it goes around that funnel as ONE
-  -- move of the top `n`. Binds Binding.exiledCard off what arrived (CR 400.7j).
-  -- The scenarios under data/scenarios/cost named for Storm Elemental and
-  -- Phyrexian Devourer are the proof.
+  -- move of the top `n`. Binds Binding.exiledCard off what arrived (CR 400.7j;
+  -- data/scenarios/cost's "Phyrexian Devourer gets the exiled card's mana value
+  -- in counters").
   CostComponent.MoveTopOfLibrary move
     | MoveTopOfLibrary.destination move == Zone.Graveyard -> do
         arrived <- Event.millFrom (ManaAbilityPerformer.settle perform) pid (MoveTopOfLibrary.count move)
@@ -10520,10 +9877,9 @@ payPayable perform moment paidFor slots pid oid component = case component of
         let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\card -> (card, MoveTopOfLibrary.destination move)) cards)
         State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
-  -- CR 121.2a: an instruction to draw one card, Effect.Draw's funnel, so a
-  -- replacement of the instruction (Quantum Riddler) sees it and what a draw's
-  -- replacement queued is done before the next age counter's draw (CR 614.11a).
-  -- One instruction per age counter
+  -- CR 121.2a: an instruction to draw one card, so a replacement of the
+  -- instruction sees it and what a draw's replacement queued is done before the
+  -- next age counter's draw (CR 614.11a). One instruction per age counter
   -- (docs/decisions/each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md).
   -- Paid even where a replacement takes the draw (Psychic Vortex's ruling of
   -- 2008-04-01).
@@ -10548,35 +9904,31 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- CR 701.21a: the player chooses which of their permanents dies. Elided only
   -- when forced: exactly as many candidates as the count, or a count of 0.
   -- Three payable Mountains and a count of two IS asked: they differ in tap
-  -- state, counters and attached auras. Every matching permanent counts the
-  -- candidates there are, so it asks nothing.
+  -- state, counters and attached auras.
   --
   -- Reject-not-repair: an answer that is not a size-`n` subset of the offered
   -- candidates makes the whole payment Unpaid. Different names (CR 201.2b) are
   -- asked of the CHOSEN set likewise.
   --
-  -- The sacrifices are ONE event on ONE board (Event.sacrificeAll).
-  -- data/scenarios/cost's "CR 601.2h Phyrexian Tribute's two sacrifices grow
-  -- Vengeful Townsfolk once" proves the event, and its Anafenza case the board.
+  -- The sacrifices are ONE event on ONE board (data/scenarios/cost's "CR 601.2h
+  -- Phyrexian Tribute's two sacrifices grow Vengeful Townsfolk once").
   CostComponent.Sacrifice _ -> do
     picked <- chosenFor moment slots pid oid (const True) component
     case picked of
       Nothing -> pure Payment.Unpaid
       Just chosen -> do
         Event.sacrificeAll (ManaAbilityPerformer.settle perform) (fmap ((,) pid) (Set.toAscList chosen))
-        -- CR 608.2h: the permanents are gone by the time anything this cost
-        -- paid for resolves, so an effect that reads one ("the sacrificed
-        -- creature's power") needs a name for it. Bound under the id it had on
-        -- the battlefield, which its last known information is filed under; the
-        -- graveyard incarnation is a different object (CR 400.7).
+        -- CR 608.2h: an effect reading the permanent needs a name for it. Bound
+        -- under the id it had on the battlefield, which its last known
+        -- information is filed under; the graveyard incarnation is a different
+        -- object (CR 400.7).
         pure (Payment.Paid (Binding.paidObjects Binding.sacrificedPermanent (Set.map Recipient.ToObject chosen)))
   -- CR 702.122a: the payer chooses WHICH permanents to tap and HOW MANY, so
   -- this is a prompt, and unlike Sacrifice above it is NEVER elided: whether
   -- the answer is forced is a question about subsets rather than a count.
   --
-  -- Reject-not-repair, Sacrifice's posture. The total is summed over the answer
-  -- as given, INCLUDING any negative power. The tap goes through tapObject,
-  -- TapThis' route, so each one is a becomes-tapped event (CR 701.26a).
+  -- Reject-not-repair. The total is summed over the answer as given, INCLUDING
+  -- any negative power.
   --
   -- Binds Binding.tappedForTotalPower, CR 702.122b's "crews a Vehicle"
   -- relation: Parun.Engine.Activate reads the slot off this payment and records
@@ -10586,12 +9938,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- binding is unconditional here and the crew reading, CR 702.122d's
   -- prohibition with it, is made where the keyword is known.
   --
-  -- The taps are ONE event group, TapPermanents' reason below.
+  -- The taps are ONE event group, as TapPermanents' are below.
   --
   -- A sacrifice (Phyrexian Dreadnought) is the same choice out of Sacrifice's
   -- pool, the prompt carrying its act so a replay cannot tap what it should
-  -- have sacrificed, each power read off the permanent's projection as it is
-  -- when chosen. The chosen set is then paid as Sacrifice's arm above pays
+  -- have sacrificed. The chosen set is then paid as Sacrifice's arm above pays
   -- exactly that many of them: one event (the 2004-10-04 ruling), bound as
   -- Binding.sacrificedPermanent, never as the crewing set.
   --
@@ -10615,22 +9966,18 @@ payPayable perform moment paidFor slots pid oid component = case component of
       else pure Payment.Unpaid
   -- The payer chooses WHICH permanents to tap. Sacrifice's elision rather than
   -- TapForTotalPower's posture, the count being exact; eliding an announced
-  -- count of 0 (CR 601.2b) is a FENCE. Reject-not-repair; the tap goes through
-  -- tapObject, TapThis' route.
+  -- count of 0 (CR 601.2b) is a FENCE. Reject-not-repair.
   --
-  -- Binds Binding.tappedPermanent (CR 601.2h): Unerring Sling's "damage equal
-  -- to the tapped creature's power". The object is still on the battlefield, so
+  -- Binds Binding.tappedPermanent. The object is still on the battlefield, so
   -- the read is CR 608.2h's CURRENT information.
   --
-  -- The taps are ONE event group, Sacrifice's reason; data/scenarios/cost's "CR
-  -- 601.2h Adaptive Gemguard's two tapped Merfolk make one Deeproot Pilgrimage
-  -- token" proves it.
+  -- The taps are ONE event group (data/scenarios/cost's "CR 601.2h Adaptive
+  -- Gemguard's two tapped Merfolk make one Deeproot Pilgrimage token").
   --
   -- A shared value (CR 205.3m) is asked of the CHOSEN set: a set holding none
   -- in common is unpaid.
   --
-  -- An untap is the same choice, through Event.untap, binding
-  -- Binding.untappedPermanent: Benthic Explorers' "that land".
+  -- An untap is the same choice, binding Binding.untappedPermanent.
   CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents amount _ sharing becoming) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let candidates = turnCandidatesGiven (Snapshot.each gs) slots pid oid tap
@@ -10648,13 +9995,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
         pure (Payment.Paid (Binding.paidObjects (Binding.tapStatePermanent becoming) (Set.map Recipient.ToObject chosen)))
       else pure Payment.Unpaid
   -- CR 118.1 as a cost: the payer chooses WHICH permanents go back. Elided as
-  -- TapPermanents is (data/scenarios/cost's "Infernal Harvest cast for X 0"
-  -- proves an announced 0), and reject-not-repair.
+  -- TapPermanents is (data/scenarios/cost's "Infernal Harvest for X 0 returns
+  -- no Swamp"), and reject-not-repair.
   --
-  -- Through Event.changeZonesTogether, CR 400.3 making the bare Zone.Hand the
-  -- printed "its owner's". The returns are ONE event on ONE board, Sacrifice's
-  -- reason; data/scenarios/cost's "CR 601.2h Gush's two returned Islands draw
-  -- once for Synthetic Return Ledger" proves it.
+  -- CR 400.3 makes the bare Zone.Hand the owner's. The returns are ONE event on
+  -- ONE board (data/scenarios/cost's "CR 601.2h Gush's two returned Islands
+  -- draw once for Synthetic Return Ledger").
   --
   -- Binds Binding.returnedPermanent, the ids as they were BEFORE the move: CR
   -- 702.49c's ninja reads what the returned creature was attacking, last known
@@ -10672,11 +10018,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
         Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\returned -> (returned, Zone.Hand)) (Set.toAscList chosen)))
         pure (Payment.Paid (Binding.paidObjects Binding.returnedPermanent (Set.map Recipient.ToObject chosen)))
       else pure Payment.Unpaid
-  -- CR 406.2 as a cost: the payer chooses (CR 118.1), ReturnPermanents' prompt
-  -- posture, and the exiles are ONE event. Binds Binding.exiledPermanent, the
-  -- ids as they were BEFORE the move, for CR 608.2h's last known information
-  -- ("the exiled creature's mana value"), and Binding.exiledCard, the cards
-  -- they became (CR 400.7j): Primordial Mist's "that card".
+  -- CR 406.2 as a cost: the payer chooses (CR 118.1), and the exiles are ONE
+  -- event. Binds Binding.exiledPermanent, the ids as they were BEFORE the move,
+  -- for CR 608.2h's last known information, and Binding.exiledCard, the cards
+  -- they became (CR 400.7j).
   CostComponent.ExilePermanents _ -> do
     picked <- chosenFor moment slots pid oid (const True) component
     case picked of
@@ -10685,9 +10030,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\exiled -> (exiled, Zone.Exile)) (Set.toAscList chosen))
         exiledFor paidFor pid oid component chosen (Foldable.fold arrived)
   -- CR 701.3d as a cost: the payer chooses which permanent, asked only between
-  -- two or more (Game.chooseAmong), and Event.detach records the
-  -- becomes-unattached event. Binds nothing: a division reading it was bound
-  -- at the announcement (unattachChoices).
+  -- two or more (Game.chooseAmong). Binds nothing: a division reading it was
+  -- bound at the announcement (unattachChoices).
   CostComponent.Unattach criterion -> do
     gs <- State.get
     chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (unattachCandidates (Snapshot.each gs) slots pid oid criterion)
@@ -10702,44 +10046,39 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Reject-not-repair, deliberately NOT matching the Discard effect, which
   -- completes an undersized answer: a cost may simply go unpaid. A shared name
   -- (CR 201.2a) and different names (CR 201.2b) are asked of the chosen cards
-  -- likewise: the scenario
-  -- ormos-archive-keeper-refuses-three-cards-two-of-which-share-a-name.
+  -- likewise (data/scenarios' "Ormos, Archive Keeper refuses three cards two of
+  -- which share a name").
   --
-  -- CR 701.9a's move goes through Event.discard, so Rest in Peace's redirect
-  -- composes and the discard is recorded for a trigger to read. The discards
-  -- are ONE event group, Sacrifice's reason; data/scenarios/cost's "CR 601.2h
-  -- Cathartic Reunion's two discards fire Magmakin Artillerist once, for 2"
-  -- proves it. discardsBound binds what arrived.
+  -- CR 701.9a's move goes through Event.discard, so a redirect composes and the
+  -- discard is recorded for a trigger to read. The discards are ONE event group
+  -- (data/scenarios/cost's "CR 601.2h Cathartic Reunion's two discards fire
+  -- Magmakin Artillerist once, for 2"). discardsBound binds what arrived.
   --
-  -- CR 701.9b's random discard asks nobody: Prompt.RandomObject is the draw,
-  -- one card at a time, and data/scenarios'
-  -- coral-helm-discards-the-card-randomness-named proves it.
+  -- CR 701.9b's random discard asks nobody
+  -- (coral-helm-discards-the-card-randomness-named).
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ how _ _) -> do
     picked <- chosenFor moment slots pid oid (const True) component
     maybe (pure Payment.Unpaid) (discardsBound how (ManaAbilityPerformer.settle perform) pid . Set.toAscList) picked
-  -- Every matching card, Slate of Ancestry's "Discard your hand": nothing is
-  -- chosen, so nothing is asked (CR 701.9b's choice has one answer), and the
-  -- cards go as ONE event group and are bound, the arm above's reasons.
+  -- Every matching card ("Discard your hand"): nothing is chosen, so nothing is
+  -- asked, and the cards go as ONE event group and are bound.
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every criterion _ _ _) -> do
     gs <- State.get
     discardsBound CardSelection.ByChoice (ManaAbilityPerformer.settle perform) pid (discardCandidates slots pid oid criterion gs)
   -- CR 602.2a has already revealed the card, and CR 701.20a gives that reveal
-  -- this one's duration, so paying spends nothing (Keyword.ninjutsu's reading).
+  -- this one's duration, so paying spends nothing.
   CostComponent.RevealThis -> pure (Payment.Paid Map.empty)
-  -- CR 701.9a's move, through DiscardCards' funnel. No prompt: the cost names
-  -- this card.
+  -- CR 701.9a's move. No prompt: the cost names this card.
   --
   -- CR 702.29c's "of a CYCLING ability" is what this site cannot see for
   -- itself, so the cause rides on the component: Keyword.cycling mints
-  -- ToPayCyclingCost and Keyword.reinforce Ordinary (CR 702.77a).
-  -- data/scenarios/activate's "CR 702.77a a reinforce discard is not a cycle"
-  -- proves it.
+  -- ToPayCyclingCost and Keyword.reinforce Ordinary (CR 702.77a;
+  -- data/scenarios/activate's "CR 702.77a a reinforce discard is not a cycle").
   --
   -- Binds Binding.discardedCard off what ARRIVED, and only where CR 400.7j lets
   -- the ability find it: in a PUBLIC zone.
   --
   -- CR 107.3e: the X `paidFor` announced rides on the event, which CR 702.29c's
-  -- trigger reads (Webstrike Elite's "mana value X").
+  -- trigger reads.
   CostComponent.DiscardThis cause -> do
     announcedX <- State.gets (\g -> paidFor >>= (\x -> Game.lookupObject x g) >>= Binding.amountOf Binding.variableX . Object.bindings)
     arrived <- Event.discardReturning (ManaAbilityPerformer.settle perform) cause announcedX pid oid
@@ -10748,8 +10087,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- earlier component of the same cost may have emptied the hand, and an empty
   -- pool at this moment is Unpaid.
   --
-  -- Asked only at TWO or more. FILTERED and not trusted (#222): an answer
-  -- naming a card that was never offered falls back to the first.
+  -- Asked only at TWO or more. FILTERED and not trusted: an answer naming a
+  -- card that was never offered falls back to the first.
   --
   -- Through Event.changeZone, so the arrival is an entry like any other (CR
   -- 614.1c, 603.6a). No controller rider: the payer is the owner the default
@@ -10767,21 +10106,19 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Unpaid.
   --
   -- One card is asked as Prompt.ChooseCardInHand; more are asked at once as
-  -- Prompt.ChooseExiles, ExilePermanents' elision and reject-not-repair
-  -- posture, and exiled as ONE event (Event.changeZonesTogether). What arrived
-  -- is BOUND under Binding.exiledCard (CR 400.7j): the scenarios under
-  -- data/scenarios/cost named for Jhoira of the Ghitu are the proof.
+  -- Prompt.ChooseExiles, reject-not-repair, and exiled as ONE event. What
+  -- arrived is BOUND under Binding.exiledCard (CR 400.7j;
+  -- cost/jhoira-of-the-ghitu-suspends-a-nonland-card-exiled-from-hand).
   --
   -- Leashling's card goes on top of its owner's library (CR 400.3) instead, and
   -- links nothing. Parun.Codec.MoveCardsFromHand's fence keeps it to one card,
-  -- leaving CR 401.4 no order to ask. The scenario
-  -- cost/leashling-puts-the-chosen-card-on-top-of-the-library is the proof.
+  -- leaving CR 401.4 no order to ask
+  -- (cost/leashling-puts-the-chosen-card-on-top-of-the-library).
   CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand amount criterion destination) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let candidates = moveFromHandCandidates slots pid oid criterion gs
         decider = Decide.deciderFor pid gs
-    -- A count of 0 (the March cycle announcing none) has the empty set as its
-    -- one answer, so nothing is asked.
+    -- A count of 0 has the empty set as its one answer, so nothing is asked.
     chosen <-
       if n == 0
         then pure Set.empty
@@ -10812,21 +10149,14 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- 701.20b): the candidates are re-read HERE so an earlier component of the
   -- same cost that emptied the hand leaves this Unpaid. `n` distinct cards,
   -- asked one at a time through `pickDistinct`, which takes the whole pool
-  -- ("Reveal your hand") unasked.
-  --
-  -- Binds Binding.revealedCard, for "the revealed card's mana value" at
-  -- resolution (Living Destiny).
+  -- unasked.
   --
   -- CR 701.20a keeps the cards revealed while the spell or ability is on the
-  -- stack (`revealPaying`); the scenarios
-  -- cost/cr-701-20a-lasting-reveal-living-destiny-s-revealed-card-stays-revealed-while-it-is-cast
-  -- and, for an ability,
-  -- cost/cr-701-20a-lasting-reveal-martyr-of-sands-revealed-cards-stay-revealed-while-its-ability-is-on
-  -- are the proof.
+  -- stack (`revealPaying`; data/scenarios/cost's "Living Destiny's revealed
+  -- card stays revealed while it is cast").
   --
-  -- A shared trait is asked of the chosen cards, DiscardCards'
-  -- reject-not-repair: the scenario
-  -- illuminated-folio-refuses-two-cards-sharing-no-color.
+  -- A shared trait is asked of the chosen cards, reject-not-repair
+  -- (illuminated-folio-refuses-two-cards-sharing-no-color).
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) -> do
     gs <- State.get
     let candidates = revealFromHandCandidates slots pid oid criterion gs
@@ -10840,21 +10170,19 @@ payPayable perform moment paidFor slots pid oid component = case component of
           pure (Payment.Paid (Binding.paidObjects Binding.revealedCard (Set.fromList (fmap Recipient.ToObject chosen))))
   -- CR 701.4a's two-zone choice through `beholdObjects`, each object revealed
   -- where it came out of the hand and kept revealed while the spell is on the
-  -- stack (`revealPaying`): the scenario
-  -- cost/cr-701-20a-lasting-reveal-caustic-exhale-s-beheld-card-stays-revealed-while-it-is-cast
-  -- is the proof.
+  -- stack (`revealPaying`; data/scenarios/cost's "Caustic Exhale's beheld card
+  -- stays revealed while it is cast").
   --
   -- BINDS the objects under Binding.beheldObject, which CR 701.4b's "if a
   -- [quality] was beheld" is read off through Quantity.WasBound, never going
-  -- back to the board for the quality: the scenario
-  -- cr-701-4b-beholding-a-dragon-card-in-hand-gains-the-2-life-too is the
-  -- proof.
+  -- back to the board for the quality
+  -- (cost/cr-701-4b-beholding-a-dragon-card-in-hand-gains-the-2-life-too).
   --
   -- Where Behold.chosenType asks, the payer first chooses a type among
-  -- `beholdableTypes`, as part of paying (CR 601.2h), written to `oid` as
-  -- Event.chooseQuality writes a resolution's, so the criterion's
-  -- Filter.HasChosenSubtype and the spell's own read it. The scenarios under
-  -- data/scenarios/cost named for Celestial Reunion are the proof.
+  -- `beholdableTypes`, as part of paying (CR 601.2h), written to `oid`, so the
+  -- criterion's Filter.HasChosenSubtype and the spell's own read it
+  -- (data/scenarios/cost's "Celestial Reunion puts a card of the chosen type
+  -- onto the battlefield").
   CostComponent.Behold behold -> do
     let n = Behold.count behold
         criterion = Behold.whichObjects behold
@@ -10864,13 +10192,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid subtype)))) oid g)
     beheld <- beholdObjects paidFor (Behold.cardZone behold) slots pid oid n criterion
     pure (maybe Payment.Unpaid (Payment.Paid . Binding.paidObjects Binding.beheldObject . Set.fromList . fmap Recipient.ToObject) beheld)
-  -- CR 701.4a's behold of ONE object, `beholdObjects` as the arm above, then CR
-  -- 406.2's exile of what was beheld through Event.changeZoneReturning.
+  -- CR 701.4a's behold of ONE object, then CR 406.2's exile of what was beheld.
   --
   -- LINKS the card CR 400.7 put into exile to `oid`, the spell, which is CR
   -- 607.2q's "cards exiled to pay the cost of the spell"; Event.carryOver hands
-  -- the link to the permanent the spell becomes. Parun.CostSpec's Champion of the
-  -- Weird group is the proof.
+  -- the link to the permanent the spell becomes (Parun.CostSpec's Champion of
+  -- the Weird group).
   CostComponent.BeholdAndExile criterion -> do
     beheld <- beholdObjects paidFor Zone.Hand slots pid oid 1 criterion
     case beheld of
@@ -10879,27 +10206,24 @@ payPayable perform moment paidFor slots pid oid component = case component of
         linkPaidExiles pid paidFor oid component (Foldable.toList arrived)
         pure bindsNothing
       _ -> pure Payment.Unpaid
-  -- CR 107.14: paying {E} removes that many energy counters from the player.
-  -- Natural subtraction is PARTIAL, so `left` is guarded; `payComponent`'s guard
-  -- has already refused `have < n`, and this keeps the arm total anyway.
+  -- CR 107.14. `payComponent`'s guard has already refused `have < n`.
   CostComponent.PayPlayerCounters kind amount -> paidAnnounced amount $ \n -> do
     spendPlayerCounters kind pid n
     pure bindsNothing
-  -- CR 606.4's placement, through Event.putCounters, CR 122.6's funnel.
+  -- CR 606.4's placement, through CR 122.6's funnel.
   --
   -- A cost is no effect (Doubling Season's ruling of 2024-11-08), so a loyalty
   -- symbol arrives as CounterCause.ByPayment, which Replacement.matchesPutter
   -- refuses for CR 614.16's "if an EFFECT would put" and admits for CR 614.1's
-  -- "if YOU would put". data/scenarios/planeswalker's "CR 614.16 Doubling
+  -- "if YOU would put" (data/scenarios/planeswalker's "CR 614.16 Doubling
   -- Season does not double a loyalty ability's own cost" and "CR 614.1
-  -- Vorinclex doubles a loyalty ability's own cost" prove the pair.
+  -- Vorinclex doubles a loyalty ability's own cost").
   CostComponent.AddLoyaltyToThis n -> do
     Monad.void (Event.putCounters (CounterCause.ByPayment pid) oid CounterKind.Loyalty n)
     pure bindsNothing
-  -- CR 606.4's other half, through Event.removeCounters, so the removal is
-  -- recorded as a GameEvent.CountersRemoved a trigger can see (Chandra, Fire
-  -- Artisan). That funnel saturates, unreachably here: CR 606.6 has already
-  -- refused what the permanent cannot pay for.
+  -- CR 606.4's other half, through Event.removeCounters, which records it for a
+  -- trigger to see. That funnel saturates, unreachably here: CR 606.6 has
+  -- already refused what the permanent cannot pay for.
   --
   -- Binds HOW MANY it removed under Binding.loyaltyRemoved: after
   -- combineLoyalty this is CR 606.5's one combined cost, so the amount is what
@@ -10907,47 +10231,45 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.RemoveLoyaltyFromThis amount -> paidAnnounced amount $ \n -> do
     Event.removeCounters (Just pid) oid CounterKind.Loyalty n
     pure (Payment.Paid (Map.singleton Binding.loyaltyRemoved (Binding.toAmount n)))
-  -- CR 118.1's removal as a cost, through Event.removeCounters for
-  -- RemoveLoyaltyFromThis' reason; CR 118.3 has already refused what the
-  -- permanent cannot pay for.
+  -- CR 118.3 has already refused what the permanent cannot pay for.
   CostComponent.RemoveCountersFromThis removal -> paidAnnounced (CountersOnThis.count removal) $ \n -> case counterHolder slots oid removal of
     Nothing -> pure Payment.Unpaid
     Just holder -> do
       Event.removeCounters (Just pid) holder (CountersOnThis.kind removal) n
       pure bindsNothing
-  -- EVERY counter the criterion reaches comes off, so nothing is chosen and the
-  -- prompt never arises; none at all binds zero. Hankyu's scenarios prove it.
+  -- EVERY counter the criterion reaches comes off, so nothing is chosen; none
+  -- at all binds zero
+  -- (hankyu-with-no-aim-counters-still-pays-and-deals-no-damage).
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents ObjectCount.Every which criterion _ partner) -> do
     gs <- State.get
     let flat = flattenMixed (mixedRemovalCandidates slots pid oid which partner criterion gs)
     Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters (Just pid) chosen kind taken)
     pure (Payment.Paid (Map.singleton Binding.removedCounters (Binding.toAmount (Foldable.sum flat))))
   -- The same removal aimed at ANOTHER permanent, so the payer chooses which
-  -- one, elided at exactly one candidate. Reject-not-repair, Sacrifice's
-  -- posture.
+  -- one, elided at exactly one candidate. Reject-not-repair.
   --
   -- Binds HOW MANY it removed under Binding.removedCounters, and not what it
   -- took them off.
   --
   -- Spread FROM AMONG several permanents, the payer divides the count instead,
   -- and the prompt is elided where `fillInOrder`'s division is the only one: a
-  -- single candidate, or candidates carrying exactly the count between them.
-  -- The scenario
-  -- cost/cr-601-2h-the-payer-divides-the-two-counters-among-creatures-one-off-each-of-two
-  -- proves the division.
+  -- single candidate, or candidates carrying exactly the count between them
+  -- (data/scenarios/cost's "the payer divides the two counters among creatures,
+  -- one off each of two").
   --
   -- With the count a FLOOR (FromAmongAtLeast), the payer also settles how many,
   -- so the prompt stands even over one candidate and is elided only where the
-  -- candidates carry exactly the floor. The scenario
-  -- cost/cr-601-2h-one-candidate-still-asks-how-many proves it.
+  -- candidates carry exactly the floor
+  -- (cost/cr-601-2h-one-candidate-still-asks-how-many).
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly amount) which criterion spread partner) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let decider = Decide.deciderFor pid gs
         removed taken = Payment.Paid (Map.singleton Binding.removedCounters (Binding.toAmount taken))
     case which of
       -- CR 122.1: with no kind named, the payer divides by kind as well, and a
-      -- spread FromOne is that division off a single permanent. The
-      -- cost/cr-122-1-601-2h-the-payer-* scenarios prove it.
+      -- spread FromOne is that division off a single permanent
+      -- (data/scenarios/cost's "the payer divides the three counters by
+      -- creature and by kind").
       WhichCounters.OfAnyKind -> do
         let offered = case spread of
               CounterSpread.FromOne -> Map.filter (\kinds -> Foldable.sum kinds >= n) (mixedRemovalCandidates slots pid oid which partner criterion gs)
@@ -11007,29 +10329,26 @@ payPayable perform moment paidFor slots pid oid component = case component of
           -- Refused by Parun.Codec.CountersFromPermanents, as canPayComponent
           -- refuses it.
           CounterSpread.FromAmongAtMost -> pure Payment.Unpaid
-  -- CR 122.6's placement, through the Event.putCounters funnel -- the same call
-  -- AddLoyaltyToThis above makes, and for its reason. CR 118.12's endure, paid
-  -- as the spell or ability RESOLVES, is a cost all the same; see
+  -- CR 122.6's placement. CR 118.12's endure, paid as the spell or ability
+  -- RESOLVES, is a cost all the same; see
   -- docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md. Doubling
-  -- Season doubles neither endure's counter nor a planeswalker's +1: the
-  -- scenario "CR 118.12 Doubling Season does not double endure's counter" and
-  -- the data/scenarios/planeswalker pair above pin it. Yisan, the Wanderer
-  -- Bard's verse counter is an activation cost, paid while ACTIVATING (CR
-  -- 602.2b, 601.2h), so it goes on before the ability resolves and its effect
-  -- counts it. CR 614.1's passive subject -- Hardened Scales -- reaches the
-  -- placement either way. Paid whatever the funnel then places.
+  -- Season doubles neither endure's counter nor a planeswalker's +1
+  -- (data/scenarios/replacement's "CR 118.12 Doubling Season does not double
+  -- endure's counter"). An activation cost's counter goes on while ACTIVATING
+  -- (CR 602.2b, 601.2h), so the ability's own effect counts it. CR 614.1's
+  -- passive subject (Hardened Scales) reaches the placement either way. Paid
+  -- whatever the funnel then places.
   CostComponent.PutCountersOnThis placement -> paidAnnounced (CountersOnThis.count placement) $ \n -> case counterHolder slots oid placement of
     Nothing -> pure Payment.Unpaid
     Just holder -> do
       Monad.void (Event.putCounters (CounterCause.ByPayment pid) holder (CountersOnThis.kind placement) n)
       pure bindsNothing
-  -- The arm above on the payer, through Event.putPlayerCounters and with the
-  -- same cause, so a cost's counters meet the replacements an effect's do.
+  -- The arm above on the payer, with the same cause.
   CostComponent.PutCountersOnPayer placement -> do
     Event.putPlayerCounters [(pid, Map.singleton (CounterCause.ByPayment pid) (Map.singleton (CountersOnPayer.kind placement) (CountersOnPayer.count placement)))]
     pure bindsNothing
   -- CR 701.68a's whole procedure, which Parun.Engine.Blight owns.
-  -- canPayComponent has already refused rule 701.68b's board, so Unpaid here
+  -- canPayComponent has already refused CR 701.68b's board, so Unpaid here
   -- means the creature left between the check and the payment. A cost at either
   -- moment it is paid, so Doubling Season does not double it and Vorinclex,
   -- Monstrous Raider does.
@@ -11040,18 +10359,17 @@ payPayable perform moment paidFor slots pid oid component = case component of
     -- The creature chosen is DISCARDED here, where the effect arm binds it: CR
     -- 701.68c's "blighted creature" is read by a later clause of the same
     -- resolution. The AMOUNT is bound under Binding.blightCost, which "if this
-    -- spell's additional cost was paid" reads (Quantity.WasBound); the scenario
-    -- cinder-strike-deals-4-damage-when-its-blight-was-paid is the proof. A
-    -- plain counter cost binds nothing, since no blight was paid (CR 701.68a).
+    -- spell's additional cost was paid" reads
+    -- (cinder-strike-deals-4-damage-when-its-blight-was-paid). A plain counter
+    -- cost binds nothing, since no blight was paid (CR 701.68a).
     pure $ case blighted of
       Nothing -> Payment.Unpaid
       Just _
         | Maybe.isNothing plain -> Payment.Paid (Map.singleton Binding.blightCost (Binding.toAmount n))
         | otherwise -> bindsNothing
-  -- CR 701.61a's whole procedure, which Parun.Engine.Forage owns -- the Blight arm
-  -- above's shape. Unpaid on the board CR 118.3 refuses, which canPayComponent
-  -- has already checked, so reaching it means the graveyard or the Food went away
-  -- between the check and the payment.
+  -- CR 701.61a's whole procedure, which Parun.Engine.Forage owns.
+  -- canPayComponent has already refused CR 118.3's board, so Unpaid here means
+  -- the graveyard or the Food went away between the check and the payment.
   --
   -- The Food is bound for an activation's record alone (Game.activationPaidFor),
   -- and the cards exiled not at all: no printing names either afterwards.
@@ -11059,44 +10377,38 @@ payPayable perform moment paidFor slots pid oid component = case component of
     admitted <- State.gets (admitsFood pid oid foods)
     did <- Forage.forage (ManaAbilityPerformer.settle perform) admitted pid oid
     pure (maybe Payment.Unpaid (maybe bindsNothing (Payment.Paid . Binding.paidObjects Binding.sacrificedBeside . Set.singleton . Recipient.ToObject)) did)
-  -- CR 705.1's flip as a payment, through Event.flipTogether so a cost's coin
-  -- is the same event an effect's is: Karplusan Minotaur's own triggers watch
-  -- the flip its cumulative upkeep pays. CR 705.2's win/lose kind, the cost
-  -- naming no face.
+  -- CR 705.1's flip as a payment, the same event an effect's is. CR 705.2's
+  -- win/lose kind, the cost naming no face.
   --
   -- ALWAYS PAID, the outcome being no payment condition, and the flip BINDS
   -- NOTHING.
   --
-  -- Pokey, the Scallywagg's roll instead (CR 614.6) is thrown through the
-  -- performer's CR 706 road. The scenario
-  -- coin/cr-614-6-pokey-rolls-a-d20-to-pay-karplusan-minotaur-s-cumulative-upkeep
-  -- is the proof.
+  -- A roll instead (CR 614.6) is thrown through the performer's CR 706 road
+  -- (data/scenarios/coin's "Pokey rolls a d20 to pay Karplusan Minotaur's
+  -- cumulative upkeep").
   CostComponent.FlipCoin -> do
     _ <- Event.flipTogether (ManaAbilityPerformer.settle perform) CoinReading.Wins [(pid, [Nothing])]
     pure bindsNothing
   -- CR 706.1's roll as a payment, through the resolver's own CR 706 road, so
   -- every replacement, reroll and modifier reaches it. ALWAYS PAID, whatever the
-  -- result, which it binds for the ability to read. The scenario
-  -- clay-golem-rolls-its-d8-as-a-cost-and-grows-by-the-result proves both.
+  -- result, which it binds for the ability to read
+  -- (clay-golem-rolls-its-d8-as-a-cost-and-grows-by-the-result).
   CostComponent.RollDie sides -> do
     result <- Settle.rollDie (ManaAbilityPerformer.settle perform) pid sides
     pure (maybe bindsNothing (Payment.Paid . Map.singleton Binding.rollTotal . Binding.toAmount) result)
-  -- CR 702.174a's first ability, paid by naming the opponent the gift is
-  -- promised to, through Prompt.ChooseOpponent carrying the promise it records,
-  -- so a spell with two gifts has each promise asked apart.
+  -- CR 702.174a's first ability, through Prompt.ChooseOpponent carrying the
+  -- promise it records, so a spell with two gifts has each promise asked apart.
   --
   -- Written to ObjectChoices.players rather than bound as a slot: CR 702.174b's
   -- payoff is a triggered ability of the PERMANENT the spell becomes, and that
   -- move clears a spell's bindings (CR 400.7) where this field is carried
-  -- across it (CR 400.7d). Parun.Types.PlayerRef's ChosenPlayerOfBound reads it
-  -- back.
+  -- across it (CR 400.7d).
   CostComponent.ChooseOpponent gift -> do
     gs <- State.get
     let promise = nextPromise oid gift gs
     chosen <- Players.chooseOne pid oid (Just (OpponentPurpose.Records promise)) (Players.offer pid gs PlayerRelation.Opponent)
     case chosen of
-      -- Unreachable behind `payComponent`'s guard, which reads the same offer;
-      -- defensive, as CR 118.3 would have it.
+      -- Unreachable behind `payComponent`'s guard, which reads the same offer.
       Nothing -> pure Payment.Unpaid
       Just opponent -> do
         State.modify' $ \g -> Game.recordChoice Chosen.Players (Game.acquisitionOf oid g) (Just . Map.insert promise opponent . Maybe.fromMaybe Map.empty) oid g
@@ -11104,15 +10416,14 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- CR 119.3 / 111.2 / 121.2a: the payer chooses one of `costActors`
   -- (AnyMember), or each of them (EachMember), and each draws the cards as one
   -- instruction, gains the life through Event.resolveLifeGain, so a gain a
-  -- replacement resizes is still the payment, or creates the token through
-  -- Event.createTokens, under Event.payingOnResolution since a cost is no
-  -- effect (CR 118.12a, 614.16;
+  -- replacement resizes is still the payment, or creates the token, under
+  -- Event.payingOnResolution since a cost is no effect (CR 118.12a, 614.16;
   -- docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md). One
   -- chosen player per component, so a cost `repeated` for each age counter asks
-  -- again each time (Wall of Shards' ruling). Unpaid only where the cost
-  -- stopped being payable since the gate. data/scenarios/reverent-silence is
-  -- the proof of EachMember, data/scenarios/varchilds-war-riders of
-  -- CreateToken, data/scenarios/tresserhorns-lord-returned of DrawCards.
+  -- again each time (Wall of Shards' ruling;
+  -- data/scenarios/varchilds-war-riders's "each age counter has an opponent
+  -- chosen apart create a Survivor"). Unpaid only where the cost stopped being
+  -- payable since the gate.
   CostComponent.PlayersAct cost -> do
     gs <- State.get
     chosen <- case (costActors slots pid cost gs, PlayersActCost.quantifier cost) of
@@ -11130,12 +10441,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
           PlayerCostAction.CreateToken token ->
             Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty))
         pure bindsNothing
-  -- CR 106.3 / 106.4: one mana of the type into the payer's pool, its source
-  -- the object the cost is on. CR 605.5a: paid while a triggered ability
-  -- resolves, which is no mana ability, so the record's cause is Resolution.
-  -- data/scenarios/braid-of-fire is the proof. CR 614.1a: the ability adding
-  -- it is the payer's, so False Dawn's row retypes it as
-  -- Resolve.Arms.Damage.addMana's does.
+  -- CR 106.3 / 106.4: one mana of the type into the payer's pool. CR 605.5a:
+  -- paid while a triggered ability resolves, which is no mana ability, so the
+  -- record's cause is Resolution (data/scenarios/braid-of-fire's "each age
+  -- counter adds red mana that empties by the main phase"). CR 614.1a: the
+  -- ability adding it is the payer's, so False Dawn's row retypes it.
   CostComponent.AddMana printed -> do
     State.modify' $ \g ->
       let here = Projection.project oid g
@@ -11145,11 +10455,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
        in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)
     pure bindsNothing
   -- CR 613.1b: the payer chooses among `criterionPool` and gains control of it
-  -- indefinitely, a layer-2 effect from the object the cost is on (CR
-  -- 611.2c), through `storeControl`. One permanent per component, so a cost
-  -- `repeated` for each age counter asks again; Herald of Leshrac's "you don't
-  -- control" takes the last answer out of the pool (its ruling).
-  -- data/scenarios/herald-of-leshrac is the proof.
+  -- indefinitely, a layer-2 effect from the object the cost is on (CR 611.2c).
+  -- One permanent per component, so a cost `repeated` for each age counter asks
+  -- again; Herald of Leshrac's "you don't control" takes the last answer out of
+  -- the pool (its ruling; data/scenarios/herald-of-leshrac's "each age counter
+  -- takes a different land and leaving returns them").
   CostComponent.GainControl criterion -> do
     gs <- State.get
     chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (controllablePoolGiven (Snapshot.each gs) slots pid oid criterion)
@@ -11160,19 +10470,18 @@ payPayable perform moment paidFor slots pid oid component = case component of
         -- A regression fence: the settle after the payment sickens it too.
         Monad.void Summoning.checkControlContinuity
         pure bindsNothing
-  -- CR 601.2h: the payer chooses the quality through Event.chooseQuality as a
-  -- resolution's choice is made, written to `oid` under its acquisition.
-  -- Event.changeZoneWithCause carries a subtype to the permanent under CR 400.7d. The
-  -- scenarios under data/scenarios/cost named for Caller of the Hunt and Liquid
-  -- Fire are the proof. ALWAYS PAID, a choice spending nothing that could run
-  -- out.
+  -- CR 601.2h: the payer chooses the quality as a resolution's choice is made,
+  -- written to `oid` under its acquisition. Event.changeZoneWithCause carries a
+  -- subtype to the permanent under CR 400.7d (data/scenarios/cost's "Caller of
+  -- the Hunt counts the creatures of the chosen type"). ALWAYS PAID, a choice
+  -- spending nothing that could run out.
   CostComponent.ChooseQuality quality -> do
     gs <- State.get
     Event.announce pid oid =<< Event.chooseQuality quality pid Nothing (Game.acquisitionOf oid gs) oid
     pure bindsNothing
-  -- NOTHING TO PAY: rule 701.67a's waterbend cost is in the cost's own mana
-  -- part, paid by `payMana`, and the taps substituted for it are a
-  -- TapPermanents component `announceSubstitutions` added.
+  -- NOTHING TO PAY: CR 701.67a's waterbend cost is in the cost's own mana part,
+  -- paid by `payMana`, and the taps substituted for it are a TapPermanents
+  -- component `announceSubstitutions` added.
   --
   -- CR 701.67c's trigger is written from here all the same: this arm is the one
   -- place a waterbend cost is reached whichever way it was paid. Binds the
@@ -11181,29 +10490,27 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.Waterbend amount -> paidAnnounced amount $ \n -> do
     State.modify' (Event.recordAct PlayerAction.Waterbend pid)
     pure (Payment.Paid (Map.singleton Binding.waterbendCost (Binding.toAmount n)))
-  -- CR 701.67c's event, Waterbend's reason, and NO record: this waterbend is
-  -- CR 118.9's alternative cost, so "if this spell's additional cost was paid"
-  -- must not read it. data/scenarios/cost's "CR 118.8b Spirit Water Revival cast
-  -- through Hama without its {6} draws two" is the proof.
+  -- CR 701.67c's event, and NO record: this waterbend is CR 118.9's alternative
+  -- cost, so "if this spell's additional cost was paid" must not read it
+  -- (data/scenarios/cost's "CR 118.8b Spirit Water Revival cast through Hama
+  -- without its {6} draws two").
   CostComponent.WaterbendInstead _ -> do
     State.modify' (Event.recordAct PlayerAction.Waterbend pid)
     pure bindsNothing
-  -- NOTHING TO PAY, Waterbend's reason: a licence `announceSubstitutions` has
-  -- already cashed into a TapPermanents component. No rule gives it an event.
+  -- NOTHING TO PAY: a licence `announceSubstitutions` has already cashed into a
+  -- TapPermanents component. No rule gives it an event.
   CostComponent.TapInsteadOfMana _ -> pure bindsNothing
   CostComponent.VariableAtLeast _ -> pure bindsNothing
   CostComponent.OneInstruction _ -> pure bindsNothing
   CostComponent.PayManaCostOf _ -> pure bindsNothing
-  -- CR 406.2's move, or CR 400.3's to the bottom of its OWNER's library
-  -- (Timestream Navigator). No prompt: the cost names this card, and one card
-  -- leaves CR 401.4 nothing to arrange. Off the battlefield (Brittle Effigy),
-  -- CR 118.3 is asked again, SacrificeThis' reason above; data/scenarios/cost's
-  -- "CR 118.3 the Altar eats the Executioner before its own exile is paid" is
-  -- the proof.
+  -- CR 406.2's move, or CR 400.3's to the bottom of its OWNER's library. No
+  -- prompt: the cost names this card, and one card leaves CR 401.4 nothing to
+  -- arrange. Off the battlefield, CR 118.3 is asked again by `payComponent`
+  -- (data/scenarios/cost's "CR 118.3 the Altar eats the Executioner before its
+  -- own exile is paid").
   --
   -- An exile binds Binding.exiledCard, so that a later clause can name the card
-  -- CR 400.7 made: CR 702.167a's "Return this card to the battlefield". The
-  -- library move binds nothing, MoveCardsFromGraveyard's LibraryBottom arm.
+  -- CR 400.7 made. The library move binds nothing.
   CostComponent.MoveThisFrom move -> case MoveThisFrom.destination move of
     CostDestination.Exile -> do
       arrived <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Exile
@@ -11217,23 +10524,21 @@ payPayable perform moment paidFor slots pid oid component = case component of
     -- Refused by Parun.Codec.MoveThisFrom.
     CostDestination.Hand -> pure Payment.Unpaid
   -- CR 406.2's move again, for CHOSEN cards. Elided only when forced and
-  -- reject-not-repair, both Sacrifice's. The candidates are read ONCE, before
-  -- the prompt, so the answer is checked against the list the player was
-  -- offered.
+  -- reject-not-repair. The candidates are read ONCE, before the prompt, so the
+  -- answer is checked against the list the player was offered.
   --
   -- Gurzigost's cards go to the library's bottom instead, in an order their
   -- owner states, each owner their own (CR 400.3)
   -- (docs/decisions/who-orders-the-cards-a-cost-puts-on-the-bottom-of-a-library.md):
-  -- asked at two or more, answered from the bottom inward and moved in reverse,
-  -- Resolve.Common.settleArrivals' order.
+  -- asked at two or more, answered from the bottom inward and moved in reverse.
   --
-  -- The exiles are ONE event on ONE board (Event.changeZonesTogether; Rakshasa
-  -- Vizier's ruling, 2014-09-20). data/scenarios/cost's "CR 601.2h delving
-  -- three cards fires Rakshasa Vizier once, for three counters" proves it;
-  -- ExileMaterials and CollectEvidence below follow.
+  -- The exiles are ONE event on ONE board (Rakshasa Vizier's ruling,
+  -- 2014-09-20; data/scenarios/cost's "CR 601.2h delving three cards fires
+  -- Rakshasa Vizier once, for three counters"); ExileMaterials and
+  -- CollectEvidence below follow.
   --
   -- LINKS the exiled cards to `oid` (linkPaidExiles), and BINDS them under
-  -- Binding.exiledCard (CR 400.7j), Lamplight Phoenix's "return this card".
+  -- Binding.exiledCard (CR 400.7j).
   --
   -- Cards from a single graveyard (Trait.Owner, CR 400.3) are offered from the
   -- graveyards holding enough (`sharingAtLeast`) and asked of the answer: two
@@ -11271,7 +10576,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- CR 702.167a's [materials]: the arm above over the battlefield and the
   -- graveyard at once, with its elision and reject-not-repair posture.
   --
-  -- `orMore` is rule 702.167a's "one or more", which makes the count a floor
+  -- `orMore` is CR 702.167a's "one or more", which makes the count a floor
   -- rather than an equality. The ELISION is the same test under both: with no
   -- more candidates than the count there is one legal answer, the whole pool;
   -- with fewer the check below leaves the component Unpaid.
@@ -11298,28 +10603,27 @@ payPayable perform moment paidFor slots pid oid component = case component of
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
         pure (Payment.Paid (Binding.paidObjects Binding.craftMaterials (Set.fromList (fmap Recipient.ToObject (foldMap Foldable.toList arrived)))))
       else pure Payment.Unpaid
-  -- CR 701.59a: a threshold exile (`exileTotalling`) that is the keyword
-  -- action.
+  -- CR 701.59a: a threshold exile that is the keyword action.
   --
   -- BINDS the exiled cards under Binding.collectedEvidence, which CR 701.59c's
-  -- linked "if evidence was collected" is read off (Quantity.WasBound): the
-  -- scenario
-  -- cr-701-59c-vitu-ghazi-inspector-s-enters-ability-reads-the-evidence-its-spell-collected
-  -- is the proof. LINKS what arrived to `oid` (linkPaidExiles).
+  -- linked "if evidence was collected" is read off (Quantity.WasBound;
+  -- data/scenarios/cost's "Vitu-Ghazi Inspector's enters ability reads the
+  -- evidence its spell collected"). LINKS what arrived to `oid`
+  -- (linkPaidExiles).
   CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> do
     exiled <- exileTotalling perform slots pid oid (evidenceExile n)
     case exiled of
       Nothing -> pure Payment.Unpaid
       Just (chosen, arrived) -> do
         linkPaidExiles pid paidFor oid component arrived
-        -- Evidence Examiner's "Whenever you collect evidence" reads this.
         State.modify' (Event.recordAct PlayerAction.CollectEvidence pid)
         pure (Payment.Paid (Binding.paidObjects Binding.collectedEvidence (Set.map Recipient.ToObject chosen)))
   -- An unannounced amount is unpaid, payableAnnounced's fence.
   CostComponent.CollectEvidence {} -> pure Payment.Unpaid
-  -- The Fixed arm above with its own filter and tally, and no keyword action (Baron
-  -- Helmut Zemo). BINDS what ARRIVED in exile under Binding.totalledExiles,
-  -- craftMaterials' reason: "copy those exiled cards" copies the cards in exile.
+  -- The Fixed arm above with its own filter and tally, and no keyword action
+  -- (Baron Helmut Zemo). BINDS what ARRIVED in exile under
+  -- Binding.totalledExiles: "copy those exiled cards" copies the cards in
+  -- exile.
   CostComponent.ExileCardsTotalling exile -> do
     exiled <- exileTotalling perform slots pid oid exile
     case exiled of
@@ -11334,8 +10638,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     gs <- State.get
     payPayable perform moment paidFor slots pid oid (fixComputed slots gs component)
   -- CR 406.2 with no prompt: CR 404.2's order determines the cards. Unpaid where
-  -- the graveyard holds too few matching cards, agreeing with canPayComponent
-  -- above. One event, MoveCardsFromGraveyard's reason.
+  -- the graveyard holds too few matching cards. One event.
   CostComponent.ExileTopFromGraveyard exile -> do
     gs <- State.get
     case topExileCandidates slots pid oid exile gs of
@@ -11350,8 +10653,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- one option. The draw is over the whole pile, so the drawn card is judged by
   -- the criterion afterwards: a card it refuses leaves the cost unpaid.
   --
-  -- Binds Binding.graveyardedCard off what ARRIVED: Jester's Scepter's "that
-  -- card".
+  -- Binds Binding.graveyardedCard off what ARRIVED.
   CostComponent.PutExiledIntoGraveyard criterion -> do
     gs <- State.get
     let candidates = exiledCandidatesGiven (Snapshot.each gs) slots pid oid criterion
@@ -11363,10 +10665,9 @@ payPayable perform moment paidFor slots pid oid component = case component of
         State.gets (\after -> bindFindable Binding.graveyardedCard after arrived)
       _ -> pure Payment.Unpaid
 
--- CR 107.14: pay this much {E}, or another kind of player counter -- remove that
--- many from the player, through Event.removePlayerCounters. Every caller has
--- already measured against Game.playerCountersOf, and the floor keeps this total
--- anyway.
+-- CR 107.14: pay this much {E}, or another kind of player counter. Every caller
+-- has already measured against Game.playerCountersOf, and the floor keeps this
+-- total anyway.
 --
 -- The one writer, so Parun.Engine.Resolve.Arms.Counters.payAny spends through
 -- exactly the same edit CostComponent.PayPlayerCounters does.

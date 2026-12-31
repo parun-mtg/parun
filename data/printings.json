@@ -52832,6 +52832,7 @@
       "12": {"card":"Iona, Shield of Emeria"},
       "96": {"card":"Isochron Scepter"},
       "29": {"card":"Jace Beleren"},
+      "596": {"card":"Jund 'Em Out"},
       "255": {"card":"Karn, Legacy Reforged"},
       "3": {"card":"Karn, the Great Creator"},
       "148": {"card":"Kataki, War's Wage"},
@@ -52986,6 +52987,7 @@
       "238": {"card":"Walking Ballista"},
       "115": {"card":"Wasteland"},
       "77": {"card":"Whiteout"},
+      "506": {"card":"Who's That Praetor?"},
       "201": {"card":"Winds of Change"},
       "64": {"card":"Wish"},
       "51": {"card":"Wishclaw Talisman"},
@@ -105735,7 +105737,8 @@
       "20250605": {"card":"Save Point"},
       "20230538": {"card":"Shahrazad and Sindbad"},
       "20230922": {"card":"Takesies // Backsies"},
-      "20240617": {"card":"The Karst, Enchanted"}
+      "20240617": {"card":"The Karst, Enchanted"},
+      "20230260": {"card":"Who's That Praetor?"}
     },
     "USG": {
       "1": {"card":"Absolute Grace"},
@@ -111196,7 +111199,8 @@
     },
     "YDSK": {
       "21": {"card":"Fear of Change"},
-      "24": {"card":"Mangled Soulrager"}
+      "24": {"card":"Mangled Soulrager"},
+      "26": {"card":"Polterheist"}
     },
     "YECL": {
       "4": {"card":"Aquatic Subtlety"},
@@ -111208,6 +111212,7 @@
       "28": {"card":"Volatile Rift"}
     },
     "YEOE": {
+      "23": {"card":"Axavar, Fate Thief"},
       "31": {"card":"Clifftop Retreat"},
       "32": {"card":"Dragonskull Summit"},
       "33": {"card":"Drowned Catacomb"},
@@ -111240,9 +111245,14 @@
     },
     "YMKM": {
       "4": {"card":"Case of the Lost Witness"},
+      "15": {"card":"Construction Arsonist"},
       "5": {"card":"Emporium Thopterist"},
       "23": {"card":"Furgul, Quag Nurturer"},
-      "11": {"card":"Perforator Crocodile"}
+      "17": {"card":"Guildpact Greenwalker"},
+      "10": {"card":"Lurking Spinecrawler"},
+      "7": {"card":"Mapping the Maze"},
+      "11": {"card":"Perforator Crocodile"},
+      "1": {"card":"Scrutiny of the Guildpact"}
     },
     "YNEO": {
       "14": {"card":"Kami of Mourning"},
@@ -111255,10 +111265,16 @@
     },
     "YOTJ": {
       "6": {"card":"Emerald Collector"},
+      "9": {"card":"Grave Expectations"},
+      "22": {"card":"Grenzo, Crooked Jailer"},
+      "12": {"card":"Impetuous Lootmonger"},
       "18": {"card":"Jet Collector"},
       "10": {"card":"Pearl Collector"},
       "3": {"card":"Ruby Collector"},
-      "13": {"card":"Sapphire Collector"}
+      "13": {"card":"Sapphire Collector"},
+      "8": {"card":"Thieving Aven"},
+      "27": {"card":"Triumphant Getaway"},
+      "29": {"card":"Weave the Nightmare"}
     },
     "YSNC": {
       "10": {"card":"Big Spender"},
@@ -111267,6 +111283,7 @@
     "YSOS": {
       "32": {"card":"Bridge from Below"},
       "21": {"card":"Head of the Class"},
+      "22": {"card":"Inspiring Easel"},
       "31": {"card":"Storm Crow"},
       "28": {"card":"Summitfest Closing Ceremony"}
     },

@@ -4355,6 +4355,9 @@ details.pile.phased .card {
   pointer-events: none;
   opacity: 0.95;
   box-shadow: var(--sheet-shadow);
+  /* Under the finger on every frame, not easing after it as a tile does. */
+  transition: none;
+  animation: none;
 }
 
 #app .hand-cards > .card.dragged {

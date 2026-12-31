@@ -1519,7 +1519,7 @@ withLastTurn events gs =
 -- for.
 afterCasting :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 afterCasting n gs =
-  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False)
+  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty)
    in withLastTurn (TurnRegisters.events (GameState.turn (withEvents (List.genericReplicate n spell) gs))) gs
 
 -- A state whose unscanned event log is this list, in this order. It replaces

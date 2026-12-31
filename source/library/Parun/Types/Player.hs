@@ -50,7 +50,7 @@ data Player = MkPlayer
     --
     -- (docs/decisions/where-a-players-event-team-comes-from.md)
     eventTeam :: Maybe EventTeam.EventTeam,
-    -- | CR 903.3 / 702.124a: the cards this player designated as their commanders.
+    -- | CR 903.3 / 702.124a: this player's commanders, designated by their deck or promoted since.
     --
     -- A card identity: CR 400.7 renews an ObjectId on every zone change, and a
     -- printing names every copy of the card.

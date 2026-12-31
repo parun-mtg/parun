@@ -832,6 +832,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
+  Effect.ResetCommanderTax ref -> [ref]
   Effect.DrawGame -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
@@ -996,6 +997,7 @@ effectPlayerRefs effect = case effect of
   Effect.GrantCopyCast x -> durationPlayerRefs (GrantCopyCast.duration x) <> [GrantCopyCast.player x]
   Effect.GrantLookAtExiled x -> [GrantLookAtExiled.player x]
   Effect.MakePlotted {} -> []
+  Effect.PromoteToCommander {} -> []
   Effect.MakeForetold {} -> []
   Effect.MakeWarped {} -> []
   Effect.ForEach loop -> case ForEach.order loop of
@@ -1242,6 +1244,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.LoseGame {} -> Map.empty
   Effect.WinGame {} -> Map.empty
+  Effect.ResetCommanderTax {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
@@ -1326,6 +1329,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Pair _ -> Map.empty
   Effect.GrantLookAtExiled _ -> Map.empty
   Effect.MakePlotted _ -> Map.empty
+  Effect.PromoteToCommander _ -> Map.empty
   Effect.MakeForetold _ -> Map.empty
   Effect.MakeWarped _ -> Map.empty
   Effect.DoesNotUntapNext _ -> Map.empty
@@ -2074,6 +2078,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.LoseGame {} -> True
   Effect.WinGame {} -> True
+  Effect.ResetCommanderTax {} -> True
   Effect.DrawGame {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
@@ -2131,6 +2136,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Pair _ -> True
   Effect.GrantLookAtExiled _ -> True
   Effect.MakePlotted _ -> True
+  Effect.PromoteToCommander _ -> True
   Effect.MakeForetold _ -> True
   Effect.MakeWarped _ -> True
   Effect.DoesNotUntapNext _ -> True
@@ -2371,6 +2377,7 @@ hasRead wanted =
         Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
+        Effect.ResetCommanderTax {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
@@ -2417,6 +2424,7 @@ hasRead wanted =
         Effect.Pair _ -> False
         Effect.GrantLookAtExiled _ -> False
         Effect.MakePlotted _ -> False
+        Effect.PromoteToCommander _ -> False
         Effect.MakeForetold _ -> False
         Effect.MakeWarped _ -> False
         Effect.DoesNotUntapNext _ -> False
@@ -2674,6 +2682,7 @@ boundSlots effect = case effect of
   Effect.SetLifeTotal {} -> Set.empty
   Effect.LoseGame {} -> Set.empty
   Effect.WinGame {} -> Set.empty
+  Effect.ResetCommanderTax {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
@@ -2717,6 +2726,7 @@ boundSlots effect = case effect of
   Effect.Pair _ -> Set.empty
   Effect.GrantLookAtExiled _ -> Set.empty
   Effect.MakePlotted _ -> Set.empty
+  Effect.PromoteToCommander _ -> Set.empty
   Effect.MakeForetold _ -> Set.empty
   Effect.MakeWarped _ -> Set.empty
   Effect.DoesNotUntapNext _ -> Set.empty
@@ -3947,6 +3957,7 @@ foreseen effect = case effect of
   Effect.LoseLife {} -> Nothing
   Effect.MakeForetold {} -> Nothing
   Effect.MakePlotted {} -> Nothing
+  Effect.PromoteToCommander {} -> Nothing
   Effect.MakeWarped {} -> Nothing
   Effect.ManifestDread {} -> Nothing
   Effect.Meld {} -> Nothing
@@ -4028,6 +4039,7 @@ foreseen effect = case effect of
   Effect.Venture {} -> Nothing
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
+  Effect.ResetCommanderTax {} -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made
 -- and nothing random (Equinox's rulings, 2008-10-01, 2004-10-04)? Exhaustive,

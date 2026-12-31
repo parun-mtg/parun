@@ -1399,6 +1399,7 @@ effectChildren c effect = case effect of
   Effect.SetLifeTotal x -> fmap Effect.SetLifeTotal (playerQuantityChildren c x)
   Effect.LoseGame who -> fmap Effect.LoseGame (onPlayer c who)
   Effect.WinGame who -> fmap Effect.WinGame (onPlayer c who)
+  Effect.ResetCommanderTax who -> fmap Effect.ResetCommanderTax (onPlayer c who)
   Effect.DrawGame -> pure effect
   Effect.ReverseTurnOrder -> pure effect
   Effect.RedistributeLifeTotals -> pure effect
@@ -1718,6 +1719,7 @@ effectChildren c effect = case effect of
   Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled cards who followsExiler) ->
     fmap Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled <$> onObjectRef c cards <*> onPlayer c who <*> pure followsExiler)
   Effect.MakePlotted ref -> fmap Effect.MakePlotted (onObjectRef c ref)
+  Effect.PromoteToCommander ref -> fmap Effect.PromoteToCommander (onObjectRef c ref)
   Effect.MakeForetold (MakeForetold.MkMakeForetold cards reducedBy) -> fmap (\rewritten -> Effect.MakeForetold (MakeForetold.MkMakeForetold rewritten reducedBy)) (onObjectRef c cards)
   Effect.MakeWarped ref -> fmap Effect.MakeWarped (onObjectRef c ref)
   Effect.ForEach (ForEach.MkForEach ref members named body individually payGate outcomes order) ->
@@ -2857,7 +2859,7 @@ costChangeChildren c change = case change of
   CostChange.Increase _ -> pure change
   CostChange.AtLeast _ -> pure change
   CostChange.Reduce reduction -> CostChange.Reduce <$> appliedReductionChildren c reduction
-  CostChange.Add (CostAddition.MkCostAddition components scale optional entersWith) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith)
+  CostChange.Add (CostAddition.MkCostAddition components scale optional entersWith arms) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure arms)
 
 -- | A reduction's confinement names mana; its amount is symbols, which no text
 -- change reaches (CR 612.2).
@@ -4348,6 +4350,7 @@ modificationChildren c modification = case modification of
   Modification.AssignCombatDamageAs {} -> pure modification
   Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
+  Modification.IncreaseCost _ -> pure modification
   Modification.LoyaltyIsToughness -> pure modification
   Modification.NotesExiled -> pure modification
   Modification.LethalDamage _ -> pure modification

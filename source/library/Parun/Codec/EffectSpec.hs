@@ -2313,6 +2313,20 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.MakePlotted (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "foretold"))))
       )
       "MakeForetold and MakePlotted of the same slot encode differently"
+  Spec.it s "PromoteToCommander" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.PromoteToCommander (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))))
+      " {\"type\":\"PromoteToCommander\",\"value\":{\"type\":\"InSlot\",\"value\":\"chosen\"}} "
+  Spec.it s "ResetCommanderTax" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ResetCommanderTax (PlayerRef.Relative PlayerRelation.AnyPlayer))
+      " {\"type\":\"ResetCommanderTax\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}} "
   -- CR 702.185b's designation, MakePlotted's sibling. The two write different
   -- fields of the same exiled object -- one permits a free cast (CR 702.170d) and
   -- the other a cast for the printed cost -- so a shared tag would make a warped

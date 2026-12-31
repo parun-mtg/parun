@@ -86,6 +86,7 @@ sampleSnapshot =
       PC.castingRestrictions = [],
       PC.actsBeforeGame = False,
       PC.grantedCostReductions = [],
+      PC.costIncreases = [],
       PC.grantedAlternativeCosts = [],
       PC.grantedSpendManaAsThough = [],
       PC.halves = Nothing,

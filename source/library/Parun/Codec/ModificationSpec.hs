@@ -47,6 +47,8 @@ import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -504,6 +506,13 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.Intensify (Quantity.Literal 1))
       " {\"type\":\"Intensify\",\"value\":{\"type\":\"Literal\",\"value\":1}} "
+  -- Mapping the Maze's "incorporates {U}".
+  Spec.it s "IncreaseCost" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Modification.IncreaseCost (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
+      " {\"type\":\"IncreaseCost\",\"value\":[{\"type\":\"Generic\",\"value\":1}]} "
   -- Planeswalkerificate's "its toughness becomes its loyalty".
   Spec.it s "NotesExiled" $
     CommonSpec.assertCodec

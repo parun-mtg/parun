@@ -2756,6 +2756,7 @@ library
     Parun.Oracle.Syntax.Paying
     Parun.Oracle.Syntax.Payment
     Parun.Oracle.Syntax.Perpetual
+    Parun.Oracle.Syntax.PhraseBook
     Parun.Oracle.Syntax.Picking
     Parun.Oracle.Syntax.Pile
     Parun.Oracle.Syntax.Player

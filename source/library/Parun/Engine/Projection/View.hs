@@ -1788,6 +1788,7 @@ noCharacteristics =
       PC.castingRestrictions = [],
       PC.actsBeforeGame = False,
       PC.grantedCostReductions = [],
+      PC.costIncreases = [],
       PC.grantedAlternativeCosts = [],
       PC.grantedSpendManaAsThough = [],
       PC.halves = Nothing,
@@ -1984,6 +1985,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.castingRestrictions = Face.castingRestrictions face,
               PC.actsBeforeGame = Card.actsBeforeGame face,
               PC.grantedCostReductions = [],
+              PC.costIncreases = [],
               PC.grantedAlternativeCosts = [],
               PC.grantedSpendManaAsThough = [],
               -- CR 709.5 / 709.5b: the halves this object has, which `face`

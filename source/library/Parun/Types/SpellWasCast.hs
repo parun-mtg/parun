@@ -46,6 +46,8 @@ data SpellWasCast = MkSpellWasCast
     -- | CR 601.2h: the mana spent to cast it.
     manaSpent :: Mana.Mana,
     -- | CR 708.4: it was cast face down, a status `characteristics` doesn't hold (CR 110.5a).
-    faceDown :: Bool
+    faceDown :: Bool,
+    -- | CR 601.2h: the permanents sacrificed to pay for it, by battlefield id.
+    sacrificed :: Set.Set ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

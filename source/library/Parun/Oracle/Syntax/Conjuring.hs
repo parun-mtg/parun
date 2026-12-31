@@ -1,14 +1,15 @@
 {-# LANGUAGE Safe #-}
 
 -- Alchemy's cards out of nowhere and out of a library: conjured, drafted from a
--- spellbook and sought, and what is done next with those. Digital-only, so
--- Arena's own text is the authority.
+-- spellbook, sought and heisted, and what is done next with those. Digital-only,
+-- so Arena's own text is the authority.
 module Parun.Oracle.Syntax.Conjuring where
 
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
@@ -31,26 +32,31 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.HiddenZone as HiddenZone
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -313,6 +319,25 @@ seeks verb who =
         _ -> e
    in Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap fst (found e) /= Just (Quantity.Literal 1))) . Reference.forgetting $
         Grammar.embed make found (Grammar.before (verb "seek" "seeks") described)
+
+-- | "Heist target opponent's library", or twice: a look at three random nonland
+-- cards of it, one of them exiled face down for you to cast with mana of any
+-- type, as its reminder text says.
+heists :: Grammar [Effect]
+heists =
+  let sought who = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = who, RandomCard.filter = Filter.Not (Filter.HasCardType CardType.Land), RandomCard.count = Quantity.Literal 3}
+      heist who =
+        Pile.looking (sought who)
+          : Pile.hide (ObjectRef.ChosenCardFromAmong (Pile.amongst Pile.lookedSlot HowMany.one (Filter.And [])))
+            <> [Pile.permission Duration.Indefinite PermissionVerb.Cast (ObjectRef.InSlot Pile.exiledSlot) ManaSpending.AnyType]
+      make (who, n) = Foldable.fold (List.genericReplicate n (heist who))
+      match es = do
+        ObjectRef.RandomCard c <- Maybe.listToMaybe es >>= Pile.looked
+        let who = RandomCard.player c
+            n = toInteger (div (Foldable.length es) (Foldable.length (heist who)))
+        Monad.guard (make (who, n) == es) *> Just (who, n)
+   in Grammar.partial (Just . make) match . Grammar.before "heist " $
+        Grammar.both (Grammar.after Reference.player "'s library") (Grammar.choice [Grammar.exactly "" 1, Grammar.before " " Number.times])
 
 -- | "Put it onto the battlefield tapped", "exile that card", "discard those
 -- cards", of what was sought or conjured last, which is not on the battlefield.
