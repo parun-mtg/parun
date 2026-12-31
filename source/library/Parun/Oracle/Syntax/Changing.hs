@@ -517,11 +517,11 @@ resizing =
     (\m -> case m of Modification.ModifyPowerToughness c -> Just (Count.unfloored (ModifyPowerToughness.power c), Count.unfloored (ModifyPowerToughness.toughness c)); _ -> Nothing)
     Number.change
 
--- | "Switch target creature's power and toughness until end of turn" (CR
--- 613.4d).
+-- | "Switch target creature's power and toughness until end of turn", or for good
+-- (CR 613.4d, CR 611.2a).
 switched :: Grammar Effect
 switched =
   Grammar.embed
-    (\slot -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.SwitchPowerToughness, ModifyTarget.ref = ObjectRef.InSlot slot, ModifyTarget.each = Nothing})
-    (\e -> case e of Effect.ModifyTarget m | ObjectRef.InSlot slot <- ModifyTarget.ref m -> Just slot; _ -> Nothing)
-    (Grammar.before "switch " (Grammar.after (Grammar.choice [Reference.pronoun "its", Grammar.after (Grammar.choice [Reference.source, Reference.that, Reference.targetPermanent Oracle.Filter.Singular]) "'s"]) " power and toughness until end of turn"))
+    (\(slot, duration) -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = duration, ModifyTarget.modification = Modification.SwitchPowerToughness, ModifyTarget.ref = ObjectRef.InSlot slot, ModifyTarget.each = Nothing})
+    (\e -> case e of Effect.ModifyTarget m | ObjectRef.InSlot slot <- ModifyTarget.ref m -> Just (slot, ModifyTarget.duration m); _ -> Nothing)
+    (Grammar.before "switch " (Grammar.both (Grammar.choice [Reference.pronoun "its", Grammar.after (Grammar.choice [Reference.source, Reference.that, Reference.targetPermanent Oracle.Filter.Singular]) "'s"]) (Grammar.choice [Grammar.exactly " power and toughness until end of turn" Duration.UntilEndOfTurn, Grammar.exactly " power and toughness" Duration.Indefinite])))

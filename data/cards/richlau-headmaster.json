@@ -2,7 +2,7 @@
   "faces": [
     {
       "delayedAbilities": {
-        "discount": {
+        "when you do": {
           "condition": {
             "type": "Reflexive"
           },
@@ -56,36 +56,21 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
+                              "type": "Or",
                               "value": [
                                 {
-                                  "type": "IsBound",
-                                  "value": "target"
+                                  "type": "HasCardType",
+                                  "value": "Creature"
                                 },
                                 {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Vehicle"
-                                    }
-                                  ]
+                                  "type": "HasSubtype",
+                                  "value": "Vehicle"
                                 }
                               ]
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "zone": "Graveyard"
-                              }
+                              "type": "OverBound",
+                              "value": "target"
                             }
                           }
                         },
@@ -128,7 +113,6 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "origin": "Graveyard",
                           "placement": {
                             "type": "Beneath",
                             "value": {
@@ -225,7 +209,7 @@
                       {
                         "type": "ArmDelayedTrigger",
                         "value": {
-                          "name": "discount"
+                          "name": "when you do"
                         }
                       }
                     ],

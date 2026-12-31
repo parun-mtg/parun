@@ -390,7 +390,6 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
@@ -548,9 +547,9 @@ entries =
     entry "you cast your second noncreature spell in a turn" . Happens . TriggerCondition.SpellCast $
       (SpellCast.matching (Filter.And [yours, Filter.Not (Filter.HasCardType CardType.Creature)])) {SpellCast.ordinal = Just 2},
     entry "other creatures you control of the chosen type and creature cards of that type in your hand perpetually get +1/+1" $
-      let kin = [Filter.HasCardType CardType.Creature, Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.Latest)]
+      let kin = [Filter.HasCardType CardType.Creature, Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)]
           held = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Just (Filter.And kin)}
-       in Instructed [sizing 1 (ObjectRef.AllOf (ObjectRef.EachMatching (Filter.And (kin <> [yours, Filter.Not Filter.IsSource])) :| [held]))],
+       in Instructed [sizing 1 (ObjectRef.AllOf (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, yours, Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), Filter.Not Filter.IsSource]) :| [held]))],
     after [slot "sought"] "~ and that Dragon card each perpetually get +1/+1" $
       Instructed [sizing 1 (ObjectRef.AllOf (ObjectRef.InSlot Target.selfSlot :| [ObjectRef.InSlot (slot "sought")]))],
     entry "choose a creature with the least toughness among creatures your opponents control. it perpetually gets -1/-1" $
@@ -601,8 +600,7 @@ entries =
               <> [KeywordDesignator.OfFamily KeywordFamily.Protection]
               <> fmap KeywordDesignator.OfKeyword [Keyword.Reach, Keyword.Trample, Keyword.Vigilance],
     entry "switch the power and toughness of each creature on the battlefield" $
-      Instructed [switching (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsInZone Zone.Battlefield]))],
-    entry "~ loses this ability" (Instructed [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.LoseNamedAbility (AbilityName.MkAbilityName (Text.pack "animate")), ModifyTarget.ref = ObjectRef.InSlot Target.selfSlot, ModifyTarget.each = Nothing}]),
+      Instructed [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.SwitchPowerToughness, ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsInZone Zone.Battlefield]), ModifyTarget.each = Nothing}],
     entry "~ leaves your graveyard" (Happens (TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard))),
     aiming [(slot "target", TargetSlot.required (Pool.CardsInGraveyardAnd GraveyardPartner.BattlefieldCreatures (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))) (Just (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [yours, Filter.IsInZone Zone.Graveyard]])))] "target creature you control or creature card in your graveyard perpetually gains \"when a creature you control with greater mana value than ~ dies, return ~ from your graveyard to the battlefield tapped\"" $
       let greater = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.OfSource Measure.ManaValue))
@@ -611,7 +609,6 @@ entries =
             Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped}}
             e -> e
        in Instructed [perpetually (Modification.GainAbility (GrantedAbility.Triggered (Reflexive.triggered (Reflexive.taking [rises])) {TriggeredAbility.condition = dies})) (ObjectRef.InSlot (slot "target"))],
-    entry "switch its power and toughness" (Instructed [switching (ObjectRef.InSlot Target.becameSlot)]),
     entry "each opponent sacrifices a creature of their choice. each opponent who can't discards a card" $
       let opponents = PlayerRef.Relative PlayerRelation.Opponent
           sacrificed = slot "sacrificed"
@@ -648,7 +645,7 @@ entries =
        in Instructed
             [ placing (exiledWith Nothing) Zone.Battlefield (Just them) EntryRiders.defaultValue,
               Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword Keyword.Haste, ModifyTarget.ref = ObjectRef.InSlot them, ModifyTarget.each = Nothing},
-              Reflexive.delay ((Onset.Immediately, Nothing), ending) Nothing (Reflexive.taking [sacrificing (ObjectRef.InSlot them)])
+              Reflexive.delay ((Onset.Immediately, Nothing), ending) Nothing (Reflexive.taking [Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot them) Sacrificer.EffectController Nothing Nothing)])
             ],
     entry "with one or more oil counters on it" (Described (bearing (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "oil"))))),
     entry "conjure X duplicates of it into exile, where X is the number of oil counters on it. those duplicates perpetually get +X/+X. then shuffle those duplicates into your library" $
@@ -2328,10 +2325,6 @@ perpetually m ref = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarge
 -- | So much to power and to toughness, perpetually.
 sizing :: Integer -> ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 sizing n = perpetually (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal n) (Quantity.Literal n)))
-
--- | Power and toughness switched for good (CR 613.4d).
-switching :: ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-switching ref = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.SwitchPowerToughness, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}
 
 -- | A card of one of these names, at random where there are several, conjured by
 -- you.

@@ -81,6 +81,7 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
@@ -496,8 +497,13 @@ spellbooks face =
       listed f = case f of
         Filter.And [names, Filter.Measures _] -> names
         _ -> f
+      done m = foldMap Mode.clauses (Modal.modes m) <> Modal.shared m
+      -- What is done over again is held in one instruction.
+      within e = case e of
+        Effect.RepeatIf r -> Foldable.toList (RepeatIf.process r)
+        _ -> [e]
       modals = Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face) <> fmap TriggeredAbility.modal (Foldable.toList (Face.delayedAbilities face))
-      resolved = foldMap (foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) . Modal.modes) modals
+      resolved = foldMap (foldMap (foldMap within . Clause.effects) . done) modals
       entering r = case PrintedReplacement.effect r of
         ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ es)) -> Foldable.toList es
         _ -> []
