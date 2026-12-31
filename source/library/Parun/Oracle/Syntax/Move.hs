@@ -158,9 +158,11 @@ move =
           Scope.rarely (put Zone.Exile (between "exile " (Reference.inSlot (Grammar.admitting (\s slot -> slot == Target.becameSlot && Maybe.isJust (Scope.departed s)) (Reference.pronoun "that card"))) "")),
           -- A card just discarded.
           to Zone.Exile (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "exile " (Reference.inSlot (Grammar.admitting (\s _ -> Scope.befallen s == [Target.becameSlot] && Scope.called s == [Text.pack "card"]) Reference.that)) " from your graveyard"),
+          -- The cards just discarded.
+          to Zone.Hand (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "return " (Reference.inSlot (Grammar.admitting (\s _ -> Scope.befallen s == [Target.becameSlot] && Scope.called s == [Text.pack "card"]) (Reference.pronouns "those cards"))) " from your graveyard to your hand"),
           -- The card just discarded, or the one sacrificed became.
           to Zone.Battlefield (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "put " (Reference.inSlot (Grammar.admitting (\_ slot -> slot == Target.becameSlot) Reference.asWorded)) " from a graveyard onto the battlefield under your control"),
-          Reference.noting owned (put Zone.Hand (between "return " (Reference.inSlot Reference.targetSpellOrPermanent) " to its owner's hand")),
+          Reference.noting owned (put Zone.Hand (between "return " (Reference.inSlot (Grammar.choice [Reference.targetSpellOrPermanent, Reference.targetSpell])) " to its owner's hand")),
           put Zone.Hand (between "return " many " to their owners' hands"),
           put Zone.Hand (between "return " many " to their owner's hand"),
           put Zone.Hand (between "return " (Reference.every "each " Oracle.Filter.Singular) " to its owner's hand"),

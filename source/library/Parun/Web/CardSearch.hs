@@ -139,21 +139,22 @@ nameButton events card = Element.button ["card-name"] (onRead events card) [Elem
 -- entry, if it has one.
 reader :: msg -> CardName.CardName -> Maybe CardIndex.Entry -> Html.Html msg
 reader close card found =
-  Element.el "section" ["card-reading"] [Element.attr "aria-label" (CardName.unwrap card)] (printed "h2" "h3" card found <> [closing close])
+  Element.el "section" ["card-reading"] [Element.attr "aria-label" (CardName.unwrap card)] (printed "h2" "h3" card [] found <> [closing close])
 
 -- | A card as printed, each face's name, cost, type line, rules text and
--- stats: its name under this heading, and each of several faces' under that.
-printed :: String -> String -> CardName.CardName -> Maybe CardIndex.Entry -> [Html.Html msg]
-printed whole part card found =
-  let heading tag title cost = Element.el "div" ["face-head"] [] (Element.el tag [] [] [Element.text title] : foldMap (pure . Mana.cost) cost)
+-- stats: its name under this heading, these marks after it, and each of several
+-- faces' under that.
+printed :: String -> String -> CardName.CardName -> [Html.Html msg] -> Maybe CardIndex.Entry -> [Html.Html msg]
+printed whole part card marks found =
+  let heading tag title marked cost = Element.el "div" ["face-head"] [] (Element.el tag [] [] [Element.text title] : marked <> foldMap (pure . Mana.cost) cost)
       -- Its type line, rules text and stats.
       body face =
         [Element.el "p" ["type-line"] [] [Element.text (CardIndex.faceType face)]]
           <> Mana.oracle ["rules"] (CardIndex.faceText face)
           <> (Monad.guard (not (Foldable.null (CardIndex.faceStats face))) *> [Element.el "div" ["stats-row"] [] (fmap (fmap Void.absurd) (CardIndex.faceStats face))])
    in case foldMap CardIndex.faces found of
-        [face] -> heading whole (CardName.unwrap card) (CardIndex.faceCost face) : body face
-        faces -> heading whole (CardName.unwrap card) Nothing : foldMap (\face -> heading part (CardIndex.faceName face) (CardIndex.faceCost face) : body face) faces
+        [face] -> heading whole (CardName.unwrap card) marks (CardIndex.faceCost face) : body face
+        faces -> heading whole (CardName.unwrap card) marks Nothing : foldMap (\face -> heading part (CardIndex.faceName face) [] (CardIndex.faceCost face) : body face) faces
 
 -- | The foot of a card being read, which closes it.
 closing :: msg -> Html.Html msg

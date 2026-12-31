@@ -871,16 +871,18 @@ targetPlayers =
 -- | What damage alone may target (CR 115.4).
 targetDamaged :: Grammar SlotName.SlotName
 targetDamaged =
-  naming Oracle.Filter.Singular $
-    announced
-      ( Grammar.choice
-          [ Grammar.exactly "target opponent or planeswalker" (TargetSlot.required Pool.AnyTarget (Just opponentOrPlaneswalker)),
-            Grammar.exactly "any target chosen at random" (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.selection = CardSelection.AtRandom},
-            Grammar.exactly "any target" (TargetSlot.required Pool.AnyTarget Nothing),
-            Grammar.exactly "any target that was dealt damage this turn" (TargetSlot.required Pool.AnyTarget (Just (Past.damaged Nothing Nothing False))),
-            Grammar.exactly "target player or planeswalker" (TargetSlot.required Pool.PlayersAndPlaneswalkers Nothing)
-          ]
-      )
+  let opponent = Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)
+   in naming Oracle.Filter.Singular $
+        announced
+          ( Grammar.choice
+              [ Grammar.exactly "target opponent or planeswalker" (TargetSlot.required Pool.AnyTarget (Just opponentOrPlaneswalker)),
+                Grammar.exactly "target opponent, creature an opponent controls, or planeswalker an opponent controls" (TargetSlot.required Pool.AnyTarget (Just (Filter.Or [opponent, Filter.And [Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Planeswalker], Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]]))),
+                Grammar.exactly "any target chosen at random" (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.selection = CardSelection.AtRandom},
+                Grammar.exactly "any target" (TargetSlot.required Pool.AnyTarget Nothing),
+                Grammar.exactly "any target that was dealt damage this turn" (TargetSlot.required Pool.AnyTarget (Just (Past.damaged Nothing Nothing False))),
+                Grammar.exactly "target player or planeswalker" (TargetSlot.required Pool.PlayersAndPlaneswalkers Nothing)
+              ]
+          )
 
 -- | "Target permanent or suspended card" (CR 702.62b), "target permanent with a
 -- time counter on it or suspended card".
@@ -1204,7 +1206,7 @@ damaged =
    in Grammar.choice
         [ inSlot targetDamaged,
           inSlot targetOther,
-          inSlot (Grammar.choice [targetPlayer, pronoun "it", that, targetPermanent Oracle.Filter.Singular, thatPlayer, defender]),
+          inSlot (Grammar.choice [targetPlayer, pronoun "it", that, targetPermanent Oracle.Filter.Singular, thatPlayer, defender, Scope.rarely (they "them")]),
           jointly,
           tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
           Grammar.embed (\p -> ObjectRef.Players (PlayersWho.MkPlayersWho p Nothing Nothing)) (\r -> case r of ObjectRef.Players who -> Just (PlayersWho.players who); _ -> Nothing) (Grammar.choice [choosing, whomever, noting (\p t -> t {Scope.whom = Just p}) holder]),

@@ -202,6 +202,7 @@ data PromptKind
   | Bottom
   | MulliganAction
   | OpeningHandAction
+  | DeckAction
   | ChooseOptional
   | ChooseClause
   | OfferedCast

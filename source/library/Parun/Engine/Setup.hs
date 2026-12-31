@@ -12,6 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Archenemy as Archenemy
@@ -190,6 +191,7 @@ gameWith settings order =
               Player.draftNotes = Map.empty,
               -- CR 103.2a: createDeck's to fill.
               Player.startingDeck = Map.empty,
+              Player.startingCards = Set.empty,
               -- CR 905.1d: settled as the game begins ('notePools').
               Player.leftCardsOut = False,
               -- CR 103.2b: the reveal round runs in newGame.
@@ -422,8 +424,8 @@ createDeck pid deck = do
     Foldable.for_ sideIds $ \(printingId, n) ->
       Monad.replicateM_ (Natural.toIntSaturating n) (createInSideDeck kind pid printingId)
   cardIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.cards deck))
-  Foldable.for_ cardIds $ \(printingId, n) ->
-    Monad.replicateM_ (Natural.toIntSaturating n) (createCard pid printingId)
+  libraryCards <- fmap Foldable.concat . Traversable.for cardIds $ \(printingId, n) ->
+    Monad.replicateM (Natural.toIntSaturating n) (createCard pid printingId)
   -- Interned for every card the deck NAMED, because CR 702.139b counts each of
   -- them in `starting` below even when CR 702.124h refuses the designation.
   commanderIds <- traverse (State.state . Game.intern) (Commander.occurrences (Deck.commander deck))
@@ -433,10 +435,11 @@ createDeck pid deck = do
   designatedIds <- traverse (State.state . Game.intern) (Commander.occurrences (Commander.designations settings deck))
   -- CR 903.3: the card put there is the one designated, by its identity, so
   -- another copy of the printing in the library is no commander.
-  Foldable.for_ designatedIds $ \printingId -> do
+  commanderCards <- Traversable.for designatedIds $ \printingId -> do
     oid <- createInCommandZone pid printingId
     identity <- State.gets (Game.lookupObject oid >=> Object.identity)
     Foldable.for_ identity (State.modify' . Commander.designate pid)
+    pure oid
   -- CR 103.2a / CR 702.139b: recorded once for this game, because by the time a
   -- companion's condition could be asked again the opening hands have been drawn.
   --
@@ -447,7 +450,8 @@ createDeck pid deck = do
   State.modify' $ \gs ->
     gs
       { GameState.players =
-          Map.adjust (\p -> p {Player.startingDeck = starting}) pid (GameState.players gs)
+          let cards = Set.fromList (Maybe.mapMaybe (\oid -> Game.lookupObject oid gs >>= Object.identity) (libraryCards <> Foldable.toList commanderCards))
+           in Map.adjust (\p -> p {Player.startingDeck = starting, Player.startingCards = cards}) pid (GameState.players gs)
       }
 
 -- CR 903.6 / CR 902.3 / CR 315.2. A hand-written move outside Event.changeZone:
@@ -509,15 +513,6 @@ newGame perform matchup = do
   communal <- State.gets (GameSettings.singlePlanarDeck . MatchScope.settings . GameState.match)
   let ownDecks = filter (\kind -> not (communal && kind == SideDeck.Planar)) [minBound .. maxBound]
   Foldable.for_ (NonEmpty.toList matchup) (uncurry createDeck)
-  Foldable.for_ (NonEmpty.toList matchup) $ \(pid, _) -> do
-    Event.shuffleLibrary pid
-    -- CR 718.2 / 901.3 / 904.3 / 103.3a.
-    Foldable.for_ ownDecks (\x -> Game.shuffleSideDeck x pid)
-  -- CR 901.15a / 103.3a: the communal planar deck, once every seat's cards are
-  -- in it.
-  Monad.when communal $ do
-    holder <- State.gets (Plane.planarDeckHolder (fst (NonEmpty.head matchup)))
-    Game.shuffleSideDeck SideDeck.Planar holder
   -- CR 809.4 and CR 808.4, ahead of CR 103.1c's claim.
   randomEmperorFirst
   randomTeamFirst
@@ -529,6 +524,18 @@ newGame perform matchup = do
   seated <- State.gets GameState.seating
   -- CR 103.1: the starting player, now that nothing above supersedes it.
   Foldable.for_ (Maybe.listToMaybe seated) (State.modify' . Event.recordEvent . GameEvent.StartingPlayerDetermined)
+  -- The starting player is settled first (CR 103.1, 103.1c): the choices are made
+  -- in turn order (CR 101.4).
+  Mulligan.deckActions perform seated
+  Foldable.for_ (NonEmpty.toList matchup) $ \(pid, _) -> do
+    Event.shuffleLibrary pid
+    -- CR 718.2 / 901.3 / 904.3 / 103.3a.
+    Foldable.for_ ownDecks (\x -> Game.shuffleSideDeck x pid)
+  -- CR 901.15a / 103.3a: the communal planar deck, once every seat's cards are
+  -- in it.
+  Monad.when communal $ do
+    holder <- State.gets (Plane.planarDeckHolder (fst (NonEmpty.head matchup)))
+    Game.shuffleSideDeck SideDeck.Planar holder
   -- CR 103.2b: after every starting deck is recorded (CR 103.2a, createDeck
   -- above) and before CR 103.5's opening hands: rule 702.139b's condition reads
   -- the deck rather than the library the draws take from.
@@ -570,10 +577,11 @@ takeGameStartActions perform seated =
 beginGame :: Game.Type.Game ()
 beginGame = State.modify' (Game.overTurn Turn.clearTallies . Event.recordEvent GameEvent.GameBegan . notePools)
 
--- CR 905.1d: a player with a card outside the game, or exiled before it (CR
--- 607.2n). Cards named as the basic land types count for nothing outside the
--- game, where a limited player has as many as they need without drafting one
--- (Sovereign's Realm's ruling of 2016-08-23);
+-- CR 905.1d: a player with a card outside the game, exiled before it (CR
+-- 607.2n), or put into their graveyard before the shuffle (Mulligan.deckActions,
+-- the one road there before the first turn). Cards named as the basic land types
+-- count for nothing outside the game, where a limited player has as many as they
+-- need without drafting one (Sovereign's Realm's ruling of 2016-08-23);
 -- docs/decisions/which-cards-outside-the-game-are-in-a-card-pool.md.
 --
 -- A card a restarted game's predecessor or a main game holds out of this one is
@@ -584,8 +592,9 @@ notePools gs =
       drafted printingId = maybe False (Set.disjoint basics . Game.namesFor Nothing) (Game.cardOfPrinting printingId gs)
       sideboard = Foldable.any drafted . Map.keys . Map.filter (> 0) . Player.outsideTheGame
       exiled pid = Foldable.any (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) (Map.keys (Links.exiledBeforeGame (GameState.links gs)))
+      buried pid = not (Foldable.null (Game.zoneMembers Zone.Graveyard pid gs))
       heldOut pid = Foldable.any (\entry -> OutsideObject.owner entry == pid && drafted (OutsideObject.printing entry)) (Map.elems (GameState.outsideObjects gs))
-      note pid player = player {Player.leftCardsOut = sideboard player || exiled pid || heldOut pid}
+      note pid player = player {Player.leftCardsOut = sideboard player || exiled pid || buried pid || heldOut pid}
    in gs {GameState.players = Map.mapWithKey note (GameState.players gs)}
 
 -- CR 713.8 / CR 108.2: a melded permanent is ONE object represented by TWO
@@ -722,8 +731,9 @@ startGameFromCards perform exemptions = do
               Just printingId <- [printingOf obj]
               pure (printingId, 1)
           )
+      startingCardsOf pid = Set.fromList (Maybe.mapMaybe Object.identity (filter ((== pid) . Object.owner) (Map.elems deckCards)))
       withStartingDeck pid player =
-        if Foldable.elem pid owners then player {Player.startingDeck = startingDeckOf pid} else player
+        if Foldable.elem pid owners then player {Player.startingDeck = startingDeckOf pid, Player.startingCards = startingCardsOf pid} else player
   State.put
     gs
       { GameState.players = Map.mapWithKey withStartingDeck (GameState.players gs),
@@ -762,11 +772,6 @@ startGameFromCards perform exemptions = do
     Foldable.for_ (filter (\oid -> fmap Object.owner (Map.lookup oid rebuilt) == Just pid) (Set.toAscList conspiracyIds)) (Conspiracy.hideAgenda pid)
     chooseConspiracies pid
     exileBeforeShuffling pid
-  Foldable.for_ owners Event.shuffleLibrary
-  -- CR 901.15c: the rebuild regrouped the planar cards by owner.
-  State.modify' Planechase.gather
-  -- CR 103.3a / 730.2a.
-  Foldable.for_ owners (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   -- CR 103.1c after CR 728.1a's determination: a conspiracy stays in the
   -- command zone through a restart (CR 315.3), so it claims again.
   claimStartingPlayer
@@ -774,6 +779,14 @@ startGameFromCards perform exemptions = do
   State.modify' GrandMelee.handOut
   countFirstTurn
   seated <- State.gets Game.stillPlayingInOrder
+  -- Before the shuffle again: CR 728.1 and CR 730.2 each start a new game
+  -- following rule 103.
+  Mulligan.deckActions perform seated
+  Foldable.for_ owners Event.shuffleLibrary
+  -- CR 901.15c: the rebuild regrouped the planar cards by owner.
+  State.modify' Planechase.gather
+  -- CR 103.3a / 730.2a.
+  Foldable.for_ owners (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   -- CR 103.2b, after every starting deck is recorded above.
   Foldable.for_ seated Companion.reveal
   -- CR 103.2d, after CR 103.2b's reveal.

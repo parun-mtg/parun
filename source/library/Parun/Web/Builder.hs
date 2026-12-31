@@ -21,6 +21,9 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.EventTeam as EventTeam
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.CardIndex as CardIndex
@@ -29,6 +32,8 @@ import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Mana as Mana
+import qualified Parun.Web.Packs as Packs
+import qualified Parun.Web.Rarity as Web.Rarity
 
 data Builder = MkBuilder
   { -- | Every card the deck may draw on, once indexed.
@@ -113,6 +118,8 @@ data Builder = MkBuilder
     -- | The event the deck is built for, as its player calls it: its pool and
     -- format are the event's, and it enters the event rather than being saved.
     event :: Maybe Text.Text,
+    -- | How rare each card of an event's pool is, by the index's names.
+    rarities :: Map.Map CardName.CardName Rarity.Rarity,
     -- | The list its problems were found in, once checked.
     checkedAt :: Maybe Text.Text,
     -- | The name a copy was last saved under, of a deck built for an event.
@@ -238,22 +245,37 @@ new named =
       filtersOpen = False,
       deckShown = False,
       event = Nothing,
+      rarities = Map.empty,
       checkedAt = Nothing,
       copied = Nothing
     }
 
 -- | The builder on a deck for this event, from its list as far as it is
--- built: its pool is the cards the list names, wherever it holds them.
-forEvent :: Text.Text -> Text.Text -> Builder -> Builder
-forEvent called listed builder =
+-- built: its pool is the cards the list names, wherever it holds them, each
+-- as rare as `rare` says.
+forEvent :: Text.Text -> Map.Map CardName.CardName Rarity.Rarity -> Text.Text -> Builder -> Builder
+forEvent called rare listed builder =
   let opened = open Nothing Text.empty listed builder
       named = Map.unionsWith (+) [deck opened, zoneOf DeckList.Side opened, zoneOf DeckList.Conspiracies opened]
    in (withZone DeckList.Side Map.empty opened)
         { event = Just called,
+          rarities = rare,
           format = Text.pack "limited",
           pool = Just (Maybe.fromMaybe named (pool opened)),
           scope = MkPoolCards
         }
+
+-- | How rare each card of a pool is, as `recorded` has its printings: the
+-- rarest of those held.
+raritiesOf :: (PrintingIdentity.PrintingIdentity -> Maybe Rarity.Rarity) -> [Printing.Printing] -> Map.Map CardName.CardName Rarity.Rarity
+raritiesOf recorded = Map.fromListWith max . Maybe.mapMaybe (\printing -> fmap ((,) (Packs.nameOf (Printing.card printing))) (Printing.identity printing >>= recorded))
+
+-- | How rare a card of an event's pool is, a basic land from outside it common
+-- (CR 206.2); none for one not known, or in a deck for no event.
+rarityOf :: Builder -> CardName.CardName -> Maybe Rarity.Rarity
+rarityOf builder card = do
+  Monad.guard (Maybe.isJust (event builder))
+  Foldable.asum [Map.lookup (canonical builder card) (rarities builder), Rarity.MkCommon <$ Monad.guard (isBasic builder card)]
 
 -- | Whether this changes what an event settles of its deck: its pool, its
 -- format, or that every card goes in its main deck.
@@ -508,6 +530,7 @@ view builder =
           (["deck-line"] <> (Monad.guard (Set.member card (flagged builder)) *> ["flagged"]))
           []
           $ [Element.el "span" ["copies"] [] [Element.string (show n)], reader card]
+            <> marked card
             <> foldMap (pure . Mana.cost) cost'
             <> [removing section card, adding section card]
             <> choosing section card
@@ -527,7 +550,7 @@ view builder =
           List.singleton
             ( Element.el "div" ["deck-section", "zone"] [] $
                 Element.el "h3" [] [] [Element.string ("Sideboard, the rest of the pool \x00b7 " <> show (Foldable.sum (fmap snd (unused builder))))]
-                  : fmap (\(card, n) -> Element.el "div" ["deck-line"] [] ([Element.el "span" ["copies"] [] [Element.string (show n)], reader card] <> choosing DeckList.Side card)) (unused builder)
+                  : fmap (\(card, n) -> Element.el "div" ["deck-line"] [] ([Element.el "span" ["copies"] [] [Element.string (show n)], reader card] <> marked card <> choosing DeckList.Side card)) (unused builder)
             )
       commanderZone = maybe False snd (least builder) || not (Map.null (zoneOf DeckList.Commander builder))
       targets =
@@ -535,14 +558,16 @@ view builder =
           Element.el "span" ["choice-prompt"] [] [Element.string "Add to"]
             : fmap (\(section, title, _) -> Element.el "button" (CardSearch.toggled (target builder == section)) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if target builder == section then "true" else "false")), Element.on "click" (MkTarget section)] [Element.string title]) (filter (\(_, _, offered') -> offered') [(DeckList.Main, "Deck", True), (DeckList.Side, "Sideboard", not (pooledSide builder)), (DeckList.Commander, "Commander", commanderZone), (planar, "Planar deck", True)])
       reader = CardSearch.nameButton searchEvents
+      marked = Web.Rarity.mark . rarityOf builder
       option = CardSearch.option
       homeOf e = home builder (target builder) (CardIndex.name e)
       -- What a result shows of the deck, and its Add.
       inDeck e =
         ( Monad.guard (Map.member (CardIndex.name e) (zoneOf (homeOf e) builder)) *> ["in-deck"],
-          -- Empty while none are, so a card added keeps its row's buttons where
-          -- a tap queued meanwhile finds them.
-          [Element.el "span" ["copies"] [] (fmap (\n -> Element.string (show n <> " " <> whereIn (homeOf e))) (Maybe.maybeToList (Map.lookup (CardIndex.name e) (zoneOf (homeOf e) builder))))]
+          marked (CardIndex.name e)
+            -- Empty while none are, so a card added keeps its row's buttons where
+            -- a tap queued meanwhile finds them.
+            <> [Element.el "span" ["copies"] [] (fmap (\n -> Element.string (show n <> " " <> whereIn (homeOf e))) (Maybe.maybeToList (Map.lookup (CardIndex.name e) (zoneOf (homeOf e) builder))))]
             <> ( do
                    Monad.guard (Foldable.elem (homeOf e) [DeckList.Main, DeckList.Conspiracies])
                    most <- Maybe.maybeToList (capOf builder (CardIndex.name e))

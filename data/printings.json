@@ -111229,6 +111229,11 @@
       "17": {"card":"Thendar, the Overminer"},
       "40": {"card":"Woodland Cemetery"}
     },
+    "YFRA": {
+      "5": {"card":"Crux of the Theory"},
+      "15": {"card":"Etali, Primal Garden"},
+      "30": {"card":"Willbound Quill"}
+    },
     "YLCI": {
       "14": {"card":"Caldera Breaker"},
       "25": {"card":"Merfolk Tunnel-Guide"},
@@ -111286,7 +111291,8 @@
       "21": {"card":"Head of the Class"},
       "22": {"card":"Inspiring Easel"},
       "31": {"card":"Storm Crow"},
-      "28": {"card":"Summitfest Closing Ceremony"}
+      "28": {"card":"Summitfest Closing Ceremony"},
+      "11": {"card":"Ursine Guide // Ranger's Merit"}
     },
     "YTDM": {
       "7": {"card":"Draconic Fealty"},

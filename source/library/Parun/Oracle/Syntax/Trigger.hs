@@ -44,6 +44,7 @@ import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AloneAmong as AloneAmong
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttachDirection as AttachDirection
 import qualified Parun.Types.AttachmentEnd as AttachmentEnd
 import qualified Parun.Types.AttachmentTrigger as AttachmentTrigger
@@ -180,6 +181,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TargetedSubject as TargetedSubject
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
@@ -334,7 +336,8 @@ header intervening =
                 (\(c, final) -> either (bounded c) (const Nothing) final, unbounded First),
                 (const Nothing, unbounded During),
                 (const Nothing, unbounded Fighting),
-                (const Nothing, unbounded Main)
+                (const Nothing, unbounded Main),
+                (const Nothing, unbounded Theirs)
               ]
               ( Grammar.both (Grammar.choice [qualified, condition]) $
                   Grammar.choice
@@ -342,7 +345,8 @@ header intervening =
                       Grammar.exactly " during your turn, " (Left During),
                       Grammar.exactly " during combat, " (Left Fighting),
                       Grammar.exactly " during your main phase, " (Left Main),
-                      Grammar.exactly " for the first time each turn, " (Left First)
+                      Grammar.exactly " for the first time each turn, " (Left First),
+                      Grammar.exactly " for the first time during each of their turns, " (Left Theirs)
                     ]
               ),
             Grammar.after gated ", "
@@ -415,6 +419,8 @@ data Bound
   | Fighting
   | Main
   | First
+  | -- | The first in each turn of the player it befell.
+    Theirs
   deriving (Eq, Show)
 
 -- | An event that counts only so, which card data says in the event where it has
@@ -429,6 +435,7 @@ bounded c bound = case bound of
     _ -> Monad.guard (gateable c) *> Just (c, Just duringCombat)
   Main -> Monad.guard (Foldable.all gateable (case c of TriggerCondition.AnyOf cs -> cs; _ -> [c])) *> Just (c, Just duringMain)
   First -> fmap (flip (,) Nothing) (counting TriggerFrequency.FirstTimeEachTurn c)
+  Theirs -> fmap (flip (,) (Just theirTurn)) (counting TriggerFrequency.FirstTimeEachTurn c)
 
 -- | The event before 'bounded' made it so, if it did.
 unbounded :: Bound -> (TriggerCondition.TriggerCondition, Maybe Condition.Condition) -> Maybe (TriggerCondition.TriggerCondition, Either Bound (Maybe Condition.Condition))
@@ -440,7 +447,8 @@ unbounded bound whole@(c, gate) =
           _ -> Nothing
         Main -> Nothing
         First -> counting TriggerFrequency.EveryTime c
-      before = if Maybe.isJust gate then Just c else plain
+        Theirs -> counting TriggerFrequency.EveryTime c
+      before = if Maybe.isJust gate && bound /= Theirs then Just c else plain
    in fmap (\b -> (b, Left bound)) (Monad.mfilter ((== Just whole) . flip bounded bound) before)
 
 -- | Whether a condition may be asked of when an event happened, which one event
@@ -453,6 +461,9 @@ gateable c = case c of
   -- 'casting' says it.
   TriggerCondition.SpellCast _ -> False
   _ -> True
+
+theirTurn :: Condition.Condition
+theirTurn = Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.InSlot Trigger.thatPlayer)) Comparison.Exactly (Quantity.Literal 1))
 
 duringCombat :: Condition.Condition
 duringCombat = Condition.During (DuringPhase.MkDuringPhase PhaseSelector.CombatPhase (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
@@ -479,6 +490,7 @@ counting frequency c = case c of
   TriggerCondition.PutIntoZone t -> Just (TriggerCondition.PutIntoZone t {PutIntoZoneTrigger.frequency = frequency})
   TriggerCondition.Discards t -> Just (TriggerCondition.Discards t {DiscardTrigger.frequency = frequency})
   TriggerCondition.PlayerActs t -> Just (TriggerCondition.PlayerActs t {PlayerActsTrigger.frequency = frequency})
+  TriggerCondition.LifeChanges t -> Just (TriggerCondition.LifeChanges t {LifeTrigger.frequency = frequency})
   _ -> Nothing
 
 -- | An event of which part is a condition to card data.
@@ -558,8 +570,22 @@ momentary =
       struck = Befalling.deals ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       -- CR 510.2: how many lands each has as the damage is dealt.
       landed = Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.InSlot Trigger.thatPlayer)) (Filter.Controls (ControlMargin.MoreThanYou 1) (Filter.HasCardType CardType.Land)) Aggregation.Members)) Comparison.AtLeast (Quantity.Literal 1))
+      -- "An opponent casts a creature spell with the same name as a card in their
+      -- graveyard".
+      namesake f =
+        let shares = Filter.Shares Trait.Name (Anchor.Bound Nothing Trigger.castSpell)
+            graveyard = Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.HeldByBound Holder.Owner Trigger.thatPlayer, shares]) Aggregation.Members
+         in (TriggerCondition.SpellCast (SpellCast.matching (Noun.conjunction (Noun.conjuncts f <> [theirs]))), Just (Condition.Compares (Compares.MkCompares (Quantity.Count graveyard) Comparison.AtLeast (Quantity.Literal 1))))
+      theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
+      echoed =
+        Befalling.befalling . Befalling.noting (\s -> s {Scope.called = [Text.pack "spell"]}) . Befalling.about [Trigger.castSpell] $
+          Grammar.embed
+            namesake
+            (\(c, _) -> case c of TriggerCondition.SpellCast t | ActingPermanent.Matching f <- SpellCast.spell t -> Just (Noun.conjunction (List.delete theirs (Noun.conjuncts f))); _ -> Nothing)
+            (Grammar.before "an opponent casts " (Grammar.after (Cost.articled Noun.Spell) " with the same name as a card in their graveyard"))
    in Grammar.choice
         [ Befalling.opening "Whenever " "When " cast,
+          Befalling.opening "Whenever " "When " echoed,
           Befalling.opening "Whenever " "When " (Befalling.befalling (Befalling.about [Target.selfSlot] (Grammar.exactly (Reference.self <> " deals combat damage to a player who controls more lands than you") (struck, Just landed))))
         ]
 
@@ -1558,6 +1584,7 @@ grouped =
         let fs = Noun.conjuncts f
             mine = Foldable.elem yours fs
          in Befalling.attackersOf (if mine then PlayerRelation.You else PlayerRelation.AnyPlayer) (if mine then Batching.EachOccurrence else Batching.OneOrMore) 1 (Noun.conjunction (List.delete yours fs))
+      onPlayer = Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)
       attackers c = case c of
         TriggerCondition.Attacks (AttackTrigger.Declaration t) -> do
           n <- DeclarationTrigger.attackers t
@@ -1599,6 +1626,7 @@ grouped =
                 gone " leave the battlefield" []
               ],
           Befalling.massing (several " attack" attack attackers),
+          Befalling.massing (several " attack one or more players" (attack . Noun.conjunction . (<> [onPlayer]) . Noun.conjuncts) (fmap (Noun.conjunction . List.delete onPlayer . Noun.conjuncts) . attackers)),
           Befalling.massing . Befalling.befalling $
             several
               " attack a player"
@@ -1761,6 +1789,8 @@ watching =
           lasting Duration.UntilEndOfCombat (Grammar.after event " this combat, "),
           lasting (Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)) (Grammar.before "until your next turn, " (Grammar.after event ", ")),
           Grammar.embed ((,) (Onset.Immediately, Nothing)) (\(when_, c) -> Monad.guard (when_ == (Onset.Immediately, Nothing)) *> Just c) (Grammar.before "when " (Grammar.after playedSo ", ")),
+          -- CR 701.19a.
+          lasting Duration.UntilEndOfTurn (Grammar.before "when " (Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.exactly "it regenerates this way, " TriggerCondition.SelfRegenerates))),
           -- What the words before prevent this turn.
           lasting Duration.UntilEndOfTurn (Grammar.after prevented " this turn, "),
           lasting Duration.UntilEndOfTurn (Grammar.after prevented ", ")

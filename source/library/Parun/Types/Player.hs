@@ -114,6 +114,10 @@ data Player = MkPlayer
     -- A snapshot, since a companion's condition (Parun.Engine.Companion) is
     -- asked after the opening hands have been drawn.
     startingDeck :: Map.Map PrintingId.PrintingId Natural.Natural,
+    -- | CR 103.2a / 108.3: which cards those are, through every object each becomes (CR 400.7).
+    --
+    -- Apart from the count, since a conjured card shares its printing.
+    startingCards :: Set.Set CardIdentity.CardIdentity,
     -- | CR 905.1d: whether any of their card pool began this game outside library and command zone.
     --
     -- A snapshot: in their sideboard or exiled before the game, written as each

@@ -55,7 +55,7 @@
           ]
         }
       },
-      "player": "alice",
+      "player": "bob",
       "step": "Untap",
       "turn": 1
     },
@@ -97,7 +97,7 @@
           ]
         }
       },
-      "player": "alice",
+      "player": "bob",
       "step": "Untap",
       "turn": 1
     },

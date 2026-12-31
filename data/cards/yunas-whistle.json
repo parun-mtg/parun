@@ -19,8 +19,24 @@
                             "type": "PlusOnePlusOne"
                           },
                           "quantity": {
-                            "type": "InSlot",
-                            "value": "mv"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Total",
+                                "value": {
+                                  "type": "Measure",
+                                  "value": "ManaValue"
+                                }
+                              },
+                              "filter": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "revealed"
+                              }
+                            }
                           },
                           "ref": {
                             "type": "InSlot",
@@ -106,36 +122,6 @@
               {
                 "effects": [
                   {
-                    "type": "BindAmount",
-                    "value": {
-                      "quantity": {
-                        "type": "Count",
-                        "value": {
-                          "aggregation": {
-                            "type": "Total",
-                            "value": {
-                              "type": "Measure",
-                              "value": "ManaValue"
-                            }
-                          },
-                          "filter": {
-                            "type": "HasCardType",
-                            "value": "Creature"
-                          },
-                          "scope": {
-                            "type": "OverBound",
-                            "value": "revealed"
-                          }
-                        }
-                      },
-                      "slot": "mv"
-                    }
-                  }
-                ]
-              },
-              {
-                "effects": [
-                  {
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
@@ -163,8 +149,17 @@
                         "value": "Bottom"
                       },
                       "ref": {
-                        "type": "InSlot",
-                        "value": "revealed"
+                        "type": "EachCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
+                          },
+                          "slot": "revealed"
+                        }
                       },
                       "zone": "Library"
                     }

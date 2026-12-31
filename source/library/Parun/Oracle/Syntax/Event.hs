@@ -4,6 +4,7 @@
 module Parun.Oracle.Syntax.Event where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -64,6 +65,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.RemovalIs as RemovalIs
+import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -94,6 +96,8 @@ leaving =
       leaves batching to_ except p = TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = p, LeavesTrigger.destinations = Set.fromList to_, LeavesTrigger.excluded = Set.fromList except, LeavesTrigger.batching = batching}
       each = leaves Batching.EachOccurrence
       gone = Befalling.departing Trigger.departedPermanent
+      -- "A creature you control", of what only you could do it with.
+      yoursOnly = Grammar.partial (\f -> Monad.guard (Foldable.elem Subject.yours (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete Subject.yours (Noun.conjuncts f)))) (\f -> Just (Noun.conjunction (Noun.conjuncts f <> [Subject.yours])))
       -- One of a description.
       single extra literal to_ except = gone (Subject.shaped extra (each to_ except . Befalling.leaver) (Befalling.describing [Target.becameSlot] (Grammar.after Subject.one literal)))
       -- The source's own and any other's are two events to some card data.
@@ -156,6 +160,9 @@ leaving =
           undone,
           weighed,
           modified,
+          -- CR 702.82a.
+          Befalling.departing Trigger.departedPermanent . Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [], Scope.worded = [([Text.pack "the devoured creature"], Trigger.departedPermanent)]}) $
+            Subject.shaped [] (\f -> TriggerCondition.PermanentSacrificed (Befalling.sacrificing PlayerRelation.You f) {SacrificeTrigger.cause = Just SacrificeCause.Devour}) (Grammar.after (yoursOnly (Cost.articled Noun.Permanent)) " is devoured"),
           Befalling.about [Target.selfSlot] (Grammar.exactly (Reference.self <> " is put into your hand from your graveyard") (TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard) {LeavesZoneTrigger.to = Just Zone.Hand})),
           shed [] (\f -> TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard) {LeavesZoneTrigger.card = ActingPermanent.Matching f, LeavesZoneTrigger.whose = Just PlayerRelation.Opponent}) " leaves an opponent's graveyard",
           shed [] (\f -> TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching f, PutIntoZoneTrigger.from = Set.singleton Zone.Library}) " is put into a graveyard from a library",

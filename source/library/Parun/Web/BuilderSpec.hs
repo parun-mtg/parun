@@ -15,11 +15,15 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Web.Builder as Builder
 import qualified Parun.Web.CardIndex as CardIndex
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Lobby as Lobby
+import qualified Parun.Web.PacksSpec as PacksSpec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s =
@@ -78,7 +82,7 @@ spec s =
 
         Spec.describe s "for an event" $ do
           let listed = Text.pack "Format: limited\n\nSideboard\n2 Lightning Bolt\n1 Shock\n"
-              building = Builder.withIndex (Seq.fromList [card "Lightning Bolt", (card "Mountain") {CardIndex.basic = True}, card "Shock"]) (Builder.forEvent (Text.pack "Foundations sealed") listed fresh)
+              building = Builder.withIndex (Seq.fromList [card "Lightning Bolt", (card "Mountain") {CardIndex.basic = True}, card "Shock"]) (Builder.forEvent (Text.pack "Foundations sealed") Map.empty listed fresh)
               shock = named "Shock"
               add land = tap (Builder.MkAdd DeckList.Main land)
               controls = [Text.pack "id=\"builder-format\"", Text.pack "id=\"builder-pool\"", Text.pack "Drop pool", Text.pack "class=\"targets\""]
@@ -98,7 +102,7 @@ spec s =
 
           Spec.it s "reads back as built from the list it keeps, the pool whole" $ do
             let some = add mountain (add shock (add bolt (add bolt building)))
-                again = Builder.forEvent (Text.pack "Foundations sealed") (Builder.listText some) fresh
+                again = Builder.forEvent (Text.pack "Foundations sealed") Map.empty (Builder.listText some) fresh
             Spec.assertEqWith s "the deck" (Builder.deck again) (Builder.deck some)
             Spec.assertEqWith s "the pool's cards" (Map.delete mountain (Builder.held again)) (Map.fromList [(bolt, 2), (shock, 1)])
             Spec.assertEqWith s "every one still its" (Builder.scope again, Builder.format again) (Builder.MkPoolCards, Text.pack "limited")
@@ -110,6 +114,18 @@ spec s =
             Spec.assertEqWith s "leaves" (Builder.leaving (tap Builder.MkBack refused)) False
             Spec.assertBool s (Text.isInfixOf (Text.pack "Saved as Mine") (page copy)) "saved"
             Spec.assertEqWith s "still the event's" (Builder.savedAs copy, Builder.event copy) (Nothing, Just (Text.pack "Foundations sealed"))
+
+          Spec.it s "CR 206.2 says how rare each card of its pool is, the rarest of its printings, a basic land common" $ do
+            let printing (name, number) = (Printing.ofCard (PacksSpec.card name)) {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack "TST") (Text.pack number))}
+                recorded identity = Map.lookup (Text.unpack (PrintingIdentity.number identity)) (Map.fromList [("1", Rarity.MkUncommon), ("2", Rarity.MkMythic), ("3", Rarity.MkCommon), ("4", Rarity.MkUncommon)])
+                rare = Builder.raritiesOf recorded (fmap printing [("Lightning Bolt", "1"), ("Lightning Bolt", "2"), ("Lightning Bolt", "3"), ("Shock", "4"), ("Unlisted", "5")])
+                shown = add mountain (add bolt building) {Builder.rarities = rare}
+                rows of' = fmap (Text.unpack . Html.spoken) (filter (Text.isPrefixOf (Text.pack ("<div class=\"" <> of')) . Html.toText) (Html.elements (Text.pack "div") (Builder.view shown)))
+                words' = fmap Text.pack ["Common", "Uncommon", "Mythic rare"]
+            Spec.assertEqWith s "the deck and the rest of the pool" (rows "deck-line\"") ["1Lightning BoltMythic rareRemove Lightning BoltAdd Lightning Bolt", "1MountainCommonRemove MountainAdd Mountain", "1Lightning BoltMythic rare", "1ShockUncommon"]
+            Spec.assertEqWith s "the search" (drop 1 (rows "result")) ["Lightning BoltInstantMythic rare1 in deck1 leftAdd Lightning Bolt", "MountainInstantCommon1 in deckAdd Mountain", "ShockInstantUncommon1 leftAdd Shock"]
+            Spec.assertEqWith s "one not recorded" (Map.keys rare) [bolt, shock]
+            Spec.assertEqWith s "none with no event" (filter (\word -> Text.isInfixOf word (page (add mountain (add bolt (pooled "2 Lightning Bolt\n1 Shock\n"))))) words') []
 
         Spec.describe s "checked" $ do
           Spec.it s "holds the check's problems and the cards they name" $ do
@@ -302,12 +318,12 @@ spec s =
           Spec.it s "CR 315.2 puts a conspiracy added beside the deck, capped by the pool" $ do
             let agenda = CardName.MkCardName (Text.pack "Double Stroke")
                 indexed' = Builder.withIndex (Seq.fromList [card "Lightning Bolt", (card "Double Stroke") {CardIndex.types = Set.singleton CardType.Conspiracy}])
-                begun = indexed' (Builder.forEvent (Text.pack "Draft") (Text.pack "Format: limited\n\nSideboard\n1 Double Stroke\n1 Lightning Bolt\n\nDraft Notes\n3 Lurking Automaton\n") fresh)
+                begun = indexed' (Builder.forEvent (Text.pack "Draft") Map.empty (Text.pack "Format: limited\n\nSideboard\n1 Double Stroke\n1 Lightning Bolt\n\nDraft Notes\n3 Lurking Automaton\n") fresh)
                 added = tap (Builder.MkAdd DeckList.Main agenda) (tap (Builder.MkAdd DeckList.Main agenda) begun)
                 kept = Text.pack "Format: limited\n\nSideboard\n1 Lightning Bolt\n\nConspiracies\n1 Double Stroke\n\nDraft Notes\n3 Lurking Automaton\n"
             Spec.assertEqWith s "beside it" (Builder.listText added) kept
-            Spec.assertEqWith s "and back" (Builder.listText (indexed' (Builder.forEvent (Text.pack "Draft") kept fresh))) kept
-            Spec.assertEqWith s "its pool then" (Builder.held (indexed' (Builder.forEvent (Text.pack "Draft") kept fresh))) (Map.fromList [(agenda, 1), (bolt, 1)])
+            Spec.assertEqWith s "and back" (Builder.listText (indexed' (Builder.forEvent (Text.pack "Draft") Map.empty kept fresh))) kept
+            Spec.assertEqWith s "its pool then" (Builder.held (indexed' (Builder.forEvent (Text.pack "Draft") Map.empty kept fresh))) (Map.fromList [(agenda, 1), (bolt, 1)])
             Spec.assertEqWith s "taken out" (Builder.listText (tap (Builder.MkRemove DeckList.Conspiracies agenda) added)) (Builder.listText begun)
 
           Spec.it s "CR 905.2b takes a pasted pool's draft notes for no cards" $ do

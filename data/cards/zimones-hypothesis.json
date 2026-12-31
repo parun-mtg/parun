@@ -30,30 +30,6 @@
               {
                 "effects": [
                   {
-                    "type": "ChoosePermanents",
-                    "value": {
-                      "act": {
-                        "PutCounter": {
-                          "type": "PlusOnePlusOne"
-                        }
-                      },
-                      "permanents": {
-                        "count": {
-                          "type": "UpTo",
-                          "value": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        },
-                        "filter": {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        }
-                      },
-                      "slot": "creature"
-                    }
-                  },
-                  {
                     "type": "PutCounters",
                     "value": {
                       "kind": {
@@ -64,11 +40,23 @@
                         "value": 1
                       },
                       "ref": {
-                        "type": "InSlot",
-                        "value": "creature"
+                        "type": "ChosenPermanents",
+                        "value": {
+                          "filter": {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          }
+                        }
                       }
                     }
-                  },
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional"
+                }
+              },
+              {
+                "effects": [
                   {
                     "type": "ChooseQuality",
                     "value": {

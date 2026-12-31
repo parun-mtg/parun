@@ -834,7 +834,7 @@ intensity = Grammar.embed (const Quantity.Intensity) (const (Just Target.selfSlo
 excess :: Grammar Quantity.Quantity
 excess =
   let dealt = "the amount of excess damage dealt"
-      g = Grammar.choice [Grammar.word (dealt <> " this way"), Scope.rarely (Grammar.word (dealt <> " to that creature this way")), Scope.rarely (Grammar.word "the excess damage dealt this way"), Scope.rarely (Grammar.word "that excess damage")]
+      g = Grammar.choice [Grammar.word (dealt <> " this way"), Scope.rarely (Grammar.word (dealt <> " to that creature this way")), Scope.rarely (Grammar.word "the excess damage dealt this way"), Scope.rarely (Grammar.word "that excess damage"), Scope.rarely (Grammar.word "that amount of excess damage")]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
@@ -896,7 +896,7 @@ characteristic =
                   fmap (\((), after, rest) -> (slot, after, rest)) (Grammar.parse g s t),
                 Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (card s)) *> Grammar.render g s ()
               }
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed interred, Reference.possessed Reference.victim, Reference.possessed theSpell])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed interred, Reference.possessed Reference.victim, Reference.possessed theSpell, Scope.rarely (Reference.possessed Reference.asWorded)])
       gone =
         let worded s = Grammar.choice (foldMap (\(ws, slot) -> fmap (\w -> Grammar.exactly (Text.unpack w) slot) ws) (Scope.gone s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s slot -> Grammar.render (worded s) s slot}
@@ -954,8 +954,14 @@ sifted measures =
   let total c m = Quantity.Count c {Count.aggregation = Aggregation.Total (Quantity.Measure m)}
       unnamed s = Foldable.null (Scope.antecedent s)
       worded s = Grammar.choice ((Monad.guard (unnamed s) *> [Grammar.word "its "]) <> fmap Grammar.word ["that card's ", "that creature's "])
+      -- "The mana value of that card", "their total mana value".
+      later s = Grammar.choice (foldMap (\c -> fmap (Grammar.partial (Just . total c) (totalled c)) [Grammar.before "the " (Grammar.after measures " of that card"), Grammar.before "their total " measures]) (Scope.sifted s))
+      totalled c q = case q of
+        Quantity.Count x | Aggregation.Total (Quantity.Measure m) <- Count.aggregation x, total c m == q -> Just m
+        _ -> Nothing
       named s = Grammar.choice (foldMap (\c -> [Grammar.partial (\((), m) -> Just (total c m)) (\q -> case q of Quantity.Count x | Aggregation.Total (Quantity.Measure m) <- Count.aggregation x, total c m == q -> Just ((), m); _ -> Nothing) (Grammar.both (worded s) measures)]) (Scope.sifted s))
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["its ", "that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s q -> Grammar.render (named s) s q}
+      whole s = Grammar.choice [named s, later s]
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["its ", "that ", "the ", "their "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s q -> Grammar.render (whole s) s q}
 
 -- | Whether what is asked of a card a cost exiled is as it was before that:
 -- power, by Corpse Explosion's ruling.

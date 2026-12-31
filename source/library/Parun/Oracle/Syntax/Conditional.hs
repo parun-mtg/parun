@@ -132,7 +132,7 @@ prompting :: Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause C
 prompting modal =
   let asking_ what = governed (Grammar.before "when " (Grammar.after what ", ")) (Sentence.mandatory (Grammar.only (Prompting.whenDone "" modal)))
    in Grammar.choice
-        [ Grammar.mentioning " this way, " (asking_ Doing.occurring),
+        [ Grammar.mentioning " this way, " (asking_ (Grammar.choice [Doing.occurring, Dealing.overdealt])),
           -- "When this ability resolves for the third time this turn".
           Grammar.mentioning " this ability resolves " (asking_ Condition.recurring)
         ]

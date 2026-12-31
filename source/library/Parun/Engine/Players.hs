@@ -12,6 +12,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Filter as Filter
@@ -231,6 +232,7 @@ namedUncut given gs ref =
         Holder.Protector -> \oid -> Monad.join (Game.liveOrLastKnown Object.protector LastKnown.protector oid gs)
         -- CR 406.3 / 607.2a: off the card in exile; a departed one was exiled by nobody.
         Holder.Exiler -> \oid -> Object.exiledBy =<< Game.lookupObject oid gs
+        Holder.StartingDeck -> \x -> Ante.startingDeckWithLastKnown x gs
         Holder.Putter -> \oid -> Map.lookup oid (Scratch.enteringPutters (GameState.scratch gs))
       -- CR 303.4b: the object a slot names, or what it is attached to.
       hopped hop = case hop of

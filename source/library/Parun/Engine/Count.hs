@@ -24,6 +24,7 @@ import qualified Data.Set as Set
 import qualified Data.Void as Void
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.AbilityZone as AbilityZone
+import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
@@ -1099,7 +1100,7 @@ snapshotView viewOf context gs shape event = case event of
         -- vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json,
         -- rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json,
         -- kadena-discounts-only-the-first-face-down-creature-spell-each-turn.json).
-        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: the caster the event recorded is the view's controller.
           -- The view is of the stack object the cast made, so
@@ -1614,6 +1615,7 @@ lastKnownView peers oid gs lastKnown =
           -- CR 903.3 / 608.2h: a commander as it left (My Champion Stands
           -- Supreme's scenarios).
           Filter.commander = LastKnown.commander lastKnown,
+          Filter.startingDeckOf = LastKnown.startingDeckOf lastKnown,
           Filter.attacking = LastKnown.attacking lastKnown,
           -- CR 506.5 / 506.6 / 608.2h: alone as it left.
           Filter.attackingAlone = LastKnown.attackingAlone lastKnown,
@@ -2171,6 +2173,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.isCard = False,
       -- CR 903.3: lastKnownView fills it from the record for a departed object.
       Filter.commander = False,
+      -- CR 103.2a: the SpellCast arm supplies it.
+      Filter.startingDeckOf = Nothing,
       -- CR 113.3b: a snapshot is of no ability on the stack.
       Filter.activatedAbility = Nothing,
       Filter.activationCost = Nothing,
@@ -2318,6 +2322,7 @@ characteristicsHaveAnyAbility activated pc =
                   || not (Foldable.null (PC.specialActions pc))
                   || PC.castingCosts pc /= CastingCosts.none
                   || not (Foldable.null (PC.castingRestrictions pc))
+                  || PC.actsBeforeGame pc
                   || Foldable.any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Planeswalker, CardType.Battle]
                   || (Foldable.any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Instant, CardType.Sorcery] && not (Foldable.null (Modal.modes (PC.spell pc))))
               )

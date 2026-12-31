@@ -98,9 +98,12 @@ printed registry written identity =
 
 -- | A printing's rarity in a set's boosters, special for one not in them.
 rarityIn :: Booster.Booster -> Printing.Printing -> Rarity.Rarity
-rarityIn booster printing = Maybe.fromMaybe Rarity.MkSpecial $ do
-  PrintingIdentity.MkPrintingIdentity set number <- Printing.identity printing
-  Map.lookup set (Booster.rarities booster) >>= Map.lookup number
+rarityIn booster printing = Maybe.fromMaybe Rarity.MkSpecial (Printing.identity printing >>= recorded booster)
+
+-- | The rarity a set's boosters record for a printing, none for one not in
+-- them.
+recorded :: Booster.Booster -> PrintingIdentity.PrintingIdentity -> Maybe Rarity.Rarity
+recorded booster (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (Booster.rarities booster) >>= Map.lookup number
 
 -- | A deck of 40 or more (CR 100.2b) from a pool, given each printing's
 -- rarity and a basic land of each colour: two colours ('strongest'), 23

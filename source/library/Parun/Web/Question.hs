@@ -774,8 +774,7 @@ cues naming request chosen focused =
                   pure (k, [(g, i)])
               )
           )
-      objectNamed option = Monad.mplus (Offer.objectOf option) (Offer.recipientObject option)
-      objects = once objectNamed
+      objects = once Offer.objectNamed
       -- The cards in a hand the question offers, though a tap on the table
       -- picks none of them: one its own tiles pick, or one several groups
       -- offer.
@@ -783,7 +782,7 @@ cues naming request chosen focused =
         Set.fromList
           ( do
               option <- fmap (\(_, _, x) -> x) offered <> Maybe.fromMaybe [] (Protocol.field "options" offer >>= Protocol.arrayOf)
-              Just oid <- [objectNamed option]
+              Just oid <- [Offer.objectNamed option]
               Just (Zone.Hand, _) <- [Request.view request >>= \shown -> Wording.located shown oid]
               pure oid
           )
@@ -839,7 +838,7 @@ cues naming request chosen focused =
       plays = maybe Map.empty (playsInHand request) (Request.view request)
       -- Every tile previews its sheet under a resting pointer, and opens it
       -- on a long press, which leaves a pick it toggles unmade.
-      previewing o = (objectCue o) {Card.peek = Just (MkPeek (ObjectView.object o), MkUnpeek, MkRead (ObjectView.object o)), Card.cast = fmap (MkAnswer . R.Number) (Map.lookup (ObjectView.object o) plays), Card.proposed = Map.findWithDefault [] (ObjectView.object o) (proposals request chosen)}
+      previewing o = (objectCue o) {Card.peek = Just (previews (ObjectView.object o)), Card.cast = fmap (MkAnswer . R.Number) (Map.lookup (ObjectView.object o) plays), Card.proposed = Map.findWithDefault [] (ObjectView.object o) (proposals request chosen)}
    in Board.MkMarks previewing (\pid -> fmap toggled (Map.lookup pid players)) (const Nothing)
 
 -- | The cards of the hand at the foot that can be played in one way alone, by
@@ -987,7 +986,7 @@ passScreen naming seat what ready =
 -- its asking alone would reveal.
 asking :: Text.Text -> Text.Text
 asking kind
-  | Foldable.elem (Text.unpack kind) ["ChooseCompanion", "MulliganAction", "OpeningHandAction", "OfferedMiracleReveal"] = Text.pack "decide"
+  | Foldable.elem (Text.unpack kind) ["ChooseCompanion", "MulliganAction", "OpeningHandAction", "DeckAction", "OfferedMiracleReveal"] = Text.pack "decide"
   | otherwise = verbOf kind
 
 -- | A question's kind as what its seat does: "ChooseTargets" as
@@ -998,6 +997,7 @@ verbOf kind = case Text.unpack kind of
   "DeclareMulligan" -> Text.pack "decide whether to mulligan"
   "MulliganAction" -> Text.pack "use a card before a mulligan"
   "OpeningHandAction" -> Text.pack "use a card in the opening hand"
+  "DeckAction" -> Text.pack "use a card in the deck"
   "OfferedCast" -> Text.pack "decide whether to cast"
   "OfferedTokenCopy" -> Text.pack "decide whether to create a token copy"
   "OfferedMiracleReveal" -> Text.pack "decide whether to reveal a miracle"
@@ -1427,16 +1427,16 @@ amounted request =
 -- | What a question orders, first to last, answered as a permutation of its
 -- items' indices (Parun.Engine.Game.permute): triggered abilities put on the
 -- stack at once (CR 603.3b), and any offer listing an "order".
-ordering :: Naming.Naming -> Request.Request -> Maybe (Text.Text, [Text.Text])
+ordering :: Naming.Naming -> Request.Request -> Maybe (Text.Text, [(Maybe ObjectId.ObjectId, Text.Text)])
 ordering naming request =
   let question = Request.question request
       offer = Question.offer question
    in do
         shown <- Request.view request
         case Text.unpack (Question.kind question) of
-          "OrderTriggers" -> (,) (Text.pack "Order your triggered abilities, first to last. The last resolves first.") . fmap (Offer.triggerName shown) <$> Protocol.arrayOf offer
+          "OrderTriggers" -> (,) (Text.pack "Order your triggered abilities, first to last. The last resolves first.") . fmap (\trigger -> (Offer.entryObject trigger, Offer.triggerName shown trigger)) <$> Protocol.arrayOf offer
           -- CR 404.3: the cards going to the graveyard together, from the new top down.
-          "ArrangeGraveyardCards" -> (,) (Text.pack "Order these cards in your graveyard from the top down.") . fmap (Offer.listedName naming shown) <$> (Protocol.field "from" offer >>= Protocol.arrayOf)
+          "ArrangeGraveyardCards" -> (,) (Text.pack "Order these cards in your graveyard from the top down.") . fmap (\card -> (Offer.objectOf card, Offer.listedName naming shown card)) <$> (Protocol.field "from" offer >>= Protocol.arrayOf)
           _ -> do
             items <- Protocol.field "order" offer >>= Protocol.arrayOf
             let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
@@ -1446,7 +1446,7 @@ ordering naming request =
                 named = case Protocol.field "paidFor" offer >>= Protocol.arrayOf of
                   Just payees -> zipWith taxed items payees
                   Nothing -> fmap (if Question.kind question == Text.pack "OrderCostComponents" then Offer.componentName self else Offer.optionName naming shown) items
-            pure (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ", first to last: " <> Offer.orderNote (Question.kind question) offer <> Text.pack ".", named)
+            pure (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ", first to last: " <> Offer.orderNote (Question.kind question) offer <> Text.pack ".", zip (fmap Offer.objectNamed items) named)
 
 -- | A scry, surveil or fateseal: its heading, the other pile's name, and the
 -- cards, each placed on top or in the other pile in the order chosen, sent
@@ -1498,6 +1498,16 @@ form naming request texts picked focused typed =
         Monad.guard (Foldable.all (maybe True ((== Zone.Library) . fst) . Wording.located shown) among)
         Monad.guard (Foldable.any (Maybe.isJust . Wording.recalled shown) among)
         pure (looking naming shown among (Board.object (cues naming request picked focused)))
+      -- An option standing for an object, if any, with the way to read it.
+      offering object option = Maybe.fromMaybe option $ do
+        shown <- Request.view request
+        o <- object >>= readable shown
+        pure (withReader shown o option)
+      -- A heading about an object, if any, with the button reading it.
+      about object asked = Maybe.fromMaybe asked $ do
+        shown <- Request.view request
+        o <- object >>= readable shown
+        pure (Element.el "div" ["heading-row"] [] [asked, readButton shown o])
       -- What a picked option starts with, drawn only: aria-pressed, or a
       -- shared row's count, says it.
       tick on = do
@@ -1515,17 +1525,20 @@ form naming request texts picked focused typed =
       -- stepper, whose plus picks the first unpicked while the group has
       -- room and whose minus drops the last picked, so every count from none
       -- to the most is reachable. The first option takes the id given, if
-      -- any: a lone option's button, a shared row's plus.
+      -- any: a lone option's button, a shared row's plus. Each option comes
+      -- with its reply, and a shared row reads its first.
       toggles marked g room labelled =
         Foldable.concat
           ( do
-              (k, (indices, label, _)) <- zip [0 :: Int ..] (collapsed (const True) labelled)
+              (k, (alike, label, _)) <- zip [0 :: Int ..] (collapsed (const True) labelled)
               pure
-                ( let attrs = do
+                ( let indices = fmap fst alike
+                      first = Maybe.listToMaybe alike >>= Offer.objectNamed . snd
+                      attrs = do
                         Monad.guard (k == 0)
                         Just mark <- [marked]
                         pure (Element.attr "id" mark)
-                   in case indices of
+                   in fmap (offering first) $ case indices of
                         [] -> []
                         [i] -> [toggle attrs g i label]
                         _ ->
@@ -1553,18 +1566,17 @@ form naming request texts picked focused typed =
       -- shown, the rest only where they match what is typed.
       comboToggles g room labelled =
         let entries = collapsed (const True) labelled
-            (on, off) = List.partition (\(indices, _, _) -> Foldable.any (\i -> Set.member (g, i) picked) indices) entries
-            matching = matches typed (fmap (\(indices, label, _) -> (indices, label)) off)
+            (on, off) = List.partition (\(alike, _, _) -> Foldable.any (\(i, _) -> Set.member (g, i) picked) alike) entries
+            matching = matches typed (fmap (\(alike, label, _) -> (alike, label)) off)
             shown = take comboPast matching
             spread es = do
-              (indices, label) <- es
-              i <- indices
-              pure (i, label)
+              (alike, label) <- es
+              one <- alike
+              pure (one, label)
          in comboFilter typed (Foldable.length entries) (not (Foldable.null shown))
-              : Element.el "div" ["actions"] [Element.attr "id" (Text.pack "combo-options")] (toggles Nothing g room (spread (fmap (\(indices, label, _) -> (indices, label)) on)) <> toggles (Just comboFirst) g room (spread shown))
+              : Element.el "div" ["actions"] [Element.attr "id" (Text.pack "combo-options")] (toggles Nothing g room (spread (fmap (\(alike, label, _) -> (alike, label)) on)) <> toggles (Just comboFirst) g room (spread shown))
               : comboNudges (Foldable.length matching) (Foldable.length shown)
       attacking = Text.pack "Attacking\x2026"
-      many n = if n > 1 then Text.pack (" \x00d7" <> show n) else Text.empty
       fits (g, group) = let n = Natural.length (filter ((== g) . fst) (Set.toList picked)) in least group <= n && n <= most group
       makes yields = if Foldable.null yields then Text.empty else Text.pack " (makes " <> Text.intercalate (Text.pack " or ") (fmap (foldMap (\m -> Text.pack "{" <> Wording.manaType m <> Text.pack "}")) yields) <> Text.pack ")"
       heading t = Html.element (Text.pack "h2") [] (Mana.rich $ Text.pack t)
@@ -1689,14 +1701,24 @@ form naming request texts picked focused typed =
                                       else maybe (button (MkAnswer R.Null) (Text.pack "Stop paying")) cancel (Question.withdraw question)
                                   ]
                          ]
+        _
+          | Just shown <- Request.view request,
+            Just asked <- headingOf naming shown request,
+            Just (draw, cards) <- dredges shown request ->
+              Html.element (Text.pack "h2") [] (Mana.rich asked)
+                : fmap (\(option, label) -> offering (Protocol.arrayOf option >>= Maybe.listToMaybe >>= Offer.objectOf) (button (MkAnswer option) label)) cards
+                  <> [Element.el "div" ["passes"] [] [uncurry (primary . MkAnswer) draw]]
         kind
           | Foldable.elem kind ["ChooseOptional", "ReverseManaAbilities"],
             Just shown <- Request.view request ->
-              heading
-                ( Text.unpack $
-                    if kind == "ChooseOptional"
-                      then foldMap (Offer.objectName shown) (Protocol.field "source" offer) <> Text.pack ": use its optional effect?"
-                      else Text.pack "That action was reversed. Reverse the mana ability of " <> Text.intercalate (Text.pack " and ") (foldMap (fmap (Offer.listedName naming shown)) (Protocol.field "sources" offer >>= Protocol.arrayOf)) <> Text.pack " too?"
+              about
+                (Monad.guard (kind == "ChooseOptional") *> Protocol.field "source" offer >>= Offer.objectOf)
+                ( heading
+                    ( Text.unpack $
+                        if kind == "ChooseOptional"
+                          then foldMap (Offer.objectName shown) (Protocol.field "source" offer) <> Text.pack ": use its optional effect?"
+                          else Text.pack "That action was reversed. Reverse the mana ability of " <> Text.intercalate (Text.pack " and ") (foldMap (fmap (Offer.listedName naming shown)) (Protocol.field "sources" offer >>= Protocol.arrayOf)) <> Text.pack " too?"
+                    )
                 )
                 -- The cards an optional effect asked right after a look is about.
                 : ( do
@@ -1739,10 +1761,10 @@ form naming request texts picked focused typed =
               Html.element (Text.pack "h2") [] (Mana.rich title')
                 : unseen (Maybe.fromMaybe [] (Monad.mplus (Protocol.field "order" offer) (Protocol.field "from" offer) >>= Protocol.arrayOf))
                   <> ( do
-                         (i, label) <- zip [0 ..] items
+                         (i, (object, label)) <- zip [0 ..] items
                          pure
                            ( let place = Foldable.find ((== i) . snd) (Set.toList picked)
-                              in pressable [] [] (pressedIf (Maybe.isJust place)) (MkToggle 0 i) (Mana.rich (foldMap (\(k, _) -> Text.pack (show (k + 1) <> ". ")) place <> label))
+                              in offering object (pressable [] [] (pressedIf (Maybe.isJust place)) (MkToggle 0 i) (Mana.rich (foldMap (\(k, _) -> Text.pack (show (k + 1) <> ". ")) place <> label)))
                            )
                      )
                   <> [ Element.el "div" ["passes"] [] $
@@ -1797,13 +1819,22 @@ form naming request texts picked focused typed =
         kind
           | Just shown <- Request.view request,
             Just (asked, yes, no) <- yesOrNo naming shown request ->
-              Html.element (Text.pack "h2") [] (Mana.rich asked)
+              about (Protocol.field "source" offer >>= Offer.objectOf) (Html.element (Text.pack "h2") [] (Mana.rich asked))
                 : fmap nudge (if kind == "ChooseToPay" then filter (not . Text.isPrefixOf (Text.pack "Cost:")) (Offer.told naming shown Text.empty offer) else answeredBefore naming shown (Request.question request))
                   <> [Element.el "div" ["passes"] [] [primary (MkAnswer (R.Text (Text.pack (fst yes)))) (Text.pack (snd yes)), button (MkAnswer (R.Text (Text.pack (fst no)))) (Text.pack (snd no))]]
         kind
           | Just shown <- Request.view request,
             Just (options', name) <- Monad.mplus (fmap (\o -> (o, Offer.optionName naming shown)) (Protocol.field "options" offer >>= Protocol.arrayOf)) (fmap (\o -> (o, \option -> asSeat naming shown (Offer.playerOf option) (Offer.playerName naming option))) (Protocol.field "players" offer >>= Protocol.arrayOf)) ->
               let entries = foldMap (fmap Just) (Protocol.field "entries" offer >>= Protocol.arrayOf) <> repeat Nothing
+                  -- The object each option stands for, its own or its entry's.
+                  objects = do
+                    (option, entry) <- zip options' entries
+                    Just oid <- [Monad.mplus (Offer.objectNamed option) (entry >>= Offer.entryObject)]
+                    pure (option, oid)
+                  -- A yes or no is about its source.
+                  asked = do
+                    Monad.guard (Foldable.elem (R.Text (Text.pack "Declines")) options')
+                    Protocol.field "source" offer >>= Offer.objectOf
                   -- CR 706.4: what each result carries, in the options' order.
                   carries = foldMap (fmap Just) (Protocol.field "carries" offer >>= Protocol.arrayOf) <> repeat Nothing
                   -- CR 309.4: a room by its place in the dungeon, topmost first.
@@ -1812,7 +1843,7 @@ form naming request texts picked focused typed =
                     | Just carried <- carry = Offer.resultName naming shown (Maybe.fromMaybe option entry) carried
                     | otherwise = maybe (name option) (Offer.entryName naming shown) entry
                   (labelled, sorting') = arranged shown (fmap (\(option, entry) -> (option, label option entry)) (zip options' (zip entries carries)))
-               in Html.element (Text.pack "h2") [] (Mana.rich $ Maybe.fromMaybe (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ".") (headingOf naming shown request))
+               in about asked (Html.element (Text.pack "h2") [] (Mana.rich $ Maybe.fromMaybe (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ".") (headingOf naming shown request)))
                     : foldMap
                       ( \among ->
                           [ looking
@@ -1837,8 +1868,8 @@ form naming request texts picked focused typed =
                       -- Cards the seat can't tell apart share a button, for the first.
                       <> let choices = do
                                (option : _, named', count) <- collapsed (Maybe.isJust . Offer.objectOf) labelled
-                               pure (MkAnswer option, named' <> many count)
-                          in if Foldable.length choices > comboPast then combo typed choices else fmap (uncurry button) choices
+                               pure ((MkAnswer option, offering (lookup option objects)), named' <> many count)
+                          in if Foldable.length choices > comboPast then combo typed choices else fmap (\((event, reads'), label') -> reads' (button event label')) choices
         "DeclareAttackers"
           | Just attackers <- Protocol.field "attackers" offer >>= Protocol.arrayOf,
             Just shown <- Request.view request,
@@ -1846,7 +1877,7 @@ form naming request texts picked focused typed =
               let count = Set.size picked
                in [heading "Declare attackers: choose the creatures to attack with."]
                     <> leftOut naming request picked
-                    <> [ Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) (fmap (Bifunctor.second (Offer.listedName naming shown)) (zip [0 ..] attackers))),
+                    <> [ Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) (fmap (\(i, attacker) -> ((i, attacker), Offer.listedName naming shown attacker)) (zip [0 ..] attackers))),
                          Element.el "div" ["passes"] [] $
                            [(if count == 0 then id else pendingAs attacking) (primary MkSubmit (send chooser (Int.toNaturalSaturating count)))]
                              <> (Monad.guard (count < Foldable.length attackers) *> [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all"))])
@@ -1973,8 +2004,8 @@ form naming request texts picked focused typed =
                                 g
                                 (most group)
                                 ( do
-                                    (i, (_, label)) <- zip [0 ..] (options group)
-                                    pure (i, label)
+                                    (i, (option, label)) <- zip [0 ..] (options group)
+                                    pure ((i, option), label)
                                 )
                           )
                     )
@@ -1997,8 +2028,8 @@ form naming request texts picked focused typed =
                                   g
                                   (most group)
                                   ( do
-                                      (i, (_, label)) <- zip [0 ..] (options group)
-                                      pure (i, label)
+                                      (i, (option, label)) <- zip [0 ..] (options group)
+                                      pure ((i, option), label)
                                   )
                           )
                     )
@@ -2059,8 +2090,9 @@ stepper g named attrs shown previous next =
         ]
 
 -- | A long choice as a combo box: a box filtering the options (matches); at
--- most comboPast show, and Enter takes the first.
-combo :: Text.Text -> [(Event, Text.Text)] -> [Html.Html Event]
+-- most comboPast show, each button passed through its function, and Enter
+-- takes the first.
+combo :: Text.Text -> [((Event, Html.Html Event -> Html.Html Event), Text.Text)] -> [Html.Html Event]
 combo typed choices =
   let matching = matches typed choices
       shown = take comboPast matching
@@ -2070,19 +2102,20 @@ combo typed choices =
           ["actions"]
           [Element.attr "id" (Text.pack "combo-options")]
           ( do
-              (i, (event, label)) <- zip [0 :: Int ..] shown
+              (i, ((event, reads'), label)) <- zip [0 :: Int ..] shown
               pure
-                ( Element.el
-                    "button"
-                    []
-                    ( [Element.attr "type" (Text.pack "button")]
-                        <> ( do
-                               Monad.guard (i == 0)
-                               [Element.attr "id" comboFirst]
-                           )
-                        <> [Element.on "click" event]
-                    )
-                    (Mana.rich label)
+                ( reads' $
+                    Element.el
+                      "button"
+                      []
+                      ( [Element.attr "type" (Text.pack "button")]
+                          <> ( do
+                                 Monad.guard (i == 0)
+                                 [Element.attr "id" comboFirst]
+                             )
+                          <> [Element.on "click" event]
+                      )
+                      (Mana.rich label)
                 )
           )
       ]
@@ -2184,6 +2217,7 @@ headingOf naming shown request =
           Just voter | Offer.playerOf voter /= Just (Question.seat question) -> Text.pack "Choose " <> Offer.playerName naming voter <> Text.pack "'s vote for " <> self <> Text.pack "."
           _ -> Text.pack "Vote for " <> self <> Text.pack "."
         "ChooseReplacement" -> Just (Text.pack "Choose the replacement effect that applies first.")
+        "ChooseDredge" -> Just (Text.pack "Draw a card, or dredge instead?")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")
         -- CR 705.1, Krark's Thumb.
@@ -2201,6 +2235,7 @@ headingOf naming shown request =
         "ChoosePlayPermission" -> Just (Text.pack "Choose the permission to play " <> self <> Text.pack " by.")
         "ChooseCompanion" -> Just (Text.pack "Reveal a companion? It waits outside the game, and you may put it into your hand for {3}.")
         "OpeningHandAction" -> Just (Text.pack "Before the game begins: use a card in your opening hand?")
+        "DeckAction" -> Just (Text.pack "Before you shuffle your deck: use a card in it?")
         "MulliganAction" -> Just (Text.pack "Before you take a mulligan: use a card in your hand?")
         "KeepHand" -> Just (Text.pack "Choose the hand to keep.")
         "ChooseForage" -> Just (Text.pack "Forage for " <> self <> Text.pack ": exile three cards from your graveyard, or sacrifice a Food?")
@@ -2481,6 +2516,29 @@ indexed naming shown request =
           Just (proposal review <> Text.pack " " <> Text.intercalate (Text.pack ", ") (along review) <> Text.pack ".", Text.pack "Accept" : Foldable.concatMap labelled (Map.toAscList (stops review)))
         _ -> Nothing
 
+-- | How many options a label shared by some stands for (collapsed).
+many :: Int -> Text.Text
+many n = if n > 1 then Text.pack (" \x00d7" <> show n) else Text.empty
+
+-- | CR 702.52a: a draw that may be a dredge instead: the draw, then each card
+-- with how many it mills, those the seat can't tell apart once, for the first.
+dredges :: PlayerView.PlayerView -> Request.Request -> Maybe ((R.Reply, Text.Text), [(R.Reply, Text.Text)])
+dredges shown request = do
+  Monad.guard (Question.kind (Request.question request) == Text.pack "ChooseDredge")
+  offered <- Protocol.field "options" (Question.offer (Request.question request)) >>= Protocol.arrayOf
+  pure
+    ( (R.Null, Text.pack "Draw"),
+      do
+        (option : _, label, count) <-
+          collapsed
+            (const True)
+            ( do
+                option@(R.Array [card, R.Number n]) <- offered
+                pure (option, Text.pack "Dredge " <> Offer.objectName shown card <> Text.pack (" (mill " <> show n <> ")"))
+            )
+        pure (option, label <> many count)
+    )
+
 -- | Card options in a stated order and the line saying it: as the seat's
 -- latest look showed them where they are all among it, since there the order
 -- is what was seen (CR 701.20e), else by name; options not all cards, or
@@ -2550,7 +2608,36 @@ looking naming shown oids cue =
 answering :: (ObjectId.ObjectId -> Maybe R.Reply) -> ObjectView.ObjectView -> Card.Cue Event
 answering answer o =
   let oid = ObjectView.object o
-   in (maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing Nothing []) (answer oid)) {Card.peek = Just (MkPeek oid, MkUnpeek, MkRead oid)}
+   in (maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing Nothing []) (answer oid)) {Card.peek = Just (previews oid)}
+
+-- | What a resting pointer, its leaving, and a long press or right click send
+-- for an object (Card.peek).
+previews :: ObjectId.ObjectId -> (Event, Event, Event)
+previews oid = (MkPeek oid, MkUnpeek, MkRead oid)
+
+-- | An object with a sheet to read, as the view shows or last showed it: none
+-- for one the seat never saw, or a back (Card.hidden).
+readable :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
+readable shown = Monad.mfilter (not . Card.hidden) . Wording.recalled shown
+
+-- | An option standing for an object: read from it as from a tile
+-- (Card.peeking), and by the button at the row's end.
+withReader :: PlayerView.PlayerView -> ObjectView.ObjectView -> Html.Html Event -> Html.Html Event
+withReader shown o option =
+  let oid = ObjectView.object o
+      peeked = case option of
+        Html.MkElement node -> Html.MkElement node {Html.attributes = Html.attributes node <> Seq.fromList (Card.peeking (reader [] oid) {Card.peek = Just (previews oid)})}
+        Html.MkText _ -> option
+   in Element.el "div" ["readable"] [] [peeked, readButton shown o]
+
+-- | The button opening an object's sheet, which page.js does not number.
+readButton :: PlayerView.PlayerView -> ObjectView.ObjectView -> Html.Html Event
+readButton shown o =
+  Element.el
+    "button"
+    ["read", "reads"]
+    [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack "Read " <> Wording.nameOf shown o), Element.on "click" (MkRead (ObjectView.object o))]
+    [Icon.icon [] Icon.MkSeen]
 
 -- | A label naming a player, the seat itself named as its table names it
 -- (Parun.Web.Board's seats): "You (20 life)", not "Player 1 (20 life)".

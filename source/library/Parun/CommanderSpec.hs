@@ -58,6 +58,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
@@ -563,6 +564,22 @@ restartSpec s registry = Spec.describe s "Restart" $ do
         Spec.assertEqWith s "control leg: unexempted, CR 903.6 puts it back in the command zone" (inCommandZone kept) [oid]
         Spec.assertEqWith s "and it left exile to get there" (Set.member oid (GameState.exile kept)) False
       _ -> Spec.assertFailure s "fixture should give alice one commander in the command zone"
+  -- CR 103.2c comes before CR 103.3: a commander is out of the deck by the time
+  -- its owner may put a card of it into their graveyard (Year-End Review
+  -- promotes one). Unpromoted, the same Ogre is offered from the deck.
+  Spec.it s "CR 103.2c/728.1 a promoted Buried Ogre begins the restarted game in the command zone, for no life" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    ogre <- S.printingOf s registry "Buried Ogre"
+    let taking :: Prompt.Prompt r -> r
+        taking p = case p of
+          Prompt.DeckAction _ _ actions -> Maybe.listToMaybe actions
+          _ -> S.identityAnswer p
+        (card, gs) = S.addLibraryCard ogre S.alice (Foldable.foldr (\pid g -> snd (S.addLibraryCard mountain pid g)) (Setup.emptyGame S.bothPlayers) (Foldable.concatMap (replicate 8) [S.alice, S.bob]))
+        restarted from = S.runPure taking from (Setup.restartGame S.performer Set.empty S.alice)
+        began after = (Foldable.length (inCommandZone after), Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after), startsBelow after)
+        startsBelow after = fmap (\p -> Player.startingLife p - Player.life p) (Map.lookup S.alice (GameState.players after))
+    Spec.assertEqWith s "promoted, in the command zone at full life" (began (restarted (Commander.promote card gs))) (1, 0, Just 0)
+    Spec.assertEqWith s "unpromoted, in the graveyard for 1 life" (began (restarted gs)) (0, 1, Just 1)
   -- docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md
   Spec.it s "CR 903.3/728.1 a promoted commander begins the restarted game in the command zone" $ do
     mountain <- S.printingOf s registry "Mountain"

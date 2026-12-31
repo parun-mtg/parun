@@ -278,6 +278,7 @@ encode p answer = case p of
   Prompt.Bottom {} -> Response.PutOnBottom answer
   Prompt.MulliganAction {} -> Response.TookMulliganAction answer
   Prompt.OpeningHandAction {} -> Response.TookOpeningHandAction answer
+  Prompt.DeckAction {} -> Response.TookDeckAction answer
   Prompt.ChooseOptional {} -> Response.ChoseOptional answer
   Prompt.ChooseClause {} -> Response.ChoseClause answer
   Prompt.OfferedCast {} -> Response.ChoseOfferedCast answer
@@ -796,6 +797,9 @@ decode p response = case p of
   Prompt.OpeningHandAction {} -> case response of
     Response.TookOpeningHandAction moid -> Just moid
     _ -> Nothing
+  Prompt.DeckAction {} -> case response of
+    Response.TookDeckAction moid -> Just moid
+    _ -> Nothing
   Prompt.ChooseOptional {} -> case response of
     Response.ChoseOptional decision -> Just decision
     _ -> Nothing
@@ -1142,7 +1146,7 @@ defaultAnswer p = case p of
   -- CR 702.104a.
   Prompt.ChooseTribute {} -> OptionalDecision.Declines
   -- CR 702.52a.
-  Prompt.ChooseDredge {} -> OptionalDecision.Declines
+  Prompt.ChooseDredge {} -> Nothing
   -- CR 614.1a: the draw stands and nothing is revealed.
   Prompt.ChooseLandOrNonland {} -> Nothing
   -- CR 614.1a: the move the effect proposed stands.
@@ -1278,6 +1282,8 @@ defaultAnswer p = case p of
   Prompt.MulliganAction {} -> Nothing
   -- CR 103.6.
   Prompt.OpeningHandAction {} -> Nothing
+  -- CR 103.3.
+  Prompt.DeckAction {} -> Nothing
   -- CR 603.5.
   Prompt.ChooseOptional {} -> OptionalDecision.Declines
   -- CR 603.5 / 118.12. An either-or has no "decline", so its default is the
