@@ -95,6 +95,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.RandomCard as RandomCard
@@ -135,7 +136,14 @@ action person who =
       verb_ base third = unspaced base third <> " "
       plain = Number.counted "card" "cards"
       their = if who == Reference.you then "your" else "their"
-      cards = Grammar.choice [plain, Count.halfX "cards", manyAndOne, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
+      cards = Grammar.choice [besides, plain, Count.halfX "cards", manyAndOne, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
+      -- "X cards plus an additional card for each card in your hand".
+      besides =
+        Grammar.mentioning " plus an additional card for each " $
+          Grammar.embed
+            (\(n, k) -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n k)))
+            (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n k)) -> Just (n, k); _ -> Nothing)
+            (Grammar.both plain (Grammar.before " plus an additional card for each " (Count.counting Oracle.Filter.Singular)))
       -- "That many cards plus one".
       manyAndOne = Number.stepped (Grammar.after (Number.thatMuch "that many") " cards")
       -- A draw step's own draw is what another adds to (CR 504.1).
@@ -392,7 +400,7 @@ performed quotation person who =
               Scope.rarely (Grammar.partial (\((tapped, ks), whom) -> Monad.guard (tapped == TapState.Tapped) *> Just ((tapped, Just whom), ks)) (\((tapped, whom), ks) -> Monad.guard (tapped == TapState.Tapped) *> fmap ((,) (tapped, ks)) whom) (thatAre "attacking"))
             ]
       thatAre how = Grammar.both (Grammar.choice [Grammar.admitting (const single) (Grammar.after minted (" that's " <> how)), Grammar.admitting (const (not . single)) (Grammar.after minted (" that are " <> how))]) charged
-      charged = Grammar.choice [Grammar.exactly "" EntryAttack.Chosen, Grammar.embed EntryAttack.ThatPlayer (\a -> case a of EntryAttack.ThatPlayer slot -> Just slot; _ -> Nothing) (Grammar.before " " Reference.thatPlayer)]
+      charged = Grammar.choice [Grammar.exactly "" EntryAttack.Chosen, Grammar.embed EntryAttack.ThatPlayer (\a -> case a of EntryAttack.ThatPlayer slot -> Just slot; _ -> Nothing) (Grammar.before " " Reference.thatPlayer), Grammar.embed EntryAttack.UnderPlayer (\a -> case a of EntryAttack.UnderPlayer slot -> Just slot; _ -> Nothing) (Grammar.before " " (Grammar.after Reference.thatPlayer " or a planeswalker they control"))]
       -- "That's tapped and attacking for each creature card in your graveyard".
       forEach = Grammar.partial (\(q, (how, c)) -> Just (how, (q, c) :| [])) (\(how, ks) -> case ks of (q, c) :| [] -> Just (q, (how, c)); _ -> Nothing) . Count.perEach . Grammar.partial (\(how, ks) -> case ks of (n, c) :| [] -> Just (n, (how, c)); _ -> Nothing) (\(n, (how, c)) -> Just (how, (n, c) :| []))
       single (_, (n, _) :| more) = n == Quantity.Literal 1 && Foldable.null more

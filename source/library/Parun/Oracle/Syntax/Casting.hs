@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -45,6 +46,7 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -52,6 +54,7 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
@@ -103,6 +106,7 @@ import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -308,8 +312,25 @@ flashing =
           acting (Grammar.before (granted <> " if you ") (Grammar.after (Grammar.listed "and" (Cost.lowered Cost.component)) " as an additional cost to cast it")),
           acting (Grammar.before granted (costs by)),
           gated (Grammar.before (granted <> " if ") gating),
+          gated (Grammar.before (granted <> " if it targets ") aimed),
           Grammar.exactly granted (CastingPermission.CastAsThoughItHadFlash plain)
         ]
+
+-- | A permanent, of the one the spell targets or, an Aura spell, is to enchant (CR
+-- 303.4a).
+aimed :: Grammar Condition.Type.Condition
+aimed =
+  let slot s = SlotName.MkSlotName (Text.pack (if Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s) then "enchant" else "target"))
+      asked s f = Comparing.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Filter.IsBound (slot s) : Noun.conjuncts f)))) Comparison.AtLeast 1
+      unasked s c = case c of
+        Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (_ : fs) <- Count.Type.filter n, c == asked s (Noun.conjunction fs) -> Just (Noun.conjunction fs)
+        _ -> Nothing
+      permanent = Cost.articled Noun.Permanent
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens permanent,
+          Grammar.parse = \s t -> fmap (\(f, after, rest) -> (asked s f, after, rest)) (Grammar.parse permanent s t),
+          Grammar.render = \s c -> foldMap (Grammar.render permanent s) (unasked s c)
+        }
 
 -- | What card data calls the ability a permission to cast a permanent spell
 -- outside a sorcery's timing creates (CR 603.7).

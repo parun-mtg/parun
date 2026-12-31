@@ -28,7 +28,7 @@
                             }
                           },
                           "whenSpent": {
-                            "ability": "draw a card",
+                            "ability": "when spent",
                             "casts": {
                               "type": "Measures",
                               "value": {
@@ -53,7 +53,7 @@
         }
       ],
       "delayedAbilities": {
-        "draw a card": {
+        "when spent": {
           "condition": {
             "type": "Reflexive"
           },
