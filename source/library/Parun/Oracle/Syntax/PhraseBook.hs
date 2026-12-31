@@ -599,7 +599,7 @@ entries =
           (clause [Effect.BindPlayers (BindPlayers.MkBindPlayers (PlayerRef.HolderOfBound Holder.Owner Hop.Itself (slot "theirs")) (slot "picker"))]) {Clause.condition = Just (least 1 (Quantity.Count (Count.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "theirs")) (Filter.And []) Aggregation.Members)))},
           (clause [Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = slot "picker", ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "theirs")) (Filter.And []) Aggregation.Members)) Comparison.AtMost (Quantity.Literal 0)))},
           clause [holding (slot "yours") (buried (Chooser.BoundInSlot (slot "picker")) (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) HowMany.one (Filter.HasCardType CardType.Creature))],
-          (clause [placing (ObjectRef.AllOf ((ObjectRef.InSlot (slot "theirs")) :| [ObjectRef.InSlot (slot "yours")])) Zone.Battlefield Nothing (EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner})]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst}
+          (clause [placing (ObjectRef.AllOf (ObjectRef.InSlot (slot "theirs") :| [ObjectRef.InSlot (slot "yours")])) Zone.Battlefield Nothing (EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner})]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst}
         ],
     entry "choose a creature you control. each other creature you control becomes a copy of that creature until end of turn" $
       Instructed
@@ -613,35 +613,41 @@ entries =
           Effect.GainControl (GainControl.MkGainControl {GainControl.duration = Duration.Indefinite, GainControl.ref = ObjectRef.EachMatching (Filter.And [Filter.IsBound (slot "chosen"), Filter.Not (Filter.IsBound (slot "spared"))]), GainControl.slot = Nothing, GainControl.to = you})
         ],
     entry "chooses a card in their hand and discards the rest" $
-      Does (PlayerRef.InSlot (slot "target"))
+      Does
+        (PlayerRef.InSlot (slot "target"))
         [ Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard {CountedDiscard.player = PlayerRef.InSlot (slot "target"), CountedDiscard.quantity = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Hand (PlayerRef.InSlot (slot "target")))) (Filter.And []) Aggregation.Members)) (Quantity.Literal (-1)))), CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False}))
         ],
     entry "chooses a card name, then reveals the top card of their library. if that card has the chosen name, that player puts it into their hand. if it doesn't, the player puts it into their graveyard" $
-      Does (PlayerRef.InSlot (slot "target"))
+      Does
+        (PlayerRef.InSlot (slot "target"))
         [ Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.InSlot (slot "target"), ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}),
           Effect.Reveal (Reveal.MkReveal (top (PlayerRef.InSlot (slot "target")) (Quantity.Literal 1)) (Just (slot "revealed")) Nothing),
           moving Zone.Hand (those (slot "revealed") (Filter.HasChosenName NameChooser.AnyChooser)) Nothing LibraryPlacement.defaultValue,
           moving Zone.Graveyard (ObjectRef.InSlot (slot "revealed")) Nothing LibraryPlacement.defaultValue
         ],
     entry "chooses a card name. then each player reveals the top card of their library. if the card a player revealed has the name they chose, that player puts it into their hand. if it doesn't, that player puts it on the bottom of their library" $
-      Does (PlayerRef.Relative PlayerRelation.AnyPlayer)
+      Does
+        (PlayerRef.Relative PlayerRelation.AnyPlayer)
         [ Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.Relative PlayerRelation.AnyPlayer, ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}),
           Effect.Reveal (Reveal.MkReveal (top (PlayerRef.Relative PlayerRelation.AnyPlayer) (Quantity.Literal 1)) (Just (slot "revealed")) Nothing),
           moving Zone.Hand (those (slot "revealed") (Filter.HasChosenName NameChooser.CandidateOwner)) Nothing LibraryPlacement.defaultValue,
           moving Zone.Library (ObjectRef.InSlot (slot "revealed")) Nothing LibraryPlacement.defaultValue
         ],
     entry "chooses a color. until end of turn, lands tapped for mana produce mana of the chosen color instead of any other color" $
-      Does (PlayerRef.InSlot (slot "thatPlayer"))
+      Does
+        (PlayerRef.InSlot (slot "thatPlayer"))
         [ Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player (PlayerRef.InSlot (slot "thatPlayer")), ChooseQuality.among = Nothing}),
           Effect.Replace (Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Unlimited, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.ManaR (ManaR.MkManaR {ManaR.matching = Filter.HasCardType CardType.Land, ManaR.produces = Just ManaInstead.ChosenColor, ManaR.amount = ManaScale.Keeps, ManaR.atLeast = Nothing, ManaR.producer = ManaProducer.TappedForMana, ManaR.player = PlayerRelation.AnyPlayer, ManaR.which = ManaFilter.NotOfType ManaType.Colorless})})
         ],
     entry "chooses a creature type and returns any number of cards of that type from their graveyard to their hand" $
-      Does (PlayerRef.Relative PlayerRelation.AnyPlayer)
+      Does
+        (PlayerRef.Relative PlayerRelation.AnyPlayer)
         [ Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice {SubtypeChoice.ordinal = ChoiceOrdinal.First, SubtypeChoice.distinct = ChoiceDistinct.MayRepeat, SubtypeChoice.family = SubtypeFamily.CreatureType, SubtypeChoice.except = [], SubtypeChoice.among = Nothing}), ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat, ChooseQuality.among = Nothing}),
           moving Zone.Hand (buried Chooser.EachInScope (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (HowMany.UpTo Nothing) (Filter.HasChosenSubtype ChoiceReading.CandidateOwner)) Nothing LibraryPlacement.defaultValue
         ],
     entry "chooses a creature you don't control and puts it on top of its owner's library, then repeats this process for an artifact, an enchantment, and a land. then the owner of each permanent chosen this way shuffles" $
-      Does (PlayerRef.InSlot (slot "target"))
+      Does
+        (PlayerRef.InSlot (slot "target"))
         [ picking (PlayerRef.InSlot (slot "target")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not yours]) (slot "creature"),
           moving Zone.Library (ObjectRef.InSlot (slot "creature")) Nothing (LibraryPlacement.Stated LibraryPosition.Top),
           picking (PlayerRef.InSlot (slot "target")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Artifact, Filter.Not yours]) (slot "artifact"),
@@ -650,52 +656,61 @@ entries =
           moving Zone.Library (ObjectRef.InSlot (slot "enchantment")) Nothing (LibraryPlacement.Stated LibraryPosition.Top),
           picking (PlayerRef.InSlot (slot "target")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Land, Filter.Not yours]) (slot "land"),
           moving Zone.Library (ObjectRef.InSlot (slot "land")) Nothing (LibraryPlacement.Stated LibraryPosition.Top),
-          Effect.Shuffle (PlayerRef.HoldersOfBound Holder.Owner Hop.Itself ((slot "creature") :| [slot "artifact", slot "enchantment", slot "land"]))
+          Effect.Shuffle (PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (slot "creature" :| [slot "artifact", slot "enchantment", slot "land"]))
         ],
     entry "chooses a nonlegendary creature card in your graveyard. you return that card to the battlefield with an additional +1/+1 counter on it. the creature is a Vampire in addition to its other types" $
-      Does (PlayerRef.InSlot (slot "thatPlayer"))
+      Does
+        (PlayerRef.InSlot (slot "thatPlayer"))
         [ placing (buried (Chooser.BoundInSlot (slot "thatPlayer")) (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) HowMany.one (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype Supertype.Legendary)])) Zone.Battlefield Nothing (EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.MkEntryCounter CounterKind.PlusOnePlusOne Nothing) (Quantity.Literal 1), EntryRiders.characteristics = Seq.singleton (Modification.CreatureSubtype ChangeMode.InAddition Subtype.Vampire)})
         ],
     entry "chooses a permanent for each card in their graveyard, then untaps those permanents" $
-      Does (PlayerRef.InSlot (slot "thatPlayer"))
+      Does
+        (PlayerRef.InSlot (slot "thatPlayer"))
         [ Effect.Untap (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = Filter.And [], ChosenPermanents.chooser = PlayerRef.InSlot (slot "thatPlayer"), ChosenPermanents.count = HowMany.Exactly (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.InSlot (slot "thatPlayer")))) (Filter.And []) Aggregation.Members)), ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}))
         ],
     entry "chooses a permanent they control at random and sacrifices it. if a nonland permanent is sacrificed this way, repeat this process" $
-      Does (PlayerRef.InSlot (slot "target"))
+      Does
+        (PlayerRef.InSlot (slot "target"))
         [ Effect.RepeatIf (RepeatIf.MkRepeatIf {RepeatIf.process = Seq.singleton (Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = PlayerRef.EachInSlot (slot "target"), PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = Filter.And [], PlayerSacrifices.also = [], PlayerSacrifices.quantity = Quantity.Literal 1, PlayerSacrifices.permanents = Just (slot "sacrificed"), PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.AtRandom})), RepeatIf.condition = least 1 (Quantity.Count (Count.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "sacrificed")) (Filter.Not (Filter.HasCardType CardType.Land)) Aggregation.Members)), RepeatIf.ifHolds = Seq.empty, RepeatIf.across = Set.empty})
         ],
     entry "chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it" $
-      Does (PlayerRef.Relative PlayerRelation.Opponent)
+      Does
+        (PlayerRef.Relative PlayerRelation.Opponent)
         [ Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = PlayerRef.Relative PlayerRelation.Opponent, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = Filter.Shares (Trait.CardType Nothing) (Anchor.Bound Nothing (slot "thatSacrificedPermanent")), PlayerSacrifices.also = [], PlayerSacrifices.quantity = Quantity.Literal 1, PlayerSacrifices.permanents = Nothing, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice})
         ],
     entry "chooses one of the top two cards of your graveyard. exile that card and put the other one into your hand" $
-      Does (PlayerRef.InSlot (slot "target"))
+      Does
+        (PlayerRef.InSlot (slot "target"))
         [ holding (slot "top") (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard {TopOfGraveyard.player = you, TopOfGraveyard.count = Quantity.Literal 2, TopOfGraveyard.filter = Filter.And [], TopOfGraveyard.end = LibraryPosition.Top})),
           holding (slot "chosen") (ObjectRef.ChosenCardFromAmong ((amongst (slot "top") HowMany.one (Filter.And [])) {ChosenCardFromAmong.chooser = PlayerRef.InSlot (slot "target")})),
           moving Zone.Exile (ObjectRef.InSlot (slot "chosen")) Nothing LibraryPlacement.defaultValue,
           moving Zone.Hand (those (slot "top") (Filter.Not (Filter.IsBound (slot "chosen")))) Nothing LibraryPlacement.defaultValue
         ],
     entry "chooses three cards from their hand and puts them on top of their library in any order" $
-      Does (PlayerRef.InSlot (slot "target"))
+      Does
+        (PlayerRef.InSlot (slot "target"))
         [ moving Zone.Library (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = PlayerRef.InSlot (slot "target"), ChosenCardInHand.filter = Filter.And [], ChosenCardInHand.count = HowMany.Exactly (Quantity.Literal 3), ChosenCardInHand.onePer = Nothing})) Nothing (LibraryPlacement.Stated LibraryPosition.Top)
         ],
     entry "chooses two cards in their graveyard and exiles the rest" $
-      Does (PlayerRef.Relative PlayerRelation.Opponent)
+      Does
+        (PlayerRef.Relative PlayerRelation.Opponent)
         [ loop (eachOf (PlayerRef.Relative PlayerRelation.Opponent)) (slot "player") False [moving Zone.Exile (buried (Chooser.BoundInSlot (slot "player")) (ZoneScope.InSlot (slot "player")) (HowMany.Exactly (Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.InSlot (slot "player")))) (Filter.And []) Aggregation.Members)) (Quantity.Literal (-2)))))))) (Filter.And [])) Nothing LibraryPlacement.defaultValue]
         ],
     entry "chooses up to seven cards in their hand, then shuffles the rest into their library" $
-      Does (PlayerRef.Relative PlayerRelation.AnyPlayer)
+      Does
+        (PlayerRef.Relative PlayerRelation.AnyPlayer)
         [ loop (eachOf (PlayerRef.Relative PlayerRelation.AnyPlayer)) (slot "player") False [Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = Filter.IsInZone Zone.Hand, ChosenPermanents.chooser = PlayerRef.InSlot (slot "player"), ChosenPermanents.count = HowMany.UpTo (Just (Quantity.Literal 7)), ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.singleton Zone.Hand, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}, ChoosePermanents.slot = slot "kept", ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False})],
           Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary (Just (PlayerRef.Relative PlayerRelation.AnyPlayer)) (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Just (Filter.Not (Filter.IsBound (slot "kept")))))) Nothing)
         ],
     entry "chooses X cards from their hand. look at those cards. you may cast a spell from among them without paying its mana cost" $
-      Does (PlayerRef.InSlot (slot "target"))
+      Does
+        (PlayerRef.InSlot (slot "target"))
         [ looking (slot "looked") (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = PlayerRef.InSlot (slot "target"), ChosenCardInHand.filter = Filter.And [], ChosenCardInHand.count = HowMany.Exactly (Quantity.InSlot (slot "X")), ChosenCardInHand.onePer = Nothing})),
           Effect.OfferCast (OfferCast.MkOfferCast {OfferCast.ref = Just (those (slot "looked") (Filter.And [])), OfferCast.outsideTheGame = False, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing}, OfferCast.repetition = CastRepetition.Once, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.slot = Nothing})
         ],
     entry "each opponent secretly chooses silence or snitch, then the choices are revealed. if each opponent chose silence, ~ deals 4 damage to each of them. if each opponent chose snitch, ~ deals 8 damage to each of them. otherwise, ~ deals 12 damage to each opponent who chose silence" $
       Told
-        [ clause [Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word ((Text.pack "silence") :| [Text.pack "snitch"]), ChooseQuality.linked = False, ChooseQuality.secret = True, ChooseQuality.chooser = QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.Opponent) ChoiceDistinct.MayRepeat, ChooseQuality.among = Nothing})],
+        [ clause [Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word (Text.pack "silence" :| [Text.pack "snitch"]), ChooseQuality.linked = False, ChooseQuality.secret = True, ChooseQuality.chooser = QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.Opponent) ChoiceDistinct.MayRepeat, ChooseQuality.among = Nothing})],
           (clause [dealing (eachOf (PlayerRef.Relative PlayerRelation.Opponent)) (Quantity.Literal 4)]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent)) (Filter.And []) (Aggregation.Greatest (Quantity.ChosenNumber (Just PlayerRef.Candidate))))) Comparison.Exactly (Quantity.Literal 1)))},
           (clause [dealing (eachOf (PlayerRef.Relative PlayerRelation.Opponent)) (Quantity.Literal 8)]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent)) (Filter.And []) (Aggregation.Greatest (Quantity.Arithmetic (Arithmetic.Negate (Quantity.ChosenNumber (Just PlayerRef.Candidate))))))) Comparison.Exactly (Quantity.Arithmetic (Arithmetic.Negate (Quantity.Literal 2)))))},
           (clause [dealing (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing (Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber (Just PlayerRef.Candidate)) Comparison.Exactly (Quantity.Literal 1)))))) (Quantity.Literal 12)]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent)) (Filter.And []) (Aggregation.Greatest (Quantity.ChosenNumber (Just PlayerRef.Candidate))))) Comparison.Exactly (Quantity.Literal 2)))}
@@ -743,7 +758,8 @@ entries =
         [ (clause [Effect.PutCounters (PutCounters.MkPutCounters {PutCounters.kind = CounterKind.MinusOneMinusOne, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 1, PutCounters.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsBound (slot "target"), Filter.IsBound (slot "target2")], Filter.IsInZone Zone.Battlefield]), PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []})]) {Clause.condition = Just (least 1 (Quantity.BoundCount (slot "chosen")))}
         ],
     entry "puts a creature card of their choice from their graveyard onto the battlefield under your control" $
-      Does (PlayerRef.InSlot (slot "target"))
+      Does
+        (PlayerRef.InSlot (slot "target"))
         [ moving Zone.Battlefield (buried (Chooser.BoundInSlot (slot "target")) (ZoneScope.InSlot (slot "target")) HowMany.one (Filter.HasCardType CardType.Creature)) Nothing LibraryPlacement.defaultValue
         ],
     after [slot "chosen"] "return the other to its owner's hand" $
@@ -825,7 +841,7 @@ entries =
         ],
     entry "that player chooses artifact, creature, land, or non-Aura enchantment. all nontoken permanents of that type phase out" $
       Told
-        [ clause [Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word ((Text.pack "artifact") :| [Text.pack "creature", Text.pack "land", Text.pack "non-Aura enchantment"]), ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player (PlayerRef.InSlot (slot "thatPlayer")), ChooseQuality.among = Nothing})],
+        [ clause [Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word (Text.pack "artifact" :| [Text.pack "creature", Text.pack "land", Text.pack "non-Aura enchantment"]), ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player (PlayerRef.InSlot (slot "thatPlayer")), ChooseQuality.among = Nothing})],
           (clause [Effect.PhaseOut (PhaseOut.MkPhaseOut {PhaseOut.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Artifact, Filter.Not Filter.IsToken]), PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal 1)))},
           (clause [Effect.PhaseOut (PhaseOut.MkPhaseOut {PhaseOut.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not Filter.IsToken]), PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal 2)))},
           (clause [Effect.PhaseOut (PhaseOut.MkPhaseOut {PhaseOut.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Land, Filter.Not Filter.IsToken]), PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal 3)))},
@@ -833,14 +849,14 @@ entries =
         ],
     entry "that player chooses draw step, main phase, or combat phase. the player skips each instance of the chosen step or phase this turn" $
       Told
-        [ clause [Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word ((Text.pack "draw step") :| [Text.pack "main phase", Text.pack "combat phase"]), ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player (PlayerRef.InSlot (slot "thatPlayer")), ChooseQuality.among = Nothing})],
+        [ clause [Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word (Text.pack "draw step" :| [Text.pack "main phase", Text.pack "combat phase"]), ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player (PlayerRef.InSlot (slot "thatPlayer")), ChooseQuality.among = Nothing})],
           (clause [Effect.SkipPhase (SkipPhase.MkSkipPhase {SkipPhase.player = PlayerRef.InSlot (slot "thatPlayer"), SkipPhase.selector = SkipWindow.PartOfTurn (PhaseSelector.Step (Phase.Beginning BeginningStep.DrawStep)), SkipPhase.uses = Uses.Unlimited, SkipPhase.duration = Duration.UntilEndOfTurn, SkipPhase.count = Quantity.Literal 1})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal 1)))},
           (clause [Effect.SkipPhase (SkipPhase.MkSkipPhase {SkipPhase.player = PlayerRef.InSlot (slot "thatPlayer"), SkipPhase.selector = SkipWindow.PartOfTurn (PhaseSelector.Step Phase.PrecombatMain), SkipPhase.uses = Uses.Unlimited, SkipPhase.duration = Duration.UntilEndOfTurn, SkipPhase.count = Quantity.Literal 1}), Effect.SkipPhase (SkipPhase.MkSkipPhase {SkipPhase.player = PlayerRef.InSlot (slot "thatPlayer"), SkipPhase.selector = SkipWindow.PartOfTurn (PhaseSelector.Step Phase.PostcombatMain), SkipPhase.uses = Uses.Unlimited, SkipPhase.duration = Duration.UntilEndOfTurn, SkipPhase.count = Quantity.Literal 1})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal 2)))},
           (clause [Effect.SkipPhase (SkipPhase.MkSkipPhase {SkipPhase.player = PlayerRef.InSlot (slot "thatPlayer"), SkipPhase.selector = SkipWindow.PartOfTurn PhaseSelector.CombatPhase, SkipPhase.uses = Uses.Unlimited, SkipPhase.duration = Duration.UntilEndOfTurn, SkipPhase.count = Quantity.Literal 1})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal 3)))}
         ],
     entry "that player chooses one of those creatures. ~ deals 5 damage to that creature, and the other can't block this turn" $
       Instructed
-        [ picking (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself ((slot "target") :| [slot "target2"])) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsBound (slot "target"), Filter.IsBound (slot "target2")]]) (slot "chosen"),
+        [ picking (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (slot "target" :| [slot "target2"])) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsBound (slot "target"), Filter.IsBound (slot "target2")]]) (slot "chosen"),
           dealing (ObjectRef.InSlot (slot "chosen")) (Quantity.Literal 5),
           Effect.Prohibit (Prohibit.MkProhibit Prohibition.Block Duration.UntilEndOfTurn (RestrictedCreatures.Named (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsBound (slot "target"), Filter.IsBound (slot "target2")], Filter.Not (Filter.IsBound (slot "chosen"))]))))
         ],
@@ -879,13 +895,13 @@ entries =
     aiming [(slot "target", TargetSlot.required (Pool.CardsInGraveyard (ZoneScope.InSlot (slot "thatPlayer"))) (Just (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Battle, Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Enchantment, Filter.HasCardType CardType.Land, Filter.HasCardType CardType.Planeswalker])))] "you may have that player return target permanent card from their graveyard to their hand. if you do, that player chooses a permanent card in your graveyard, then you put it onto the battlefield under your control" $
       Told
         [ (clause [moving Zone.Hand (ObjectRef.InSlot (slot "target")) (Just Zone.Graveyard) LibraryPlacement.defaultValue]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
-          (clause [moving Zone.Battlefield (buried (Chooser.BoundInSlot (slot "thatPlayer")) (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) HowMany.one (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Battle, Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Enchantment, Filter.HasCardType CardType.Land, Filter.HasCardType CardType.Planeswalker])) Nothing LibraryPlacement.defaultValue]) {Clause.ifTaken = Just (IfTaken.AnyTaken ((ClauseIndex.MkClauseIndex 0) :| []))}
+          (clause [moving Zone.Battlefield (buried (Chooser.BoundInSlot (slot "thatPlayer")) (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) HowMany.one (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Battle, Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Enchantment, Filter.HasCardType CardType.Land, Filter.HasCardType CardType.Planeswalker])) Nothing LibraryPlacement.defaultValue]) {Clause.ifTaken = Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| []))}
         ],
     entry "you may search your library for exactly two cards not named ~ that have different names. if you do, reveal those cards. an opponent chooses one of them. put the chosen card into your hand and the other into your graveyard, then shuffle" $
       Told
         [ (clause [Effect.Search searching {Search.quantity = Just (Quantity.Literal 2), Search.filter = Filter.Not (Filter.HasName (CardName.MkCardName (Text.pack "Burning-Rune Demon"))), Search.destination = SearchDestination.Reveal, Search.slot = Just (slot "found"), Search.differentIn = Set.singleton DifferentIn.Names, Search.exactly = True}]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
-          (clause [moving Zone.Hand (ObjectRef.ChosenCardFromAmong ((amongst (slot "found") HowMany.one (Filter.And [])) {ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent})) Nothing LibraryPlacement.defaultValue]) {Clause.ifTaken = Just (IfTaken.AnyTaken ((ClauseIndex.MkClauseIndex 0) :| []))},
-          (clause [moving Zone.Graveyard (ObjectRef.InSlot (slot "found")) Nothing LibraryPlacement.defaultValue, Effect.Shuffle you]) {Clause.ifTaken = Just (IfTaken.AnyTaken ((ClauseIndex.MkClauseIndex 0) :| []))}
+          (clause [moving Zone.Hand (ObjectRef.ChosenCardFromAmong ((amongst (slot "found") HowMany.one (Filter.And [])) {ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent})) Nothing LibraryPlacement.defaultValue]) {Clause.ifTaken = Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| []))},
+          (clause [moving Zone.Graveyard (ObjectRef.InSlot (slot "found")) Nothing LibraryPlacement.defaultValue, Effect.Shuffle you]) {Clause.ifTaken = Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| []))}
         ],
     entry "you put a +1/+1 counter on each creature you control and gain 4 life" $
       Instructed

@@ -411,7 +411,7 @@ exhuming =
 -- player who chose money" then ask about.
 wording :: Grammar Effect
 wording =
-  let listed_ = fmap (\ws -> (Prose.listing "or" (NonEmpty.toList ws), ws)) (fmap (fmap Text.pack) ["self" :| ["others"], "fame" :| ["fortune"], "money" :| ["friends", "secrets"]])
+  let listed_ = fmap ((\ws -> (Prose.listing "or" (NonEmpty.toList ws), ws)) . fmap Text.pack) ["self" :| ["others"], "fame" :| ["fortune"], "money" :| ["friends", "secrets"]]
       make (who, ws) = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word ws, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = who, ChooseQuality.among = Nothing}
       match e = case e of
         Effect.ChooseQuality q | ChosenQuality.Word ws <- ChooseQuality.quality q -> Monad.mfilter ((== e) . make) (Just (ChooseQuality.chooser q, ws))
