@@ -1160,6 +1160,8 @@ library
     Parun.Codec.HandedChoiceSpec
     Parun.Codec.Happening
     Parun.Codec.HappeningSpec
+    Parun.Codec.HeldShare
+    Parun.Codec.HeldShareSpec
     Parun.Codec.HexproofExemption
     Parun.Codec.HexproofExemptionSpec
     Parun.Codec.HiddenZone
@@ -1789,6 +1791,8 @@ library
     Parun.Codec.PutSticker
     Parun.Codec.Puzzle
     Parun.Codec.PuzzleSpec
+    Parun.Codec.QualitiesHeld
+    Parun.Codec.QualitiesHeldSpec
     Parun.Codec.QualityChooser
     Parun.Codec.QualityChooserSpec
     Parun.Codec.Quantity
@@ -2074,8 +2078,6 @@ library
     Parun.Codec.SubtypeFamilySpec
     Parun.Codec.SubtypesAre
     Parun.Codec.SubtypesAreSpec
-    Parun.Codec.SubtypesHeld
-    Parun.Codec.SubtypesHeldSpec
     Parun.Codec.SubtypeSpec
     Parun.Codec.Superlative
     Parun.Codec.SuperlativeSpec
@@ -3641,6 +3643,7 @@ library
     Parun.Types.HandWindowCap
     Parun.Types.Happening
     Parun.Types.HeldBoard
+    Parun.Types.HeldShare
     Parun.Types.HexproofExemption
     Parun.Types.HiddenZone
     Parun.Types.History
@@ -4065,6 +4068,7 @@ library
     Parun.Types.PutIntoZoneTrigger
     Parun.Types.PutSticker
     Parun.Types.Puzzle
+    Parun.Types.QualitiesHeld
     Parun.Types.QualityChooser
     Parun.Types.Quantity
     Parun.Types.Question
@@ -4262,7 +4266,6 @@ library
     Parun.Types.SubtypeChoice
     Parun.Types.SubtypeFamily
     Parun.Types.SubtypesAre
-    Parun.Types.SubtypesHeld
     Parun.Types.Superlative
     Parun.Types.Supertype
     Parun.Types.Surveil

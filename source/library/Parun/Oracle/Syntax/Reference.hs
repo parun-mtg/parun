@@ -1104,6 +1104,16 @@ every determiner number =
             (\(fs, slot) -> Just (fs <> [Filter.HeldByBound Holder.Controller slot]))
             (\fs -> case List.unsnoc fs of Just (rest, Filter.HeldByBound Holder.Controller slot) -> Just (rest, slot); _ -> Nothing)
             (Grammar.both (Grammar.after g " ") (Grammar.after targetPlayer " controls"))
+        -- "Each other creature that player controls", of the one target's
+        -- controller, where no player was named.
+        fellow g =
+          Grammar.partial
+            (\(fs, slot) -> Just (fs <> [Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot]))
+            (\fs -> case List.unsnoc fs of Just (rest, Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot) -> Just (rest, slot); _ -> Nothing)
+            (Grammar.both g controllers)
+        controllers =
+          let named s = Grammar.choice (foldMap (\slot -> Monad.guard (Maybe.isNothing (Scope.person s) && not (Scope.plural s) && Foldable.elem slot (Scope.targeted s)) *> [Grammar.exactly " that player controls" slot]) (take 1 (Scope.antecedent s)))
+           in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
         -- "Destroy each artifact, creature, and enchantment with mana value X".
         together = Monad.guard (number == Oracle.Filter.Singular && determiner == "each ") *> [Grammar.before determiner (Noun.together Noun.Permanent)]
         -- "Destroy all Equipment attached to target creature".
@@ -1138,6 +1148,7 @@ every determiner number =
           ( (Noun.workedOut . Noun.filtered)
               ( Grammar.choice $
                   [ Grammar.before (determiner <> "other ") (other phrase),
+                    Grammar.mentioning " that player controls" (Grammar.before (determiner <> "other ") (fellow (other phrase))),
                     Grammar.before determiner phrase,
                     Grammar.before determiner (held phrase),
                     Grammar.before determiner (targetedPlayers phrase),

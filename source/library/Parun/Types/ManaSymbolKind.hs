@@ -15,4 +15,6 @@ data ManaSymbolKind
     PhyrexianSymbol
   | -- | CR 107.4e / 107.4f: a symbol of that colour, or any for Nothing, hybrid and Phyrexian too.
     ColoredSymbol (Maybe Color.Color)
+  | -- | CR 107.4e / 107.4f: any hybrid symbol, a hybrid Phyrexian one too.
+    HybridSymbol
   deriving (Eq, Ord, Show)

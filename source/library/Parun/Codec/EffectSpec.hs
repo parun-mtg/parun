@@ -3,6 +3,7 @@
 module Parun.Codec.EffectSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -160,6 +161,7 @@ import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessSubject as GuessSubject
+import qualified Parun.Types.HeldShare as HeldShare
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -246,6 +248,7 @@ import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutSticker as PutSticker
+import qualified Parun.Types.QualitiesHeld as QualitiesHeld
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Reach as Reach
@@ -293,7 +296,6 @@ import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
-import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
@@ -2845,8 +2847,20 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (SubtypesHeld.MkSubtypesHeld (SlotName.MkSlotName (Text.pack "thatSpell")) False))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (QualitiesHeld.MkQualitiesHeld (SlotName.MkSlotName (Text.pack "thatSpell")) HeldShare.Some))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"slot\":\"thatSpell\"},\"linked\":true,\"quality\":{\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"ordinal\":\"Latest\"}}}} "
+  Spec.it s "ChooseQuality at random among the colors an object isn't" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.AtRandom) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (QualitiesHeld.MkQualitiesHeld (SlotName.MkSlotName (Text.pack "self")) HeldShare.None))))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"share\":\"None\",\"slot\":\"self\"},\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"selection\":\"AtRandom\"}}}} "
+  Spec.it s "ChooseQuality refuses the colors an object is and the subtypes it hasn't" . Foldable.for_ [("\"slot\":\"self\"", "\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1}"), ("\"share\":\"None\",\"slot\":\"self\"", "\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}")] $ \(among, quality) ->
+    Spec.assertBool
+      s
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack (" {\"type\":\"ChooseQuality\",\"value\":{\"among\":{" <> among <> "},\"quality\":{" <> quality <> "}}} "))))
+      "expected a decode failure"
   Spec.it s "ChooseQuality refuses a slot confining another quality" $
     Spec.assertBool
       s

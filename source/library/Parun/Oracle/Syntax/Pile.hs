@@ -310,16 +310,16 @@ held =
   let -- Not the source, where it has been named since.
       card = Grammar.admitting (\s slot -> slot /= Target.selfSlot && Maybe.isJust (Scope.pile s) && Foldable.elem (Text.pack "card") (Scope.called s))
       -- The one card of a pile, whatever else has been named since.
-      lone literal =
+      lone = Grammar.admitting (\s _ -> Foldable.notElem (Text.pack "card") (Scope.called s) || Foldable.elem Target.selfSlot (Scope.antecedent s)) . only
+      only literal =
         let one pile = Monad.guard (Scope.left pile == Just 1 && not (Scope.parted pile)) *> Just (Oracle.Filter.Singular, ObjectRef.InSlot (Scope.cards pile))
-         in Grammar.admitting (\s _ -> Foldable.notElem (Text.pack "card") (Scope.called s) || Foldable.elem Target.selfSlot (Scope.antecedent s)) $
-              from (\pile () -> one pile) (\pile r -> Monad.guard (Just r == one pile)) (const id) (Grammar.word literal)
+         in from (\pile () -> one pile) (\pile r -> Monad.guard (Just r == one pile)) (const id) (Grammar.word literal)
       said number = fmap (Grammar.embed ((,) number . ObjectRef.InSlot) (\r -> case r of (n, ObjectRef.InSlot slot) | n == number -> Just slot; _ -> Nothing) . card)
       others singular = fmap (Scope.rarely . singular)
    in Grammar.choice $
         said Oracle.Filter.Singular ([Reference.pronoun "it", Reference.pronoun "that card"] <> others Reference.pronoun ["the card", "the revealed card"])
           <> said Oracle.Filter.Plural ([Reference.pronouns "those cards", Reference.pronouns "them"] <> others Reference.pronouns ["the revealed cards"])
-          <> [lone "that card", Scope.rarely (lone "the revealed card"), Scope.rarely (Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Exiled) (lone "the exiled card")), found]
+          <> [lone "that card", Scope.rarely (lone "the revealed card"), Scope.rarely (Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Exiled) (only "the exiled card")), found]
 
 -- | "That card", the one the cards went on until, or "those cards", several.
 found :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)

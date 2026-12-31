@@ -680,7 +680,15 @@ occurring =
         let (noun, verb) = Text.breakOnEnd (Text.pack " ") many
         now <- foldMap pure (lookup (Text.unpack verb) presents)
         [Reference.noting (\_ after -> (Scope.heeding q after) {Scope.antecedent = [], Scope.much = Just q}) (Grammar.exactly ("you " <> now <> " one or more " <> Text.unpack noun <> "this way") (Comparing.compares q Comparison.AtLeast 1))]
-      whole s = Grammar.choice (fmap worded (Foldable.concatMap (\d -> fmap ((,) d) (ways d)) (Scope.wrought s <> revealed s)) <> tallied s <> searched s)
+      -- "An Equipment enters this way", of what was just put onto the battlefield.
+      entering s = do
+        slot <- foldMap pure (Scope.arrived s)
+        let entered f = Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound slot) f Aggregation.Members))
+            match c = case c of
+              Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> let f = Count.Type.filter n in Monad.guard (entered f == c) *> Just f
+              _ -> Nothing
+        [Reference.noting (\_ after -> after {Scope.antecedent = [slot], Scope.called = [Text.pack "permanent"], Scope.gathered = Nothing, Scope.plural = False, Scope.unread = Set.delete slot (Scope.unread after)}) (Grammar.embed entered match (Grammar.after (Cost.articled Noun.Permanent) " enters this way"))]
+      whole s = Grammar.choice (fmap worded (Foldable.concatMap (\d -> fmap ((,) d) (ways d)) (Scope.wrought s <> revealed s)) <> tallied s <> searched s <> entering s)
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you ", "a ", "an ", "one "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s c -> Grammar.render (whole s) s c}
 
 -- | What is done, by the word for its having been.

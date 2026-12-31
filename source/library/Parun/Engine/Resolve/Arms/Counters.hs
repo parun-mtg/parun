@@ -133,6 +133,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HeldShare as HeldShare
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.KindsPut as KindsPut
@@ -180,6 +181,7 @@ import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutCountersPart as PutCountersPart
+import qualified Parun.Types.QualitiesHeld as QualitiesHeld
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
@@ -200,7 +202,6 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
-import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapCause as TapCause
@@ -533,17 +534,25 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among sel
 chooseQuality :: Resolution.Resolution -> ChooseQuality.ChooseQuality -> Game.Type.Game ()
 chooseQuality resolution choice = do
   gs <- State.get
+  let membersOf = Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) (Resolution.legal resolution) . QualitiesHeld.slot
+      viewsOf = Maybe.mapMaybe (Slots.effectViewOf resolution gs)
   -- CR 205.3m / 608.2h: a slot confines the offer to the family's subtypes its
-  -- objects have; where they have none there is nothing to choose (CR 609.3).
+  -- objects have, or to the colours they aren't (CR 105.2); where that leaves
+  -- none there is nothing to choose (CR 609.3).
   confined <- case (ChooseQuality.among choice, ChooseQuality.quality choice) of
     (Just held, ChosenQuality.Subtype subtypes) -> do
-      members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) (Resolution.legal resolution) (SubtypesHeld.slot held)
+      members <- membersOf held
       let offered subtype = Subtype.Engine.inFamily (SubtypeChoice.family subtypes) subtype && maybe True (Foldable.elem subtype) (SubtypeChoice.among subtypes)
-          tally = Map.unionsWith (+) (fmap (Map.fromSet (const (1 :: Int)) . Set.filter offered . Filter.subtypes) (Maybe.mapMaybe (Slots.effectViewOf resolution gs) members))
+          tally = Map.unionsWith (+) (fmap (Map.fromSet (const (1 :: Int)) . Set.filter offered . Filter.subtypes) (viewsOf members))
           -- A tie is the chooser's to break
           -- (docs/decisions/who-breaks-a-tie-for-the-most-prevalent-creature-type.md).
-          had = Map.keysSet (if SubtypesHeld.mostCommon held then Map.filter (== Foldable.foldl' max 0 tally) tally else tally)
+          had = Map.keysSet (if QualitiesHeld.share held == HeldShare.MostCommon then Map.filter (== Foldable.foldl' max 0 tally) tally else tally)
       pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList had)))
+    (Just held, ChosenQuality.Colors range colorless listed selection) -> do
+      members <- membersOf held
+      let had = foldMap Filter.colors (viewsOf members)
+          lacking = filter (\color -> Set.notMember color had && maybe True (Foldable.elem color) listed) [minBound .. maxBound]
+      pure (fmap (\offers -> ChosenQuality.Colors range colorless (Just offers) selection) (NonEmpty.nonEmpty lacking))
     (_, quality) -> pure (Just quality)
   let acquisition = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)
       seats ref = Common.apnapDecidersOf ref resolution gs

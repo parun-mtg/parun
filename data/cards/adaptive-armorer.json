@@ -1,0 +1,238 @@
+{
+  "faces": [
+    {
+      "delayedAbilities": {
+        "when you do": {
+          "condition": {
+            "type": "Reflexive"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AttachBound",
+                        "value": {
+                          "destination": "target",
+                          "subject": "returned"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "keywords": [
+        {
+          "type": "Vigilance"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Adaptive Armorer",
+      "oracleText": "Vigilance\nWhen this creature enters, draft a card from Adaptive Armorer's spellbook and put it onto the battlefield. When an Equipment enters this way, attach it to target creature you control.",
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Amorphous Axe"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Citizen's Crowbar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cloudsteel Kirin"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Conqueror's Flail"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Fireshrieker"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Fishing Pole"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Krovod Haunch"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Leech Gauntlet"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Lion Sash"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mace of the Valiant"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Maul of the Skyclaves"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Shield of the Realm"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sigiled Sword of Valeron"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thran Power Suit"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thunder Lasso"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice",
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          },
+                          "slot": "returned",
+                          "zone": "Battlefield"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "HasSubtype",
+                              "value": "Equipment"
+                            },
+                            "scope": {
+                              "type": "OverBound",
+                              "value": "returned"
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "ArmDelayedTrigger",
+                        "value": {
+                          "name": "when you do"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Giant",
+          "Warrior"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

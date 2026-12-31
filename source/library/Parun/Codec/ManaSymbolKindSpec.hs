@@ -42,3 +42,9 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbolKind" $ do
       ManaSymbolKind.codec
       (ManaSymbolKind.ColoredSymbol Nothing)
       " {\"type\":\"ColoredSymbol\",\"value\":null} "
+  Spec.it s "HybridSymbol" $
+    CommonSpec.assertCodec
+      s
+      ManaSymbolKind.codec
+      ManaSymbolKind.HybridSymbol
+      " {\"type\":\"HybridSymbol\"} "
