@@ -377,6 +377,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.StartingDeckSize (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"StartingDeckSize\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "MinimumDeckSize" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.MinimumDeckSize (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"MinimumDeckSize\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 726.1, with a PlayerRef and nothing else on the wire: the arm answers a
   -- 0/1 rather than carrying a number. Dawnglade Regent's "you're the monarch"
   -- is the Relative arm; the InSlot arm beside it is the one a recursive decoder

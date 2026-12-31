@@ -2730,14 +2730,19 @@ matches context view predicate = case predicate of
   -- included. False for an object candidate, and for a Related match with no
   -- perspective.
   --
-  -- Unprinted: an InSlot or Among relation, which admit nobody.
+  -- InSlot is the mode chooser (CR 700.2e), read off the bindings as the target
+  -- is judged again (CR 608.2b), and baked to Among by bakeBound before the
+  -- spell has any
+  -- (truth-or-dare-shows-the-hand-of-the-opponent-who-chose-truth).
+  --
+  -- Unprinted: any other slot, or an Among written as one.
   -- Parun.FilterPositionLintSpec's CR 303.4b lint rejects each.
   Filter.IsPlayer rel -> case (playerIdentity view, rel) of
     (Nothing, _) -> False
     (Just candidate, ControllerRelation.Related relation) -> maybe False (\you -> relationHolds context relation you candidate) (perspective context)
     (Just candidate, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member candidate) (Map.lookup which (sourcePlayers context))
-    (Just _, ControllerRelation.InSlot _) -> False
-    (Just _, ControllerRelation.Among _) -> False
+    (Just candidate, ControllerRelation.InSlot slot) -> soleInSlot slotPlayers slot context == Just candidate
+    (Just candidate, ControllerRelation.Among players) -> Set.member candidate players
     (Just candidate, ControllerRelation.Neighbor neighbor anchor) -> neighborOfAnchor context neighbor anchor == Just candidate
   -- ControlledByRole asked of the candidate PLAYER, per defending player at a
   -- CR 508.1c gate
@@ -3269,6 +3274,7 @@ bakeBound :: Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.Slo
 bakeBound players objects controllers measures predicate = case predicate of
   Filter.HeldByBound holder slot -> maybe predicate (Filter.HeldByPlayer holder) (Map.lookup slot players)
   Filter.OfBoundPlayer slot -> maybe predicate Filter.OfSpecificPlayer (Map.lookup slot players)
+  Filter.IsPlayer (ControllerRelation.InSlot slot) -> maybe predicate (Filter.IsPlayer . ControllerRelation.Among . Set.singleton) (Map.lookup slot players)
   -- The objects the slot holds, named outright, so a class stored past the
   -- resolution still knows them.
   Filter.IsBound slot -> maybe predicate (Filter.Or . fmap Filter.IsObject . Set.toList) (Map.lookup slot objects)

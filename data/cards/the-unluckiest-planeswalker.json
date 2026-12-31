@@ -125,11 +125,7 @@
                             }
                           }
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "ForEach",
                         "value": {

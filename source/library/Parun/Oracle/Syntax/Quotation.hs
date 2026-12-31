@@ -250,7 +250,10 @@ quotable costed payload =
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Grammar.partial Damage.alone (Just . pure) (Replacement.replacing Replacement.silent), Replacement.confined])),
           gaining GrantedAbility.SelfCostReduction (\a -> case a of GrantedAbility.SelfCostReduction r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Pricing.flat, Pricing.own])),
           gaining GrantedAbility.SelfAlternativeCost (\a -> case a of GrantedAbility.SelfAlternativeCost c -> Just c; _ -> Nothing) (sentence Casting.alternative),
-          gaining GrantedAbility.Player (\a -> case a of GrantedAbility.Player r -> Just r; _ -> Nothing) (sentence Static.governing)
+          gaining GrantedAbility.Player (\a -> case a of GrantedAbility.Player r -> Just r; _ -> Nothing) (sentence Static.governing),
+          -- "You may play lands and cast permanent spells from your graveyard".
+          Grammar.mentioning "you may " $
+            Grammar.partial (Just . fmap (Modification.GainAbility . GrantedAbility.Player)) (Monad.mfilter (not . Foldable.null) . traverse (\m -> case m of Modification.GainAbility (GrantedAbility.Player r) -> Just r; _ -> Nothing)) (sentence Casting.rules)
         ]
 
 -- | An activated ability (CR 602.1a) and the sentence restricting it, given how
