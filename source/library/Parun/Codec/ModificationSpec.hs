@@ -385,6 +385,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.GainAbilitiesOfSource (Set.singleton Keyword.Flash))
       " {\"type\":\"GainAbilitiesOfSource\",\"value\":[{\"type\":\"Flash\"}]} "
+  Spec.it s "GainThisAbility" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Modification.GainThisAbility
+      " {\"type\":\"GainThisAbility\"} "
   -- layer 6, CR 702.1c: which keywords to look for, and where.
   Spec.it s "GainKeywordsAmong" $
     CommonSpec.assertCodec

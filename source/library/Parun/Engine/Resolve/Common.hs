@@ -4478,6 +4478,7 @@ expandGrant resolution gs modification = case modification of
           _ -> Slots.matchingFromAmong resolution gs among (Projection.keywordHolders from (Resolution.source resolution) gs)
         noted = filter (Keyword.designates designator) (Set.toAscList (Projection.notedKeywords from (Resolution.source resolution) gs))
      in fmap Modification.GainKeyword (keywordsNamed designator gs holders <> noted)
+  Modification.GainThisAbility -> foldMap (pure . Modification.GainAbility) (thisAbilitySource (Resolution.resolving resolution) gs >>= Projection.thisAbility)
   Modification.GainAbilitiesOfSource above ->
     let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics (Resolution.source resolution) gs) (Binding.placedSourceCopyOf (Slots.slotBindings (Resolution.resolving resolution) gs)))
         printedAbove keyword = Set.member keyword above

@@ -347,6 +347,7 @@ counting number =
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
           Grammar.before (plural "color" "colors" <> " of mana spent to cast ") (spent ManaSpent.Colors),
           kicked (plural "time " "times "),
+          Grammar.exactly (plural "time" "times" <> " " <> Reference.self <> " attacked this game") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Attacked WhichTurn.ThisGame)),
           -- CR 903.8.
           Grammar.choice (fmap (\whose -> Grammar.exactly (plural "time" "times" <> " you've cast " <> whose <> " commander from the command zone this game") (Quantity.Recorded PlayerRecord.CommanderCasts Reference.you)) ["your", "a"]),
           Grammar.embed (Quantity.Recorded PlayerRecord.CommanderCasts . PlayerRef.InSlot) (\q -> case q of Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.before (plural "time " "times ") (Grammar.after (Reference.they "they") "'ve cast a commander from the command zone this game")),
@@ -978,7 +979,7 @@ characteristic =
       revealed =
         let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card", "the revealed card"], Grammar.parse = \s t -> Grammar.parse (card s) s t, Grammar.render = \s slot -> Grammar.render (card s) s slot}
-   in Grammar.choice . (: [lasting (sifted measures)]) $
+   in unveiling . Grammar.choice . (: [lasting (sifted measures)]) $
         Grammar.partial
           (\(slot, m) -> Just (if banished_ slot m then lately slot m else measured slot m))
           ( \q -> case q of
@@ -994,6 +995,23 @@ characteristic =
                 Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely theSpell, Scope.rarely Reference.victim, gone]))
               ]
           )
+
+-- | What is asked of the card just exiled face down, as it was before that: in
+-- exile it has no characteristics (CR 406.3a).
+unveiling :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
+unveiling g =
+  let veiled s = foldMap (\p -> Monad.guard (Scope.veiled p) *> [Scope.cards p]) (Scope.pile s)
+      before_ s q = case q of
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m)) | Foldable.elem slot (veiled s) -> lately slot m
+        _ -> q
+      after_ s q = case q of
+        Quantity.Count c | Aggregation.Total (Quantity.Measure m) <- Count.aggregation c, Scope.Type.OverBound _ slot <- Count.scope c, Foldable.elem slot (veiled s), lately slot m == q -> [against slot (Quantity.Measure m)]
+        _ -> Monad.guard (before_ s q == q) *> [q]
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(q, after, rest) -> (before_ s q, after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s q -> foldMap (Grammar.render g s) (after_ s q)
+        }
 
 -- | A power among cards exiled from a graveyard, which is what it last was there,
 -- as Corpse Explosion's ruling has it of a cost.

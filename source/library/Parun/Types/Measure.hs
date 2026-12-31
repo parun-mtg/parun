@@ -30,6 +30,8 @@ data Measure
     CardTypeCount
   | -- | CR 306.5c: a planeswalker's loyalty, its loyalty counters.
     Loyalty
+  | -- | CR 120.3e / 120.6: the damage marked on a permanent.
+    MarkedDamage
   | -- | CR 709.5c / 709.5j: how many unlocked doors a permanent has.
     UnlockedDoors
   | -- | CR 709.5c / 709.5j: how many locked doors a permanent has.
@@ -63,6 +65,7 @@ every =
     CreatureTypeCount,
     CardTypeCount,
     Loyalty,
+    MarkedDamage,
     UnlockedDoors,
     LockedDoors,
     AlphabeticalPlace,

@@ -316,6 +316,7 @@ commands mood =
     Conjuring.sifts,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,
+    Grammar.only Perpetual.chosenEither,
     Grammar.only Perpetual.chosenSeveral,
     Grammar.only Picking.chosen,
     Grammar.only Attaching.attaching,

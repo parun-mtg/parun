@@ -16,5 +16,8 @@
   (Marchesa, Resolute Monarch's "since your last turn"), and
   `Parun.Engine.Game.sinceLastUpkeep` (Shape of the Wiitigo's "since your last
   upkeep", the scenario
-  `shape-of-the-wiitigo-grows-after-an-attack-and-shrinks-after-an-upkeep-without-one`).
+  `shape-of-the-wiitigo-grows-after-an-attack-and-shrinks-after-an-upkeep-without-one`),
+  and `Parun.Engine.Game.castsSinceLastTurnBegan` (Concert Kaboomist's "since the
+  beginning of your last turn", the scenario
+  `concert-kaboomist-turned-face-up-before-a-second-turn-counts-every-noncreature-spell`).
 - **Issue**: #7285.

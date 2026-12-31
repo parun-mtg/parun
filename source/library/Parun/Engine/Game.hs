@@ -3568,6 +3568,14 @@ castsThisGame gs =
   foldMap (castsInLog . PastTurn.events) (History.pastTurns (GameState.history gs))
     <> castsInLog (Turn.eventsThisTurn gs)
 
+-- CR 601.2i / 608.2i: every spell cast since this player's most recent finished
+-- turn began, oldest first; before one has, every spell cast this game
+-- (docs/decisions/what-since-your-last-turn-ended-spans-before-your-first-turn.md).
+castsSinceLastTurnBegan :: PlayerId.PlayerId -> GameState.GameState -> Seq.Seq SpellWasCast.SpellWasCast
+castsSinceLastTurnBegan pid gs =
+  let earlier = maybe 0 (Foldable.length . foldMap (castsInLog . PastTurn.events) . flip Seq.take (History.pastTurns (GameState.history gs))) (ownLastTurn pid gs)
+   in Seq.drop earlier (castsThisGame gs)
+
 -- CR 120.1: the damage events a log holds, oldest first, behind
 -- damageRecipient's CR 120.8 fence.
 damageInLog :: Seq.Seq LoggedEvent.LoggedEvent -> Seq.Seq DamageEvent.DamageEvent

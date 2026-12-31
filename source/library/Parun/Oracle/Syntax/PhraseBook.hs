@@ -31,6 +31,7 @@ import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
@@ -322,6 +323,8 @@ import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
+import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
+import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
@@ -436,6 +439,39 @@ entries =
        in Instructed
             [ Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.Time, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 3, PutCounters.ref = ObjectRef.InSlot exiled, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []},
               Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword (Keyword.Suspend Nothing), ModifyTarget.ref = unsuspended, ModifyTarget.each = Nothing}
+            ],
+    entry "three or more creatures are damaged" . Asked . least 3 $
+      Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.MarkedDamage Comparison.AtLeast (Operand.Literal 1))], Count.aggregation = Aggregation.Members},
+    entry "that creature is still on the battlefield" . Asked . least 1 $
+      Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.IsBound Target.becameSlot, Count.aggregation = Aggregation.Members},
+    entry "that opponent loses 1 life" $
+      Instructed [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.HolderOfBound Holder.Controller Hop.Itself Target.becameSlot, LifeLoss.quantity = Quantity.Literal 1, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}],
+    entry "the exiled card's owner seeks a nonland card with lesser mana value than the exiled card" $
+      let exiledCard = slot "exiledCard"
+          owner = PlayerRef.OwnersOfExiledBy ExiledPile.OwnAbilities Target.selfSlot
+          value = Quantity.AgainstExiledPile AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.OwnAbilities, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure Measure.ManaValue}
+          lesser = Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.AmountInSlot exiledCard))]
+       in Instructed
+            [ Effect.BindAmount (BindAmount.MkBindAmount value exiledCard),
+              moving Zone.Hand (ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = owner, RandomCard.filter = lesser, RandomCard.count = Quantity.Literal 1}) Nothing LibraryPlacement.defaultValue
+            ],
+    entry "each player discards their hand, then conjures a duplicate of each of seven random cards from the library of the player to their right into their hand. the duplicates perpetually gain prismatic" $
+      let conjurer = slot "conjurer"
+          drawn = slot "random"
+          duplicates = slot "duplicates"
+          neighbor = PlayerRef.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Rightward) PlayerRelation.AnyPlayer) (Just conjurer)
+          sampled = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = neighbor, RandomCard.filter = Filter.And [], RandomCard.count = Quantity.Literal 7}
+          hands = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer), EachCardInHiddenZone.filter = Nothing}
+       in Instructed
+            [ Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = hands, TheseDiscard.discarded = Nothing}),
+              loop
+                (eachOf (PlayerRef.Relative PlayerRelation.AnyPlayer))
+                conjurer
+                False
+                [ holding drawn sampled,
+                  Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot drawn), Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just duplicates, Conjure.conjurer = PlayerRef.InSlot conjurer, Conjure.also = []},
+                  Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = prismatic, ModifyTarget.ref = ObjectRef.InSlot duplicates, ModifyTarget.each = Nothing}
+                ]
             ],
     entry "from among cards put into your hand this turn" . Described . Filter.BeforeMove $
       Filter.And [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.empty, EnteredZone.to = Zone.Hand, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, owned],
@@ -1808,6 +1844,18 @@ exclusive how total place =
       OrElse.drafted = False,
       OrElse.forEach = Nothing
     }
+
+-- | "Prismatic", which Arena words as mana spent on the card being of any color.
+prismatic :: Modification.Modification (GrantedAbility.GrantedAbility Card.Card)
+prismatic =
+  Modification.GainAbility . GrantedAbility.SelfSpendManaAsThough $
+    SpendManaAsThough.MkSpendManaAsThough
+      { SpendManaAsThough.asThough = Set.fromList (fmap ManaType.Colored [minBound .. maxBound]),
+        SpendManaAsThough.only = False,
+        SpendManaAsThough.which = ManaFilter.Any,
+        SpendManaAsThough.scope = SpendScope.EveryPayment,
+        SpendManaAsThough.manaCost = False
+      }
 
 -- | So many counters of a kind put on something.
 tallying :: CounterKind.CounterKind Keyword.Keyword -> Quantity.Quantity -> ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
