@@ -10,6 +10,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -33,7 +34,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
             PlayerDrawsNthCard.nth = Just 2,
             PlayerDrawsNthCard.within = Nothing,
             PlayerDrawsNthCard.exceptFirstInDrawStep = False,
-            PlayerDrawsNthCard.playerWho = Nothing
+            PlayerDrawsNthCard.playerWho = Nothing,
+            PlayerDrawsNthCard.card = Nothing
           }
       )
       " {\"player\":{\"type\":\"You\"},\"nth\":2} "
@@ -42,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
     CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing)
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing Nothing)
       " {\"player\":{\"type\":\"You\"}} "
   -- Wiretapping: the first draw of each of your draw steps.
   Spec.it s "a step writes its StepBegins" $
@@ -61,7 +63,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
                     }
                 ),
             PlayerDrawsNthCard.exceptFirstInDrawStep = False,
-            PlayerDrawsNthCard.playerWho = Nothing
+            PlayerDrawsNthCard.playerWho = Nothing,
+            PlayerDrawsNthCard.card = Nothing
           }
       )
       " {\"player\":{\"type\":\"You\"},\"nth\":1,\"within\":{\"phase\":{\"type\":\"Beginning\",\"value\":\"DrawStep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
@@ -70,19 +73,26 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
     CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing True Nothing)
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing True Nothing Nothing)
       " {\"player\":{\"type\":\"Opponent\"},\"exceptFirstInDrawStep\":true} "
   -- Psychic Possession: the player the Aura enchants (CR 303.4b).
   Spec.it s "a source-named drawer writes its scope" $
     CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.NamedBySource SourcePlayer.Enchanted) Nothing Nothing False Nothing)
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.NamedBySource SourcePlayer.Enchanted) Nothing Nothing False Nothing Nothing)
       " {\"player\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}} "
+  -- Darigaaz's Whelp: "whenever you draw a Dragon card".
+  Spec.it s "a described card writes its key" $
+    CommonSpec.assertCodec
+      s
+      PlayerDrawsNthCard.codec
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing (Just Filter.IsCard))
+      " {\"player\":{\"type\":\"You\"},\"card\":{\"type\":\"IsCard\"}} "
   -- Wedding Ring's "an opponent who ... during their turn".
   Spec.it s "a playerWho writes its key" $
     CommonSpec.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing False (Just (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer PlayerRef.Candidate) Comparison.AtLeast (Quantity.Literal 1)))))
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing False (Just (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer PlayerRef.Candidate) Comparison.AtLeast (Quantity.Literal 1)))) Nothing)
       " {\"player\":{\"type\":\"Opponent\"},\"playerWho\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Candidate\"}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "

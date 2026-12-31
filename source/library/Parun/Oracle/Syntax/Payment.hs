@@ -10,6 +10,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
@@ -78,6 +79,7 @@ import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
@@ -302,15 +304,26 @@ unless priceable =
       -- "Unless you pay its mana cost", which is reckoned from the object.
       unpriced = Cost.Type.MkCost {Cost.Type.mana = Nothing, Cost.Type.components = mempty} :| []
       lifeX = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = [CostComponent.PayLife (CostAmount.Announced Target.xSlot)]} :| []
+      sacrificeX f = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = [CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Announced Target.xSlot), Sacrifice.whichPermanents = f, Sacrifice.differentIn = Set.empty}]} :| []
+      -- "That source's controller loses 3 life unless they ...".
+      lost =
+        flip Reference.noting priceable $ \es s -> case es of
+          [Effect.LoseLife l] | p@(PlayerRef.HolderOfBound _ Hop.Itself _) <- LifeLoss.player l -> s {Scope.whom = Just p, Scope.person = Nothing}
+          _ -> s
       reckoned (es, slot) =
         let c = paying PayBranch.IfNotPaid (PlayerRef.InSlot Target.youSlot, unpriced) es
          in c {Clause.payGate = fmap (\p -> p {PayGate.basis = Just (CostBasis.MkCostBasis slot (ManaCost.MkManaCost []))}) (Clause.payGate c)}
    in Grammar.mentioning " unless " . Reference.noting payer . announcing $
         Grammar.choice
-          [ Grammar.embed
+          [ Grammar.mentioning " sacrifice that many " $
+              Grammar.embed
+                (\(es, ((p, q), f)) -> pricing (Just (WhereX q)) (paying PayBranch.IfNotPaid (p, sacrificeX f) es))
+                (\c -> case (paid c, priceOf c) of (Just ((p, Cost.Type.MkCost {Cost.Type.components = [CostComponent.Sacrifice v]} :| []), es), Just (WhereX q)) -> Just (es, ((p, q), Sacrifice.whichPermanents v)); _ -> Nothing)
+                (Grammar.both lost (Grammar.before " unless " (Grammar.both (Grammar.both Reference.severally (Grammar.before "sacrifice " (Number.thatMuch "that many"))) (Grammar.before " " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " of their choice"))))),
+            Grammar.embed
               (\(es, (costs, price)) -> pricing price (paying PayBranch.IfNotPaid costs es))
               (\c -> fmap (\(costs, es) -> (es, (costs, priceOf c))) (paid c))
-              (Grammar.both priceable (Grammar.before " unless " (Grammar.choice [charging who, amounting]))),
+              (Grammar.both lost (Grammar.before " unless " (Grammar.choice [charging who, amounting]))),
             each,
             -- "Unless its controller pays life equal to its toughness" (CR 119.4).
             Grammar.mentioning " pays life equal to " $
