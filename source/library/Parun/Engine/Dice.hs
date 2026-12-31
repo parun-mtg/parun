@@ -1,11 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 706 past the roll itself: rule 706.6's ignored roll, and rule 706.2's
--- modifiers that reach a roll from a source other than its own instruction.
--- Rule 705's Parun.Engine.Coin one rule over, and the same division of labour --
--- the replaceable event itself is a funnel in Parun.Engine.Event.Core
--- (proposeDiceRoll), because CR 614's loop lives there, and what is left of rule
--- 706 lives here.
+-- modifiers that reach a roll from a source other than its own instruction. The
+-- replaceable event itself is Parun.Engine.Event.Propose's proposeDiceRoll.
 module Parun.Engine.Dice where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -52,14 +49,12 @@ modifiersFor :: PlayerId.PlayerId -> Game.Type.Game [(Maybe ObjectId.ObjectId, M
 modifiersFor pid = fmap (PlayerEffect.rollModifiers pid) State.get
 
 -- | CR 706.2b's first step: which of the modifiers in force offer a REROLL of a
--- die of `sides` that came up `natural`, each still tagged with the object
--- that states it. The NATURAL result, because rerolls come before any
--- increase or decrease. The matching modifiers and not a Bool, because each
--- carries its own COST and payer (CR 706.2a).
+-- die of `sides` that came up `natural`. The NATURAL result, because rerolls come
+-- before any increase or decrease. The matching modifiers and not a Bool,
+-- because each carries its own COST and payer (CR 706.2a).
 --
--- An unstated `sides` or `natural` matches every roll (Wall of Fortune).
+-- An unstated `sides` or `natural` matches every roll.
 --
--- `reach` picks the offers that reach that many dice (Parun.Types.RerollReach).
 -- `natural` is Nothing where the offer is over several dice at once, and then a
 -- modifier stating a number is not one of them; no printing states both.
 rerollOffers :: RerollReach.RerollReach -> Natural.Natural -> Maybe Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)]
@@ -88,11 +83,10 @@ shownDieRerolls gs =
     pure (stated, offer, die, roller)
 
 -- | CR 706.2b's SECOND step: which of the modifiers in force offer to increase
--- or decrease the result of a die of `sides`, each tagged with the object that
--- states it and paired with the amount.
+-- or decrease the result of a die of `sides`.
 --
--- `natural` is not read: it is a reroll's narrowing (Clam-I-Am), and no
--- increase-or-decrease printing states one.
+-- `natural` is not read: it is a reroll's narrowing, and no increase-or-decrease
+-- printing states one.
 adjustOffers :: Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, Natural.Natural)]
 adjustOffers sides modifiers =
   let amountOf (stated, modifier) = case ModifiedRoll.modifier modifier of
@@ -103,15 +97,14 @@ adjustOffers sides modifiers =
 
 -- | CR 706.2b: which of the competing modifiers `roller` applies next, each
 -- tagged with its payer and the object that states it, and the rest. Every
--- candidate must already be applicable now; Nothing when none is. `dieOf`
--- names the one die a candidate reaches, by its place in the roll and its
--- natural result, Nothing where it reaches the roll as a whole. Also which
--- die one player's own effect reaches, `roller` being that player (CR 608.2d,
--- throwSettled's `offeringAll`).
+-- candidate must already be applicable now. `dieOf` names the one die a candidate
+-- reaches, by its place in the roll and its natural result, Nothing where it
+-- reaches the roll as a whole. Also which die one player's own effect reaches,
+-- `roller` being that player (CR 608.2d, throwSettled's `offeringAll`).
 --
--- Asked whenever two or more stand, the roller's own included (the scenario "CR
--- 706.2b the roller picks among their own modifiers"). FILTERED, NOT TRUSTED:
--- an index past the end takes the first.
+-- Asked whenever two or more stand, the roller's own included
+-- (data/scenarios/dice's "CR 706.2b the roller picks among their own
+-- modifiers"). FILTERED, NOT TRUSTED: an index past the end takes the first.
 pickModifier :: PlayerId.PlayerId -> (a -> Maybe (Natural.Natural, ThrowResult.ThrowResult)) -> [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)] -> Game.Type.Game (Maybe ((PlayerId.PlayerId, Maybe ObjectId.ObjectId, a), [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)]))
 pickModifier roller dieOf candidates = case candidates of
   [] -> pure Nothing
@@ -124,13 +117,11 @@ pickModifier roller dieOf candidates = case candidates of
           (before, chosen : after) -> Just (chosen, before <> after)
           _ -> Just (first, rest)
 
--- | Whether a modifier's printed budget still admits it: Night Shift of the
--- Living Dead's "Do this only once each turn", read against
--- TurnRegisters.rollModifiersUsedThisTurn; a once-each-of-your-turns budget only on
--- `payer`'s own turn as well (CR 805.4a's team turn included), `payer` being
--- the modifier's "you" (CR 109.5). A
--- budgeted modifier with no object behind it has nowhere to be spent and is not
--- offered; no printing has one.
+-- | Whether a modifier's printed budget still admits it; a
+-- once-each-of-your-turns budget only on `payer`'s own turn as well (CR 805.4a's
+-- team turn included), `payer` being the modifier's "you" (CR 109.5). A budgeted
+-- modifier with no object behind it has nowhere to be spent and is not offered;
+-- no printing has one.
 withinLimit :: GameState.GameState -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> Bool
 withinLimit gs payer stated modifier =
   let unspent = case stated of
@@ -147,8 +138,8 @@ withinLimit gs payer stated modifier =
 -- both is asking among indistinguishable options. Two free offers always are.
 -- Two with a CR 706.2a cost are where the modifier is the same and unbudgeted
 -- (`withinLimit` then reads no object), and paying the cost reads nothing of
--- the object stating it. The scenario
--- cr-706-2b-offers-from-walls-nothing-tells-apart-are-one-question proves it.
+-- the object stating it (data/scenarios/dice's
+-- cr-706-2b-offers-from-walls-nothing-tells-apart-are-one-question).
 sameOffer :: (PlayerId.PlayerId, Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll) -> (PlayerId.PlayerId, Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll) -> Bool
 sameOffer (payer, stated, offer) (payer', stated', offer') =
   payer == payer' && case (ModifiedRoll.cost offer, ModifiedRoll.cost offer') of
@@ -186,7 +177,7 @@ readsNoStater cost =
         _ -> False
    in maybe False (Foldable.null . ManaCost.unwrap) (Cost.mana cost) && Foldable.all component (Cost.components cost)
 
--- | Spend a modifier's budget once it is taken; a no-op for an unbudgeted one.
+-- | A no-op for an unbudgeted modifier.
 spendLimit :: Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> GameState.GameState -> GameState.GameState
 spendLimit stated modifier gs = case stated of
   Just oid
@@ -200,18 +191,16 @@ spendLimit stated modifier gs = case stated of
   _ -> gs
 
 -- | CR 706.6: throw away the `n` lowest of these rolls. An ignored roll HAPPENED,
--- so the caller has already asked for every face. `value` is the number a roll is
--- compared by: a die's result, or the 1 or 20 a coin stands for; the planar die
--- has none (CR 901.3a), so its caller gives every roll one value.
+-- so the caller has already asked for every face. `valueOf` is the number a roll
+-- is compared by: a die's result, or the 1 or 20 a coin stands for; the planar
+-- die has none (CR 901.3a), so its caller gives every roll one value.
 --
 -- ONE AT A TIME, re-finding the minimum after each: over [1,1,5] a single ignore
 -- leaves [1,5] and a second [5].
 --
--- A TIE is asked about only where `key`, what else a roll carries, tells the tied
--- rolls apart; otherwise the first is taken. The roller chooses through
--- Prompt.ChooseDieResult, offered one roll per distinct key, each as `shownOf`
--- shows it; an index past the end ignores the first. Ignoring more rolls than
--- were made leaves none.
+-- A TIE is asked about only where `keyOf`, what else a roll carries, tells the
+-- tied rolls apart; otherwise the first is taken. An index past the end ignores
+-- the first.
 ignoreLowest :: (Ord k) => PlayerId.PlayerId -> (a -> Integer) -> (a -> k) -> (a -> (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural])) -> Natural.Natural -> [a] -> Game.Type.Game [a]
 ignoreLowest roller valueOf keyOf shownOf n rolls = case NonEmpty.nonEmpty rolls of
   Just held | n > 0 -> do

@@ -10109,15 +10109,15 @@ applyManaTriggers perform events = do
   Foldable.traverse_ (ManaAbilityPerformer.triggered perform) (filter isMana (Event.reactionTriggers recorded gs <> delayed))
 
 -- The store with its `watched` entries cut down to `kept`, an in-order
--- subsequence of them, every other entry where it stood: the arming order is
--- what later passes read (delayedPending).
+-- subsequence of them less the uses they spent, every other entry where it
+-- stood: the arming order is what later passes read (delayedPending).
 keepSurvivors :: (DelayedTrigger.DelayedTrigger -> Bool) -> Seq.Seq DelayedTrigger.DelayedTrigger -> Seq.Seq DelayedTrigger.DelayedTrigger -> Seq.Seq DelayedTrigger.DelayedTrigger
 keepSurvivors watched kept store = case Seq.viewl store of
   Seq.EmptyL -> Seq.empty
   entry :< rest
     | not (watched entry) -> entry <| keepSurvivors watched kept rest
     | otherwise -> case Seq.viewl kept of
-        survivor :< later | survivor == entry -> entry <| keepSurvivors watched later rest
+        survivor :< later | DelayedTrigger.createdAt survivor == DelayedTrigger.createdAt entry -> survivor <| keepSurvivors watched later rest
         _ -> keepSurvivors watched kept rest
 
 -- CR 602.2b sends an activation cost through CR 601.2b-i, so a mana ability

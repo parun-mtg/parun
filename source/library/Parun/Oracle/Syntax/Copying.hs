@@ -31,6 +31,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CopyClause as CopyClause
@@ -215,6 +216,8 @@ exceptions ms =
   let one m = case m of
         Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just p) (Just t)) -> Just (sized p t)
         Modification.GainKeyword k -> Just (CopyException.GainKeywords (Set.singleton k))
+        -- Granted by a copy effect, it defines them (CR 604.3a).
+        Modification.GainAbility (GrantedAbility.Static a) | Just (Just p, Just t) <- Becoming.measured a -> Just (CopyException.SetPowerToughness (CopyPowerToughness.Defined (CharacteristicPT.MkCharacteristicPT p t)))
         Modification.GainAbility a -> Just (CopyException.GainAbility a)
         Modification.AddSupertype t -> Just (CopyException.AddSupertypes (Set.singleton t))
         Modification.CardType how t -> Just (CopyException.CardTypes how (Set.singleton t))
@@ -258,6 +261,7 @@ alterations es =
       orders xs = if Set.size xs > 4 then [Set.toList xs] else List.permutations (Set.toList xs)
       one e = case e of
         CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness p t)) -> [[Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just p) (Just t))]]
+        CopyException.SetPowerToughness (CopyPowerToughness.Defined d) -> [[Modification.GainAbility (GrantedAbility.Static (Becoming.measuring (Just (CharacteristicPT.power d), Just (CharacteristicPT.toughness d))))]]
         CopyException.GainKeywords ks -> fmap (fmap Modification.GainKeyword) (orders ks)
         CopyException.GainAbility a -> [[Modification.GainAbility a]]
         CopyException.AddSupertypes ts -> [fmap Modification.AddSupertype (Set.toList ts)]
@@ -438,7 +442,7 @@ spell quotation who =
         _ -> Nothing
       onStack =
         Grammar.choice
-          [ Reference.inSlot (Grammar.choice [Reference.targetSpell, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, Retargeting.targetAbility, Reference.thatCalled (const [Text.pack "ability"])]),
+          [ Reference.inSlot (Grammar.choice [Reference.targetSpell, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, Retargeting.targetAbility, Retargeting.targetEither Retargeting.aims, Reference.thatCalled (const [Text.pack "ability"])]),
             -- A spell copying itself.
             Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just itself) (\r -> Monad.guard (r == itself) *> Just Target.selfSlot) (Reference.again Reference.source (Reference.pronoun "it"))
           ]

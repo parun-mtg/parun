@@ -78,6 +78,7 @@ targetEither what =
         Grammar.choice
           [ either_ (Grammar.before "spell or ability" (Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id what])),
             mixed (Grammar.before "activated ability, triggered ability, or " (Noun.filtered (Noun.phrase Noun.Spell Parun.Oracle.Filter.Singular))),
+            Grammar.exactly "instant spell, sorcery spell, activated ability, or triggered ability" (slot (Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery, Filter.IsAbility]))),
             Scope.rarely (either_ (Grammar.exactly "spell, activated ability, or triggered ability" Nothing))
           ]
 

@@ -106,14 +106,6 @@
     },
     {
       "do": {
-        "ChooseOptional": "Exercises"
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
         "Answer": {
           "prompt": "ChooseCardsFromAmong",
           "with": [
@@ -121,14 +113,6 @@
             "Forest"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseOptional": "Exercises"
       },
       "player": "alice",
       "step": "PrecombatMain",

@@ -79,8 +79,8 @@ withoutAnnouncement before entry between closed =
       -- rule describes; CR 734.1 reverses a game action, not the bookkeeping.
       newest :: (GameState.GameState -> a) -> Maybe a
       newest field = Just (field closed)
-      -- Per key, with an absent key its own value: a key only the announcement
-      -- added goes, and one only the window added stays.
+      -- An absent key is its own value: a key only the announcement added goes,
+      -- and one only the window added stays.
       mapOf :: (Ord k, Eq v) => (GameState.GameState -> Map.Map k v) -> Maybe (Map.Map k v)
       mapOf field = mapWith leaf (field before) (field entry) (field closed)
       mapOfMaps :: (Ord k, Ord j, Eq v) => (GameState.GameState -> Map.Map k (Map.Map j v)) -> Maybe (Map.Map k (Map.Map j v))
@@ -99,16 +99,14 @@ withoutAnnouncement before entry between closed =
       seqOf field = Just (Seq.fromList (elements (Foldable.toList (field before)) (Foldable.toList (field entry)) (Foldable.toList (field closed))))
       zoneOf :: (Ord k, Eq a) => (GameState.GameState -> Map.Map k (Seq.Seq a)) -> Maybe (Map.Map k (Seq.Seq a))
       zoneOf field = absentAs Seq.empty (\b e c -> Just (Seq.fromList (elements (Foldable.toList b) (Foldable.toList e) (Foldable.toList c)))) (field before) (field entry) (field closed)
-      -- CR 734.1's last sentence: a shuffle is never reversed, nor a move to a
-      -- library or out of one to anywhere but the stack. So the window's ORDER
-      -- stands, and so does whatever the window moved; what goes back is only the
-      -- announcement's own move, which is a cast from a library (Panglacial Wurm)
-      -- and so the stack exception. A card the announcement took returns at the
-      -- index it held, and a card it added goes.
+      -- CR 734.1's last sentence: the window's ORDER stands, and so does whatever
+      -- the window moved; what goes back is only the announcement's own move, a
+      -- cast from a library and so the stack exception. A card the announcement
+      -- took returns at the index it held, and a card it added goes.
       libraries :: (Ord k, Eq a) => (GameState.GameState -> Map.Map k (Seq.Seq a)) -> Maybe (Map.Map k (Seq.Seq a))
       libraries field = pilesOf (field before) (field entry) (field closed)
-      -- `libraries` for one map of piles; a supplementary deck is reversed as a
-      -- library is, its order being a shuffle's too (CR 103.3a).
+      -- A supplementary deck is reversed as a library is, its order being a
+      -- shuffle's too (CR 103.3a).
       pilesOf :: (Ord k, Eq a) => Map.Map k (Seq.Seq a) -> Map.Map k (Seq.Seq a) -> Map.Map k (Seq.Seq a) -> Maybe (Map.Map k (Seq.Seq a))
       pilesOf = absentAs Seq.empty (\b e c -> Just (Seq.fromList (libraryOrder (Foldable.toList b) (Foldable.toList e) (Foldable.toList c))))
       -- CR 603.2e, 734.1: a kept tap or untap the cut leaves changing nothing
@@ -139,12 +137,11 @@ withoutAnnouncement before entry between closed =
       eventsOf field = Just (Seq.take (Seq.length (field before)) (field closed) <> Seq.drop (Seq.length (field entry)) (field closed))
       logLength = Seq.length . TurnRegisters.events . GameState.turn
       -- CR 734.1: a board the window filed still shows the undone action (the
-      -- spell gone from its caster's hand), and "no abilities trigger" off
-      -- that, so the announcement is undone on the board as on `closed`. Only
-      -- the states the window had passed through by then are read. The scenarios
-      -- data/scenarios/cost/cr-734-1-a-hand-emptied-by-an-undone-cast-* and
-      -- cr-734-1-a-counter-removed-by-a-kept-mana-ability-costs-endangered-armodon
-      -- prove it.
+      -- spell gone from its caster's hand), so the announcement is undone on the
+      -- board as on `closed`. Only the states the window had passed through by
+      -- then are read
+      -- (data/scenarios/cost/cr-734-1-a-hand-emptied-by-an-undone-cast-* and
+      -- cr-734-1-a-counter-removed-by-a-kept-mana-ability-costs-endangered-armodon).
       boardWithout board = withoutAnnouncement before entry (filter (\state -> logLength state <= logLength board) between) board
       filed :: (Ord k) => (Snapshots.Snapshots GameState.GameState -> Map.Map k GameState.GameState) -> Maybe (Map.Map k GameState.GameState)
       filed field =
@@ -195,12 +192,11 @@ withoutAnnouncement before entry between closed =
         boardAfterEvent <- filed Snapshots.boardAfterEvent
         boardBeforeEvent <- filed Snapshots.boardBeforeEvent
         -- What else the window read off a board showing the undone action, read
-        -- again off that board without it: CR 603.10's sample after each event,
-        -- and CR 608.2h's record of each permanent that left, which its Moved
-        -- event carries too. The scenarios
-        -- data/scenarios/cost/cr-734-1-a-full-text-an-undone-flashback-uncovered-*
-        -- and cr-734-1-a-threshold-an-undone-flashback-broke-* prove the sample
-        -- and the record; the event's copy is a fence, which only a total over
+        -- again off that board without it: CR 603.10's sample after each event
+        -- (data/scenarios/cost/cr-734-1-a-full-text-an-undone-flashback-uncovered-*),
+        -- and CR 608.2h's record of each permanent that left
+        -- (cr-734-1-a-threshold-an-undone-flashback-broke-*). Its Moved event
+        -- carries the record too; that copy is a fence, which only a total over
         -- what died this turn reads (Genesis of the Daleks).
         let inWindow field boards = Map.withoutKeys boards (Map.keysSet (field (GameState.snapshots entry)))
             battlefieldWhenTriggered = Map.Lazy.unionWith const (Map.Lazy.map Trigger.battlefieldCandidates (Map.intersection (inWindow Snapshots.boardAfterEvent boardAfterEvent) samples)) samples
@@ -322,8 +318,7 @@ withoutAnnouncement before entry between closed =
         couldAttackThisTurn <- setOf (TurnRegisters.couldAttackThisTurn . GameState.turn)
         wouldCreateTokens <- setOf (TurnRegisters.wouldCreateTokens . GameState.turn)
         wouldDraw <- setOf (TurnRegisters.wouldDraw . GameState.turn)
-        -- CR 602.5b: Manaforge Cinder's "no more than three times" counts each
-        -- kept activation, so the two sides' counts add up.
+        -- CR 602.5b: each kept activation counts, so the two sides' counts add up.
         activatedThisTurn <- tallies (TurnRegisters.activatedThisTurn . GameState.turn)
         -- An append-only log, `events`' shape: the announcement's own activation
         -- goes and the window's mana abilities stand.
@@ -607,11 +602,9 @@ withoutAnnouncement before entry between closed =
               GameState.parkedTurns = parkedTurns
             }
 
--- `objectWith` reached through `GameState.objects`' ids, with an id the window
--- deleted staying deleted whatever the announcement wrote to it: CR 400.7 made
--- the moved card a new object, and the announcement's write is to one that no
--- longer exists. Glory-Bound Initiate exerted by CR 508.1g and sacrificed to
--- Ashnod's Altar in the toll's window; the scenario
+-- An id the window deleted stays deleted whatever the announcement wrote to it:
+-- CR 400.7 made the moved card a new object, and the announcement's write is to
+-- one that no longer exists. The scenario
 -- combat-cost/cr-508-1i-the-exerted-attacker-sacrificed-for-the-toll-reverses-the-attack
 -- is the proof.
 objectsWith :: (Ord k) => Map.Map k Object.Object -> Map.Map k Object.Object -> [Map.Map k Object.Object] -> Map.Map k Object.Object -> Maybe (Map.Map k Object.Object)
@@ -625,20 +618,17 @@ objectsWith before entry between =
     before
     entry
 
--- `leaf` reached through an Object's fields, so a permanent both sides wrote
--- keeps each side's own field: CR 508.1g exerts an attacker, and the toll's
--- window may tap that same creature for mana (Springleaf Drum).
--- data/scenarios/combat-cost's "CR 734.1 the exert goes back with the
--- declaration and the Drum's tap stands" is the proof. Each field is a
--- whole-value leaf, and each of `Object.chosen`'s fields is one too.
+-- A permanent both sides wrote keeps each side's own field: CR 508.1g exerts an
+-- attacker, and the toll's window may tap that same creature for mana
+-- (data/scenarios/combat-cost's "CR 734.1 the exert goes back with the
+-- declaration and the Drum's tap stands").
 --
 -- `tapped` is a leaf the window's stretches are read for too: where both sides
 -- changed it, the window's kept tap or untap came after the undone side's, so
 -- the status is the window's last (CR 701.26), even where the window ended on
 -- the value the undone side left. A kept write left changing nothing leaves the
--- log (`withoutIdleTaps`). The scenarios
--- combat-cost/cr-734-1-the-drum-whose-tap-pili-pala-untapped-is-offered-back
--- and its -and-the-second-drum-redid- sibling are the proof.
+-- log (`withoutIdleTaps`)
+-- (combat-cost/cr-734-1-the-drum-whose-tap-pili-pala-untapped-is-offered-back).
 --
 -- Unprinted: a mana ability exerting an attacker exerted as it attacks, whose
 -- `exertedBy` write equals the declaration's and so reads as no write.
@@ -829,15 +819,12 @@ objectWith before entry between closed =
               Object.duplicate = duplicate
             }
 
--- `leaf` reached through a Combat's fields, a map per key and a set per member,
--- so two sides that each removed a different creature from combat (CR 506.4)
--- keep each other's removal: Ashnod's Altar sacrificing two attackers to pay
--- for an illegal cast, one activation reversed. The reversed side's creature is
--- attacking again, its sacrifice not having happened (CR 734.1). Every writer
--- of a field adds or deletes keys or members, none a count, so no field sums.
--- The scenario
--- cost/cr-734-1-two-altar-sacrifices-of-attackers-are-offered-back-one-at-a-time
--- is the proof.
+-- A map is compared per key and a set per member, so two sides that each removed
+-- a different creature from combat (CR 506.4) keep each other's removal. The
+-- reversed side's creature is attacking again, its removal not having happened
+-- (CR 734.1). Every writer of a field adds or deletes keys or members, none a
+-- count, so no field sums
+-- (cost/cr-734-1-two-altar-sacrifices-of-attackers-are-offered-back-one-at-a-time).
 --
 -- A TOTAL record construction for `withoutAnnouncement`'s reason.
 combatWith :: Combat.Combat -> Combat.Combat -> Combat.Combat -> Maybe Combat.Combat
@@ -901,10 +888,9 @@ combatWith before entry closed =
 
 -- CR 734.1: a counter change the window kept, its counts moved by what the
 -- undone side changed, so the log still accounts for `tally`'s board (CR 122.1,
--- Parun.Engine.Ledger.counting): Workhorse's newer activation, kept beside an
--- undone older one, went from 4 to 3, not from 3 to 2. The kept segment is the
--- log past `before`'s length, every event of which the window wrote after
--- `entry`. Nothing where a count would go below zero, `tally`'s posture.
+-- Parun.Engine.Ledger.counting). The kept segment is the log past `before`'s
+-- length, every event of which the window wrote after `entry`. Nothing where a
+-- count would go below zero.
 rebaseCounters :: GameState.GameState -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent -> Maybe (Seq.Seq LoggedEvent.LoggedEvent)
 rebaseCounters before entry logged =
   let (earlier, kept) = Seq.splitAt (Seq.length (TurnRegisters.events (GameState.turn before))) logged
@@ -921,10 +907,8 @@ rebaseCounters before entry logged =
         _ -> Just row
    in (earlier <>) <$> traverse rebase kept
 
--- `leaf` for a player, with a life total and a counter count both sides
--- changed each taken as the sum of their two changes: Ancient Tomb's 2 damage
--- and a second Tomb's are two losses, and undoing one leaves the other. Every
--- other field is still one leaf.
+-- A life total and a counter count both sides changed are each the sum of their
+-- two changes. Every other field is still one leaf.
 playerWith :: Player.Player -> Player.Player -> Player.Player -> Maybe Player.Player
 playerWith before entry closed = case leaf before entry closed of
   Just player -> Just player
@@ -934,10 +918,8 @@ playerWith before entry closed = case leaf before entry closed of
     counters <- tally (Player.counters before) (Player.counters entry) (Player.counters closed)
     pure player {Player.life = Player.life closed + Player.life before - Player.life entry, Player.counters = counters}
 
--- `leaf` for a count of counters, with a count both sides changed taken as
--- the sum of their two changes, absent meaning zero: Workhorse's "Remove a
--- +1/+1 counter" activated twice, and Aether Hub's {E} paid by two Hubs.
--- Nothing where the sum would go below zero.
+-- A count both sides changed is the sum of their two changes, absent meaning
+-- zero. Nothing where the sum would go below zero.
 tally :: (Ord k) => Map.Map k Natural.Natural -> Map.Map k Natural.Natural -> Map.Map k Natural.Natural -> Maybe (Map.Map k Natural.Natural)
 tally before entry closed = case leaf before entry closed of
   Just counts -> Just counts
@@ -949,9 +931,8 @@ tally before entry closed = case leaf before entry closed of
         keys = Set.unions [Map.keysSet before, Map.keysSet entry, Map.keysSet closed]
      in fmap (Map.fromList . Maybe.mapMaybe (\(key, value) -> fmap ((,) key) value)) (traverse at (Set.toList keys))
 
--- `tally` one level down, an absent inner map an empty one, so that an
--- object's first activation and a later one add up too. An emptied inner map
--- goes.
+-- An absent inner map is an empty one, so that an object's first activation and
+-- a later one add up too. An emptied inner map goes.
 nestedTally :: (Ord k, Ord j) => Map.Map k (Map.Map j Natural.Natural) -> Map.Map k (Map.Map j Natural.Natural) -> Map.Map k (Map.Map j Natural.Natural) -> Maybe (Map.Map k (Map.Map j Natural.Natural))
 nestedTally before entry closed =
   let at key =
@@ -981,8 +962,6 @@ pools before entry closed =
       keys = Set.unions [Map.keysSet before, Map.keysSet entry, Map.keysSet closed]
    in fmap (Map.fromList . Maybe.mapMaybe (\(key, value) -> fmap ((,) key) value)) (traverse at (Set.toList keys))
 
--- One pool's units, multiset-wise: `closed` less what `entry` added over
--- `before`, plus what it took.
 pooled :: (Eq a) => [a] -> [a] -> [a] -> Maybe [a]
 pooled before entry closed =
   let without xs y = case break (== y) xs of
@@ -990,12 +969,10 @@ pooled before entry closed =
         (_, []) -> Nothing
    in fmap (<> (before \\ entry)) (Foldable.foldlM without closed (entry \\ before))
 
--- The rule every leaf takes. `before` is where the action began, `entry` where
--- the mana window opened, `closed` where it shut.
---
--- Whichever side did not write it loses: the announcement's write is undone,
--- and the window's stands. Where both wrote it to one value the answer is that
--- value either way, and where they disagree there is nothing to answer.
+-- The rule every leaf takes. Whichever side did not write it loses: the
+-- announcement's write is undone, and the window's stands. Where both wrote it
+-- to one value the answer is that value either way, and where they disagree
+-- there is nothing to answer.
 leaf :: (Eq a) => a -> a -> a -> Maybe a
 leaf before entry closed
   | before == entry = Just closed
@@ -1014,19 +991,18 @@ libraryOrder before entry closed =
 
 -- A library the WHOLE action is reversed over, CR 734.1's last sentence still
 -- standing: `since`'s order, less what it gained, with what it lost back at the
--- index `snapshot` gave it. Parun.Engine.Cost.keepingLibraryActions is the
--- caller. Where the membership is unchanged this is `since` itself.
+-- index `snapshot` gave it.
 restoredOrder :: (Eq a) => [a] -> [a] -> [a]
 restoredOrder snapshot since =
   putBackAt (filter (\y -> Foldable.elem y snapshot) since) (filter (\(_, x) -> Foldable.notElem x since) (zip [0 :: Int ..] snapshot))
 
--- Each card at its index, in ascending order of index.
+-- In ascending order of index, so each card lands at its own.
 putBackAt :: [a] -> [(Int, a)] -> [a]
 putBackAt = Foldable.foldl' (\held (i, x) -> let (above, below) = splitAt i held in above <> (x : below))
 
--- `leaf` reached through a map's keys, with a missing key read as a value of its
--- own so that an inserted key and a deleted one take the same rule as a changed
--- one. `combine` is the rule for a key all three hold.
+-- A missing key is a value of its own, so that an inserted key and a deleted one
+-- take the same rule as a changed one. `combine` is the rule for a key all three
+-- hold.
 mapWith :: (Ord k, Eq v) => (v -> v -> v -> Maybe v) -> Map.Map k v -> Map.Map k v -> Map.Map k v -> Maybe (Map.Map k v)
 mapWith combine = keysWith $ \_ b e c -> case (b, e, c) of
   (Just held, Just opened, Just shut) -> fmap Just (combine held opened shut)
@@ -1042,8 +1018,7 @@ absentAs empty combine before =
          in fmap (\v -> if v == empty && not (Map.member key before) then Nothing else Just v) value
    in keysWith at before
 
--- Each key's three values, a missing one Nothing, combined by `at` into the
--- key's value, Nothing dropping the key.
+-- A missing value is Nothing, and Nothing from `at` drops the key.
 keysWith :: (Ord k) => (k -> Maybe v -> Maybe v -> Maybe v -> Maybe (Maybe v)) -> Map.Map k v -> Map.Map k v -> Map.Map k v -> Maybe (Map.Map k v)
 keysWith at before entry closed =
   let atKey key = fmap ((,) key) (at key (Map.lookup key before) (Map.lookup key entry) (Map.lookup key closed))
@@ -1051,17 +1026,13 @@ keysWith at before entry closed =
       held (key, value) = fmap ((,) key) value
    in fmap (Map.fromList . Maybe.mapMaybe held) (traverse atKey (Set.toList keys))
 
--- `leaf` reached through a set's members, each one's membership its own leaf.
 members :: (Ord a) => Set.Set a -> Set.Set a -> Set.Set a -> Maybe (Set.Set a)
 members before entry closed =
   let at x = fmap ((,) x) (leaf (Set.member x before) (Set.member x entry) (Set.member x closed))
    in fmap (Set.fromList . fmap fst . filter snd) (traverse at (Set.toList (Set.unions [before, entry, closed])))
 
--- `leaf` reached through a sequence's elements, which ORDER makes total: the
--- entry state's elements are what the announcement added, so what stays is
--- everything `before` held that the window did not take away, then everything
--- the window added. A conflict cannot arise -- an element is present or it is
--- not -- so this answers a sequence rather than a Maybe.
+-- ORDER makes this total: what stays is everything `before` held that the window
+-- did not take away, then everything the window added.
 elements :: (Eq a) => [a] -> [a] -> [a] -> [a]
 elements before entry closed =
   filter (\x -> Foldable.elem x closed || Foldable.notElem x entry) before

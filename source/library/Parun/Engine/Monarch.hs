@@ -41,8 +41,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 
 -- CR 726.2's end step draw, and the head chef's Food in its place.
--- Controller-scoped to the holder, so @Relative You@ plus the holder as "you"
--- is exactly the holder's own end step.
+-- Controller-scoped to the holder.
 endStepReward :: Crown.Crown -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 endStepReward crown_ =
   Mint.trigger
@@ -63,9 +62,9 @@ crownSteal crown_ =
 -- CR 726.2: each crown's inherent abilities, each paired with its controller,
 -- for Event.Trigger.inherentTriggers, which asks the game filed after the
 -- event. A steal off lethal damage is the departed monarch's, whom CR 800.4d
--- keeps off the stack, so CR 726.4's hand-off stands. Proved by
--- Parun.CardTriggerSpec's "CR 726.4/800.4d lethal combat damage to the monarch
--- crowns the active player, not the damager's controller".
+-- keeps off the stack, so CR 726.4's hand-off stands
+-- (Parun.CardTriggerSpec's "CR 726.4/800.4d lethal combat damage to the monarch
+-- crowns the active player, not the damager's controller").
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs = do
   (crown_, holder) <- Map.toList (GameState.crowns gs)
@@ -73,8 +72,7 @@ abilities gs = do
 
 -- CR 726.1 / CR 726.3: crown a player. The ONE place a player is crowned once a
 -- game is under way, so everything that must happen AS a player becomes the
--- monarch happens here: the crown moves, CR 603.2 gets its event, and every
--- exile watch an opponent's crowning discharges is marked.
+-- monarch happens here.
 --
 -- A player who is ALREADY the monarch does not become the monarch (Custodi
 -- Lich's ruling, 2016-08-23), so nothing is recorded and no watch is marked.
@@ -82,9 +80,9 @@ abilities gs = do
 -- The watch's return is Parun.Engine.MoveDuration.returnDue's (CR 610.3). It is
 -- marked here because Palace Jailer's rulings test for an EVENT, a new monarch
 -- being CROWNED: no later comparison of monarchs can see a reign that began and
--- ended between two settles. data/scenarios/library-order/'s "a crown that goes
--- to an opponent and back inside one resolution still frees the prisoner" is
--- the proof.
+-- ended between two settles
+-- (data/scenarios/library-order's "a crown that goes to an opponent and back
+-- inside one resolution still frees the prisoner").
 --
 -- The watches are the monarch's alone: Palace Jailer names that crown.
 crown :: Crown.Crown -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
@@ -112,17 +110,12 @@ crown crown_ pid gs =
                 GameState.links = (GameState.links gs) {Links.movedUntil = fmap mark (Links.movedUntil (GameState.links gs))}
               }
 
--- CR 726.4: reassign the crown when the monarch leaves the game. Who takes it
--- is Game.heirOnDeparture's question, shared with CR 727.4. Called with
--- `leaving` ALREADY marked departed.
+-- CR 726.4. Who takes the crown is Game.heirOnDeparture's question, shared with
+-- CR 727.4. Called with `leaving` ALREADY marked departed.
 --
--- "Who can become the monarch" is Parun.Engine.PlayerEffect's question (Jared
--- Carthalion, True Heir), applied to the ACTIVE player too, though the rule's
--- first sentence states no gate:
+-- "Who can become the monarch" is Parun.Engine.PlayerEffect's question, applied
+-- to the ACTIVE player too, though the rule's first sentence states no gate:
 -- docs/decisions/whether-an-ineligible-active-player-takes-the-crown.md.
---
--- Crowns through `crown`, so the write, the CR 726.1 event record and the exile
--- watches are ONE step.
 --
 -- CR 726.4's third sentence is the ONE arm that writes GameState.crowns
 -- directly: it crowns nobody, so it records no event and marks no watch.

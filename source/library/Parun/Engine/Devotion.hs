@@ -14,10 +14,9 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 -- fill Filter.devotionBonus from it, since neither may import
 -- Parun.Engine.PlayerEffect.
 --
--- Only a printed "your devotion" with no "as long as" counts (Altar of the
--- Pantheon); Parun.EffectLintSpec's devotionIncreaseOffends rejects any other
--- scope, a condition or a stored one, none of which one permanent's view could
--- resolve.
+-- Only a printed "your devotion" with no "as long as" counts;
+-- Parun.EffectLintSpec's devotionIncreaseOffends rejects any other scope, a
+-- condition or a stored one, none of which one permanent's view could resolve.
 bonusOf :: [PlayerStaticAbility.PlayerStaticAbility] -> Natural.Natural
 bonusOf =
   let bonus ability = case (PlayerStaticAbility.scope ability, PlayerStaticAbility.condition ability, PlayerStaticAbility.effect ability) of

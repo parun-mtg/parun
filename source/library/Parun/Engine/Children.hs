@@ -96,6 +96,7 @@ import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.Bolster as Bolster
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
@@ -646,7 +647,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- the ONE place that matches each constructor positionally, so a new
 -- constructor or field is a build error there and nowhere else; a structural
 -- walk is a traversal run with the visitors it has an opinion about, plus an
--- override arm for each constructor it answers itself (#6808).
+-- override arm for each constructor it answers itself.
 data Children keyword f = MkChildren
   { -- | An operand of And, Or, Not or Unwritten, judged of the same candidate.
     connective :: Filter.Filter keyword -> f (Filter.Filter keyword),
@@ -895,12 +896,10 @@ anchorPoolChildren children pool = case pool of
   AnchorPool.SpellsCastThisTurn -> pure pool
   AnchorPool.BoundAt name -> fmap AnchorPool.BoundAt (slot children SlotArity.Many name)
 
--- | A comparison's children: the slot its operand reads.
 measuresChildren :: (Applicative f) => Children keyword f -> Measures.Measures -> f Measures.Measures
 measuresChildren children measures = case measures of
   Measures.MkMeasures measure comparison operand -> fmap (Measures.MkMeasures measure comparison) (operandChildren children operand)
 
--- | An operand's children: the slot it reads.
 operandChildren :: (Applicative f) => Children keyword f -> Operand.Operand -> f Operand.Operand
 operandChildren children operand = case operand of
   Operand.Literal _ -> pure operand
@@ -941,7 +940,6 @@ actorChildren children actor = case actor of
   Actor.Candidate -> pure actor
   Actor.Source -> pure actor
 
--- | A counter link's children: the keyword its kind may hold.
 counterLinkedChildren :: (Applicative f) => Children keyword f -> CounterLinked.CounterLinked keyword -> f (CounterLinked.CounterLinked keyword)
 counterLinkedChildren children moved = case moved of
   CounterLinked.PutWith kind -> fmap CounterLinked.PutWith (counterKindChildren children kind)
@@ -967,7 +965,6 @@ counterKindChildren children kind = case kind of
   CounterKind.UnsafePowerToughness _ _ -> pure kind
   CounterKind.Named _ -> pure kind
 
--- | A designator's children: the keyword it names.
 designatorChildren :: (Applicative f) => Children keyword f -> KeywordDesignator.KeywordDesignator keyword -> f (KeywordDesignator.KeywordDesignator keyword)
 designatorChildren children designator = case designator of
   KeywordDesignator.OfFamily _ -> pure designator
@@ -997,14 +994,12 @@ wordedManaTypeChildren onColorWord wording manaType = case wording of
   ColorWording.Written -> manaTypeChildren onColorWord manaType
   ColorWording.Unwritten -> pure manaType
 
--- | The mana a ManaR row produces instead.
 manaInsteadChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaInstead.ManaInstead -> f ManaInstead.ManaInstead
 manaInsteadChildren onColorWord instead = case instead of
   ManaInstead.OfType manaType wording -> fmap (\visited -> ManaInstead.OfType visited wording) (wordedManaTypeChildren onColorWord wording manaType)
   ManaInstead.AnyColor -> pure instead
   ManaInstead.ChosenColor -> pure instead
 
--- | The mana spent that a count reads.
 manaSpentChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaSpent.ManaSpent -> f ManaSpent.ManaSpent
 manaSpentChildren onColorWord spent = case spent of
   ManaSpent.Total -> pure spent
@@ -1144,8 +1139,6 @@ quantityChildren children quantity =
         Quantity.ControllerGranted _ -> pure quantity
         Quantity.AsCast inner -> Quantity.AsCast <$> term children inner
 
--- | A count's children: its scope, the Filter its members are judged by, and
--- the per-member quantity a Greatest or a Total folds.
 countChildren :: (Applicative f) => Children Keyword.Keyword f -> Count.Count Quantity.Quantity -> f (Count.Count Quantity.Quantity)
 countChildren children c = case c of
   Count.MkCount over criterion aggregation -> Count.MkCount <$> scopeChildren (scope children) (player children) (nest children) over <*> nest children criterion <*> aggregationChildren children aggregation
@@ -1162,7 +1155,6 @@ scopeChildren visitScope visitPlayer visitFilter over = case over of
      in keep <$> visitScope over <*> traverseSet (damageRecipientChildren visitPlayer visitFilter) (SourceDealtDamage.recipients dealt)
   _ -> visitScope over
 
--- | An aggregation's children: the per-member quantity, where it has one.
 aggregationChildren :: (Applicative f) => Children keyword f -> Aggregation.Aggregation Quantity.Quantity -> f (Aggregation.Aggregation Quantity.Quantity)
 aggregationChildren children aggregation = case aggregation of
   Aggregation.Members -> pure aggregation
@@ -1172,26 +1164,21 @@ aggregationChildren children aggregation = case aggregation of
   Aggregation.Greatest q -> fmap Aggregation.Greatest (member children q)
   Aggregation.Total q -> fmap Aggregation.Total (member children q)
 
--- | A damage record's children: the players it was dealt to.
 dealtDamageChildren :: (Applicative f) => Children keyword f -> DealtDamage.DealtDamage PlayerRef.PlayerRef -> f (DealtDamage.DealtDamage PlayerRef.PlayerRef)
 dealtDamageChildren children dealt = case dealt of
   DealtDamage.MkDealtDamage ref kind by -> fmap (\renamed -> DealtDamage.MkDealtDamage renamed kind by) (player children ref)
 
--- | A per-player zone's children: whose copy it is.
 inZoneChildren :: (Applicative f) => Children keyword f -> InZone.InZone -> f InZone.InZone
 inZoneChildren children from = case from of
   InZone.MkInZone zone ref -> fmap (InZone.MkInZone zone) (player children ref)
 
--- | Activation criteria's children: the keyword its granting ability is
--- designated by.
 activationCriteriaChildren :: (Applicative f) => Children keyword f -> ActivationCriteria.ActivationCriteria keyword -> f (ActivationCriteria.ActivationCriteria keyword)
 activationCriteriaChildren children criteria = case criteria of
   ActivationCriteria.MkActivationCriteria grantedBy whichKind whichLoyalty whichAbility whichCost thisAbility -> fmap (\renamed -> ActivationCriteria.MkActivationCriteria renamed whichKind whichLoyalty whichAbility whichCost thisAbility) (traverse (designatorChildren children) grantedBy)
 
--- | One visitor per kind of child an Effect holds. A payload this slice
--- reaches through is matched positionally in effectChildren; one visited
--- whole is a type with walks of its own outside the effect, whose children
--- are #6814's.
+-- | One visitor per kind of child an Effect holds. A payload is matched
+-- positionally in effectChildren, or visited whole where its type has walks of
+-- its own outside the effect.
 data EffectChildren card ability f = MkEffectChildren
   { -- | A Filter a field holds, judged of the objects it describes.
     onFilter :: Filter.Filter Keyword.Keyword -> f (Filter.Filter Keyword.Keyword),
@@ -1265,14 +1252,12 @@ data EffectChildren card ability f = MkEffectChildren
     onLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
--- | The player an AffectedPlayers names, through a visitor; Scoped names none.
 affectedPlayersChildren :: (Applicative f) => (player -> f player') -> AffectedPlayers.AffectedPlayers player -> f (AffectedPlayers.AffectedPlayers player')
 affectedPlayersChildren f affected = case affected of
   AffectedPlayers.Scoped playerScope -> pure (AffectedPlayers.Scoped playerScope)
   AffectedPlayers.Named named -> fmap AffectedPlayers.Named (f named)
   AffectedPlayers.AllBut named -> fmap AffectedPlayers.AllBut (f named)
 
--- | Every child of an effect left as it is: the base a walk overrides.
 effectLeaves :: (Applicative f) => EffectChildren card ability f
 effectLeaves =
   MkEffectChildren
@@ -1312,7 +1297,6 @@ effectLeaves =
       onLooksBack = const (pure ())
     }
 
--- | A Destroy's `permanents` slot through onSlot, its reading kept.
 destroyedPermanentsChildren :: (Applicative f) => EffectChildren card ability f -> DestroyedPermanents.DestroyedPermanents -> f DestroyedPermanents.DestroyedPermanents
 destroyedPermanentsChildren c permanents = case permanents of
   DestroyedPermanents.Destroyed named -> DestroyedPermanents.Destroyed <$> onSlot c named
@@ -1322,7 +1306,6 @@ destroyedPermanentsChildren c permanents = case permanents of
 listEffectChildren :: EffectChildren card ability (Const.Const [a]) -> Effect.Effect card ability -> [a]
 listEffectChildren c = Const.getConst . effectChildren c
 
--- | A designator's written keyword, as onKeyword walks it.
 effectDesignator :: (Applicative f) => EffectChildren card ability f -> KeywordDesignator.KeywordDesignator Keyword.Keyword -> f (KeywordDesignator.KeywordDesignator Keyword.Keyword)
 effectDesignator c designator = case designator of
   KeywordDesignator.OfKeyword k -> KeywordDesignator.OfKeyword <$> onKeyword c k
@@ -1567,7 +1550,7 @@ effectChildren c effect = case effect of
   Effect.GainControl (GainControl.MkGainControl duration ref named to) -> fmap Effect.GainControl (GainControl.MkGainControl <$> onDuration c duration <*> onObjectRef c ref <*> traverse (onSlot c) named <*> onPlayer c to)
   Effect.ExchangeControl sides -> fmap Effect.ExchangeControl (controlSidesChildren c sides)
   Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name onset duration ability boon) ->
-    fmap Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name <$> onOnset c onset <*> traverse (onDuration c) duration <*> traverse (onAbility c) ability <*> traverse (onPlayer c) boon)
+    fmap Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name <$> onOnset c onset <*> traverse (onDuration c) duration <*> traverse (onAbility c) ability <*> traverse (\b -> (\pid -> b {Boon.player = pid}) <$> onPlayer c (Boon.player b)) boon)
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration players playerEffect) ->
     fmap Effect.AffectPlayers (AffectPlayers.MkAffectPlayers <$> onDuration c duration <*> affectedPlayersChildren (onPlayer c) players <*> onPlayerEffect c playerEffect)
   Effect.RequireBlock (RequireBlock.MkRequireBlock duration blocker attacker arity) ->
@@ -1752,38 +1735,31 @@ damagePartChildren :: (Applicative f) => EffectChildren card ability f -> Damage
 damagePartChildren c part = case part of
   DamagePart.MkDamagePart ref quantity -> DamagePart.MkDamagePart <$> onObjectRef c ref <*> onQuantity c quantity
 
--- | One kind of token's children: its amount and its card.
 createPartChildren :: (Applicative f) => EffectChildren card ability f -> CreatePart.CreatePart card -> f (CreatePart.CreatePart card)
 createPartChildren c part = case part of
   CreatePart.MkCreatePart quantity card -> CreatePart.MkCreatePart <$> onQuantity c quantity <*> onCard c card
 
--- | One counter placement's children: its kinds, its amount and its ObjectRef.
 putCountersPartChildren :: (Applicative f) => EffectChildren card ability f -> PutCountersPart.PutCountersPart -> f PutCountersPart.PutCountersPart
 putCountersPartChildren c part = case part of
   PutCountersPart.MkPutCountersPart kind alternatives quantity ref -> PutCountersPart.MkPutCountersPart <$> onCounterKind c kind <*> traverse (onCounterKind c) alternatives <*> onQuantity c quantity <*> onObjectRef c ref
 
--- | One kind of player counter's children: its amount.
 playerCountersPartChildren :: (Applicative f) => EffectChildren card ability f -> PlayerCountersPart.PlayerCountersPart -> f PlayerCountersPart.PlayerCountersPart
 playerCountersPartChildren c part = case part of
   PlayerCountersPart.MkPlayerCountersPart kind quantity -> fmap (PlayerCountersPart.MkPlayerCountersPart kind) (onQuantity c quantity)
 
--- | An attachment's children: the attached slot and its destination's Filter.
 attachTargetChildren :: (Applicative f) => EffectChildren card ability f -> AttachTarget.AttachTarget -> f AttachTarget.AttachTarget
 attachTargetChildren c attach = case attach of
   AttachTarget.MkAttachTarget named filter_ -> AttachTarget.MkAttachTarget <$> onSlot c named <*> onFilter c filter_
 
--- | A mill tally's children: its slot and the Filter it counts by.
 millTallyChildren :: (Applicative f) => EffectChildren card ability f -> MillTally.MillTally -> f MillTally.MillTally
 millTallyChildren c tally = case tally of
   MillTally.MkMillTally named filter_ -> MillTally.MkMillTally <$> onSlot c named <*> onFilter c filter_
 
--- | What runs a Repeat again: the player asked, or the count.
 againChildren :: (Applicative f) => EffectChildren card ability f -> Again.Again -> f Again.Again
 againChildren c x = case x of
   Again.AskPlayer who -> Again.AskPlayer <$> onPlayer c who
   Again.MoreTimes quantity -> Again.MoreTimes <$> onQuantity c quantity
 
--- | A player and a count: whose, and how many.
 playerQuantityChildren :: (Applicative f) => EffectChildren card ability f -> PlayerQuantity.PlayerQuantity -> f PlayerQuantity.PlayerQuantity
 playerQuantityChildren c x = case x of
   PlayerQuantity.MkPlayerQuantity who quantity -> PlayerQuantity.MkPlayerQuantity <$> onPlayer c who <*> onQuantity c quantity
@@ -1811,8 +1787,6 @@ exchangedValueChildren c value = case value of
   ExchangedValue.Power ref -> fmap ExchangedValue.Power (onObjectRef c ref)
   ExchangedValue.Toughness ref -> fmap ExchangedValue.Toughness (onObjectRef c ref)
 
--- | A conjure's candidates: cards it names, the objects it duplicates, or an
--- Oracle reference's Filter and count.
 conjureCardsChildren :: (Applicative f) => EffectChildren card ability f -> ConjureCards.ConjureCards card -> f (ConjureCards.ConjureCards card)
 conjureCardsChildren c cards = case cards of
   ConjureCards.Written written -> fmap ConjureCards.Written (traverse (onConjured c) written)
@@ -1838,7 +1812,6 @@ copyOriginalChildren c original = case original of
   CopyOriginal.Defined card -> fmap CopyOriginal.Defined (onCard c card)
   CopyOriginal.AtRandom from -> fmap CopyOriginal.AtRandom (fromReferenceChildren c from)
 
--- | Where a named copy's names come from: a list, or a reference pick.
 namedCopySourceChildren :: (Applicative f) => EffectChildren card ability f -> NamedCopySource.NamedCopySource -> f NamedCopySource.NamedCopySource
 namedCopySourceChildren c names = case names of
   NamedCopySource.Unchosen _ -> pure names
@@ -1857,13 +1830,11 @@ copyTargetsChildren c targets = case targets of
   CopyTargets.ForEach ref -> fmap CopyTargets.ForEach (onObjectRef c ref)
   CopyTargets.Stated ref -> fmap CopyTargets.Stated (onObjectRef c ref)
 
--- | A SetX's new value: the quantity it becomes, where it states one.
 newXChildren :: (Applicative f) => EffectChildren card ability f -> NewX.NewX -> f NewX.NewX
 newXChildren c newX = case newX of
   NewX.Becomes quantity -> fmap NewX.Becomes (onQuantity c quantity)
   NewX.Multiplied _ -> pure newX
 
--- | A counter's alternative destination: the Filter it allows and its slot.
 counterDestinationChildren :: (Applicative f) => EffectChildren card ability f -> CounterDestination.CounterDestination -> f CounterDestination.CounterDestination
 counterDestinationChildren c destination = case destination of
   CounterDestination.MkCounterDestination zone position only named -> CounterDestination.MkCounterDestination zone position <$> traverse (onFilter c) only <*> traverse (onSlot c) named
@@ -1881,7 +1852,6 @@ restrictedChildren c restricted = case restricted of
   RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (onObjectRef c ref)
   RestrictedCreatures.Matching filter_ -> fmap RestrictedCreatures.Matching (onFilter c filter_)
 
--- | What an attack requirement is aimed at: players or permanents.
 recipientRefChildren :: (Applicative f) => EffectChildren card ability f -> RecipientRef.RecipientRef -> f RecipientRef.RecipientRef
 recipientRefChildren c defender = case defender of
   RecipientRef.Players who -> fmap RecipientRef.Players (onPlayer c who)
@@ -1930,15 +1900,12 @@ castOfferChildren c offer = case offer of
       <*> pure reduction
       <*> pure additionalMana
 
--- | A loop's order: the player it starts with, where it names one.
 loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
 loopOrderChildren c order = case order of
   LoopOrder.Apnap -> pure order
   LoopOrder.StartingWith who toward -> (\who' -> LoopOrder.StartingWith who' toward) <$> onPlayer c who
   LoopOrder.ByController -> pure order
 
--- | How many casts an offer allows: the cap, where Quantities state one, or the
--- per-quality bound.
 castRepetitionChildren :: (Applicative f) => EffectChildren card ability f -> CastRepetition.CastRepetition -> f CastRepetition.CastRepetition
 castRepetitionChildren c repetition = case repetition of
   CastRepetition.Once -> pure repetition
@@ -1976,8 +1943,6 @@ data TriggerChildren f = MkTriggerChildren
     triggerDesignator :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> f (KeywordDesignator.KeywordDesignator Keyword.Keyword)
   }
 
--- | Every child of a trigger condition left as it is: the base a walk
--- overrides.
 triggerLeaves :: (Applicative f) => TriggerChildren f
 triggerLeaves =
   MkTriggerChildren
@@ -2280,7 +2245,6 @@ data KeywordChildren f = MkKeywordChildren
     keywordLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
--- | Every child of a keyword left as it is: the base a walk overrides.
 keywordLeaves :: (Applicative f) => KeywordChildren f
 keywordLeaves =
   MkKeywordChildren
@@ -2546,7 +2510,6 @@ data CostChildren keyword f = MkCostChildren
     costLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
--- | Every child of a cost left as it is: the base a walk overrides.
 costLeaves :: (Applicative f) => CostChildren keyword f
 costLeaves =
   MkCostChildren
@@ -2636,8 +2599,6 @@ costComponentChildren c component = case component of
       ManaCostSource.OfMovedCard -> pure source
       ManaCostSource.Amount amount -> ManaCostSource.Amount <$> costAmountChildren c amount
 
--- | What another player does to pay: only a token holds children, its colours
--- and creature types.
 playerCostActionChildren :: (Applicative f) => CostChildren keyword f -> PlayerCostAction.PlayerCostAction -> f PlayerCostAction.PlayerCostAction
 playerCostActionChildren c action = case action of
   PlayerCostAction.GainLife _ -> pure action
@@ -2647,34 +2608,28 @@ playerCostActionChildren c action = case action of
       <$> traverse (costColor c) (Set.toList (VanillaCreatureToken.colors token))
       <*> traverse (costSubtype c) (VanillaCreatureToken.subtypes token)
 
--- | An amount a cost component names: only an announced one holds a slot.
 costAmountChildren :: (Applicative f) => CostChildren keyword f -> CostAmount.CostAmount -> f CostAmount.CostAmount
 costAmountChildren c amount = case amount of
   CostAmount.Fixed _ -> pure amount
   CostAmount.Announced announced -> CostAmount.Announced <$> costSlot c announced
   CostAmount.PlayerCount _ -> pure amount
 
--- | How many objects a component takes: only an exact amount holds a child.
 objectCountChildren :: (Applicative f) => CostChildren keyword f -> ObjectCount.ObjectCount -> f ObjectCount.ObjectCount
 objectCountChildren c n = case n of
   ObjectCount.Exactly amount -> ObjectCount.Exactly <$> costAmountChildren c amount
   ObjectCount.Every -> pure n
 
--- | Which counters a removal takes: only a named kind holds a child.
 whichCountersChildren :: (Applicative f) => CostChildren keyword f -> WhichCounters.WhichCounters keyword -> f (WhichCounters.WhichCounters keyword)
 whichCountersChildren c which = case which of
   WhichCounters.OfKind kind -> WhichCounters.OfKind <$> costCounterKind c kind
   WhichCounters.OfAnyKind -> pure which
 
--- | Counters put on or removed from the object the cost is on.
 countersOnThisChildren :: (Applicative f) => CostChildren keyword f -> CountersOnThis.CountersOnThis keyword -> f (CountersOnThis.CountersOnThis keyword)
 countersOnThisChildren c (CountersOnThis.MkCountersOnThis kind n holder) = CountersOnThis.MkCountersOnThis <$> costCounterKind c kind <*> costAmountChildren c n <*> traverse (costSlot c) holder
 
--- | A plain counter cost's counter kind and the Filter choosing its holder.
 chosenCountersChildren :: (Applicative f) => CostChildren keyword f -> ChosenCounters.ChosenCounters keyword -> f (ChosenCounters.ChosenCounters keyword)
 chosenCountersChildren c (ChosenCounters.MkChosenCounters kind criterion) = ChosenCounters.MkChosenCounters <$> costCounterKind c kind <*> costFilter c criterion
 
--- | What an exile-totalling cost sums: only a colour tally holds a child.
 cardTallyChildren :: (Applicative f) => CostChildren keyword f -> CardTally.CardTally -> f CardTally.CardTally
 cardTallyChildren c tally = case tally of
   CardTally.ManaValue -> pure tally
@@ -2725,7 +2680,6 @@ data PlayerEffectChildren f = MkPlayerEffectChildren
     playerLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
--- | Every child of a player effect left as it is: the base a walk overrides.
 playerEffectLeaves :: (Applicative f) => PlayerEffectChildren f
 playerEffectLeaves =
   MkPlayerEffectChildren
@@ -2749,7 +2703,6 @@ playerEffectLeaves =
       playerLooksBack = const (pure ())
     }
 
--- | A PlayerEffect's children, its payload matched positionally.
 playerEffectChildren :: (Applicative f) => PlayerEffectChildren f -> PlayerEffect.PlayerEffect -> f PlayerEffect.PlayerEffect
 playerEffectChildren c effect = case effect of
   PlayerEffect.CantCastSpells -> pure effect
@@ -2860,7 +2813,6 @@ playerEffectChildren c effect = case effect of
 onlyFirstChildren :: (Applicative f) => PlayerEffectChildren f -> HistoryRead.HistoryRead -> TurnScope.TurnScope -> f TurnScope.TurnScope
 onlyFirstChildren c counted turn = playerLooksBack c counted *> playerTurn c turn
 
--- | The same over a limit naming its ordinal, which has no children.
 onlyNthChildren :: (Applicative f) => PlayerEffectChildren f -> HistoryRead.HistoryRead -> TurnOrdinal.TurnOrdinal -> f TurnOrdinal.TurnOrdinal
 onlyNthChildren c counted (TurnOrdinal.MkTurnOrdinal turn n) = flip TurnOrdinal.MkTurnOrdinal n <$> onlyFirstChildren c counted turn
 
@@ -2889,7 +2841,6 @@ costSubjectHistory subject = case subject of
   CostSubject.SpecialActions _ -> Nothing
   CostSubject.KeywordCosts _ -> Nothing
 
--- | What a cost modifier applies to: only abilities hold a child.
 costSubjectChildren :: (Applicative f) => PlayerEffectChildren f -> CostSubject.CostSubject -> f CostSubject.CostSubject
 costSubjectChildren c subject = case subject of
   CostSubject.Spells -> pure subject
@@ -2901,7 +2852,6 @@ costSubjectChildren c subject = case subject of
 perTargetChildren :: (Applicative f) => PlayerEffectChildren f -> PerTarget.PerTarget -> f PerTarget.PerTarget
 perTargetChildren c (PerTarget.MkPerTarget matching each) = PerTarget.MkPerTarget <$> playerFilter c matching <*> traverse (playerQuantity c) each
 
--- | How a cost modifier changes the cost: only an addition holds children.
 costChangeChildren :: (Applicative f) => PlayerEffectChildren f -> CostChange.CostChange -> f CostChange.CostChange
 costChangeChildren c change = case change of
   CostChange.Increase _ -> pure change
@@ -2909,13 +2859,12 @@ costChangeChildren c change = case change of
   CostChange.Reduce reduction -> CostChange.Reduce <$> appliedReductionChildren c reduction
   CostChange.Add (CostAddition.MkCostAddition components scale optional entersWith) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith)
 
--- | A reduction's confinement names mana (Defiler of Dreams' "blue mana");
--- its amount is symbols, which no text change reaches (CR 612.2).
+-- | A reduction's confinement names mana; its amount is symbols, which no text
+-- change reaches (CR 612.2).
 appliedReductionChildren :: (Applicative f) => PlayerEffectChildren f -> AppliedReduction.AppliedReduction -> f AppliedReduction.AppliedReduction
 appliedReductionChildren c (AppliedReduction.MkAppliedReduction amount atLeast reducesOnly) =
   AppliedReduction.MkAppliedReduction amount atLeast <$> traverse (playerManaFilter c) reducesOnly
 
--- | How often an addition applies: only a per-symbol scale names a colour.
 costScaleChildren :: (Applicative f) => PlayerEffectChildren f -> CostScale.CostScale -> f CostScale.CostScale
 costScaleChildren c scale = case scale of
   CostScale.Once -> pure scale
@@ -2963,7 +2912,6 @@ data ReplacementChildren card ability effect f = MkReplacementChildren
     replacementCondition :: Condition.Condition -> f Condition.Condition
   }
 
--- | Every child of a replacement effect left as it is: the base a walk overrides.
 replacementLeaves :: (Applicative f) => ReplacementChildren card ability effect f
 replacementLeaves =
   MkReplacementChildren
@@ -2986,7 +2934,6 @@ replacementLeaves =
       replacementCondition = pure
     }
 
--- | A ReplacementEffect's children, its payload matched positionally.
 replacementEffectChildren :: (Applicative f) => ReplacementChildren card ability effect f -> ReplacementEffect.ReplacementEffect card ability effect -> f (ReplacementEffect.ReplacementEffect card ability effect)
 replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR (ZoneChangePattern.MkZoneChangePattern whenDestination whose what discarded causedBy resolving) destination revealing shuffling position optional counters riders) ->
@@ -3067,7 +3014,6 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.RunEffects run effects -> EntryRewrite.RunEffects run <$> traverse (replacementEffect c) effects
   EntryRewrite.InOrder optional rewrites -> EntryRewrite.InOrder optional <$> traverse (entryRewriteChildren c) rewrites
 
--- | The seat or seats a Parun.Types.QualityChooser names.
 qualityChooserChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> QualityChooser.QualityChooser -> f QualityChooser.QualityChooser
 qualityChooserChildren onSeat chooser = case chooser of
   QualityChooser.Player ref -> QualityChooser.Player <$> onSeat ref
@@ -3252,7 +3198,6 @@ data ConditionChildren f = MkConditionChildren
     conditionTurn :: TurnScope.TurnScope -> f TurnScope.TurnScope
   }
 
--- | Every child of a condition left as it is: the base a walk overrides.
 conditionLeaves :: (Applicative f) => ConditionChildren f
 conditionLeaves =
   MkConditionChildren
@@ -3287,7 +3232,6 @@ data DurationChildren f = MkDurationChildren
     durationObject :: ObjectId.ObjectId -> f ObjectId.ObjectId
   }
 
--- | Every child of a duration left as it is: the base a walk overrides.
 durationLeaves :: (Applicative f) => DurationChildren f
 durationLeaves =
   MkDurationChildren
@@ -3299,7 +3243,6 @@ durationLeaves =
       durationObject = pure
     }
 
--- | A Duration's children, its payload matched positionally.
 durationChildren :: (Applicative f) => DurationChildren f -> Duration.Duration -> f Duration.Duration
 durationChildren c duration = case duration of
   Duration.UntilEndOfTurn -> pure duration
@@ -3375,7 +3318,6 @@ data AbilityChildren card ability effect f = MkAbilityChildren
     abilityPlayer :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef
   }
 
--- | Every child of an ability record left as it is: the base a walk overrides.
 abilityLeaves :: (Applicative f) => AbilityChildren card ability effect f
 abilityLeaves =
   MkAbilityChildren
@@ -3421,7 +3363,6 @@ activatedAbilityChildren c (ActivatedAbility.MkActivatedAbility cost costChoices
     <*> pure copyability
     <*> traverse (\(PlayerSlot.MkPlayerSlot players named) -> PlayerSlot.MkPlayerSlot players <$> abilitySlot c named) chosenPlayer
 
--- | A triggered ability's children.
 triggeredAbilityChildren :: (Applicative f) => AbilityChildren card ability effect f -> TriggeredAbility.TriggeredAbility card ability -> f (TriggeredAbility.TriggeredAbility card ability)
 triggeredAbilityChildren c (TriggeredAbility.MkTriggeredAbility condition modal intervening checked name limit functionsFrom stamp fixed) =
   TriggeredAbility.MkTriggeredAbility
@@ -3435,7 +3376,6 @@ triggeredAbilityChildren c (TriggeredAbility.MkTriggeredAbility condition modal 
     <*> traverse (abilityKeyword c) stamp
     <*> traverse (\(BindAmount.MkBindAmount amount named) -> BindAmount.MkBindAmount <$> abilityQuantity c amount <*> abilitySlot c named) fixed
 
--- | A static ability's children.
 staticAbilityChildren :: (Applicative f) => AbilityChildren card ability effect f -> StaticAbility.StaticAbility ability -> f (StaticAbility.StaticAbility ability)
 staticAbilityChildren c (StaticAbility.MkStaticAbility affected condition functionsFrom lingers name characteristicDefining modifications) =
   StaticAbility.MkStaticAbility
@@ -3447,7 +3387,6 @@ staticAbilityChildren c (StaticAbility.MkStaticAbility affected condition functi
     <*> pure characteristicDefining
     <*> traverse (abilityModification c) modifications
 
--- | A player static ability's children.
 playerStaticAbilityChildren :: (Applicative f) => AbilityChildren card ability effect f -> PlayerStaticAbility.PlayerStaticAbility -> f PlayerStaticAbility.PlayerStaticAbility
 playerStaticAbilityChildren c (PlayerStaticAbility.MkPlayerStaticAbility players condition functionsFrom name effect) =
   PlayerStaticAbility.MkPlayerStaticAbility players
@@ -3456,7 +3395,6 @@ playerStaticAbilityChildren c (PlayerStaticAbility.MkPlayerStaticAbility players
     <*> pure name
     <*> abilityPlayerEffect c effect
 
--- | A printed replacement's children.
 printedReplacementChildren :: (Applicative f) => AbilityChildren card ability effect f -> PrintedReplacement.PrintedReplacement card ability effect -> f (PrintedReplacement.PrintedReplacement card ability effect)
 printedReplacementChildren c (PrintedReplacement.MkPrintedReplacement condition effect functionsFrom name) =
   PrintedReplacement.MkPrintedReplacement
@@ -3465,7 +3403,6 @@ printedReplacementChildren c (PrintedReplacement.MkPrintedReplacement condition 
     <*> pure functionsFrom
     <*> pure name
 
--- | A self cost reduction's children.
 costReductionChildren :: (Applicative f) => AbilityChildren card ability effect f -> CostReduction.CostReduction -> f CostReduction.CostReduction
 costReductionChildren c (CostReduction.MkCostReduction amount components perEach condition whichTargets noneTargeted direction) =
   CostReduction.MkCostReduction amount
@@ -3477,7 +3414,6 @@ costReductionChildren c (CostReduction.MkCostReduction amount components perEach
     <*> pure noneTargeted
     <*> pure direction
 
--- | An alternative cost's children.
 alternativeCostChildren :: (Applicative f) => AbilityChildren card ability effect f -> AlternativeCost.AlternativeCost -> f AlternativeCost.AlternativeCost
 alternativeCostChildren c (AlternativeCost.MkAlternativeCost condition cost spendOnly) =
   AlternativeCost.MkAlternativeCost
@@ -3524,7 +3460,6 @@ data ModalChildren card ability f = MkModalChildren
     modalTargetSlot :: TargetSlot.TargetSlot -> f TargetSlot.TargetSlot
   }
 
--- | Every child of a modal payload left as it is: the base a walk overrides.
 modalLeaves :: (Applicative f) => ModalChildren card ability f
 modalLeaves =
   MkModalChildren
@@ -3539,7 +3474,6 @@ modalLeaves =
       modalTargetSlot = pure
     }
 
--- | A modal payload's children.
 modalChildren :: (Applicative f) => ModalChildren card ability f -> Modal.Modal card ability -> f (Modal.Modal card ability)
 modalChildren c (Modal.MkModal modes selection memory shared) =
   Modal.MkModal
@@ -3548,7 +3482,6 @@ modalChildren c (Modal.MkModal modes selection memory shared) =
     <*> pure memory
     <*> traverse (clauseChildren c) shared
 
--- | How many modes a player chooses, its payload matched positionally.
 modeSelectionChildren :: (Applicative f) => ModalChildren card ability f -> ModeSelection.ModeSelection -> f ModeSelection.ModeSelection
 modeSelectionChildren c selection = case selection of
   ModeSelection.ChooseExactly _ -> pure selection
@@ -3568,7 +3501,6 @@ modeChildren c (Mode.MkMode clauses targetSlots) =
     <$> traverse (clauseChildren c) clauses
     <*> fmap Map.fromList (traverse (\(name, target) -> (,) <$> modalSlot c name <*> modalTargetSlot c target) (Map.toList targetSlots))
 
--- | A clause's children.
 clauseChildren :: (Applicative f) => ModalChildren card ability f -> Clause.Clause card ability -> f (Clause.Clause card ability)
 clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate simultaneous effects) =
   Clause.MkClause ifTaken
@@ -3678,7 +3610,6 @@ data FaceChildren card f = MkFaceChildren
     faceSpecialAction :: SpecialAction.SpecialAction (Effect.Effect card (GrantedAbility.GrantedAbility card)) -> f (SpecialAction.SpecialAction (Effect.Effect card (GrantedAbility.GrantedAbility card)))
   }
 
--- | Every child of a face left as it is: the base a walk overrides.
 faceLeaves :: (Applicative f) => FaceChildren card f
 faceLeaves =
   MkFaceChildren
@@ -3840,7 +3771,6 @@ data StoredChildren f = MkStoredChildren
     storedObject :: ObjectId.ObjectId -> f ObjectId.ObjectId
   }
 
--- | Every child of a stored row left as it is: the base a walk overrides.
 storedLeaves :: (Applicative f) => StoredChildren f
 storedLeaves =
   MkStoredChildren
@@ -3923,7 +3853,6 @@ preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets con
     <*> pure obligation
     <*> pure eachSource
 
--- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect
 pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering controller effects run attacking) =
   PendingEntryEffect.MkPendingEntryEffect
@@ -3970,8 +3899,6 @@ expiryChildren c expiry = case expiry of
   Expiry.WhenUsed used -> Expiry.WhenUsed <$> traverse (storedSlot c) used
   Expiry.OnEvent (EventExpiry.MkEventExpiry controller event) -> fmap Expiry.OnEvent (EventExpiry.MkEventExpiry controller <$> storedDurationEvent c event)
 
--- A slot-keyed environment's keys through storedSlot and each value through
--- the given visitor.
 traverseSlots :: (Applicative f) => StoredChildren f -> (a -> f a) -> Map.Map SlotName.SlotName a -> f (Map.Map SlotName.SlotName a)
 traverseSlots c onValue = fmap Map.fromList . traverse (\(name, value) -> (,) <$> storedSlot c name <*> onValue value) . Map.toList
 
@@ -4002,7 +3929,6 @@ data ObjectRefChildren f = MkObjectRefChildren
     refLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
--- | Every child of an object reference left as it is: the base a walk overrides.
 objectRefLeaves :: (Applicative f) => ObjectRefChildren f
 objectRefLeaves =
   MkObjectRefChildren
@@ -4092,7 +4018,6 @@ onePerChildren visitFilter visitQuantity per = case per of
           _ -> per
      in back <$> visitQuantity (Quantity.Count (Count.MkCount within filter_ Aggregation.Members))
 
--- A picked act's one child: the slot an attach names, or the kind a counter is.
 pickedActChildren :: (Applicative f) => EffectChildren card ability f -> PickedAct.PickedAct -> f PickedAct.PickedAct
 pickedActChildren c act = case act of
   PickedAct.Caused _ -> pure act
@@ -4138,7 +4063,6 @@ data RuleChildren f = MkRuleChildren
     ruleLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
--- | Every child of a rule left as it is: the base a walk overrides.
 ruleLeaves :: (Applicative f) => RuleChildren f
 ruleLeaves =
   MkRuleChildren
@@ -4161,7 +4085,6 @@ playerScopeReads players = case players of
   PlayerScope.NamedBySource which -> sourcePlayerReads which
   PlayerScope.AttackedYou _ _ -> Just HistoryRead.Attacks
 
--- | playerScopeReads for the players a source names.
 sourcePlayerReads :: SourcePlayer.SourcePlayer -> Maybe HistoryRead.HistoryRead
 sourcePlayerReads which = case which of
   SourcePlayer.Enchanted -> Nothing
@@ -4200,7 +4123,6 @@ activationProhibitionChildren :: (Applicative f) => RuleChildren f -> Activation
 activationProhibitionChildren c (ActivationProhibition.MkActivationProhibition affected criteria name) =
   ActivationProhibition.MkActivationProhibition <$> ruleAffected c affected <*> ruleActivations c criteria <*> pure name
 
--- | An attach restriction's children.
 attachRestrictionChildren :: (Applicative f) => RuleChildren f -> AttachRestriction.AttachRestriction -> f AttachRestriction.AttachRestriction
 attachRestrictionChildren c (AttachRestriction.MkAttachRestriction affected attachers while spares) =
   AttachRestriction.MkAttachRestriction <$> ruleAffected c affected <*> ruleFilter c attachers <*> traverse (ruleCondition c) while <*> traverse (ruleFilter c) spares
@@ -4217,7 +4139,6 @@ attackRequirementChildren :: (Applicative f) => RuleChildren f -> AttackRequirem
 attackRequirementChildren c (AttackRequirement.MkAttackRequirement subject object_ while ifAttacking among arity) =
   AttackRequirement.MkAttackRequirement <$> ruleAffected c subject <*> pure object_ <*> traverse (ruleCondition c) while <*> traverse (ruleAffected c) ifAttacking <*> pure among <*> pure arity
 
--- | A block permission's children.
 blockPermissionChildren :: (Applicative f) => RuleChildren f -> BlockPermission.BlockPermission -> f BlockPermission.BlockPermission
 blockPermissionChildren c (BlockPermission.MkBlockPermission affected additional while) =
   BlockPermission.MkBlockPermission <$> ruleAffected c affected <*> traverse (ruleQuantity c) additional <*> traverse (ruleCondition c) while
@@ -4287,7 +4208,6 @@ data AffectedChildren f = MkAffectedChildren
     affectedAmount :: Quantity.Quantity -> f Quantity.Quantity
   }
 
--- | An Affected's children.
 affectedChildren :: (Applicative f) => AffectedChildren f -> Affected.Affected -> f Affected.Affected
 affectedChildren c affected = case affected of
   Affected.TheseObjects objects -> Affected.TheseObjects <$> affectedObjects c objects
@@ -4329,7 +4249,6 @@ data ModificationChildren ability f = MkModificationChildren
     modificationColors :: Set.Set Color.Color -> f (Set.Set Color.Color)
   }
 
--- | Every child of a Modification left as it is: the base a walk overrides.
 modificationLeaves :: (Applicative f) => ModificationChildren ability f
 modificationLeaves =
   MkModificationChildren
@@ -4348,7 +4267,6 @@ modificationLeaves =
       modificationColors = pure
     }
 
--- | A designator's written keyword, as modificationKeyword walks it.
 modificationDesignator :: (Applicative f) => ModificationChildren ability f -> KeywordDesignator.KeywordDesignator Keyword.Keyword -> f (KeywordDesignator.KeywordDesignator Keyword.Keyword)
 modificationDesignator c designator = case designator of
   KeywordDesignator.OfKeyword k -> KeywordDesignator.OfKeyword <$> modificationKeyword c k
@@ -4502,7 +4420,6 @@ data ManaChildren f = MkManaChildren
     manaDuration :: Duration.Duration -> f Duration.Duration
   }
 
--- | Every child of a mana payload left as it is: the base a walk overrides.
 manaLeaves :: (Applicative f) => ManaChildren f
 manaLeaves =
   MkManaChildren
@@ -4668,7 +4585,6 @@ data CopyChildren ability effect f = MkCopyChildren
     copyListedKeyword :: Keyword.Keyword -> f Keyword.Keyword
   }
 
--- | Every child of a copy or entry payload left as it is: the base a walk overrides.
 copyLeaves :: (Applicative f) => CopyChildren ability effect f
 copyLeaves =
   MkCopyChildren
@@ -4749,10 +4665,10 @@ withCountersChildren :: (Applicative f) => CopyChildren ability effect f -> With
 withCountersChildren c (WithCounters.MkWithCounters counters) = WithCounters.MkWithCounters <$> traverseCounters c counters
 
 -- | Each kind of counter in a row and its amount. Two kinds a walk maps onto
--- one merge into one amount, their sum (CR 208.2), rather than keeping an
--- arbitrary survivor: counters with the same name are interchangeable (CR
--- 122.1), so the two rows are one tally. The sum stays unevaluated, so a Count
--- in it is still read against the board the entry happens on.
+-- one merge into one amount, their sum, rather than keeping an arbitrary
+-- survivor: counters with the same name are interchangeable (CR 122.1). The sum
+-- stays unevaluated, so a Count in it is still read against the board the entry
+-- happens on.
 traverseCounters :: (Applicative f) => CopyChildren ability effect f -> Map.Map (CounterKind.CounterKind Keyword.Keyword) Quantity.Quantity -> f (Map.Map (CounterKind.CounterKind Keyword.Keyword) Quantity.Quantity)
 traverseCounters c =
   fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
@@ -4796,8 +4712,6 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> traverse (copySlot c) countersOf
         <*> traverse (copyFilter c) tappedIf
 
--- | A search's printed portion: its count by the quantity visit, its pile by
--- the slot visit.
 searchPortionChildren :: (Applicative f) => EffectChildren card ability f -> SearchPortion.SearchPortion -> f SearchPortion.SearchPortion
 searchPortionChildren c portion = case portion of
   SearchPortion.Top count -> SearchPortion.Top <$> onQuantity c count
@@ -4861,8 +4775,6 @@ data PermissionChildren f = MkPermissionChildren
     permissionLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
--- | Every child of a target slot, casting permission or activation
--- restriction left as it is: the base a walk overrides.
 permissionLeaves :: (Applicative f) => PermissionChildren f
 permissionLeaves =
   MkPermissionChildren
@@ -4969,7 +4881,6 @@ data CountChildren f = MkCountChildren
     countBasis :: CostBasis.CostBasis -> f CostBasis.CostBasis
   }
 
--- | Every child of a gate or a counter move left as it is: the base a walk overrides.
 countLeaves :: (Applicative f) => CountChildren f
 countLeaves =
   MkCountChildren
@@ -5001,7 +4912,6 @@ payGateChildren c (PayGate.MkPayGate payer grouping (CostChoice.MkCostChoice cos
 loopBodies :: ForEach.ForEach effect -> Seq.Seq effect
 loopBodies loop = ForEach.body loop <> Foldable.fold (ForEach.outcomes loop)
 
--- | The quantities a gate's X reads: a defined X's value, a chosen X's cap.
 gateXQuantities :: GateX.GateX -> [Quantity.Quantity]
 gateXQuantities gx = case gx of
   GateX.Defined quantity -> [quantity]
@@ -5026,7 +4936,6 @@ movedKindsChildren c kinds = case kinds of
   MovedKinds.EachAbsentKind -> pure kinds
   MovedKinds.UpToOneChosen -> pure kinds
 
--- | A counter removal's count's children.
 removalCountChildren :: (Applicative f) => CountChildren f -> RemovalCount.RemovalCount -> f RemovalCount.RemovalCount
 removalCountChildren c count = case count of
   RemovalCount.Exactly quantity -> RemovalCount.Exactly <$> countQuantity c quantity
@@ -5044,7 +4953,6 @@ libraryPlacementChildren c placement = case placement of
   LibraryPlacement.Beneath quantity -> LibraryPlacement.Beneath <$> countQuantity c quantity
   LibraryPlacement.BeneathOrBottom quantity -> LibraryPlacement.BeneathOrBottom <$> countQuantity c quantity
 
--- | An AimedAt's children: its players and its permanents filter.
 aimedAtChildren :: (Applicative f) => EffectChildren card ability f -> AimedAt.AimedAt -> f AimedAt.AimedAt
 aimedAtChildren c (AimedAt.MkAimedAt defenders kinds permanents) =
   AimedAt.MkAimedAt <$> onAimedPlayers c defenders <*> pure kinds <*> traverse (onFilter c) permanents

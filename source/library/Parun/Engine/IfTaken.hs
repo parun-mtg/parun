@@ -16,11 +16,9 @@ import qualified Parun.Types.IfTaken as IfTaken
 --
 -- Read off the fold's record of what ran, not the board (Clause.ifTaken says
 -- why); a name the fold has not reached has not run. ANY of the names is
--- enough, while the negative (Browbeat's "if no one does") holds when NONE ran.
--- Lich's "if you can't" holds when one did not run, since CR 118.3 refuses to
--- start a cost that cannot be paid in full (`exercises`; Egon, God of Death's
--- ruling of 2021-02-05). Asked BEFORE the other three, so a skipped clause
--- raises no prompt.
+-- enough, while the negative holds when NONE ran. "If you can't" holds when one
+-- did not run, since CR 118.3 refuses to start a cost that cannot be paid in
+-- full (`exercises`; Egon, God of Death's ruling of 2021-02-05).
 holds :: Set.Set ClauseIndex.ClauseIndex -> Clause.Clause card ability -> Bool
 holds ran clause = case Clause.ifTaken clause of
   Nothing -> True
@@ -28,7 +26,6 @@ holds ran clause = case Clause.ifTaken clause of
   Just (IfTaken.NoneTaken names) -> not (Foldable.any (\x -> Set.member x ran) names)
   Just (IfTaken.Couldnt names) -> not (Foldable.all (\x -> Set.member x ran) names)
 
--- The clauses an IfTaken names, whichever way it reads them.
 named :: IfTaken.IfTaken -> [ClauseIndex.ClauseIndex]
 named ifTaken = case ifTaken of
   IfTaken.AnyTaken clauses -> Foldable.toList clauses

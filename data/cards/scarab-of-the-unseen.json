@@ -24,22 +24,13 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachMatching",
+                            "type": "AttachedToBound",
                             "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Aura"
-                                },
-                                {
-                                  "type": "AttachedTo",
-                                  "value": {
-                                    "type": "IsBound",
-                                    "value": "target"
-                                  }
-                                }
-                              ]
+                              "filter": {
+                                "type": "HasSubtype",
+                                "value": "Aura"
+                              },
+                              "slot": "target"
                             }
                           },
                           "zone": "Hand"

@@ -297,13 +297,12 @@ readsPrevention =
           (grantedAbilityNames asking (const mempty))
 
 -- | The question whose answer is whether a tree asks if a permanent is tapped or
--- declared as an attacker, one asking it of its source alone answering `own`
--- (Parun.Engine.TapRole.readsStatus).
+-- declared as an attacker, one asking it of its source alone answering `own`.
 readsStatus :: Bool -> Asking Monoid.Any
 readsStatus own = readsSourceLinks {sourceLinks = mempty, status = Monoid.Any True, ownStatus = Monoid.Any own}
 
 -- | The question whose answer is whether a tree reads what its source's own
--- effects linked to objects (Parun.Engine.LinkReaders.readsOwnLinks).
+-- effects linked to objects.
 readsSourceLinks :: Asking Monoid.Any
 readsSourceLinks =
   MkAsking
@@ -346,28 +345,25 @@ slotReads =
     }
 
 -- | CR 607.2: the question whose answer is whether a tree reads the cards its
--- source exiled (Parun.Engine.LinkReaders.readsOwnExiles). Parun.EffectLintSpec's
--- "CR 607.2b a card reads what its source exiled exactly where its data names a
--- pile" holds it to the pool.
+-- source exiled. Parun.EffectLintSpec's "CR 607.2b a card reads what its source
+-- exiled exactly where its data names a pile" holds it to the pool.
 readsExilePile :: Asking Monoid.Any
 readsExilePile = readsSourceLinks {sourceLinks = mempty, exilePile = Monoid.Any True}
 
 -- | CR 607.2a: the question whose answer is whether a tree reads the cards its
--- source has ever exiled: their number, the last, their keywords or their
--- triggered abilities (Parun.Engine.LinkReaders.countsOwnExiles).
+-- source has ever exiled.
 readsExileTally :: Asking Monoid.Any
 readsExileTally = readsSourceLinks {sourceLinks = mempty, exileTally = Monoid.Any True}
 
 -- | CR 609.7a: the question whose answer is whether an ability refers to what
--- its source is attached to, by the attachment or by the slot it is bound under
--- (Parun.Engine.Referent.hostReferredTo). Parun.AbilitySlotLintSpec's
--- "CR 609.7a an ability refers to its host and its granter wherever its data
--- names one" holds it to the pool.
+-- its source is attached to, by the attachment or by the slot it is bound
+-- under. Parun.AbilitySlotLintSpec's "CR 609.7a an ability refers to its host
+-- and its granter wherever its data names one" holds it to the pool.
 refersToHost :: Asking Monoid.Any
 refersToHost = readsSourceLinks {sourceLinks = mempty, host = Monoid.Any True, slotRead = Monoid.Any . (== Binding.Engine.attachedHost)}
 
 -- | CR 609.7a: the question whose answer is the filters a cast trigger describes
--- the spell's targets by (Parun.Engine.Referent.spellTargetsReferredTo).
+-- the spell's targets by.
 describesSpellTargets :: Asking [Filter.Filter Keyword.Keyword]
 describesSpellTargets =
   MkAsking
@@ -389,14 +385,12 @@ describesSpellTargets =
     }
 
 -- | CR 201.5a / 609.7a: the question whose answer is whether a granted ability
--- refers to `granter`, the object that granted it, by the id its name was baked
--- to (Parun.Engine.Projection.bakeGranter) or by slot
--- (Parun.Engine.Referent.granterReferredTo).
+-- refers to `granter`, by the id its name was baked to
+-- (Parun.Engine.Projection.bakeGranter) or by slot.
 refersToGranter :: ObjectId.ObjectId -> Asking Monoid.Any
 refersToGranter granter = readsSourceLinks {sourceLinks = mempty, names = \named -> Monoid.Any (named granter), slotRead = Monoid.Any . (== Binding.Engine.grantingPermanent)}
 
--- | CR 609.7a: the question whose answer is whether a tree reads `slot`
--- (Parun.Engine.Referent.slotReferredTo).
+-- | CR 609.7a: the question whose answer is whether a tree reads `slot`.
 refersToSlot :: SlotName.SlotName -> Asking Monoid.Any
 refersToSlot slot = readsSourceLinks {sourceLinks = mempty, slotRead = Monoid.Any . (== slot)}
 
@@ -455,7 +449,6 @@ isTargetOfCast criterion = case criterion of
   Filter.TargetedBy (Filter.IsBound slot) -> slot == Binding.Engine.castSpell
   _ -> False
 
--- A filter judged of one zone's objects alone, that zone said.
 within :: Zone.Zone -> Filter.Filter keyword -> Filter.Filter keyword
 within zone criterion = Filter.And [Filter.IsInZone zone, criterion]
 
@@ -463,14 +456,12 @@ within zone criterion = Filter.And [Filter.IsInZone zone, criterion]
 slotNames :: (Semigroup r) => Asking r -> SlotName.SlotName -> r
 slotNames asking named = contextNames asking <> slotRead asking named
 
--- The slot a relation atom's actor reads.
 actorNames :: (Monoid r) => Asking r -> Actor.Actor -> r
 actorNames asking actor = case actor of
   Actor.Candidate -> mempty
   Actor.Source -> mempty
   Actor.InSlot slot -> slotNames asking slot
 
--- The slot a damage look-back's party reads.
 damagedPartyNames :: (Monoid r) => Asking r -> DamagedParty.DamagedParty -> r
 damagedPartyNames asking party = case party of
   DamagedParty.Related _ -> mempty
@@ -481,9 +472,8 @@ damagedPartyNames asking party = case party of
   DamagedParty.Another _ -> mempty
   DamagedParty.Candidate -> mempty
 
--- A history read of the turn a tally or an arrival count names: the turn in progress is read
--- (CR 733.3), as is a window reaching it, and a finished turn's log, last turn's
--- or a player's own last, which no loop of this turn can grow, is not.
+-- The turn in progress is read (CR 733.3), as is a window reaching it; a
+-- finished turn's log, which no loop of this turn can grow, is not.
 turnHistory :: (Monoid r) => Asking r -> WhichTurn.WhichTurn -> HistoryRead.HistoryRead -> r
 turnHistory asking which reading = case which of
   WhichTurn.ThisTurn -> history asking reading
@@ -492,10 +482,9 @@ turnHistory asking which reading = case which of
   WhichTurn.TheirLastTurn -> mempty
   WhichTurn.ThisGame -> history asking reading
 
--- Whether an atom reading the resolution context -- an enclosing target slot's
--- amount, an attach's subject, a baked crew or attachment set -- might name the
--- object. The same answer as a slot read, since a stored row's context is its
--- environment.
+-- An atom reading the resolution context -- an enclosing target slot's amount,
+-- an attach's subject, a baked crew or attachment set. The same answer as a slot
+-- read, since a stored row's context is its environment.
 contextNames :: Asking r -> r
 contextNames = context
 
@@ -527,8 +516,8 @@ contextNames = context
 -- may be one of the two, so it is recursed into.
 filterNames :: (Monoid r) => Asking r -> Filter.Filter Keyword.Keyword -> r
 filterNames asking criterion = case criterion of
-  -- CR 609.7a: Orvar, the All-Form's "other permanents you control" it targets
-  -- are the targets the rest of the conjunction describes.
+  -- CR 609.7a: the targets a cast trigger's spell has are those the rest of the
+  -- conjunction describes.
   Filter.And nested ->
     let (targeting, rest) = List.partition isTargetOfCast (foldMap conjuncts nested)
      in foldMap (const (aimed asking (Filter.And rest) <> slotNames asking Binding.Engine.castSpell)) targeting <> foldMap (if Foldable.any isSource rest then ownNames asking else filterNames asking) rest
@@ -688,7 +677,6 @@ candidateIdNames asking x = case x of
   CandidateId.OfPermanent permanentCandidate -> permanentCandidateNames asking permanentCandidate
   CandidateId.OfFloating floatingCandidate -> floatingCandidateNames asking floatingCandidate
 
--- A printed card, every face of it, and the cards its faces create.
 cardNames :: (Monoid r) => Asking r -> Card.Card -> r
 cardNames asking = Const.getConst . Children.cardChildren (Const.Const . faceNames asking (cardNames asking))
 
@@ -735,9 +723,9 @@ chosenPermanentsNames asking chosen =
         | otherwise = chosen
    in Const.getConst (Children.chosenPermanentsChildren (objectRefVisitors asking) confined)
 
--- Parun.Engine.Children's traversal at Const. FromAnywhere's read of the zone
--- moves (CR 400.7j) is refLooksBack; the slot it follows names the EARLIER id,
--- which Parun.Engine.Interchangeable.lone searches for.
+-- FromAnywhere's read of the zone moves (CR 400.7j) is refLooksBack; the slot
+-- it follows names the EARLIER id, which Parun.Engine.Interchangeable.lone
+-- searches for.
 objectRefVisitors :: (Monoid r) => Asking r -> Children.ObjectRefChildren (Const.Const r)
 objectRefVisitors asking =
   Children.MkObjectRefChildren
@@ -755,7 +743,6 @@ objectRefVisitors asking =
 combatRestrictionNames :: (Monoid r) => Asking r -> CombatRestriction.CombatRestriction -> r
 combatRestrictionNames asking = Const.getConst . Children.combatRestrictionChildren (ruleVisitors asking)
 
--- Parun.Engine.Children's traversal at Const.
 ruleVisitors :: (Monoid r) => Asking r -> Children.RuleChildren (Const.Const r)
 ruleVisitors asking =
   Children.MkRuleChildren
@@ -769,8 +756,7 @@ ruleVisitors asking =
       Children.ruleLooksBack = Const.Const . history asking
     }
 
--- Parun.Engine.Children's traversal at Const. No condition reads the history
--- itself; those reads sit in its Quantities.
+-- No condition reads the history itself; those reads sit in its Quantities.
 conditionNames :: (Monoid r) => Asking r -> Condition.Condition -> r
 conditionNames asking =
   Const.getConst
@@ -792,8 +778,7 @@ controllerRelationNames asking x = case x of
 copyExceptionNames :: (Monoid r) => Asking r -> (ability -> r) -> (count -> Const.Const r count) -> CopyException.CopyException count ability -> Const.Const r (CopyException.CopyException count ability)
 copyExceptionNames asking onAbility onCount = Children.copyExceptionChildren onCount (copyVisitors asking onAbility (const mempty))
 
--- Parun.Engine.Children's traversal at Const. A subtype, a colour and a type
--- line name no object and read no history.
+-- A subtype, a colour and a type line name no object and read no history.
 copyVisitors :: (Monoid r) => Asking r -> (ability -> r) -> (effect -> r) -> Children.CopyChildren ability effect (Const.Const r)
 copyVisitors asking onAbility onEffect =
   Children.MkCopyChildren
@@ -835,13 +820,12 @@ costComponentNames :: (Monoid r) => Asking r -> CostComponent.CostComponent Keyw
 costComponentNames asking component = paidManaNames asking component <> Const.getConst (Children.costComponentChildren (costVisitors asking) component)
 
 -- A component's own reference to what the source is attached to: "enchanted
--- creature's mana cost" (Merseine).
+-- creature's mana cost".
 paidManaNames :: (Monoid r) => Asking r -> CostComponent.CostComponent keyword -> r
 paidManaNames asking component = case component of
   CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> host asking
   _ -> mempty
 
--- The visitors costNames and costComponentNames share.
 costVisitors :: (Monoid r) => Asking r -> Children.CostChildren Keyword.Keyword (Const.Const r)
 costVisitors asking =
   Children.MkCostChildren
@@ -897,7 +881,6 @@ keywordCostRestrictionNames asking = Const.getConst . Children.keywordCostRestri
 targetRestrictionNames :: (Monoid r) => Asking r -> TargetRestriction.TargetRestriction Affected.Affected -> r
 targetRestrictionNames asking = Const.getConst . Children.targetRestrictionChildren (ruleVisitors asking)
 
--- Parun.Engine.Children's traversal at Const.
 damagePatternNames :: (Monoid r) => Asking r -> DamagePattern.DamagePattern -> r
 damagePatternNames asking =
   Const.getConst
@@ -921,7 +904,6 @@ dungeonRoomNames :: (Monoid r) => Asking r -> (card -> r) -> DungeonRoom.Dungeon
 dungeonRoomNames asking onCard x = case x of
   DungeonRoom.MkDungeonRoom _name ability _exits -> modalNames asking onCard (grantedAbilityNames asking onCard) ability
 
--- Parun.Engine.Children's traversal at Const.
 durationNames :: (Monoid r) => Asking r -> Duration.Duration -> r
 durationNames asking x =
   let own = case x of
@@ -929,8 +911,6 @@ durationNames asking x =
         _ -> mempty
    in own <> Const.getConst (Children.durationChildren (durationVisitors asking) x)
 
--- The event that ends a duration, through the same visitors: Expiry.OnEvent
--- holds one too.
 durationEventNames :: (Monoid r) => Asking r -> DurationEvent.DurationEvent -> r
 durationEventNames asking x =
   let own = case x of
@@ -949,10 +929,8 @@ durationVisitors asking =
       Children.durationObject = \oid -> Const.Const (names asking (== oid))
     }
 
--- Parun.Engine.Children's traversal at Const: every child an effect holds,
--- each through its own walk, and the history an effect constructor reads
--- itself (ChooseCastSpell's casts). Every other read of the history or
--- prevention sits in a child (a Quantity, an ObjectRef, a keyword).
+-- Every read of the history or prevention sits in a child, ChooseCastSpell's
+-- casts in Children.onLooksBack.
 effectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Effect.Effect card ability -> r
 effectNames asking onCard onAbility x =
   let own = case x of
@@ -1015,8 +993,6 @@ entryRidersNames asking onAbility = Const.getConst . Children.entryRidersChildre
 expiryNames :: (Monoid r) => Asking r -> Expiry.Expiry -> r
 expiryNames asking = Const.getConst . Children.expiryChildren (storedVisitors asking)
 
--- What a stored row's children answer: its effects and ability through their
--- own walks, a slot through slotNames, an object id outright.
 storedVisitors :: (Monoid r) => Asking r -> Children.StoredChildren (Const.Const r)
 storedVisitors asking =
   Children.MkStoredChildren
@@ -1109,7 +1085,7 @@ floatingCandidateNames asking x = case x of
 -- A granted ability's slots are its OWN: each read resolves against the
 -- bindings of the stack object it becomes or of the object it is granted to,
 -- which Parun.Engine.Interchangeable.namedByAnother searches and whole-object
--- Eq compares. So inside one, every slot read is Searched, whatever the row
+-- Eq compares. So inside one a slot read answers no `context`, whatever the row
 -- granting it stores.
 grantedAbilityNames :: (Monoid r) => Asking r -> (card -> r) -> GrantedAbility.GrantedAbility card -> r
 grantedAbilityNames asking onCard =
@@ -1117,10 +1093,9 @@ grantedAbilityNames asking onCard =
       onAbility = grantedAbilityNames own onCard
    in Const.getConst . Children.grantedAbilityChildren (abilityVisitors own onCard onAbility (effectNames own onCard onAbility))
 
--- An ability record's children, each through its own walk; card, ability and
--- effect are answered by the functions the caller passes for them. The history
--- reads sit in the children (a trigger's "only once" rider, a restriction's
--- step), so no record answers one itself.
+-- Card, ability and effect are answered by the functions the caller passes for
+-- them. The history reads sit in the children (a trigger's "only once" rider, a
+-- restriction's step), so no record answers one itself.
 abilityVisitors :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> (effect -> r) -> Children.AbilityChildren card ability effect (Const.Const r)
 abilityVisitors asking onCard onAbility onEffect =
   Children.MkAbilityChildren
@@ -1152,9 +1127,8 @@ inZoneNames :: (Monoid r) => Asking r -> InZone.InZone -> r
 inZoneNames asking x = case x of
   InZone.MkInZone _zone player -> playerRefNames asking player
 
--- A keyword through its children, each through its own walk. Its history
--- reads are the events Children.keywordChildren says the engine looks back
--- over to expand or pay it.
+-- Its history reads are the events Children.keywordChildren says the engine
+-- looks back over to expand or pay it.
 keywordNames :: (Monoid r) => Asking r -> Keyword.Keyword -> r
 keywordNames asking =
   Const.getConst
@@ -1187,8 +1161,7 @@ manaAdditionNames asking = Const.getConst . Children.manaAdditionChildren (manaV
 manaRestrictionNames :: (Monoid r) => Asking r -> ManaRestriction.ManaRestriction -> r
 manaRestrictionNames asking = Const.getConst . Children.manaRestrictionChildren (manaVisitors asking)
 
--- Parun.Engine.Children's traversal at Const. Mana's type names no object and
--- reads no history.
+-- Mana's type names no object and reads no history.
 manaVisitors :: (Monoid r) => Asking r -> Children.ManaChildren (Const.Const r)
 manaVisitors asking =
   Children.manaLeaves
@@ -1230,11 +1203,9 @@ measureNames asking x = case x of
   Measure.ActivatedAbilityCount -> mempty
   Measure.TotalKeywordValue _ -> mempty
 
--- Parun.Engine.Children's traversal at Const.
 modalNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Modal.Modal card ability -> r
 modalNames asking onCard onAbility = Const.getConst . Children.modalChildren (modalVisitors asking onCard onAbility)
 
--- What a modal's children answer, each through its own walk.
 modalVisitors :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Children.ModalChildren card ability (Const.Const r)
 modalVisitors asking onCard onAbility =
   Children.MkModalChildren
@@ -1249,8 +1220,8 @@ modalVisitors asking onCard onAbility =
       Children.modalTargetSlot = Const.Const . targetSlotNames asking
     }
 
--- Parun.Engine.Children's traversal at Const. A lost ability's name names the
--- objects that acquired it; a subtype or colour names none.
+-- A lost ability's name names the objects that acquired it; a subtype or colour
+-- names none.
 modificationNames :: (Monoid r) => Asking r -> (ability -> r) -> Modification.Modification ability -> r
 modificationNames asking onAbility x =
   let own = case x of
@@ -1328,8 +1299,6 @@ operandNames asking x = case x of
 payGateNames :: (Monoid r) => Asking r -> PayGate.PayGate -> r
 payGateNames asking = Const.getConst . Children.payGateChildren (countVisitors asking)
 
--- Parun.Engine.Children's pay gate, counter move, counter removal and library
--- placement traversal at Const.
 countVisitors :: (Monoid r) => Asking r -> Children.CountChildren (Const.Const r)
 countVisitors asking =
   Children.MkCountChildren
@@ -1555,8 +1524,7 @@ recipientNames asking x = case x of
 removalCountNames :: (Monoid r) => Asking r -> RemovalCount.RemovalCount -> r
 removalCountNames asking = Const.getConst . Children.removalCountChildren (countVisitors asking)
 
--- A replacement effect through its children, each through its own walk. The
--- history reads sit in the children (a draw-step exception, bloodthirst).
+-- The history reads sit in the children (a draw-step exception, bloodthirst).
 replacementEffectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> (effect -> r) -> ReplacementEffect.ReplacementEffect card ability effect -> r
 replacementEffectNames asking onCard onAbility onEffect =
   Const.getConst
@@ -1604,7 +1572,6 @@ specialActionNames asking onCard x = case x of
   SpecialAction.IgnoreThisUntilEndOfTurn _abilityName cost -> costNames asking cost
   SpecialAction.PerformAsASorcery effects -> foldMap (effectNames asking onCard (grantedAbilityNames asking onCard)) effects
 
--- CR 102.1: a named player's turn reads whatever its reference reads.
 turnScopeNames :: (Monoid r) => Asking r -> TurnScope.TurnScope -> r
 turnScopeNames asking x = case x of
   TurnScope.PlayersTurn playerRef -> playerRefNames asking playerRef
@@ -1620,9 +1587,8 @@ staticAbilityNames asking onAbility = Const.getConst . Children.staticAbilityChi
 targetSlotNames :: (Monoid r) => Asking r -> TargetSlot.TargetSlot -> r
 targetSlotNames asking = Const.getConst . Children.targetSlotChildren (permissionVisitors asking)
 
--- Parun.Engine.Children's traversal at Const. "Before this step"'s read of
--- when steps began is permissionLooksBack; a printed colour of mana names
--- nothing.
+-- "Before this step"'s read of when steps began is permissionLooksBack; a
+-- printed colour of mana names nothing.
 permissionVisitors :: (Monoid r) => Asking r -> Children.PermissionChildren (Const.Const r)
 permissionVisitors asking =
   Children.MkPermissionChildren
@@ -1643,10 +1609,9 @@ toughnessNames :: (Monoid r) => Asking r -> Toughness.Toughness -> r
 toughnessNames asking x = case x of
   Toughness.MkToughness unwrap -> quantityNames asking unwrap
 
--- A trigger condition through its children, each through its own walk. The
--- one condition answering itself reads what its source's prevention stopped
--- (CR 615.13); the history reads sit in the children (an ordinal, a
--- frequency, a turn scope's player).
+-- The one condition answering itself reads what its source's prevention stopped
+-- (CR 615.13); the history reads sit in the children (an ordinal, a frequency, a
+-- turn scope's player).
 triggerConditionNames :: (Monoid r) => Asking r -> TriggerCondition.TriggerCondition -> r
 triggerConditionNames asking x = case x of
   TriggerCondition.SelfPreventsDamage filter_ -> prevention asking <> filterNames asking filter_

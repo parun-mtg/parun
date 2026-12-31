@@ -12,8 +12,8 @@ import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.TypeLine as TypeLine
 
--- | The note of a card removed from the draft face up (Animus of Predation),
--- by its characteristics off the stack.
+-- | The note of a card removed from the draft face up, by its characteristics off
+-- the stack.
 removed :: Card.Card -> DraftNote.DraftNote
 removed card =
   let face = Card.Engine.combined card

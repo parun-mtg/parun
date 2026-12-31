@@ -43,8 +43,7 @@ grants optionOn pc =
     && Set.member CardType.Creature (PC.cardTypes pc)
     && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
 
--- | CR 804.2: "{T}: Target teammate gains control of this creature. Activate
--- only as a sorcery."
+-- | CR 804.2.
 ability :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ability =
   let slot = TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Teammate)))
@@ -56,7 +55,6 @@ ability =
             Mint.oneModeTargeting (Map.singleton teammate slot) (Seq.singleton effect),
           ActivatedAbility.maximumX = [],
           ActivatedAbility.definedX = Nothing,
-          -- CR 307.5's sorcery timing.
           ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
@@ -66,6 +64,5 @@ ability =
           ActivatedAbility.chosenPlayer = Nothing
         }
 
--- The slot CR 804.2's one target is chosen into.
 teammate :: SlotName.SlotName
 teammate = SlotName.MkSlotName (Text.pack "teammate")

@@ -96,59 +96,17 @@
                                     "type": "SetBasePowerToughness",
                                     "value": {
                                       "power": {
-                                        "type": "Count",
+                                        "type": "ObjectCounters",
                                         "value": {
-                                          "aggregation": {
-                                            "type": "Total",
-                                            "value": {
-                                              "type": "ObjectCounters",
-                                              "value": {
-                                                "type": "Named",
-                                                "value": "charge"
-                                              }
-                                            }
-                                          },
-                                          "filter": {
-                                            "type": "IsSource"
-                                          },
-                                          "scope": {
-                                            "type": "InZone",
-                                            "value": {
-                                              "player": {
-                                                "type": "Relative",
-                                                "value": "AnyPlayer"
-                                              },
-                                              "zone": "Battlefield"
-                                            }
-                                          }
+                                          "type": "Named",
+                                          "value": "charge"
                                         }
                                       },
                                       "toughness": {
-                                        "type": "Count",
+                                        "type": "ObjectCounters",
                                         "value": {
-                                          "aggregation": {
-                                            "type": "Total",
-                                            "value": {
-                                              "type": "ObjectCounters",
-                                              "value": {
-                                                "type": "Named",
-                                                "value": "charge"
-                                              }
-                                            }
-                                          },
-                                          "filter": {
-                                            "type": "IsSource"
-                                          },
-                                          "scope": {
-                                            "type": "InZone",
-                                            "value": {
-                                              "player": {
-                                                "type": "Relative",
-                                                "value": "AnyPlayer"
-                                              },
-                                              "zone": "Battlefield"
-                                            }
-                                          }
+                                          "type": "Named",
+                                          "value": "charge"
                                         }
                                       }
                                     }

@@ -50,9 +50,8 @@ setUp teams emperors gs =
         Nothing -> Just set
         Just _ -> Nothing
 
--- CR 809.6a: each general's range reaches the nearest general of an opposing
--- team, and each emperor's the second nearest. A player with too few opposing
--- generals at the table gets no entry, an unlimited range.
+-- CR 809.6a. A player with too few opposing generals at the table gets no entry,
+-- an unlimited range.
 ranges :: Teams.Teams -> Emperors.Emperors -> [PlayerId.PlayerId] -> Map.Map PlayerId.PlayerId Natural.Natural
 ranges teams emperors seats =
   let apart a b = case (List.elemIndex a seats, List.elemIndex b seats) of
@@ -73,9 +72,7 @@ ranges teams emperors seats =
         )
 
 -- | CR 809.5b / 809.5c: the players who leave the game alongside these
--- departures -- the teammates still playing of each departing emperor, losing
--- when the emperor loses or concedes and drawing when the emperor draws. None
--- outside the Emperor variant.
+-- departures. None outside the Emperor variant.
 fallsWith :: Departure.Departure -> [PlayerId.PlayerId] -> GameState.GameState -> [(Departure.Departure, PlayerId.PlayerId)]
 fallsWith reason leaving gs =
   let settings = MatchScope.settings (GameState.match gs)

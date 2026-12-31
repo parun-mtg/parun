@@ -12,7 +12,6 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 
--- | The kind of the prompt.
 promptKindOf :: Prompt.Prompt r -> PromptKind.PromptKind
 promptKindOf prompt = case prompt of
   Prompt.ChooseAction {} -> PromptKind.ChooseAction

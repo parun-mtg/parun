@@ -30,14 +30,13 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
--- | CR 718.2: this player's Attraction deck, top card first.
+-- | CR 718.2: top card first.
 deckOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 deckOf = Game.sideDeckOf SideDeck.Attraction
 
--- | CR 718.4 and the Unstable FAQ: does this player control a permanent of this
--- subtype -- an Attraction for the roll to visit, a Contraption for the crank?
--- Read off the projection, the subtype being a characteristic, against one
--- gather rather than one per permanent.
+-- | CR 718.4 and the Unstable FAQ: an Attraction for the roll to visit, a
+-- Contraption for the crank. Read off the projection, against one gather rather
+-- than one per permanent.
 controlsSubtype :: Subtype.Subtype -> PlayerId.PlayerId -> GameState.GameState -> Bool
 controlsSubtype subtype pid gs =
   let cands = Projection.gather gs

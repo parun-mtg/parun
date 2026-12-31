@@ -208,11 +208,9 @@ subjectOf prompt = case prompt of
 
 -- WHO ANSWERS a prompt: the Decider it carries (CR 724.5), not the PlayerId the
 -- prompt is about; the two differ only while a CR 724.1 or CR 724.2 effect is
--- running. Prompt.Concede answers with its own seat (CR 724.6), and the random
--- and shuffle prompts answer Nothing, since no seat makes those.
+-- running. Prompt.Concede answers with its own seat (CR 724.6).
 --
--- Total on purpose, with no wildcard: a hand-kept catalog over a GADT this size
--- drifts silently.
+-- No wildcard on purpose: a new prompt must be classified here.
 deciderOf :: Prompt.Prompt r -> Maybe PlayerId.PlayerId
 deciderOf prompt = case prompt of
   Prompt.ChooseAction decider _ _ -> Just (Decider.unwrap decider)

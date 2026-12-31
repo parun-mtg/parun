@@ -1,8 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.58a, cloak. The LISTING is the rule's and never a card's, which is
--- why this is an opcode rather than an Effect.MoveToZone carrying the rider a
--- manifest card writes.
+-- | CR 701.58a, cloak. The LISTING is the rule's and never a card's.
 --
 -- There is no GameEvent here: no printing says "whenever a player cloaks"
 -- (Scryfall @o:"cloaks"@, 2026-09-18).
@@ -34,12 +32,9 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.58a's second and third sentences as one rider: CR 702.168b's listing
--- (FaceDownCharacteristics.disguisedValue), under a reason of this rule's own
--- so that the permanent is turnable by CR 701.58b's procedure and not
--- disguise's.
---
--- The tap state is the effect's (CR 110.5b), Become Anonymous's "They enter
--- tapped"; the rule states none.
+-- under a reason of this rule's own, so that the permanent is turnable by CR
+-- 701.58b's procedure and not disguise's. The tap state is the effect's (CR
+-- 110.5b).
 riders :: TapState.TapState -> EntryRiders.EntryRiders Natural.Natural ability
 riders tapped =
   EntryRiders.defaultValue
@@ -60,21 +55,16 @@ riders tapped =
 -- prohibits leaves the card where it was (CR 701.58f).
 --
 -- The permanent enters under the player who cloaked (CR 110.2a), whoever's
--- library the card came off. The scenario
--- etrata-deadly-fugitive-cloaks-the-top-card-of-the-damaged-opponent-s-library-under-her
--- proves it.
---
--- The result is the permanent put onto the battlefield, none when the move was
--- cancelled or replaced elsewhere.
+-- library the card came off
+-- (etrata-deadly-fugitive-cloaks-the-top-card-of-the-damaged-opponent-s-library-under-her).
 cloak :: Settle.Settle -> TapState.TapState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 cloak settle tapped cloaker card = do
   entered <- Event.changeZoneEntering settle card Zone.Battlefield LibraryPosition.defaultValue (riders tapped) (Just cloaker)
   stillOnBattlefield entered
 
 -- | `cloak` over cards that enter together, as one event (CR 608.2f): several
--- not cloaked "from a single library" (CR 701.58e), Expose the Culprit's exiled
--- pile. One board, one order for what applies as they enter and one for their
--- timestamps, Event.changeZonesTogether's posture.
+-- not cloaked "from a single library" (CR 701.58e). One board, one order for
+-- what applies as they enter and one for their timestamps.
 cloakTogether :: Settle.Settle -> TapState.TapState -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 cloakTogether settle tapped cloaker cards = (<* Settle.entryEffects settle (const True)) . Event.simultaneously . Event.together $ do
   before <- State.get

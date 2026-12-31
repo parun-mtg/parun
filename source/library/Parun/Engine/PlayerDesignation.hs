@@ -9,9 +9,8 @@
 -- CR 702.131d and CR 702.195c put the reapplication of continuous effects after
 -- the gain and before the trigger check, so the board an event's triggers are
 -- checked against (Event.Trigger.battlefieldCandidates) is sampled with the
--- marks it owes granted (`owing`). Proved by
--- data/scenarios/player-designation's cr-702-131b-*, cr-702-131d-* and
--- cr-702-195c-* scenarios.
+-- marks it owes granted (`owing`; data/scenarios/player-designation's
+-- cr-702-131b-*, cr-702-131d-* and cr-702-195c-* scenarios).
 --
 -- CR 702.131a, ascend on an instant or sorcery, is a spell ability instead,
 -- performed once as the spell resolves (`ascendOnSpellResolution`).
@@ -42,10 +41,9 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 
 -- | CR 702.131b \/ 702.195a, checked after an action of a resolution and at a CR
--- 117.5 boundary: grant every mark a player is owed. Reports whether it granted any, which is what keeps
--- Engine.performSettle's loop going -- a mark gained here turns on the "as long
--- as you have" clauses that read it, and CR 702.131d\/702.195c want those applied
--- before triggers are checked. `pcs` is the current state's whole-board
+-- 117.5 boundary. Reports whether it granted any, which keeps
+-- Engine.performSettle's loop going: CR 702.131d\/702.195c want a gain's effects
+-- applied before triggers are checked. `pcs` is the current state's whole-board
 -- projection.
 settle :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
 settle pcs = do
@@ -62,19 +60,10 @@ owing pcs gs = case gaining pcs gs of
 -- | The condition half of both rules, read off the pre-pass projection so every
 -- gain in one settle judges the same board.
 --
--- The projected keywords and types, never the printed ones: the layer system
--- grants and removes both.
---
--- Membership of the carrier, not a count: a second copy grants nothing extra,
--- and the "you don't have" clause keeps a mark from being granted twice.
---
 -- The carriers are the permanents each player controls and the face-up plane or
 -- phenomenon cards in the command zone, each carried by every player its "you"
--- names, who count their permanents together (CR 901.6, 901.12c:
--- Plane.planarYous). Proved by
--- data/scenarios/planechase/the-golden-city-of-orazca-blesses-its-planar-controller-with-ten-permanents.json
--- and
--- data/scenarios/planechase/cr-901-12c-the-golden-city-of-orazca-blesses-the-planar-team-for-its-ten-permanents.json.
+-- names, who count their permanents together (CR 901.6, 901.12c;
+-- data/scenarios/planechase/cr-901-12c-the-golden-city-of-orazca-blesses-the-planar-team-for-its-ten-permanents.json).
 --
 -- Nobody gains one while a permanent's as-enters effects run (CR 614.12): it is
 -- on the battlefield here before the entry is over. A fence: what a card in
@@ -85,13 +74,9 @@ owing pcs gs = case gaining pcs gs of
 gaining :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
 gaining pcs gs =
   let battlefield = Set.toList (GameState.battlefield gs)
-      -- Hoisted, as Event.Trigger.stateTriggersOn's is: per permanent, the
-      -- grant walk cost the square of the board (#9339).
+      -- Hoisted: per permanent, the grant walk cost the square of the board.
       grants = Projection.controlGrants gs
       controlled = Maybe.mapMaybe (\oid -> fmap ((,) oid) (Projection.controllerOfGiven grants oid gs)) battlefield
-      -- CR 901.12c: a face-up planar card's "you" is the planar team
-      -- (Plane.planarYous): the team's permanents count, and each member gets
-      -- the mark.
       planar =
         do
           oid <- Set.toAscList (GameState.command gs)
@@ -120,29 +105,20 @@ gaining pcs gs =
             <> owed Keyword.Storied PlayerDesignation.EnduringStory 3 storyMaterial
         else []
 
--- | CR 702.195a's filter: "permanents that are artifacts, Sagas, and\/or
--- legendary". A disjunction over three different characteristics -- a card type,
--- a subtype and a supertype -- which is why it is spelled out rather than folded
--- into one membership test.
+-- | CR 702.195a's filter.
 storyMaterial :: PC.ProjectedCharacteristics -> Bool
 storyMaterial pc =
   Set.member CardType.Artifact (PC.cardTypes pc)
     || Set.member Subtype.Saga (PC.subtypes pc)
     || Set.member Supertype.Legendary (PC.supertypes pc)
 
--- | The ACTION half of both rules: "you get\/have [the mark] for the rest of the
--- game". A set-insert and nothing else -- CR 702.131c and CR 702.195b give each
--- mark no rules meaning beyond being a marker, and no rule takes either back.
+-- | CR 702.131c / 702.195b: no rule takes either mark back.
 grant :: PlayerId.PlayerId -> PlayerDesignation.PlayerDesignation -> GameState.GameState -> GameState.GameState
 grant pid mark gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.designations = Set.insert mark (Player.designations p)}) pid (GameState.players gs)}
 
--- | CR 702.131a: the spell ability an instant or sorcery with ascend performs
--- as it resolves. A one-shot rather than `settle`'s standing check: reaching
+-- | CR 702.131a. A one-shot rather than `settle`'s standing check: reaching
 -- ten permanents later in the turn grants nothing.
---
--- The keyword and the card types are read off the projection rather than off
--- the printed face (CR 613.1f, 613.1d).
 --
 -- The card type test is a regression fence: the only object it excludes is a
 -- resolving permanent spell with ascend, and `settle` hands that the same mark
@@ -157,14 +133,11 @@ ascendOnSpellResolution oid controller =
         let ascends =
               Map.member Keyword.Ascend (Projection.keywordsOf oid gs)
                 && Keyword.Engine.isSpellCard (Projection.cardTypesOf oid gs)
-            -- "You don't have the city's blessing" is a guard the set-insert would not
-            -- need; it is here because rule 702.131a states it, and because a second
-            -- grant must stay unobservable.
+            -- CR 702.131a states the guard, which the set-insert would not need.
             unblessed = not (maybe False (Set.member PlayerDesignation.CitysBlessing . Player.designations) (Map.lookup controller (GameState.players gs)))
         Monad.when (ascends && unblessed && controls gs >= citysBlessingThreshold) $
           State.modify' (grant controller PlayerDesignation.CitysBlessing)
 
--- | CR 702.131a's and CR 702.131b's shared "ten or more permanents". One constant
--- so the spell half and the static half cannot drift apart.
+-- | CR 702.131a and CR 702.131b.
 citysBlessingThreshold :: Int
 citysBlessingThreshold = 10

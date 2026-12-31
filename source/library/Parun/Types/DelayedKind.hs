@@ -2,10 +2,12 @@
 
 module Parun.Types.DelayedKind where
 
+import qualified Numeric.Natural as Natural
+
 -- | What an armed delayed triggered ability is, which a "boon" condition reads.
 data DelayedKind
   = -- | CR 603.7: an ordinary delayed triggered ability.
     Ordinary
-  | -- | A one-time boon: a single-use triggered ability with no source (Tenacious Pup's ruling).
-    OneTimeBoon
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  | -- | A boon, by how many times it has yet to trigger (Tenacious Pup's ruling, of a one-time one).
+    Boon Natural.Natural
+  deriving (Eq, Ord, Show)

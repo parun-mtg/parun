@@ -372,6 +372,7 @@ library
     Parun.Codec.Board
     Parun.Codec.BoardSpec
     Parun.Codec.Bolster
+    Parun.Codec.Boon
     Parun.Codec.Booster
     Parun.Codec.BoosterLayout
     Parun.Codec.BoosterSheet
@@ -2750,6 +2751,7 @@ library
     Parun.Oracle.Syntax.Noun
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Offer
+    Parun.Oracle.Syntax.Overload
     Parun.Oracle.Syntax.Past
     Parun.Oracle.Syntax.Paying
     Parun.Oracle.Syntax.Payment
@@ -3115,6 +3117,7 @@ library
     Parun.Types.Board
     Parun.Types.Bolster
     Parun.Types.Bookkeeping
+    Parun.Types.Boon
     Parun.Types.Booster
     Parun.Types.BoosterLayout
     Parun.Types.BoosterSheet

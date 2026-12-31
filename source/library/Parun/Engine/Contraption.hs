@@ -46,13 +46,12 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Subtype as Subtype
 
 -- | The FAQ's assemble: this player, or the permanent assembling for them,
--- which Steamflogger Boss's row reads, reveals the top card of their
--- Contraption deck and puts it face up onto one of their sprockets, chosen
--- for each Contraption apart. Proposed first as WouldPerform, so a row can
--- change how many. An empty deck assembles nothing and loses nobody the game.
--- Each is an event of its own, so an intervening "if" reads the board before
--- the next (CR 603.4):
--- cr-603-4-guardian-project-reads-the-first-of-two-assembled-arms-depots-before-the-second.
+-- reveals the top card of their Contraption deck and puts it face up onto one of
+-- their sprockets, chosen for each Contraption apart. Proposed first as
+-- WouldPerform, so a row can change how many. An empty deck assembles nothing
+-- and loses nobody the game. Each is an event of its own, so an intervening "if"
+-- reads the board before the next (CR 603.4;
+-- cr-603-4-guardian-project-reads-the-first-of-two-assembled-arms-depots-before-the-second).
 assemble :: Settle.Settle -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 assemble settle assembler pid = do
   outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Assemble assembler pid 1)
@@ -70,7 +69,7 @@ assembleOne settle pid = do
     picked <- Game.chooseAmong (\decider who -> Prompt.ChooseDesignation decider who oid) pid (NonEmpty.toList Sector.sprockets)
     Foldable.for_ picked (State.modify' . putOnSprocket oid)
 
--- Mark this permanent as on this sprocket, and on no other.
+-- On this sprocket, and on no other.
 putOnSprocket :: ObjectId.ObjectId -> Designation.Designation -> GameState.GameState -> GameState.GameState
 putOnSprocket oid sprocket gs =
   let move o = o {Object.designations = Set.insert sprocket (Set.filter (not . Sector.isSprocket) (Object.designations o))}
@@ -100,27 +99,23 @@ reassemble gainControl pid oids = Foldable.for_ oids $ \oid -> do
 
 -- | The FAQ: "any Contraption that's on the battlefield and wasn't assembled
 -- immediately heads to the scrapyard" -- a Contraption on no sprocket, judged
--- against the projection a state-based pass took (Parun.Engine.Sba). Only
--- assemble and reassemble put one on a sprocket, so a copy (Phyrexian
--- Metamorph's) and a Contraption that left and came back are on none.
+-- against the projection a state-based pass took. Only assemble and reassemble
+-- put one on a sprocket, so a copy and a Contraption that left and came back are
+-- on none.
 unassembled :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 unassembled pcs gs =
   filter (\oid -> maybe False (Set.member Subtype.Contraption . PC.subtypes) (Map.lookup oid pcs) && maybe False (not . Foldable.any Sector.isSprocket . Object.designations) (Game.lookupObject oid gs)) (Set.toList (GameState.battlefield gs))
 
--- | Which sprocket this player's CRANK! counter is on.
 crankCounterOf :: PlayerId.PlayerId -> GameState.GameState -> Designation.Designation
 crankCounterOf pid gs = maybe (NonEmpty.last Sector.sprockets) Player.crankCounter (Map.lookup pid (GameState.players gs))
 
 -- | The Gatherer rulings: this player's CRANK! counter moves to their next
--- sprocket, and they may crank any number of the Contraptions on it, each
--- cranking triggering that Contraption's "whenever you crank this
--- Contraption". The upkeep's crank runs this only if they control a
--- Contraption (Parun.Engine.Engine); Clock of DOOOOOOOOOOOOM!'s
--- (Effect.Crank) runs it regardless.
+-- sprocket, and they may crank any number of the Contraptions on it. The
+-- upkeep's crank runs this only if they control a Contraption; Effect.Crank runs
+-- it regardless.
 --
 -- Cranking is always optional, so it is asked even of one Contraption; the
--- answer is filtered against what was offered. Their abilities are then ordered
--- as any triggers are (CR 603.3b).
+-- answer is filtered against what was offered.
 crank :: PlayerId.PlayerId -> Game.Type.Game ()
 crank pid = do
   gs <- State.get
