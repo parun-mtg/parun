@@ -4893,7 +4893,7 @@ filterReads f = case f of
   -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameWordsAtLeast _ -> Set.empty
-  Filter.Type.NameHasLetter _ -> Set.empty
+  Filter.Type.NameContains _ -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
   -- CR 613.1f.
@@ -5247,7 +5247,7 @@ filterReadsPeers f = case f of
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
   Filter.Type.NameWordsAtLeast _ -> False
-  Filter.Type.NameHasLetter _ -> False
+  Filter.Type.NameContains _ -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False

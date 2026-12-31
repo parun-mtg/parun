@@ -3742,8 +3742,8 @@ closeTargetSlotNames declared have =
 -- Waterveil's awaken clause alone reads "land".
 --
 -- A slot read by NO clause and named by no sibling is read by a delayed ability
--- the mode arms, or by a trigger's targeting alone (Oath of Druids' "target
--- player"): it goes only where every clause arming one goes.
+-- the mode arms, or by targeting alone (Oath of Druids' "target player",
+-- Indicate's one instruction): it goes only where every clause arming one goes.
 --
 -- The modal's shared clauses read every mode's slots, so each mode's own
 -- clauses are joined by them.

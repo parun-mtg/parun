@@ -2024,13 +2024,13 @@ liveClass resolution gs =
   Filter.bakeRelations (\relation -> filter (PlayerRelation.holds (Game.teams gs) relation (Resolution.controller resolution)) (Game.stillPlaying gs))
     . storedClass resolution gs
 
--- CR 601.2c / 615.12: a stored CR 615.12 or CR 614.17 prohibition whose
--- DamagePattern.boundRecipient names a SLOT gets the recipient that slot named,
--- written into DamagePattern.whichRecipient, which every reader of the pattern
--- asks about.
+-- CR 601.2c / 615.12: a stored damage row, or CR 615.12 or CR 614.17
+-- prohibition, whose DamagePattern.boundRecipient names a SLOT gets the
+-- recipient that slot named, written into DamagePattern.whichRecipient, which
+-- every reader of the pattern asks about.
 --
 -- ONE PATTERN PER RECIPIENT, and an EMPTY answer where the slot named nobody
--- (CR 608.2b), which stores no continuous effect at all.
+-- (CR 608.2b), which stores no effect at all.
 bakeDamagePatternRecipient :: Resolution.Resolution -> GameState.GameState -> DamagePattern.DamagePattern -> [DamagePattern.DamagePattern]
 bakeDamagePatternRecipient resolution gs pattern_ = case DamagePattern.boundRecipient pattern_ of
   Nothing -> [pattern_]
@@ -2038,6 +2038,13 @@ bakeDamagePatternRecipient resolution gs pattern_ = case DamagePattern.boundReci
     fmap
       (\recipient -> pattern_ {DamagePattern.whichRecipient = Just recipient, DamagePattern.boundRecipient = Nothing})
       (Maybe.mapMaybe (Damage.watchedRecipient gs) (objectRefRecipients resolution gs (ObjectRef.InSlot slot)))
+
+-- `bakeDamagePatternRecipient` over a floating replacement row, which only a
+-- damage row's pattern gives a recipient to bake.
+bakeRowRecipient :: Resolution.Resolution -> GameState.GameState -> ReplacementEffect.ReplacementEffect card ability effect -> [ReplacementEffect.ReplacementEffect card ability effect]
+bakeRowRecipient resolution gs re = case re of
+  ReplacementEffect.DamageR r -> fmap (\pattern_ -> ReplacementEffect.DamageR r {DamageR.matching = pattern_}) (bakeDamagePatternRecipient resolution gs (DamageR.matching r))
+  _ -> [re]
 
 -- CR 609.7a: choose the SOURCE a prevention or redirection effect names, and
 -- answer the pair installDamageRow bakes. Nothing both for a row naming no
@@ -2146,7 +2153,7 @@ damageRewriteRecipients rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters _ -> []
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
-  DamageRewrite.PreventUpTo _ _ -> []
+  DamageRewrite.PreventUpTo {} -> []
   DamageRewrite.PreventHalf _ -> []
   DamageRewrite.Scale _ -> []
   -- The nested effects name objects through SLOTS, which replacementRowSlots
@@ -4687,13 +4694,24 @@ sacrificedBetween before after =
 -- is on the stack, and Snapshots.stackArchive once its own instruction has
 -- moved it off (CR 201.5, 400.7), where a later clause still reads the slot.
 -- Slots.resolvingBindings is the reading side.
+--
+-- A holder in neither is a permanent whose own replacement moved it (Liliana's
+-- Other Contract, exiled in place of a loss): its slots go to
+-- GameState.detachedBindings, as bindOrDetach's do, for Effect.runCarrying.
 overHolderBindings :: ObjectId.ObjectId -> (Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding) -> GameState.GameState -> GameState.GameState
 overHolderBindings holder f gs =
   let put obj = obj {Object.bindings = f (Object.bindings obj)}
-   in gs
-        { GameState.objects = Map.adjust put holder (GameState.objects gs),
-          GameState.snapshots = (GameState.snapshots gs) {Snapshots.stackArchive = Map.adjust put holder (Snapshots.stackArchive (GameState.snapshots gs))}
-        }
+      archive = Snapshots.stackArchive (GameState.snapshots gs)
+      detach slots = case f (Maybe.fromMaybe Map.empty slots) of
+        bound | Map.null bound -> Nothing
+        bound -> Just bound
+   in if Map.member holder (GameState.objects gs) || Map.member holder archive
+        then
+          gs
+            { GameState.objects = Map.adjust put holder (GameState.objects gs),
+              GameState.snapshots = (GameState.snapshots gs) {Snapshots.stackArchive = Map.adjust put holder archive}
+            }
+        else gs {GameState.detachedBindings = Map.alter detach holder (GameState.detachedBindings gs)}
 
 -- CR 608.2c: `slot` names an object loop's members on `holder` as a group, a
 -- note happenedBetween reads so that clearing or filling it is no act.

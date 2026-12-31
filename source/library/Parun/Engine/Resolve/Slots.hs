@@ -1682,13 +1682,17 @@ playerEffectFilterSlots =
       spending = Children.spendManaAsThoughChildren Children.manaLeaves {Children.manaCriterion = filters}
    in joinSlots . Functor.getConst . Children.playerEffectChildren Children.playerEffectLeaves {Children.playerFilter = filters, Children.playerSpending = spending}
 
--- replacementRowReads as a slot map. The two capture sites take Map.keysSet, so
--- the arity reaches only slotsOf's Replace arm.
+-- replacementRowReads as a slot map, with the recipient a damage pattern names
+-- by slot, at arity Many: the install stores one row for each. The two capture
+-- sites take Map.keysSet, so the arity reaches only slotsOf's Replace arm.
 replacementRowSlots :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 replacementRowSlots re =
   let (filters, quantities) = replacementRowReads re
       nested = Map.withoutKeys (joinSlots (fmap slotsOf (replacementRowEffects re))) (replacedEventSlots re)
-   in joinSlots (fmap filterSlotsOf filters <> fmap quantitySlots quantities <> [nested] <> fmap relationSlots (relationsOf re))
+      recipient = case re of
+        ReplacementEffect.DamageR r -> foldMap (\slot -> Map.singleton slot SlotArity.Many) (DamagePattern.boundRecipient (DamageR.matching r))
+        _ -> Map.empty
+   in joinSlots (fmap filterSlotsOf filters <> fmap quantitySlots quantities <> [nested, recipient] <> fmap relationSlots (relationsOf re))
 
 -- The reserved slots the REPLACED event binds for a row's nested effects, so no
 -- read of the installing resolution:
@@ -1864,7 +1868,7 @@ damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters _ -> []
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
-  DamageRewrite.PreventUpTo _ _ -> []
+  DamageRewrite.PreventUpTo {} -> []
   DamageRewrite.PreventHalf _ -> []
   DamageRewrite.Scale _ -> []
   DamageRewrite.Redirect _ -> []
@@ -1893,7 +1897,7 @@ damageRewriteReads rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters _ -> ([], [])
   DamageRewrite.PreventNext _ -> ([], [])
   DamageRewrite.PreventAllBut _ -> ([], [])
-  DamageRewrite.PreventUpTo _ quantity -> ([], [quantity])
+  DamageRewrite.PreventUpTo _ _ quantity -> ([], [quantity])
   DamageRewrite.PreventHalf _ -> ([], [])
   DamageRewrite.Scale (Scaling.AddMore quantity) -> ([], [quantity])
   DamageRewrite.Scale (Scaling.Multiply _) -> ([], [])

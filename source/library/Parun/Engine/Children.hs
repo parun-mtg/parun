@@ -725,7 +725,7 @@ filterChildren children predicate = case predicate of
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameWordsAtLeast _ -> pure predicate
-  Filter.NameHasLetter _ -> pure predicate
+  Filter.NameContains _ -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
   Filter.HasKeywordFamily _ -> pure predicate
   Filter.HasEnchant _ -> pure predicate
@@ -3081,7 +3081,7 @@ damageRewriteChildren c rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> pure rewrite
   DamageRewrite.PreventAllBut _ -> pure rewrite
   DamageRewrite.PreventHalf _ -> pure rewrite
-  DamageRewrite.PreventUpTo span_ most -> DamageRewrite.PreventUpTo span_ <$> replacementQuantity c most
+  DamageRewrite.PreventUpTo span_ least most -> DamageRewrite.PreventUpTo span_ least <$> replacementQuantity c most
   DamageRewrite.Scale scaling -> DamageRewrite.Scale <$> scalingChildren c scaling
   DamageRewrite.Redirect destination -> DamageRewrite.Redirect <$> traverse (replacementRecipient c) destination
   DamageRewrite.RedirectNext amount destination -> DamageRewrite.RedirectNext amount <$> traverse (replacementRecipient c) destination

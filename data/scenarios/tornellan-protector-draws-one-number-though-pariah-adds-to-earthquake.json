@@ -1,0 +1,21 @@
+{
+  "board": {
+    "active": "bob",
+    "step": "Upkeep",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Tornellan Protector", "label": "protector", "ready": true}, {"card": "Hill Giant", "label": "giant"}, {"card": "Pariah", "attached": "giant"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Mountain", "label": "m0"}, {"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}], "hand": [{"card": "Earthquake", "label": "quake"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 615.10: Earthquake deals the targeted Hill Giant 2 and, through Pariah, alice's 2 more at one time, so Tornellan Protector prevents one X of the 4",
+  "note": "Randomness answers 3, once: 1 damage is dealt. A second number for the damage Pariah moves would prevent it all. The 1/2 Protector dies.",
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "alice", "do": {"Activate": {"object": "$protector", "targets": ["$giant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$quake", "mana": ["$m0", "$m1", "$m2"], "x": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "RandomNumber", "with": 3}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "bob", "check": {"Life": {"player": "alice", "life": 20}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "bob", "check": {"Damage": {"object": "$giant", "damage": 1}}}
+  ]
+}

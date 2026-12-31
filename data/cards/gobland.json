@@ -1,0 +1,42 @@
+{
+  "faces": [
+    {
+      "colorIndicator": [
+        "Red"
+      ],
+      "combatRestrictions": [
+        {
+          "type": "CantBlock",
+          "value": {
+            "affected": {
+              "type": "Matching",
+              "value": {
+                "type": "IsSource"
+              }
+            }
+          }
+        }
+      ],
+      "name": "Gobland",
+      "oracleText": "(Gobland isn't a spell, it's affected by summoning sickness, and it has \"{T}: Add {R}.\")\nGobland can't block.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "typeLine": {
+        "subtypes": [
+          "Mountain",
+          "Goblin"
+        ],
+        "types": [
+          "Creature",
+          "Land"
+        ]
+      }
+    }
+  ]
+}

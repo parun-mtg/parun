@@ -728,7 +728,7 @@ unspent rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> True
   -- CR 702.64b: the row is never spent. One source's share at one time is
   -- `ceilingLeft`'s, and a row with none left is never offered.
-  DamageRewrite.PreventUpTo _ _ -> True
+  DamageRewrite.PreventUpTo {} -> True
   DamageRewrite.PreventHalf _ -> True
   -- CR 122.1c's prevention is spent by the COUNTER going away, once the batch is
   -- settled (`shieldsApplied`), not by a number on the row: Projection.shieldOf
@@ -763,7 +763,7 @@ admitsRecipient src rewrite de = case rewrite of
   DamageRewrite.PreventAll -> True
   DamageRewrite.PreventNext _ -> True
   DamageRewrite.PreventAllBut _ -> True
-  DamageRewrite.PreventUpTo _ _ -> True
+  DamageRewrite.PreventUpTo {} -> True
   DamageRewrite.PreventHalf _ -> True
   DamageRewrite.Scale _ -> True
   DamageRewrite.Redirect _ -> True
@@ -2385,8 +2385,8 @@ instructionRewriteSubstitutes rewrite = case rewrite of
 -- discipline.
 computedAmount :: Rewrite -> Bool
 computedAmount rewrite = case rewrite of
-  DamageRewrite.PreventUpTo _ (Quantity.Type.Literal _) -> False
-  DamageRewrite.PreventUpTo _ _ -> True
+  DamageRewrite.PreventUpTo _ Nothing (Quantity.Type.Literal _) -> False
+  DamageRewrite.PreventUpTo {} -> True
   DamageRewrite.PreventHalf _ -> False
   DamageRewrite.PreventAll -> False
   DamageRewrite.PreventRemovingShieldCounter -> False
@@ -3802,7 +3802,7 @@ remainingOf rewrite = case rewrite of
   DamageRewrite.PreventAll -> Nothing
   DamageRewrite.PreventAllBut _ -> Nothing
   -- CR 702.64b renews this ceiling rather than counting it down.
-  DamageRewrite.PreventUpTo _ _ -> Nothing
+  DamageRewrite.PreventUpTo {} -> Nothing
   DamageRewrite.PreventHalf _ -> Nothing
   DamageRewrite.PreventRemovingShieldCounter -> Nothing
   -- Its count is on the permanent, so `allocationSupply` reads the board for it.
@@ -3847,9 +3847,9 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
     DamageRewrite.PreventRemovingCounters _ -> shareBelowEvent allowances candidate de
     DamageRewrite.PreventAll -> Nothing
     DamageRewrite.PreventAllBut _ -> Nothing
-    -- A ceiling spanning recipients is divided in the same unit
-    -- (`allocationPools`, `reservations`); one per recipient is never allocated.
-    DamageRewrite.PreventUpTo _ _ -> shareBelowEvent allowances candidate de
+    -- A ceiling several hits share is divided in the same unit
+    -- (`allocationPools`, `reservations`); one for each hit is never allocated.
+    DamageRewrite.PreventUpTo {} -> shareBelowEvent allowances candidate de
     DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.PreventRemovingShieldCounter -> Nothing
     DamageRewrite.Scale _ -> Nothing
@@ -3939,7 +3939,7 @@ prevents rewrite = case rewrite of
   -- Worded "prevent all but", which is why it is not Scale (Exactly 1).
   DamageRewrite.PreventAllBut _ -> True
   -- CR 702.64a says "prevent", which keeps absorb out of Scale.
-  DamageRewrite.PreventUpTo _ _ -> True
+  DamageRewrite.PreventUpTo {} -> True
   DamageRewrite.PreventHalf _ -> True
   -- CR 122.1c says "prevent that damage".
   DamageRewrite.PreventRemovingShieldCounter -> True
@@ -3979,7 +3979,7 @@ spentInertly rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> False
   -- CR 702.64a's ceiling stores nothing and carries no additional effect, and
   -- `allocations` reads one spanning recipients off its tally.
-  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.PreventUpTo {} -> False
   DamageRewrite.PreventHalf _ -> False
   -- No resource to spend at all, so this could answer either way.
   DamageRewrite.PreventAll -> False
@@ -4148,7 +4148,7 @@ inertRedirect gs candidate de rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters _ -> False
   DamageRewrite.PreventNext _ -> False
   DamageRewrite.PreventAllBut _ -> False
-  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.PreventUpTo {} -> False
   DamageRewrite.PreventHalf _ -> False
   DamageRewrite.Scale _ -> False
   DamageRewrite.RunEffects _ _ -> False
@@ -4198,7 +4198,7 @@ redirects rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> False
   DamageRewrite.PreventAll -> False
   DamageRewrite.PreventAllBut _ -> False
-  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.PreventUpTo {} -> False
   DamageRewrite.PreventHalf _ -> False
   DamageRewrite.PreventRemovingShieldCounter -> False
   DamageRewrite.PreventRemovingCounters _ -> False
@@ -4597,9 +4597,9 @@ countedPools tally gs threads =
         Monad.guard (Foldable.length hits >= 2)
         pure (candidate, rewrite, left, hits)
 
--- A ceiling spanning a source's recipients (CeilingSpan.AcrossRecipients) that
--- covers every hit as proposed is divided too, before any CR 616.1 choice: each
--- event takes at most its own amount and whatever the ceiling has beyond the
+-- A ceiling spanning a source's recipients or a recipient's sources that covers
+-- every hit as proposed is divided too, before any CR 616.1 choice: each event
+-- takes at most its own amount and whatever the ceiling has beyond the
 -- proposed total, so a replacement raising one event afterward meets no more of
 -- the ceiling than that. Where a hit of the pool settles after this one
 -- (`settlesAfter`), what this one takes of that surplus is open, down to its
@@ -4614,7 +4614,7 @@ reservations tally gs settlesAfter threads =
         (candidate, rewrite, left, hits) <- countedPools tally gs threads
         let proposed = Foldable.sum (fmap (DamageEvent.amount . snd) hits)
             surplus = left - proposed
-        Monad.guard (spansRecipients rewrite && left >= proposed)
+        Monad.guard (spansHits rewrite && left >= proposed)
         (position, event) <- hits
         let share = DamageEvent.amount event + surplus
             later = Foldable.sum (fmap (DamageEvent.amount . snd) (filter (settlesAfter position . fst) hits))
@@ -4659,9 +4659,10 @@ type Allowances = Map.Map CandidateId.CandidateId (Natural.Type.Natural, Natural
 mostOf :: (Natural.Type.Natural, Natural.Type.Natural, Natural.Type.Natural) -> Natural.Type.Natural
 mostOf (_, most, _) = most
 
-spansRecipients :: Rewrite -> Bool
-spansRecipients rewrite = case rewrite of
-  DamageRewrite.PreventUpTo span_ _ -> span_ == CeilingSpan.AcrossRecipients
+-- Is this a ceiling several hits share, which a batch divides over them?
+spansHits :: Rewrite -> Bool
+spansHits rewrite = case rewrite of
+  DamageRewrite.PreventUpTo span_ _ _ -> span_ /= CeilingSpan.EachRecipient
   _ -> False
 
 -- What the divisions made so far give each counted row, by batch position.
@@ -4671,19 +4672,19 @@ type Divided = Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Nat
 type Division = (ReplacementCandidate.ReplacementCandidate, Natural.Type.Natural, PlayerId.PlayerId, [Natural.Type.Natural], [Natural.Type.Natural])
 
 -- What a counted rewrite's hits draw on, as (what is left, the hits): one pool
--- for a row's countdown, and one per source for a ceiling spanning that
--- source's recipients (CeilingSpan.AcrossRecipients), read as the batch begins,
--- less what the row prevented of that source in the batch's earlier rounds
--- (`ceilingLeft`; Event.Deal.settleThreads). Proved by the scenario
+-- for a row's countdown, and one for each group of hits sharing a spanning
+-- ceiling (`ceilingShare`), read as the batch begins, less what the row
+-- prevented of the group in the batch's earlier rounds (`ceilingLeft`;
+-- Event.Deal.settleThreads). Proved by the scenario
 -- cover-of-winter-shares-only-what-is-left-of-x-after-an-earlier-round.
 allocationPools :: Tally -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Rewrite -> [(Natural.Type.Natural, DamageEvent.DamageEvent)] -> [(Natural.Type.Natural, [(Natural.Type.Natural, DamageEvent.DamageEvent)])]
 allocationPools tally gs candidate rewrite hits = case rewrite of
-  DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients _ ->
-    do
-      pool <- Map.elems (Map.fromListWith (flip (<>)) (fmap (\hit -> (DamageEvent.source (snd hit), [hit])) hits))
-      hit <- take 1 pool
-      left <- Maybe.maybeToList (ceilingLeft gs tally candidate (ProposedEvent.WouldDealDamage (snd hit)))
-      pure (left, pool)
+  DamageRewrite.PreventUpTo span_ _ _
+    | spansHits rewrite -> do
+        pool <- Map.elems (Map.fromListWith (flip (<>)) (fmap (\hit -> (ceilingShare span_ (snd hit), [hit])) hits))
+        hit <- take 1 pool
+        left <- Maybe.maybeToList (ceilingLeft gs tally candidate (ProposedEvent.WouldDealDamage (snd hit)))
+        pure (left, pool)
   _ -> foldMap (\left -> [(left, hits)]) (allocationSupply gs candidate rewrite)
 
 -- What a counted rewrite has left to divide: the number on its row
@@ -4697,7 +4698,7 @@ allocationSupply gs candidate rewrite = case rewrite of
 -- left; a spanning ceiling with none left is never offered (`ceilingLeft`).
 hasCountdown :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Bool
 hasCountdown gs candidate = case damageRewriteOf candidate of
-  Just rewrite -> spansRecipients rewrite || Foldable.any (> 0) (allocationSupply gs candidate rewrite)
+  Just rewrite -> spansHits rewrite || Foldable.any (> 0) (allocationSupply gs candidate rewrite)
   Nothing -> False
 
 damageRewriteOf :: ReplacementCandidate.ReplacementCandidate -> Maybe Rewrite
@@ -4732,10 +4733,14 @@ allocatedOut allowances candidate = fmap mostOf (Map.lookup (ReplacementCandidat
 -- can land a second event of one source on one recipient at one time, which
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md
 -- makes one event, so a row's amount spans both (`ceilingLeft`, `floorLeft`,
--- `halfLeft`).
-type Tally = ([Prevention.Prevention], [Passage], [Instead])
+-- `halfLeft`). Last, each random ceiling the batch has drawn (`drawCeilings`).
+type Tally = ([Prevention.Prevention], [Passage], [Instead], [Drawn])
 
 type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
+
+-- The row, a hit it was drawn for and the ceiling drawn, which every hit sharing
+-- it with that one meets (`ceilingShare`).
+type Drawn = (CandidateId.CandidateId, DamageEvent.DamageEvent, Natural.Type.Natural)
 
 -- One event's share of what a row runs in the damage's place, under the key
 -- `joinInsteads` joins by.
@@ -4804,29 +4809,66 @@ joinInsteads insteads =
 sameHit :: DamageEvent.DamageEvent -> DamageEvent.DamageEvent -> Bool
 sameHit a b = DamageEvent.source a == DamageEvent.source b && Recipient.sameReferent (DamageEvent.target a) (DamageEvent.target b)
 
+-- What simultaneous hits sharing one ceiling have in common, their source,
+-- their recipient or both (CR 615.10, 702.64b).
+ceilingShare :: CeilingSpan.CeilingSpan -> DamageEvent.DamageEvent -> (Maybe ObjectId.ObjectId, Maybe Recipient.Recipient)
+ceilingShare span_ de =
+  let source = Just (DamageEvent.source de)
+      recipient = Just (Recipient.referent (DamageEvent.target de))
+   in case span_ of
+        CeilingSpan.EachRecipient -> (source, recipient)
+        CeilingSpan.AcrossRecipients -> (source, Nothing)
+        CeilingSpan.AcrossSources -> (Nothing, recipient)
+
+-- The ceiling this row has drawn in the batch for the event, if it has.
+drawnFor :: CeilingSpan.CeilingSpan -> [Drawn] -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe Natural.Type.Natural
+drawnFor span_ drawn candidate de =
+  Maybe.listToMaybe (Maybe.mapMaybe (\(by, hit, n) -> n <$ Monad.guard (by == ReplacementCandidate.identity candidate && ceilingShare span_ hit == ceilingShare span_ de)) drawn)
+
+-- Draw each random ceiling these threads meet that the batch has not drawn yet:
+-- once for all the hits sharing it, and before any of them is divided or
+-- settled, a division being of the number drawn. None where none of that damage
+-- can be prevented (CR 615.12).
+-- docs/decisions/whether-a-ceiling-on-damage-dealt-at-one-time-is-one-for-every-source.md.
+-- Proved by the scenarios tornellan-protector-*.
+drawCeilings :: Tally -> [DamageThread] -> Game.Type.Game Tally
+drawCeilings tally threads = do
+  gs <- State.gets Game.eventBoard
+  let viewOf = Projection.viewsOf gs
+      grants = Projection.controlGrants gs
+      rows = do
+        candidate <- collect (Projection.replacementsAffecting gs) True (const True) gs (StoredEffects.replacements (GameState.stored gs))
+        Just (DamageRewrite.PreventUpTo span_ (Just least) quantity) <- [damageRewriteOf candidate]
+        (_, hit) <- hitsOf viewOf grants gs (zip [0 ..] threads) candidate
+        pure (candidate, span_, least, quantity, hit)
+      draw acc@(prevented, passed, insteads, drawn) (candidate, span_, least, quantity, hit)
+        | Maybe.isJust (drawnFor span_ drawn candidate hit) = pure acc
+        | otherwise = do
+            let most = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
+            n <- if least < most then min most . max least <$> Game.ask (Prompt.RandomNumber least most) else pure most
+            pure (prevented, passed, insteads, (ReplacementCandidate.identity candidate, hit, n) : drawn)
+  Foldable.foldlM draw tally rows
+
 -- CR 702.64b / 615.10: what is left of a PreventUpTo row's ceiling for this
--- event's source and recipient (every recipient, for a
--- CeilingSpan.AcrossRecipients row), given what the row has prevented of it
--- earlier in the batch (`Tally`). A PreventRemovingCounters row's is the
--- counters its permanent still has, each spent as it is applied. Nothing for
--- every other rewrite; Event.Step.freshCandidates withholds a row at Just 0, so
--- CR 616.1 never offers it, and Event.loop records it as applied (CR 614.5).
+-- event's source and recipient (every recipient or source, for a row spanning
+-- those), given what the row has prevented of it earlier in the batch and any
+-- ceiling drawn for it (`Tally`), one not drawn reading as its most. A
+-- PreventRemovingCounters row's is the counters its permanent still has, each
+-- spent as it is applied. Nothing for every other rewrite;
+-- Event.Step.freshCandidates withholds a row at Just 0, so CR 616.1 never offers
+-- it, and Event.loop records it as applied (CR 614.5).
 ceilingLeft :: GameState.GameState -> Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
-ceilingLeft gs (earlier, _, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
+ceilingLeft gs (earlier, _, _, drawn) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
-    DamageRewrite.PreventUpTo span_ quantity ->
-      let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
-          recipients byRecipient = case span_ of
-            CeilingSpan.EachRecipient -> Recipient.atReferent (DamageEvent.target de) byRecipient
-            CeilingSpan.AcrossRecipients -> Map.elems byRecipient
-          spent =
-            Foldable.sum
-              ( do
-                  prevention <- earlier
-                  Monad.guard (Prevention.by prevention == ReplacementCandidate.identity candidate)
-                  Just byRecipient <- [Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
-                  recipients byRecipient
-              )
+    DamageRewrite.PreventUpTo span_ least quantity ->
+      let most = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
+          ceiling_ = Maybe.fromMaybe most (least *> drawnFor span_ drawn candidate de)
+          bySource prevention = Maybe.maybeToList (Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))
+          spanned prevention = case span_ of
+            CeilingSpan.EachRecipient -> foldMap (Recipient.atReferent (DamageEvent.target de)) (bySource prevention)
+            CeilingSpan.AcrossRecipients -> foldMap Map.elems (bySource prevention)
+            CeilingSpan.AcrossSources -> foldMap (Recipient.atReferent (DamageEvent.target de)) (Map.elems (Prevention.amounts prevention))
+          spent = Foldable.sum (Foldable.concatMap spanned (filter ((== ReplacementCandidate.identity candidate) . Prevention.by) earlier))
        in Just (ceiling_ - min ceiling_ spent)
     DamageRewrite.PreventRemovingCounters kind -> Just (Projection.counterCount kind (ReplacementCandidate.source candidate) gs)
     DamageRewrite.PreventAll -> Nothing
@@ -4849,7 +4891,7 @@ ceilingLeft gs (earlier, _, _) candidate event = case (ReplacementCandidate.effe
 -- (`Tally`). Nothing for every other rewrite. Unlike the ceiling, a floor at
 -- Just 0 is still offered: it prevents the whole event.
 floorLeft :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
-floorLeft (_, passed, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
+floorLeft (_, passed, _, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventAllBut surviving ->
       let through =
@@ -4860,7 +4902,7 @@ floorLeft (_, passed, _) candidate event = case (ReplacementCandidate.effect can
     DamageRewrite.PreventRemovingShieldCounter -> Nothing
     DamageRewrite.PreventRemovingCounters _ -> Nothing
     DamageRewrite.PreventNext _ -> Nothing
-    DamageRewrite.PreventUpTo _ _ -> Nothing
+    DamageRewrite.PreventUpTo {} -> Nothing
     DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.Scale _ -> Nothing
     DamageRewrite.Redirect _ -> Nothing
@@ -4877,7 +4919,7 @@ floorLeft (_, passed, _) candidate event = case (ReplacementCandidate.effect can
 -- earlier in the batch (`Tally`): half of the whole, rounded as printed, less
 -- what it already stopped.
 halfLeft :: Rounding.Rounding -> Tally -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Natural.Type.Natural
-halfLeft rounding (earlier, passed, _) candidate de =
+halfLeft rounding (earlier, passed, _, _) candidate de =
   let mine = (== ReplacementCandidate.identity candidate)
       stopped =
         Foldable.sum
@@ -4917,7 +4959,7 @@ passageBy candidate before after = case (ReplacementCandidate.effect candidate, 
 -- so the answer covers it. Proved by the scenario
 -- battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers.
 earlierAnswer :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Bool
-earlierAnswer (earlier, passed, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
+earlierAnswer (earlier, passed, _, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR r, ProposedEvent.WouldDealDamage de)
     | DamageR.optional r ->
         let mine = (== ReplacementCandidate.identity candidate)
@@ -4963,7 +5005,7 @@ isOneUse candidate = fmap snd (ReplacementCandidate.lifetime candidate) == Just 
 -- passes over nor is passed over for another recipient's hit
 -- (`everyRecipient`).
 withoutPassedOver :: GameState.GameState -> Tally -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
-withoutPassedOver gs (earlier, passed, _) event rows = case event of
+withoutPassedOver gs (earlier, passed, _, _) event rows = case event of
   ProposedEvent.WouldDealDamage de ->
     let -- `preventionBy` records an inert application at 0.
         appliedInertly by left =
@@ -5020,7 +5062,7 @@ takesWhole rewrite = case rewrite of
   DamageRewrite.PreventRemovingShieldCounter -> True
   DamageRewrite.PreventRemovingCounters _ -> False
   DamageRewrite.PreventNext _ -> False
-  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.PreventUpTo {} -> False
   DamageRewrite.Scale _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
@@ -5036,7 +5078,7 @@ tallied rewrite = case rewrite of
   DamageRewrite.PreventRemovingShieldCounter -> False
   DamageRewrite.PreventRemovingCounters _ -> False
   DamageRewrite.PreventNext _ -> False
-  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.PreventUpTo {} -> False
   DamageRewrite.Scale _ -> False
   DamageRewrite.Redirect _ -> False
   DamageRewrite.RunEffects _ _ -> False
