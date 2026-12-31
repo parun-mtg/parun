@@ -157,6 +157,7 @@ import qualified Parun.Types.PlayerExpends as PlayerExpends
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -1159,7 +1160,11 @@ castNth relation =
               Just ((n, Noun.conjunction (Noun.conjuncts f List.\\ theirs)), whose)
         _ -> Nothing
       turns = Grammar.choice [Grammar.exactly " each turn" PlayerRelation.AnyPlayer, Grammar.exactly " during each opponent's turn" PlayerRelation.Opponent, Grammar.exactly " during each of your turns" PlayerRelation.You]
-   in Befalling.noting (\s -> s {Scope.called = [Text.pack "spell"]}) . Befalling.about [Trigger.castSpell] $
+      -- Whose turn it is, where that is not who casts it.
+      nextTo c s = case c of
+        TriggerCondition.SpellCast t | SpellCast.scope t == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent), relation == ControllerRelation.Related PlayerRelation.You -> s {Scope.whom = Just (PlayerRef.InRole PlayerRole.Active)}
+        _ -> s
+   in Reference.noting nextTo . Befalling.noting (\s -> s {Scope.called = [Text.pack "spell"]}) . Befalling.about [Trigger.castSpell] $
         Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after nth " ") (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Singular))) turns)
 
 -- | "First", "second".

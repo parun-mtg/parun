@@ -626,7 +626,11 @@ linked =
       everything :: Grammar Noun.Conjunct
       everything = Grammar.exactly "" (Filter.And [])
       among g = Grammar.after g " from among cards"
-   in Grammar.embed make match $
+      -- An emblem's are what its creator exiled (CR 607.1d).
+      created =
+        Grammar.admitting (\s _ -> Scope.quoted s && Set.member Filter.IsEmblem (Scope.kinds s)) $
+          Grammar.exactly ("play cards exiled with " <> Reference.granter) (banished (Filter.And [])) {CastFromZone.verb = PermissionVerb.Play, CastFromZone.pool = PermissionPool.InExiledPile ExiledPile.OfCreator}
+   in Grammar.choice . (: [created]) . Grammar.embed make match $
         Grammar.choice
           [ group PermissionVerb.Play (Grammar.before "play cards" everything),
             group PermissionVerb.Play (Grammar.before "play lands and cast spells from among cards" everything),

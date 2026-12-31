@@ -100,6 +100,7 @@ import qualified Parun.Codec.ProhibitSpec
 import qualified Parun.Codec.ProhibitedCostSpec
 import qualified Parun.Codec.ProhibitionSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec
+import qualified Parun.Codec.PromoteToCommanderSpec
 import qualified Parun.Codec.ProtectionSpec
 import qualified Parun.Codec.PrototypeSpec
 import qualified Parun.Codec.PutCounterOfEachKindSpec
@@ -210,6 +211,7 @@ spec s = do
   Parun.Codec.ProhibitionSpec.spec s
   Parun.Codec.ProhibitSpec.spec s
   Parun.Codec.ProjectedCharacteristicsSpec.spec s
+  Parun.Codec.PromoteToCommanderSpec.spec s
   Parun.Codec.ProtectionSpec.spec s
   Parun.Codec.PrototypeSpec.spec s
   Parun.Codec.PutCountersFromSpec.spec s

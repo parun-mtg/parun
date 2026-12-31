@@ -9,11 +9,13 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.RuleFamily as RuleFamily
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chosen as Chosen
@@ -22,15 +24,19 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Format as Format
 import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.RuleFamily as RuleFamily.Type
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
@@ -111,3 +117,11 @@ reducedMinimum conspiracies least =
         DeckRule.MinimumReducedBy n <- Set.toList (Face.deckRules face)
         pure (copies * n)
    in least - min least taken
+
+-- | CR 100.2: the least this player's starting deck could hold: the format's,
+-- less what the conspiracies in their command zone take off it.
+minimumDeckSize :: PlayerId.PlayerId -> GameState.GameState -> Natural.Natural
+minimumDeckSize pid gs =
+  let conspiracies = fmap (\face -> (face, 1 :: Natural.Natural)) (Maybe.mapMaybe (\oid -> Game.faceOf oid gs) (Game.zoneMembers Zone.Command pid gs))
+      family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
+   in reducedMinimum conspiracies (RuleFamily.minimumDeckSize family)
