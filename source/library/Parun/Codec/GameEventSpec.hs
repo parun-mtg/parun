@@ -226,8 +226,14 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7)))
+      (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) False))
       " {\"type\":\"AbilityPutOntoStack\",\"value\":{\"controller\":1,\"ability\":7}} "
+  Spec.it s "AbilityPutOntoStack, concealed" $
+    CommonSpec.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) True))
+      " {\"type\":\"AbilityPutOntoStack\",\"value\":{\"controller\":1,\"ability\":7,\"concealed\":true}} "
   Spec.it s "BecameMonarch" $
     CommonSpec.assertCodec
       s
@@ -620,7 +626,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               AbilityTriggered.stackObject = Nothing,
               AbilityTriggered.causers = Map.empty,
               AbilityTriggered.printed = Nothing,
-              AbilityTriggered.acquisition = Acquisition.Own
+              AbilityTriggered.acquisition = Acquisition.Own,
+              AbilityTriggered.audience = Nothing
             }
       )
       " {\"type\":\"AbilityTriggered\",\"value\":{\"source\":{\"type\":\"OfObject\",\"value\":7},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
@@ -984,7 +991,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               TriggeredAbilitySource.createdAt = Just (Timestamp.MkTimestamp 4),
               TriggeredAbilitySource.delayed = Map.empty,
               TriggeredAbilitySource.acquisition = Acquisition.Own,
-              TriggeredAbilitySource.printed = Nothing
+              TriggeredAbilitySource.printed = Nothing,
+              TriggeredAbilitySource.audience = Nothing
             }
       )
       " {\"type\":\"TriggeredAbilityResolved\",\"value\":{\"source\":7,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"createdAt\":4}} "
@@ -1001,7 +1009,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               AbilityTriggered.stackObject = Nothing,
               AbilityTriggered.causers = Map.empty,
               AbilityTriggered.printed = Nothing,
-              AbilityTriggered.acquisition = Acquisition.Own
+              AbilityTriggered.acquisition = Acquisition.Own,
+              AbilityTriggered.audience = Nothing
             }
       )
       " {\"type\":\"TriggeredAbilityFinished\",\"value\":{\"source\":{\"type\":\"OfObject\",\"value\":7},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "

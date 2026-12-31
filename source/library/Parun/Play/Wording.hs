@@ -33,6 +33,7 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
@@ -171,6 +172,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Transformed as Transformed
+import qualified Parun.Types.TriggerAudience as TriggerAudience
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
@@ -252,8 +254,9 @@ targetNames naming view o =
 -- | CR 700.2: the modal a spell or ability on the stack carries out.
 modalOf :: ObjectView.ObjectView -> Maybe (Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card))
 modalOf o = case fmap AbilityView.ability (ObjectView.ability o) of
-  Just (StackedAbility.Activated activated) -> Just (ActivatedAbility.modal activated)
-  Just (StackedAbility.Triggered triggered) -> Just (TriggeredAbility.modal triggered)
+  Just (Just (StackedAbility.Activated activated)) -> Just (ActivatedAbility.modal activated)
+  Just (Just (StackedAbility.Triggered triggered)) -> Just (TriggeredAbility.modal triggered)
+  Just Nothing -> Nothing
   Nothing -> fmap ProjectedCharacteristics.spell (ObjectView.characteristics o)
 
 -- | CR 700.2: the Oracle text of a mode of a spell or ability on the stack,
@@ -262,8 +265,7 @@ modalOf o = case fmap AbilityView.ability (ObjectView.ability o) of
 modeText :: PlayerView.PlayerView -> ObjectView.ObjectView -> ModeIndex.ModeIndex -> Maybe Text.Text
 modeText view o idx = do
   mode <- modalOf o >>= Modal.modeAtIndex idx
-  let source = maybe (Just (ObjectView.object o)) AbilityView.source (ObjectView.ability o)
-      name = Maybe.fromMaybe (Text.pack "this object") (source >>= knownName view)
+  let name = Maybe.fromMaybe (Text.pack "this object") (maybe (knownName view (ObjectView.object o)) (\a -> sourceName view (AbilityView.source a) (AbilityView.hiddenSource a)) (ObjectView.ability o))
   Foldable.find (not . Text.null) (Oracle.Effect.mode (Oracle.contextOf name []) mode)
 
 -- | A mode by its place in the printed list, the first being 1.
@@ -272,14 +274,20 @@ modeNumber idx = Text.pack (show (ModeIndex.unwrap idx + 1))
 
 -- | CR 113.7a: an ability on the stack's Oracle text, which tells apart two
 -- abilities of one source, its source called by the name the seat knows it
--- by, else "this object"; Nothing for one Parun.Oracle does not render yet.
+-- by, else "this object"; Nothing for one hidden from the seat, or that
+-- Parun.Oracle does not render yet.
 abilityText :: PlayerView.PlayerView -> AbilityView.AbilityView -> Maybe Text.Text
-abilityText view a = stackedText view (AbilityView.source a) (AbilityView.ability a)
+abilityText view a = AbilityView.ability a >>= stackedText view (AbilityView.source a) (sourceName view (AbilityView.source a) (AbilityView.hiddenSource a))
 
--- | An ability's Oracle text, its source as abilityText calls it.
-stackedText :: PlayerView.PlayerView -> Maybe ObjectId.ObjectId -> StackedAbility.StackedAbility -> Maybe Text.Text
-stackedText view source stacked =
-  let name = Maybe.fromMaybe (Text.pack "this object") (source >>= knownName view)
+-- | What the seat calls an ability's source: by the name it knows the object
+-- by, else the one a hidden source had as the ability triggered.
+sourceName :: PlayerView.PlayerView -> Maybe ObjectId.ObjectId -> Maybe CardName.CardName -> Maybe Text.Text
+sourceName view source hidden = Monad.mplus (source >>= knownName view) (fmap CardName.unwrap hidden)
+
+-- | An ability's Oracle text, its source called `called`, else "this object".
+stackedText :: PlayerView.PlayerView -> Maybe ObjectId.ObjectId -> Maybe Text.Text -> StackedAbility.StackedAbility -> Maybe Text.Text
+stackedText view source called stacked =
+  let name = Maybe.fromMaybe (Text.pack "this object") called
       context = Oracle.contextOf name []
       -- CR 702.1: a keyword's ability as the keyword prints, "Cycling {2}",
       -- where that keyword mints no other activated ability; reconfigure's two
@@ -297,10 +305,13 @@ stackedText view source stacked =
 
 -- | CR 708.2a: a face-down object has no name, and a hidden one shows none;
 -- CR 406.3 / 708.5: a face-down card the seat may look at names its card too.
--- CR 113.7a / 602.2a: an ability has no name, so it is named by its source.
+-- CR 113.7a / 602.2a: an ability has no name, so it is named by its source,
+-- and one hidden from the seat is said to be.
 nameOf :: PlayerView.PlayerView -> ObjectView.ObjectView -> Text.Text
 nameOf view o = case ObjectView.ability o of
-  Just a -> maybe (Text.pack "an ability") (<> Text.pack "'s ability") (AbilityView.source a >>= knownName view)
+  Just a
+    | Maybe.isNothing (AbilityView.ability a) -> Text.pack "a hidden ability"
+    | otherwise -> maybe (Text.pack "an ability") (<> Text.pack "'s ability") (sourceName view (AbilityView.source a) (AbilityView.hiddenSource a))
   Nothing -> cardName o
 
 -- | A card's name as the seat sees it.
@@ -617,7 +628,7 @@ sentences naming reader view run =
 resolution :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> Resolving.Resolving -> Text.Text
 resolution naming reader view r =
   let whose = if reader == Just (Resolving.controller r) then Text.pack "Your " else player naming (Resolving.controller r) <> Text.pack "'s "
-      ability = maybe (Text.pack "ability") (<> Text.pack "'s ability") (Resolving.source r >>= knownName view)
+      ability = maybe (Text.pack "ability") (<> Text.pack "'s ability") (Monad.mplus (Resolving.source r >>= knownName view) (triggering view (Resolving.object r) >>= triggerSource view))
    in whose <> case Resolving.kind r of
         StackObjectKind.Spell -> Maybe.fromMaybe (Text.pack "spell") (knownName view (Resolving.object r))
         StackObjectKind.ActivatedAbility -> ability
@@ -642,17 +653,31 @@ outcomes view logs =
         _ -> Nothing
    in ListUtils.nubOrd (Maybe.mapMaybe outcome logs)
 
+-- | The name of the source of an ability that triggered, where the seat knows it.
+triggerSource :: PlayerView.PlayerView -> AbilityTriggered.AbilityTriggered -> Maybe Text.Text
+triggerSource view t = case AbilityTriggered.source t of
+  TriggerSource.OfObject source -> sourceName view (Just source) (AbilityTriggered.audience t >>= TriggerAudience.name)
+  TriggerSource.Sourceless -> Nothing
+
+-- | The witnessed record of the ability of this id on the stack triggering.
+triggering :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe AbilityTriggered.AbilityTriggered
+triggering view oid = Maybe.listToMaybe $ do
+  GameEvent.AbilityTriggered t <- fmap LoggedEvent.event (witnessed view)
+  Monad.guard (AbilityTriggered.stackObject t == Just oid)
+  pure t
+
 -- | What was countered (CR 701.6a): a spell by its name, an ability, gone from
 -- the stack, by its source's.
 counteredName :: PlayerView.PlayerView -> Countering.Countering -> Text.Text
 counteredName view c =
   let ability = Countering.countered c
       sourceOf logged = case LoggedEvent.event logged of
-        GameEvent.AbilityTriggered t | AbilityTriggered.stackObject t == Just ability, TriggerSource.OfObject source <- AbilityTriggered.source t -> Just source
-        GameEvent.AbilityActivated a | AbilityWasActivated.ability a == Just ability -> Just (AbilityWasActivated.source a)
+        GameEvent.AbilityTriggered t | AbilityTriggered.stackObject t == Just ability, TriggerSource.OfObject source <- AbilityTriggered.source t -> Just (Maybe.fromMaybe (named view source) (triggerSource view t) <> Text.pack "'s ability")
+        GameEvent.AbilityActivated a | AbilityWasActivated.ability a == Just ability -> Just (named view (AbilityWasActivated.source a) <> Text.pack "'s ability")
+        GameEvent.AbilityPutOntoStack p | AbilityPutOntoStack.ability p == ability, AbilityPutOntoStack.concealed p, Maybe.isNothing (triggering view ability) -> Just (Text.pack "a hidden ability")
         _ -> Nothing
    in case Maybe.mapMaybe sourceOf (witnessed view) of
-        source : _ -> named view source <> Text.pack "'s ability"
+        said : _ -> said
         [] -> named view ability
 
 -- | What left the game from a zone is called, unnamed: a permanent from the
@@ -735,15 +760,10 @@ kept =
 event :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> LoggedEvent.LoggedEvent -> Maybe Text.Text
 event naming reader view logged =
   let name = named view
+      -- The source of an ability that triggered.
+      borne source t = Maybe.fromMaybe (name source) (triggerSource view t)
       -- A triggered ability on the stack by its source, which outlasts it.
-      triggeredBy oid = case ( do
-                                 GameEvent.AbilityTriggered t <- fmap LoggedEvent.event (witnessed view)
-                                 Monad.guard (AbilityTriggered.stackObject t == Just oid)
-                                 TriggerSource.OfObject source <- [AbilityTriggered.source t]
-                                 pure source
-                             ) of
-        source : _ -> name source <> Text.pack "'s ability"
-        [] -> name oid
+      triggeredBy oid = maybe (name oid) (<> Text.pack "'s ability") (triggering view oid >>= triggerSource view)
       said parts = Just (Text.unwords parts <> Text.pack ".")
       lower :: (Show x) => x -> Text.Text
       lower = Text.toLower . Text.pack . show
@@ -826,8 +846,13 @@ event naming reader view logged =
         GameEvent.PickedToChooseStarter pid -> said [acts naming reader pid "is picked at random to choose who plays first"]
         GameEvent.StartingPlayerDetermined pid -> said [acts naming reader pid "plays first"]
         GameEvent.StepBegan {} -> Nothing
-        -- A placed trigger is told by its AbilityTriggered line, targets and all.
-        GameEvent.AbilityPutOntoStack {} -> Nothing
+        -- A placed trigger is told by its AbilityTriggered line, targets and
+        -- all, unless the seat is not shown that.
+        GameEvent.AbilityPutOntoStack p
+          | AbilityPutOntoStack.concealed p,
+            Maybe.isNothing (triggering view (AbilityPutOntoStack.ability p)) ->
+              said [acts naming reader (AbilityPutOntoStack.controller p) "puts", Text.pack "a hidden ability on the stack"]
+          | otherwise -> Nothing
         GameEvent.GameBegan -> Nothing
         GameEvent.CardArrived {} -> Nothing
         GameEvent.KeptDrawUnrevealed {} -> Nothing
@@ -847,9 +872,9 @@ event naming reader view logged =
         GameEvent.AbilityTriggered t
           | TriggerSource.OfObject source <- AbilityTriggered.source t,
             Just _ <- AbilityTriggered.stackObject t ->
-              Just $ case stackedText view (Just source) (StackedAbility.Triggered (AbilityTriggered.ability t)) of
-                Just text -> name source <> Text.pack "'s ability triggers: \"" <> text <> Text.pack "\""
-                Nothing -> name source <> Text.pack "'s ability triggers."
+              Just $ case stackedText view (Just source) (Just (borne source t)) (StackedAbility.Triggered (AbilityTriggered.ability t)) of
+                Just text -> borne source t <> Text.pack "'s ability triggers: \"" <> text <> Text.pack "\""
+                Nothing -> borne source t <> Text.pack "'s ability triggers."
           | otherwise -> Nothing
         GameEvent.ActivatedAbilityResolved {} -> Nothing
         GameEvent.TriggeredAbilityResolved {} -> Nothing

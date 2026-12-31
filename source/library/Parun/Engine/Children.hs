@@ -3979,7 +3979,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.EachAbility filter_ -> ObjectRef.EachAbility <$> refFilter c filter_
   ObjectRef.EachOnStack filter_ -> ObjectRef.EachOnStack <$> refFilter c filter_
   ObjectRef.Players (PlayersWho.MkPlayersWho players who whose) -> fmap ObjectRef.Players (PlayersWho.MkPlayersWho <$> refPlayer c players <*> traverse (refFilter c) who <*> traverse (refCondition c) whose)
-  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary seat count deck end) -> fmap ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary <$> refPlayer c seat <*> refQuantity c count <*> pure deck <*> pure end)
+  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary seat count deck end filter_) -> fmap ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary <$> refPlayer c seat <*> refQuantity c count <*> pure deck <*> pure end <*> refFilter c filter_)
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil seat filter_ weight count cap deck) -> fmap ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil <$> refPlayer c seat <*> refFilter c filter_ <*> refQuantity c weight <*> refQuantity c count <*> traverse (refQuantity c) cap <*> pure deck)
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard seat count filter_ end) -> fmap ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard <$> refPlayer c seat <*> refQuantity c count <*> refFilter c filter_ <*> pure end)
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser players filter_ count total differentIn) ->
@@ -4013,11 +4013,11 @@ objectRefChildren c ref = case ref of
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound bound filter_ leftFirst) -> refLooksBack c HistoryRead.Moves *> fmap ObjectRef.HostOfBound (HostOfBound.MkHostOfBound <$> refSlot c bound <*> traverse (refFilter c) filter_ <*> pure leftFirst)
   -- CR 120.1: which source dealt the damage is read off the turn's damage.
   ObjectRef.LastDamagerController by -> refLooksBack c HistoryRead.Damage *> fmap ObjectRef.LastDamagerController (refFilter c by)
-  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage kind recipients) by) ->
+  ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage kind recipients) by which) ->
     refLooksBack c HistoryRead.Damage
       *> fmap
-        ObjectRef.DamageSourcesThisTurn
-        (DamageSources.MkDamageSources <$> fmap (SourceDealtDamage.MkSourceDealtDamage kind) (traverseSet (damageRecipientChildren (refPlayer c) (refFilter c)) recipients) <*> refFilter c by)
+        ObjectRef.DamageSources
+        (DamageSources.MkDamageSources <$> fmap (SourceDealtDamage.MkSourceDealtDamage kind) (traverseSet (damageRecipientChildren (refPlayer c) (refFilter c)) recipients) <*> refFilter c by <*> pure which)
   -- CR 400.7j: which object the slot's card became is read off the zone moves.
   ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere bound among reach) -> refLooksBack c HistoryRead.Moves *> fmap ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere <$> refSlot c bound <*> traverse (refSlot c) among <*> pure reach)
   ObjectRef.AtGrant inner -> ObjectRef.AtGrant <$> refNested c inner

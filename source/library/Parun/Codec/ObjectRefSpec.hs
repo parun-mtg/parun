@@ -56,6 +56,7 @@ import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TotalCap as TotalCap
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -188,7 +189,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) Nothing LibraryPosition.Top))
+      (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) Nothing LibraryPosition.Top (Filter.And [])))
       " {\"type\":\"TopOfLibrary\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":3}}} "
   -- Commune with Lava's "the top X cards of your library": the same arm with a
   -- computed depth, which is what a bare number could never say.
@@ -196,7 +197,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))) Nothing LibraryPosition.Top))
+      (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))) Nothing LibraryPosition.Top (Filter.And [])))
       " {\"type\":\"TopOfLibrary\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"InSlot\",\"value\":\"X\"}}} "
   -- The walk-terminated sibling: the arm above's keys plus a Filter, which is
   -- the whole difference between them on the wire too -- the shared @count@
@@ -468,8 +469,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- CR 120.1: the damage source's Filter, bare under the tag.
   Spec.it s "LastDamagerController" $
     CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.LastDamagerController (Filter.Not Filter.IsSource)) " {\"type\":\"LastDamagerController\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}} "
-  Spec.it s "DamageSourcesThisTurn" $
-    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage (Just DamageKind.Combat) Set.empty) (Filter.HasCardType CardType.Creature))) " {\"type\":\"DamageSourcesThisTurn\",\"value\":{\"dealt\":{\"kind\":\"Combat\"},\"by\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  Spec.it s "DamageSources" $
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage (Just DamageKind.Combat) Set.empty) (Filter.HasCardType CardType.Creature) WhichTurn.ThisTurn)) " {\"type\":\"DamageSources\",\"value\":{\"dealt\":{\"kind\":\"Combat\"},\"by\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 400.7j: the slot whose object is followed, a bare string.
   Spec.it s "FromAnywhere" $
     CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere {FromAnywhere.slot = SlotName.MkSlotName (Text.pack "self"), FromAnywhere.among = Nothing, FromAnywhere.reach = Reach.PublicZone})) " {\"type\":\"FromAnywhere\",\"value\":{\"slot\":\"self\"}} "

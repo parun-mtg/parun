@@ -35,6 +35,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counterspell as Event
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Library as Event
@@ -153,6 +154,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as Reply
+import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
@@ -184,6 +186,7 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Board as Web.Board
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Yields as Yields
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "PlayerView" $ do
@@ -396,10 +399,74 @@ spec s registry = Spec.describe s "PlayerView" $ do
             }
         abilityFor pid = fmap ObjectView.ability (PlayerView.Type.stack (PlayerView.viewFor (Viewpoint.Seat pid) gs))
         nameFor pid = let view = PlayerView.viewFor (Viewpoint.Seat pid) gs in Wording.named view oid
-    Spec.assertEqWith s "alice is not told the hand card" (abilityFor S.alice) [Just (AbilityView.MkAbilityView Nothing (StackedAbility.Activated ability))]
-    Spec.assertEqWith s "bob is" (abilityFor S.bob) [Just (AbilityView.MkAbilityView (Just held) (StackedAbility.Activated ability))]
+    Spec.assertEqWith s "alice is not told the hand card" (abilityFor S.alice) [Just (AbilityView.MkAbilityView Nothing Nothing (Just (StackedAbility.Activated ability)))]
+    Spec.assertEqWith s "bob is" (abilityFor S.bob) [Just (AbilityView.MkAbilityView (Just held) Nothing (Just (StackedAbility.Activated ability)))]
     Spec.assertEqWith s "alice's drawing" (nameFor S.alice) (Text.pack "an ability")
     Spec.assertEqWith s "bob's drawing" (nameFor S.bob) (Text.pack "Mindslaver's ability")
+  -- Alice casts Lava Axe for five, and her Summitfest Closing Ceremony's
+  -- covercast triggers from where each board has it. Bob reads her hand only
+  -- under his Telepathy.
+  -- docs/decisions/whether-a-trigger-from-a-hidden-zone-is-put-on-the-stack-in-the-open.md
+  Spec.it s "CR 400.2 a trigger from a hidden zone is shown to its controller and whoever saw its source" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    axe <- S.printingOf s registry "Lava Axe"
+    ceremony <- S.printingOf s registry "Summitfest Closing Ceremony"
+    telepathy <- S.printingOf s registry "Telepathy"
+    let lands = S.landsFor mountain S.alice 5 (Setup.emptyGame S.bothPlayers)
+        triggered place board =
+          let (_, holding) = place ceremony S.alice board
+              (spell, staged) = S.addHandCard axe S.alice holding
+           in S.runPure (aimedAt (== Recipient.ToPlayer S.bob)) (primedMain staged) (S.cast S.alice spell >> Engine.settleForPriority)
+        inHand = triggered S.addHandCard lands
+        inLibrary = triggered S.addLibraryCard lands
+        inGraveyard = triggered S.addGraveyardCard lands
+        underTelepathy = triggered S.addHandCard (snd (S.addPermanent telepathy S.bob lands))
+        topFor viewpoint gs = Maybe.listToMaybe (PlayerView.Type.stack (PlayerView.viewFor viewpoint gs))
+        shownTo viewpoint gs = fmap (\o -> (Maybe.isJust (ObjectView.characteristics o), fmap (Maybe.isJust . AbilityView.ability) (ObjectView.ability o))) (topFor viewpoint gs)
+        whole = Just (True, Just True)
+        concealed = Just (False, Just False)
+        lineFor pid gs = let view = PlayerView.viewFor (Viewpoint.Seat pid) gs in fmap (Wording.describe Wording.unnamed view) (Maybe.listToMaybe (PlayerView.Type.stack view))
+        logFor pid gs = let view = PlayerView.viewFor (Viewpoint.Seat pid) gs in Wording.events Wording.unnamed (Just pid) view (PlayerView.Type.witnessed view)
+        -- Every record that carries the ability.
+        toldOf pid gs = Foldable.any (\logged -> case LoggedEvent.event logged of GameEvent.AbilityTriggered {} -> True; GameEvent.TriggeredAbilityResolved {} -> True; GameEvent.TriggeredAbilityFinished {} -> True; _ -> False) (PlayerView.Type.witnessed (PlayerView.viewFor (Viewpoint.Seat pid) gs))
+    Foldable.for_ [("hand", inHand), ("library", inLibrary)] $ \(zone, gs) -> do
+      Spec.assertEqWith s (zone <> ": bob") (shownTo (Viewpoint.Seat S.bob) gs) concealed
+      Spec.assertEqWith s (zone <> ": bob is told whose it is") (fmap ObjectView.controller (topFor (Viewpoint.Seat S.bob) gs)) (Just (Just S.alice))
+      Spec.assertEqWith s (zone <> ": alice") (shownTo (Viewpoint.Seat S.alice) gs) whole
+      Spec.assertEqWith s (zone <> ": the public") (shownTo Viewpoint.Public gs) concealed
+      Spec.assertEqWith s (zone <> ": a view of everything") (shownTo Viewpoint.Everything gs) whole
+      Spec.assertEqWith s (zone <> ": bob's stack line") (lineFor S.bob gs) (Just (Text.pack "a hidden ability"))
+      Spec.assertBool s (Foldable.elem (Text.pack "Player 1 puts a hidden ability on the stack.") (logFor S.bob gs)) (zone <> ": bob's log says only that")
+      Spec.assertBool s (not (Foldable.any (Text.isInfixOf (Text.pack "hidden ability")) (logFor S.alice gs))) (zone <> ": alice's log does not")
+      let resolved = S.runPure S.identityAnswer gs Engine.Stack.resolveTop
+      let yields pid = let view = PlayerView.viewFor (Viewpoint.Seat pid) gs in fmap (Set.toList . Yields.names) (topFor (Viewpoint.Seat pid) gs >>= Yields.yieldOf view)
+      Spec.assertEqWith s (zone <> ": bob is offered no always passing for it") (yields S.bob) Nothing
+      Spec.assertEqWith s (zone <> ": alice is") (yields S.alice) (Just [CardName.MkCardName (Text.pack "Summitfest Closing Ceremony")])
+      let marks pid = do
+            let view = PlayerView.viewFor (Viewpoint.Seat pid) resolved
+            GameEvent.Resolving mark <- fmap LoggedEvent.event (PlayerView.Type.witnessed view)
+            pure (Resolving.source mark, Wording.resolution Wording.unnamed (Just pid) view mark)
+      Spec.assertEqWith s (zone <> ": bob's marks of its resolution") (Set.fromList (marks S.bob)) (Set.singleton (Nothing, Text.pack "Player 1's ability"))
+      Spec.assertEqWith s (zone <> ": alice's") (Set.fromList (marks S.alice)) (Set.singleton (Nothing, Text.pack "Your Summitfest Closing Ceremony's ability"))
+      let countered = S.runPure S.identityAnswer gs (Foldable.traverse_ (\o -> Event.counter Settle.none (ObjectView.object o) S.bob (ObjectView.object o)) (topFor Viewpoint.Everything gs))
+      Spec.assertBool s (Foldable.elem (Text.pack "a hidden ability is countered.") (logFor S.bob countered)) (zone <> ": bob's log of it countered")
+      Spec.assertBool s (Foldable.elem (Text.pack "Summitfest Closing Ceremony's ability is countered.") (logFor S.alice countered)) (zone <> ": alice's")
+      Spec.assertBool s (toldOf S.alice resolved && not (toldOf S.bob resolved)) (zone <> ": no record tells bob which it was, once resolved")
+    Foldable.for_ [("graveyard", inGraveyard), ("a hand shown by Telepathy", underTelepathy)] $ \(zone, gs) -> do
+      Spec.assertEqWith s (zone <> ": bob") (shownTo (Viewpoint.Seat S.bob) gs) whole
+      Spec.assertBool s (toldOf S.bob gs) (zone <> ": bob's log has it")
+      Spec.assertBool s (not (Foldable.any (Text.isInfixOf (Text.pack "hidden ability")) (logFor S.bob gs))) (zone <> ": and calls it no hidden one")
+    Spec.assertEqWith s "a hand shown by Telepathy: the public" (shownTo Viewpoint.Public underTelepathy) whole
+    Foldable.for_ [("hand", inHand), ("library", inLibrary)] $ \(zone, gs) -> do
+      Spec.assertEqWith s (zone <> ": alice's stack line") (lineFor S.alice gs) (Just (Text.pack "Summitfest Closing Ceremony's ability"))
+      Spec.assertBool s (Foldable.elem (Text.pack "Summitfest Closing Ceremony's ability triggers.") (logFor S.alice gs)) (zone <> ": alice's log")
+    -- The Ceremony cast in the open with its own trigger still waiting.
+    island <- S.printingOf s registry "Island"
+    let (held, holding) = S.addHandCard ceremony S.alice (S.landsFor island S.alice 6 (S.landsFor mountain S.alice 1 lands))
+        (spell, staged) = S.addHandCard axe S.alice holding
+        moved = S.runPure (aimedAt (== Recipient.ToPlayer S.bob)) (primedMain staged) (S.cast S.alice spell >> Engine.settleForPriority >> S.cast S.alice held)
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) moved
+    Spec.assertEqWith s "still hidden once its source has moved" (fmap (Wording.describe Wording.unnamed view) (take 2 (PlayerView.Type.stack view))) (fmap Text.pack ["Summitfest Closing Ceremony", "a hidden ability"])
   -- CR 113.7a: alice activates Ajani Goldmane's second loyalty ability, and
   -- bob's stack line tells it from the other two.
   Spec.it s "CR 113.7a an ability on the stack shows every seat which of its source's abilities it is" $ do

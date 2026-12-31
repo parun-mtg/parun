@@ -15,6 +15,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection.View as View
 import qualified Parun.Engine.Shown as Shown
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
@@ -31,10 +32,14 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
+import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TriggerAudience as TriggerAudience
+import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility
@@ -69,6 +74,10 @@ within viewpoint audience = case viewpoint of
   Viewpoint.EverySeat -> not (Set.null audience)
   Viewpoint.Everything -> True
 
+-- | Whether a viewpoint is shown a triggered ability with this audience.
+shownTo :: Viewpoint.Viewpoint -> Maybe TriggerAudience.TriggerAudience -> Visibility.Visibility
+shownTo viewpoint = visibleIf . maybe True (within viewpoint . TriggerAudience.seats)
+
 -- | CR 701.20a.
 revealedNow :: ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
 revealedNow oid gs =
@@ -85,7 +94,8 @@ revealedNow oid gs =
 -- secret vote's ballots or a secret choice once revealed. An event in
 -- the open (CR 400.2) is seen by everyone: a draw as the act alone (CR 121.1),
 -- a move only when everyone saw the card leave (CR 603.10a) or arrive, and a
--- departure from the game only when everyone saw it leave.
+-- departure from the game only when everyone saw it leave. A triggered ability
+-- is seen by its audience (triggerAudience).
 witnessed :: Viewpoint.Viewpoint -> LoggedEvent.LoggedEvent -> Visibility.Visibility
 witnessed viewpoint logged =
   visibleIf (viewpoint == Viewpoint.Everything) <> case LoggedEvent.event logged of
@@ -142,7 +152,7 @@ witnessed viewpoint logged =
     GameEvent.Saddled {} -> Visibility.Visible
     GameEvent.Enlisted {} -> Visibility.Visible
     GameEvent.PermanentSacrificed {} -> Visibility.Visible
-    GameEvent.AbilityTriggered {} -> Visibility.Visible -- CR 603.3: it goes on the stack
+    GameEvent.AbilityTriggered triggered -> shownTo viewpoint (AbilityTriggered.audience triggered) -- CR 603.3: it goes on the stack
     GameEvent.ControlChanged {} -> Visibility.Visible
     GameEvent.VentureMarkerEntered {} -> Visibility.Visible
     GameEvent.BecameTarget {} -> Visibility.Visible
@@ -173,13 +183,30 @@ witnessed viewpoint logged =
     GameEvent.ManaAbilityResolved {} -> Visibility.Visible
     GameEvent.CoinFlipped {} -> Visibility.Visible
     GameEvent.ActivatedAbilityResolved {} -> Visibility.Visible -- CR 602.2a: one from a hidden zone reveals its card
-    GameEvent.TriggeredAbilityResolved {} -> Visibility.Visible
-    GameEvent.TriggeredAbilityFinished _ -> Visibility.Visible
+    GameEvent.TriggeredAbilityResolved triggered -> shownTo viewpoint (TriggeredAbilitySource.audience triggered)
+    GameEvent.TriggeredAbilityFinished finished -> shownTo viewpoint (AbilityTriggered.audience finished)
     GameEvent.Resolving _ -> Visibility.Visible
     GameEvent.PermanentActed {} -> Visibility.Visible
     GameEvent.PlayerActed {} -> Visibility.Visible
     GameEvent.CountedAct {} -> Visibility.Visible
     GameEvent.StickerPut {} -> Visibility.Visible
+
+-- | Who is shown an ability of `source` that triggered on this board under
+-- `controller`, Nothing for every seat: where a hidden zone held its source, out
+-- of public sight, its controller and whoever saw the source. No CR rule hides
+-- it; Arena does
+-- (docs/decisions/whether-a-trigger-from-a-hidden-zone-is-put-on-the-stack-in-the-open.md).
+triggerAudience :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe TriggerAudience.TriggerAudience
+triggerAudience controller source gs = do
+  zone <- Game.zoneOf source gs
+  let printed = PlayerEffect.printedRows gs
+      seenBy viewpoint = seesGiven printed viewpoint source gs == Visibility.Visible
+  Monad.guard (Game.isHiddenZone zone && not (seenBy Viewpoint.Public))
+  pure
+    TriggerAudience.MkTriggerAudience
+      { TriggerAudience.seats = Set.union (Decide.privyTo controller gs) (Set.fromList (filter (seenBy . Viewpoint.Seat) (Game.stillPlaying gs))),
+        TriggerAudience.name = Set.lookupMin (ProjectedCharacteristics.names (View.copiableCharacteristics source gs))
+      }
 
 -- | CR 400.2.
 seenByEveryone :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -220,6 +247,10 @@ base printed viewer oid gs = case Game.lookupObject oid gs of
   Just obj -> case Game.zoneOf oid gs of
     Nothing -> visibleIf (Foldable.elem (Object.owner obj) viewer) -- CR 400.11
     Just Zone.Library -> visibleIf (Shown.shownTo printed viewer oid gs) -- CR 401.2, 401.5
+    Just Zone.Stack
+      | Source.OfTrigger triggered <- Object.source obj,
+        Just audience <- TriggeredAbilitySource.audience triggered ->
+          visibleIf (Foldable.any (\pid -> Set.member pid (TriggerAudience.seats audience)) viewer)
     Just Zone.Hand ->
       if Game.keptFaceDown oid gs
         then Visibility.Obscured -- CR 121.8, 708.5

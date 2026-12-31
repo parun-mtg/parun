@@ -1052,7 +1052,7 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                         State.modify' . Event.recordEvent $
                           if kind == StackObjectKind.Spell
                             then GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId)
-                            else GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack copier copyId)
+                            else GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack copier copyId False)
                         pure copyId
                 pure (snd (Traversable.mapAccumL assign carried carriers))
           -- CR 405.3: the copies of several originals go on the stack in the

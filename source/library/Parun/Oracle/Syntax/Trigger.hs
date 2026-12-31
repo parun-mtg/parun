@@ -202,6 +202,8 @@ condition =
       Befalling.opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
       Grammar.exactly "At the beginning of the game" TriggerCondition.GameBegins,
+      -- Fruitcake Elemental's, which no Oracle text says.
+      Scope.rarely (Grammar.exactly "At the end of your turn" (stepAt (Phase.Ending EndingStep.EndStep) PlayerRelation.You)),
       Grammar.exactly "At end of combat" Time.endOfCombat,
       Grammar.exactly "At end of combat on your turn" (stepAt (Phase.Combat CombatStep.EndOfCombat) PlayerRelation.You),
       Grammar.before "When " lacking,
@@ -1188,7 +1190,7 @@ sacrificed opened relation =
       -- "That card" is the one it became, and "its mana value" what it last was (CR
       -- 603.10a).
       card = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that card"], Target.becameSlot), ([Text.pack "its"], Trigger.departedPermanent)]})
-   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Cost.articled Noun.Permanent)), Grammar.embed (make Batching.OneOrMore) match several]))
+   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Grammar.choice [Cost.articled Noun.Permanent, Befalling.included])), Grammar.embed (make Batching.OneOrMore) match several]))
 
 -- | "You discard a card" (CR 701.9a) or, in the way given, "you cycle a card",
 -- after which no permanent is "it".
