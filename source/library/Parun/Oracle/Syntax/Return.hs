@@ -265,13 +265,16 @@ recovered final =
 fromHand :: Grammar Taken
 fromHand =
   let chosen (n, f) = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = Reference.you, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
-      held n = Grammar.embed chosen (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing) (Grammar.choice [Grammar.after (picked n) " from your hand", Scope.rarely (besides n)])
-      -- "A creature card from your hand that shares a creature type with ...".
+      held n = Grammar.embed chosen (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing) (besides n)
+      -- "A creature card from your hand that shares a creature type with ...". What
+      -- comes before is read once, whether or not that follows.
       besides n =
-        Grammar.partial
-          (\((k, f), g) -> Just (k, Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts f) <> [g])))
-          (\(k, f) -> case List.partition (Maybe.isJust . Noun.likenessOf) (Noun.conjuncts f) of ([g], fs) -> Just ((k, Noun.conjunction fs), g); _ -> Nothing)
-          (Grammar.both (Grammar.after (picked n) " from your hand") (Grammar.choice [Noun.akin n, Grammar.before " " PhraseBook.descriptions]))
+        let make ((k, f), g) = (k, maybe f (\also -> Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts f) <> [also])) g)
+            apart (k, f) = case List.partition (Maybe.isJust . Noun.likenessOf) (Noun.conjuncts f) of
+              ([g], fs) -> [((k, Noun.conjunction fs), Just g)]
+              _ -> []
+            words_ = Grammar.both (Grammar.after (picked n) " from your hand") (Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Scope.rarely (Grammar.choice [Noun.akin n, Grammar.before " " PhraseBook.descriptions]))])
+         in (Grammar.partial (Just . make) (const Nothing) words_) {Grammar.render = \s x -> Foldable.concatMap (Grammar.render words_ s) ((x, Nothing) : apart x)}
       -- "Put ~ from your hand onto the battlefield", of an ability that functions there.
       itself = taking Oracle.Filter.Singular True (Just Zone.Hand) (Reference.inSlot (Grammar.after Reference.source " from your hand"))
    in Reference.forgetting (Grammar.choice (itself : fmap (\n -> taking n True Nothing (held n)) numbers))

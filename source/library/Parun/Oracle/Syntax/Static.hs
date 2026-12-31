@@ -997,7 +997,9 @@ qualifiedHost quotation =
       -- "Unless it shares a color with ...".
       unlike = Grammar.before " unless it " (Grammar.partial negated negated (Noun.akinAs "shares " "doesn't share "))
       negated f = Just (case f of Filter.Not g -> g; _ -> Filter.Not f)
-   in Grammar.choice [Scope.rarely (Grammar.choice [before_ asserted, Grammar.mentioning " as long as it's " (after_ (Grammar.before " as long as it's " quality))]), Grammar.mentioning " unless it " (after_ unlike), before_ equipped]
+      -- Asked first, since what is said of the host has many wordings.
+      sharing = Grammar.admitting (const (\(who, _) -> case who of Affected.Matching f -> Foldable.any (Maybe.isJust . Noun.likenessOf) (Noun.conjuncts f); _ -> False))
+   in Grammar.choice [Scope.rarely (Grammar.choice [before_ asserted, Grammar.mentioning " as long as it's " (after_ (Grammar.before " as long as it's " quality))]), Grammar.mentioning " unless it " (sharing (after_ unlike)), before_ equipped]
 
 -- | "All creatures able to block ~ do so", "all Walls able to block ~ do so" (CR
 -- 509.1c).
