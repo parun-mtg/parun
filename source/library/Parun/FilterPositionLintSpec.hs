@@ -779,6 +779,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
   Filter.Type.NameContains {} -> False
+  Filter.Type.NameAlliterates -> False
   Filter.Type.NameHasChosenLetter {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False

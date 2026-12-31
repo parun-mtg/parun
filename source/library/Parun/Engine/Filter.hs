@@ -2456,6 +2456,7 @@ matches context view predicate = case predicate of
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
   Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
+  Filter.NameAlliterates -> Foldable.any NameWords.alliterative (names view)
   Filter.NameHasChosenLetter place ->
     let has n name = case place of
           LetterPlace.AtStart -> NameWords.beginsWithLetterAt n (CardName.unwrap name)
@@ -3432,6 +3433,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
   Filter.NameContains _ -> []
+  Filter.NameAlliterates -> []
   Filter.NameHasChosenLetter _ -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
@@ -3600,6 +3602,7 @@ statesAQuality predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
   Filter.NameContains _ -> True
+  Filter.NameAlliterates -> True
   Filter.NameHasChosenLetter _ -> True
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
@@ -3797,6 +3800,7 @@ readsSourceValues predicate = case predicate of
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
   Filter.NameContains _ -> False
+  Filter.NameAlliterates -> False
   Filter.NameHasChosenLetter _ -> True
   Filter.HasNameOriginallyPrintedIn _ -> False
   -- A keyword's own Filter is compared, never matched, so nothing inside it
@@ -3956,6 +3960,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
   Filter.NameContains {} -> False
+  Filter.NameAlliterates -> False
   Filter.NameHasChosenLetter {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False

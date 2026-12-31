@@ -4576,15 +4576,18 @@ recordRoll controller sides throwers results = do
   -- CR 706.2's final number, one entry per die the instruction kept, after
   -- every modifier, and never for an ignored roll (CR 706.6). Recorded under
   -- the player who threw the die's final natural result (Pippa, Duchess of
-  -- Dice's ruling). Beside it the natural result of the die's first roll, under
-  -- the player who threw it. A reroll's own results are recorded with the
-  -- reroll (docs/decisions/which-result-a-rerolls-trigger-reads.md,
-  -- docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
+  -- Dice's ruling), and once however often the die was rerolled (Resolute
+  -- Veggiesaur's ruling;
+  -- resolute-veggiesaur-counts-a-rerolled-die-once). Beside it the natural
+  -- result of the die's first roll, under the player who threw it
+  -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
   Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
-    State.modify' (Event.recordEvent (settledResult RollReading.FinalResult sides thrower result))
-    Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult sides))
+    nth <- State.gets (Game.nextDie thrower)
+    let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth}
+    State.modify' (Event.recordEvent (GameEvent.DieResultSettled settled))
+    Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (naturalResult sides))
     -- CR 611.2a: before anything else happens (Drop Tower's ruling).
-    State.modify' (Expiry.sweep (Expiry.Rolled DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+    State.modify' (Expiry.sweep (Expiry.Rolled settled))
 
 -- | CR 706.1: the event of `by` rolling dice that came up `results`: a
 -- CountedAct of the highest, and their total
@@ -4600,10 +4603,10 @@ rolledDice by results =
         CountedAct.cards = Seq.empty
       }
 
--- | CR 706.2: the number one roll by `by` of a die with `sides` sides came up,
--- under `reading`.
-settledResult :: RollReading.RollReading -> Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
-settledResult reading sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = reading}
+-- | CR 706.2: the natural result of one roll by `by` of a die with `sides`
+-- sides.
+naturalResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
+naturalResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing}
 
 -- | CR 614.12a: `act` run with every materialized-but-not-entered permanent out
 -- of the battlefield index, put back on the way out, so a cost paid inside a

@@ -78,6 +78,7 @@ import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
+import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
@@ -381,7 +382,9 @@ adjectiveWords =
         -- CR 708.2.
         (Text.pack "face-down", Filter.IsFaceDown),
         -- CR 123.4.
-        (Text.pack "stickered", Filter.Stickered)
+        (Text.pack "stickered", Filter.Stickered),
+        -- Treacherous Trapezist's reminder text.
+        (Text.pack "alliterative", Filter.NameAlliterates)
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
@@ -604,6 +607,7 @@ isQualifier f = case f of
   _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True
   Filter.HasName _ -> True
   Filter.NameHasChosenLetter _ -> True
+  Filter.HasSticker _ -> True
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
@@ -744,7 +748,10 @@ qualifiers kind number =
       -- CR 106.3.
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
       produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource, Grammar.exactly " cast from a graveyard" (Filter.WasCastFrom (Just Zone.Graveyard))]
-      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, equalled, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
+      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, equalled, decorated, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
+      -- CR 123.9.
+      decorated :: Grammar.Grammar Scope.Scope Conjunct
+      decorated = Grammar.exactly " with an art sticker" (Filter.HasSticker StickerKind.Art)
       -- "With the same mana value as that spell", as it last was on the stack (CR
       -- 202.3e, CR 608.2h).
       equalled =

@@ -83,6 +83,7 @@ import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -334,6 +335,8 @@ counting number =
           past [mine Holder.Controller] arriving " that entered the battlefield under your control this turn",
           Grammar.embed Quantity.AsCast (\q -> case q of Quantity.AsCast n -> Just n; _ -> Nothing) (counted (formerly number)),
           -- CR 700.8a.
+          -- CR 701.52a.
+          Grammar.exactly (plural "Attraction" "Attractions" <> " you've visited this turn") (Quantity.Tallied TurnTally.AttractionsVisited Reference.you),
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
           voted (plural "vote" "votes"),

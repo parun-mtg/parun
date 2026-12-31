@@ -541,9 +541,12 @@ happened =
           Grammar.exactly "you created a token this turn" (ever (Quantity.Count Record.created)),
           -- CR 706.2.
           Grammar.embed
-            (\n -> ever (Quantity.Tallied (TurnTally.DiceRolled Comparison.Exactly (Integer.toNaturalSaturating n)) Reference.you))
-            (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Tallied (TurnTally.DiceRolled _ n) _) _ _) -> Just (toInteger n); _ -> Nothing)
+            (\n -> ever (Quantity.Tallied (TurnTally.DiceRolled (Just (Comparison.Exactly, Integer.toNaturalSaturating n))) Reference.you))
+            (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Tallied (TurnTally.DiceRolled (Just (_, n))) _) _ _) -> Just (toInteger n); _ -> Nothing)
             (Grammar.before "you've rolled a " (Grammar.after Grammar.digits " this turn")),
+          Comparing.reached (Quantity.Tallied (TurnTally.DiceRolled Nothing) Reference.you) (Grammar.before "you've rolled " (Grammar.closed Number.several " or more dice this turn")),
+          -- CR 702.159a.
+          Grammar.exactly "you've visited an Attraction this turn" (ever (Quantity.Tallied TurnTally.AttractionsVisited Reference.you)),
           Grammar.exactly "you've surveilled this turn" (ever (acted [PlayerAction.Surveil])),
           Grammar.exactly "you've scried or surveilled this turn" (ever (acted [PlayerAction.Scry, PlayerAction.Surveil])),
           -- CR 122.6.

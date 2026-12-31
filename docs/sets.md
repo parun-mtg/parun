@@ -52,6 +52,13 @@ otherwise. Every other card of these sets is in the pool.
 | Unfinity (UNF), A to F, no list | Dexterity: Cover the Spot; Dart Throw; Devil K. Nevil; Form of the Approach of the Second Sun |
 | Unfinity (UNF), A to F, no list | Reading what a player owns: Animate Object |
 | Unfinity (UNF), A to F, no list | Until their issue lands: Animate Graveyard; Centrifuge (#16689); Claire D'Loon, Joy Sculptor; Far Out; Ferris Wheel (#16708) |
+| Unfinity (UNF), Q to Z, no list | Reading what a player says, does, wears or sees: Questionable Cuisine; Souvenir T-Shirt; Spelling Bee; Super-Duper Lost; Surprise Party; The Big Top; Trivia Contest |
+| Unfinity (UNF), Q to Z, no list | People outside the game: Rock Star; The Superlatorium; Ticking Mime Bomb |
+| Unfinity (UNF), Q to Z, no list | Art: Rat in the Hat; Scavenger Hunt; T.A.P.P.E.R.; Vorthos, Steward of Myth |
+| Unfinity (UNF), Q to Z, no list | Dexterity: Squirrel Stack; Trapeze Artist |
+| Unfinity (UNF), Q to Z, no list | Reading what a player owns: Tchotchke Elemental |
+| Unfinity (UNF), Q to Z, no list | Reading what no card data holds: Urza's Fun House (effects on a website) |
+| Unfinity (UNF), Q to Z, no list | Until their issue lands: Standard Procedure (#16507); Truss, Chief Engineer (#16631); Well Done (#16682); Scooch; Solaflora, Intergalactic Icon; Sole Performer; Trigger Happy; Tug of War; Vedalken Squirrel-Whacker (#16726) |
 | Unhinged (UNH), no list | Reading what a player says, does, has or is: "Ach! Hans, Run!"; Atinlay Igpay; Avatar of Me; Bad Ass; Cardpecker; Carnivorous Death-Parrot; Cheatyface; Creature Guy; Deal Damage; Emcee; Eye to Eye; Farewell to Arms; Fat Ass; Frankie Peanuts; Gluetius Maximus; Goblin Mime; Goblin S.W.A.T. Team; Granny's Payback; Head to Head; Infernal Spawn of Infernal Spawn of Evil; Keeper of the Sacred Word; Kill! Destroy!; Ladies' Knight; Land Aid '04; Laughing Hyena; Loose Lips; Man of Measure; Moniker Mage; Mother of Goons; Mouth to Mouth; My First Tome; Name Dropping; Number Crunch; Question Elemental?; Red-Hot Hottie; Rod of Spanking; Save Life; Shoe Tree; Side to Side; Spell Counter; Standing Army; Stone-Cold Basilisk; Stop That; Touch and Go; Toy Boat; Vile Bile; Working Stiff |
 | Unhinged (UNH), no list | Dexterity: Orcish Paratroopers, Phyrexian Librarian, Pointy Finger of Doom |
 | Unhinged (UNH), no list | Art: Our Market Research Shows That Players Like Really Long Card Names So We Made this Card to Have the Absolute Longest Card Name Ever Elemental |

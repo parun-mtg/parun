@@ -578,6 +578,14 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
             )
     Spec.assertEqWith s "CR 123.9 Pyrodancer's art sticker is on it" (fmap (fmap (StickerRef.kind . StickerPlacement.sticker) . Foldable.toList . Object.stickers) (Game.lookupObject pyro stickered)) (Just [StickerKind.Art])
     Spec.assertEqWith s "CR 123.5 and on the card in the graveyard" (fmap (Seq.length . fst) (stickersIn Zone.Graveyard killed)) [1]
+  -- Treacherous Trapezist's rulings: any two words, the same word included, and
+  -- by letter, not sound. "the" is not capitalized, and a blank is no word.
+  Spec.it s "an alliterative name has two capitalized words that begin with one letter" $
+    Spec.assertEqWith
+      s
+      "alliterative names"
+      (filter (NameWords.alliterative . CardName.MkCardName . Text.pack) ["Celestial Crusader", "Decisions, Decisions", "Grumgully, the Generous", "Questionable Cuisine", "Turn the Tide", "Trap the Trespassers", "Lead the Stampede", "Zuran Orb", "_____ _____ Rocketship"])
+      ["Celestial Crusader", "Decisions, Decisions", "Grumgully, the Generous", "Turn the Tide", "Trap the Trespassers"]
   -- CR 123.6a over the three card names this unit adds that hold a blank.
   Spec.it s "CR 123.6a a blank is not a word, and _____-o-saurus is one" $ do
     let named = CardName.MkCardName . Text.pack

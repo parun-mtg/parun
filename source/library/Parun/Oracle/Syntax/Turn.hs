@@ -8,20 +8,28 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Text as Text
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.AddPhases as AddPhases
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.ExtraPhase as ExtraPhase
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.NextWindow as NextWindow
 import qualified Parun.Types.NextWindowOf as NextWindowOf
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseAnchor as PhaseAnchor
 import qualified Parun.Types.PhaseGrant as PhaseGrant
@@ -34,7 +42,10 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
+import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TurnKind as TurnKind
+import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Uses as Uses
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -68,6 +79,24 @@ adding =
    in Grammar.choice
         [ Grammar.embed make match (Grammar.choice [placedFirst, Grammar.both (Grammar.after anchored ", there are ") several, placedAfter " followed by ", Scope.rarely (placedAfter ", followed by ")]),
           Grammar.embed Effect.AddStep (\e -> case e of Effect.AddStep p -> Just p; _ -> Nothing) (Grammar.before (there <> "an additional ") (Grammar.after step " step after this step"))
+        ]
+
+-- | "After the first combat phase this turn, there's an additional combat phase. At
+-- the beginning of that combat, untap all creatures that attacked this turn" (CR
+-- 500.8, CR 603.7a).
+refighting :: Grammar [Effect]
+refighting =
+  let begins = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Combat CombatStep.BeginningOfCombat) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+      attacked = Filter.And [Filter.HasCardType CardType.Creature, Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing)]
+      again (which, anchor, what, phases) =
+        Grammar.exactly
+          ("after " <> which <> " this turn, there's " <> what <> ". at the beginning of that combat, untap all creatures that attacked this turn")
+          [ Effect.AddPhases AddPhases.MkAddPhases {AddPhases.after = anchor, AddPhases.phases = phases, AddPhases.grant = PhaseGrant.ThereIs},
+            Reflexive.delay ((Onset.FromThatCombatPhase anchor, Nothing), begins) Nothing (Reflexive.taking [Effect.Untap (ObjectRef.EachMatching attacked)])
+          ]
+   in Grammar.choice . fmap again $
+        [ ("the first combat phase", PhaseAnchor.FirstCombatPhase, "an additional combat phase", [ExtraPhase.ExtraCombat]),
+          ("the second main phase", PhaseAnchor.SecondMainPhase, "an additional combat phase followed by an additional main phase", [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain])
         ]
 
 -- | What a turn may be without, by its name in both numbers.

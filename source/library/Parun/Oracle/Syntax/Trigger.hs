@@ -894,9 +894,14 @@ recurring =
           -- CR 706.2.
           Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) $
             Grammar.embed
-              (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = reading})
-              (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
+              (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = reading, RollTrigger.nth = Nothing})
+              (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t, Maybe.isNothing (RollTrigger.nth t) -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
               rolling,
+          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) $
+            Grammar.embed
+              rolledNth
+              (\c -> case c of TriggerCondition.PlayerRollsResult t | c == rolledNth (RollTrigger.nth t) -> Just (RollTrigger.nth t); _ -> Nothing)
+              (Grammar.choice [Grammar.exactly "you roll a die" Nothing, Grammar.partial (Just . Just) id (Grammar.before "you roll your " (Grammar.after nth " die each turn"))]),
           -- One die shows one of them.
           Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) . Befalling.amounting $
             Grammar.embed
@@ -1109,23 +1114,24 @@ rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
 
 -- | You roll exactly this number, and the number (CR 706.2).
 cameUp :: Integer -> TriggerCondition.TriggerCondition
-cameUp n = TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult}
+cameUp n = TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult, RollTrigger.nth = Nothing}
+
+-- | You roll a die, or your nth each turn, whatever it shows (CR 706.7).
+rolledNth :: Maybe Natural.Natural -> TriggerCondition.TriggerCondition
+rolledNth n = TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Unread, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult, RollTrigger.nth = n}
 
 shown :: TriggerCondition.TriggerCondition -> Maybe Integer
 shown c = case c of
   TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just (toInteger n)
   _ -> Nothing
 
--- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20", "you roll a
--- die".
+-- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".
 rolling :: Grammar ((Comparison.Comparison, Integer), RollReading.RollReading)
 rolling =
   let as reading = Grammar.partial (\a -> Just (a, reading)) (\(a, r) -> Monad.guard (r == reading) *> Just a)
       to comparison = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n)
    in Grammar.choice
         [ as RollReading.FinalResult (Grammar.before "you roll a " (Grammar.choice [to Comparison.Exactly Grammar.digits, to Comparison.AtLeast (Grammar.after Grammar.digits " or higher"), Scope.rarely (to Comparison.AtLeast (Grammar.after Grammar.digits " or higher on a die"))])),
-          -- Any number, which the planar die alone doesn't show (CR 706.7).
-          as RollReading.FinalResult (Grammar.exactly "you roll a die" (Comparison.AtLeast, 0)),
           as RollReading.NaturalResult (Grammar.before "you roll a natural " (to Comparison.Exactly Grammar.digits))
         ]
 

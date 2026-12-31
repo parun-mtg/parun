@@ -2,6 +2,7 @@
 
 module Parun.Types.PlanarDieRolled where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.PlayerId as PlayerId
@@ -13,6 +14,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 data PlanarDieRolled = MkPlanarDieRolled
   { roller :: PlayerId.PlayerId,
     face :: Maybe PlanarDieFace.PlanarDieFace,
-    cause :: PlanarRollCause.PlanarRollCause
+    cause :: PlanarRollCause.PlanarRollCause,
+    -- | Its place among its roller's dice this turn, as DieResult.nth; none for a reroll.
+    nth :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)

@@ -454,7 +454,8 @@ rollFor throw cause pid = do
     Foldable.for_ (Maybe.listToMaybe (Foldable.concat kept)) $ \rolled -> do
       let face = faceOf rolled
       chaos <- State.gets (PlayerEffect.isChaosRoll pid face)
-      State.modify' (Event.recordEvent (GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled pid (Just face) cause)))
+      nth <- State.gets (Game.nextDie pid)
+      State.modify' (Event.recordEvent (GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled pid (Just face) cause (Just nth))))
       -- CR 901.9b: the chaos symbol makes chaos ensue, and so does a blank roll
       -- Chaotic Aether makes a chaos roll, which stays a blank roll
       -- (docs/decisions/whether-chaotic-aethers-chaos-roll-is-still-a-blank-roll.md).

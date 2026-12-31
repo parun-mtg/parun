@@ -17,11 +17,11 @@ spec s = Spec.describe s "Parun.Codec.PlanarDieRolled" $ do
     CommonSpec.assertCodec
       s
       PlanarDieRolled.codec
-      (PlanarDieRolled.MkPlanarDieRolled (PlayerId.MkPlayerId 1) (Just PlanarDieFace.Planeswalker) PlanarRollCause.SpecialAction)
+      (PlanarDieRolled.MkPlanarDieRolled (PlayerId.MkPlayerId 1) (Just PlanarDieFace.Planeswalker) PlanarRollCause.SpecialAction Nothing)
       " {\"roller\":1,\"face\":\"Planeswalker\"} "
   Spec.it s "omits the face of a reroll" $
     CommonSpec.assertCodec
       s
       PlanarDieRolled.codec
-      (PlanarDieRolled.MkPlanarDieRolled (PlayerId.MkPlayerId 1) Nothing PlanarRollCause.Instruction)
+      (PlanarDieRolled.MkPlanarDieRolled (PlayerId.MkPlayerId 1) Nothing PlanarRollCause.Instruction Nothing)
       " {\"roller\":1,\"cause\":\"Instruction\"} "
