@@ -65,6 +65,7 @@ kind q = case q of
   ChosenQuality.Subtype s | SubtypeChoice.ordinal s == ChoiceOrdinal.First -> Just (Scope.Subtype (SubtypeChoice.family s))
   ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Just Scope.CardType
   ChosenQuality.CardName _ -> Just Scope.CardName
+  ChosenQuality.Parity -> Just Scope.Parity
   _ -> Nothing
 
 -- | "Choose a color", where the source chose none as it entered, which "the

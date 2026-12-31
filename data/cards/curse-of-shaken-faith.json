@@ -26,127 +26,101 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "SpellCast",
-            "value": {
-              "scope": {
-                "type": "PlayersTurn",
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "SpellCast",
                 "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
-                }
-              },
-              "spell": {
-                "type": "Matching",
-                "value": {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": {
-                      "type": "NamedBySource",
-                      "value": {
-                        "type": "Enchanted"
-                      }
-                    }
-                  }
-                }
-              },
-              "while": {
-                "type": "Compares",
-                "value": {
-                  "comparison": "AtLeast",
-                  "measured": {
-                    "type": "Count",
+                  "scope": {
+                    "type": "PlayersTurn",
                     "value": {
-                      "aggregation": {
-                        "type": "Members"
-                      },
-                      "filter": {
-                        "type": "HeldBy",
-                        "value": {
-                          "holder": "Controller",
-                          "relation": {
-                            "type": "NamedBySource",
-                            "value": {
-                              "type": "Enchanted"
-                            }
+                      "type": "Relative",
+                      "value": "AnyPlayer"
+                    }
+                  },
+                  "spell": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": {
+                          "type": "NamedBySource",
+                          "value": {
+                            "type": "Enchanted"
                           }
-                        }
-                      },
-                      "scope": {
-                        "type": "InHistory",
-                        "value": {
-                          "type": "SpellCast",
-                          "value": "ThisTurn"
                         }
                       }
                     }
                   },
-                  "threshold": {
-                    "type": "Literal",
-                    "value": 2
-                  }
-                }
-              }
-            }
-          },
-          "modal": {
-            "modes": [
-              {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "DealDamage",
+                  "while": {
+                    "type": "Compares",
+                    "value": {
+                      "comparison": "AtLeast",
+                      "measured": {
+                        "type": "Count",
                         "value": {
-                          "parts": [
-                            {
-                              "quantity": {
-                                "type": "Literal",
-                                "value": 2
-                              },
-                              "ref": {
-                                "type": "InSlot",
-                                "value": "thatPlayer"
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": {
+                                "type": "NamedBySource",
+                                "value": {
+                                  "type": "Enchanted"
+                                }
                               }
                             }
-                          ]
+                          },
+                          "scope": {
+                            "type": "InHistory",
+                            "value": {
+                              "type": "SpellCast",
+                              "value": "ThisTurn"
+                            }
+                          }
                         }
+                      },
+                      "threshold": {
+                        "type": "Literal",
+                        "value": 2
                       }
-                    ]
+                    }
                   }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "condition": {
-            "type": "SpellCast",
-            "value": {
-              "copies": "OnlyCopies",
-              "scope": {
-                "type": "PlayersTurn",
-                "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
                 }
               },
-              "spell": {
-                "type": "Matching",
+              {
+                "type": "SpellCast",
                 "value": {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": {
-                      "type": "NamedBySource",
+                  "copies": "OnlyCopies",
+                  "scope": {
+                    "type": "PlayersTurn",
+                    "value": {
+                      "type": "Relative",
+                      "value": "AnyPlayer"
+                    }
+                  },
+                  "spell": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "HeldBy",
                       "value": {
-                        "type": "Enchanted"
+                        "holder": "Controller",
+                        "relation": {
+                          "type": "NamedBySource",
+                          "value": {
+                            "type": "Enchanted"
+                          }
+                        }
                       }
                     }
                   }
                 }
               }
-            }
+            ]
           },
           "modal": {
             "modes": [

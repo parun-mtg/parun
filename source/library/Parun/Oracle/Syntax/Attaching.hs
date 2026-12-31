@@ -19,6 +19,7 @@ import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -55,7 +56,7 @@ attaching =
           | otherwise -> Just (Effect.AttachBound AttachBound.MkAttachBound {AttachBound.subject = slot, AttachBound.destination = to})
         (One slot, Picked f) -> Just (Effect.AttachTarget AttachTarget.MkAttachTarget {AttachTarget.slot = slot, AttachTarget.filter = f})
         (Several r, Bound to) -> Just (Effect.AttachAll AttachAll.MkAttachAll {AttachAll.subjects = r, AttachAll.destination = if to == Target.selfSlot then Filter.IsSource else Filter.IsBound to})
-        (Several _, Picked _) -> Nothing
+        (Several r, Picked f) -> Just (Effect.AttachAll AttachAll.MkAttachAll {AttachAll.subjects = r, AttachAll.destination = f})
       match e = case e of
         Effect.Attach to -> Just (One Target.selfSlot, Bound to)
         Effect.AttachBound b -> Just (One (AttachBound.subject b), Bound (AttachBound.destination b))
@@ -63,7 +64,7 @@ attaching =
         Effect.AttachAll a -> case AttachAll.destination a of
           Filter.IsSource -> Just (Several (AttachAll.subjects a), Bound Target.selfSlot)
           Filter.IsBound to -> Just (Several (AttachAll.subjects a), Bound to)
-          _ -> Nothing
+          f -> Just (Several (AttachAll.subjects a), Picked f)
         _ -> Nothing
       one = Grammar.embed One (\w -> case w of One slot -> Just slot; _ -> Nothing)
       bound = Grammar.embed Bound (\h -> case h of Bound slot -> Just slot; _ -> Nothing)
@@ -71,7 +72,12 @@ attaching =
       -- of the Ages).
       other f = Foldable.any (\g -> case g of Filter.Not (Filter.IsBound _) -> True; Filter.Not Filter.IsSource -> True; _ -> False) (Noun.conjuncts f)
       picked = Grammar.embed Picked (\h -> case h of Picked f -> Just f; _ -> Nothing)
-   in Grammar.mentioning " to " . Grammar.partial make (\e -> Monad.mfilter ((== Just e) . make) (match e)) $
+      -- Several to one picked is read of "one of them" alone.
+      sound (what, host) = case (what, host) of
+        (Several (ObjectRef.ChosenPermanents c), Picked _) | Filter.IsBound _ <- ChosenPermanents.filter c -> True
+        (Several _, Picked _) -> False
+        _ -> True
+   in Grammar.mentioning " to " . Grammar.partial make (\e -> Monad.mfilter ((== Just e) . make) (match e)) . Grammar.admitting (const sound) $
         Grammar.before "attach " (Grammar.both (Grammar.choice [one single, Grammar.embed Several (\w -> case w of Several r -> Just r; _ -> Nothing) several]) (Grammar.before " to " (Grammar.choice [bound hosts, picked (Grammar.admitting (const (not . other)) (Cost.articled Noun.Permanent))])))
 
 -- | The source named in passing, so that "it" is still what was named before:
@@ -96,6 +102,7 @@ several =
         [ Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural),
           Reference.inSlot (Reference.pronouns "them"),
           Reference.every "all " Oracle.Filter.Plural,
+          Picking.among,
           Picking.picking $
             Grammar.choice
               [ Picking.numbering HowMany.one (Cost.articled Noun.Permanent),
