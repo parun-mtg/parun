@@ -234,7 +234,7 @@ outcome game
       Ending.MkWon -> "Won"
       Ending.MkLost -> "Lost"
       Ending.MkDrawn -> "Draw"
-      Ending.MkWonBy pid -> Text.unpack (Wording.player (naming game) pid) <> " won"
+      Ending.MkWonBy pids -> Text.unpack (Wording.listing (fmap (Wording.player (naming game)) (Foldable.toList pids))) <> " won"
       Ending.MkTeamWonBy team -> Text.unpack (Wording.team team) <> " won"
       Ending.MkStopped -> "Stopped"
 

@@ -268,7 +268,7 @@ engineSpec s registry = Spec.describe s "Engine" $ do
   -- draw; the land game stops after six turns.
   Spec.it s "goldfish game ends with the starting player winning, conserving cards" $ do
     (result, gs) <- goldfishResult s registry
-    Spec.assertEqWith s "winner" result (Result.Won S.alice)
+    Spec.assertEqWith s "winner" result (Result.Won (pure S.alice))
     Spec.assertEqWith s "objects" (Game.objectCount gs) 16
 
   Spec.it s "playing lands fills the battlefield, conserving cards, at most one land per turn (CR 305.2)" $ do
@@ -397,7 +397,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
 
   Spec.it s "CR 704.5b the survivor wins" $ do
     gs <- deckedOut s registry
-    Spec.assertEqWith s "bob won" (GameState.result gs) (Just (Result.Won S.bob))
+    Spec.assertEqWith s "bob won" (GameState.result gs) (Just (Result.Won (pure S.bob)))
 
   Spec.it s "CR 400.7/728.2 gameplay: a restart puts Painter's Servant into a library with its chosen colour forgotten" $ do
     -- The card-driven proof for Setup.startGameFromCards' hand-written zone
@@ -463,7 +463,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
         g1 = poolToLibraryG S.bob (poolToLibraryG S.alice (addManyG mountain 3 S.bob (addManyG mountain 8 S.alice g0)))
         (result, after) = Engine.runGamePure S.identityAnswer (S.runningFor 7 g1) Engine.playSubgame
         libCount pid = Foldable.length (Game.zoneMembers Zone.Library pid after)
-    Spec.assertEqWith s "CR 730.3: bob has fewer than 7 cards, so alice wins the subgame" result (Result.Won S.alice)
+    Spec.assertEqWith s "CR 730.3: bob has fewer than 7 cards, so alice wins the subgame" result (Result.Won (pure S.alice))
     Spec.assertEqWith s "CR 730.5: alice's cards funnel back into her main-game library" (libCount S.alice) 8
     Spec.assertEqWith s "CR 730.5: bob's cards funnel back into his main-game library" (libCount S.bob) 3
     Spec.assertEqWith s "the main game resumes with no result recorded" (GameState.result after) Nothing
@@ -481,8 +481,8 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     let g0 = Setup.emptyGame S.bothPlayers
         g1 = poolToLibraryG S.bob (poolToLibraryG S.alice (addManyG mountain 7 S.bob (addManyG mountain 7 S.alice g0)))
         winnerWhenStarting starter = fst (Engine.runGamePure (firstPlayerAnswer starter) g1 Engine.playSubgame)
-    Spec.assertEqWith s "alice starts, skips her first draw, and bob decks on turn 2" (winnerWhenStarting S.alice) (Result.Won S.alice)
-    Spec.assertEqWith s "bob starts, skips his first draw, and alice decks on turn 2" (winnerWhenStarting S.bob) (Result.Won S.bob)
+    Spec.assertEqWith s "alice starts, skips her first draw, and bob decks on turn 2" (winnerWhenStarting S.alice) (Result.Won (pure S.alice))
+    Spec.assertEqWith s "bob starts, skips his first draw, and alice decks on turn 2" (winnerWhenStarting S.bob) (Result.Won (pure S.bob))
 
   Spec.it s "CR 730.2: a lone player is not asked -- the determination is forced" $ do
     -- Where the rules leave nothing to determine, don't prompt: with one
@@ -815,8 +815,8 @@ concedeSpec s _ = Spec.describe s "concede (CR 104.3a)" $ do
         conceded = S.runPure S.identityAnswer gs (Departure.leaveGame Departure.Type.Conceded S.bob)
         beforeSettle = S.runPure (concedeAnswer S.bob) conceded Engine.runStep
     Spec.assertEqWith s "the settle got there first: nobody was ever asked" asks []
-    Spec.assertEqWith s "CR 104.3b takes alice first, so bob wins" (GameState.result atOwnPriority) (Just (Result.Won S.bob))
-    Spec.assertEqWith s "CR 104.2a: had bob got out first, alice wins" (GameState.result beforeSettle) (Just (Result.Won S.alice))
+    Spec.assertEqWith s "CR 104.3b takes alice first, so bob wins" (GameState.result atOwnPriority) (Just (Result.Won (pure S.bob)))
+    Spec.assertEqWith s "CR 104.2a: had bob got out first, alice wins" (GameState.result beforeSettle) (Just (Result.Won (pure S.alice)))
     Spec.assertBool s (GameState.result atOwnPriority /= GameState.result beforeSettle) "the race decides the game, not its timing"
 
 -- CR 800.4: the turn order and priority control flow around a departure that
@@ -1270,7 +1270,7 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
   Spec.it s "a loop containing an optional action is not a draw" $ do
     board <- sporemoundLoop s registry S.bob ["Mountain"]
     let (after, _) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
-    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won S.bob))
+    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won (pure S.bob)))
 
   -- CR 603.3b: with all three permanents hers, alice orders Sporemound's and
   -- Aether Flash's triggers each cycle. Seeded short of the lower limit, which
@@ -1278,7 +1278,7 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
   Spec.it s "a loop asking for an order is no draw at the limit of one asking nothing" $ do
     board <- sporemoundLoop s registry S.alice []
     let (after, _) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
-    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won S.bob))
+    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won (pure S.bob)))
 
   -- The order is required of her and stops nothing, so the same board short of
   -- the higher limit is a draw.
@@ -1301,7 +1301,7 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
   Spec.it s "CR 733.6 a declined \"unless\" payment gives the payer the longer limit" $ do
     board <- hiddenHorrorLoop s registry
     let (after, _) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
-    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won S.bob))
+    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won (pure S.bob)))
 
   -- CR 104.4b: Erebos's "you may pay 2 life. If you do" is an optional action
   -- CR 733.6 says nothing of, so declining it on every cycle draws nothing, at
@@ -1310,7 +1310,7 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
     board <- sporemoundLoop s registry S.bob ["Erebos, Bleak-Hearted"]
     let short = Game.overBookkeeping (\x -> x {Bookkeeping.sinceQuestion = LoopTally.Type.empty}) (S.runningFor (LoopTally.orderedLoopLimit - 10) board)
         (after, _) = loopedTo 100 short
-    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won S.bob))
+    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won (pure S.bob)))
 
   -- Twenty creatures enter at once beside alice's Impact Tremors: twenty
   -- triggers share one link, so a game ten links short of the limit plays them
@@ -1329,7 +1329,7 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
             (\registers -> registers {TurnRegisters.phase = Phase.PrecombatMain, TurnRegisters.remaining = Seq.empty})
             (S.withEvents events gs2)
         (after, _) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
-    Spec.assertEqWith s "alice wins" (GameState.result after) (Just (Result.Won S.alice))
+    Spec.assertEqWith s "alice wins" (GameState.result after) (Just (Result.Won (pure S.alice)))
 
   -- CR 614.1b: each player's Dragon Appeasement skips their draw step, so nobody
   -- is ever decked and nothing but the count of steps can end this game. Three
@@ -1443,8 +1443,8 @@ mandatoryLoopSpec s = Spec.describe s "the mandatory-loop guard (CR 104.4b)" $ d
   Spec.it s "a game that already ended keeps the result it had" $ do
     -- A draw must never overwrite a win: the guard fires on a tally only a loop
     -- should reach, and a won game is not looping.
-    let won = (S.runningFor limit idle) {GameState.result = Just (Result.Won S.alice)}
-    Spec.assertEqWith s "alice still won" (checked won) (Just (Result.Won S.alice))
+    let won = (S.runningFor limit idle) {GameState.result = Just (Result.Won (pure S.alice))}
+    Spec.assertEqWith s "alice still won" (checked won) (Just (Result.Won (pure S.alice)))
 
   Spec.it s "playGame draws instead of looping" $ do
     -- Proves the guard is WIRED, not merely correct: playGame's loop head is what

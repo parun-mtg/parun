@@ -113,7 +113,7 @@ spec s registry = Spec.describe s "Match" $ do
         Spec.assertEqWith s "the first decision's lives" (fmap Features.life (Position.features first)) (Map.fromList [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)])
     Spec.assertBool s (Foldable.and (zipWith (<=) turns (drop 1 turns))) "turns in order"
     case outcome of
-      Right (Result.Won winner, _) -> Spec.assertEqWith s "read back" (Fit.rowsOf (Text.unlines (Fit.header : Match.rows (key 7) outcome (Match.positions played)))) (Right (fmap (\position -> (Key.Hex.toHex (key 7), winner, position)) kept))
+      Right (Result.Won (winner :| []), _) -> Spec.assertEqWith s "read back" (Fit.rowsOf (Text.unlines (Fit.header : Match.rows (key 7) outcome (Match.positions played)))) (Right (fmap (\position -> (Key.Hex.toHex (key 7), winner, position)) kept))
       _ -> Spec.assertFailure s "game 0 not won"
     Spec.assertEqWith s "a drawn game's rows" (Match.rows (key 7) (Right (Result.Drawn, S.threePlayerGame)) (Match.positions played)) []
     (_, unwatched) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 7) 0 [] (Match.both decks)
@@ -130,8 +130,8 @@ spec s registry = Spec.describe s "Match" $ do
                       }
                 }
             )
-        tally = Foldable.foldr Match.tallied Tally.empty [ended 9 (Result.Won S.alice), ended 12 (Result.Won S.bob), ended 10 (Result.Won S.alice), ended 6 Result.Drawn, Left (Text.pack "end of input")]
-    Spec.assertEqWith s "tally" tally Tally.MkTally {Tally.results = Map.fromList [(Result.Won S.alice, 2), (Result.Won S.bob, 1), (Result.Drawn, 1)], Tally.stopped = 1, Tally.turns = 37}
+        tally = Foldable.foldr Match.tallied Tally.empty [ended 9 (Result.Won (pure S.alice)), ended 12 (Result.Won (pure S.bob)), ended 10 (Result.Won (pure S.alice)), ended 6 Result.Drawn, Left (Text.pack "end of input")]
+    Spec.assertEqWith s "tally" tally Tally.MkTally {Tally.results = Map.fromList [(Result.Won (pure S.alice), 2), (Result.Won (pure S.bob), 1), (Result.Drawn, 1)], Tally.stopped = 1, Tally.turns = 37}
     Spec.assertEqWith
       s
       "summary"

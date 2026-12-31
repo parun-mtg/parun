@@ -5,6 +5,7 @@ module Parun.Web.EndingSpec where
 
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -47,10 +48,19 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = Ending.MkTeamWonBy (TeamId.MkTeamId 1), Ending.said = [Text.pack "Team 2 wins."], Ending.shared = True})
       Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"verdict won\"><h1>Team 2 wins!</h1></section>") page) (Text.unpack page)
 
+    Spec.it s "CR 104.2b: a win several players share is each one's, and names them all at a shared screen" $ do
+      let winners = PlayerId.MkPlayerId 0 :| [PlayerId.MkPlayerId 2]
+          won :: Either () (Result.Result, GameState.GameState)
+          won = Right (Result.Won winners, Setup.gameWith GameSettings.plain (NonEmpty.fromList (fmap PlayerId.MkPlayerId [0 .. 3])))
+      Spec.assertEqWith s "each seat" (fmap (\k -> Ending.verdictOf (Just (PlayerId.MkPlayerId k)) won) [0 .. 3]) [Ending.MkWon, Ending.MkLost, Ending.MkWon, Ending.MkLost]
+      Spec.assertEqWith s "no seat" (Ending.verdictOf Nothing won) (Ending.MkWonBy winners)
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = Ending.MkWonBy winners, Ending.said = [Text.pack "Player 1 and Player 3 win."], Ending.shared = True})
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<h1>Player 1 and Player 3 win!</h1>") page) (Text.unpack page)
+
   Spec.describe s "leftEarly" $ do
     Spec.it s "loses the game for the seat out of time and wins it for the other of two" $ do
       Spec.assertEqWith s "the seat out of time" (Ending.leftEarly Wording.unnamed 2 outOfTime two (Just two)) (Ending.MkLost, [Text.pack "Player 1 wins.", Text.pack "Player 2 ran out of time."])
-      Spec.assertEqWith s "the other" (fmap fst [Ending.leftEarly Wording.unnamed 2 outOfTime two (Just one), Ending.leftEarly Wording.unnamed 2 outOfTime two Nothing]) [Ending.MkWon, Ending.MkWonBy one]
+      Spec.assertEqWith s "the other" (fmap fst [Ending.leftEarly Wording.unnamed 2 outOfTime two (Just one), Ending.leftEarly Wording.unnamed 2 outOfTime two Nothing]) [Ending.MkWon, Ending.MkWonBy (pure one)]
     Spec.it s "keeps why the game ended under the headline of each seat's ending (#9819)" $ do
       let shown told shared' = let (verdict', said') = Ending.leftEarly Wording.unnamed 2 outOfTime two told in Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = verdict', Ending.said = said', Ending.shared = shared'})
           has :: (Stack.HasCallStack) => Text.Text -> String -> m ()
@@ -109,14 +119,14 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "Watch replay") page)) (Text.unpack page)
 
     Spec.it s "names a shared screen's winner and every seat, taking no seat's side, and says whose log it shows" $ do
-      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending {Ending.verdict = Ending.MkWonBy bot, Ending.said = [Text.pack "Player 2 wins.", Text.pack "Player 1 conceded."], Ending.shared = True})
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending {Ending.verdict = Ending.MkWonBy (pure bot), Ending.said = [Text.pack "Player 2 wins.", Text.pack "Player 1 conceded."], Ending.shared = True})
           has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
           hasNot :: (Stack.HasCallStack) => String -> m ()
           hasNot piece = Spec.assertBool s (not (Text.isInfixOf (Text.pack piece) page)) piece
           bot = PlayerId.MkPlayerId 1
       has "<section class=\"verdict won\"><h1>Player 2 wins!</h1><p>Player 1 conceded.</p></section>"
-      Spec.assertBool s (Text.isInfixOf (Text.pack "<h1>Maya wins!</h1>") (Html.toText (Ending.view (Naming.MkNaming (Map.singleton bot (Text.pack "Maya"))) Nothing Ending.MkGoingOn True ending {Ending.verdict = Ending.MkWonBy bot, Ending.shared = True}))) "the winner by its name"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<h1>Maya wins!</h1>") (Html.toText (Ending.view (Naming.MkNaming (Map.singleton bot (Text.pack "Maya"))) Nothing Ending.MkGoingOn True ending {Ending.verdict = Ending.MkWonBy (pure bot), Ending.shared = True}))) "the winner by its name"
       has "<div class=\"confetti\""
       has "Player 1</strong>: ended on 20 life"
       hasNot "You</strong>"
@@ -156,7 +166,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       Spec.assertEqWith s "the buttons" (fmap (pressing shown) ["Next game", "Rematch"]) [Nothing, Just Ending.MkRematch]
 
     Spec.it s "names the seats in a match's score at a shared screen, taking no side" $ do
-      let shared' = ending {Ending.verdict = Ending.MkWonBy one, Ending.shared = True}
+      let shared' = ending {Ending.verdict = Ending.MkWonBy (pure one), Ending.shared = True}
           page games = Html.toText (Ending.view Wording.unnamed (Just (after games)) Ending.MkGoingOn True shared')
       holds (page [wonBy one]) "<p class=\"series-score\">Best of three: Player 1 leads 1-0.</p>"
       holds (page [wonBy one, wonBy one]) "<h1>Player 1 wins the match 2-0</h1>"
@@ -165,7 +175,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       let outcome verdict' viewer' = Ending.outcomeOf ending {Ending.verdict = verdict', Ending.viewer = viewer'}
       Spec.assertEqWith s "won" (outcome Ending.MkWon (Just two)) (wonBy two)
       Spec.assertEqWith s "lost" (outcome Ending.MkLost (Just two)) (wonBy one)
-      Spec.assertEqWith s "watched" (outcome (Ending.MkWonBy two) Nothing) (wonBy two)
+      Spec.assertEqWith s "watched" (outcome (Ending.MkWonBy (pure two)) Nothing) (wonBy two)
       Spec.assertEqWith s "drawn" (outcome Ending.MkDrawn (Just one)) Series.MkDrawn
       Spec.assertEqWith s "stopped" (outcome Ending.MkStopped (Just one)) Series.MkStopped
 

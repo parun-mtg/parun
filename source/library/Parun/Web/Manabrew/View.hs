@@ -16,6 +16,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -153,10 +154,11 @@ gameView gameId deciding board =
         ]
 
 -- | CR 104.2a: the player who won; Nothing for a draw, and for a team (CR
--- 104.2c), which the protocol names no winner of.
+-- 104.2c) or several players (CR 104.2b), which the protocol names no winner of.
 winner :: Result.Result -> Maybe PlayerId.PlayerId
 winner result = case result of
-  Result.Won pid -> Just pid
+  Result.Won (pid :| []) -> Just pid
+  Result.Won _ -> Nothing
   Result.TeamWon _ -> Nothing
   Result.Drawn -> Nothing
 

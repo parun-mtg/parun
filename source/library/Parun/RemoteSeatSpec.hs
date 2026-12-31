@@ -431,7 +431,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
             else Clock.timed (Trans.lift (State.gets fst)) within (Trans.lift (State.gets snd)) (Trans.lift . State.modify' . fmap) expire (seatOf request) onScreen request
     let (outcome, (_, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Aim.unkept (pure ()) Contest.unhurried (pure options) Sample.known n)) [1, 2, 3])) (S.seeded 1) Map.empty Nothing (NonEmpty.fromList decks))) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob, S.carol]))
     case outcome of
-      Right (Right (Result.Won winner, gs)) -> do
+      Right (Right (Result.Won (winner :| []), gs)) -> do
         Spec.assertBool s (winner /= S.bob) "a seat still playing wins"
         Spec.assertEqWith s "Player 2 left the game, conceding" (fmap Player.status (Map.lookup S.bob (GameState.players gs))) (Just (Status.Departed Departure.Conceded))
       _ -> Spec.assertBool s False ("the game plays on to a winner: " <> show (fmap (fmap fst) outcome))
@@ -471,7 +471,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           (seat, "ChooseAction", turn) <- after
           pure (seat, turn)
     case outcome of
-      Right (Right (Result.Won winner, gs)) -> do
+      Right (Right (Result.Won (winner :| []), gs)) -> do
         Spec.assertBool s (winner /= S.carol) "a seat still playing wins"
         Spec.assertEqWith s "Player 3 left the game, conceding" (fmap Player.status (Map.lookup S.carol (GameState.players gs))) (Just (Status.Departed Departure.Conceded))
       _ -> Spec.assertBool s False ("the game plays on to a winner: " <> show (fmap (fmap fst) outcome))
@@ -654,7 +654,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         (outcome, whole) = handedTable script [] matchup
         around = fmap fst (List.dropWhile (not . isHanded . fst) (made whole))
     case outcome of
-      Right (Right (Result.Won winner, gs)) -> do
+      Right (Right (Result.Won (winner :| []), gs)) -> do
         Spec.assertBool s (winner /= S.carol) "a seat still playing wins"
         Spec.assertEqWith s "Player 3 left the game, conceding" (fmap Player.status (Map.lookup S.carol (GameState.players gs))) (Just (Status.Departed Departure.Conceded))
       _ -> Spec.assertBool s False ("finished: " <> show (fmap (fmap fst) outcome))
@@ -858,7 +858,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     let script = MkScript MkByBot Nothing [MkSwap 12 S.carol (Link.MkPerson Nothing)] (Just S.carol)
         (outcome, whole) = handedTable script [] matchup
     case outcome of
-      Right (Right (Result.Won winner, gs)) -> do
+      Right (Right (Result.Won (winner :| []), gs)) -> do
         Spec.assertBool s (winner /= S.carol) "a seat still playing wins"
         Spec.assertEqWith s "Player 3 left the game, conceding" (fmap Player.status (Map.lookup S.carol (GameState.players gs))) (Just (Status.Departed Departure.Conceded))
       _ -> Spec.assertBool s False ("finished: " <> show (fmap (fmap fst) outcome))
@@ -876,7 +876,7 @@ wholeMatch s registry swap dealt = do
     either (Spec.assertFailure s . show) (pure . (,) pid) (either (const (Left [])) DeckList.sound listed)
   (outcome, wire) <- State.runStateT (hosted [S.bob] matchup) unwired
   won <- case outcome of
-    Right (Result.Won winner, _) -> pure winner
+    Right (Result.Won (winner :| []), _) -> pure winner
     _ -> Spec.assertFailure s ("finished: " <> show (fmap fst outcome))
   let ending = Link.ending Wording.unnamed (if won == S.bob then Ending.MkWon else Ending.MkLost) [] Text.empty (Viewpoint.Seat S.bob) False outcome (Map.findWithDefault Ending.unseen S.bob (hostSeen wire))
       counted = Ending.counted (Link.series dealt) ending

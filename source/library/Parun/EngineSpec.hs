@@ -11,6 +11,7 @@
 module Parun.EngineSpec where
 
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
@@ -73,7 +74,7 @@ spec s registry = Spec.describe s "Parun.Engine.Engine" $ do
         decked = GameState.drewFromEmpty final
     Spec.assertEqWith s "CR 704.5b exactly two players drew from an empty library" (Set.size decked) 2
     case GameState.result final of
-      Just (Result.Won w) ->
+      Just (Result.Won (w :| [])) ->
         Spec.assertBool s (not (Set.member w decked)) "CR 104.2a the winner is the one player who did not deck out"
       other -> Spec.assertFailure s ("CR 104.2a expected a won game, got " <> show other)
     -- CR 800.4a: "When a player leaves the game, all objects (see rule 109)
@@ -94,7 +95,7 @@ spec s registry = Spec.describe s "Parun.Engine.Engine" $ do
         decked = GameState.drewFromEmpty final
     Spec.assertEqWith s "CR 704.5b exactly one player drew from an empty library" (Set.size decked) 1
     case GameState.result final of
-      Just (Result.Won w) ->
+      Just (Result.Won (w :| [])) ->
         Spec.assertBool s (not (Set.member w decked)) "CR 104.2a the other player wins"
       other -> Spec.assertFailure s ("CR 104.2a expected a won game, got " <> show other)
     Spec.assertEqWith s "CR 800.1 no removal at two seats, so both decks survive" (cardBackedCount final) 16

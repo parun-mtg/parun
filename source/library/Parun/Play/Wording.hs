@@ -11,6 +11,8 @@ import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -1057,10 +1059,16 @@ sticker k = Text.pack $ case k of
   StickerKind.PowerToughness -> "a power and toughness sticker"
   StickerKind.Art -> "an art sticker"
 
+-- | Who won, to the sentence's reader: "Alice wins", "You and Bob win".
+whoWon :: Naming.Naming -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty PlayerId.PlayerId -> Text.Text
+whoWon naming reader pids = case pids of
+  pid :| [] -> acts naming reader pid "wins"
+  _ -> listing (fmap (subject naming reader) (filter ((== reader) . Just) (Foldable.toList pids) <> filter ((/= reader) . Just) (Foldable.toList pids))) <> Text.pack " win"
+
 -- | How the game came out, to the sentence's reader.
 result :: Naming.Naming -> Maybe PlayerId.PlayerId -> Result.Result -> Text.Text
 result naming reader r = case r of
-  Result.Won pid -> acts naming reader pid "wins" <> Text.pack "."
+  Result.Won pids -> whoWon naming reader pids <> Text.pack "."
   Result.TeamWon t -> team t <> Text.pack " wins."
   Result.Drawn -> Text.pack "The game is a draw."
 

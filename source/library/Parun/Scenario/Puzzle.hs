@@ -3,6 +3,7 @@
 -- | A puzzle's goal judged, and the board it is played from.
 module Parun.Scenario.Puzzle where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Goal as Goal
@@ -25,7 +26,7 @@ judge :: Goal.Goal -> PlayerId.PlayerId -> GameState.GameState -> Maybe Bool
 judge goal seat gs =
   let turn = TurnRegisters.turnNumber (GameState.turn gs)
    in case (GameState.result gs, goal) of
-        (Just result, _) -> Just (result == Result.Won seat)
+        (Just result, _) -> Just (case result of Result.Won pids -> Foldable.elem seat pids; _ -> False)
         (Nothing, Goal.WinBy n) -> if turn > n then Just False else Nothing
         (Nothing, Goal.SurviveTo n) -> if turn >= n then Just True else Nothing
 

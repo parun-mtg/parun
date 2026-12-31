@@ -1413,6 +1413,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.Cant _ -> False
   PlayerEffect.RevealsDraw _ -> False
   PlayerEffect.Precluded _ -> False
+  PlayerEffect.WinsOnceGone _ -> False
   PlayerEffect.Shows _ -> False
 
 -- Does this card author a field of that DamagePattern the engine bakes?
@@ -1492,6 +1493,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.Cant _ -> False
   PlayerEffect.RevealsDraw _ -> False
   PlayerEffect.Precluded _ -> False
+  PlayerEffect.WinsOnceGone _ -> False
   PlayerEffect.Shows _ -> False
 
 -- The fields of one such pattern only the engine writes. `whoRecipient` offends
@@ -4798,6 +4800,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any isAllBut scopes) "setup: Choose Your Champion stores an AllBut player effect"
     Spec.assertBool s (not (Foldable.any allButOffends scopes)) "its one chosen player is accepted"
     Spec.assertBool s (Foldable.any (allButOffends . plural) scopes) "and the same effect excepting every player its slot names is rejected"
+  -- Unprinted: a WinsOnceGone on a static ability or over a class of players,
+  -- which would need its awaited players read live: only a resolution's row
+  -- over named players has them fixed
+  -- (Parun.Engine.Resolve.Arms.Objects.affectPlayers).
+  Spec.it s "no card waits for a win but over named players" $ do
+    let offenders = fmap fst (filter (Foldable.any (Foldable.any winOffends . cardPlayerScopes) . snd) pool)
+    Spec.assertEqWith s "every win waited for is stored over named players" (fmap (S.nameOf . Printing.card) offenders) []
+    teamUp <- S.printingOf s registry "Team-Up!"
+    let scopes = CardSpec.overFaces cardPlayerScopes (Printing.card teamUp)
+        waits = filter (\(_, effect) -> case effect of PlayerEffect.WinsOnceGone _ -> True; _ -> False) scopes
+        rescoped = fmap (\(_, effect) -> (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer), effect)) waits
+    Spec.assertBool s (not (Foldable.null waits)) "setup: Team-Up! waits for a win"
+    Spec.assertBool s (not (Foldable.any winOffends scopes)) "its named players are accepted"
+    Spec.assertBool s (Foldable.any winOffends rescoped) "and the same effect over a class is rejected"
   -- Unprinted: a Shows grant narrowed by a Filter over anything but a hand,
   -- which Parun.Engine.Visibility.revealedTop would read unnarrowed.
   Spec.it s "no card narrows a shown top card or face-down creature by a Filter" $ do
@@ -6663,6 +6679,14 @@ allButOffends affected = case affected of
   AffectedPlayers.Scoped _ -> False
   AffectedPlayers.Named _ -> False
   AffectedPlayers.AllBut player -> not (namesOneSeat player)
+
+-- Does a player effect wait for a win over players no resolution names
+-- (Unprinted, see its lint)?
+winOffends :: (AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef, PlayerEffect.PlayerEffect) -> Bool
+winOffends (affected, effect) = case (effect, affected) of
+  (PlayerEffect.WinsOnceGone _, AffectedPlayers.Named _) -> False
+  (PlayerEffect.WinsOnceGone _, _) -> True
+  _ -> False
 
 -- Does this PlayerRef name at most ONE seat? A per-player count over it
 -- -- a library's top card, a card chosen out of a hand -- moves at most

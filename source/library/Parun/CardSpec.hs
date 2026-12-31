@@ -4947,6 +4947,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.Cant _ -> []
   PlayerEffect.RevealsDraw _ -> []
   PlayerEffect.Precluded _ -> []
+  PlayerEffect.WinsOnceGone _ -> []
   PlayerEffect.Shows grant -> Foldable.toList (Shows.matching grant)
 
 -- CR 707.9's "except ..." clauses. The keyword arms reach a Filter

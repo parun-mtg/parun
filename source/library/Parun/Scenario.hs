@@ -2566,7 +2566,9 @@ renderView gs asked viewIs =
           maybe (pure ReplyType.Null) (named . labelOf . Object.owner) (Game.lookupObject oid gs)
         View.Result -> case GameState.result gs of
           Nothing -> pure ReplyType.Null
-          Just (Result.Won pid) -> fmap (\l -> ReplyType.Object [(Text.pack "won", ReplyType.Text (Label.unwrap l))]) (labelOf pid)
+          Just (Result.Won pids) -> do
+            labels <- traverse (fmap (ReplyType.Text . Label.unwrap) . labelOf) (Foldable.toList pids)
+            pure (ReplyType.Object [(Text.pack "won", case labels of [label] -> label; _ -> ReplyType.Array labels)])
           Just (Result.TeamWon team) -> pure (ReplyType.Object [(Text.pack "teamWon", ReplyType.Number (toInteger (TeamId.unwrap team)))])
           Just Result.Drawn -> pure (ReplyType.Text (Text.pack "Drawn"))
         View.ActivePlayer -> named (labelOf (TurnRegisters.activePlayer (GameState.turn gs)))
