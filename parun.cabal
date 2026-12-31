@@ -2586,6 +2586,8 @@ library
     Parun.Extra.ConcurrentSpec
     Parun.Extra.Encoding
     Parun.Extra.EncodingSpec
+    Parun.Extra.Eq
+    Parun.Extra.EqSpec
     Parun.Extra.Exception
     Parun.Extra.ExceptionSpec
     Parun.Extra.Int

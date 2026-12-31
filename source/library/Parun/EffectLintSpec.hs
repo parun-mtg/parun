@@ -329,6 +329,7 @@ import qualified Parun.Types.PreventAllDamage as PreventAllDamage
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
@@ -2060,8 +2061,8 @@ effectObjectRefs effect =
         Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> read_ [ref]
         Effect.Ante (Ante.MkAnte _ ref _) -> read_ [ref]
         -- Proficient Pyrodancer's "a nonland permanent you own" and Scampire's "a
-        -- creature card in your graveyard".
-        Effect.PutSticker (PutSticker.MkPutSticker _ ref _ _ _ _ _) -> [(CardInGraveyard : permanentQuestions, ref)]
+        -- creature card in your graveyard"; what a sticker is moved off is a READ.
+        Effect.PutSticker (PutSticker.MkPutSticker _ ref _ _ _ _ _ from) -> (CardInGraveyard : permanentQuestions, ref) : read_ (Maybe.maybeToList from)
         Effect.SetOwner (SetOwner.MkSetOwner _ ref) -> read_ [ref]
         Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership one other) -> read_ [one, other]
         -- No ObjectRef at all: the opcode names a library.
@@ -2341,7 +2342,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any (Foldable.any becomesRandom . CardSpec.surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
-    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
   -- A conjure of a card by name asks the reference for it, and one it lacks
   -- conjures nothing.
   Spec.it s "every card a conjure names is in the pool" $ do
@@ -2356,6 +2357,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap conjures . CardSpec.surveyedAuthoredEffects) surveys)) pool)
     Spec.assertBool s (not (Foldable.null asked)) "no card conjures one by name"
     Spec.assertEqWith s "conjured, but no pool card" (filter (not . Foldable.null . snd) (fmap (fmap (filter (\name -> Set.notMember name known))) asked)) []
+  -- A reference pick from a set the printing table lacks finds nothing.
+  Spec.it s "every set a reference pick names is in the printing table" $ do
+    let picks :: Effect.Effect card ability -> [FromReference.FromReference]
+        picks effect = case effect of
+          Effect.Conjure x | ConjureCards.Reference from <- Conjure.cards x -> [from]
+          Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
+            NamedCopySource.Unchosen _ -> []
+            NamedCopySource.AtRandom from -> [from]
+            NamedCopySource.SameManaCostAs _ from -> [from]
+          Effect.CreateCopy x | CopyOriginal.AtRandom from <- CreateCopy.original x -> [from]
+          Effect.BecomeCopy x | CopyOriginal.AtRandom from <- BecomeCopy.original x -> [from]
+          _ -> []
+        table = PrintingTable.printings (Registry.printings registry)
+        sets = Maybe.mapMaybe FromReference.set . picks
+        unknown = filter (\code -> Map.notMember code table) . sets
+        named f = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap f . CardSpec.surveyedAuthoredEffects) surveys)) pool)
+        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
+    Spec.assertBool s (not (Foldable.null (named sets))) "no card names a set"
+    Spec.assertEqWith s "a set the table lacks" (named unknown) []
+    -- Not vacuous: a doctored code offends, its case counting, and a real one does not.
+    Spec.assertEqWith s "a typo offends" (fmap (unknown . doctored) ["ECX", "ecl", "ECL"]) [[Text.pack "ECX"], [Text.pack "ecl"], []]
   -- Unprinted: several cards picked by choice from a spellbook, picked for the
   -- battlefield, or picked from the card reference. Resolve.Arms.Objects.conjure
   -- draws only a spellbook's random cards apart (Giant Secrets); a draft
@@ -2378,7 +2400,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         spellbook = ConjureCards.Written (() NonEmpty.:| [()])
     Spec.assertBool s (several (doctored spellbook CardSelection.ByChoice ConjureDestination.Hand)) "two cards of your choice offend"
     Spec.assertBool s (several (doctored spellbook CardSelection.AtRandom (ConjureDestination.Battlefield ConjureEntry.defaultValue))) "two onto the battlefield offend"
-    Spec.assertBool s (several (doctored (ConjureCards.Reference (FromReference.MkFromReference (Filter.Type.And []) Nothing)) CardSelection.AtRandom ConjureDestination.Hand)) "two reference cards offend"
+    Spec.assertBool s (several (doctored (ConjureCards.Reference (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) CardSelection.AtRandom ConjureDestination.Hand)) "two reference cards offend"
     Spec.assertBool s (not (several (doctored spellbook CardSelection.AtRandom ConjureDestination.Hand))) "two random spellbook cards do not"
   -- One amount over "each creature and each planeswalker" is dealt once to what
   -- is both (docs/decisions/whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md),

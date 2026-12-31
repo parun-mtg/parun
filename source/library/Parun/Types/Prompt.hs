@@ -163,8 +163,10 @@ data Prompt r where
   LookUpCard :: CardName.CardName -> Prompt (Maybe Card.Card)
   -- | CR 108.1: the names of the Oracle reference's cards the filter admits, one to be picked.
   --
-  -- The Integer is the bound Filter.Measures' EnclosingAmount reads.
-  ReferenceCards :: Filter.Filter Keyword.Keyword -> Maybe Integer -> Prompt [CardName.CardName]
+  -- The Integer is the bound Filter.Measures' EnclosingAmount reads. The Text is
+  -- the set code one of the card's printings is in, if the pick names one, which
+  -- the engine takes on trust: no printing's set is in the game state.
+  ReferenceCards :: Filter.Filter Keyword.Keyword -> Maybe Integer -> Maybe Text.Text -> Prompt [CardName.CardName]
   -- | CR 108.1: every name the filter admits in the Oracle reference, judged as printed.
   --
   -- Asked once per filter a live Modification.AddNamesMatching carries

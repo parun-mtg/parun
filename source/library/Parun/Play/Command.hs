@@ -345,9 +345,12 @@ conceding asked = case Asked.prompt asked of
 -- pending, and whether one other than those follows them. Leaving at that
 -- prompt, a seat is asked its own again ('rewinding'), and each after it.
 concessionRun :: Asked.Asked g r -> ([PlayerId.PlayerId], Bool) -> ([PlayerId.PlayerId], Bool)
-concessionRun asked (run, closed) = case conceding asked of
-  Just pid -> (if closed then [pid] else run <> [pid], False)
-  Nothing -> (if closed then [] else run, True)
+concessionRun asked (run, closed) =
+  let now = case conceding asked of
+        Just pid -> if closed then [pid] else run <> [pid]
+        Nothing -> if closed then [] else run
+   in -- Evaluated at each prompt: put off, it would hold one run for each.
+      seq now (now, Maybe.isNothing (conceding asked))
 
 -- | A seat leaving caught in play, the generator as the play started.
 playCatching :: (forall c. m c -> (PlayerId.PlayerId -> m c) -> m c) -> Game.Play m b -> (PlayerId.PlayerId -> Game.Play m b) -> Game.Play m b

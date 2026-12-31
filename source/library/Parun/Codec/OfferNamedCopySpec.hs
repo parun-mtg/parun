@@ -57,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.OfferNamedCopy" $ do
     CommonSpec.assertCodec
       s
       OfferNamedCopy.codec
-      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing)) 3 CastOffer.defaultValue {CastOffer.withoutPayingManaCost = True} Nothing CopyChoice.CastOne)
+      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing Nothing)) 3 CastOffer.defaultValue {CastOffer.withoutPayingManaCost = True} Nothing CopyChoice.CastOne)
       " {\"names\":{\"type\":\"AtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"}}},\"count\":3,\"offer\":{\"withoutPayingManaCost\":true}} "
   Spec.it s "a cost and a choice" $
     CommonSpec.assertCodec

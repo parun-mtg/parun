@@ -2455,7 +2455,7 @@ replaySpec s registry =
       Spec.assertEqWith s "a short transcript answers no card" (Replay.defaultAnswer p) Nothing
     -- The same for the names the reference answers a filter with.
     Spec.it s "ReferenceCards round-trips through the transcript" $ do
-      let p = Prompt.ReferenceCards (Filter.Type.HasCardType CardType.Creature) (Just 4)
+      let p = Prompt.ReferenceCards (Filter.Type.HasCardType CardType.Creature) (Just 4) (Just (Text.pack "ECL"))
           names = [CardName.MkCardName (Text.pack "Hill Giant"), CardName.MkCardName (Text.pack "Giant Spider")]
       Spec.assertEqWith s "names round trip" (Replay.decode p (Replay.encode p names)) (Just names)
       Spec.assertEqWith s "a looked-up card does not decode as names" (Replay.decode p (Response.LookedUpCard Nothing)) Nothing
