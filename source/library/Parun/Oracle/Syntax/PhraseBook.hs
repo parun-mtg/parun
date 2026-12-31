@@ -38,6 +38,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
+import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AtMost as AtMost
@@ -111,10 +112,15 @@ import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostPortion as CostPortion
+import qualified Parun.Types.CostSubject as CostSubject
+import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -509,6 +515,36 @@ entries =
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
     -- CR 400.7d: asked of the spell, the permanent not being foretold.
     entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
+    after [discarded] "seek two cards that don't share a card type with the discarded card" $
+      Instructed [moving Zone.Hand (seeking you (Filter.Not (Filter.Shares (Trait.CardType Nothing) (Anchor.Bound Nothing discarded))) (Quantity.Literal 2)) Nothing LibraryPlacement.defaultValue],
+    -- docs/decisions/whether-gilded-ambusher-counts-every-opponents-cards.md
+    entry "each opponent exiles a nonland, nontoken permanent they control and a random nonland card from their library, then ~ deals damage to them equal to the total mana value of the cards exiled this way" $
+      let opponent = slot "opponent"
+          who = PlayerRef.InSlot opponent
+          nonland = Filter.Not (Filter.HasCardType CardType.Land)
+          theirs = ObjectRef.ChosenPermanents (anyOne (Filter.And [nonland, Filter.Not Filter.IsToken, Filter.HeldByBound Holder.Controller opponent])) {ChosenPermanents.chooser = who}
+          total = Quantity.Count (amongst_ exiled (Aggregation.Total (Quantity.Measure Measure.ManaValue)))
+       in Instructed
+            [ loop
+                (eachOf (PlayerRef.Relative PlayerRelation.Opponent))
+                opponent
+                False
+                [placing (ObjectRef.AllOf (theirs :| [seeking who nonland (Quantity.Literal 1)])) Zone.Exile (Just exiled) EntryRiders.defaultValue, dealing (eachOf who) total]
+            ],
+    -- By whichever procedure (CR 708.7).
+    entry "~ costs {2} less to turn face up" . Governed . forbidding PlayerRelation.You $
+      PlayerEffect.ModifyCost
+        CostModifier.MkCostModifier
+          { CostModifier.subject = CostSubject.SpecialActions (CostedSpecialAction.TurnFaceUp Nothing),
+            CostModifier.matching = Filter.IsSource,
+            CostModifier.whichTargets = Nothing,
+            CostModifier.leastTargets = 1,
+            CostModifier.perTarget = Nothing,
+            CostModifier.perEach = Nothing,
+            CostModifier.countedAgainst = CountedAgainst.ChangeSource,
+            CostModifier.onlyNth = Nothing,
+            CostModifier.change = CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 2], AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
+          },
     entry "seek two creature cards from among the top ten cards of your library" $
       let seen = slot "top"
           sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}

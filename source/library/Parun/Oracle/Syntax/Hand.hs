@@ -397,7 +397,19 @@ plucked =
 -- | "Choose a nonland card from it", after "you may" and before "if you do": the
 -- choice is what is taken or not, and what is done comes after it.
 option :: Grammar Effect
-option =
+option = picks ["choose "]
+
+-- | "You choose one of them. That card perpetually gains ...", where nothing moves
+-- it.
+elected :: Grammar Effect
+elected =
+  let g = Grammar.admitting (\s _ -> fmap Scope.holder (Scope.hand s) /= Just Reference.you) (picks ["you choose ", "choose "])
+      changed (_, _, rest) = Text.isPrefixOf (Text.pack ". that card perpetually ") rest
+   in g {Grammar.parse = \s t -> Monad.mfilter changed (Grammar.parse g s t)}
+
+-- | One of a hand's cards chosen after one of these words, the first preferred.
+picks :: [String] -> Grammar Effect
+picks openings =
   let slot = SlotName.MkSlotName (Text.pack "chosen")
       make h c = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = among (Scope.shownIn h) c, BindObjects.slot = slot, BindObjects.act = Nothing}
       match h e = case e of
@@ -405,7 +417,9 @@ option =
         _ -> Nothing
       -- Known by the slot the choice goes in, and whose hand that was.
       shown h = Reference.noting (\e s -> case e of Effect.BindObjects b -> Pile.holding Oracle.Filter.Singular (BindObjects.slot b) s {Scope.hand = Nothing, Scope.exposed = Just (BindObjects.slot b, Scope.holder h)}; _ -> s)
-   in over ["choose "] (\h -> shown h (Grammar.partial (Just . make h) (match h) (Grammar.before "choose " (oneOf h))))
+      worded h = Grammar.choice (take 1 (said h) <> fmap Scope.rarely (drop 1 (said h)))
+      said h = fmap (\w -> Grammar.before w (oneOf h)) openings
+   in over openings (\h -> shown h (Grammar.partial (Just . make h) (match h) (worded h)))
 
 -- | "That card has the chosen name", "it's a land card": what is asked of a card
 -- just revealed.

@@ -508,9 +508,11 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
         votersOf ballots = Set.fromList (Foldable.toList (fmap Ballot.voter ballots))
      in Binding.setVotedWithYou (votersOf alike) (Binding.setVotedOtherwise (votersOf apart) Map.empty)
   -- A counted act, its count under the event amount. A numbered roll's is its
-  -- highest result, and its total goes under Binding.rollTotal.
+  -- highest result, and its total goes under Binding.rollTotal. The cards
+  -- conjured or sought are "those cards".
   (TriggerCondition.PlayerActs _, GameEvent.CountedAct counted) ->
-    Binding.setTriggerPlayer (CountedAct.player counted) (Binding.setRollTotal (CountedAct.total counted) (Binding.setEventAmount (CountedAct.value counted) Map.empty))
+    let cards = if Set.member (CountedAct.action counted) Game.cardedActions then Binding.setBecameGroup (CountedAct.cards counted) else id
+     in cards (Binding.setTriggerPlayer (CountedAct.player counted) (Binding.setRollTotal (CountedAct.total counted) (Binding.setEventAmount (CountedAct.value counted) Map.empty)))
   -- CR 601.2c / 603.2c: becomesTargetedSlots' slots, off the announcement
   -- matched.
   (TriggerCondition.BecomesTargeted c, GameEvent.BecameTarget t) -> becomesTargetedBindings c t
@@ -1358,6 +1360,7 @@ eventBindingSlots cond = case cond of
   -- The acting player. CR 701.68c's "blighted creature" is not this condition's
   -- to bind: the INSTRUCTING effect binds it (Parun.Types.Blight). A counted
   -- act binds its count too.
+  TriggerCondition.PlayerActs t | Set.member (PlayerActed.action (PlayerActsTrigger.acted t)) Game.cardedActions -> Set.fromList [Binding.triggerPlayer, Binding.eventAmount, Binding.became]
   TriggerCondition.PlayerActs t | Set.member (PlayerActed.action (PlayerActsTrigger.acted t)) Game.countedActions -> Set.fromList [Binding.triggerPlayer, Binding.eventAmount]
   TriggerCondition.PlayerActs _ -> Set.singleton Binding.triggerPlayer
   -- CR 603.9's loser, Sengir, the Dark Baron's "that player's life total".

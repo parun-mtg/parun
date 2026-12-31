@@ -12,6 +12,6 @@ data CostedSpecialAction
     Plot
   | -- | CR 116.2h / 702.143a: foretelling a card.
     Foretell
-  | -- | CR 116.2b / 708.7: turning a permanent face up by this procedure.
-    TurnFaceUp TurnUpProcedure.TurnUpProcedure
+  | -- | CR 116.2b / 708.7: turning a permanent face up by this procedure, or by any.
+    TurnFaceUp (Maybe TurnUpProcedure.TurnUpProcedure)
   deriving (Eq, Ord, Show)

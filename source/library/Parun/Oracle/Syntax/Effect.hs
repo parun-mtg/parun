@@ -356,6 +356,7 @@ commands mood =
     Library.joined,
     Grammar.only Return.divided,
     Grammar.only (Hand.choose (mood == Mood.Offered)),
+    Grammar.only (if mood == Mood.Offered then Grammar.choice [] else Hand.elected),
     Grammar.only Hand.plucked,
     Grammar.only (Scope.rarely Offer.wholesale),
     Grammar.only Choosing.choose,

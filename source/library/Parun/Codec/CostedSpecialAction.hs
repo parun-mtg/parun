@@ -14,7 +14,7 @@ codec =
     [ Arm.nullary "Unlock" CostedSpecialAction.Unlock,
       Arm.nullary "Plot" CostedSpecialAction.Plot,
       Arm.nullary "Foretell" CostedSpecialAction.Foretell,
-      Arm.payload "TurnFaceUp" TurnUpProcedure.codec CostedSpecialAction.TurnFaceUp (\x -> case x of CostedSpecialAction.TurnFaceUp y -> Just y; _ -> Nothing)
+      Arm.optionalPayload "TurnFaceUp" TurnUpProcedure.codec CostedSpecialAction.TurnFaceUp (\x -> case x of CostedSpecialAction.TurnFaceUp y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: CostedSpecialAction.CostedSpecialAction -> String

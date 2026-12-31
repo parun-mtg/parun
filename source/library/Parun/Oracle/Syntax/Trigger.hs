@@ -2174,6 +2174,8 @@ happening =
           (PlayerAction.Shuffle, "shuffle your library", "shuffles their library")
         ]
       nobody = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
+      -- The cards sought are "those cards".
+      soughtBy action = if action == PlayerAction.Seek then Befalling.noting (\s -> s {Scope.antecedent = [Target.becameSlot], Scope.befallen = [Target.becameSlot], Scope.called = [Text.pack "card"], Scope.plural = True}) else nobody
       conjuring = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Conjure, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime True)
       -- CR 701.22a.
       looking action = Befalling.noting (\s -> s {Scope.brought = Monad.guard (action == PlayerAction.Scry) *> [(Scope.One, Text.pack "card looked at while scrying this way"), (Scope.Many, Text.pack "cards looked at while scrying this way")]})
@@ -2221,7 +2223,7 @@ happening =
       exhausting = Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust)}]
    in Grammar.choice $
         [nobody (Grammar.exactly "you conjure one or more other cards" conjuring)]
-          <> fmap (\(action, verb, _) -> looking action (nobody (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
+          <> fmap (\(action, verb, _) -> looking action (soughtBy action (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("an opponent " <> verb) (acts PlayerRelation.Opponent action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("a player " <> verb) (acts PlayerRelation.AnyPlayer action)))) actions
           <> fmap (\(action, verb, _) -> nobody (Grammar.exactly ("you " <> verb <> " for the first time each turn") (firstly action))) actions

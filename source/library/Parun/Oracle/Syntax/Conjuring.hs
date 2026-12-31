@@ -103,7 +103,7 @@ type Conjured = (Quantity.Quantity, (ConjureCards.ConjureCards Card.Card, CardSe
 
 -- | What a player conjures, drafts or seeks, given their verb.
 performs :: (String -> String -> String) -> PlayerRef.PlayerRef -> [Grammar Effect]
-performs verb who = [conjures verb who, drafts verb who, seeks verb who, plucks verb who] <> (Monad.guard (who == Reference.you) *> [wagered, cloaks])
+performs verb who = [conjures verb who, drafts verb who, seeks verb who, plucks verb who] <> (Monad.guard (who == Reference.you) *> [wagered, cloaks, manifests])
 
 -- | Whom such an instruction is told to.
 actor :: Effect -> [PlayerRef.PlayerRef]
@@ -309,6 +309,19 @@ cloaks =
         _ -> e
    in Reference.filling "cloaked" get set (\slot _ -> held slot False [] False) . Reference.forgetting . Grammar.embed cloaking match $
         Grammar.before "cloak " (Reference.inSlot (Reference.pronoun "it"))
+
+-- | "Manifest it", "manifest those duplicates", of cards just sought or conjured
+-- (CR 701.40a).
+manifests :: Grammar Effect
+manifests =
+  let make = Library.manifested . ObjectRef.InSlot
+      match e = case e of
+        Effect.MoveToZone m | ObjectRef.InSlot slot <- MoveToZone.ref m -> Just slot
+        _ -> Nothing
+      loose s slot = Scope.loosed s == Just slot
+      copied = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "duplicate") (Scope.called s))
+   in Reference.forgetting . Grammar.embed make match . Grammar.before "manifest " . Grammar.admitting loose $
+        Grammar.choice [Reference.pronoun "it", copied (Reference.pronouns "those duplicates"), Reference.pronouns "those cards"]
 
 -- | "A card named Steelclaw Lance and a card named Brawler's Plate onto the
 -- battlefield", in one action (CR 608.2f).

@@ -70,3 +70,9 @@ spec s = Spec.describe s "Parun.Codec.TriggeringMove" $ do
       TriggeringMove.codec
       TriggeringMove.BeingDealtDamage
       " \"BeingDealtDamage\" "
+  Spec.it s "BecomingTarget" $
+    CommonSpec.assertCodec
+      s
+      TriggeringMove.codec
+      TriggeringMove.BecomingTarget
+      " \"BecomingTarget\" "

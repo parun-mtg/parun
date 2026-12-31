@@ -92,6 +92,8 @@ changes d =
         | otherwise = case types d of
             [] -> Just []
             [t] -> Just [Modification.CardType ChangeMode.Replace t]
+            -- CR 205.1a: an "enchantment creature" is no exception to it.
+            [CardType.Enchantment, CardType.Creature] -> Just [Modification.CardType ChangeMode.Replace CardType.Enchantment, Modification.CardType ChangeMode.InAddition CardType.Creature]
             _ -> Nothing
       coloured cs = Modification.Colors ColorScope.AsCharacteristic (if kept d == ColorsAndTypes then ChangeMode.InAddition else ChangeMode.Replace) (Set.fromList cs)
       sized (p, t) = Modification.SetBasePowerToughness SetBasePowerToughness.MkSetBasePowerToughness {SetBasePowerToughness.power = Just p, SetBasePowerToughness.toughness = Just t}

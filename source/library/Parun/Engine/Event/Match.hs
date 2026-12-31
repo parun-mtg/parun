@@ -1031,6 +1031,7 @@ additionalPlayerTriggers gs you bearer group looksBack event =
           Just $ case Recipient.objectOf (DamageEvent.target damage) of
             Just damaged -> (True, TriggeringMove.BeingDealtDamage, [damaged])
             Nothing -> (DamageEvent.kind damage == DamageKind.Combat, TriggeringMove.DealingCombatDamageToPlayer, [DamageEvent.source damage])
+        GameEvent.BecameTarget became -> Just (True, TriggeringMove.BecomingTarget, Maybe.maybeToList (Recipient.objectOf (BecameTarget.targeted became)))
         _ -> Nothing
    in case (made, bearerBoard gs bearer group looksBack) of
         (Just (True, move, subjects), Just board) -> PlayerEffect.additionalMoveTriggers move you subjects (bearer, board) board (gameAfter group gs)
