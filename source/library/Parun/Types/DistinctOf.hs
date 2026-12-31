@@ -33,4 +33,6 @@ data DistinctOf
     CounterKinds
   | -- | CR 201.2b: names, a fully unlocked Room adding both (CR 709.5), a nameless member none.
     Names
+  | -- | CR 201.1: the letters of the English alphabet in their names.
+    NameLetters
   deriving (Bounded, Enum, Eq, Ord, Show)

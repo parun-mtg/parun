@@ -1,0 +1,37 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1000000
+        }
+      ],
+      "name": "Gleemax",
+      "oracleText": "You choose all targets for all spells and abilities.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "YouChoose",
+            "value": {
+              "choice": {
+                "type": "Targets"
+              }
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "typeLine": {
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

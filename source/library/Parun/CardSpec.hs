@@ -366,6 +366,7 @@ import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandAction as HandAction
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
@@ -2434,12 +2435,13 @@ cardNamesAbilityBesideOtherClause :: (Surveyable a) => a -> Bool
 cardNamesAbilityBesideOtherClause =
   Foldable.any (\grant -> Maybe.isJust (LoyaltyGrant.ability grant) && LoyaltyGrant.relaxes grant /= LoyaltyClause.OncePerTurn) . cardLoyaltyGrants
 
--- Does a face hand a combat declaration to the defending player
--- (Parun.Types.PlayerEffect.YouChoose)?
+-- Does a face hand a combat declaration to the defending player, or the choice
+-- of targets to any role (Parun.Types.PlayerEffect.YouChoose)?
 cardHandsDeclarationToDefender :: (Surveyable a) => a -> Bool
 cardHandsDeclarationToDefender =
   let toDefender effect = case effect of
         PlayerEffect.YouChoose (Just PlayerRole.Defending) _ -> True
+        PlayerEffect.YouChoose (Just _) HandedChoice.Targets -> True
         _ -> False
    in cardWritesPlayerEffect toDefender
 
@@ -5736,7 +5738,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Number {} -> []
   ChosenQuality.Parity -> []
   ChosenQuality.Word _ -> []
-  ChosenQuality.Letter -> []
+  ChosenQuality.Letter _ -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
 
@@ -8472,8 +8474,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardNamesAbilityBesideOtherClause (doctored (LoyaltyClause.TimesEachTurn 2))) "a raised count of one ability is rejected"
     Spec.assertBool s (cardNamesAbilityBesideOtherClause (doctored LoyaltyClause.Window)) "a window for one ability is rejected"
   -- Unprinted: a combat declaration handed to the defending player
-  -- (Parun.Engine.Combat.rowChooser).
-  Spec.it s "CR 509.1a no card hands a combat declaration to the defending player" $ do
+  -- (Parun.Engine.Combat.rowChooser), or targets handed to a role
+  -- (Parun.Engine.PlayerEffect.targetDecider).
+  Spec.it s "CR 509.1a / 601.2c no card hands a combat declaration to the defending player, or targets to a role" $ do
     Spec.assertEqWith s "no declaration handed to the defending player" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardHandsDeclarationToDefender . snd) pool)) []
   -- And the rejecting direction, against Invasion Plans misauthored on purpose.
   Spec.it s "the lint itself catches a declaration handed to the defending player" $ do
@@ -8482,9 +8485,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         toDefender effect = case effect of
           PlayerEffect.YouChoose _ declaration -> PlayerEffect.YouChoose (Just PlayerRole.Defending) declaration
           other -> other
-        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = toDefender (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+        targeting effect = case effect of
+          PlayerEffect.YouChoose role _ -> PlayerEffect.YouChoose role HandedChoice.Targets
+          other -> other
+        rewritten change = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = change (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+        doctored = rewritten toDefender
     Spec.assertBool s (not (cardHandsDeclarationToDefender face)) "Invasion Plans' attacking player is accepted"
     Spec.assertBool s (cardHandsDeclarationToDefender doctored) "a declaration handed to the defending player is rejected"
+    Spec.assertBool s (cardHandsDeclarationToDefender (rewritten targeting)) "targets handed to the attacking player are rejected"
   -- Unprinted: a second CR 602.2 grant to tap another player's permanents for
   -- mana whose CR 106.6 restriction differs (Parun.Engine.Mana's routeAccess):
   -- the corpus half.

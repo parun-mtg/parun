@@ -1,0 +1,86 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Now I Know My ABC's"
+          },
+          {
+            "card": "Zephyr Falcon"
+          },
+          {
+            "card": "Mox Jet"
+          },
+          {
+            "card": "Quirion Ranger"
+          },
+          {
+            "card": "Bog Wraith"
+          },
+          {
+            "card": "Vampire Bats"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Umezawa's Jitte"
+          },
+          {
+            "card": "Clockwork Beast"
+          },
+          {
+            "card": "Lord of Atlantis"
+          },
+          {
+            "card": "Hypnotic Specter"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 104.2b / 603.4 Now I Know My ABC's wins once its controller's permanents' names hold all twenty-six letters",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

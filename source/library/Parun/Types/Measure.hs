@@ -34,6 +34,8 @@ data Measure
     UnlockedDoors
   | -- | CR 709.5c / 709.5j: how many locked doors a permanent has.
     LockedDoors
+  | -- | CR 201.1: its first name's place in alphabetical order (NameWords.alphabeticalPlace).
+    AlphabeticalPlace
   | -- | CR 700.2d / 700.2e: how many modes were chosen for a modal spell, repeats counting.
     ModesChosen
   | -- | CR 115.9a / 601.2c: how many targets a stack object had chosen, once per word "target".
@@ -65,6 +67,7 @@ every =
     Loyalty,
     UnlockedDoors,
     LockedDoors,
+    AlphabeticalPlace,
     ModesChosen,
     TargetCount,
     ActivatedAbilityCount,

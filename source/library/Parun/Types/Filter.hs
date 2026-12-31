@@ -95,6 +95,8 @@ data Filter keyword
     HasNameOriginallyPrintedIn Expansion.Expansion
   | -- | CR 201.1: one of its names contains this text, in either case.
     NameContains Text.Text
+  | -- | CR 607.2d: one of its names begins with the letter the source chose (NameWords.initialLetter).
+    NameBeginsWithChosenLetter
   | -- | CR 702.1: it has this keyword as written, so `HasKeyword (Toxic 2)` is not toxic 1.
     --
     -- Read through the CR 613 projection, in every zone (Parun.FilterSpec).

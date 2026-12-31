@@ -28,6 +28,7 @@ arms =
     Arm.nullary "Loyalty" Measure.Loyalty,
     Arm.nullary "UnlockedDoors" Measure.UnlockedDoors,
     Arm.nullary "LockedDoors" Measure.LockedDoors,
+    Arm.nullary "AlphabeticalPlace" Measure.AlphabeticalPlace,
     Arm.nullary "ModesChosen" Measure.ModesChosen,
     Arm.nullary "TargetCount" Measure.TargetCount,
     Arm.nullary "ActivatedAbilityCount" Measure.ActivatedAbilityCount,
@@ -52,6 +53,7 @@ tagOf x = case x of
   Measure.Loyalty -> "Loyalty"
   Measure.UnlockedDoors -> "UnlockedDoors"
   Measure.LockedDoors -> "LockedDoors"
+  Measure.AlphabeticalPlace -> "AlphabeticalPlace"
   Measure.ModesChosen -> "ModesChosen"
   Measure.TargetCount -> "TargetCount"
   Measure.ActivatedAbilityCount -> "ActivatedAbilityCount"

@@ -115,6 +115,7 @@ codec keywordCodec =
       Arm.payload "HasName" CardName.codec Filter.HasName (\x -> case x of Filter.HasName y -> Just y; _ -> Nothing),
       Arm.payload "HasNameOriginallyPrintedIn" Expansion.codec Filter.HasNameOriginallyPrintedIn (\x -> case x of Filter.HasNameOriginallyPrintedIn y -> Just y; _ -> Nothing),
       Arm.payload "NameContains" Common.text Filter.NameContains (\x -> case x of Filter.NameContains y -> Just y; _ -> Nothing),
+      Arm.nullary "NameBeginsWithChosenLetter" Filter.NameBeginsWithChosenLetter,
       Arm.payload "HasKeyword" keywordCodec Filter.HasKeyword (\x -> case x of Filter.HasKeyword y -> Just y; _ -> Nothing),
       Arm.payload "HasKeywordFamily" KeywordFamily.codec Filter.HasKeywordFamily (\x -> case x of Filter.HasKeywordFamily y -> Just y; _ -> Nothing),
       Arm.payload "HasEnchant" CardType.codec Filter.HasEnchant (\x -> case x of Filter.HasEnchant y -> Just y; _ -> Nothing),
@@ -437,6 +438,7 @@ tagOf x = case x of
   Filter.HasName {} -> "HasName"
   Filter.HasNameOriginallyPrintedIn {} -> "HasNameOriginallyPrintedIn"
   Filter.NameContains {} -> "NameContains"
+  Filter.NameBeginsWithChosenLetter {} -> "NameBeginsWithChosenLetter"
   Filter.HasKeyword {} -> "HasKeyword"
   Filter.HasKeywordFamily {} -> "HasKeywordFamily"
   Filter.HasEnchant {} -> "HasEnchant"

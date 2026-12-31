@@ -272,8 +272,8 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     let position = picked >>= \word -> fst <$> Foldable.find ((== word) . snd) numbered
     Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just (pure n))) oid)
     pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
-  ChosenQuality.Letter -> do
-    picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap Text.singleton NameWords.alphabet)
+  ChosenQuality.Letter among -> do
+    picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap Text.singleton (maybe NameWords.alphabet Text.unpack among))
     let position = picked >>= Text.uncons >>= NameWords.letterPosition . fst
     Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just (pure n))) oid)
     pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
@@ -328,7 +328,7 @@ secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.CardType {} -> []
   ChosenQuality.Parity -> []
   ChosenQuality.Word _ -> []
-  ChosenQuality.Letter -> []
+  ChosenQuality.Letter _ -> []
   ChosenQuality.ExiledCard {} -> []
   ChosenQuality.CardName _ -> []
 
@@ -453,7 +453,7 @@ restoreQuality quality acquisition oid before = case quality of
   ChosenQuality.Number {} -> Game.restoreChoice Chosen.Number acquisition oid before . Game.restoreChoice Chosen.NumberBy acquisition oid before
   ChosenQuality.Parity -> Game.restoreChoice Chosen.Number acquisition oid before
   ChosenQuality.Word _ -> Game.restoreChoice Chosen.Number acquisition oid before . Game.restoreChoice Chosen.NumberBy acquisition oid before
-  ChosenQuality.Letter -> Game.restoreChoice Chosen.Number acquisition oid before
+  ChosenQuality.Letter _ -> Game.restoreChoice Chosen.Number acquisition oid before
   -- Every card `oid` exiled under the acquisition, whichever pile was offered.
   ChosenQuality.ExiledCard _ _ -> \gs ->
     let mine = Map.keysSet (Map.filter (\link -> ExileLink.source link == oid && ExileLink.acquisition link == acquisition) (Links.exiledWith (GameState.links gs)))
