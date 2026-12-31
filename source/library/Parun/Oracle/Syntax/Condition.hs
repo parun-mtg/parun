@@ -1070,6 +1070,8 @@ paid =
           )
           (Grammar.both (Grammar.after source " was kicked with its ") (Grammar.after Cost.mana " kicker"))
       manaAlone m = Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = []}
+      -- What no mana was spent on, cast or not (CR 601.2h).
+      free = asked (Comparing.compares (Quantity.ManaSpent ManaSpent.Total) Comparison.AtMost 0) (Grammar.word "it wasn't cast or no mana was spent to cast it")
       evidence = Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatCollectedEvidence"))
       spentOf wording kind = Quantity.ManaSpent (ManaSpent.OfType kind CostPortion.TotalCost wording)
       -- CR 207.2c's adamant, and "if {R} was spent to cast it".
@@ -1150,7 +1152,8 @@ paid =
       other = Grammar.spelled (Foldable.concatMap (\k -> fmap (\w -> (Text.toLower w, k)) (Oracle.Keyword.family k)) [KeywordFamily.Emerge, KeywordFamily.Freerunning, KeywordFamily.Madness, KeywordFamily.Mayhem, KeywordFamily.Prowl, KeywordFamily.Sneak, KeywordFamily.Spectacle, KeywordFamily.Surge])
       gifted = times (KeywordDesignator.Printed KeywordFamily.Gift)
    in Grammar.choice
-        [ was " was kicked" (Comparing.least 1 kicked),
+        [ free,
+          was " was kicked" (Comparing.least 1 kicked),
           was " wasn't kicked" (Comparing.compares kicked Comparison.Exactly 0),
           withCost,
           -- CR 702.138b.

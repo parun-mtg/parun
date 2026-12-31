@@ -55,6 +55,8 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
@@ -77,6 +79,7 @@ import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -334,6 +337,26 @@ instead bound = Grammar.mentioning "instead" . twice bound failingFirst unfailin
 -- | 'repriced' so.
 insteadPriced :: Bool -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
 insteadPriced bound unless = Grammar.mentioning " unless " . Grammar.mentioning "instead" . twiceOf bound failingFirst unfailingFirst . repriced unless
+
+-- | "Put target creature card from a graveyard onto the battlefield. If c, that
+-- creature enters with two additional +1/+1 counters on it" (CR 614.1c), as
+-- 'instead' has it.
+insteadLaden :: Bool -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+insteadLaden bound sentence =
+  let make (es, (c, ks)) = case es of
+        [Effect.MoveToZone m]
+          | MoveToZone.zone m == Zone.Battlefield,
+            Map.null (EntryRiders.counters (MoveToZone.riders m)) ->
+              Just (es, (c, [Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.counters = Map.fromList (fmap (\(n, k) -> (EntryCounter.unconditional k, n)) ks)}}]))
+        _ -> Nothing
+      match (es, (c, fs)) = case fs of
+        [Effect.MoveToZone m] ->
+          let parts = (es, (c, fmap (\(k, n) -> (n, EntryCounter.kind k)) (Map.toList (EntryRiders.counters (MoveToZone.riders m)))))
+           in Monad.guard (make parts == Just (es, (c, fs))) *> Just parts
+        _ -> Nothing
+      with = Grammar.after (Grammar.listed "and" Syntax.Cost.further) " on it"
+   in Grammar.mentioning ", that creature enters with " . twice bound failingFirst unfailingFirst . Grammar.partial make match $
+        Grammar.both sentence (Grammar.both (Grammar.before ". if " (Grammar.after asked ", that creature enters with ")) with)
 
 failingFirst :: Branches a -> [(Condition.Type.Condition, a)]
 failingFirst (a, (c, b)) = [(contrary c, a), (c, b)]

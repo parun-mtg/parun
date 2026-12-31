@@ -573,6 +573,7 @@ import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollDie as RollDie
+import qualified Parun.Types.RollModifier as RollModifier
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
@@ -6905,6 +6906,16 @@ facePlayerEffects surveyed =
       Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ effect) <- surveyedAuthoredEffects surveyed
       pure (Just duration, effect)
 
+-- An increase or decrease of a die roll (CR 706.2b) whose cost has mana in it.
+shiftsRollForMana :: (Surveyable a) => a -> Bool
+shiftsRollForMana face =
+  let shifts effect = case effect of
+        PlayerEffect.ModifyDieRoll offer -> case ModifiedRoll.modifier offer of
+          RollModifier.Shift _ -> Foldable.any (not . Cost.requiresNoMana) (ModifiedRoll.cost offer >>= Cost.Type.mana)
+          RollModifier.Reroll _ -> False
+        _ -> False
+   in Foldable.any (shifts . snd) (surveyedPlayerEffects (survey face))
+
 faceReplacementEffects :: Surveyed -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 faceReplacementEffects surveyed =
   let printed = Face.replacementEffects (surveyedFace surveyed)
@@ -8230,6 +8241,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.payGate = fmap plusOne (Clause.payGate clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
     Spec.assertBool s (not (gateMixesX face)) "Power Sink's {X} alone is accepted"
     Spec.assertBool s (gateMixesX doctored) "Power Sink's {X} or {1} is rejected"
+  -- Unprinted: an increase or decrease of a die roll with a mana cost, whose
+  -- payment Parun.Engine.Resolve.Effect.throwSettled's `adjusting` does not run
+  -- with the roll open. None in data/cards (2026-12-31).
+  Spec.it s "CR 706.2a no card writes an increase or decrease of a die roll with a mana cost" $ do
+    shift <- S.printingOf s registry "Night Shift of the Living Dead"
+    let face = S.combinedFace shift
+        priced effect = case effect of
+          PlayerEffect.ModifyDieRoll offer -> PlayerEffect.ModifyDieRoll offer {ModifiedRoll.cost = Just (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])}
+          _ -> effect
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = priced (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (shiftsRollForMana face)) "Night Shift of the Living Dead's 1 life is accepted"
+    Spec.assertBool s (shiftsRollForMana doctored) "Night Shift of the Living Dead for {1} is rejected"
+    Spec.assertEqWith s "no shift for mana" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any shiftsRollForMana . snd) pool)) []
   -- Unprinted: a branch naming the option paid outside a CR 608.2f loop's
   -- per-member offer, whose reading in Parun.Engine.Resolve.Effect.payOffers no
   -- card reaches. None in MTGJSON (2026-12-19) beside Winter's Chill's loop.
