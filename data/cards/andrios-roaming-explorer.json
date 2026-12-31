@@ -1,0 +1,352 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "White"
+                            }
+                          },
+                          "rider": {
+                            "condition": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            "effect": {
+                              "type": "SetsBasePowerToughness",
+                              "value": {
+                                "base": {
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 4
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  }
+                                },
+                                "duration": {
+                                  "type": "Indefinite"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Blue"
+                            }
+                          },
+                          "rider": {
+                            "condition": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            "effect": {
+                              "type": "SetsBasePowerToughness",
+                              "value": {
+                                "base": {
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 4
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  }
+                                },
+                                "duration": {
+                                  "type": "Indefinite"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Black"
+                            }
+                          },
+                          "rider": {
+                            "condition": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            "effect": {
+                              "type": "SetsBasePowerToughness",
+                              "value": {
+                                "base": {
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 4
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  }
+                                },
+                                "duration": {
+                                  "type": "Indefinite"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Red"
+                            }
+                          },
+                          "rider": {
+                            "condition": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            "effect": {
+                              "type": "SetsBasePowerToughness",
+                              "value": {
+                                "base": {
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 4
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  }
+                                },
+                                "duration": {
+                                  "type": "Indefinite"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Green"
+                            }
+                          },
+                          "rider": {
+                            "condition": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            "effect": {
+                              "type": "SetsBasePowerToughness",
+                              "value": {
+                                "base": {
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 4
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  }
+                                },
+                                "duration": {
+                                  "type": "Indefinite"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Reach"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Andrios, Roaming Explorer",
+      "oracleText": "Reach\nAs long as Andrios is attacking, tapped creatures you control with base power and toughness 4/3 have base power and toughness 16/9.\n{T}: Add {W}{U}{B}{R}{G}. Creature spells you spend this mana to cast have their base power and toughness become 4/3.",
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "IsTapped"
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "You"
+                  }
+                },
+                {
+                  "type": "Measures",
+                  "value": {
+                    "comparison": "Exactly",
+                    "measure": "BasePower",
+                    "operand": {
+                      "type": "Literal",
+                      "value": 4
+                    }
+                  }
+                },
+                {
+                  "type": "Measures",
+                  "value": {
+                    "comparison": "Exactly",
+                    "measure": "BaseToughness",
+                    "operand": {
+                      "type": "Literal",
+                      "value": 3
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "IsSource"
+                      },
+                      {
+                        "type": "IsAttacking"
+                      }
+                    ]
+                  },
+                  "scope": {
+                    "type": "InZone",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
+          "modifications": [
+            {
+              "type": "SetBasePowerToughness",
+              "value": {
+                "power": {
+                  "type": "Literal",
+                  "value": 16
+                },
+                "toughness": {
+                  "type": "Literal",
+                  "value": 9
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Wizard"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

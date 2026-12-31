@@ -91,6 +91,7 @@ data Subtype
   | Dihada
   | Domri
   | Dovin
+  | DungeonType
   | Duck
   | Dyfed
   | Ellywick
@@ -105,6 +106,7 @@ data Subtype
   | Grist
   | Guff
   | Huatli
+  | Inzerva
   | Jace
   | Jared
   | Jaya
@@ -119,7 +121,9 @@ data Subtype
   | Lolth
   | Lukka
   | Luxior
+  | Master
   | Minsc
+  | Monopoly
   | Mordenkainen
   | Nahiri
   | Narset
@@ -137,6 +141,7 @@ data Subtype
   | Sifa
   | Sivitri
   | Sorin
+  | Svega
   | Szat
   | Tamiyo
   | Tasha
@@ -192,7 +197,9 @@ data Subtype
   | Astartes
   | Athlete
   | Atog
+  | Attendee
   | Aurochs
+  | Autobot
   | Avatar
   | Azra
   | Badger
@@ -289,6 +296,7 @@ data Subtype
   | Fan
   | Ferengi
   | Ferret
+  | Fighter
   | Fish
   | Flagbearer
   | Fox
@@ -752,6 +760,7 @@ subtypeWord subtype = case subtype of
   Dihada -> Text.pack "Dihada"
   Domri -> Text.pack "Domri"
   Dovin -> Text.pack "Dovin"
+  DungeonType -> Text.pack "Dungeon"
   Duck -> Text.pack "Duck"
   Dyfed -> Text.pack "Dyfed"
   Ellywick -> Text.pack "Ellywick"
@@ -766,6 +775,7 @@ subtypeWord subtype = case subtype of
   Grist -> Text.pack "Grist"
   Guff -> Text.pack "Guff"
   Huatli -> Text.pack "Huatli"
+  Inzerva -> Text.pack "Inzerva"
   Jace -> Text.pack "Jace"
   Jared -> Text.pack "Jared"
   Jaya -> Text.pack "Jaya"
@@ -780,7 +790,9 @@ subtypeWord subtype = case subtype of
   Lolth -> Text.pack "Lolth"
   Lukka -> Text.pack "Lukka"
   Luxior -> Text.pack "Luxior"
+  Master -> Text.pack "Master"
   Minsc -> Text.pack "Minsc"
+  Monopoly -> Text.pack "Monopoly"
   Mordenkainen -> Text.pack "Mordenkainen"
   Nahiri -> Text.pack "Nahiri"
   Narset -> Text.pack "Narset"
@@ -798,6 +810,7 @@ subtypeWord subtype = case subtype of
   Sifa -> Text.pack "Sifa"
   Sivitri -> Text.pack "Sivitri"
   Sorin -> Text.pack "Sorin"
+  Svega -> Text.pack "Svega"
   Szat -> Text.pack "Szat"
   Tamiyo -> Text.pack "Tamiyo"
   Tasha -> Text.pack "Tasha"
@@ -969,7 +982,9 @@ creatureTypeWord subtype = case subtype of
   Astartes -> Just (Text.pack "Astartes")
   Athlete -> Just (Text.pack "Athlete")
   Atog -> Just (Text.pack "Atog")
+  Attendee -> Just (Text.pack "Attendee")
   Aurochs -> Just (Text.pack "Aurochs")
+  Autobot -> Just (Text.pack "Autobot")
   Avatar -> Just (Text.pack "Avatar")
   Azra -> Just (Text.pack "Azra")
   Badger -> Just (Text.pack "Badger")
@@ -1066,6 +1081,7 @@ creatureTypeWord subtype = case subtype of
   Fan -> Just (Text.pack "Fan")
   Ferengi -> Just (Text.pack "Ferengi")
   Ferret -> Just (Text.pack "Ferret")
+  Fighter -> Just (Text.pack "Fighter")
   Fish -> Just (Text.pack "Fish")
   Flagbearer -> Just (Text.pack "Flagbearer")
   Fox -> Just (Text.pack "Fox")

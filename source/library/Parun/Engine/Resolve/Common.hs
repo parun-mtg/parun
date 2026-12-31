@@ -2368,14 +2368,25 @@ boundMembers legal resolving slot gs = case Slots.slotGroup slot resolving gs of
 -- filtered back, its set taken on trust (Prompt.ReferenceCards): a reference
 -- admitting nothing yields nothing (CR 609.3).
 drawReferenceCards :: Resolution.Resolution -> Natural.Type.Natural -> FromReference.FromReference -> Game.Type.Game [PrintingId.PrintingId]
-drawReferenceCards resolution count from = do
+drawReferenceCards resolution count = pickReferenceCards resolution (Game.drawDistinct Prompt.RandomCard count)
+
+-- | CR 201.4a / 707.13: the card of the Oracle reference whose name the
+-- resolving controller chooses among those the pick admits.
+chooseReferenceCard :: Resolution.Resolution -> FromReference.FromReference -> Game.Type.Game [PrintingId.PrintingId]
+chooseReferenceCard resolution =
+  pickReferenceCards resolution (fmap Maybe.maybeToList . chooseNameAmong (Resolution.controller resolution) (Resolution.source resolution) Seq.empty)
+
+-- What the two above share: ask the interpreter, pick, and intern what is
+-- picked.
+pickReferenceCards :: Resolution.Resolution -> ([CardName.CardName] -> Game.Type.Game [CardName.CardName]) -> FromReference.FromReference -> Game.Type.Game [PrintingId.PrintingId]
+pickReferenceCards resolution pick from = do
   gs <- State.get
   let predicate = FromReference.filter from
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       amount = FromReference.amount from >>= evaluateForRecipient (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution)
   names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
-  drawn <- Game.drawDistinct Prompt.RandomCard count (ListUtils.nubOrd names)
-  Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) drawn
+  picked <- pick (ListUtils.nubOrd names)
+  Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) picked
 
 -- CR 201.4a: a card name chosen from a list the engine holds (CR 707.13). None
 -- chooses nothing (CR 609.3), and one is chosen unasked. An answer off the list

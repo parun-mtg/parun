@@ -93,6 +93,8 @@ printedOnly =
     [ Subtype.Alicorn, -- Princess Twilight Sparkle
       Subtype.Armored, -- Bolshack Dragon
       Subtype.Athlete, -- Jeskai Baller
+      Subtype.Attendee, -- Svega, the Unconventional
+      Subtype.Autobot, -- Optimus Prime, Inspiring Leader
       Subtype.Brainiac, -- Painiac
       Subtype.Cephalid, -- Khod, Etlan Shiis Envoy
       Subtype.Chicken, -- Robot Chicken
@@ -103,14 +105,19 @@ printedOnly =
       Subtype.Cyborg, -- Rules Lawyer
       Subtype.Deb, -- Deb Thomas
       Subtype.Die, -- Pippa, Duchess of Dice's token
+      Subtype.DungeonType, -- Dungeon Master
       Subtype.Duck, -- Personal Decoy
       Subtype.Elves, -- Elvish Impersonators
       Subtype.Fan, -- The Sphere's token
+      Subtype.Fighter, -- Dungeon Master's token
       Subtype.Gorilla, -- Gorilla Tactics' token
       Subtype.Gunk, -- Fludge, Gunk Guardian's card
+      Subtype.Inzerva, -- Inzerva, Master of Insights
       Subtype.Key, -- Corrupted Key
       Subtype.Killbot, -- Curious Killbot
       Subtype.Luxior, -- Luxior, Ignited
+      Subtype.Master, -- Dungeon Master
+      Subtype.Monopoly, -- Mr. Monopoly, On the Go
       Subtype.Naga, -- Hish of the Snake Cult's text
       Subtype.Nautilid, -- Khod, Etlan Shiis Envoy
       Subtype.Note, -- Saheeli, Poet's Muse's token
@@ -118,6 +125,7 @@ printedOnly =
       Subtype.Pigeon, -- New Coopenna
       Subtype.Pony, -- Princess Twilight Sparkle
       Subtype.Shrimp, -- Auspicious Aquarium's list
+      Subtype.Svega, -- Svega, the Unconventional
       Subtype.Ulamogs, -- Processing Plant
       Subtype.You, -- Liliana's Undead Minion
       -- The planar types (Mojave Desert).
@@ -271,6 +279,7 @@ correlatedCardTypes subtype
       Subtype.Dihada -> Set.singleton CardType.Planeswalker
       Subtype.Domri -> Set.singleton CardType.Planeswalker
       Subtype.Dovin -> Set.singleton CardType.Planeswalker
+      Subtype.DungeonType -> Set.singleton CardType.Planeswalker
       Subtype.Duck -> Set.singleton CardType.Planeswalker
       Subtype.Dyfed -> Set.singleton CardType.Planeswalker
       Subtype.Ellywick -> Set.singleton CardType.Planeswalker
@@ -285,6 +294,7 @@ correlatedCardTypes subtype
       Subtype.Grist -> Set.singleton CardType.Planeswalker
       Subtype.Guff -> Set.singleton CardType.Planeswalker
       Subtype.Huatli -> Set.singleton CardType.Planeswalker
+      Subtype.Inzerva -> Set.singleton CardType.Planeswalker
       Subtype.Jace -> Set.singleton CardType.Planeswalker
       Subtype.Jared -> Set.singleton CardType.Planeswalker
       Subtype.Jaya -> Set.singleton CardType.Planeswalker
@@ -299,7 +309,9 @@ correlatedCardTypes subtype
       Subtype.Lolth -> Set.singleton CardType.Planeswalker
       Subtype.Lukka -> Set.singleton CardType.Planeswalker
       Subtype.Luxior -> Set.singleton CardType.Planeswalker
+      Subtype.Master -> Set.singleton CardType.Planeswalker
       Subtype.Minsc -> Set.singleton CardType.Planeswalker
+      Subtype.Monopoly -> Set.singleton CardType.Planeswalker
       Subtype.Mordenkainen -> Set.singleton CardType.Planeswalker
       Subtype.Nahiri -> Set.singleton CardType.Planeswalker
       Subtype.Narset -> Set.singleton CardType.Planeswalker
@@ -317,6 +329,7 @@ correlatedCardTypes subtype
       Subtype.Sifa -> Set.singleton CardType.Planeswalker
       Subtype.Sivitri -> Set.singleton CardType.Planeswalker
       Subtype.Sorin -> Set.singleton CardType.Planeswalker
+      Subtype.Svega -> Set.singleton CardType.Planeswalker
       Subtype.Szat -> Set.singleton CardType.Planeswalker
       Subtype.Tamiyo -> Set.singleton CardType.Planeswalker
       Subtype.Tasha -> Set.singleton CardType.Planeswalker
