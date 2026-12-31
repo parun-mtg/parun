@@ -81,6 +81,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.Clause as Clause
@@ -252,6 +253,8 @@ stated =
     Grammar.only Retargeting.choosing,
     Grammar.only Static.unlimited,
     Changing.licid,
+    Changing.assembled,
+    Return.unveiled,
     Doing.housed (Pile.instruction Pile.Told),
     Doing.housed (Pile.instruction Pile.Allowed)
   ]
@@ -263,6 +266,7 @@ statements mood =
   [ Grammar.only (Doubling.totalling (mood == Mood.Had)),
     Grammar.only (Dealing.damage mood),
     Grammar.only (KeywordAction.acts mood),
+    KeywordAction.rigged,
     KeywordAction.kept mood
   ]
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
@@ -309,6 +313,7 @@ commands mood =
     Conjuring.sifts,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,
+    Grammar.only Perpetual.chosenEither,
     Grammar.only Perpetual.chosenSeveral,
     Grammar.only Picking.chosen,
     Grammar.only Attaching.attaching,
@@ -353,6 +358,7 @@ commands mood =
     Mana.mana,
     Grammar.only Mana.hued,
     KeywordAction.repeated,
+    KeywordAction.assembled,
     Conjuring.heists,
     Grammar.only Conjuring.conjuresBoth,
     Prevention.prevention rider
@@ -779,9 +785,10 @@ mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
   let -- "The exiled card" of 'Offer.casting' is what another ability exiled (CR
       -- 607.2a), so not where this one exiles something; 'Offer.copying' tells the
-      -- two apart itself.
+      -- two apart itself, and "a creature spell from among cards exiled with ~" is
+      -- any of them.
       linked e = case e of
-        Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> not (OfferCast.copied o)
+        Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> not (OfferCast.copied o) && Maybe.isNothing (CastOffer.restriction (OfferCast.offer o))
         Effect.ArmDelayedTrigger _ -> Foldable.any (Foldable.any (Foldable.any linked . Mode.allEffects) . Modal.modes) (fmap (\(_, _, m) -> m) (Reflexive.deferred e))
         _ -> False
       exiles e = case e of

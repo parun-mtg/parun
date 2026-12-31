@@ -93,8 +93,6 @@ data Filter keyword
     HasName CardName.CardName
   | -- | CR 206.3: one of its names was originally printed in this expansion.
     HasNameOriginallyPrintedIn Expansion.Expansion
-  | -- | CR 123.6a: its names together have at least this many words, a blank not being one.
-    NameWordsAtLeast Natural.Natural
   | -- | CR 201.1: one of its names contains this text, in either case.
     NameContains Text.Text
   | -- | CR 607.2d: one of its names begins with the letter the source chose (NameWords.initialLetter).

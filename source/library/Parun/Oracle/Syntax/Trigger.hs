@@ -157,6 +157,7 @@ import qualified Parun.Types.PlayerExpends as PlayerExpends
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -884,13 +885,16 @@ recurring =
           Grammar.exactly "you win a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Won)),
           Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
           Grammar.exactly "a player wins a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.AnyPlayer FlipOutcome.Won)),
+          -- The Unstable FAQ.
+          Befalling.about [Target.selfSlot] (Grammar.exactly ("you crank " <> Reference.self) (TriggerCondition.PermanentActs (performing PermanentAction.Crank ActingPermanent.Self))),
           -- CR 706.1, "the result" being the total of them.
           Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime False))),
           -- CR 706.2.
-          Grammar.embed
-            (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = reading})
-            (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
-            rolling,
+          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) $
+            Grammar.embed
+              (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = reading})
+              (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
+              rolling,
           Grammar.exactly "you roll the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You Nothing)),
           Grammar.exactly "you roll a blank on the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Blank))),
           Befalling.befalling . Befalling.about [Trigger.combatDamager] $
@@ -1095,13 +1099,16 @@ aboutCreatures =
 rollTotal :: SlotName.SlotName
 rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
 
--- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".
+-- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20", "you roll a
+-- die".
 rolling :: Grammar ((Comparison.Comparison, Integer), RollReading.RollReading)
 rolling =
   let as reading = Grammar.partial (\a -> Just (a, reading)) (\(a, r) -> Monad.guard (r == reading) *> Just a)
       to comparison = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n)
    in Grammar.choice
-        [ as RollReading.FinalResult (Grammar.before "you roll a " (Grammar.choice [to Comparison.Exactly Grammar.digits, to Comparison.AtLeast (Grammar.after Grammar.digits " or higher")])),
+        [ as RollReading.FinalResult (Grammar.before "you roll a " (Grammar.choice [to Comparison.Exactly Grammar.digits, to Comparison.AtLeast (Grammar.after Grammar.digits " or higher"), Scope.rarely (to Comparison.AtLeast (Grammar.after Grammar.digits " or higher on a die"))])),
+          -- Any number, which the planar die alone doesn't show (CR 706.7).
+          as RollReading.FinalResult (Grammar.exactly "you roll a die" (Comparison.AtLeast, 0)),
           as RollReading.NaturalResult (Grammar.before "you roll a natural " (to Comparison.Exactly Grammar.digits))
         ]
 
@@ -1153,7 +1160,11 @@ castNth relation =
               Just ((n, Noun.conjunction (Noun.conjuncts f List.\\ theirs)), whose)
         _ -> Nothing
       turns = Grammar.choice [Grammar.exactly " each turn" PlayerRelation.AnyPlayer, Grammar.exactly " during each opponent's turn" PlayerRelation.Opponent, Grammar.exactly " during each of your turns" PlayerRelation.You]
-   in Befalling.noting (\s -> s {Scope.called = [Text.pack "spell"]}) . Befalling.about [Trigger.castSpell] $
+      -- Whose turn it is, where that is not who casts it.
+      nextTo c s = case c of
+        TriggerCondition.SpellCast t | SpellCast.scope t == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent), relation == ControllerRelation.Related PlayerRelation.You -> s {Scope.whom = Just (PlayerRef.InRole PlayerRole.Active)}
+        _ -> s
+   in Reference.noting nextTo . Befalling.noting (\s -> s {Scope.called = [Text.pack "spell"]}) . Befalling.about [Trigger.castSpell] $
         Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after nth " ") (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Singular))) turns)
 
 -- | "First", "second".

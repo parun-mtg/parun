@@ -57,6 +57,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
@@ -306,8 +307,8 @@ data Response
     ChoseEnlist (Maybe ObjectId.ObjectId)
   | -- | CR 702.99a: the creature a spell with cipher was encoded on (Nothing = declined).
     ChoseEncode (Maybe ObjectId.ObjectId)
-  | -- | CR 706.2b: the Die creature a reroll inside a roll took (Nothing = the throw under way).
-    ChoseRerolledDie (Maybe ObjectId.ObjectId)
+  | -- | CR 706.2b: the other die or coin a reroll inside a roll took (Nothing = the throw under way).
+    ChoseRerolledDie (Maybe RerolledDie.RerolledDie)
   | -- | CR 303.4k: whether an Aura being turned face up attached itself.
     ChoseTurnUpAttachment OptionalDecision.OptionalDecision
   | -- | CR 614.1c: the colour a player chose as an object entered.

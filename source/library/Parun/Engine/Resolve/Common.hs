@@ -356,6 +356,7 @@ import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
@@ -1172,7 +1173,7 @@ canEnter resolution entry target g =
   let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
       shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
       asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
-      staysPut = Foldable.any (Event.cardStaysPut entry) (Game.cardOf target g) || Foldable.any Game.tokenHasLeftTheBattlefield (Game.lookupObject target g)
+      staysPut = Foldable.any (Event.cardStaysPut entry (Projection.cardTypesOf target g)) (Game.cardOf target g) || Foldable.any Game.tokenHasLeftTheBattlefield (Game.lookupObject target g)
       owner = fmap Object.owner (Game.lookupObject target g)
       chooser = entryHandover resolution g (EntryRiders.under entry) >>= \seats -> fst (seats target) Applicative.<|> owner
       hostless = case chooser of
@@ -4486,6 +4487,7 @@ expandGrant resolution gs modification = case modification of
           _ -> Slots.matchingFromAmong resolution gs among (Projection.keywordHolders from (Resolution.source resolution) gs)
         noted = filter (Keyword.designates designator) (Set.toAscList (Projection.notedKeywords from (Resolution.source resolution) gs))
      in fmap Modification.GainKeyword (keywordsNamed designator gs holders <> noted)
+  Modification.GainThisAbility -> foldMap (pure . Modification.GainAbility) (thisAbilitySource (Resolution.resolving resolution) gs >>= Projection.thisAbility)
   Modification.GainAbilitiesOfSource above ->
     let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics (Resolution.source resolution) gs) (Binding.placedSourceCopyOf (Slots.slotBindings (Resolution.resolving resolution) gs)))
         printedAbove keyword = Set.member keyword above
@@ -4617,19 +4619,20 @@ withEnteringHeldOff act = do
       State.modify' (\g -> g {GameState.battlefield = Set.union (GameState.battlefield g) held})
       pure result
 
--- | Opens the throw being made (Scratch.throwing) for
--- ActivationRestriction.DuringThrow and Effect.Rethrow while `act` runs,
--- answering beside it who is to throw it again. Closed by dropping it alone: a
--- roll nested in `act` can ask for a throw further out.
-withThrowing :: Game.Type.Game a -> Game.Type.Game (a, [PlayerId.PlayerId])
-withThrowing act = do
+-- | Opens the throw being made (Scratch.throwing), as it shows and over the die
+-- or coin at this place, for ActivationRestriction.DuringThrow and
+-- Effect.Rethrow while `act` runs, answering beside it which places are to be
+-- thrown again and by whom. Closed by dropping it alone: a roll nested in `act`
+-- can ask for a throw further out.
+withThrowing :: Natural.Type.Natural -> ThrownBeside.ThrownBeside -> Game.Type.Game a -> Game.Type.Game (a, [(Natural.Type.Natural, PlayerId.PlayerId)])
+withThrowing place showing act = do
   let set open = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = open}})
   scratch <- State.gets GameState.scratch
   let die = do
         oid <- Scratch.thrownFor scratch >>= Recipient.objectOf
         Monad.guard (Set.member oid (Scratch.rerolling scratch))
         pure oid
-  set (OpenThrow.MkOpenThrow {OpenThrow.die = die, OpenThrow.askedBy = []} : Scratch.throwing scratch)
+  set (OpenThrow.MkOpenThrow {OpenThrow.die = die, OpenThrow.place = place, OpenThrow.showing = showing, OpenThrow.askedBy = []} : Scratch.throwing scratch)
   result <- act
   (here, outer) <- State.gets (List.splitAt 1 . Scratch.throwing . GameState.scratch)
   set outer

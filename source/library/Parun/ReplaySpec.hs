@@ -113,6 +113,7 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollAdjustment as RollAdjustment
@@ -355,18 +356,18 @@ combatReplaySpec s =
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith s "declining round trips" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
           Spec.assertEqWith s "a short transcript draws" (Replay.defaultAnswer p) Nothing
-        -- CR 706.2b: a Die creature or the die under way; ChooseEnlist is the
-        -- foil of the same Maybe-ObjectId head.
-        Spec.it s "ChooseRerolledDie records and replays a Maybe ObjectId, and rejects an enlist answer" $ do
-          let p :: Prompt.Prompt (Maybe ObjectId.ObjectId)
-              p = Prompt.ChooseRerolledDie decider S.alice oid (NonEmpty.fromList [ObjectId.MkObjectId 8])
-              answer = Just (ObjectId.MkObjectId 8)
+        -- CR 706.2b: a Die creature, a throw further out, or the die under way.
+        Spec.it s "ChooseRerolledDie records and replays a die, a throw further out or neither, and rejects an enlist answer" $ do
+          let further = RerolledDie.FurtherOut 1 0
+              p = Prompt.ChooseRerolledDie decider S.alice oid (RerolledDie.Shown (ObjectId.MkObjectId 8) :| [further])
+              answer = Just (RerolledDie.Shown (ObjectId.MkObjectId 8))
               other :: Prompt.Prompt (Maybe ObjectId.ObjectId)
               other = Prompt.ChooseEnlist decider S.alice oid (NonEmpty.fromList [ObjectId.MkObjectId 8])
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
+          Spec.assertEqWith s "a throw further out round trips" (Replay.decode p (Replay.encode p (Just further))) (Just (Just further))
           Spec.assertEqWith s "declining round trips" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
           Spec.assertEqWith s "declines" (Replay.defaultAnswer p) Nothing
-          Spec.assertEqWith s "an enlist response does not answer it" (Replay.decode p (Replay.encode other answer)) Nothing
+          Spec.assertEqWith s "an enlist response does not answer it" (Replay.decode p (Replay.encode other (Just (ObjectId.MkObjectId 8)))) Nothing
         -- CR 601.3: the permission a play is made under, "none of them"
         -- included, has to survive a transcript; the enlist answer is the foil
         -- of the same Maybe-ObjectId head.

@@ -26,6 +26,7 @@ arms =
     Arm.nullary "CreatureTypeCount" Measure.CreatureTypeCount,
     Arm.nullary "CardTypeCount" Measure.CardTypeCount,
     Arm.nullary "Loyalty" Measure.Loyalty,
+    Arm.nullary "MarkedDamage" Measure.MarkedDamage,
     Arm.nullary "UnlockedDoors" Measure.UnlockedDoors,
     Arm.nullary "LockedDoors" Measure.LockedDoors,
     Arm.nullary "AlphabeticalPlace" Measure.AlphabeticalPlace,
@@ -33,7 +34,8 @@ arms =
     Arm.nullary "TargetCount" Measure.TargetCount,
     Arm.nullary "ActivatedAbilityCount" Measure.ActivatedAbilityCount,
     Arm.payload "TotalKeywordValue" KeywordFamily.codec Measure.TotalKeywordValue (\x -> case x of Measure.TotalKeywordValue y -> Just y; _ -> Nothing),
-    Arm.nullary "CastOrdinal" Measure.CastOrdinal
+    Arm.nullary "CastOrdinal" Measure.CastOrdinal,
+    Arm.nullary "NameWords" Measure.NameWords
   ]
 
 tagOf :: Measure.Measure -> String
@@ -50,6 +52,7 @@ tagOf x = case x of
   Measure.CreatureTypeCount -> "CreatureTypeCount"
   Measure.CardTypeCount -> "CardTypeCount"
   Measure.Loyalty -> "Loyalty"
+  Measure.MarkedDamage -> "MarkedDamage"
   Measure.UnlockedDoors -> "UnlockedDoors"
   Measure.LockedDoors -> "LockedDoors"
   Measure.AlphabeticalPlace -> "AlphabeticalPlace"
@@ -58,3 +61,4 @@ tagOf x = case x of
   Measure.ActivatedAbilityCount -> "ActivatedAbilityCount"
   Measure.TotalKeywordValue {} -> "TotalKeywordValue"
   Measure.CastOrdinal -> "CastOrdinal"
+  Measure.NameWords -> "NameWords"

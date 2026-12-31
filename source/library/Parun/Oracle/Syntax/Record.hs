@@ -146,7 +146,8 @@ spells count =
           (\(f, who) -> Just (Noun.conjunction (Noun.conjuncts f <> [Noun.undecked]), who))
           (\(f, who) -> Monad.guard (Foldable.elem Noun.undecked (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete Noun.undecked (Noun.conjuncts f)), who))
           (Grammar.both (Grammar.after noun " ") (Grammar.after (did "cast" "cast") (" this game that " <> (case count of Oracle.Filter.Singular -> "wasn't"; Oracle.Filter.Plural -> "weren't") <> " from your starting deck")))
-   in Grammar.choice [cast CastWindow.ThisTurn whose, cast CastWindow.ThisTurn stray, cast CastWindow.ThisGame undecked, cast CastWindow.OtherThanEvaluated (Grammar.before "other " whose)]
+      since = Grammar.both (Grammar.after noun " ") (Grammar.after (Grammar.exactly "you've cast" Reference.you) " since the beginning of your last turn")
+   in Grammar.choice [cast CastWindow.SinceYourLastTurnBegan (Grammar.mentioning " since the beginning of your last turn" since), cast CastWindow.ThisTurn whose, cast CastWindow.ThisTurn stray, cast CastWindow.ThisGame undecked, cast CastWindow.OtherThanEvaluated (Grammar.before "other " whose)]
 
 -- | "Other instant and sorcery spell you've cast before it this turn", and what
 -- "it" is.

@@ -1,0 +1,54 @@
+{
+  "faces": [
+    {
+      "name": "Sap Sucker",
+      "oracleText": "Whenever you crank this Contraption, add {G}. Until end of turn, you don't lose this mana as steps and phases end.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "PermanentActs",
+            "value": {
+              "action": "Crank",
+              "permanent": {
+                "type": "Self"
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Green"
+                            }
+                          },
+                          "retention": "UntilEndOfTurn"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Contraption"
+        ],
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

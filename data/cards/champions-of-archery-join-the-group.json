@@ -162,8 +162,10 @@
                   {
                     "type": "PromoteToCommander",
                     "value": {
-                      "type": "InSlot",
-                      "value": "commander"
+                      "objects": {
+                        "type": "InSlot",
+                        "value": "commander"
+                      }
                     }
                   }
                 ],

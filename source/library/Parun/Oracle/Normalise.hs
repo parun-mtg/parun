@@ -72,7 +72,10 @@ selfReferences line name =
       regnal = case List.unsnoc (Text.words short) of
         Just (rest@(_ : _ : _), numeral) | Text.all (\x -> Foldable.elem x ("ivxlc" :: String)) numeral -> Text.unwords rest
         _ -> Text.empty
-   in referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "] (givenNames line full)
+      -- What it is, but for a planeswalker, is no name for it: "a Curse", Curse of
+      -- Misfortunes.
+      called t = if Set.notMember CardType.Planeswalker (TypeLine.types line) && Foldable.elem t (fmap subtypeName (TypeLine.subtypes line)) then Text.empty else t
+   in referring ([full, short, titled, regnal, beforeOf] <> fmap (called . epithet) [" the ", " of "]) (givenNames line full)
 
 -- | What a legendary card or a planeswalker with no comma in its lowercase name
 -- is called for short (CR 201.5c): the words before " the ", " and " or " da "
@@ -117,7 +120,7 @@ nounReferences = referring [] []
 -- granting it (CR 201.5a), which is written "^".
 referring :: [Text.Text] -> [Text.Text] -> Text.Text -> Text.Text
 referring names given text =
-  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft", "room"]
+  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft", "room", "contraption"]
       written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
       -- Each of the nouns looked for only where any of them may be.
       calling needles t = if Text.isInfixOf (Text.pack "this ") t then written "~" needles t else t

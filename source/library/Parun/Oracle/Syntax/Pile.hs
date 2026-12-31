@@ -191,7 +191,7 @@ walked until_ whose =
 
 -- | A pile nothing has been said of yet.
 heap :: Scope.Act -> PlayerRef.PlayerRef -> Scope.Pile
-heap act who = Scope.MkPile {Scope.cards = slotFor act, Scope.act = act, Scope.whose = who, Scope.left = Nothing, Scope.parted = False, Scope.sought = Nothing, Scope.several = False, Scope.taken = Nothing, Scope.contingent = False}
+heap act who = Scope.MkPile {Scope.cards = slotFor act, Scope.act = act, Scope.whose = who, Scope.left = Nothing, Scope.parted = False, Scope.sought = Nothing, Scope.several = False, Scope.taken = Nothing, Scope.contingent = False, Scope.veiled = False}
 
 -- | Cards of one library or several, which the words after are about.
 piling :: Scope.Act -> ObjectRef.ObjectRef -> Scope.Scope -> Scope.Scope
@@ -263,7 +263,8 @@ turning act g =
         Effect.MoveToZone m -> Just (MoveToZone.ref m, EntryRiders.exiledFaceDown (MoveToZone.riders m))
         _ -> Nothing
       up = Grammar.exactly "" False
-   in Grammar.embed make match (Grammar.both (Reference.noting (piling act) g) (if act == Scope.Exiled then Grammar.choice [facing, up] else up))
+      veiling (_, down) s = s {Scope.pile = fmap (\p -> p {Scope.veiled = down}) (Scope.pile s)}
+   in Grammar.embed make match . Reference.noting veiling $ Grammar.both (Reference.noting (piling act) g) (if act == Scope.Exiled then Grammar.choice [facing, up] else up)
 
 -- | Whether what is exiled is exiled face down (CR 406.3).
 facing :: Grammar Bool

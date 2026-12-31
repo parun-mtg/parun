@@ -34,6 +34,7 @@ import qualified Parun.Engine.KindOf as KindOf
 import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.Picked as Picked
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
@@ -252,7 +253,7 @@ loggedSince from gs =
 
 topOf :: GameState.GameState -> Maybe StackTop.StackTop
 topOf gs = do
-  oid <- Maybe.listToMaybe (TurnRegisters.stack (GameState.turn gs))
+  oid <- Maybe.listToMaybe (PlayerEffect.resolutionOrder gs)
   -- Forced, as a thunk of it would hold the state.
   if Game.isAbility oid gs
     then let source = Game.abilitySourceOf oid gs in seq source (Just (StackTop.Ability source))

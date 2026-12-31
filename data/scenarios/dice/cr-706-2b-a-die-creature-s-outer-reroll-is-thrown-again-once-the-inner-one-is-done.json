@@ -68,7 +68,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 706.2b a Die creature's outer reroll is thrown again once the inner one is done",
-  "note": "docs/decisions/when-a-die-creatures-outer-reroll-is-thrown-again.md: Doubling Season makes two Die tokens showing 2. Alice's Bookie rerolls the first, which comes up 1; in that window her other Bookie rerolls the second, which comes up 3; in that window bob's Bookie chooses the first. It is thrown again once the second's reroll is done, as bob's roll: it ends 6/6, the second 3/3, and his Feywild Trickster makes one Faerie Dragon.",
+  "note": "docs/decisions/when-an-outer-throw-is-thrown-again.md: Doubling Season makes two Die tokens showing 2. Alice's Bookie rerolls the first, which comes up 1; in that window her other Bookie rerolls the second, which comes up 3; in that window bob's Bookie chooses the first. It is thrown again once the second's reroll is done, as bob's roll: it ends 6/6, the second 3/3, and his Feywild Trickster makes one Faerie Dragon.",
   "timeline": [
     {
       "do": {
@@ -290,6 +290,40 @@
       "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseRerolledDie",
+            "offer": {
+              "source": "$bookieC",
+              "throws": [
+                {
+                  "thrower": "alice",
+                  "results": [
+                    1
+                  ],
+                  "members": [
+                    [
+                      "Object",
+                      "Die Token"
+                    ]
+                  ]
+                }
+              ],
+              "options": [
+                "Die Token",
+                null
+              ]
+            }
+          }
+        }
+      }
     },
     {
       "do": {

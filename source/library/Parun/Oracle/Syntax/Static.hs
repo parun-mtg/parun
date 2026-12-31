@@ -85,6 +85,7 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
@@ -153,6 +154,7 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -598,7 +600,8 @@ assembled =
       after_ =
         let pile = Grammar.choice [Grammar.word "it", Scope.rarely (Grammar.word Reference.self)]
             said = Grammar.partial (\((who, k), ((), (l, ks))) -> Just (k, (who, (l, ks)))) (\(k, (who, (l, ks))) -> Just ((who, k), ((), (l, ks))))
-         in of_ (exile, Exiled.linked) (twice (said (Grammar.both (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " has ") designated) (Grammar.both (Grammar.before " as long as a card exiled with " (Grammar.after pile " has ")) (Grammar.both designated others)))))
+            materials = Grammar.partial (\((who, k), (l, ks)) -> Just (k, (who, (l, ks)))) (\(k, (who, (l, ks))) -> Just ((who, k), (l, ks))) (Grammar.both (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " has ") designated) (Grammar.before " as long as an " (Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both (Exiled.crafted Oracle.Filter.Singular) (Grammar.before " has " (Grammar.both designated others))))))
+         in Grammar.choice . (: [of_ (exile, Exiled.materials) (twice materials)]) $ of_ (exile, Exiled.linked) (twice (said (Grammar.both (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " has ") designated) (Grammar.both (Grammar.before " as long as a card exiled with " (Grammar.after pile " has ")) (Grammar.both designated others)))))
    in Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.choice (after_ : fmap before_ sources))
 
 -- | A keyword by its name: any of a family where that says no whole one, as
@@ -1735,6 +1738,12 @@ entering quotation =
       named g =
         let known s = if Set.member Scope.Player (Scope.choices s) then s {Scope.whom = Just Reference.chosenPlayer} else s
          in g {Grammar.parse = Grammar.parse g . known, Grammar.render = Grammar.render g . known}
+      -- CR 607.2d.
+      secretly :: Grammar (Integer, Integer) -> Grammar (EntryRewrite.EntryRewrite Ability Effect)
+      secretly =
+        Grammar.embed
+          (\(least, most) -> EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Number ChoiceOrdinal.First (Integer.toNaturalSaturating least) (Just (Integer.toNaturalSaturating most)) CardSelection.ByChoice ChoiceDistinct.MayRepeat, ChooseQuality.linked = True, ChooseQuality.secret = True, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing})))
+          (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ChooseQuality c Seq.:<| Seq.Empty) | ChosenQuality.Number _ least (Just most) _ _ <- ChooseQuality.quality c -> Just (toInteger least, toInteger most); _ -> Nothing)
       -- CR 614.1c.
       avoiding p = EntryRewrite.OrTapped OrTapped.MkOrTapped {OrTapped.price = p, OrTapped.unless = Nothing, OrTapped.counters = Nothing}
       avoided r = case r of
@@ -1794,6 +1803,7 @@ entering quotation =
               (Grammar.before "If " (Grammar.both (Grammar.after Condition.condition ", it becomes ") (Grammar.after (Grammar.choice [Grammar.exactly "day" Daytime.Day, Grammar.exactly "night" Daytime.Night]) (" as " <> Reference.self <> " enters")))),
             always (Grammar.partial (Just . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton) (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> Just e; _ -> Nothing) (Grammar.before ("As " <> Reference.self <> " enters, ") (Conjuring.drafts (\verb _ -> verb <> " ") Reference.you))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),
+            always (secretly (Grammar.before ("As " <> Reference.self <> " enters, secretly choose a number between ") (Grammar.both (Grammar.after Grammar.digits " and ") Grammar.digits))),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
             always (Grammar.before ("As " <> Reference.self <> " enters, it becomes your choice of ") shaped),
             always (Scope.rarely (Grammar.before "As it enters, choose " chosen)),

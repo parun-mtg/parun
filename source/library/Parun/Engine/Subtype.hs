@@ -90,15 +90,15 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 -- Prime, Inspiring Leader), Brainiac (Painiac), Cephalid and Nautilid (Khod,
 -- Etlan Shiis Envoy), Chicken (Robot Chicken), Clamfolk (Clam-I-Am), Cloud
 -- (Barry's Land), Cow (Krazy Kow), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die
--- (Pippa, Duchess of Dice's token), Dungeon, Master and Fighter (Dungeon
--- Master), Elves (Elvish Impersonators), Fan (The Sphere's token), Gorilla
--- (Gorilla Tactics' token), Gunk (Fludge, Gunk Guardian's card), Inzerva
--- (Inzerva, Master of Insights), Key (Corrupted Key), Luxior (Luxior, Ignited),
--- Monopoly (Mr. Monopoly, On the Go), Naga (Hish of the Snake Cult's text),
--- Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna), Shrimp
--- (Auspicious Aquarium's list), You (Liliana's Undead Minion) and planar types
--- (Mojave Desert). An object printed with one keeps it, but no enumeration of a
--- family reaches it.
+-- (Pippa, Duchess of Dice's token), Duck (Personal Decoy), Dungeon, Master and
+-- Fighter (Dungeon Master), Elves (Elvish Impersonators), Fan (The Sphere's
+-- token), Gorilla (Gorilla Tactics' token), Gunk (Fludge, Gunk Guardian's
+-- card), Inzerva (Inzerva, Master of Insights), Key (Corrupted Key), Killbot
+-- (Curious Killbot), Luxior (Luxior, Ignited), Monopoly (Mr. Monopoly, On the
+-- Go), Naga (Hish of the Snake Cult's text), Note (Saheeli, Poet's Muse's
+-- token), Pigeon (New Coopenna), Shrimp (Auspicious Aquarium's list), You
+-- (Liliana's Undead Minion) and planar types (Mojave Desert). An object printed
+-- with one keeps it, but no enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -117,6 +117,7 @@ printedOnly =
       Subtype.Deb,
       Subtype.Die,
       Subtype.DungeonType,
+      Subtype.Duck,
       Subtype.Elves,
       Subtype.Fan,
       Subtype.Fighter,
@@ -124,6 +125,7 @@ printedOnly =
       Subtype.Gunk,
       Subtype.Inzerva,
       Subtype.Key,
+      Subtype.Killbot,
       Subtype.Luxior,
       Subtype.Master,
       Subtype.Monopoly,
@@ -284,6 +286,7 @@ correlatedCardTypes subtype
       Subtype.Domri -> Set.singleton CardType.Planeswalker
       Subtype.Dovin -> Set.singleton CardType.Planeswalker
       Subtype.DungeonType -> Set.singleton CardType.Planeswalker
+      Subtype.Duck -> Set.singleton CardType.Planeswalker
       Subtype.Dyfed -> Set.singleton CardType.Planeswalker
       Subtype.Ellywick -> Set.singleton CardType.Planeswalker
       Subtype.Elminster -> Set.singleton CardType.Planeswalker

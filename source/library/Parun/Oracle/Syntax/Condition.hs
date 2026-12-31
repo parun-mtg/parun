@@ -213,7 +213,8 @@ stated ofSource sourceStatus =
       cast = Grammar.admitting (const ((Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts) . snd)) (Grammar.choice [one Noun.Spell, many Noun.Spell])
       drawn = Grammar.partial (\(c, k) -> Just (Comparing.compares (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you) c k)) (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) who) comparison (Quantity.Literal k)) | who == Reference.you -> Just (comparison, k); _ -> Nothing)
       -- CR 205.2a.
-      delirium = Grammar.embed (uncurry (Comparing.compares (Quantity.Count ((graveyard (Filter.And [])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.CardTypes})))) (\c -> case c of Condition.Compares (Compares.MkCompares _ comparison (Quantity.Literal k)) -> Just (comparison, k); _ -> Nothing)
+      delirium = typed (graveyard (Filter.And []))
+      typed cards = Grammar.embed (uncurry (Comparing.compares (Quantity.Count (cards {Count.Type.aggregation = Aggregation.Distinct DistinctOf.CardTypes})))) (\c -> case c of Condition.Compares (Compares.MkCompares _ comparison (Quantity.Literal k)) -> Just (comparison, k); _ -> Nothing)
       -- "~'s power is 4 or greater".
       statistic =
         Grammar.embed
@@ -410,6 +411,7 @@ stated ofSource sourceStatus =
           holding casts (controlling PlayerRelation.You (Grammar.before "you've cast " (Grammar.after cast " this turn"))),
           drawn (Grammar.before "you've drawn " (Grammar.after CounterWord.quantifier " cards this turn")),
           delirium (Grammar.before "there are " (Grammar.after CounterWord.quantifier " card types among cards in your graveyard")),
+          typed (Count.members Zone.Exile Count.anyone Exiled.linked) . Reference.noting (\_ s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.plural = False}) $ Grammar.before "there are " (Grammar.after CounterWord.quantifier (" card types among cards exiled with " <> Reference.self)),
           -- CR 700.4, CR 608.2i.
           holding Count.dying (Grammar.after (Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1) && not (Foldable.any Noun.isHeld (Noun.conjuncts f))) *> Just f) (Cost.articled Noun.Permanent)) " died this turn"),
           holding sacrificed (controlling PlayerRelation.You (Grammar.before "you've sacrificed " (Grammar.after (one Noun.Permanent) " this turn"))),
@@ -676,7 +678,7 @@ standing ofSource sourceStatus =
           -- CR 509.1h.
           Grammar.partial (const (Just (Comparing.least 1 Quantity.WasBlockedThisTurn))) (\c -> Monad.guard (c == Comparing.least 1 Quantity.WasBlockedThisTurn) *> Just ()) (Grammar.choice [named " was blocked this turn", itself "it was blocked this turn"]),
           -- CR 103.1.
-          Grammar.exactly "you weren't the starting player" (Comparing.compares (Quantity.IsStartingPlayer Reference.you) Comparison.Exactly 0),
+          Grammar.choice (fmap (\verb -> Grammar.exactly ("you " <> verb <> " the starting player") (Comparing.compares (Quantity.IsStartingPlayer Reference.you) Comparison.Exactly 0)) ["weren't", "aren't"]),
           Grammar.embed
             (\slot -> Comparing.compares (Quantity.IsActivePlayer (PlayerRef.InSlot slot)) Comparison.Exactly 0)
             (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.InSlot slot)) _ _) -> Just slot; _ -> Nothing)

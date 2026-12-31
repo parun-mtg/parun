@@ -30,6 +30,8 @@ data Measure
     CardTypeCount
   | -- | CR 306.5c: a planeswalker's loyalty, its loyalty counters.
     Loyalty
+  | -- | CR 120.3e / 120.6: the damage marked on a permanent.
+    MarkedDamage
   | -- | CR 709.5c / 709.5j: how many unlocked doors a permanent has.
     UnlockedDoors
   | -- | CR 709.5c / 709.5j: how many locked doors a permanent has.
@@ -46,6 +48,8 @@ data Measure
     TotalKeywordValue KeywordFamily.KeywordFamily
   | -- | CR 601.2i: a spell's place among every spell cast this turn, itself included.
     CastOrdinal
+  | -- | CR 123.6a: how many words its names together have, a blank not being one.
+    NameWords
   deriving (Eq, Ord, Show)
 
 -- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
@@ -63,12 +67,14 @@ every =
     CreatureTypeCount,
     CardTypeCount,
     Loyalty,
+    MarkedDamage,
     UnlockedDoors,
     LockedDoors,
     AlphabeticalPlace,
     ModesChosen,
     TargetCount,
     ActivatedAbilityCount,
-    CastOrdinal
+    CastOrdinal,
+    NameWords
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]

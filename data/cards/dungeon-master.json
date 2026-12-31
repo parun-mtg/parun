@@ -385,10 +385,6 @@
           }
         }
       ],
-      "loyalty": {
-        "type": "Literal",
-        "value": 0
-      },
       "manaCost": [
         {
           "type": "Generic",

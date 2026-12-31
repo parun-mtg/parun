@@ -187,6 +187,10 @@ objects number =
               (Grammar.both (Grammar.both (Noun.phrase Noun.Card number) pile) (Noun.sharing Noun.Card))
         ]
 
+-- | "The exiled cards used to craft it" (CR 702.167c).
+crafted :: Grammar Count
+crafted = Grammar.embed (const (members Zone.Exile anyone Exiled.materials)) (const (Just ())) (Grammar.before "the " (Exiled.crafted Oracle.Filter.Plural))
+
 -- | "Creatures you control and creature cards in your graveyard", of which a
 -- number is the greatest.
 gathered :: Grammar Count
@@ -300,7 +304,7 @@ counting number =
         [ counted (objects number),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) summed,
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) (Grammar.exactly "creature that attacked this turn" attackers),
-          aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (Grammar.choice [objects Oracle.Filter.Plural, Record.spells Oracle.Filter.Plural])),
+          aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (Grammar.choice [objects Oracle.Filter.Plural, Record.spells Oracle.Filter.Plural, crafted])),
           -- CR 201.2b.
           aggregated (const Aggregation.DistinctNames) (\a -> Monad.guard (a == Aggregation.DistinctNames)) (Grammar.both (Grammar.word "differently named ") (objects number)),
           -- CR 700.4.
@@ -343,6 +347,7 @@ counting number =
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
           Grammar.before (plural "color" "colors" <> " of mana spent to cast ") (spent ManaSpent.Colors),
           kicked (plural "time " "times "),
+          Grammar.exactly (plural "time" "times" <> " " <> Reference.self <> " attacked this game") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Attacked WhichTurn.ThisGame)),
           -- CR 903.8.
           Grammar.choice (fmap (\whose -> Grammar.exactly (plural "time" "times" <> " you've cast " <> whose <> " commander from the command zone this game") (Quantity.Recorded PlayerRecord.CommanderCasts Reference.you)) ["your", "a"]),
           Grammar.embed (Quantity.Recorded PlayerRecord.CommanderCasts . PlayerRef.InSlot) (\q -> case q of Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.before (plural "time " "times ") (Grammar.after (Reference.they "they") "'ve cast a commander from the command zone this game")),
@@ -740,7 +745,7 @@ differing =
       both_ = Grammar.partial (\a -> fmap ((,) a) (tougher a)) (\(a, b) -> Monad.guard (tougher a == Just b) *> Just a) (Grammar.after characteristic " and toughness")
    in Grammar.choice
         [ Grammar.MkGrammar {Grammar.opens = Grammar.starting [literal], Grammar.parse = \s t -> Grammar.parse (told s) s t, Grammar.render = \s q -> Grammar.render (told s) s q},
-          Grammar.embed apart match (Grammar.before (literal <> " between ") (Grammar.choice [both_, Grammar.both term (Grammar.before " and " term)]))
+          Grammar.embed apart match (Grammar.before (literal <> " between ") (Grammar.choice [both_, Chance.results, Grammar.both term (Grammar.before " and " term)]))
         ]
 
 -- | A number worked out from others (CR 107.1): "1 plus the number of artifacts
@@ -824,6 +829,8 @@ term =
           (Quantity.Devotion . Devotion.MkDevotion Reference.you . DevotionColors.Listed . Set.fromList)
           (\q -> case q of Quantity.Devotion (Devotion.MkDevotion _ (DevotionColors.Listed cs)) -> Just (Set.toAscList cs); _ -> Nothing)
           (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])))
+      -- Of one card, or of several together.
+      ofMaterials = Grammar.partial (\(m, ()) -> case m of Quantity.Measure x -> Just (ofPile ExiledPile.CraftMaterials x); _ -> Nothing) (\q -> case q of Quantity.AgainstExiledPile p | Quantity.Measure x <- AgainstExiledPile.quantity p, ofPile ExiledPile.CraftMaterials x == q -> Just (Quantity.Measure x, ()); _ -> Nothing)
    in flip Grammar.rather PhraseBook.amounts . Grammar.choice $
         [ thisWay " this way" (\(one, several) -> Monad.guard (Foldable.null several) *> ["the " <> one]),
           Grammar.before "the number of " (counting Oracle.Filter.Plural),
@@ -871,12 +878,18 @@ term =
           -- The card another ability of the source exiled, said as it leaves (CR
           -- 607.2a).
           Grammar.admitting (\s _ -> Scope.permanent s && not (Scope.quoted s) && Scope.departed s == Just Target.selfSlot) (Grammar.exactly "the mana value of the exiled card" ofExiled),
+          ofMaterials (Grammar.both (Grammar.before "the total " (Grammar.after measure " of the ")) (Exiled.crafted Oracle.Filter.Plural)),
+          ofMaterials (Grammar.both (Grammar.before "the " (Grammar.after measure " of the ")) (Exiled.crafted Oracle.Filter.Singular)),
           Chance.result
         ]
 
 -- | The mana value of what the source's own abilities exiled.
 ofExiled :: Quantity.Quantity
-ofExiled = Quantity.AgainstExiledPile AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.OwnAbilities, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure Measure.ManaValue}
+ofExiled = ofPile ExiledPile.OwnAbilities Measure.ManaValue
+
+-- | A characteristic of the cards of a pile, added up.
+ofPile :: ExiledPile.ExiledPile -> Measure.Measure -> Quantity.Quantity
+ofPile pile_ measure = Quantity.AgainstExiledPile AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = pile_, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure measure}
 
 -- | "~'s intensity".
 intensity :: Grammar Quantity.Quantity
@@ -966,7 +979,7 @@ characteristic =
       revealed =
         let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card", "the revealed card"], Grammar.parse = \s t -> Grammar.parse (card s) s t, Grammar.render = \s slot -> Grammar.render (card s) s slot}
-   in Grammar.choice . (: [lasting (sifted measures)]) $
+   in unveiling . Grammar.choice . (: [lasting (sifted measures)]) $
         Grammar.partial
           (\(slot, m) -> Just (if banished_ slot m then lately slot m else measured slot m))
           ( \q -> case q of
@@ -982,6 +995,23 @@ characteristic =
                 Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely theSpell, Scope.rarely Reference.victim, gone]))
               ]
           )
+
+-- | What is asked of the card just exiled face down, as it was before that: in
+-- exile it has no characteristics (CR 406.3a).
+unveiling :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
+unveiling g =
+  let veiled s = foldMap (\p -> Monad.guard (Scope.veiled p) *> [Scope.cards p]) (Scope.pile s)
+      before_ s q = case q of
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m)) | Foldable.elem slot (veiled s) -> lately slot m
+        _ -> q
+      after_ s q = case q of
+        Quantity.Count c | Aggregation.Total (Quantity.Measure m) <- Count.aggregation c, Scope.Type.OverBound _ slot <- Count.scope c, Foldable.elem slot (veiled s), lately slot m == q -> [against slot (Quantity.Measure m)]
+        _ -> Monad.guard (before_ s q == q) *> [q]
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(q, after, rest) -> (before_ s q, after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s q -> foldMap (Grammar.render g s) (after_ s q)
+        }
 
 -- | A power among cards exiled from a graveyard, which is what it last was there,
 -- as Corpse Explosion's ruling has it of a cost.

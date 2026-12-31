@@ -1907,6 +1907,8 @@ form naming request texts picked focused typed =
                   -- CR 309.4: a room by its place in the dungeon, topmost first.
                   label option (entry, carry)
                     | kind == "ChooseRoom", Just n <- Protocol.naturalOf option = Text.pack ("Room " <> show (n + 1))
+                    -- CR 706.2b.
+                    | kind == "ChooseRerolledDie" = Offer.rerolledName naming shown offer option
                     | Just carried <- carry = Offer.resultName naming shown (Maybe.fromMaybe option entry) carried
                     | otherwise = maybe (name option) (Offer.entryName naming shown) entry
                   (labelled, sorting') = arranged shown (fmap (\(option, entry) -> (option, label option entry)) (zip options' (zip entries carries)))
@@ -2287,6 +2289,7 @@ headingOf naming shown request =
         "ChooseDredge" -> Just (Text.pack "Draw a card, or dredge instead?")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")
+        "ChooseRerolledDie" -> Just (Text.pack "Choose the die or coin to throw again.")
         -- CR 705.1, Krark's Thumb.
         "ChooseCoinResult" -> Just (Text.pack "Choose the coin to keep." <> Offer.flipsNote naming shown offer)
         -- CR 706.4, 706.6.

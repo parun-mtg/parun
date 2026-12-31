@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Changing where
 
 import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -36,13 +37,18 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HostOfBound as HostOfBound
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.Modification as Modification
@@ -61,6 +67,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.UntilPaid as UntilPaid
+import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -192,6 +199,36 @@ change quotation mood =
             <> [lasting each_, lasting following, lasting lingering]
             <> (Monad.guard (mood == Mood.Stated) *> [saying False leading, sharing])
         )
+
+-- | "Creatures you control gain flying until end of turn if a creature you control
+-- has flying. The same is true for first strike, ..." (CR 702.1c): each such
+-- keyword any of the objects given have.
+assembled :: Grammar [Effect]
+assembled =
+  let gained r (holders, among) k = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.GainKeywordsAmong k holders among, ModifyTarget.ref = r, ModifyTarget.each = Nothing}
+      make ((r, k), ((held, l), ks)) = Monad.guard (k == l) *> Just (flip (gained r) <$> (k : ks) <*> held)
+      match es = do
+        ks <- traverse (\e -> case e of Effect.ModifyTarget m | Modification.GainKeywordsAmong k holders among <- ModifyTarget.modification m -> Just (ModifyTarget.ref m, (k, (holders, among))); _ -> Nothing) es
+        (r, (k, _)) <- Maybe.listToMaybe ks
+        let (first, rest) = List.span ((== k) . fst . snd) ks
+        Just ((r, k), ((fmap (snd . snd) first, k), ListUtils.nubOrd (fmap (fst . snd) rest)))
+      creature = Filter.HasCardType CardType.Creature
+      owned holder = Filter.HeldBy holder (ControllerRelation.Related PlayerRelation.You)
+      yours zone holder = (KeywordHolders.InZone zone, Filter.And [creature, owned holder])
+      among_ held opening closing = Grammar.partial (Just . (,) held) (\(h, k) -> Monad.guard (h == held) *> Just k) (Grammar.before opening (Grammar.after Static.designated closing))
+      holding :: Grammar ([(KeywordHolders.KeywordHolders, Filter.Filter Keyword.Keyword)], KeywordDesignator.KeywordDesignator Keyword.Keyword)
+      holding =
+        Grammar.choice
+          [ among_ [yours Zone.Battlefield Holder.Controller] "a creature you control has " "",
+            among_ [yours Zone.Battlefield Holder.Controller] "you control a creature with " "",
+            among_ [yours Zone.Graveyard Holder.Owner] "a creature card in your graveyard has " "",
+            among_ [yours Zone.Battlefield Holder.Controller, (KeywordHolders.InZone Zone.Hand, owned Holder.Owner)] "a creature you control or a card in your hand has " ""
+          ]
+      gaining number = Grammar.both (Reference.subject number) (Grammar.before (case number of Oracle.Filter.Singular -> " gains "; Oracle.Filter.Plural -> " gain ") Static.designated)
+   in Grammar.mentioning ". the same is true for " . Reference.forgetting . Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) $
+        Grammar.both
+          (Grammar.after (Grammar.choice (fmap gaining [Oracle.Filter.Plural, Oracle.Filter.Singular])) " until end of turn if ")
+          (Grammar.both holding (Grammar.before ". The same is true for " (Grammar.listed "and" Static.designated)))
 
 -- | What players gain for a time, the permanents beside them too: "you and
 -- permanents you control gain hexproof until end of turn", "until your next turn,

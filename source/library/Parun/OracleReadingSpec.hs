@@ -114,9 +114,11 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostKeyword as CostKeyword
+import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -125,6 +127,7 @@ import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.CreateCopy as CreateCopy
+import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageTrigger as DamageTrigger
@@ -148,6 +151,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryTriggering as EntryTriggering
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FilterPerspective as FilterPerspective
@@ -168,13 +172,16 @@ import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -208,11 +215,13 @@ import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
+import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
@@ -256,6 +265,7 @@ import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
+import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -264,10 +274,13 @@ import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VotesReceived as VotesReceived
+import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
 -- | What the pool-wide cases here and in Parun.IngestSpec ask of one card, whose
 -- readings are let go once it is answered: they are most of what a run would
@@ -1898,6 +1911,26 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "the rest" (moved "Reveal cards from the top of your library until you reveal a land card. Put that card onto the battlefield and the rest into your graveyard.") [among land, among (Filter.Not land)]
     Spec.assertEqWith s "the rest of those picked from" (drop 1 (moved "Reveal cards from the top of your library until you reveal two land cards. Put one of them into your hand and the rest into your graveyard.")) [ObjectRef.InSlot shown]
     Spec.assertEqWith s "that card" (moved "Reveal the top card of your library. ~ gets +1/+1 until end of turn. Put that card into your hand.") [ObjectRef.InSlot shown]
+
+  -- What a search put onto the battlefield is what is spoken of after it, never the
+  -- source, which "it" would have been before.
+  Spec.it s "reads it, after a search, as the card found" $ do
+    let effects text = do
+          Ability.Triggered t <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          Foldable.concatMap (Foldable.concatMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
+        hasty text = do
+          Effect.ModifyTarget m <- effects text
+          [ModifyTarget.ref m]
+        found text = do
+          Effect.Search x <- effects text
+          foldMap pure (Search.slot x)
+        slot = SlotName.MkSlotName (Text.pack "found")
+        put = "When ~ enters, search your library for a creature card, put it onto the battlefield, then shuffle. "
+        kept = "When ~ enters, search your library for a creature card, reveal it, put it into your hand, then shuffle. "
+    Spec.assertEqWith s "the card gains haste" (hasty (put <> "It gains haste.")) [ObjectRef.InSlot slot]
+    Spec.assertEqWith s "the search holds it" (found (put <> "It gains haste.")) [slot]
+    Spec.assertEqWith s "nothing holds a card nobody speaks of" (found (put <> "~ gains haste.")) []
+    Spec.assertBool s (Foldable.notElem (ObjectRef.InSlot slot) (hasty (kept <> "It gains haste."))) "not of a card put into a hand"
 
   -- CR 201.2: a name is cased as the card's own text has it, and ends where the
   -- sentence goes on.
@@ -3568,6 +3601,85 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "unseen" (fmap taken [Scope.Bare, Scope.Unseen]) [[False], [True]]
     -- A spell's exiled card out of reach is no pile of a source's.
     Spec.assertEqWith s "no source" (Foldable.length (Ability.parse Scope.empty (Text.pack "search your library for a card with the same name as the exiled card, reveal it, put it into your hand, then shuffle."))) 0
+
+  -- CR 106.6, 122.6, 201.2, 607.1d, 607.2a, 614.1a, 702.1c, 702.167c.
+  Spec.it s "reads the rest of what is exiled with the source, the keywords some of a kind have, and names shared" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        modes text = do
+          ability <- Ability.parse standing (Text.pack text)
+          modal <- case ability of
+            Ability.Triggered a -> [TriggeredAbility.modal a]
+            Ability.Activated a -> [ActivatedAbility.modal a]
+            _ -> []
+          Foldable.toList (Modal.modes modal)
+        effects text = modes text >>= Foldable.toList . Mode.clauses >>= Foldable.toList . Clause.effects
+        count text = Foldable.length (Ability.parse standing (Text.pack text))
+    Foldable.for_
+      [ "At the beginning of each combat, creatures you control gain first strike until end of turn if a creature you control has first strike. The same is true for flying, hexproof, and trample.",
+        "Whenever ~ attacks, it gains flying until end of turn if you control a creature with flying. The same is true for lifelink and menace.",
+        "At the beginning of combat on your turn, creatures you control gain flying until end of turn if a creature card in your graveyard has flying. The same is true for reach and protection.",
+        "~ has flying as long as an exiled card used to craft it has flying. The same is true for haste and protection.",
+        "When ~ enters, you gain life equal to the mana value of the exiled card used to craft it.",
+        "When ~ enters, you gain life equal to the total power of the exiled cards used to craft it.",
+        "{T}: For each color among the exiled cards used to craft it, add one mana of that color.",
+        "If a nontoken creature an opponent controls would die, exile that card with an ice counter on it instead.",
+        "If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead.",
+        "When ~ dies, turn the exiled card face up. If it's a creature card, put it onto the battlefield under your control.",
+        "Whenever ~ attacks, look at the top two cards of your library, then exile them face down. Then you may cast a noncreature spell from among cards exiled with ~ without paying its mana cost.",
+        "Whenever you cast your first spell during each opponent's turn, look at the top card of that player's library, then exile it face down. You may play that card for as long as it remains exiled.",
+        "As long as there are four or more card types among cards exiled with ~, it gets +4/+4 and has trample.",
+        "~ gets +1/+1 for each instant and sorcery card exiled with it.",
+        "Spells you cast cost {1} less to cast for each card type they share with cards exiled with ~.",
+        "Spells you cast cost {1} less to cast for each card with the same name as that spell in your graveyard.",
+        "When ~ enters, exile target nonland permanent an opponent controls and all tokens that player controls with the same name as that permanent.",
+        "When ~ enters, destroy all Curses attached to you.",
+        "{T}: Add {U}. When you spend this mana to cast a spell or activate an ability, copy that spell or ability. You may choose new targets for the copy.",
+        "{T}: You get an emblem with \"You may play lands and cast permanent spells from your graveyard.\""
+      ]
+      (wanting standing)
+    -- Each keyword is looked for by itself, among the same creatures.
+    let lent text = Maybe.mapMaybe (\e -> case e of Effect.ModifyTarget m | Modification.GainKeywordsAmong k from f <- ModifyTarget.modification m -> Just (k, from, f); _ -> Nothing) (effects text)
+        yours holder = Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy holder (ControllerRelation.Related PlayerRelation.You)]
+        keywords = [KeywordDesignator.OfKeyword Keyword.Flying, KeywordDesignator.OfKeyword Keyword.Reach]
+        among from f = fmap (\k -> (k, KeywordHolders.InZone from, f)) keywords
+    Spec.assertEqWith s "creatures that have them" (lent "whenever ~ attacks, it gains flying until end of turn if you control a creature with flying. the same is true for reach.") (among Zone.Battlefield (yours Holder.Controller))
+    Spec.assertEqWith s "cards that have them" (lent "whenever ~ attacks, it gains flying until end of turn if a creature card in your graveyard has flying. the same is true for reach.") (among Zone.Graveyard (yours Holder.Owner))
+    Spec.assertEqWith s "another keyword than it gains" (count "whenever ~ attacks, it gains flying until end of turn if you control a creature with trample. the same is true for reach.") 0
+    let replaced text = do
+          Ability.Replacing rs <- Ability.parse standing (Text.pack text)
+          ReplacementEffect.ZoneChangeR z <- fmap PrintedReplacement.effect rs
+          [z]
+    Spec.assertEqWith s "with its counter" (fmap ZoneChangeR.counters (replaced "if a nontoken creature would die, exile that card with a blood counter on it instead.")) [Just (WithCounters.one (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "blood"))) (Quantity.Literal 1))]
+    Spec.assertEqWith s "not yours by control" (fmap (ZoneChangePattern.whatObject . ZoneChangeR.matching) (replaced "if a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead.")) [Filter.And [Filter.IsCard, Filter.Not (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))]]
+    -- What is counted is of each spell, not of what makes it cost less.
+    let priced text = do
+          Ability.Rule a <- Ability.parse standing (Text.pack text)
+          PlayerEffect.ModifyCost m <- [PlayerStaticAbility.effect a]
+          [CostModifier.countedAgainst m]
+    Spec.assertEqWith s "of the spell" (priced "spells you cast cost {1} less to cast for each card with the same name as that spell in your graveyard.") [CountedAgainst.PaidFor]
+    Spec.assertEqWith s "of the source" (priced "spells you cast cost {1} less to cast for each card in your graveyard.") [CountedAgainst.ChangeSource]
+    -- Whoever's turn it is.
+    Spec.assertEqWith s "that player" (Maybe.mapMaybe (\e -> case e of Effect.LookAt l | ObjectRef.TopOfLibrary t <- LookAt.ref l -> Just (TopOfLibrary.player t); _ -> Nothing) (effects "whenever you cast your first spell during each opponent's turn, look at the top card of that player's library, then exile it face down. you may play that card for as long as it remains exiled.")) [PlayerRef.InRole PlayerRole.Active]
+    -- "The exiled card" is the one just exiled, and those exiled with the source
+    -- are the others too.
+    let piles text = fmap (\e -> case e of Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> True; _ -> False) (drop 1 (effects text))
+    Spec.assertEqWith s "the exiled card" (piles "whenever ~ attacks, exile target creature. you may cast the exiled card without paying its mana cost.") [False]
+    Spec.assertEqWith s "from among those exiled with it" (piles "whenever ~ attacks, exile target creature. you may cast a noncreature spell from among cards exiled with ~ without paying its mana cost.") [True]
+    Spec.assertEqWith s "spells or abilities" (Maybe.mapMaybe (\e -> case e of Effect.AddMana a -> fmap WhenSpent.activations (ManaAddition.whenSpent a); _ -> Nothing) (effects "{t}: add {u}. when you spend this mana to cast a spell or activate an ability, copy that spell or ability.")) [True]
+    -- CR 607.1d: exiled with what made it.
+    let pools = do
+          Ability.Entering r <- Ability.parse standing (Text.pack "as ~ enters, you get an emblem with \"you may play cards exiled with ^.\"")
+          ReplacementEffect.EntryR e <- [PrintedReplacement.effect r]
+          EntryRewrite.RunEffects _ es <- [EntryR.rewrite e]
+          Effect.CreateEmblem c <- Foldable.toList es
+          face <- Foldable.toList (Card.faces (CreateEmblem.card c))
+          PlayerEffect.CastFrom from <- fmap PlayerStaticAbility.effect (Face.playerAbilities face)
+          [CastFromZone.pool from]
+    Spec.assertEqWith s "its creator's" pools [PermissionPool.InExiledPile ExiledPile.OfCreator]
+    -- "A Curse" is any, where "Curse" would be the name for short.
+    let curse = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Enchantment, TypeLine.subtypes = [Subtype.Aura, Subtype.Curse]}
+    Spec.assertEqWith s "a Curse" (Normalise.selfReferences curse (CardName.MkCardName (Text.pack "Curse of Misfortunes")) (Text.pack "search your library for a curse card")) (Text.pack "search your library for a curse card")
 
   -- CR 201.2, 406.3, 601.3, 607.2a, 608.2d, 614.1a, 702.1c.
   Spec.it s "reads one card of an exiled pile, the others, and what shares a name or a keyword" $ do

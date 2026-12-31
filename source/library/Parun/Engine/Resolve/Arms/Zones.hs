@@ -182,6 +182,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -781,8 +782,8 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
 --
 -- CR 118.12: the gate is offered once every pick is drawn, so the payer knows
 -- the copies, and even with no copy made; an unpaid gate offers nothing.
-offerNamedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Resolution.Resolution -> OfferNamedCopy.OfferNamedCopy -> Game.Type.Game ()
-offerNamedCopy offerOutsideCopy gatePaid resolution (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice) =
+offerNamedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> CastObligation.CastObligation -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Resolution.Resolution -> OfferNamedCopy.OfferNamedCopy -> Game.Type.Game ()
+offerNamedCopy offerOutsideCopy gatePaid resolution (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice optionality) =
   let unchosen listed n
         | n <= 0 = pure []
         | otherwise = do
@@ -809,18 +810,18 @@ offerNamedCopy offerOutsideCopy gatePaid resolution (OfferNamedCopy.MkOfferNamed
         paid <- maybe (pure True) gatePaid payGate
         Monad.when paid $ do
           g <- State.get
-          offerOutsideCopy (Slots.effectContext g resolution (Slots.slotBindings (Resolution.resolving resolution) g)) (Resolution.controller resolution) printingIds offer choice
+          offerOutsideCopy (Slots.effectContext g resolution (Slots.slotBindings (Resolution.resolving resolution) g)) (Resolution.controller resolution) printingIds offer choice optionality
 
 -- CR 707.14: the copy is made from the card noted for the SOURCE as it entered
 -- (EntryRiders.noted), so a copy of that permanent, which has no note
 -- (CR 707.2), creates nothing, and the note outlives the permanent's leaving
 -- (CR 113.7a). The card's last values in the graveyard are its printed ones, so
 -- the printing is the copy's whole source.
-offerNotedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> Resolution.Resolution -> CastOffer.CastOffer -> Game.Type.Game ()
+offerNotedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> CastObligation.CastObligation -> Game.Type.Game ()) -> Resolution.Resolution -> CastOffer.CastOffer -> Game.Type.Game ()
 offerNotedCopy offerOutsideCopy resolution offer = do
   gs <- State.get
   Foldable.for_ (Map.lookup (Resolution.source resolution) (Links.notedCards (GameState.links gs))) $ \printingId ->
-    offerOutsideCopy (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) (Resolution.controller resolution) [printingId] offer CopyChoice.CastOne
+    offerOutsideCopy (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) (Resolution.controller resolution) [printingId] offer CopyChoice.CastOne CastObligation.Optional
 
 -- CR 601.3: write the standing permission onto every named object in the
 -- opcode's zone. A card a CR 614 replacement sent elsewhere was not "exiled
@@ -940,10 +941,12 @@ makePlotted resolution ref =
     Foldable.foldr Plot.becomePlotted gs (Slots.objectRefObjects resolution gs ref)
 
 -- CR 903.3: a designation given during the game, beside those the decks made.
-promoteToCommander :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
-promoteToCommander resolution ref =
+promoteToCommander :: Resolution.Resolution -> PromoteToCommander.PromoteToCommander -> Game.Type.Game ()
+promoteToCommander resolution (PromoteToCommander.MkPromoteToCommander ref only) =
   State.modify' $ \gs ->
-    Foldable.foldr Commander.promote gs (Slots.objectRefObjects resolution gs ref)
+    let promoted = Slots.objectRefObjects resolution gs ref
+        cleared = if only then Foldable.foldr Commander.demoteAll gs (Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) promoted) else gs
+     in Foldable.foldr Commander.promote cleared promoted
 
 -- CR 903.8: the counter Commander.taxedCasts and PlayerRecord.CommanderCasts
 -- both read starts over.

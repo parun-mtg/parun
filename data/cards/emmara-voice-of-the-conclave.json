@@ -1,0 +1,129 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Convoke"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Emmara, Voice of the Conclave",
+      "oracleText": "Convoke\nWhen Emmara enters, draft a card from Emmara, Voice of the Conclave's spellbook.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ancient Imperiosaur"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Conclave Tribunal"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Knight-Errant of Eos"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Loxodon Restorer"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "March of the Multitudes"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Nissa's Expedition"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Overwhelm"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Triplicate Spirits"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Venerated Loxodon"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Elf",
+          "Cleric"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
