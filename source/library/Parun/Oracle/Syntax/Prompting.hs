@@ -3,11 +3,13 @@
 -- What triggers once something is done as an ability resolves (CR 603.12).
 module Parun.Oracle.Syntax.Prompting where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -26,12 +28,14 @@ import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.MoveToZone as MoveToZone
@@ -192,6 +196,13 @@ vanished modal =
                 Grammar.both (Grammar.exactly "exile " Optionality.Mandatory) (gone [became, Grammar.admitting (\_ slot -> slot == Target.becameSlot) (Reference.pronoun "it")])
               ]
           )
+
+-- | "You may forage. When you do, ...": an instruction, unlike what is paid (CR
+-- 701.61a).
+foraged :: Natural.Natural -> Grammar (Modal.Modal Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+foraged place modal =
+  let make a = [Sentence.clause Sentence.may Nothing [Effect.Forage], Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| []))) [a]]
+   in Grammar.embed make (\cs -> case cs of [_, c] | [a] <- Sentence.effects c -> Just a; _ -> Nothing) (Grammar.before "you may forage" (whenDone ". when you do, " modal))
 
 -- | Another ability's words, whose target slots are its own.
 separately :: Grammar a -> Grammar a

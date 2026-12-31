@@ -660,15 +660,17 @@ exiled =
           Befalling.opening "When " "Whenever " (leaving "the last" (removed CounterGrouping.EachPermanent (Just 0)))
         ]
 
--- | "You control no Islands": a state (CR 603.8).
+-- | "You control no Islands", "your opponents control no creatures": a state (CR
+-- 603.8).
 lacking :: Grammar TriggerCondition.TriggerCondition
 lacking =
-  let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
-      none f = TriggerCondition.StateIs (StateTrigger.ofSelf (Condition.Compares (Compares.MkCompares (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Noun.conjunction (Noun.conjuncts f <> [yours]), Count.aggregation = Aggregation.Members}) Comparison.Exactly (Quantity.Literal 0))))
-      match c = case c of
-        TriggerCondition.StateIs t | Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- StateTrigger.condition t -> Just (Noun.conjunction (List.delete yours (Noun.conjuncts (Count.filter n))))
+  let theirs = Filter.HeldBy Holder.Controller . ControllerRelation.Related
+      none relation f = TriggerCondition.StateIs (StateTrigger.ofSelf (Condition.Compares (Compares.MkCompares (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Noun.conjunction (Noun.conjuncts f <> [theirs relation]), Count.aggregation = Aggregation.Members}) Comparison.Exactly (Quantity.Literal 0))))
+      match relation c = case c of
+        TriggerCondition.StateIs t | Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- StateTrigger.condition t -> Just (Noun.conjunction (List.delete (theirs relation) (Noun.conjuncts (Count.filter n))))
         _ -> Nothing
-   in Grammar.embed none match (Grammar.before "you control no " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))
+      of_ literal relation = Grammar.embed (none relation) (match relation) (Grammar.before literal (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))
+   in Grammar.choice [of_ "you control no " PlayerRelation.You, of_ "your opponents control no " PlayerRelation.Opponent]
 
 -- | "~ has no ice counters on it", "there are five or more plot counters on ~":
 -- a state (CR 603.8).
@@ -1618,7 +1620,7 @@ manaTapped c = case c of
 
 -- | What several permanents or cards do at once, for which the ability triggers
 -- once (CR 603.2c): "one or more tokens you control enter". A card put into a
--- graveyard from anywhere is no token, and one from a library never is.
+-- graveyard from anywhere is no token, and one from a library or hand never is.
 grouped :: Grammar TriggerCondition.TriggerCondition
 grouped =
   let -- "That many" is how many of them did.
@@ -1651,15 +1653,16 @@ grouped =
                     PutIntoZoneTrigger.from = from,
                     PutIntoZoneTrigger.batching = batching
                   }
-            extra whose from = (Monad.guard (from /= library) *> [Filter.IsCard]) <> foldMap (pure . owned) whose
+            extra whose from = (Monad.guard (Foldable.notElem from [library, unseen]) *> [Filter.IsCard]) <> foldMap (pure . owned) whose
             found (_, whose) (_, from) c = case c of
               TriggerCondition.PutIntoZone t
                 | ActingPermanent.Matching f <- PutIntoZoneTrigger.card t,
                   Foldable.all (\g -> Foldable.elem g (Noun.conjuncts f)) (extra whose from) ->
                     Just (Noun.conjunction (Noun.conjuncts f List.\\ extra whose from))
               _ -> Nothing
-            places = (,) <$> [("your graveyard", Just PlayerRelation.You), ("an opponent's graveyard", Just PlayerRelation.Opponent), ("a graveyard", Nothing)] <*> [("anywhere", Set.empty), ("anywhere other than the battlefield", Set.fromList [Zone.Library, Zone.Hand, Zone.Stack, Zone.Exile, Zone.Command, Zone.Ante]), ("your library", library)]
+            places = (,) <$> [("your graveyard", Just PlayerRelation.You), ("an opponent's graveyard", Just PlayerRelation.Opponent), ("a graveyard", Nothing)] <*> [("anywhere", Set.empty), ("anywhere other than the battlefield", Set.fromList [Zone.Library, Zone.Hand, Zone.Stack, Zone.Exile, Zone.Command, Zone.Ante]), ("your library", library), ("your library or hand", unseen)]
             library = Set.singleton Zone.Library
+            unseen = Set.fromList [Zone.Library, Zone.Hand]
             -- "That player" is whose graveyard it is.
             owner p = Befalling.noting (\s -> if snd (fst p) == Just PlayerRelation.Opponent then s {Scope.whom = Just (PlayerRef.HolderOfBound Holder.Owner Hop.Itself Target.becameSlot)} else s)
             tail_ (whose, from) = fst whose <> " from " <> fst from

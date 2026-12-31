@@ -147,7 +147,7 @@ turning place =
    in Grammar.choice [turned Sentence.may "you may tap or untap ", turned Optionality.Mandatory "tap or untap "]
 
 -- | "Target creature gets +1/+1 and gains your choice of deathtouch or lifelink
--- until end of turn" (CR 608.2d): so many clauses from the place given on, all but
+-- until end of turn", "perpetually gains your choice" (CR 608.2d): so many clauses from the place given on, all but
 -- what the words say first in place of one another.
 elected :: Natural.Natural -> Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
 elected place size =
@@ -167,6 +167,9 @@ elected place size =
         Just said
       keywords = Grammar.partial (Just . fmap Modification.GainKeyword) (traverse Becoming.keywordOf) (Grammar.listed "or" Syntax.Keyword.keyword)
       lost = Grammar.partial (Just . fmap Becoming.lost) (traverse Becoming.losable) (Grammar.listed "or" Syntax.Keyword.keyword)
+      -- Digital-only.
+      forever :: Grammar ((ObjectRef.ObjectRef, (Maybe (Modification.Modification Ability), [Modification.Modification Ability])), Duration.Duration)
+      forever = Grammar.embed (\w -> (w, Duration.Perpetual)) (Just . fst) (Grammar.mentioning " perpetually gains your choice of " (Grammar.both (Reference.subject Oracle.Filter.Singular) (Grammar.both (Grammar.exactly " perpetually gains your choice of " Nothing) keywords)))
       verb =
         Grammar.choice
           [ Grammar.both (Grammar.exactly " gains your choice of " Nothing) keywords,
@@ -175,4 +178,4 @@ elected place size =
           ]
       whole = Grammar.both (Reference.subject Oracle.Filter.Singular) verb
       flipped = Grammar.partial (\(d, x) -> Just (x, d)) (\(x, d) -> Just (d, x)) (Grammar.both Time.leading whole)
-   in Grammar.whereSaid [" your choice of "] (Grammar.partial make match (Grammar.choice [Grammar.both whole Time.trailing, Scope.rarely flipped]))
+   in Grammar.whereSaid [" your choice of "] (Grammar.partial make match (Grammar.choice [Grammar.both whole Time.trailing, forever, Scope.rarely flipped]))

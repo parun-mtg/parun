@@ -177,7 +177,9 @@ fromGraveyards =
         n <- numbers
         [taking n (relation == PlayerRelation.You) Nothing (Reference.inSlot (Reference.targetCard relation n))]
       -- Not all from one.
-      several = [taking Oracle.Filter.Plural False Nothing (Reference.inSlot (Reference.targetCardFrom PlayerRelation.AnyPlayer Nothing " from graveyards" Oracle.Filter.Plural))]
+      several = do
+        (relation, place) <- [(PlayerRelation.AnyPlayer, " from graveyards"), (PlayerRelation.Opponent, " from your opponents' graveyards")]
+        [taking Oracle.Filter.Plural False Nothing (Reference.inSlot (Reference.targetCardFrom relation Nothing place Oracle.Filter.Plural))]
       kindred = [taking Oracle.Filter.Plural True Nothing Reference.kindredCards]
       theirs = fmap (\n -> taking n False Nothing (Reference.inSlot (Reference.targetCardOfTheirs n))) numbers
       others = do

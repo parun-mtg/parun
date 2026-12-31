@@ -1409,9 +1409,9 @@ part quotation number =
         (is, whose, them) = case number of
           Oracle.Filter.Singular -> ("is ", "its", "it")
           Oracle.Filter.Plural -> ("are ", "their", "them")
-        (crews, saddles) = case number of
-          Oracle.Filter.Singular -> ("crews", "saddles")
-          Oracle.Filter.Plural -> ("crew", "saddle")
+        (crews, saddles, stations) = case number of
+          Oracle.Filter.Singular -> ("crews", "saddles", "stations")
+          Oracle.Filter.Plural -> ("crew", "saddle", "station")
         (attacks, blocks, stays, their, it) = case number of
           Oracle.Filter.Singular -> ("attacks", "blocks", "doesn't", "its controller's untap step", "it")
           Oracle.Filter.Plural -> ("attack", "block", "don't", "their controllers' untap steps", "they")
@@ -1461,14 +1461,15 @@ part quotation number =
           Quantity.Count c | Aggregation.Total n <- Count.Type.aggregation c, located n == q -> n
           _ -> q
         sized p t = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)
-        -- CR 702.122a, CR 702.171a: "crews Vehicles as though its power were 2
+        -- CR 702.122a, CR 702.171a, CR 702.184a: "crews Vehicles as though its power were 2
         -- greater".
         tapped :: Grammar Modification
         tapped =
           let vehicles = (TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle)
               mounts = (TapKeyword.Saddle, Filter.HasSubtype Subtype.Mount)
               whom :: Grammar (Map.Map TapKeyword.TapKeyword Noun.Conjunct)
-              whom = Grammar.choice [Grammar.exactly (crews <> " Vehicles") (Map.fromList [vehicles]), Grammar.exactly (saddles <> " Mounts and " <> crews <> " Vehicles") (Map.fromList [mounts, vehicles])]
+              permanents = (TapKeyword.Station, Filter.And [])
+              whom = Grammar.choice [Grammar.exactly (crews <> " Vehicles") (Map.fromList [vehicles]), Grammar.exactly (crews <> " Vehicles and " <> stations <> " permanents") (Map.fromList [vehicles, permanents]), Grammar.exactly (saddles <> " Mounts and " <> crews <> " Vehicles") (Map.fromList [mounts, vehicles])]
               greater, instead :: Grammar TapCount.TapCount
               greater = Grammar.embed (TapCount.GreaterBy . Integer.toNaturalSaturating) (\c -> case c of TapCount.GreaterBy n -> Just (toInteger n); _ -> Nothing) (Grammar.before (" as though " <> whose <> " power were ") (Grammar.after Grammar.digits " greater"))
               instead = Grammar.exactly (" using " <> whose <> " toughness rather than " <> whose <> " power") TapCount.UsingToughness

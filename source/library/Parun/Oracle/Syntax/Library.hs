@@ -215,13 +215,14 @@ returned =
       -- What was exiled to pay the cost (CR 400.7j).
       paid = Grammar.admitting (\s _ -> Scope.banishing s) (Grammar.exactly "the exiled card" (ObjectRef.InSlot Target.exiledSlot))
       -- The card it became in your graveyard.
+      buried = Grammar.admitting (\s slot -> Scope.interred s == Just (slot, True)) (Reference.pronoun "it")
       mine = Grammar.admitting (\s slot -> slot == Target.becameSlot && Scope.departed s == Just Target.selfSlot) (Reference.pronoun "it")
    in Reference.noting owned . Reference.forgetting $
         Grammar.choice
           [ intoOwners (Grammar.before "shuffle " (Grammar.after (Grammar.choice [Reference.preferring fallen object, Reference.inSlot (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular), paid]) " into its owner's library")),
             hostInto (Grammar.before "shuffle " (Grammar.after Reference.hosting " into its owner's library")),
             beneath (Grammar.both (Grammar.before "put " (Grammar.after object " into its owner's library ")) nth),
-            beneath (Grammar.both (Grammar.before "put " (Grammar.after (Reference.inSlot mine) " into your library ")) nth)
+            beneath (Grammar.both (Grammar.before "put " (Grammar.after (Reference.inSlot (Grammar.choice [mine, buried])) " into your library ")) nth)
           ]
 
 -- | "Its owner shuffles it into their library", "target creature's owner puts it
