@@ -396,6 +396,7 @@ countering =
           whole (("", " are put on "), PlayerRelation.AnyPlayer),
           whole (("you put ", " on "), PlayerRelation.You),
           several ("one or more ", " counters are removed from ") (removed Nothing) Nothing,
+          several ("the last ", " counter is removed from ") (removed Nothing) (Just 0),
           several ("you remove the last ", " counter from ") (removed (Just PlayerRelation.You)) (Just 0),
           Befalling.amounting (Subject.nothing (Grammar.exactly "you put one or more counters on a permanent or player" (change WhichCounters.OfAnyKind (CounterMotion.Put PlayerRelation.You) (CounterHolder.Permanent (Filter.And []) (Just PlayerRelation.AnyPlayer)) CounterGrouping.EachPermanent Nothing)))
         ]

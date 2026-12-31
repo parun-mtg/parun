@@ -226,6 +226,7 @@ stated =
     Grammar.only Turn.adding,
     Grammar.only Dealing.severally,
     Grammar.only Dealing.mutual,
+    Grammar.only Dealing.massed,
     Grammar.only Doubling.mutual,
     Grammar.only Pile.turned,
     Grammar.only Pile.permitted,
@@ -625,7 +626,7 @@ units place =
         -- "Counter that spell if it has the same mana value as the revealed card".
         (spanning 2 (settled (Grammar.mentioning ". if you do, " (Grammar.mentioning " if it has " (Sentence.two optional (Conditional.offering place (Conditional.trailing (Sentence.present told)))))))) {branched = True},
         spanning 2 (settled (Conditional.excusedLast sooner (Sentence.present told))),
-        (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) following))) {branched = True},
+        (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) (Grammar.choice [following, Conditional.offering place optional])))) {branched = True},
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ Payment.compelled sentences,
             Payment.spurned sentences,
@@ -882,10 +883,12 @@ chosen =
             pure (Sentence.payload selection memory modes, after, end),
           Grammar.render = \s m -> do
             let modes = Foldable.toList (Modal.modes m)
+                -- Worded once, whatever the header.
+                said = Grammar.render items s modes
             (header, memory, select) <- headers <> Foldable.concatMap (\more -> fmap (\(header, _) -> (header, ModeMemory.NoMemory, changed more)) (Grammar.render changing s more)) (changings m (List.genericLength modes))
             selection <- foldMap pure (select (List.genericLength modes))
             Monad.guard (Foldable.length modes > 1 && m == Sentence.payload selection memory modes)
-            fmap (Bifunctor.first (header <>)) (Grammar.render items s modes)
+            fmap (Bifunctor.first (header <>)) said
         }
 
 -- | The modes of a spell with spree or tiered, each after its own cost (CR
