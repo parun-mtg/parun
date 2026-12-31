@@ -451,7 +451,7 @@ atEndWith s registry permanents = do
   let gs = built {GameState.turn = (GameState.turn built) {TurnRegisters.priority = Just S.alice}}
       first :: (Stack.HasCallStack) => Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
       first program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | Prompt.Concede _ <- Asked.prompt asked -> first (k Concession.Continues)
           | Prompt.ChooseAction decider pid menu <- Asked.prompt asked,
             pid == S.alice,
@@ -563,7 +563,7 @@ alicesPriority :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> 
 alicesPriority s gs = do
   let first :: (Stack.HasCallStack) => Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
       first program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | Prompt.Concede _ <- Asked.prompt asked -> first (k Concession.Continues)
           | Prompt.ChooseAction decider pid menu <- Asked.prompt asked, pid == S.alice -> pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
         _ -> Spec.assertFailure s "Alice is asked to act"
@@ -586,7 +586,7 @@ activationsIn s playout gs seed =
       turn = TurnRegisters.turnNumber . GameState.turn
       go :: Int -> Int -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play m Int
       go left most program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | left > 0 && turn (Asked.game asked) == turn gs -> Answerer.unwrap seats asked >>= go (left - 1) (max most (Seq.length (TurnRegisters.activationsThisTurn (GameState.turn (Asked.game asked))))) . k
         _ -> pure most
    in either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (go 200 0 (State.runStateT Engine.resumePriority gs)) (S.seeded seed))
@@ -597,7 +597,7 @@ activatedForNothing :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m 
 activatedForNothing s from =
   let go :: (Stack.HasCallStack) => Bool -> Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
       go acted program = case program of
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.Concede _ -> go acted (k Concession.Continues)
           Prompt.ChooseX {} -> go acted (k (XDecision.Announces 0))
           Prompt.ChooseAction decider pid menu
@@ -616,7 +616,7 @@ ownSpellOnStack s registry = do
   let named name g oid = Set.member (CardName.MkCardName (Text.pack name)) (ProjectedCharacteristics.names (Projection.project oid g))
       go :: (Stack.HasCallStack) => Int -> Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
       go left program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | left <= 0 -> Spec.assertFailure s "Alice is never asked to act with Boomerang on the stack"
           | otherwise -> case Asked.prompt asked of
               Prompt.Concede _ -> go (left - 1) (k Concession.Continues)
@@ -656,7 +656,7 @@ alicesTurn s card budget gs seed =
       landed g = Foldable.any (Set.member (CardName.MkCardName (Text.pack card)) . ProjectedCharacteristics.names . (\x -> Projection.project x g)) (Set.toList (GameState.battlefield g))
       go :: Int -> Int -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Aim.Kept m) (Maybe (Bool, Int))
       go left most program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | TurnRegisters.activePlayer (GameState.turn (Asked.game asked)) /= S.alice -> pure (Just (landed (Asked.game asked), max most (tapped (Asked.game asked))))
           | left > 0 -> Answerer.unwrap seats asked >>= go (left - 1) (max most (tapped (Asked.game asked))) . k
         _ -> pure Nothing
@@ -672,7 +672,7 @@ castPaid s seated gs seed =
       policy = Game.consulting registry (Map.fromList [(S.alice, Policy.policyOf registry PlayOptions.budget)])
       go :: Bool -> Rollout.Script -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Aim.Kept m) Bool
       go acted script program = case program of
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.Concede _ -> go acted script (k Concession.Continues)
           Prompt.ChooseAction _ _ menu
             | acted -> pure (not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))))

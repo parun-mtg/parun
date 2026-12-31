@@ -3670,8 +3670,7 @@ effectIsImpossible asked resolution gs effect =
           let holders = handChoosers resolution gs player
            in not (Foldable.null holders) && Foldable.all (\pid -> not (Foldable.any can (Slots.handCardsOf context gs pid filter_))) holders
         ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count _ _) ->
-          let scoped = Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs
-              eachScopedEmpty = not (Foldable.null scoped) && Foldable.all (\pid -> not (Foldable.any can (Slots.graveyardCardsOf context gs pid filter_))) scoped
+          let eachScopedEmpty = graveyardsEmpty can scope filter_
            in mustPick count && case chooser of
                 -- Short of the count, not merely empty: The Mimeoplasm's
                 -- ruling, and CR 118.3 (data/scenarios/nefarious-lich).
@@ -3679,12 +3678,18 @@ effectIsImpossible asked resolution gs effect =
                 Chooser.EachInScope -> eachScopedEmpty
                 Chooser.TheControllerInEach -> eachScopedEmpty
                 Chooser.BoundInSlot _ -> False
+        -- (davriel-soul-broker-does-not-offer-what-cannot-be-done)
+        ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard scope filter_ _) -> graveyardsEmpty can scope filter_
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
           mustPick count && maybe False (not . Foldable.any can . choosableFromAmong resolution gs filter_ . stillPresent gs) (boundMembers (Resolution.legal resolution) (Resolution.resolving resolution) slot gs)
         ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates resolution gs choice))
         -- Only when no member names anything: a read always might.
         ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs
         _ -> False
+      -- No graveyard in scope holds a card the filter admits.
+      graveyardsEmpty can scope filter_ =
+        let scoped = Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs
+         in not (Foldable.null scoped) && Foldable.all (\pid -> not (Foldable.any can (Slots.graveyardCardsOf context gs pid filter_))) scoped
       -- The subject named, and no host Objects.attachTarget could choose moves it.
       hostsMoveNothing (AttachTarget.MkAttachTarget slot filter_) = case Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf of
         Just subject -> Foldable.null (Attach.movable subject (Attach.hostsFor context subject filter_ gs) gs)

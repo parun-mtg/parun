@@ -130,7 +130,7 @@ playingOn from combo stops plan0 =
   let go :: Plan -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe Standing
       go plan program = case program of
         Program.Return _ -> Nothing
-        Program.Then asked k ->
+        Program.Then asked _ k ->
           let settled = Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))
            in case Asked.prompt asked of
                 Prompt.ChooseAction _ pid menu
@@ -160,7 +160,7 @@ visiting phases combo stops plan0 =
   let go :: Int -> Plan -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe Standing
       go visited plan program = case program of
         Program.Return _ -> Nothing
-        Program.Then asked k ->
+        Program.Then asked _ k ->
           let gs = Asked.game asked
               visit = Foldable.length (filter (isStep . LoggedEvent.event) (Foldable.toList (Game.gameLog gs)))
            in case Asked.prompt asked of
@@ -376,7 +376,7 @@ triggered s registry limits names = do
       go :: Program.Program (Asked.Asked GameState.GameState) ((), GameState.GameState) -> Maybe Passing
       go program = case program of
         Program.Return _ -> Nothing
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.ChooseAction _ pid menu
             | pid == S.alice, Set.size (tokensOf (Asked.game asked)) > 0 -> Just (MkPassing (Asked.game asked) menu k)
             | Foldable.null (stackOf (Asked.game asked)), Just (action, _) <- activation menu -> go (k action)
@@ -404,7 +404,7 @@ unfolding plan0 gs0 =
   let go :: Maybe (StepBegan.StepBegan, StepBegan.StepBegan) -> Program.Program (Asked.Asked GameState.GameState) a -> [GameState.GameState]
       go plan program = case program of
         Program.Return _ -> []
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.ChooseAction _ pid menu
             | Just (from, _) <- plan, pid == S.alice, inStep (Asked.game asked) == from, Foldable.elem Action.PassAhead menu -> go plan (k Action.PassAhead)
             | otherwise -> Asked.game asked : go plan (k Action.Pass)
@@ -421,7 +421,7 @@ ahead from gs0 =
   let go :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (GameState.GameState, NonEmpty.NonEmpty ShortcutPass.ShortcutPass)
       go program = case program of
         Program.Return _ -> Nothing
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.ChooseAction {} -> go (k Action.PassAhead)
           Prompt.ProposeShortcut _ _ offered -> Just (Asked.game asked, offered)
           prompt -> go (k (S.identityAnswer prompt))
@@ -441,7 +441,7 @@ passed most action (MkPassing _ _ k0) =
   let go :: Natural.Natural -> Program.Program (Asked.Asked GameState.GameState) ((), GameState.GameState) -> ([ShortcutPass.ShortcutPass], GameState.GameState)
       go n program = case program of
         Program.Return ((), gs) -> ([], gs)
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.ChooseAction {}
             | n == 0 || Foldable.null (stackOf (Asked.game asked)) -> ([], Asked.game asked)
             | otherwise -> go (n - 1) (k Action.Pass)
@@ -483,7 +483,7 @@ resumed combo latest point =
   let go :: Bool -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe (PlayerId.PlayerId, Bool, GameState.GameState)
       go agreed program = case program of
         Program.Return _ -> Nothing
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.ChooseAction _ pid menu
             | agreed -> Just (pid, Foldable.elem Action.Pass menu, Asked.game asked)
             | Foldable.elem Action.RepeatPass menu -> go False (k Action.RepeatPass)
@@ -561,7 +561,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
         nth :: Int -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe GameState.GameState
         nth n program = case program of
           Program.Return _ -> Nothing
-          Program.Then asked k -> case Asked.prompt asked of
+          Program.Then asked _ k -> case Asked.prompt asked of
             Prompt.ChooseAction _ pid menu
               | pid == S.bob -> if n == 1 then Just (Asked.game asked) else nth (n - 1) (k Action.Pass)
               | Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))), Just (action, _) <- activation menu -> nth n (k action)
@@ -791,7 +791,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
         menus :: Program.Program (Asked.Asked GameState.GameState) ((), GameState.GameState) -> [(Bool, GameState.GameState)]
         menus program = case program of
           Program.Return _ -> []
-          Program.Then asked k -> case Asked.prompt asked of
+          Program.Then asked _ k -> case Asked.prompt asked of
             Prompt.ChooseAction _ pid menu
               | pid /= S.bob -> menus (k Action.Pass)
               | Foldable.elem Action.PassAhead menu -> (True, Asked.game asked) : menus (k Action.PassAhead)
@@ -835,7 +835,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
         played :: Program.Program (Asked.Asked GameState.GameState) a -> Int -> Maybe GameState.GameState
         played program n = case program of
           Program.Return _ -> Nothing
-          Program.Then asked k -> case Asked.prompt asked of
+          Program.Then asked _ k -> case Asked.prompt asked of
             Prompt.ChooseAction _ pid menu
               | n == 0 -> Just (Asked.game asked)
               | pid == S.alice, Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))), Just (action, _) <- activation menu -> played (k action) (n - 1)
@@ -860,7 +860,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
         menus :: Int -> Program.Program (Asked.Asked GameState.GameState) a -> [[Action.Action]]
         menus n program = case program of
           Program.Return _ -> []
-          Program.Then asked k -> case Asked.prompt asked of
+          Program.Then asked _ k -> case Asked.prompt asked of
             _ | n == 4 -> []
             Prompt.ChooseAction _ pid menu
               | pid /= S.bob -> menus n (k Action.Pass)
@@ -879,7 +879,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
     let kept :: Bool -> Program.Program (Asked.Asked GameState.GameState) a -> [R.Reply]
         kept proposed program = case program of
           Program.Return _ -> []
-          Program.Then asked k ->
+          Program.Then asked _ k ->
             let prompt = Asked.prompt asked
                 answered answer onward = Protocol.encodeAnswer prompt answer : kept onward (k answer)
              in case prompt of
@@ -894,7 +894,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
         again :: [R.Reply] -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Maybe GameState.GameState
         again replies program = case (program, replies) of
           (Program.Return (_, gs), []) -> Just gs
-          (Program.Then asked k, reply : rest) -> either (const Nothing) (again rest . k) (Protocol.decodeAnswer (Asked.prompt asked) reply)
+          (Program.Then asked _ k, reply : rest) -> either (const Nothing) (again rest . k) (Protocol.decodeAnswer (Asked.prompt asked) reply)
           _ -> Nothing
         window = programOf (board loop) Engine.priorityRounds
         given = kept False window

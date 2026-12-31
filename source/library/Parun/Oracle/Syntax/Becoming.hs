@@ -461,6 +461,8 @@ granted quotation =
         [ Grammar.partial (Just . fmap Modification.GainKeyword) (traverse keywordOf) (Syntax.Keyword.several "and"),
           -- The keywords alone are read above.
           Grammar.admitting (const (Foldable.any quoted)) (Grammar.listed "and" item),
+          -- Two quotations, a comma after the first (Sarkhan, Wanderer to Shiv).
+          Scope.rarely (Grammar.partial (\(a, b) -> Just [a, b]) (\ms -> case ms of [a, b] | quoted a && quoted b -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after one ", and ") one)),
           -- One sentence may be two abilities as card data writes them.
           Grammar.admitting (const (\ms -> Foldable.length ms > 1 || not (Foldable.any quoted ms))) quotation
         ]

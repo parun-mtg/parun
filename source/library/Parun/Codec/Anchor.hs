@@ -23,7 +23,7 @@ codec :: (Typeable.Typeable nested, Eq nested) => Codec.Codec nested -> Codec.Co
 codec filterCodec =
   let quantifiers = GroupQuantifier.values
       inclusions = [minBound .. maxBound] :: [SelfInclusion.SelfInclusion]
-      pools = [AnchorPool.Permanents, AnchorPool.ExiledCards, AnchorPool.GraveyardCards, AnchorPool.LibraryTops, AnchorPool.SpellsCastThisTurn]
+      pools = [AnchorPool.Permanents, AnchorPool.ExiledCards, AnchorPool.GraveyardCards, AnchorPool.LibraryTops, AnchorPool.LibraryCards, AnchorPool.SpellsCastThisTurn]
       anyObject quantifier pool inclusion = Arm.payload (groupTag quantifier inclusion (poolWord pool)) filterCodec (Anchor.AnyObject quantifier pool inclusion) (\x -> case x of Anchor.AnyObject q p i y | q == quantifier, p == pool, i == inclusion -> Just y; _ -> Nothing)
       anyBound quantifier inclusion = Arm.payload (groupTag quantifier inclusion "Bound") (boundGroup filterCodec) (\(name, y) -> Anchor.AnyObject quantifier (AnchorPool.BoundAt name) inclusion y) (\x -> case x of Anchor.AnyObject q (AnchorPool.BoundAt name) i y | q == quantifier, i == inclusion -> Just (name, y); _ -> Nothing)
    in Arm.tagged
@@ -63,6 +63,7 @@ poolWord pool = case pool of
   AnchorPool.ExiledCards -> "ExiledCard"
   AnchorPool.GraveyardCards -> "GraveyardCard"
   AnchorPool.LibraryTops -> "LibraryTop"
+  AnchorPool.LibraryCards -> "LibraryCard"
   AnchorPool.SpellsCastThisTurn -> "SpellCastThisTurn"
   AnchorPool.BoundAt _ -> "Bound"
 

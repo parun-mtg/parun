@@ -920,7 +920,7 @@ spec s registry = Spec.describe s "Scenario" $ do
         -- The hand passes and declines, noting each question's state.
         played at =
           State.runStateT
-            (Scenario.branch (Registry.hoist Trans.lift registry) at (const False) (Answerer.MkAnswerer (\asked -> Scenario.quietAnswer (Asked.prompt asked) <$ State.modify' (|> Asked.game asked))) scenario)
+            (Scenario.branch const (Registry.hoist Trans.lift registry) at (const False) (Answerer.MkAnswerer (\asked -> Scenario.quietAnswer (Asked.prompt asked) <$ State.modify' (|> Asked.game asked))) scenario)
             Seq.empty
         handed (outcome, asked) = (fmap GameState.result outcome, Seq.lookup 0 asked)
         described gs = (TurnRegisters.phase (GameState.turn gs), S.countOnBattlefieldByName piker S.alice gs)

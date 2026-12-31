@@ -50,6 +50,7 @@ import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -107,8 +108,12 @@ import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NamedCopySource as NamedCopySource
@@ -202,6 +207,11 @@ entries :: [Entry]
 entries =
   [ after [slot "permanent"] "activated abilities of that permanent can't be activated this turn" $
       Instructed [Effect.Prohibit Prohibit.MkProhibit {Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named (ObjectRef.InSlot (slot "permanent")), Prohibit.what = Prohibition.Activate}],
+    after [] "return it to the battlefield and it perpetually gets +1/+1" $
+      Instructed
+        [ placing (ObjectRef.InSlot Target.selfSlot) Zone.Battlefield (Just (slot "returned")) EntryRiders.defaultValue,
+          Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 1) (Quantity.Literal 1)), ModifyTarget.ref = ObjectRef.InSlot (slot "returned"), ModifyTarget.each = Nothing}
+        ],
     after [destroyed] "a permanent you controlled or a token was destroyed this way" . Asked . Condition.Compares $
       Compares.MkCompares
         (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound destroyed, Count.filter = Filter.Or [yours, Filter.IsToken], Count.aggregation = Aggregation.Members})
@@ -509,11 +519,21 @@ entries =
             (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.InSlot Trigger.attackingPlayer)) (Filter.Or (fmap attacked [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) Aggregation.Members))
             Comparison.AtLeast
             (Quantity.Literal 1),
+    -- CR 310.9e, with "each opponent" before it.
+    entry "they protect" (Described (Filter.HeldBy Holder.Protector (ControllerRelation.Related PlayerRelation.Opponent))),
     entry "until end of turn, that creature's controller may play that card and they may spend mana as though it were mana of any color to cast that spell" $
       Instructed
         [playing Duration.UntilEndOfTurn (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "thatDamager")) (ObjectRef.InSlot (slot "exiled")) (ManaSpending.AnyColor ManaFilter.Any)],
-    -- CR 310.9e, with "each opponent" before it.
-    entry "they protect" (Described (Filter.HeldBy Holder.Protector (ControllerRelation.Related PlayerRelation.Opponent))),
+    -- CR 500.5.
+    entry "until end of turn, you don't lose unspent red mana as steps and phases end" $
+      Instructed
+        [ Effect.AffectPlayers
+            AffectPlayers.MkAffectPlayers
+              { AffectPlayers.duration = Duration.UntilEndOfTurn,
+                AffectPlayers.players = AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You),
+                AffectPlayers.effect = PlayerEffect.DontLoseUnspentMana (ManaFilter.OfType (ManaType.Colored Color.Red)) Nothing
+              }
+        ],
     -- CR 202.3.
     entry "with equal or lesser mana value than that spell" (Described (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.OfBound (BoundMeasure.MkBoundMeasure Trigger.castSpell Measure.ManaValue))))),
     -- CR 208.1, CR 202.3.

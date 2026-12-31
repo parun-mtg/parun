@@ -81,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
         { ManaUnit.manaType = ManaType.Colorless,
           ManaUnit.tags = Set.empty,
           ManaUnit.retention = ManaRetention.Ordinary,
-          ManaUnit.restrictions = Set.fromList [ManaRestriction.none {ManaRestriction.paysCostsContaining = Set.singleton ManaSymbolKind.ColorlessSymbol}, ManaRestriction.onlyCasts (Filter.And [])],
+          ManaUnit.restrictions = Set.fromList [ManaRestriction.none {ManaRestriction.paysCostsContaining = Set.singleton (ManaSymbolKind.PlainSymbol ManaType.Colorless)}, ManaRestriction.onlyCasts (Filter.And [])],
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
@@ -89,7 +89,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.producer = Nothing,
           ManaUnit.undecided = False
         }
-      " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":{\"paysCostsContaining\":[{\"type\":\"ColorlessSymbol\"}]},\"moreRestrictions\":[{\"casts\":{\"type\":\"And\",\"value\":[]}}],\"rider\":null,\"sourceChoices\":null} "
+      " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":{\"paysCostsContaining\":[{\"type\":\"PlainSymbol\",\"value\":{\"type\":\"Colorless\"}}]},\"moreRestrictions\":[{\"casts\":{\"type\":\"And\",\"value\":[]}}],\"rider\":null,\"sourceChoices\":null} "
   -- Pyromancer's Goggles' red: CR 106.6's third shape, written only when set.
   Spec.it s "mana carrying a spend trigger" $
     CommonSpec.assertCodec

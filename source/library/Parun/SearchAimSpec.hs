@@ -291,7 +291,7 @@ targetsAsked :: Natural.Type.Natural -> GameState.GameState -> Maybe (Action.Act
 targetsAsked count gs =
   let go :: Maybe Action.Action -> [Step.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Action.Action, [Step.Step], Asked.Asked GameState.GameState Step.Targets)
       go taken steps program = case program of
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.Concede _ -> go taken steps (k Concession.Continues)
           Prompt.ChooseAction _ _ menu | action : _ <- filter isCast menu -> go (Just action) steps (k action)
           Prompt.AnnounceTargets _ _ _ offers -> let counts = count <$ offers in go taken (steps <> [Step.Announced counts]) (k counts)
@@ -306,7 +306,7 @@ castLines :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameSta
 castLines s gs =
   let first :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe [Step.Step]
       first program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | Prompt.Concede _ <- Asked.prompt asked -> first (k Concession.Continues)
           | Prompt.ChooseAction _ pid menu <- Asked.prompt asked,
             pid == S.alice,
@@ -345,7 +345,7 @@ linedIn s aims budget gs seed =
       seats = Game.consulting lifted (Map.fromList [(S.alice, searcher), (S.bob, Game.bot lifted)])
       go :: Int -> Natural.Type.Natural -> [Step.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Aim.Kept m) (Maybe [Step.Step])
       go left more taken program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | left > 0 -> case Asked.prompt asked of
               Prompt.ChooseTargets _ chooser _ _
                 | chooser == S.alice ->

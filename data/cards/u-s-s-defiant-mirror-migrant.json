@@ -88,19 +88,17 @@
                         "type": "PhaseOut",
                         "value": {
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "IsSource"
-                                },
-                                {
-                                  "type": "IsBound",
-                                  "value": "target"
-                                }
-                              ]
-                            }
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "self"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            ]
                           }
                         }
                       }

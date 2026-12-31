@@ -361,6 +361,8 @@ stated ofSource sourceStatus =
           holding permanents (controlling PlayerRelation.You (Grammar.before "you control " yours)),
           holding permanents (controlling PlayerRelation.Opponent (Grammar.before "an opponent controls " (one Noun.Permanent))),
           holding (const hand) (cardsInHand (Grammar.before "you have " (Grammar.after CounterWord.quantifier " cards in hand"))),
+          -- "You have no land cards in your hand".
+          holding (Count.members Zone.Hand Reference.you) (Grammar.before "you have " (Grammar.after (Grammar.admitting (const ((/= Filter.And []) . snd)) (many Noun.Card)) " in your hand")),
           holding graveyard (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your graveyard")),
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
           Syntax.Scope.rarely (holding (Count.members Zone.Hand Reference.you) (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your hand"))),
@@ -509,6 +511,7 @@ happened =
           Syntax.Scope.rarely (Comparing.threshold (Comparing.compares resolved Comparison.Exactly) (Grammar.before "it's the " (Grammar.closed nth " time"))),
           -- CR 505.1.
           Grammar.exactly "it's your main phase" (Condition.Any [phase Phase.PrecombatMain, phase Phase.PostcombatMain]),
+          Grammar.exactly "it's a main phase" (Condition.Any [phaseOf Count.anyone Phase.PrecombatMain, phaseOf Count.anyone Phase.PostcombatMain]),
           -- CR 508.1a: what attacked, with its power as the turn's record has it.
           Comparing.reached stormed (Grammar.before "you attacked with creatures with total power " (Grammar.closed Grammar.digits " or greater this combat")),
           Grammar.exactly "it's the first combat phase of the turn" (Comparing.compares (Quantity.PhasesBegunThisTurn PhaseSelector.CombatPhase) Comparison.Exactly 1)
@@ -529,7 +532,11 @@ attacked ending =
 
 -- | A phase of your turn.
 phase :: Phase.Phase -> Condition.Condition
-phase p = Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn Reference.you))
+phase = phaseOf Reference.you
+
+-- | A phase of those players' turns.
+phaseOf :: PlayerRef.PlayerRef -> Phase.Phase -> Condition.Condition
+phaseOf who p = Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn who))
 
 -- | How players and the source stand now.
 standing :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Conjunct) -> Grammar Condition.Condition

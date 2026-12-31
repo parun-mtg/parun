@@ -45,6 +45,7 @@ import qualified Parun.Engine.Resolve.Arms.Damage as Arms.Damage
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Effect as Resolve.Effect
 import qualified Parun.Engine.Resolve.Slots as Slots
+import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Natural as Natural
@@ -373,7 +374,7 @@ resolveSpellWith runSubgame oid = do
                 Foldable.for_ (Slots.modesOf oid gs) $ \(mi, mode) -> withDefinedSlots oid mi mode $ do
                   let idx = ModeInstance.index mi
                       indexedClauses = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
-                      applyOne began eff = do
+                      applyOne began eff = instructed $ do
                         bindingsNow <- State.gets (liveBindings obj oid)
                         let chosenNow = Binding.targetsOf bindingsNow
                             legalNow = Map.mapWithKey legalSlot chosenNow
@@ -417,7 +418,7 @@ resolveSpellWith runSubgame oid = do
                   -- makes its offer twice (CR 700.2d).
                   foldActions_
                     (Resolve.Effect.settleWith runSubgame)
-                    ( \(answers, picked, ran) (cIdx, clause) -> do
+                    ( \(answers, picked, ran) (cIdx, clause) -> Restart.from $ do
                         -- CR 118.12's "If you do" first, so no later gate
                         -- raises a prompt whose answer cannot matter.
                         let hangs = IfTaken.Engine.holds ran clause
@@ -770,7 +771,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                   instanceView :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
                   instanceView = Modal.instanceView printedSlots mi (Mode.targetSlots mode)
                   indexedClauses = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
-                  applyOne began eff = do
+                  applyOne began eff = instructed $ do
                     -- Both maps must come from the SAME live bindings
                     -- (CR 608.2c), or one loses what the other just gained.
                     bindingsNow <- State.gets (liveBindings obj stackId)
@@ -805,7 +806,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                   -- `removed` is False. Its last component is the clauses taken.
                   foldActions
                     (Resolve.Effect.settleWith runSubgame)
-                    ( \(answers, picked, ran) (cIdx, clause) -> do
+                    ( \(answers, picked, ran) (cIdx, clause) -> Restart.from $ do
                         -- CR 118.12's "If you do" first, as in the spell loop
                         -- (data/scenarios/combat-cost's "declining to return
                         -- Aetherplasm").
@@ -944,6 +945,13 @@ namedByCouldnt indexed cIdx =
         _ -> False
     )
     indexed
+
+-- One instruction, come to again whole where a player leaves during it (CR
+-- 104.3a), but inside an event under way, which its clause is.
+instructed :: Game.Type.Game () -> Game.Type.Game ()
+instructed body = do
+  open <- State.gets Event.eventOpen
+  if open then body else Restart.whole body
 
 -- CR 118.12: a clause another names with "If [a player] does", "doesn't" or
 -- "can't" (Clause.ifTaken) is a cost, so its instructions run under
@@ -1087,7 +1095,7 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
 -- cr-101-4-eumidian-wastewaker-s-controller-picks-a-sacrifice-before-the-defender-chooses).
 --
 -- A RANDOM group (OrElse.selection) asks nobody: OrElse.count distinct
--- survivors are drawn.
+-- survivors are drawn. A DRAFTED group (OrElse.drafted) asks over three of them.
 --
 -- A VILLAINOUS pair never reaches the unanswered half: both callers route it to
 -- `villainousPass` and file an empty answer map here (CR 701.55d).
@@ -1139,6 +1147,11 @@ chosenBranch runSubgame resolution idx cIdx eligible limbOf picked clause = case
               _ -> do
                 let choosers = Common.apnapDecidersOf (OrElse.chooser orElse) resolution gs
                     several = Foldable.length choosers > 1
+                    -- A drafted group is three of what is possible, drawn at random
+                    -- (docs/decisions/whether-davriel-offers-what-cannot-be-done.md).
+                    shortlisted able
+                      | OrElse.drafted orElse && Foldable.length able > 3 = (\drawn -> filter (\branch -> Foldable.elem branch drawn) able) <$> Game.drawDistinct Prompt.RandomClause 3 able
+                      | otherwise = pure able
                     told made = fmap (\(who, _, objects) -> (who, objects)) (Seq.filter (\(_, _, objects) -> not (Set.null objects)) made)
                 -- CR 101.4b: each chooser is told the branches announced before
                 -- theirs. CR 800.4g: another player answers for one who has
@@ -1148,7 +1161,8 @@ chosenBranch runSubgame resolution idx cIdx eligible limbOf picked clause = case
                   Foldable.foldlM
                     ( \(made, answers, ahead) chooser -> do
                         -- CR 608.2d per SEAT.
-                        mine <- Monad.filterM (State.gets . seatCanTake chooser) offered
+                        able <- Monad.filterM (State.gets . seatCanTake chooser) offered
+                        mine <- shortlisted able
                         let fallback opts = if neither then Nothing else Just (NonEmpty.head opts)
                             filtered opts answered = case answered of
                               Just branch | Foldable.elem branch opts -> Just branch

@@ -2515,6 +2515,7 @@ library
     Parun.Engine.Resolve.Effect
     Parun.Engine.Resolve.Slots
     Parun.Engine.Restamp
+    Parun.Engine.Restart
     Parun.Engine.RestrictedCreatures
     Parun.Engine.Reversal
     Parun.Engine.Ring
@@ -2898,6 +2899,7 @@ library
     Parun.ReplySpec
     Parun.ResolveSpec
     Parun.RestampSpec
+    Parun.RestartSpec
     Parun.ReversalSpec
     Parun.RingSpec
     Parun.RoomSpec
