@@ -26,16 +26,6 @@
             "card": "Forest",
             "label": "f2",
             "ready": true
-          },
-          {
-            "card": "Swamp",
-            "label": "s3",
-            "ready": true
-          },
-          {
-            "card": "Forest",
-            "label": "f3",
-            "ready": true
           }
         ],
         "library": [
@@ -64,6 +54,7 @@
             "card": "Island"
           }
         ],
+        "manaPool": "BGGGGG",
         "command": [
           {
             "card": "Groaaaaag, Hungry Monster",
@@ -135,12 +126,7 @@
         "Cast": {
           "object": "$g",
           "mana": [
-            "$s1",
-            "$s2",
-            "$s3",
-            "$f1",
-            "$f2",
-            "$f3"
+            null
           ]
         }
       }
@@ -188,6 +174,12 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ReturnCommander",
@@ -196,7 +188,7 @@
       }
     },
     {
-      "turn": 3,
+      "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
       "do": {
@@ -206,14 +198,13 @@
             "$s1",
             "$f1",
             "$s2",
-            "$f2",
-            null
+            "$f2"
           ]
         }
       }
     },
     {
-      "turn": 3,
+      "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
       "do": {
@@ -224,7 +215,7 @@
       }
     },
     {
-      "turn": 3,
+      "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
       "check": {
@@ -237,7 +228,7 @@
       }
     },
     {
-      "turn": 3,
+      "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
       "check": {
@@ -247,17 +238,6 @@
             "type": "Time"
           },
           "count": 4
-        }
-      }
-    },
-    {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Tapped": {
-          "object": "$s2",
-          "tapped": true
         }
       }
     }

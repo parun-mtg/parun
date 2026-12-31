@@ -89,7 +89,7 @@
     },
     {
       "turn": 1,
-      "step": "CombatDamage",
+      "step": "PostcombatMain",
       "player": "alice",
       "check": {
         "Count": {
@@ -102,7 +102,7 @@
     },
     {
       "turn": 1,
-      "step": "CombatDamage",
+      "step": "PostcombatMain",
       "player": "alice",
       "check": {
         "Life": {

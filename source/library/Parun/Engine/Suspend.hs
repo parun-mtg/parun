@@ -80,6 +80,8 @@ suspendableFrom ability pid gs =
   Game.zoneMembers Zone.Hand pid gs
     <> (if Suspend.fromCommandZone ability then commandersOf pid gs else [])
 
+-- The filter is a regression fence: Cast.couldBeginToCast refuses every other
+-- object in the zone.
 commandersOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 commandersOf pid gs = filter (\oid -> Commander.canCastFromCommandZone pid oid gs) (Set.toList (GameState.command gs))
 
