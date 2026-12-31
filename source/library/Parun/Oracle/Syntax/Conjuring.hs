@@ -12,8 +12,10 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Data.Tuple as Tuple
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attaching as Attaching
@@ -242,7 +244,11 @@ named =
       copied e = case fmap (fst . snd . fst) (conjured (foremost e)) of
         Just (ConjureCards.Duplicate _) -> True
         _ -> False
-      calling e = fmap Text.pack ((Monad.guard (copied e) *> ["duplicate"]) <> ["card"])
+      calling e = fmap Text.pack ((Monad.guard (copied e) *> ["duplicate"]) <> ["card"]) <> (Monad.guard (not (there e)) *> kinds e)
+      -- "That creature", of one conjured onto the battlefield.
+      kinds e = case fmap (fst . snd . fst) (conjured (foremost e)) of
+        Just (ConjureCards.Reference r) -> Noun.callings (FromReference.filter r)
+        _ -> []
       further e = case e of
         Effect.Conjure c -> not (Foldable.null (Conjure.also c))
         _ -> False
@@ -512,7 +518,17 @@ spellbooks face =
 -- seventh from the top".
 destination :: PlayerRef.PlayerRef -> Grammar ConjureDestination.ConjureDestination
 destination who =
-  let entry tapped attacking host = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = tapped, ConjureEntry.attacking = attacking, ConjureEntry.attachedTo = host}
+  let entry tapped attacking host = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = tapped, ConjureEntry.attacking = attacking, ConjureEntry.attachedTo = host, ConjureEntry.counters = Map.empty}
+      -- "Tapped with eight charge counters on it" (CR 122.6a).
+      laden =
+        Grammar.mentioning " on it" $
+          Grammar.partial
+            (\(tapped, counted) -> Just (ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.tapped = tapped, ConjureEntry.counters = Map.fromList (fmap Tuple.swap counted)}))
+            ( \d -> case d of
+                ConjureDestination.Battlefield e | counted@(_ : _) <- Map.toList (ConjureEntry.counters e), e == ConjureEntry.defaultValue {ConjureEntry.tapped = ConjureEntry.tapped e, ConjureEntry.counters = ConjureEntry.counters e} -> Just (ConjureEntry.tapped e, fmap Tuple.swap counted)
+                _ -> Nothing
+            )
+            (Grammar.both (Grammar.spelled [(Text.pack " onto the battlefield", TapState.Untapped), (Text.pack " onto the battlefield tapped", TapState.Tapped)]) (Grammar.before " with " (Grammar.after (Grammar.listed "and" Cost.tallied) " on it")))
       deep = Grammar.embed (ConjureDestination.Library . Just) (\d -> case d of ConjureDestination.Library x -> x; _ -> Nothing)
       reach = Grammar.embed (LibraryDepth.AtRandomInTop . Integer.toNaturalSaturating) (\d -> case d of LibraryDepth.AtRandomInTop n -> Just (toInteger n); _ -> Nothing)
       -- 'Library.nth' says how many are above it.
@@ -524,6 +540,7 @@ destination who =
           Grammar.exactly " onto the battlefield" (entry TapState.Untapped False Nothing),
           Grammar.exactly " onto the battlefield tapped" (entry TapState.Tapped False Nothing),
           Grammar.exactly " onto the battlefield tapped and attacking" (entry TapState.Tapped True Nothing),
+          laden,
           Grammar.embed (entry TapState.Untapped False . Just) (\d -> case d of ConjureDestination.Battlefield e -> ConjureEntry.attachedTo e; _ -> Nothing) (Grammar.before " onto the battlefield" Attaching.entering),
           Grammar.exactly (" into " <> their who "library") (ConjureDestination.Library Nothing),
           Grammar.exactly (" on top of " <> their who "library") (ConjureDestination.Library (Just (LibraryDepth.FromTop 1))),

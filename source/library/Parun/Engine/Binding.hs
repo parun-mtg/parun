@@ -659,8 +659,8 @@ copiedObject = SlotName.MkSlotName (Text.pack "thatCopiedObject")
 -- CR 601.2f: the permanents a CostComponent.TapForTotalPower payment tapped,
 -- apart from tappedPermanent's for the reason given there.
 --
--- CR 702.122b and CR 702.171c read it: Parun.Engine.Activate puts this set on
--- GameEvent.Crewed or GameEvent.Saddled as the payment completes. CR 702.122c's
+-- CR 702.122b and CR 702.171c read it: Parun.Engine.Activate records a
+-- GameEvent.TappedForKeyword for each as the payment completes. CR 702.122c's
 -- look-back reads that event rather than this slot
 -- (Parun.Engine.Count.actedOnThisTurn), the relation outliving the payment.
 --
@@ -807,9 +807,9 @@ triggeredRecord reads_ bindings =
     (permanentRecord bindings)
     (Set.union (Set.fromList [returnedPermanent, discardedCard]) (Set.difference (Set.fromList [emergeSacrifice, devoured, sacrificedPermanent]) reads_))
 
--- CR 702.122b / 702.171c: the VEHICLE a creature just crewed, or the MOUNT it
--- just saddled ("that Vehicle"). Not `triggerSource` (CR 113.7), which is the
--- CREWER. It may be a dead id by resolution.
+-- CR 702.122b / 702.171c / 702.184a: the VEHICLE a creature just crewed, the
+-- MOUNT it just saddled ("that Vehicle") or the permanent it just stationed.
+-- Not `triggerSource` (CR 113.7). It may be a dead id by resolution.
 crewedOrSaddled :: SlotName.SlotName
 crewedOrSaddled = SlotName.MkSlotName (Text.pack "thatCrewedOrSaddled")
 

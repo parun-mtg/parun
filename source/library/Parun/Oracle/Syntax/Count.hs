@@ -851,6 +851,7 @@ term =
           characteristic,
           intensity,
           excess,
+          noted,
           discovered,
           lasting $ aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) (Grammar.choice [many, gathered])),
           Scope.rarely . lasting $ aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the highest " (Grammar.after measure " among ")) (Grammar.choice [many, gathered])),
@@ -923,6 +924,13 @@ excess =
             Monad.guard (Quantity.InSlot slot == q)
             fmap (fmap (Reference.reading slot)) (Grammar.render g s ())
         }
+
+-- | "The noted number", of what was noted before the ability saying so was given.
+noted :: Grammar Quantity.Quantity
+noted =
+  let literal = "the noted number"
+      told s = Grammar.choice (foldMap (pure . Grammar.exactly literal . Quantity.InSlot) (Scope.noted s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [literal], Grammar.parse = \s t -> Grammar.parse (told s) s t, Grammar.render = \s q -> Grammar.render (told s) s q}
 
 -- | How often an object has been cast from the command zone (CR 903.8).
 timesCommanded :: Quantity.Quantity

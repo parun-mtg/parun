@@ -1,0 +1,93 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Demonstrate"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        }
+      ],
+      "name": "May the Mana Be with You",
+      "oracleText": "Demonstrate (When you cast this spell, you may copy it. If you do, choose an opponent to also copy it.)\nChoose two basic land types. Create the appropriate Shockland token. (For example, if you choose Island and Swamp, you'd get a Watery Grave token.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "choice": "ChooseThenTokenOrCast",
+                      "names": {
+                        "type": "Choosing",
+                        "value": {
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasName",
+                                "value": "Hallowed Fountain"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Watery Grave"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Blood Crypt"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Stomping Ground"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Temple Garden"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Godless Shrine"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Steam Vents"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Overgrown Tomb"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Sacred Foundry"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Breeding Pool"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "optionality": "Mandatory"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

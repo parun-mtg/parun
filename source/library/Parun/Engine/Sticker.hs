@@ -36,7 +36,7 @@ import qualified Parun.Types.StickerRef as StickerRef
 payTickets :: ObjectId.ObjectId -> StickerRef.StickerRef -> GameState.GameState -> GameState.GameState
 payTickets oid ref gs = case fmap Object.owner (Game.lookupObject oid gs) of
   Nothing -> gs
-  Just owner -> snd (Event.removePlayerCounters PlayerCounterKind.Ticket owner (StickerSupply.ticketCost ref gs) gs)
+  Just owner -> snd (Event.removePlayerCounters owner PlayerCounterKind.Ticket owner (StickerSupply.ticketCost ref gs) gs)
 
 -- | CR 123.3 / 613.7k, with the placement recorded. CR 123.6b: @position@ is a
 -- name sticker's.

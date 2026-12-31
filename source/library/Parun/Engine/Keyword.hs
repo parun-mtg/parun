@@ -229,6 +229,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OwnPrice as OwnPrice
+import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -288,6 +289,7 @@ import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
@@ -1736,7 +1738,8 @@ ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
               MoveToZone.slot = Nothing,
               MoveToZone.origin = case variant of
                 NinjutsuVariant.Plain -> Just Zone.Hand
-                NinjutsuVariant.Commander -> Nothing,
+                NinjutsuVariant.Commander -> Nothing
+                NinjutsuVariant.FixedCommander -> Nothing,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
               MoveToZone.piling = Piling.Unpiled
@@ -2553,6 +2556,15 @@ tapsCounted counts power toughness =
 tapCountsOn :: (Filter.Filter Keyword.Keyword -> Bool) -> TapKeyword.TapKeyword -> Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)] -> [TapCount.TapCount]
 tapCountsOn paying keyword counts = fmap snd (filter (\(permanent, _) -> paying permanent) (Map.findWithDefault [] keyword counts))
 
+-- CR 702.122a / 702.171a / 702.184a: which keyword whose cost taps creatures
+-- this is.
+tapKeywordOf :: Keyword.Keyword -> Maybe TapKeyword.TapKeyword
+tapKeywordOf keyword = case keyword of
+  Keyword.Crew _ -> Just TapKeyword.Crew
+  Keyword.Saddle _ -> Just TapKeyword.Saddle
+  Keyword.Station -> Just TapKeyword.Station
+  _ -> Nothing
+
 -- CR 702.184a's whole ability.
 --
 -- THE COST is CostComponent.TapPermanents, which binds Binding.tappedPermanent
@@ -2693,6 +2705,7 @@ equip payload =
       (slot, effect) = case Equip.target payload of
         EquipTarget.Creature -> (TargetSlot.required Pool.Creatures (narrowed []), Effect.Attach equipTarget)
         EquipTarget.Planeswalker -> (TargetSlot.required Pool.Permanents (narrowed [Filter.HasCardType CardType.Planeswalker]), Effect.AttachAsThoughCreature equipTarget)
+        EquipTarget.CreatureOrPlaneswalker -> (TargetSlot.required Pool.Permanents (narrowed [Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Planeswalker]]), Effect.AttachAsThoughCreature equipTarget)
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = fmap CostChoice.MkCostChoice (Equip.costChoices payload),
           ActivatedAbility.cost = Equip.cost payload,
@@ -3356,8 +3369,8 @@ optionalCost keyword = case keyword of
   Keyword.Multikicker cost -> Just (OptionalCost.MkOptionalCost cost Nothing)
   -- CR 702.33h: "means Kicker [cost]", so payable once.
   Keyword.StickerKicker cost -> Just (OptionalCost.MkOptionalCost cost (Just 1))
-  Keyword.Squad cost -> Just (OptionalCost.MkOptionalCost cost Nothing)
-  Keyword.Offspring cost -> Just (OptionalCost.MkOptionalCost cost (Just 1))
+  Keyword.Squad copies -> Just (OptionalCost.MkOptionalCost (PaidCopies.cost copies) Nothing)
+  Keyword.Offspring copies -> Just (OptionalCost.MkOptionalCost (PaidCopies.cost copies) (Just 1))
   Keyword.Gift something -> Just (OptionalCost.MkOptionalCost (giftCost something) (Just 1))
   Keyword.Replicate cost -> Just (OptionalCost.MkOptionalCost cost Nothing)
   Keyword.Casualty casualty -> Just (OptionalCost.MkOptionalCost (casualtyCost (Casualty.amount casualty)) (Just 1))
@@ -4305,6 +4318,7 @@ statedZones keyword = case keyword of
   Keyword.Ninjutsu (Ninjutsu.MkNinjutsu _ variant) -> case variant of
     NinjutsuVariant.Plain -> Set.singleton Zone.Hand
     NinjutsuVariant.Commander -> Set.fromList [Zone.Hand, Zone.Command]
+    NinjutsuVariant.FixedCommander -> Set.fromList [Zone.Hand, Zone.Command]
   _ -> Set.empty
 
 -- CR 400.7b / 113.6: does any ability this keyword represents function on the
@@ -6013,13 +6027,17 @@ evoke cost ordinal =
         (Seq.singleton effect)
 
 -- CR 702.157a's triggered ability.
-squad :: Cost.Cost Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-squad cost ordinal = paidTokenCopies (Keyword.Squad cost) (Quantity.TimesPaid (KeywordDesignator.OfInstance (Keyword.Squad cost) ordinal)) [] ordinal
+squad :: PaidCopies.PaidCopies Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+squad copies ordinal = paidTokenCopies (Keyword.Squad copies) (Quantity.TimesPaid (KeywordDesignator.OfInstance (Keyword.Squad copies) ordinal)) (unlegendary copies) ordinal
 
 -- CR 702.175a's triggered ability. CR 707.9b makes the 1/1 part of the token's
 -- copiable values.
-offspring :: Cost.Cost Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Literal 1) (Quantity.Literal 1)))]
+offspring :: PaidCopies.PaidCopies Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+offspring copies = paidTokenCopies (Keyword.Offspring copies) (Quantity.Literal 1) (unlegendary copies <> [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Literal 1) (Quantity.Literal 1)))])
+
+-- CR 707.9b / 205.4b: "Tokens created this way aren't legendary."
+unlegendary :: PaidCopies.PaidCopies Keyword.Keyword -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)]
+unlegendary copies = Monad.guard (PaidCopies.nonlegendary copies) *> [CopyException.RemoveSupertypes (Set.singleton Supertype.Legendary)]
 
 -- CR 702.174b's triggered ability on a permanent. Effect.GiveGift follows the
 -- gift's effect: CR 702.174c's "gives a gift" is this ability resolving,

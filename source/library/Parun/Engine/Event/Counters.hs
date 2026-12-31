@@ -18,6 +18,7 @@ import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
@@ -322,13 +323,14 @@ removeCountersPure remover oid kind n gs
 
 -- CR 122.1 / 810.10b: remove up to this many counters of this kind from this
 -- player, off the team's shared count where every sharer holds it, recording an
--- event for the player named where any came off. The count removed, then the
--- result. Every removal of a player's counters goes through here, paid (CR
--- 107.14) or not.
-removePlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> (Natural.Type.Natural, GameState.GameState)
-removePlayerCounters kind pid n gs =
+-- event for the player named where any came off. `remover` controls the effect or
+-- pays the cost, and nothing comes off where they can't remove such counters
+-- (CR 101.2). The count removed, then the result. Every removal of a player's
+-- counters goes through here, paid (CR 107.14) or not.
+removePlayerCounters :: PlayerId.PlayerId -> PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> (Natural.Type.Natural, GameState.GameState)
+removePlayerCounters remover kind pid n gs =
   let held = maybe 0 (Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
-      lost = min held n
+      lost = if PlayerEffect.prohibitsRemovingPlayerCounters kind remover gs then 0 else min held n
       lose p = p {Player.counters = Map.adjust (\had -> had - min had lost) kind (Player.counters p)}
       dropped = gs {GameState.players = Foldable.foldl' (flip (Map.adjust lose)) (GameState.players gs) (Game.counterSharers kind pid gs)}
       removed = PlayerCountersRemoved.MkPlayerCountersRemoved {PlayerCountersRemoved.player = pid, PlayerCountersRemoved.kind = kind, PlayerCountersRemoved.amount = lost}
