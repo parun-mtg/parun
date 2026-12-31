@@ -292,6 +292,18 @@ graves = Comparing.tallying (Count.members Zone.Graveyard Reference.you) []
 cardsOf :: Grammar Noun.Conjunct
 cardsOf = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
 
+-- | "Its controller has three or more poison counters", "its controller is
+-- poisoned" (CR 122.1f).
+ofHolder :: Grammar Condition.Condition
+ofHolder =
+  let make (who, k) = Comparing.least k (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally who (Just PlayerCounterKind.Poison)))
+      many_ = Grammar.choice [Grammar.exactly " is poisoned" 1, Grammar.before " has " (Grammar.closed Number.several " or more poison counters")]
+   in Grammar.mentioning " poison" $
+        Grammar.embed
+          make
+          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.PlayerCounters t) _ (Quantity.Literal k)) -> Just (PlayerCounterTally.player t, k); _ -> Nothing)
+          (Grammar.both Reference.holder many_)
+
 -- | How the player named last stands: "that player has no cards in hand", "they
 -- control more lands than you".
 ofPerson :: Grammar Condition.Condition

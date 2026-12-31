@@ -202,17 +202,15 @@ permits x = case List.unsnoc (Sentence.effects x) of
 
 -- | What is done where a condition fails, the condition, and what is done where
 -- it holds.
-type Branches = ([Effect], (Condition.Type.Condition, [Effect]))
+type Branches a = (a, (Condition.Type.Condition, a))
 
 -- | "A. If c, B instead", in sentences of the grammar given. Targets of its own
 -- the second has only where the condition is known as they are chosen (CR
 -- 601.2c). What the first would make neither the condition nor the second speaks
 -- of.
-replaced :: Grammar [Effect] -> Grammar Branches
+replaced :: Grammar [Effect] -> Grammar (Branches [Effect])
 replaced sentence =
-  let -- Announcing no target.
-      targetless g = g {Grammar.parse = \s t -> Attempt.among (filter (\(_, after, _) -> Map.size (Scope.slots after) == Map.size (Scope.slots s))) (Grammar.parse g s t)}
-      other a = Grammar.unbroken (Grammar.choice [sentence, Sentence.defining (Sentence.revised a), Scope.rarely (longer (take 1 a))])
+  let other a = Grammar.unbroken (Grammar.choice [sentence, Sentence.defining (Sentence.revised a), Scope.rarely (longer (take 1 a))])
       -- "Create X of those tokens and you gain X life".
       longer a = Grammar.partial (\(es, fs) -> Just (es <> fs)) (\es -> Monad.guard (Foldable.length es > 1) *> Just (splitAt 1 es)) (Grammar.both (Sentence.revised a) (Grammar.before " and " sentence))
       -- A new power and toughness alone leaves the rest of the first as it is
@@ -228,9 +226,33 @@ replaced sentence =
             Sentence.against (Reference.stating id (Sentence.sealing sentence)) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
           ]
 
+-- | Words announcing no target.
+targetless :: Grammar a -> Grammar a
+targetless g = g {Grammar.parse = \s t -> Attempt.among (filter (\(_, after, _) -> Map.size (Scope.slots after) == Map.size (Scope.slots s))) (Grammar.parse g s t)}
+
+-- | "Counter target spell unless its controller pays {2}. If c, counter that
+-- spell unless its controller pays {4} instead", given how what a player may pay
+-- for is said (CR 118.12a). What is done instead may have no price.
+repriced :: Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar (Branches (Clause.Clause Card.Card Ability))
+repriced unless sentence =
+  let free = Grammar.partial (Just . effected) uneffected sentence
+      other = Grammar.unbroken (Grammar.choice [unless, free])
+   in Sentence.against (Sentence.sealing unless) . const . targetless $
+        Grammar.choice
+          [ Grammar.both (Grammar.before ". if " (Grammar.after asked ", ")) (Grammar.choice [Grammar.after other " instead", Grammar.before "instead " other]),
+            Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (Grammar.before ". " (Grammar.after other " instead if ")) asked)
+          ]
+
+-- | Instructions as a clause of nothing else.
+effected :: [Effect] -> Clause.Clause Card.Card Ability
+effected = Sentence.clause Optionality.Mandatory Nothing
+
+uneffected :: Clause.Clause Card.Card Ability -> Maybe [Effect]
+uneffected x = let es = Sentence.effects x in Monad.guard (x == effected es) *> Just es
+
 -- | "If c, B. Otherwise, A", whose second part knows nothing of the first having
 -- been done. A card put one way or the other is 'parting'.
-forked :: Natural.Natural -> Grammar [Effect] -> Grammar Branches
+forked :: Natural.Natural -> Grammar [Effect] -> Grammar (Branches [Effect])
 forked place sentence =
   let ask = asks place
       asks at = naming (Grammar.choice [Pile.condition, Doing.happened, Voting.prevailing, general at])
@@ -250,10 +272,17 @@ forked place sentence =
 
 -- | Two parts as clauses, the condition worked out ahead of both where told to,
 -- for where the first to be done could change it (CR 608.2c).
-twice :: Bool -> (Branches -> [(Condition.Type.Condition, [Effect])]) -> ([(Condition.Type.Condition, [Effect])] -> Maybe Branches) -> Grammar Branches -> Grammar [Clause.Clause Card.Card Ability]
-twice bound arrange unarrange g =
-  let under (c, es) = (Sentence.clause Optionality.Mandatory Nothing es) {Clause.condition = Just c}
-      over x = Monad.mfilter ((== x) . under) (fmap (\c -> (c, Sentence.effects x)) (Clause.condition x))
+twice :: Bool -> (Branches (Clause.Clause Card.Card Ability) -> [(Condition.Type.Condition, Clause.Clause Card.Card Ability)]) -> ([(Condition.Type.Condition, Clause.Clause Card.Card Ability)] -> Maybe (Branches (Clause.Clause Card.Card Ability))) -> Grammar (Branches [Effect]) -> Grammar [Clause.Clause Card.Card Ability]
+twice bound arrange unarrange =
+  let clausal (a, (c, b)) = (effected a, (c, effected b))
+      plainly (a, (c, b)) = (,) <$> uneffected a <*> fmap ((,) c) (uneffected b)
+   in twiceOf bound arrange unarrange . Grammar.partial (Just . clausal) plainly
+
+-- | 'twice', of any clauses.
+twiceOf :: Bool -> (Branches (Clause.Clause Card.Card Ability) -> [(Condition.Type.Condition, Clause.Clause Card.Card Ability)]) -> ([(Condition.Type.Condition, Clause.Clause Card.Card Ability)] -> Maybe (Branches (Clause.Clause Card.Card Ability))) -> Grammar (Branches (Clause.Clause Card.Card Ability)) -> Grammar [Clause.Clause Card.Card Ability]
+twiceOf bound arrange unarrange g =
+  let under (c, x) = x {Clause.condition = Just c}
+      over x = fmap (\c -> (c, x {Clause.condition = Nothing})) (Clause.condition x)
       known = Grammar.partial (Just . fmap under . arrange) (traverse over Monad.>=> unarrange) g
       askedSlot = SlotName.MkSlotName (Text.pack "asked")
       againstSlot = SlotName.MkSlotName (Text.pack "against")
@@ -299,12 +328,19 @@ contradicting x y = case (Clause.condition x, Clause.condition y) of
 -- | 'replaced' as two clauses, the failing part first, or as three with the
 -- condition worked out ahead.
 instead :: Bool -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
-instead bound =
-  let arrange (a, (c, b)) = [(contrary c, a), (c, b)]
-      unarrange xs = case xs of
-        [(d, a), (c, b)] | Condition.opposes c d -> Just (a, (c, b))
-        _ -> Nothing
-   in Grammar.mentioning "instead" . twice bound arrange unarrange . replaced
+instead bound = Grammar.mentioning "instead" . twice bound failingFirst unfailingFirst . replaced
+
+-- | 'repriced' so.
+insteadPriced :: Bool -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+insteadPriced bound unless = Grammar.mentioning " unless " . Grammar.mentioning "instead" . twiceOf bound failingFirst unfailingFirst . repriced unless
+
+failingFirst :: Branches a -> [(Condition.Type.Condition, a)]
+failingFirst (a, (c, b)) = [(contrary c, a), (c, b)]
+
+unfailingFirst :: [(Condition.Type.Condition, a)] -> Maybe (Branches a)
+unfailingFirst xs = case xs of
+  [(d, a), (c, b)] | Condition.opposes c d -> Just (a, (c, b))
+  _ -> Nothing
 
 -- | 'forked' as two clauses, the failing part last, or as three with the
 -- condition worked out ahead.

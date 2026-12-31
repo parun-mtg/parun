@@ -127,68 +127,18 @@
                                     }
                                   ]
                                 },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            },
-                            {
-                              "type": "Create",
-                              "value": {
-                                "card": {
-                                  "faces": [
+                                "creator": {
+                                  "type": "Together",
+                                  "value": [
                                     {
-                                      "activatedAbilities": [
-                                        {
-                                          "cost": {
-                                            "components": [
-                                              {
-                                                "type": "TapThis"
-                                              },
-                                              {
-                                                "type": "SacrificeThis"
-                                              }
-                                            ],
-                                            "mana": []
-                                          },
-                                          "modal": {
-                                            "modes": [
-                                              {
-                                                "clauses": [
-                                                  {
-                                                    "effects": [
-                                                      {
-                                                        "type": "AddMana",
-                                                        "value": {
-                                                          "production": {
-                                                            "type": "AnyColor"
-                                                          }
-                                                        }
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ],
-                                      "name": "Treasure Token",
-                                      "typeLine": {
-                                        "subtypes": [
-                                          "Treasure"
-                                        ],
-                                        "types": [
-                                          "Artifact"
-                                        ]
-                                      }
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    {
+                                      "type": "InSlot",
+                                      "value": "that"
                                     }
                                   ]
-                                },
-                                "creator": {
-                                  "type": "InSlot",
-                                  "value": "moneyed"
                                 },
                                 "quantity": {
                                   "type": "Literal",
@@ -224,7 +174,7 @@
                               }
                             }
                           },
-                          "slot": "moneyed"
+                          "slot": "that"
                         }
                       },
                       {
@@ -261,45 +211,18 @@
                                     }
                                   ]
                                 },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            },
-                            {
-                              "type": "Create",
-                              "value": {
-                                "card": {
-                                  "faces": [
+                                "creator": {
+                                  "type": "Together",
+                                  "value": [
                                     {
-                                      "colorIndicator": [
-                                        "White",
-                                        "Green"
-                                      ],
-                                      "name": "Citizen Token",
-                                      "power": {
-                                        "type": "Literal",
-                                        "value": 1
-                                      },
-                                      "toughness": {
-                                        "type": "Literal",
-                                        "value": 1
-                                      },
-                                      "typeLine": {
-                                        "subtypes": [
-                                          "Citizen"
-                                        ],
-                                        "types": [
-                                          "Creature"
-                                        ]
-                                      }
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    {
+                                      "type": "InSlot",
+                                      "value": "that"
                                     }
                                   ]
-                                },
-                                "creator": {
-                                  "type": "InSlot",
-                                  "value": "friendly"
                                 },
                                 "quantity": {
                                   "type": "Literal",
@@ -335,7 +258,7 @@
                               }
                             }
                           },
-                          "slot": "friendly"
+                          "slot": "that"
                         }
                       },
                       {
@@ -346,21 +269,17 @@
                               "type": "Draw",
                               "value": {
                                 "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            },
-                            {
-                              "type": "Draw",
-                              "value": {
-                                "player": {
-                                  "type": "InSlot",
-                                  "value": "secretive"
+                                  "type": "Together",
+                                  "value": [
+                                    {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    {
+                                      "type": "InSlot",
+                                      "value": "that"
+                                    }
+                                  ]
                                 },
                                 "quantity": {
                                   "type": "Literal",
@@ -397,7 +316,7 @@
                               }
                             }
                           },
-                          "slot": "secretive"
+                          "slot": "that"
                         }
                       }
                     ]

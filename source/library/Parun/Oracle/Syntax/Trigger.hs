@@ -1546,7 +1546,7 @@ acting =
               (\c -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just c}))
               (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> AttackerTrigger.while t; _ -> Nothing)
               (Grammar.before (Reference.self <> " attacks while ") Condition.Syntax.condition),
-          Befalling.about [] $
+          Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that spell or ability"], Trigger.targetingObject)]}) . Befalling.about [] $
             Grammar.embed
               (\f -> TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.subject = TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching f), BecomesTargetedTrigger.relation = PlayerRelation.Opponent})
               (\c -> case c of TriggerCondition.BecomesTargeted t | TargetedSubject.PlayerOrPermanent _ (ActingPermanent.Matching f) <- BecomesTargetedTrigger.subject t -> Just f; _ -> Nothing)
