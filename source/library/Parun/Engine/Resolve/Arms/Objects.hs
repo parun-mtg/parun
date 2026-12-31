@@ -8,6 +8,7 @@ module Parun.Engine.Resolve.Arms.Objects where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Functor
@@ -105,6 +106,7 @@ import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Copyability as Copyability
+import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
@@ -377,8 +379,8 @@ conjure settle resolution chosen payload =
             -- Game.choose; the two are not interchangeable (CR 701.9b;
             -- a-printed-spellbook-picked-by-choice-is-offered-whole-and-the-card-its).
             --
-            -- "X random cards" of a spellbook are X DISTINCT cards, and past
-            -- the spellbook's size every card once
+            -- "X random cards" of a spellbook, or X of your choice, are X
+            -- DISTINCT cards, and past the spellbook's size every card once
             -- (docs/decisions/whether-one-conjure-of-x-random-spellbook-cards-can-repeat-a-card.md).
             -- A one-card list is a card NAMED, conjured the whole count.
             --
@@ -407,12 +409,21 @@ conjure settle resolution chosen payload =
               Maybe.fromMaybe (NonEmpty.head offered) <$> case selection of
                 CardSelection.AtRandom -> Game.drawAmong Prompt.RandomCard (NonEmpty.toList offered)
                 CardSelection.ByChoice -> Game.chooseAmong Prompt.ChooseConjuredCard conjuring (NonEmpty.toList offered)
-            pickWritten written = fmap (\answer -> (answered written answer, Nothing)) (pickName (fmap Common.conjuredName written))
-            -- One pick per card, the names drawn ahead of the first arrival.
-            writtenPickers written count = case selection of
-              CardSelection.AtRandom
-                | not drafted && Foldable.length written > 1 -> fmap (\name -> pure (Just (answered written name, Nothing))) <$> Game.drawDistinct Prompt.RandomCard count (NonEmpty.toList (fmap Common.conjuredName written))
-              _ -> pure (List.genericReplicate count (fmap Just (pickWritten written)))
+            -- The names conjured, each with how many copies: a name alone the
+            -- whole count, a draft a pick apiece as its turn comes, and
+            -- otherwise as many different names, drawn or chosen ahead of the
+            -- first arrival.
+            pickNames names count
+              | Foldable.length names < 2 = pure [(pickName names, count)]
+              | drafted = pure (List.genericReplicate count (pickName names, 1))
+              | otherwise = fmap (\name -> (pure name, 1)) <$> distinct count (NonEmpty.toList names)
+            distinct count names = case selection of
+              CardSelection.AtRandom -> Game.drawDistinct Prompt.RandomCard count names
+              CardSelection.ByChoice
+                -- All of them leaves nothing to choose.
+                | count >= Natural.length names -> pure names
+                | count == 0 -> pure []
+                | otherwise -> Game.chooseAmong Prompt.ChooseConjuredCard conjuring names >>= maybe (pure []) (\name -> (name :) <$> distinct (count - 1) (filter (/= name) names))
             -- A REFERENCE pick (CR 108.1) asks the interpreter which of the
             -- reference's cards the filter admits, ONCE, off the pre-effect
             -- board like the count. Filtered, not trusted: an answer outside
@@ -420,25 +431,22 @@ conjure settle resolution chosen payload =
             -- not conjured. The set is the interpreter's word alone
             -- (Prompt.ReferenceCards).
             referenceAmount from = FromReference.amount from >>= Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) conjuring
-            pickReference predicate amount names = do
-              found <- pickName names >>= Event.admittedReferenceCard predicate amount
+            admitted predicate amount name = do
+              found <- Event.admittedReferenceCard predicate amount name
               g <- State.get
               pure (fmap (\card -> (card, Nothing)) (found >>= (\x -> Game.cardOfPrinting x g)))
-            referencePickers from count = do
-              let amount = referenceAmount from
-                  predicate = FromReference.filter from
-              names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
-              pure $ case NonEmpty.nonEmpty (ListUtils.nubOrd names) of
-                Nothing -> []
-                Just offered -> replicate count (pickReference predicate amount offered)
-            -- One pick per card conjured on the written and reference roads,
-            -- and `n` entries per named object on the duplicate road
-            -- (data/scenarios/conjure/gyox-conjures-one-duplicate-*.json).
-            pickers n = case cards of
-              ConjureCards.Written written -> writtenPickers written (Integer.toNaturalSaturating n)
-              ConjureCards.Duplicate ref -> pure (Foldable.concatMap (replicate (Integer.toIntSaturating n) . pure . Just) (duplicatesOf ref))
-              ConjureCards.Reference from -> referencePickers from (Integer.toIntSaturating n)
-            intoZone zone concealed place n = fmap (Foldable.concatMap Maybe.catMaybes) (pickers n >>= traverse (\p -> p >>= traverse (\(card, copied) -> Event.conjure conjuring card copied zone LibraryPosition.defaultValue concealed >>= \made -> made <$ Foldable.traverse_ place made) . Maybe.maybeToList))
+            -- What is conjured, each beside how many copies. A battlefield
+            -- arrival mints a name's copies from one CR 614.12 entry loop.
+            batches count = case cards of
+              ConjureCards.Written written -> fmap (Bifunctor.first (fmap (\name -> Just (answered written name, Nothing)))) <$> pickNames (fmap Common.conjuredName written) count
+              ConjureCards.Duplicate ref -> pure (fmap (\duplicate -> (pure (Just duplicate), count)) (duplicatesOf ref))
+              ConjureCards.Reference from -> do
+                let amount = referenceAmount from
+                    predicate = FromReference.filter from
+                names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
+                maybe (pure []) (fmap (fmap (Bifunctor.first (>>= admitted predicate amount))) . flip pickNames count) (NonEmpty.nonEmpty (ListUtils.nubOrd names))
+            conjureEach put n = Foldable.concat <$> (batches (Integer.toNaturalSaturating n) >>= traverse (\(pick, count) -> pick >>= maybe (pure []) (put count)))
+            intoZone zone concealed place = conjureEach (\count (card, copied) -> Maybe.catMaybes <$> Monad.replicateM (Natural.toIntSaturating count) (Event.conjure conjuring card copied zone LibraryPosition.defaultValue concealed >>= \made -> made <$ Foldable.traverse_ place made))
             sink depth oid = do
               g <- State.get
               let places = Natural.length (Map.findWithDefault Seq.empty conjuring (GameState.library g))
@@ -450,11 +458,11 @@ conjure settle resolution chosen payload =
                     | otherwise -> fmap (max 1 . min reach) (Game.ask (Prompt.RandomNumber 1 reach))
               State.modify' (Game.sinkInLibrary (Natural.toIntSaturating ordinal - 1) conjuring oid)
             -- CR 508.4: into combat once the cards have entered.
-            onto entry n (card, copied) =
+            onto entry count (card, copied) =
               Common.creatingIntoCombat
                 (if ConjureEntry.attacking entry then Just AttackChoice.Any else Nothing)
                 Nothing
-                (Foldable.toList <$> Event.conjureOntoBattlefield settle conjuring card copied (Integer.toNaturalSaturating n) (ConjureEntry.tapped entry) attached)
+                (Foldable.toList <$> Event.conjureOntoBattlefield settle conjuring card copied count (ConjureEntry.tapped entry) attached)
         case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) conjuring quantity of
           Just n
             | n > 0 -> case destination of
@@ -464,26 +472,14 @@ conjure settle resolution chosen payload =
                 -- CR 406.3: a drafter looked at the card, so may go on looking:
                 -- docs/decisions/whether-a-drafter-may-look-at-the-card-they-exile-face-down.md.
                 ConjureDestination.Exile faceDown -> intoZone Zone.Exile (if faceDown then Just (if drafted then Set.singleton conjuring else Set.empty) else Nothing) (const (pure ())) n
-                -- One pick for the whole BATCH rather than one per card, which
-                -- is the card conjureOntoBattlefield mints every member of its
-                -- CR 614.12 entry loop from. Unprinted: several cards of a
-                -- spellbook conjured onto the battlefield, which would be a
-                -- pick each. Parun.EffectLintSpec's "no card conjures several
-                -- picked cards but random or drafted spellbook cards off the
-                -- battlefield" keeps it out of card data.
-                --
                 -- CR 110.5b's status reaches the mint rather than a tap
                 -- afterwards, or the permanent's CR 616.1 loop and every
                 -- CR 603.6a watcher would read it as entering untapped.
                 --
                 -- Every batch enters at one moment, so Event.together orders
-                -- them all as one CR 613.7m batch. No test observes it: no card
-                -- conjures a duplicate of two or more objects onto the
-                -- battlefield.
-                ConjureDestination.Battlefield entry -> case cards of
-                  ConjureCards.Written written -> pickWritten written >>= onto entry n
-                  ConjureCards.Duplicate ref -> Foldable.concat <$> traverse (onto entry n) (duplicatesOf ref)
-                  ConjureCards.Reference from -> referencePickers from 1 >>= fmap Foldable.concat . traverse (\p -> p >>= fmap Foldable.concat . traverse (onto entry n) . Maybe.maybeToList)
+                -- them all as one CR 613.7m batch
+                -- (data/scenarios/swine-rebellion-*.json).
+                ConjureDestination.Battlefield entry -> conjureEach (onto entry) n
           _ -> pure []
    in do
         gs <- State.get
@@ -495,8 +491,16 @@ conjure settle resolution chosen payload =
         attached <- case Conjure.destination payload of
           ConjureDestination.Battlefield entry -> traverse (hostsNamed (Resolution.resolving resolution) (Resolution.legal resolution) chosen) (ConjureEntry.attachedTo entry)
           _ -> pure Nothing
-        conjured <- batch (Foldable.concat <$> traverse (conjureFor gs attached payload) conjurers)
-        Common.bindObjects (Resolution.resolving resolution) (Conjure.slot payload) conjured
+        conjured <- batch (traverse (\conjurer -> (,) conjurer <$> conjureFor gs attached payload conjurer) conjurers)
+        Common.bindObjects (Resolution.resolving resolution) (Conjure.slot payload) (foldMap snd conjured)
+        -- One act for all an instruction had a player conjure, or draft
+        -- (docs/decisions/whether-drafting-a-card-is-conjuring-it.md).
+        Foldable.for_ conjured $ \(conjurer, made) ->
+          Monad.unless (Foldable.null made)
+            . State.modify'
+            . Event.recordEvent
+            . GameEvent.CountedAct
+            $ CountedAct.MkCountedAct {CountedAct.action = PlayerAction.Conjure, CountedAct.player = conjurer, CountedAct.value = Natural.length made, CountedAct.total = Nothing, CountedAct.cards = Seq.fromList made}
 
 -- | CR 303.4i / 301.5e: the hosts an entry rider's slot names, for
 -- Event.createTokens to judge: Nothing where the effect specified none; an

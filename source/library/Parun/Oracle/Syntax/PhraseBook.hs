@@ -39,6 +39,7 @@ import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
@@ -127,6 +128,8 @@ import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.ExchangeValues as ExchangeValues
+import qualified Parun.Types.ExchangedValue as ExchangedValue
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
@@ -152,8 +155,10 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoopMembers as LoopMembers
@@ -321,7 +326,38 @@ data Entry = MkEntry
 
 entries :: [Entry]
 entries =
-  [ after [permanent] "activated abilities of that permanent can't be activated this turn" (Instructed [dormant]),
+  [ entry "seek a card with the highest mana value among cards in your library with mana value less than or equal to the amount of life you gained this turn" $
+      let gained = slot "gained"
+          highest = slot "highest"
+          valued comparison bound = Filter.Measures (Measures.MkMeasures Measure.ManaValue comparison (Operand.AmountInSlot bound))
+          most = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Library you), Count.filter = valued Comparison.AtMost gained, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}
+          sought = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = you, RandomCard.filter = valued Comparison.Exactly highest, RandomCard.count = Quantity.Literal 1}
+       in Instructed
+            [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Gained WhichTurn.ThisTurn)) gained),
+              Effect.BindAmount (BindAmount.MkBindAmount most highest),
+              moving Zone.Hand sought Nothing LibraryPlacement.defaultValue
+            ],
+    entry "seek two creature cards from among the top ten cards of your library" $
+      let seen = slot "top"
+          sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}
+       in Instructed
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = top you (Quantity.Literal 10), BindObjects.slot = seen, BindObjects.act = Nothing},
+              moving Zone.Hand (ObjectRef.ChosenCardFromAmong sought) Nothing LibraryPlacement.defaultValue
+            ],
+    entry "count the number of cards in your hand. you may cast a spell with mana value equal to that number from your hand without paying its mana cost" $
+      let counted = slot "counted"
+          held = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Nothing}
+          equal = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.AmountInSlot counted))
+       in Instructed
+            [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Hand you), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}) counted),
+              Effect.OfferCast (freely held) {OfferCast.offer = casting {CastOffer.withoutPayingManaCost = True, CastOffer.restriction = Just equal}}
+            ],
+    -- CR 701.12a: both or neither.
+    aiming [(slot "target", TargetSlot.required Pool.Creatures Nothing), (slot "target2", TargetSlot.required Pool.Creatures (Just (Filter.Not (Filter.IsBound (slot "target")))))] "perpetually exchange target creature's base power with another target creature's base power" $
+      Instructed
+        [ Effect.ExchangeValues ExchangeValues.MkExchangeValues {ExchangeValues.one = ExchangedValue.BasePower (ObjectRef.InSlot (slot "target")), ExchangeValues.other = ExchangedValue.BasePower (ObjectRef.InSlot (slot "target2")), ExchangeValues.duration = Duration.Perpetual}
+        ],
+    after [permanent] "activated abilities of that permanent can't be activated this turn" (Instructed [dormant]),
     after [exiled] "if the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's graveyard. if it doesn't have suspend, it gains suspend" $
       let unsuspended = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = exiled, EachCardFromAmong.filter = Filter.Not (Filter.HasKeywordFamily KeywordFamily.Suspend)}
        in Instructed
@@ -1229,7 +1265,7 @@ yours :: Filter.Filter Keyword.Keyword
 yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
 
 acts :: PlayerAction.PlayerAction -> TriggerCondition.TriggerCondition
-acts action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime)
+acts action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
 
 you :: PlayerRef.PlayerRef
 you = PlayerRef.Relative PlayerRelation.You

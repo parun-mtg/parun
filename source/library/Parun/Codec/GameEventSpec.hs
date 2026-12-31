@@ -804,15 +804,21 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Discover (PlayerId.MkPlayerId 2) 5 Nothing))
+      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Discover (PlayerId.MkPlayerId 2) 5 Nothing Seq.empty))
       " {\"type\":\"CountedAct\",\"value\":{\"action\":\"Discover\",\"player\":2,\"value\":5}} "
   -- CR 706.2.
   Spec.it s "CountedAct for a roll" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice (PlayerId.MkPlayerId 2) 5 (Just 8)))
+      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice (PlayerId.MkPlayerId 2) 5 (Just 8) Seq.empty))
       " {\"type\":\"CountedAct\",\"value\":{\"action\":\"RollDice\",\"player\":2,\"value\":5,\"total\":8}} "
+  Spec.it s "CountedAct for a conjure" $
+    CommonSpec.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Conjure (PlayerId.MkPlayerId 2) 1 Nothing (Seq.singleton (ObjectId.MkObjectId 7))))
+      " {\"type\":\"CountedAct\",\"value\":{\"action\":\"Conjure\",\"player\":2,\"value\":1,\"cards\":[7]}} "
   -- CR 901.9.
   Spec.it s "PlanarDieRolled" $
     CommonSpec.assertCodec

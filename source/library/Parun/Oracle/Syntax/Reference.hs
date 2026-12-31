@@ -755,7 +755,14 @@ spellHeld =
 targetSpellOrPermanent :: Grammar SlotName.SlotName
 targetSpellOrPermanent =
   let described = Grammar.partial (\fs -> Just (Pool.SpellsAndPermanents, if Foldable.null fs then Nothing else Just (Noun.conjunction fs))) (\(pool, f) -> Monad.guard (pool == Pool.SpellsAndPermanents) *> Just (foldMap Noun.conjuncts f)) (Noun.qualifiers Noun.Spell Oracle.Filter.Singular)
-   in naming Oracle.Filter.Singular (announced (Grammar.before "target spell or permanent" (single described)))
+      -- No spell is a land.
+      nonland = TargetSlot.required Pool.SpellsAndPermanents (Just (Filter.Not (Filter.HasCardType CardType.Land)))
+   in naming Oracle.Filter.Singular . announced $
+        Grammar.choice
+          [ Grammar.before "target spell or permanent" (single described),
+            Grammar.exactly "target spell or nonland permanent" nonland,
+            Grammar.exactly "up to one target spell or nonland permanent" nonland {TargetSlot.count = SlotCount.Printed (TargetCount.upTo 1)}
+          ]
 
 -- | "Up to one other target creature or spell".
 targetCreatureOrSpell :: Grammar SlotName.SlotName

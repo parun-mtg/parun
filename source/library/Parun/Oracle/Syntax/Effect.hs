@@ -174,6 +174,8 @@ reckoning g =
              in back (Grammar.render g s {Scope.reckoning = True, Scope.reckoned = reverse (Maybe.mapMaybe binding bound) <> Scope.reckoned s} others)
                   -- One two of the instructions share is theirs to word.
                   <> (Monad.guard (SharedAmount.paired es) *> back (Grammar.render g s {Scope.reckoning = True} es))
+                  -- An entry's wording says the numbers it binds.
+                  <> (Monad.guard (not (Foldable.null bound)) *> back (Grammar.render PhraseBook.instructions s {Scope.reckoning = True} es))
         }
 
 -- | What "you may" is never said of. A pile's words come first of all, a card in

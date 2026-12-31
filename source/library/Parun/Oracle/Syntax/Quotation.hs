@@ -394,12 +394,12 @@ triggered payload =
       offersSource e = case e of
         Effect.OfferCast o -> OfferCast.ref o == Just (ObjectRef.InSlot Target.selfSlot)
         _ -> False
-      whence gate = lookup gate [(Condition.buried, Set.singleton Zone.Graveyard), (Condition.eminent, Set.fromList [Zone.Battlefield, Zone.Command])]
+      whence gate = Monad.mfilter (not . Set.null) (Just (Condition.haunts gate))
       limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1)), Grammar.exactly " This ability triggers only once." TriggerLimit.OncePerGame, Grammar.exactly " Do this only once each turn." (TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex 0)))]
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
-      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Comparing.parting . Grammar.choice $ [Condition.resolving, Condition.ofNamed, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
+      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Comparing.parting . Grammar.choice $ [Condition.resolving, Condition.ofNamed, Condition.astray, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
       -- Not of the first instruction, whose "if" a trigger's own words end with.
       ungated t = Maybe.isJust (TriggeredAbility.intervening t) || not (Foldable.any (Foldable.any Melding.pairs . Clause.condition) (Foldable.concatMap (take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))))
       -- "Do this" is of the first instruction, which may be declined (CR 603.2h).

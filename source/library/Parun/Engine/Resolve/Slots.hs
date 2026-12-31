@@ -1071,12 +1071,14 @@ exchangedObjectRefs :: ExchangedValue.ExchangedValue -> [ObjectRef.ObjectRef]
 exchangedObjectRefs value = case value of
   ExchangedValue.LifeTotal _ -> []
   ExchangedValue.Power ref -> [ref]
+  ExchangedValue.BasePower ref -> [ref]
   ExchangedValue.Toughness ref -> [ref]
 
 exchangedPlayerRefs :: ExchangedValue.ExchangedValue -> [PlayerRef.PlayerRef]
 exchangedPlayerRefs value = case value of
   ExchangedValue.LifeTotal ref -> [ref]
   ExchangedValue.Power _ -> []
+  ExchangedValue.BasePower _ -> []
   ExchangedValue.Toughness _ -> []
 
 -- WithinSlot takes both permanents out of one slot (CR 601.2c, 608.2d) and
@@ -1466,7 +1468,7 @@ durationPlayerRefs duration = case duration of
   Duration.UntilPaid untilPaid -> [UntilPaid.payer untilPaid]
   Duration.UntilEndOfCombat -> []
   Duration.UntilEndOfCombatOnYourNextTurn -> []
-  Duration.UntilUsed _ -> []
+  Duration.UntilUsed _ _ -> []
   Duration.UntilEvent _ -> []
 
 -- CR 610.3: the one object whose leaving ends the move.
@@ -1499,7 +1501,7 @@ durationSlots duration = case duration of
   Duration.UntilEndOfCombatOnYourNextTurn -> Map.empty
   -- Expiry.WhenUsed reads the effect's own Filter, walked wherever that
   -- effect's payload is. The slot it may name is WRITTEN (boundSlots).
-  Duration.UntilUsed _ -> Map.empty
+  Duration.UntilUsed _ _ -> Map.empty
   -- CR 611.2a: a criterion may name a seat by slot, which
   -- Parun.Engine.Expiry.arm bakes.
   Duration.UntilEvent DurationEvent.SourceTurnedFaceDown -> Map.empty
@@ -2251,7 +2253,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.UntilPaid _ -> True
   Duration.UntilEndOfCombat -> True
   Duration.UntilEndOfCombatOnYourNextTurn -> True
-  Duration.UntilUsed _ -> True
+  Duration.UntilUsed _ _ -> True
   Duration.UntilEvent _ -> True
 
 conditionSlotsAreExhaustive :: Condition.Type.Condition -> Bool
@@ -2756,7 +2758,7 @@ boundSlots effect = case effect of
   Effect.ArmDelayedTrigger {} -> Set.empty
   -- CR 611.2a: the spell whose cast uses the grant up, bound after this
   -- resolution by Parun.Engine.Cast.bindUser.
-  Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed slot) _ _) -> foldMap Set.singleton slot
+  Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed slot _) _ _) -> foldMap Set.singleton slot
   Effect.AffectPlayers {} -> Set.empty
   Effect.RequireBlock {} -> Set.empty
   Effect.Prohibit {} -> Set.empty

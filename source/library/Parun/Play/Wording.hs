@@ -866,6 +866,7 @@ event naming reader view logged =
         GameEvent.CountedAct d -> case CountedAct.action d of
           PlayerAction.Discover -> said [acts naming reader (CountedAct.player d) "discovers", Text.pack (show (CountedAct.value d))]
           PlayerAction.ScryToBottom -> said [acts naming reader (CountedAct.player d) "puts", Text.pack (show (CountedAct.value d)), Text.pack "scried cards on the bottom"]
+          PlayerAction.Conjure -> said [acts naming reader (CountedAct.player d) "conjures", if CountedAct.value d == 1 then Text.pack "a card" else Text.pack (show (CountedAct.value d)) <> Text.pack " cards"]
           action -> playerActed naming reader (CountedAct.player d) action
         -- CR 702.26b / 702.26n: a phased-out card's arrival in exile, which no seat sees.
         GameEvent.ArrivedUnseen {} -> Nothing
@@ -1019,6 +1020,7 @@ playerActed naming reader pid action =
         PlayerAction.DiscardAtRandom -> Nothing
         PlayerAction.SelectTargetAtRandom -> does "selects targets at random"
         PlayerAction.ChooseModeAtRandom -> does "chooses modes at random"
+        PlayerAction.Conjure -> does "conjures"
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made
@@ -1259,7 +1261,7 @@ lasting naming view oid expiry =
           PhaseSelector.EndingPhase -> say ["until the end of the ending phase"]
         Expiry.AtEndOfCombatOn after -> say ("until end of combat" : if begun after then [] else "on" : turnOf after)
         Expiry.WhenPaid paid -> say ["until", Text.unpack (objective naming reader (PaidExpiry.player paid)), Text.unpack (conjugated reader (PaidExpiry.player paid) "pays to end it")]
-        Expiry.WhenUsed _ -> say ["until it is used or the turn ends"]
+        Expiry.WhenUsed _ limit -> say ["until it is used" <> if limit == WhileLimit.UntilEndOfTurn then " or the turn ends" else ""]
         Expiry.OnEvent _ -> say ["until its event happens"]
 
 count :: Natural.Natural -> String -> Text.Text
