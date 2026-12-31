@@ -330,6 +330,19 @@
                   "type": "And",
                   "value": [
                     {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Instant"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Sorcery"
+                        }
+                      ]
+                    },
+                    {
                       "type": "HeldBy",
                       "value": {
                         "holder": "Controller",
@@ -337,30 +350,16 @@
                       }
                     },
                     {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Instant"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Sorcery"
-                            }
-                          ]
-                        },
-                        {
-                          "type": "WasCastFrom",
-                          "value": "Hand"
-                        }
-                      ]
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "CastFromPile",
+                        "relation": "You"
+                      }
                     }
                   ]
                 }
-              }
+              },
+              "zone": "Hand"
             }
           },
           "modal": {
