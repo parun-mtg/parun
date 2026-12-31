@@ -60,6 +60,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
@@ -221,25 +222,37 @@ undone first second =
           }
 
 -- | An instruction said again in another amount alone: "it deals 4 damage",
--- "create five of those tokens".
+-- "that creature gets -4/-4", "create five of those tokens", "create X of those
+-- tokens".
 revised :: [Effect] -> Grammar [Effect]
 revised es =
-  let amounted n = traverse (SharedAmount.amounts (const (Just (Quantity.Literal n)))) es
+  let amounted q = traverse (SharedAmount.amounts (const (Just q))) es
       stated e = case e of
         Effect.DealDamage d | [p] <- Foldable.toList (DealDamage.parts d) -> Just (DamagePart.quantity p)
         Effect.Create c | Foldable.null (Create.also c) -> Just (Create.quantity c)
         Effect.CreateCopy c -> Just (CreateCopy.quantity c)
         _ -> Nothing
       copies n = case es of
-        [Effect.CreateCopy c] -> Just [Effect.CreateCopy c {CreateCopy.quantity = Quantity.Literal n}]
+        [Effect.CreateCopy c] -> Just [Effect.CreateCopy c {CreateCopy.quantity = n}]
         _ -> amounted n
-      said = Grammar.partial copies (\others -> case others of [e] | Just (Quantity.Literal n) <- stated e, copies n == Just others -> Just n; _ -> Nothing)
+      said = Grammar.partial copies (\others -> case others of [e] | Just n <- stated e, copies n == Just others -> Just n; _ -> Nothing)
+      tokens = Grammar.before "create " (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) " of those tokens")
    in case es of
-        [Effect.DealDamage d] | Foldable.length (DealDamage.parts d) == 1 -> said (Grammar.choice (fmap (\who -> Grammar.before (who <> " deals ") (Grammar.after Grammar.digits " damage")) ["it", Reference.self]))
-        [Effect.Create c] | Foldable.null (Create.also c) -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        [Effect.DealDamage d] | Foldable.length (DealDamage.parts d) == 1 -> said (Grammar.choice (fmap (\who -> Grammar.before (who <> " deals ") (Grammar.after (Number.literal Grammar.digits) " damage")) ["it", Reference.self]))
+        [Effect.Create c] | Foldable.null (Create.also c) -> said tokens
         -- What each was then, not one the player has sacrificed.
         [Effect.PlayerSacrifices x] | PlayerSacrifices.quantity x == Quantity.Literal 1 -> Grammar.partial (\n -> Just [Effect.PlayerSacrifices x {PlayerSacrifices.quantity = Quantity.Literal n}]) (\others -> case others of [Effect.PlayerSacrifices y] | Quantity.Literal n <- PlayerSacrifices.quantity y, y == x {PlayerSacrifices.quantity = Quantity.Literal n} -> Just n; _ -> Nothing) (Grammar.before "that player sacrifices " (Grammar.after Number.several " of those creatures of their choice"))
-        [Effect.CreateCopy _] -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        [Effect.CreateCopy _] -> said tokens
+        -- For as long as the first change.
+        [Effect.ModifyTarget x]
+          | Modification.ModifyPowerToughness _ <- ModifyTarget.modification x,
+            ObjectRef.InSlot slot <- ModifyTarget.ref x ->
+              let changed :: (Quantity.Quantity, Quantity.Quantity) -> Effect
+                  changed (p, t) = Effect.ModifyTarget x {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)}
+               in Grammar.partial
+                    (\(on, change) -> Monad.guard (on == slot) *> Just [changed change])
+                    (\others -> case others of [Effect.ModifyTarget y] | Modification.ModifyPowerToughness c <- ModifyTarget.modification y, change <- (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c), changed change == Effect.ModifyTarget y -> Just (slot, change); _ -> Nothing)
+                    (Grammar.both (Grammar.after Reference.that " gets ") Number.change)
         _ -> Grammar.choice []
 
 -- | Sentences written first with what Oracle text says in one breath in one:
@@ -560,7 +573,9 @@ choosingOne :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clau
 choosingOne g =
   let -- What was exiled is "that card" as what has just been is.
       stowed = Reference.noting (\slot s -> s {Scope.exiled = Just (slot, False)}) (Reference.targetCardExiled Oracle.Filter.Singular)
-      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
+      -- "Exile the chosen creature".
+      selected = Reference.noting (\slot s -> if fmap TargetSlot.pool (Map.lookup slot (Scope.slots s)) == Just Pool.Creatures then s {Scope.worded = ([Text.pack "the chosen creature"], slot) : Scope.worded s} else s) (Reference.targetPermanent Oracle.Filter.Singular)
+      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, selected, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
       target = chosenBefore [". ", ", then "]
       worked n = case n of
         SlotCount.Computed _ -> True

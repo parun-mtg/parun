@@ -212,19 +212,31 @@ data Additional
     Optional OptionalCost.OptionalCost
   deriving (Eq, Ord, Show)
 
+-- | What it costs where that may be declined, card data having either form.
+waivable :: Additional -> Maybe (Cost.Type.Cost Keyword.Keyword)
+waivable a = case a of
+  Optional c -> Just (OptionalCost.cost c)
+  OneOf c -> case List.partition (== nothing) (NonEmpty.toList (CostChoice.unwrap c)) of
+    ([_], [x]) -> Just x
+    _ -> Nothing
+  _ -> Nothing
+
+-- | Nothing to pay.
+nothing :: Cost.Type.Cost Keyword.Keyword
+nothing = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
+
 -- | "As an additional cost to cast ~, sacrifice a creature or pay {2}", without
 -- its period.
 additional :: Grammar Additional
 additional =
-  let free = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
-      payable = resolving
+  let payable = resolving
       oneOf = Grammar.embed (OneOf . CostChoice.MkCostChoice) (\a -> case a of OneOf c -> Just (CostChoice.unwrap c); _ -> Nothing)
-      several cs = Monad.guard (Foldable.length cs > 1 && Foldable.notElem free cs) *> NonEmpty.nonEmpty cs
+      several cs = Monad.guard (Foldable.length cs > 1 && Foldable.notElem nothing cs) *> NonEmpty.nonEmpty cs
       -- A choice of it or nothing.
       declinable :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword))
-      declinable = Grammar.embed (:| [free]) (\cs -> case cs of c :| [_] -> Just c; _ -> Nothing)
+      declinable = Grammar.embed (:| [nothing]) (\cs -> case cs of c :| [_] -> Just c; _ -> Nothing)
       refusable :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword))
-      refusable = Grammar.embed (\c -> free :| [c]) (\cs -> case cs of _ :| [c] -> Just c; _ -> Nothing)
+      refusable = Grammar.embed (\c -> nothing :| [c]) (\cs -> case cs of _ :| [c] -> Just c; _ -> Nothing)
       optional limit = Grammar.embed (\c -> Optional OptionalCost.MkOptionalCost {OptionalCost.cost = c, OptionalCost.limit = limit}) (\a -> case a of Optional c -> Just (OptionalCost.cost c); _ -> Nothing)
       -- Card data writes "you may" as a choice of the cost or nothing, or as a
       -- count of at most one, which mana always is.
