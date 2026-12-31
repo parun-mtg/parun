@@ -41,7 +41,7 @@
                   {
                     "type": "DealDamage",
                     "value": {
-                      "dealer": "modified",
+                      "dealer": "dealer",
                       "dealers": {
                         "type": "EachMatching",
                         "value": {
@@ -108,7 +108,7 @@
                                 "type": "Measure",
                                 "value": "Power"
                               },
-                              "slot": "modified"
+                              "slot": "dealer"
                             }
                           },
                           "ref": {

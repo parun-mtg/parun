@@ -234,6 +234,7 @@ activating =
                    Befalling.befalling (Grammar.exactly "a player activates an ability that isn't a mana ability" (activated [manaless])),
                    Grammar.exactly ("you activate " <> Reference.self <> "'s outlast ability") (activated [Subject.yours, Filter.FromSource Filter.IsSource, by (KeywordDesignator.OfFamily KeywordFamily.Outlast)]),
                    Befalling.befalling (Grammar.exactly "an opponent activates an ability of an artifact they control" (activated [whose PlayerRelation.Opponent, own])),
+                   Grammar.exactly "you activate an ability with {X} in its activation cost that isn't a mana ability" (activated [Subject.yours, Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol, manaless]),
                    Grammar.exactly "you activate an ability that targets a creature or player" (activated [Subject.yours, Filter.TargetsMatching (Filter.Or [Filter.And [Subject.battlefield, Filter.HasCardType CardType.Creature], Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)])])
                  ],
           -- CR 606.2.

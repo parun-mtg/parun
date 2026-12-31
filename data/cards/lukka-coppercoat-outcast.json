@@ -319,7 +319,7 @@
                       {
                         "type": "DealDamage",
                         "value": {
-                          "dealer": "creature",
+                          "dealer": "dealer",
                           "dealers": {
                             "type": "EachMatching",
                             "value": {
@@ -348,7 +348,7 @@
                                     "type": "Measure",
                                     "value": "Power"
                                   },
-                                  "slot": "creature"
+                                  "slot": "dealer"
                                 }
                               },
                               "ref": {
