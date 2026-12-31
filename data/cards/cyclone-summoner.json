@@ -71,30 +71,24 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Not",
-                                  "value": {
+                              "type": "Not",
+                              "value": {
+                                "type": "Or",
+                                "value": [
+                                  {
                                     "type": "HasSubtype",
                                     "value": "Giant"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
+                                  },
+                                  {
                                     "type": "HasSubtype",
                                     "value": "Wizard"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
+                                  },
+                                  {
                                     "type": "HasCardType",
                                     "value": "Land"
                                   }
-                                }
-                              ]
+                                ]
+                              }
                             }
                           },
                           "zone": "Hand"

@@ -21,10 +21,19 @@
                     "value": "Wall"
                   },
                   {
-                    "type": "HasKeyword",
-                    "value": {
-                      "type": "Flying"
-                    }
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasKeyword",
+                        "value": {
+                          "type": "Flying"
+                        }
+                      }
+                    ]
                   }
                 ]
               }

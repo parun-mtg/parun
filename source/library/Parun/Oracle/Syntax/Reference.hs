@@ -389,25 +389,45 @@ kindredCards =
     (\r -> case r of ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b]) -> Just (a, b); _ -> Nothing)
     (kindredOf [pooled (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))) []] (Noun.phrase Noun.Card Oracle.Filter.Plural) " from your graveyard")
 
+-- | "Two other target creatures controlled by different players", each in a slot
+-- of its own, whose controller is not the other's (CR 601.2c).
+strangers :: Grammar (SlotName.SlotName, SlotName.SlotName)
+strangers =
+  let phrase = Noun.phrase Noun.Permanent Oracle.Filter.Plural
+      place = " controlled by different players"
+      unlike = Filter.ControllerRelatesToBound PlayerRelation.AnotherPlayer Hop.Itself
+      told b fs = Monad.guard (Foldable.elem (unlike b) fs) *> Just ((), List.delete (unlike b) fs)
+      described = Grammar.partial (\fs -> Just (fs, ())) (Just . fst) (Grammar.closed (Grammar.choice [Grammar.before "two target " phrase, Grammar.before "two other target " (other phrase)]) place)
+   in pairOf [pooled Pool.Creatures [Filter.HasCardType CardType.Creature], pooled Pool.Permanents []] described (\() a b -> ([unlike b], [unlike a])) told
+
 -- | Such targets, given what pools they may be of, what they are and the words
 -- saying where.
 kindredOf :: [Pooling] -> Grammar [Noun.Conjunct] -> String -> Grammar (SlotName.SlotName, SlotName.SlotName)
 kindredOf poolings phrase place =
   let described = Grammar.after (Grammar.both (Grammar.before "two target " phrase) (Grammar.before " that share " (Grammar.spelled (fmap (Bifunctor.first Text.pack) Noun.traits)))) place
       bound = Anchor.Bound Nothing
-      slotted (fs, trait) (a, b) = do
+      told b fs = do
+        trait <- Maybe.listToMaybe (Maybe.mapMaybe (\f -> case f of Filter.Shares trait anchor | anchor == bound b -> Just trait; _ -> Nothing) fs)
+        Just (trait, List.delete (Filter.Shares trait (bound b)) fs)
+   in pairOf poolings described (\trait a b -> ([Filter.Shares trait (bound b)], [Filter.Shares trait (bound a), Filter.Not (Filter.IsBound a)])) told
+
+-- | Two targets, each in a slot of its own, given what pools they may be of, the
+-- words for them and for what is between them, what that asks of each, and how it
+-- is told from what the first asks of the second.
+pairOf :: [Pooling] -> Grammar ([Noun.Conjunct], t) -> (t -> SlotName.SlotName -> SlotName.SlotName -> ([Noun.Conjunct], [Noun.Conjunct])) -> (SlotName.SlotName -> [Noun.Conjunct] -> Maybe (t, [Noun.Conjunct])) -> Grammar (SlotName.SlotName, SlotName.SlotName)
+pairOf poolings described asked tell =
+  let slotted (fs, t) (a, b) = do
         (make, _) <- poolings
         (pool, one) <- foldMap pure (make fs)
         let slot more = TargetSlot.required pool (Just (Noun.conjunction (foldMap Noun.conjuncts one <> more)))
-        [(slot [Filter.Shares trait (bound b)], slot [Filter.Shares trait (bound a), Filter.Not (Filter.IsBound a)])]
+        [Bifunctor.bimap slot slot (asked t a b)]
       told slot b = do
-        trait <- Maybe.listToMaybe (Maybe.mapMaybe (\f -> case f of Filter.Shares trait anchor | anchor == bound b -> Just trait; _ -> Nothing) (foldMap Noun.conjuncts (TargetSlot.filter slot)))
-        let fs = List.delete (Filter.Shares trait (bound b)) (foldMap Noun.conjuncts (TargetSlot.filter slot))
+        (t, fs) <- tell b (foldMap Noun.conjuncts (TargetSlot.filter slot))
         spelt <- Maybe.listToMaybe (Maybe.mapMaybe (\(_, match) -> match (TargetSlot.pool slot, if Foldable.null fs then Nothing else Just (Noun.conjunction fs))) poolings)
-        Just (spelt, trait)
+        Just (spelt, t)
       heard (a, b) s = s {Scope.targeted = Scope.targeted s <> [a, b], Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing}
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting ["two target "],
+        { Grammar.opens = Grammar.starting ["two "],
           Grammar.parse = \s t -> do
             (words_, after, rest) <- Grammar.parse described s t
             (a, b, names) <- case Scope.supply after of
@@ -590,8 +610,19 @@ targetPermanent number =
       nouns s = case Maybe.mapMaybe typed (Set.toList (Scope.bearer s)) of
         ts | Foldable.elem CardType.Creature ts -> []
         ts -> fmap (Oracle.Filter.cardType Oracle.Filter.Singular) ts <> [Text.pack "permanent"]
+      -- "Any number of target creatures controlled by different players" (CR
+      -- 601.2c). Two and no fewer are 'strangers'.
+      differing = Just (Together.Differing DifferentIn.Controllers)
+      pair t = case TargetSlot.count t of
+        SlotCount.Printed count -> TargetCount.least count == 2 && TargetCount.most count == Just 2
+        _ -> False
+      parted words_ =
+        Grammar.partial
+          (\t -> Monad.guard (not (pair t)) *> Just t {TargetSlot.together = differing})
+          (\t -> Monad.guard (TargetSlot.together t == differing && not (pair t)) *> Just t {TargetSlot.together = Nothing})
+          (Grammar.closed whole words_)
    in noting (\_ s -> if number == Oracle.Filter.Singular then s {Scope.called = nouns s} else s) $
-        naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else whole))
+        naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else Grammar.choice [parted " controlled by different players", Scope.rarely (parted " with different controllers"), whole]))
 
 -- | The land "earthbend N" targets (CR 701.66a), which no words name for "that
 -- creature" to mean.
@@ -665,11 +696,21 @@ spellHeld =
   let plain = Noun.phrase Noun.Spell Oracle.Filter.Singular
       yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
       held (words_, f) = Grammar.partial (Just . (<> [f])) (\fs -> Monad.guard (Foldable.elem f fs) *> Just (List.delete f fs)) (Grammar.after plain words_)
-   in Grammar.choice (plain : fmap held [(" you control", yours), (" you don't control", Filter.Not yours), (" an opponent controls", Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent))])
+      holders = [(" you control", yours), (" you don't control", Filter.Not yours), (" an opponent controls", Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent))]
+      -- "Target instant spell you control with mana value 2 or less".
+      qualified (words_, f) =
+        Grammar.partial
+          (\(fs, qs) -> Monad.guard (not (Foldable.null qs)) *> Just (fs <> [f] <> qs))
+          (\fs -> Monad.guard (Foldable.elem f fs) *> (let (qs, ns) = List.partition Noun.isQualifier (List.delete f fs) in Monad.guard (not (Foldable.null qs)) *> Just (ns, qs)))
+          (Grammar.both (Grammar.after plain words_) (Noun.qualifiers Noun.Spell Oracle.Filter.Singular))
+   in Grammar.choice (plain : fmap held holders <> fmap qualified holders)
 
--- | "Target spell or permanent".
+-- | "Target spell or permanent", "target spell or permanent with mana value 1 or
+-- greater".
 targetSpellOrPermanent :: Grammar SlotName.SlotName
-targetSpellOrPermanent = naming Oracle.Filter.Singular (announced (Grammar.exactly "target spell or permanent" (TargetSlot.required Pool.SpellsAndPermanents Nothing)))
+targetSpellOrPermanent =
+  let described = Grammar.partial (\fs -> Just (Pool.SpellsAndPermanents, if Foldable.null fs then Nothing else Just (Noun.conjunction fs))) (\(pool, f) -> Monad.guard (pool == Pool.SpellsAndPermanents) *> Just (foldMap Noun.conjuncts f)) (Noun.qualifiers Noun.Spell Oracle.Filter.Singular)
+   in naming Oracle.Filter.Singular (announced (Grammar.before "target spell or permanent" (single described)))
 
 -- | "Up to one other target creature or spell".
 targetCreatureOrSpell :: Grammar SlotName.SlotName
@@ -942,6 +983,14 @@ every determiner number =
             (\(fs, slot) -> Just (fs <> [Filter.HeldByBound Holder.Controller slot]))
             (\fs -> case List.unsnoc fs of Just (rest, Filter.HeldByBound Holder.Controller slot) -> Just (rest, slot); _ -> Nothing)
             (Grammar.both (Grammar.after g " ") (Grammar.after targetPlayer " controls"))
+        -- "Destroy each artifact, creature, and enchantment with mana value X".
+        together = Monad.guard (number == Oracle.Filter.Singular && determiner == "each ") *> [Grammar.before determiner (Noun.together Noun.Permanent)]
+        -- "Destroy all Equipment attached to target creature".
+        borne g =
+          Grammar.partial
+            (\(fs, slot) -> Just (fs <> [Filter.IsAttachedTo (Anchor.Bound Nothing slot)]))
+            (\fs -> case List.unsnoc fs of Just (rest, Filter.IsAttachedTo (Anchor.Bound Nothing slot)) -> Just (rest, slot); _ -> Nothing)
+            (Grammar.mentioning " attached to " (Grammar.both g (Grammar.before " attached to " (targetPermanent Oracle.Filter.Singular))))
         -- What is attached to an object that may have left by then (CR 608.2h).
         make f = case List.partition (Maybe.isJust . hostOf) (Noun.conjuncts f) of
           ([g], fs) | Just slot <- hostOf g -> ObjectRef.AttachedToBound AttachedToBound.MkAttachedToBound {AttachedToBound.slot = slot, AttachedToBound.filter = Noun.conjunction fs, AttachedToBound.zone = Zone.Battlefield}
@@ -953,12 +1002,14 @@ every determiner number =
           make
           (\r -> case r of ObjectRef.EachMatching f -> Just f; ObjectRef.AttachedToBound a -> Just (Noun.conjunction (Noun.conjuncts (AttachedToBound.filter a) <> [Filter.IsAttachedTo (Anchor.Bound Nothing (AttachedToBound.slot a))])); _ -> Nothing)
           ( (Noun.workedOut . Noun.filtered)
-              ( Grammar.choice
+              ( Grammar.choice $
                   [ Grammar.before (determiner <> "other ") (other phrase),
                     Grammar.before determiner phrase,
                     Grammar.before determiner (held phrase),
-                    Grammar.before determiner (targetedPlayers phrase)
+                    Grammar.before determiner (targetedPlayers phrase),
+                    Grammar.before determiner (borne phrase)
                   ]
+                    <> together
               )
           )
 
@@ -1080,7 +1131,21 @@ laden =
 
 -- | The permanents an instruction to all of them names.
 objects :: Grammar ObjectRef.ObjectRef
-objects = Grammar.choice [object, elected, inSlot laden, polled, targetsJoined, namesakes, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
+objects = Grammar.choice [object, elected, inSlot laden, polled, targetsJoined, namesakes, burdened, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
+
+-- | "Target creature and all Auras attached to it", which go together (CR
+-- 608.2f).
+burdened :: Grammar ObjectRef.ObjectRef
+burdened =
+  let targets = Grammar.choice (fmap targetPermanent [Oracle.Filter.Singular, Oracle.Filter.Plural])
+      on r = case r of
+        ObjectRef.AttachedToBound a -> Just (AttachedToBound.slot a)
+        _ -> Nothing
+   in forgetting . Grammar.mentioning " attached to " $
+        Grammar.partial
+          (\(slot, r) -> Monad.guard (on r == Just slot) *> Just (ObjectRef.AllOf (ObjectRef.InSlot slot :| [r])))
+          (\r -> case r of ObjectRef.AllOf (ObjectRef.InSlot slot :| [a]) | on a == Just slot -> Just (slot, a); _ -> Nothing)
+          (Grammar.both targets (Grammar.before " and " (every "all " Oracle.Filter.Plural)))
 
 -- | What a sentence says something of, with its number, which its verb agrees
 -- with: "target creature" gets, "creatures you control" get.

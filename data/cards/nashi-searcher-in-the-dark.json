@@ -71,11 +71,7 @@
                           },
                           "slot": "milled"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -101,7 +97,7 @@
                               "slot": "milled"
                             }
                           },
-                          "slot": "taken",
+                          "slot": "housed",
                           "zone": "Hand"
                         }
                       }
@@ -113,8 +109,20 @@
                       "value": {
                         "comparison": "Exactly",
                         "measured": {
-                          "type": "BoundCount",
-                          "value": "taken"
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": []
+                            },
+                            "scope": {
+                              "type": "OverBoundBeforeMove",
+                              "value": "housed"
+                            }
+                          }
                         },
                         "threshold": {
                           "type": "Literal",

@@ -26,129 +26,66 @@
       ],
       "characteristicPT": {
         "power": {
-          "type": "Plus",
+          "type": "Count",
           "value": {
-            "left": {
-              "type": "Count",
+            "aggregation": {
+              "type": "Greatest",
               "value": {
-                "aggregation": {
-                  "type": "Greatest",
-                  "value": {
-                    "type": "Measure",
-                    "value": "ManaValue"
-                  }
-                },
-                "filter": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      }
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    }
-                  ]
-                },
-                "scope": {
-                  "type": "InZone",
-                  "value": {
-                    "player": {
-                      "type": "Relative",
-                      "value": "AnyPlayer"
-                    },
-                    "zone": "Battlefield"
-                  }
-                }
+                "type": "Measure",
+                "value": "ManaValue"
               }
             },
-            "right": {
-              "type": "NonNegative",
-              "value": {
-                "type": "Plus",
-                "value": {
-                  "left": {
-                    "type": "Count",
-                    "value": {
-                      "aggregation": {
-                        "type": "Greatest",
-                        "value": {
-                          "type": "Measure",
-                          "value": "ManaValue"
-                        }
-                      },
-                      "filter": {
-                        "type": "Not",
-                        "value": {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        }
-                      },
-                      "scope": {
-                        "type": "InZone",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "zone": "Graveyard"
-                        }
-                      }
-                    }
-                  },
-                  "right": {
-                    "type": "Negate",
-                    "value": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Greatest",
-                          "value": {
-                            "type": "Measure",
-                            "value": "ManaValue"
-                          }
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "Not",
-                              "value": {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              }
-                            },
-                            {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
-                    }
+            "filter": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "Not",
+                  "value": {
+                    "type": "HasCardType",
+                    "value": "Creature"
                   }
+                },
+                {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsInZone",
+                          "value": "Battlefield"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsInZone",
+                          "value": "Graveyard"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Owner",
+                            "relation": "You"
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 }
-              }
+              ]
+            },
+            "scope": {
+              "type": "Anywhere"
             }
           }
         },
