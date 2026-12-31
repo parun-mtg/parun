@@ -157,13 +157,15 @@ playerHarmed = Comparing.compares (Quantity.Count Count.Type.MkCount {Count.Type
 damage :: Mood.Mood -> Grammar Effect
 damage mood =
   let verb = if mood == Mood.Had then " deal " else " deals "
+      -- A source of a name in the plural.
+      together = Scope.rarely (dealing (Grammar.after named " deal "))
       -- "It" stays what it was: "~ deals 2 damage to it".
       named = Reference.noting (\_ s -> s {Scope.spoken = True}) (Grammar.exactly Reference.self Target.selfSlot)
       it = Grammar.choice [Grammar.admitting (\s _ -> Scope.spoken s) (Grammar.exactly "it" Target.selfSlot), Grammar.admitting (\s _ -> not (Scope.spoken s)) (Reference.lastKnown (Reference.pronoun "it"))]
       dealers = Grammar.choice [Reference.again named it, Reference.granting, Reference.lastKnown Reference.that, Reference.banished False ["that card"], Reference.targetPermanent Oracle.Filter.Singular]
       -- What the source is attached to, which the damage names by a slot of its own.
       hosted = Reference.noting (\_ s -> s {Scope.antecedent = [Reference.hostDealer], Scope.housed = False}) (Grammar.partial (const (Just Reference.hostDealer)) (\slot -> Monad.guard (slot == Reference.hostDealer) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.choice [Reference.hosting, Reference.tenant (ObjectRef.EachMatching Filter.IsHostOfSource)]))
-   in Grammar.choice [dealing (Grammar.after dealers verb), Reference.noting (const Reference.lodging) (rehoused (dealing (Grammar.after hosted verb)))]
+   in Grammar.choice ([dealing (Grammar.after dealers verb), Reference.noting (const Reference.lodging) (rehoused (dealing (Grammar.after hosted verb)))] <> (Monad.guard (mood /= Mood.Had) *> [together]))
 
 -- | "It deals 1 damage to its owner", whose owner card data asks of the source's
 -- host.
@@ -243,9 +245,17 @@ summing =
 -- | "Excess damage was dealt this way" (CR 120.10).
 exceeded :: Grammar Condition.Type.Condition
 exceeded =
+  let whom = Grammar.choice (Grammar.word "" : fmap (Scope.rarely . Grammar.word) [" to that creature", " to that permanent", " to a permanent"])
+   in exceeding (Grammar.before "excess damage was dealt" (Grammar.after whom " this way"))
+
+-- | "It deals excess damage this way", after "when" (CR 603.12).
+overdealt :: Grammar Condition.Type.Condition
+overdealt = exceeding (Grammar.choice [Grammar.word "excess damage is dealt to the creature an opponent controls this way", Grammar.admitting (\s _ -> Scope.spoken s) (Grammar.word "it deals excess damage this way")])
+
+-- | Words for there having been some.
+exceeding :: Grammar () -> Grammar Condition.Type.Condition
+exceeding g =
   let some slot = Comparing.compares (Quantity.InSlot slot) Comparison.AtLeast 1
-      whom = Grammar.choice (Grammar.word "" : fmap (Scope.rarely . Grammar.word) [" to that creature", " to that permanent", " to a permanent"])
-      g = Grammar.before "excess damage was dealt" (Grammar.after whom " this way")
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do

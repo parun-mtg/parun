@@ -127,30 +127,17 @@
                           "slot": "returned",
                           "zone": "Battlefield"
                         }
+                      },
+                      {
+                        "type": "AttachBound",
+                        "value": {
+                          "destination": "became",
+                          "subject": "returned"
+                        }
                       }
                     ],
                     "optionality": {
                       "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "AttachTarget",
-                        "value": {
-                          "filter": {
-                            "type": "IsBound",
-                            "value": "became"
-                          },
-                          "slot": "returned"
-                        }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
                     }
                   }
                 ]

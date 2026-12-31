@@ -316,9 +316,11 @@ tallied person who =
         _ -> []
       -- A slot only where later words ask for the number.
       asking name phrases kind g =
-        let whole = Reference.noting uncounted (Reference.filling name (\e -> if kind e then get e else Just (SlotName.MkSlotName Text.empty)) set noted g)
+        let whole = held False
+            held later = Reference.noting uncounted (Reference.filling name (\e -> if kind e then get e else Just (SlotName.MkSlotName Text.empty)) set (\slot e s -> (noted slot e s) {Scope.awaited = if later then Set.insert slot (Scope.awaited s) else Scope.awaited s}) g)
+            prompts = Text.isInfixOf (Text.pack "when you discard one or more cards this way")
             asks t = Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) (phrases :: [String])
-         in g {Grammar.parse = \s t -> Grammar.parse (if asks t then whole else g) s t, Grammar.render = \s e -> if kind e && Maybe.isJust (get e) then Grammar.render whole s e else Grammar.render g s e}
+         in g {Grammar.parse = \s t -> Grammar.parse (if asks t then held (prompts t) else g) s t, Grammar.render = \s e -> if kind e && Maybe.isJust (get e) then Grammar.render whole s e else Grammar.render g s e}
       -- "That many" is of these, and not of what came before them.
       uncounted e s = case e of
         Effect.LoseLife _ -> s
@@ -327,7 +329,7 @@ tallied person who =
       losing e = case e of
         Effect.LoseLife _ -> True
         _ -> False
-   in Grammar.choice (asking "lost" ["life lost this way"] losing (action person who) : reveals <> (Monad.guard one *> [asking "discarded" ["discarded this way", "that many", "that much"] (const True) sheds, asking "sacrificed" ["sacrificed this way", "that many", "that much"] (const True) offers]))
+   in Grammar.choice (asking "lost" ["life lost this way"] losing (action person who) : reveals <> (Monad.guard one *> [asking "discarded" ["discarded this way", "when you discard one or more cards this way", "that many", "that much"] (const True) sheds, asking "sacrificed" ["sacrificed this way", "that many", "that much"] (const True) offers]))
 
 -- | One thing a player does, or several run together: "mill two cards, draw two
 -- cards, then discard two cards".

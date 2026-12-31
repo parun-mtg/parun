@@ -75,6 +75,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpentOn as SpentOn
+import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
@@ -431,6 +432,11 @@ triggered payload =
           (\((c, m), limit) -> (triggering c m) {TriggeredAbility.functionsFrom = Set.singleton Zone.Graveyard, TriggeredAbility.limit = limit})
           (\t -> Just ((TriggeredAbility.condition t, TriggeredAbility.modal t), TriggeredAbility.limit t))
           (Grammar.both (Grammar.both (Trigger.speaking (resolving_ Trigger.interred)) payload) limited)
+      -- The game's first, whoever's turn it is in, of what is there as the game
+      -- begins (CR 315.2).
+      earliest =
+        let begins = TriggerCondition.StepBegins StepBegins.MkStepBegins {StepBegins.phase = Phase.Beginning BeginningStep.Upkeep, StepBegins.ordinal = Nothing, StepBegins.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)}
+         in Grammar.embed (\m -> (triggering begins m) {TriggeredAbility.limit = TriggerLimit.OncePerGame}) (Just . TriggeredAbility.modal) (Grammar.admitting (\s _ -> Set.member (Filter.HasCardType CardType.Conspiracy) (Scope.kinds s)) . Grammar.before "At the beginning of the first upkeep, " $ Trigger.speaking (resolving_ payload))
       resolving_ :: Grammar a -> Grammar a
       resolving_ = Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True})
       -- "This ability also triggers if ~ is in exile", for one of a permanent (CR
@@ -440,7 +446,7 @@ triggered payload =
           (\(t, zone) -> Monad.guard (Set.null (TriggeredAbility.functionsFrom t)) *> Just t {TriggeredAbility.functionsFrom = Set.fromList [Zone.Battlefield, zone]})
           (\t -> case Set.toList (Set.delete Zone.Battlefield (TriggeredAbility.functionsFrom t)) of [zone] | Set.member Zone.Battlefield (TriggeredAbility.functionsFrom t) -> Just (t {TriggeredAbility.functionsFrom = Set.empty}, zone); _ -> Nothing)
           (Grammar.both whole (Grammar.before (" This ability also triggers if " <> Reference.self <> " is in ") (Grammar.choice [Grammar.exactly "exile." Zone.Exile, Grammar.exactly "your graveyard." Zone.Graveyard])))
-   in Grammar.choice [whole, Grammar.mentioning " This ability also triggers if " ranging, whilst, Grammar.mentioning (" while " <> Reference.self <> " is in your graveyard, ") (Reference.wanting interred), Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
+   in Grammar.choice [whole, earliest, Grammar.mentioning " This ability also triggers if " ranging, whilst, Grammar.mentioning (" while " <> Reference.self <> " is in your graveyard, ") (Reference.wanting interred), Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
 
 -- | A triggered ability on that event and no more words.
 triggering :: TriggerCondition.TriggerCondition -> Payload -> TriggeredAbility.TriggeredAbility Card.Card Ability
