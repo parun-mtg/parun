@@ -4,6 +4,7 @@
 module Parun.Oracle.Syntax.Player where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -280,7 +281,7 @@ shed =
       match e = case e of
         Effect.Discard (Discard.AnyNumber d) -> fmap ((,) (AnyNumberDiscard.player d)) (AnyNumberMatching.atMost (AnyNumberDiscard.cards d))
         _ -> Nothing
-      whom = Grammar.spelled (fmap (\(w, relation) -> (Text.pack w, PlayerRef.Relative relation)) [("each player", PlayerRelation.AnyPlayer), ("each opponent", PlayerRelation.Opponent), ("each player on your team", PlayerRelation.YourTeam)])
+      whom = Grammar.spelled (fmap (Bifunctor.bimap Text.pack PlayerRef.Relative) [("each player", PlayerRelation.AnyPlayer), ("each opponent", PlayerRelation.Opponent), ("each player on your team", PlayerRelation.YourTeam)])
    in Reference.forgetting (Grammar.embed make match (Grammar.both (Grammar.after whom " may discard ") (Grammar.choice [Grammar.exactly "a card" (Quantity.Literal 1), Grammar.before "up to " (Grammar.after (Number.literal Number.several) " cards")])))
 
 -- | 'action', and what is done in a number the words after may ask for: "each

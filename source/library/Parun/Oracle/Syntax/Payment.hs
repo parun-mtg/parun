@@ -294,7 +294,7 @@ apiece g =
 ransomed :: Grammar [Clause.Clause Card.Card Ability]
 ransomed =
   let slot = SlotName.MkSlotName (Text.pack "chosen")
-      held who = Filter.HeldByBound Holder.Controller who
+      held = Filter.HeldByBound Holder.Controller
       make ((who, f), cost) =
         let picks = (Picking.pick (HowMany.UpTo Nothing) (Noun.conjunction (Noun.conjuncts f <> [held who]))) {ChosenPermanents.chooser = PlayerRef.InSlot who}
             count = Quantity.BoundCount slot
@@ -338,7 +338,7 @@ redeemed sentence =
             Monad.guard (not (Text.null back) && not (Text.isInfixOf (Text.pack ". ") front))
             (es, after, rest) <- Grammar.parse sentence s front
             Monad.guard (Text.null rest)
-            (costs, final, end) <- Grammar.parse priced after (Text.drop (length offer) back)
+            (costs, final, end) <- Grammar.parse priced after (Text.drop (Foldable.length offer) back)
             c <- foldMap pure (make es costs)
             pure (c, final, end),
           Grammar.render = \s c -> do
