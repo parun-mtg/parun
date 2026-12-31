@@ -1006,6 +1006,7 @@ objectRefPositions =
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And [])), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
+        ("promote-to-commander", Effect.PromoteToCommander (plantedRef "pc"), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
         ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty LoopOrder.Apnap), [plantedRef "fe"]),
@@ -1060,6 +1061,7 @@ playerRefPositions =
         ("exchange-zones", Effect.ExchangeZones (ExchangeZones.MkExchangeZones (plantedPlayer "xz") ZonePair.HandAndGraveyard), [plantedPlayer "xz"]),
         ("lose-game", Effect.LoseGame (plantedPlayer "lg"), [plantedPlayer "lg"]),
         ("win-game", Effect.WinGame (plantedPlayer "wg"), [plantedPlayer "wg"]),
+        ("reset-commander-tax", Effect.ResetCommanderTax (plantedPlayer "rt"), [plantedPlayer "rt"]),
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False []), [plantedPlayer "cr"]),
@@ -2318,6 +2320,9 @@ cardBearersOverreach =
         Filter.Type.HasAttached _ -> True
         Filter.Type.IsAttachedTo _ -> True
         Filter.Type.IsBound _ -> True
+        -- No dungeon is a commander, and "your commander" is one as a spell too
+        -- (CR 903.3e).
+        Filter.Type.IsCommander -> True
         _ -> atom filter'
       -- A dungeon card is in the command zone, a Dungeon with no other card
       -- type and no subtype but Undercity (CR 205.3p).
@@ -5980,6 +5985,7 @@ effectFilters effect = case effect of
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.LoseGame {} -> []
   Effect.WinGame {} -> []
+  Effect.ResetCommanderTax {} -> []
   Effect.DrawGame {} -> []
   Effect.ReverseTurnOrder {} -> []
   Effect.RedistributeLifeTotals -> []
@@ -6127,6 +6133,7 @@ effectFilters effect = case effect of
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PromoteToCommander ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.MakeForetold x -> frame SourceHostFramed (objectRefFilters (MakeForetold.cards x))
   Effect.MakeWarped ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.DoesNotUntapNext payload -> frame SourceHostFramed (objectRefFilters (DoesNotUntapNext.ref payload))
@@ -8318,6 +8325,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardBearersOverreach (S.combinedFace hama))) "Hama Pashar, Ruin Seeker's dungeons are accepted"
     Spec.assertBool s (not (cardBearersOverreach face)) "Fractured Realm's permanents are accepted"
     Spec.assertBool s (not (cardBearersOverreach (S.combinedFace echoes))) "Echoes of Eternity's spells and permanents are accepted"
+    Spec.assertBool s (not (cardBearersOverreach (doctored Filter.Type.IsCommander))) "its bearers changed to commanders are accepted"
     Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.And []))) "its bearers widened to every object are rejected"
     Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.HasSubtype Subtype.Wizard))) "its bearers widened to every Wizard are rejected"
     Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.IsInZone Zone.Command))) "its bearers moved to the command zone are rejected"

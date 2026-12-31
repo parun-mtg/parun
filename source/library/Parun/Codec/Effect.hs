@@ -265,6 +265,7 @@ codec cardCodec abilityCodec =
           Arm.payload "SetLifeTotal" PlayerQuantity.codec Effect.SetLifeTotal (\x -> case x of Effect.SetLifeTotal y -> Just y; _ -> Nothing),
           Arm.payload "LoseGame" PlayerRef.codec Effect.LoseGame (\x -> case x of Effect.LoseGame y -> Just y; _ -> Nothing),
           Arm.payload "WinGame" PlayerRef.codec Effect.WinGame (\x -> case x of Effect.WinGame y -> Just y; _ -> Nothing),
+          Arm.payload "ResetCommanderTax" PlayerRef.codec Effect.ResetCommanderTax (\x -> case x of Effect.ResetCommanderTax y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
           Arm.nullary "RedistributeLifeTotals" Effect.RedistributeLifeTotals,
@@ -372,6 +373,7 @@ codec cardCodec abilityCodec =
           Arm.payload "GrantCopyCast" GrantCopyCast.codec Effect.GrantCopyCast (\x -> case x of Effect.GrantCopyCast y -> Just y; _ -> Nothing),
           Arm.payload "GrantLookAtExiled" GrantLookAtExiled.codec Effect.GrantLookAtExiled (\x -> case x of Effect.GrantLookAtExiled y -> Just y; _ -> Nothing),
           Arm.payload "MakePlotted" ObjectRef.codec Effect.MakePlotted (\x -> case x of Effect.MakePlotted y -> Just y; _ -> Nothing),
+          Arm.payload "PromoteToCommander" ObjectRef.codec Effect.PromoteToCommander (\x -> case x of Effect.PromoteToCommander y -> Just y; _ -> Nothing),
           Arm.payload "MakeForetold" MakeForetold.codec Effect.MakeForetold (\x -> case x of Effect.MakeForetold y -> Just y; _ -> Nothing),
           Arm.payload "MakeWarped" ObjectRef.codec Effect.MakeWarped (\x -> case x of Effect.MakeWarped y -> Just y; _ -> Nothing),
           Arm.payload "ForEach" forEachCodec Effect.ForEach (\x -> case x of Effect.ForEach y -> Just y; _ -> Nothing),
@@ -471,6 +473,7 @@ tagOf x = case x of
   Effect.SetLifeTotal {} -> "SetLifeTotal"
   Effect.LoseGame {} -> "LoseGame"
   Effect.WinGame {} -> "WinGame"
+  Effect.ResetCommanderTax {} -> "ResetCommanderTax"
   Effect.DrawGame {} -> "DrawGame"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"
   Effect.IncreaseSpeed {} -> "IncreaseSpeed"
@@ -578,6 +581,7 @@ tagOf x = case x of
   Effect.GrantCopyCast {} -> "GrantCopyCast"
   Effect.GrantLookAtExiled {} -> "GrantLookAtExiled"
   Effect.MakePlotted {} -> "MakePlotted"
+  Effect.PromoteToCommander {} -> "PromoteToCommander"
   Effect.MakeForetold {} -> "MakeForetold"
   Effect.MakeWarped {} -> "MakeWarped"
   Effect.ForEach {} -> "ForEach"

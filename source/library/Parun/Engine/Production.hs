@@ -1,8 +1,7 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 106.3 / 106.7: the mana an object's abilities would produce, and so the
--- types it could produce. Below Parun.Engine.Target, whose slots ask it; what
--- the supply and the payment make of the options is Parun.Engine.Mana's.
+-- types it could produce. Below Parun.Engine.Target, whose slots ask it.
 module Parun.Engine.Production where
 
 import qualified Control.Applicative as Applicative
@@ -128,36 +127,22 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.Zone as Zone
 
--- CR 105.4: an any-colour producer offers exactly five options and never {C}.
+-- CR 106.11: no snow tag, CR 107.4h reading the source (productionTagsGiven),
+-- never the symbol.
 --
--- CR 106.11: a snow mana symbol adds one colorless mana. No snow tag: CR 107.4h
--- reads the source (productionTagsGiven), never the symbol.
+-- CR 607.2d's "the chosen color" is one option, or none when nothing has been
+-- chosen. Read under `acquisition`, the one its writer used (CR 607.5), and off
+-- the source's last known information once it has left (CR 608.2h): Radiant
+-- Lotus chooses after sacrificing itself to pay for the ability.
 --
--- CR 607.2d's "the chosen color" reads ObjectChoices.colors off the source: one
--- option, or none when nothing has been chosen. Read under `acquisition`, the
--- one its writer used (CR 607.5), and off the source's last known information
--- once it has left (CR 608.2h): Radiant Lotus chooses as its ability resolves,
--- having sacrificed itself to pay for it.
---
--- CR 607.2e's noted mana is a settled production of more than one unit: Ice
--- Cauldron adds the run its linked ability noted for it (Links.notes),
--- types mixed, and none where nothing is noted.
---
--- CR 106.7's "could produce" asks manaTypesOf of every permanent the filter
--- matches, from `you`'s seat with `bound`'s slots framed, and offers the types
--- its mana filter admits. The permanent asked keeps its own controller's "you",
--- proved by
--- cr-109-5-exotic-orchard-under-piracy-reads-each-land-s-own-controller.
---
--- CR 701.10f's doubling settles a run of one type per unit the counted pool
--- holds.
+-- CR 106.7: the permanent asked keeps its own controller's "you"
+-- (cr-109-5-exotic-orchard-under-piracy-reads-each-land-s-own-controller).
 --
 -- Mana Flare's "any type that land produced" reads the types off the tap that
--- fired the ability, the slot in `bound` naming the permanent
--- (Parun.Types.TappedForMana). CR 605.4a applies the ability right after that
--- tap, so its latest tap is the one. Without the slot no type is defined, and
--- CR 106.5 adds none. Each unit is its own choice (Sasaya's Essence's ruling,
--- 2005-06-01).
+-- fired the ability, the slot in `bound` naming the permanent. CR 605.4a
+-- applies the ability right after that tap, so its latest tap is the one.
+-- Without the slot no type is defined, and CR 106.5 adds none. Each unit is its
+-- own choice (Sasaya's Essence's ruling, 2005-06-01).
 --
 -- Command Tower's colour identity is `you`'s commanders' (CR 702.124c); with no
 -- commander or an empty identity CR 903.4f and CR 106.5 add none, not {C}.
@@ -166,16 +151,8 @@ import qualified Parun.Types.Zone as Zone
 -- 613.1): a copy has the original's (CR 707.2), and an object that only gained
 -- the ability has none.
 --
--- Bloom Tender's "for each color among" settles one mana of every colour the
--- matched objects have between them (CR 105.2), read off the board as the
--- ability resolves (CR 608.2h). Pit of Offerings' "any of the exiled cards'
--- colors" asks CR 105.4's choice among the same colours instead. Every zone is
--- read, the filter confining it.
---
--- Elemental Resonance's "mana equal to enchanted permanent's mana cost" reads
--- the projected cost (CR 707.2), each symbol rewritten by symbolAdds, CR
--- 106.8's half asked per hybrid symbol. Charmed Pendant's "for each colored
--- mana symbol" reads the colored symbols only (coloredAdds).
+-- Bloom Tender's "for each color among" (CR 105.2, 608.2h) reads every zone,
+-- the filter confining it.
 --
 -- `you` is the ability's controller (CR 109.5): the player who activated it (CR
 -- 113.8), or Nothing for the source's controller (youOf).
@@ -211,7 +188,7 @@ producedAsking you bound asked acquisition oid gs production =
            in -- docs/decisions/which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md
               -- A type noted twice is offered twice; manaOptionsReading and
               -- Cost.tapForManaWith each collapse alike options, so a run of
-              -- one type asks nothing, proved by the scenario
+              -- one type asks nothing:
               -- cr-607-2e-jeweled-amulet-taxed-by-suppression-field-paid-in-one-type-adds-it-unasked.
               maybe (Settles run) (\x -> amongSpread x run) spread
         ManaProduction.CouldProduce could ->
@@ -245,13 +222,14 @@ producedAsking you bound asked acquisition oid gs production =
                     )
                 )
         -- Framed by the slots, so Omnath, Locus of All's "its colors" reads the card
-        -- its own look bound; its reveal scenario in data/scenarios proves it.
+        -- its own look bound
+        -- (omnath-locus-of-all-reveals-a-three-symbol-card-*).
         ManaProduction.ColorAmong (ColorAmong.MkColorAmong matching spread) ->
           let colorsOf other = maybe Set.empty (\view -> if Filter.matches framed view matching then Filter.colors view else Set.empty) (viewOf other)
               found = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keysSet (GameState.objects gs))))
            in maybe (Settles found) (\x -> amongSpread x found) spread
         -- An object a slot names is read off CR 608.2h's last known information
-        -- once gone, Charmed Pendant's milled card exiled in response.
+        -- once gone.
         ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf matching reading) ->
           let costOf other = foldMap (\view -> if Filter.matches framed view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (viewOf other)
               adds symbol = case reading of
@@ -276,8 +254,8 @@ data Asked = MkAsked
 -- `oid` itself is among them where the filter matches it
 -- (docs/decisions/whether-a-permanent-is-asked-what-it-could-itself-produce.md).
 -- Its own answer is read from its controller's seat, whoever activated the
--- ability, proved by
--- cr-109-5-exotic-orchard-under-piracy-reads-the-orchard-itself. For its
+-- ability
+-- (cr-109-5-exotic-orchard-under-piracy-reads-the-orchard-itself). For its
 -- controller, the asking ability's part of it is the answer being worked out,
 -- which adds nothing (askedOn), and its other mana abilities add theirs.
 askedBy :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Asked -> ObjectId.ObjectId -> GameState.GameState -> CouldProduce.CouldProduce -> Set.Set ObjectId.ObjectId
@@ -352,8 +330,8 @@ data Asking
   deriving (Eq, Show)
 
 -- What a sweep over the sources of one board gathers of it once: its
--- replacements of mana (Replacement.manaRewrites) for one activator, and what
--- its permanents could produce.
+-- replacements of mana for one activator, and what its permanents could
+-- produce.
 data Readings = MkReadings
   { readRewrites :: ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite],
     readAsked :: Asked
@@ -378,8 +356,8 @@ latestTapProduced oid =
 
 -- CR 106.3: what one AddMana instruction's production comes to on a board --
 -- a settled run of mana, possibly empty (CR 106.5's undefined type adds none),
--- or CR 105.4's choice among two or more types, made once for the instruction
--- or once per unit as the spread says (`choicesOf`).
+-- or CR 105.4's choice among two or more types, made as the spread says
+-- (`choicesOf`).
 data Produced
   = Settles [ManaType.ManaType]
   | Offers ColorSpread.ColorSpread (NonEmpty.NonEmpty ManaType.ManaType)
@@ -398,19 +376,15 @@ sameShape left right = case (left, right) of
   _ -> False
 
 -- CR 106.8: every run a PerSymbol production adds `howMany` times over, a half
--- per hybrid symbol each time; deduplicated as choicesOf is, the order a pool
--- never keeps left out.
+-- per hybrid symbol each time; deduplicated as choicesOf is.
 symbolRuns :: Int -> [(ManaSymbol.ManaSymbol, NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType]))] -> [[ManaType.ManaType]]
 symbolRuns howMany symbols =
   ListUtils.nubOrd (fmap (List.sort . Foldable.concat) (Monad.replicateM howMany (fmap Foldable.concat (traverse (fmap snd . NonEmpty.toList . snd) symbols))))
 
--- CR 105.4: every way `howMany` units of an offer can be chosen. One
--- colour repeats a single pick; any combination is each multiset of picks, the
--- order a pool never keeps (Parun.Types.Mana) left out, so Wizard's Rockets'
--- X of 3 is 35 choices and not 125. Different colours is each subset of a
--- type per run (colorRuns), so Firemind Vessel's two are ten choices
--- (Parun.ManaSpec's Firemind Vessel case); a shorter last run is each
--- assignment instead, the order a pool never keeps again left out.
+-- CR 105.4: every way `howMany` units of an offer can be chosen, the order a
+-- pool never keeps (Parun.Types.Mana) left out. Different colours is each
+-- subset of a type per run (colorRuns; Parun.ManaSpec's Firemind Vessel case);
+-- a shorter last run is each assignment instead.
 choicesOf :: Int -> ColorSpread.ColorSpread -> NonEmpty.NonEmpty ManaType.ManaType -> [[ManaType.ManaType]]
 choicesOf howMany spread offered =
   let assigned runs types = case runs of
@@ -456,15 +430,12 @@ colorRuns perColor howMany
 -- Not filtered on {T}: CR 106.12's narrowing is applied by the Capacity reading
 -- each route's own cost (manaSourcesGiven).
 --
--- The outer list is the options, each carrying the cost CR 602.2b makes its
--- activation pay and the ability's printed "activate only ..." rider (CR
--- 602.5), which travels to the Capacity because a mana ability has no stack
--- window to be gated in (CR 605.3b). The inner list is that activation's yield
--- in printed order (CR 608.2c): Sol Ring is one option adding two mana, an
--- Urborg'd Mountain two options of one mana each.
+-- The outer list is the options, each carrying its activation cost and the
+-- ability's "activate only ..." rider (CR 602.5), which travels to the Capacity
+-- because a mana ability has no stack window to be gated in (CR 605.3b). The
+-- inner list is that activation's yield in printed order (CR 608.2c).
 --
--- Both halves read through the projection, so Humility strips a creature's
--- printed mana ability and CR 305.6's intrinsic one, the second through
+-- CR 305.6's intrinsic mana is read through
 -- Parun.Engine.Subtype.intrinsicManaOf, which Filter.HasActivatedAbility shares
 -- so that the two cannot disagree.
 --
@@ -472,25 +443,22 @@ colorRuns perColor howMany
 -- 305.6). A regression fence: no Modification.CardType Replace writer in the
 -- pool leaves a basic land type on a nonland (CR 205.1a).
 --
--- A choose-two ability's options are the legal pairs (Modal.selectionClauses),
--- each the concatenation of its modes' yields. A mode adding no mana
--- contributes an empty route, which the supply model ignores.
+-- A mode adding no mana contributes an empty route, which the supply model
+-- ignores.
 --
--- Takes the source's projection (sourceProjection), because every caller asks
--- this of every source a player controls, and a fresh gather per source is slow
--- (#200).
+-- Takes the source's projection (sourceProjection): a fresh gather per source
+-- is slow.
 --
 -- The third element is the ability itself, which CR 602.5b's counted rider
 -- needs; Nothing for CR 305.6's intrinsic route.
 --
 -- The fourth element is the selection's clauses in printed order, each with the
 -- mana it offers: a clause whose printed "if" (Clause.condition) fails on this
--- board offers none (CR 608.2c), read from the activator's seat (youOf).
--- Parun.ManaSpec's Synthetic Confluence Obelisk group proves it. Every clause
--- is carried, offering or not, because the cost can flip the "if" and
+-- board offers none (CR 608.2c), read from the activator's seat (youOf;
+-- Parun.ManaSpec's "Synthetic Confluence Obelisk"). Every clause is carried,
+-- offering or not, because the cost can flip the "if" and
 -- Parun.Engine.Cost.tapForManaWith decides it again once the cost is paid; CR
--- 405.6c's other effects are run from there. The mana is split off by
--- ManaAbility.manaProduced, so the rules core stays off effect identity.
+-- 405.6c's other effects are run from there.
 --
 -- A clause's CR 118.12 cost (Rhystic Cave's "unless any player pays {1}") is
 -- offered here as if nobody will pay and asked in
@@ -516,21 +484,18 @@ manaRoutesOfGiven activator pc oid gs =
 -- spent (CR 603.2h).
 --
 -- Each addition is beside how things stand as it is reached, an ability having
--- a route per way its own earlier instructions could go (Foresight.foresee):
--- Empowered Autogenerator's activation counts the counter it puts on first. One
--- `Resolving` has followed them.
+-- a route per way its own earlier instructions could go (Foresight.foresee).
+-- One `Resolving` has followed them.
 --
 -- Each beside its ability's target slots, none for a mana ability (CR 605.1a).
 producingRoutesOfGiven :: Maybe PlayerId.PlayerId -> Asking -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [((Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [(Foresight.Foreseen, ManaAddition.ManaAddition)])]), Map.Map SlotName.SlotName TargetSlot.TargetSlot)]
 producingRoutesOfGiven activator asking pc oid gs =
   let everyAbility = asking == Hypothetically
-      -- CR 113.6 / 113.6m: only the routes functioning in the object's zone,
-      -- as Parun.Engine.Activatable.abilitiesForGiven reads it: Jack-o'-Lantern
-      -- in a graveyard offers its "Exile this card from your graveyard" and an
-      -- Ashnod's Altar there nothing, which data/scenarios'
-      -- ashnod-s-altar-in-a-graveyard-offers-no-mana proves. CR 305.6's
-      -- intrinsic route states no zone either; that gate is a fence, {T} being
-      -- unpayable off the battlefield. An id that has ceased keeps every route.
+      -- CR 113.6 / 113.6m: only the routes functioning in the object's zone: an
+      -- Ashnod's Altar in a graveyard offers nothing
+      -- (ashnod-s-altar-in-a-graveyard-offers-no-mana). CR 305.6's intrinsic
+      -- route states no zone either; that gate is a fence, {T} being unpayable
+      -- off the battlefield. An id that has ceased keeps every route.
       home = Vanguard.homeZoneOf oid gs
       functionsHere ability = maybe True (\zone -> AbilityZone.functionsIn home (PC.delayedAbilities pc) zone ability) zoneNow
       zoneNow = fmap Object.zone (Game.lookupObject oid gs)
@@ -652,8 +617,7 @@ settledCaps context oid gs clauses =
 
 -- CR 106.7: does what this permanent could produce turn on how many cards a
 -- hand holds (settledCaps) or a library does (Foresight.unseen), or on which a
--- graveyard does (Foresight.beginnings)? Parun.Engine.Cost.castMoveQuiet asks it
--- of a board a card is about to leave any of them on.
+-- graveyard does (Foresight.beginnings)?
 producesByCards :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Bool
 producesByCards pc oid gs =
   let fromHidden effect = case ManaAbility.slotSettled effect of
@@ -688,7 +652,7 @@ yieldsByCards clause additions =
 
 -- The amounts CR 106.7's question reads a count at where nothing on the board
 -- settles it: none leaves Red Mana Battery's own {R} alone, and a ManaR row can
--- ask for two (Damping Sphere).
+-- ask for two.
 assumedAmounts :: NonEmpty.NonEmpty Natural.Type.Natural
 assumedAmounts = 0 :| [1, 2]
 
@@ -726,12 +690,12 @@ sourceProjection pcs oid gs
 --
 -- CR 613.1f: the name as the ability named `reader` means it
 -- (Binding.nameAsRead), so one acquired from a lending card reads that card's
--- declaration, proved by
--- myr-welder-s-acquired-mana-carries-the-delayed-trigger-of-its-card.
+-- declaration
+-- (myr-welder-s-acquired-mana-carries-the-delayed-trigger-of-its-card).
 --
 -- CR 611.2a: its stated duration begins now, read against `resolution` and the
--- slots it binds as Expiry.arm reads them (Nothing and none for mana paid
--- inline). One that never begins creates no ability (CR 611.2b).
+-- slots it binds (Nothing and none for mana paid inline). One that never begins
+-- creates no ability (CR 611.2b).
 spendTriggerOf :: Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> WhenSpent.WhenSpent -> Maybe SpendTrigger.SpendTrigger
 spendTriggerOf resolution bound reader controller source gs whenSpent = do
   ability <- Projection.declaredDelayedAbility source (Binding.nameAsRead reader (WhenSpent.ability whenSpent)) gs
@@ -747,9 +711,8 @@ spendTriggerOf resolution bound reader controller source gs whenSpent = do
         SpendTrigger.expiry = expiry
       }
 
--- Every way this object could be tapped for mana, as the cost CR 602.2b makes
--- that activation pay paired with the mana it adds: one entry per (route,
--- colour choice) pair.
+-- Every way this object could be tapped for mana: one entry per (route, colour
+-- choice) pair.
 --
 -- Deduplicated by the whole option, the ability it came from included. Two
 -- routes producing identical mana for an identical cost off the same ability
@@ -759,14 +722,15 @@ spendTriggerOf resolution bound reader controller source gs whenSpent = do
 manaOptionsOf :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsOf activator oid gs = manaOptionsReading activator Activating (readingsOf gs activator) Map.empty oid gs
 
--- The same options against a pre-projected board (#200), as the source's
--- controller would activate them.
+-- The same options against a pre-projected board, as the source's controller
+-- would activate them.
 manaOptionsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsOfGiven pcs oid gs = manaOptionsReading Nothing Activating (readingsOf gs Nothing) pcs oid gs
 
 -- The same options. Asked Hypothetically, every ability counts
--- (producingRoutesOfGiven) and no cost limits an amount (additionRuns). `readings` is readingsOf of `gs` for this
--- `activator`, which a sweep gathers once.
+-- (producingRoutesOfGiven) and no cost limits an amount (additionRuns).
+-- `readings` is readingsOf of `gs` for this `activator`, which a sweep gathers
+-- once.
 manaOptionsReading :: Maybe PlayerId.PlayerId -> Asking -> Readings -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsReading activator asking readings pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsReading activator asking readings readings Map.empty gs pcs oid gs))
 
@@ -780,9 +744,10 @@ manaOptionsReading activator asking readings pcs oid gs = ListUtils.nubOrd (fmap
 -- half on `resolving`, the one its payment left (Nothing: the same). CR 605.3b
 -- resolves the ability once its cost is paid, so its counts (CR 608.2h), the
 -- replacements modifying it (CR 106.12b, 614.4) and the pool a doubling adds to
--- (CR 701.10f) are that board's. Proved by data/scenarios/mana-activator's
--- Nyxbloom Ancient and Cabal Coffers scenarios and
--- data/scenarios/doubling-cube-doubles-what-its-own-cost-leaves.json.
+-- (CR 701.10f) are that board's
+-- (cr-605-3b-phyrexian-tower-sacrificing-nyxbloom-ancient-adds-two-black,
+-- cr-608-2h-cabal-coffers-counts-the-swamps-left-once-its-cost-is-paid,
+-- data/scenarios/doubling-cube-doubles-what-its-own-cost-leaves.json).
 --
 -- `asking` is Activating, or Resolving for an instruction reached.
 manaRepricingsGiven :: Asking -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
@@ -801,17 +766,14 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
       -- CR 106.6, stamped from the instruction that adds the unit: the
       -- restriction is the addition's (CR 106.6a), so a route mixing a
       -- restricted addition with an unrestricted one yields units that differ.
-      -- Parun.Engine.Cost.payMana refuses to spend it on the wrong thing
-      -- (spendableFor), and payableResolutionsGiven keeps the offer in step.
       --
       -- The rider is stamped the same way (Boseiju, Who Shelters All) but never
       -- consulted on the offer side: it narrows nothing about what the mana may
-      -- pay for. Parun.Engine.ManaRider reads it off the payment CR 400.7d
-      -- recorded.
+      -- pay for.
       --
       -- CR 106.4's retention is stamped here whether the ability is paid inline
-      -- or resolved off the stack. Parun.ManaSpec's Synthetic Lasting Spring
-      -- group proves this road.
+      -- or resolved off the stack (Parun.ManaSpec's "Synthetic Lasting
+      -- Spring").
       --
       -- CR 106.6's third shape too, under the ability's controller (CR 113.8).
       unitFor reader addition manaType =
@@ -830,12 +792,10 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
             ManaUnit.producer = producerOf here oid gs,
             ManaUnit.undecided = False
           }
-      -- CR 106.3's count, read off the board: Cabal Coffers' "Add {B} for each
-      -- Swamp you control" is one instruction whose size the board settles as
-      -- it is carried out. manaSuppliesGiven measures CR 605.3a's offer off
-      -- this very yield, save a count reading a slot the cost binds, which the
-      -- payment and the supply read off the priced half instead
-      -- (manaRepricingsGiven).
+      -- CR 106.3's count, read off the board. manaSuppliesGiven measures CR
+      -- 605.3a's offer off this very yield, save a count reading a slot the
+      -- cost binds, which the payment and the supply read off the priced half
+      -- instead (manaRepricingsGiven).
       --
       -- The perspective is the ability's controller (youOf); an object nobody
       -- controls leaves it unset, and a "you" filter then matches nobody. A
@@ -855,17 +815,14 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
       howManyIn board context addition = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.viewWithLastKnownAnywhere board) context board oid (ManaAddition.count addition))))
       -- "Any one color" is one CR 105.4 choice per instruction, so the count
       -- replicates the unit after the type is picked: two of any one color
-      -- offer five options, not twenty-five. Proved in data/scenarios/mana by
-      -- Loot, the Pathfinder. "In any combination of colors" is a choice per
-      -- unit instead (`choicesOf`).
+      -- offer five options, not twenty-five
+      -- (cr-105-4-106-3-three-mana-of-one-colour-come-off-one-activation). "In
+      -- any combination of colors" is a choice per unit instead (`choicesOf`).
       --
       -- CR 106.4's recipient rides the same instruction: the units are grouped
       -- under the reference naming whose pool they go to. Two additions naming
       -- one reference append in printed order, which is why the combine is
       -- flipped: Map.insertWith hands the new value first.
-      --
-      -- Each part remembers its clause's position, so the option can hand every
-      -- clause its own share (ManaOption.steps) beside the whole yield.
       pooled :: [(PlayerRef.PlayerRef, [ManaUnit.ManaUnit])] -> Map.Map PlayerRef.PlayerRef Mana.Mana
       pooled = Foldable.foldl' (\acc (ref, units) -> Map.insertWith (\new old -> Mana.MkMana (unitsOf old <> unitsOf new)) ref (Mana.MkMana units) acc) Map.empty
       expand ((cost, restrictions, ability, clauses), targets) =
@@ -901,10 +858,10 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
               )
       -- CR 106.12b / 614.1a: a route produces what each outcome of the ManaR
       -- rows applying to it makes of it: retyped, resized and then multiplied,
-      -- one option per outcome (Replacement.manaRewrites). Read here, so CR
-      -- 106.7's "could produce", the offer and the payment all see it. Each
-      -- half is asked at its own amount, which a row's `atLeast` reads; halves
-      -- whose outcomes differ stand beside each other as additionRuns' do.
+      -- one option per outcome. Read here, so CR 106.7's "could produce", the
+      -- offer and the payment all see it. Each half is asked at its own amount,
+      -- which a row's `atLeast` reads; halves whose outcomes differ stand
+      -- beside each other as additionRuns' do.
       --
       -- The {T} gate is CR 106.12's definition of tapping for mana: Mana
       -- Reflection does not double a route without {T}, and False Dawn's row
@@ -960,8 +917,7 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
       -- (Gaea's Cradle).
       --
       -- What the ability's own instructions settle first reads the same
-      -- amounts, up to what public information allows (settledCaps):
-      -- Metalworker's revealed cards.
+      -- amounts, up to what public information allows (settledCaps).
       --
       -- A count naming a triggered ability's event player is asked of each
       -- player: Blinkmoth Urn's "that player".
@@ -1039,12 +995,10 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
    in Foldable.concatMap expand (producingRoutesOfGiven activator asking here oid gs)
 
 -- Every unit one option adds, whoever gets it, in printed order within each
--- recipient's share (Parun.Types.ManaOption.yield).
+-- recipient's share.
 --
--- CR 106.7's question and CR 106.12a's are both recipient-BLIND -- "the type of
--- mana a permanent could produce", and whether an activation produced mana at
--- all -- so both read this rather than the map. Whose pool it lands in is
--- recipientsOf's question, and only the payment and the supply model ask it.
+-- CR 106.7's question and CR 106.12a's are both recipient-BLIND, so both read
+-- this rather than the map.
 yieldUnits :: ManaOption.ManaOption -> [ManaUnit.ManaUnit]
 yieldUnits option = Foldable.concatMap unitsOf (Map.elems (ManaOption.yield option))
 
@@ -1076,11 +1030,10 @@ colors :: NonEmpty.NonEmpty ManaType.ManaType
 colors = fmap ManaType.Colored (Color.White :| [Color.Blue, Color.Black, Color.Red, Color.Green])
 
 -- CR 106.12b's "instead of any other ... amount": the option's units, in
--- clause order, cut or extended to `n`, its yield rebuilt from its steps. An
--- extension repeats the last unit, stamps and all, which is CR 106.6a's
--- reading of an increase. A clause keeps a recipient whose share went, empty,
--- and an option producing nothing stays so: the rule modifies only an event
--- producing mana.
+-- clause order, cut or extended to `n`. An extension repeats the last unit,
+-- stamps and all, which is CR 106.6a's reading of an increase. A clause keeps a
+-- recipient whose share went, empty, and an option producing nothing stays so:
+-- the rule modifies only an event producing mana.
 resized :: Natural.Type.Natural -> ManaOption.ManaOption -> ManaOption.ManaOption
 resized n option =
   let tagged = do
@@ -1114,8 +1067,7 @@ multiplied k option =
 
 -- CR 607.2d's production-time capture: what the source had chosen as it entered
 -- (CR 614.1c), baked onto every unit it adds so that a CR 106.6 restriction can
--- still ask about it once the source is gone
--- (Parun.Types.ManaUnit.sourceChoices).
+-- still ask about it once the source is gone.
 --
 -- Read off the object, not the projection: CR 614.1c's choice is
 -- per-incarnation base state no layer writes, so a Clone answers with the
@@ -1126,8 +1078,8 @@ multiplied k option =
 --
 -- Nothing where the source chose nothing or where `restriction`, the adding
 -- instruction's, reads no choice, so mana no rule tells apart (CR 106.6) stays
--- equal and spending it asks nothing, proved by
--- cr-106-6-two-thriving-groves-of-different-colors-make-green-mana-alike. Own
+-- equal and spending it asks nothing
+-- (cr-106-6-two-thriving-groves-of-different-colors-make-green-mana-alike). Own
 -- in place of the acquisition, which the restriction never reads, for that
 -- reason.
 sourceChoicesOf :: Maybe ManaRestriction.ManaRestriction -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe SourceChoices.SourceChoices
@@ -1142,18 +1094,16 @@ sourceChoicesOf restriction acquisition oid gs = case Game.lookupObject oid gs o
 restrictionReads :: (Filter.Type.Filter Keyword.Keyword -> Bool) -> ManaRestriction.ManaRestriction -> Bool
 restrictionReads asks = Monoid.getAny . Const.getConst . Children.manaRestrictionChildren Children.manaLeaves {Children.manaCriterion = Const.Const . Monoid.Any . asks}
 
--- CR 106.3: what this object's mana names as its producer
--- (Parun.Types.ManaUnit.producer): the object itself wherever any object could
--- ask after mana it produced (Filter.PaidWithManaFromSource), and Nothing
--- otherwise.
+-- CR 106.3: what this object's mana names as its producer: the object itself
+-- wherever any object could ask after mana it produced
+-- (Filter.PaidWithManaFromSource), and Nothing otherwise.
 --
 -- Asked of the producer's projection as the mana is made, and of every object's
 -- copiable values (CR 707.2): a layer-4 or layer-6 removal can end before the
 -- mana is spent, and the producer can become a copy of any object holding the
--- ability before then. Proved by
--- data/scenarios/tecutlan-discovers-with-mana-it-made-while-blood-moon-had-taken-its-trigger.json
--- and
--- data/scenarios/thespian-s-stage-copying-tecutlan-discovers-with-mana-it-made-before.json.
+-- ability before then
+-- (tecutlan-discovers-with-mana-it-made-while-blood-moon-had-taken-its-trigger,
+-- thespian-s-stage-copying-tecutlan-discovers-with-mana-it-made-before).
 --
 -- `here` is `oid`'s projection on `gs`.
 producerOf :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
@@ -1176,15 +1126,14 @@ triggerReadsProducer =
         }
 
 -- CR 607.2a's production-time capture: the last card exiled with this source,
--- where `restriction` asks for it, baked onto every unit it adds
--- (Parun.Types.ManaUnit.sourceLastExiled). Only a card the mana ability named
--- `reader`, come with `acquisition`, is linked to counts (Game.linkedPile), so
--- one the source acquired with its exiling twin reads that twin's pile alone
--- (CR 607.5), proved by
+-- where `restriction` asks for it, baked onto every unit it adds. Only a card
+-- the mana ability named `reader`, come with `acquisition`, is linked to counts
+-- (Game.linkedPile), so one the source acquired with its exiling twin reads
+-- that twin's pile alone (CR 607.5):
 -- data/scenarios/mana-source/cr-607-5-myr-welder-s-acquired-ice-cauldron-mana-casts-what-its-pair-exiled.json.
 --
 -- Nothing once that card has left exile, rather than the one exiled before it
--- (Ice Cauldron's 2004-10-04 ruling), proved by
+-- (Ice Cauldron's 2004-10-04 ruling):
 -- data/scenarios/mana-source/cr-607-2a-ice-cauldron-s-mana-casts-nothing-once-the-last-card-it-exiled-is-cast.json.
 -- Its row is kept by LinkReaders.countsOwnExiles, and ids ascend in arrival
 -- order, so a departed card with a later id was exiled later.
@@ -1204,13 +1153,11 @@ lastExiledWith restriction reader acquisition oid gs = do
 -- The production-time tags (Parun.Types.ProductionTag) every mana this object
 -- adds will carry. The one place they are decided, for the payment path and a
 -- resolving ability's producer (CR 605.4a, 605.5a) alike. Captured rather than
--- looked up later because the mana outlives the source (Parun.Types.ManaUnit).
+-- looked up later because the mana outlives the source.
 --
 -- Reads the source because mana produced by an ability has that ability's
--- source (CR 106.3, 113.7). CR 107.4h's snow source is one with CR 205.4g's
--- supertype; Forsworn Paladin's "mana from a Treasure" asks CR 205.3g's
--- artifact subtype, and Shadow the Hedgehog's "mana from an artifact" CR
--- 205.2a's card type.
+-- source (CR 106.3, 113.7): CR 107.4h's snow source, Forsworn Paladin's "mana
+-- from a Treasure", Shadow the Hedgehog's "mana from an artifact".
 --
 -- CR 205.4g is permanent-scoped, so the snow read would be too narrow for a
 -- source that is not a permanent; the one such source in the pool,
@@ -1223,22 +1170,13 @@ productionTagsGiven here oid gs =
   let characteristics = maybe here LastKnown.characteristics (Game.lastKnownOf oid gs)
    in Set.unions
         [ Set.map ProductionTag.Supertype (Set.intersection taggedSupertypes (PC.supertypes characteristics)),
-          -- Forsworn Paladin's "mana from a Treasure" and Bat Colony's "mana from a
-          -- Cave", read off the same source and by the same rule: CR 106.3 names the
-          -- source, and having a subtype is CR 205.3a where being snow is CR
-          -- 205.4g's supertype. Independent axes, so the answer is a union rather
-          -- than a choice.
           Set.map ProductionTag.Subtype (Set.intersection taggedSubtypes (PC.subtypes characteristics)),
-          -- Shadow the Hedgehog's "mana from an artifact" and Inga and Esika's "mana
-          -- from creatures", the same read a third axis over: CR 205.2a's card type,
-          -- and independent of the other two -- a snow Treasure token is all three at
-          -- once, which is why this stays a union.
           Set.map ProductionTag.CardType (Set.intersection taggedCardTypes (PC.cardTypes characteristics))
         ]
 
 -- The supertypes a unit's ProductionTag.Supertype records of its source: snow,
--- which {S} asks about (CR 107.4h), and basic, Imperiosaur's. taggedSubtypes's
--- reason for not stamping them all, and its lint.
+-- which {S} asks about (CR 107.4h), and basic, Imperiosaur's. Only the ones a
+-- card asks about, for taggedSubtypes's reason and under its lint.
 taggedSupertypes :: Set.Set Supertype.Supertype
 taggedSupertypes = Set.fromList [Supertype.Basic, Supertype.Snow]
 
@@ -1251,11 +1189,10 @@ taggedSupertypes = Set.fromList [Supertype.Basic, Supertype.Snow]
 taggedSubtypes :: Set.Set Subtype.Subtype
 taggedSubtypes = Set.fromList [Subtype.Cave, Subtype.Desert, Subtype.Treasure]
 
--- The card types a unit's ProductionTag.CardType records of its source: the ones
--- a card asks about, Shadow the Hedgehog's artifact, Inga and Esika's creature
--- and Imperiosaur's land (CR 205.4c: a basic land is a land, so a basic
--- permanent Darksteel Mutation unlanded pays nothing). taggedSubtypes's reason
--- for not stamping them all, and its lint.
+-- The card types a unit's ProductionTag.CardType records of its source: only
+-- those a card asks about, for taggedSubtypes's reason and under its lint.
+-- Land is Imperiosaur's: a basic permanent that is no land pays nothing (CR
+-- 205.4c).
 taggedCardTypes :: Set.Set CardType.CardType
 taggedCardTypes = Set.fromList [CardType.Artifact, CardType.Creature, CardType.Land]
 
@@ -1270,12 +1207,13 @@ typesOf = fmap ManaUnit.manaType . unitsOf
 -- CR 106.7's shape: every mana type this object could produce, flattened across
 -- its yields and deduplicated. It says nothing about how much a single
 -- activation adds; conflating it with manaYieldsOf makes Sol Ring read as a
--- choice between two singles, which
--- mana/cr-118-3-a-lone-sol-ring-pays-2-but-not-3 disproves.
+-- choice between two singles
+-- (mana/cr-118-3-a-lone-sol-ring-pays-2-but-not-3).
 --
 -- A permanent that has ceased answers what it could as it left (CR 608.2h,
--- LastKnown.couldProduce), proved by Mana Web's and Squandered Resources'
--- scenarios. docs/decisions/when-a-departed-lands-could-produce-is-measured.md.
+-- LastKnown.couldProduce;
+-- mana-web-reads-a-tapped-land-bounced-with-its-trigger-on-the-stack).
+-- docs/decisions/when-a-departed-lands-could-produce-is-measured.md.
 manaTypesOf :: ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
 manaTypesOf oid gs = manaTypesReading (readingsOf gs Nothing) Map.empty oid gs
 
@@ -1288,16 +1226,15 @@ manaTypesReading readings pcs oid gs = case Game.lastKnownOf oid gs of
 couldProduce :: GameState.GameState -> ObjectId.ObjectId -> Set.Set ManaType.ManaType
 couldProduce gs oid = Set.fromList (manaTypesOf oid gs)
 
--- CR 107.4e's {2/X} half: the generic mana its OTHER way costs. The one place
--- that number is written, and it is fixed rather than carried because
--- Parun.Types.ManaSymbol.MonocoloredHybrid is only CR 107.4's {2/W}..{2/G}, and
--- every one of those is a two.
+-- CR 107.4e's {2/X} half: the generic mana its OTHER way costs. Fixed rather
+-- than carried because Parun.Types.ManaSymbol.MonocoloredHybrid is only CR
+-- 107.4's {2/W}..{2/G}.
 monocoloredHybridGeneric :: Natural.Type.Natural
 monocoloredHybridGeneric = 2
 
--- CR 118.7e's and 106.8's "one half of that symbol": a coloured or colourless
--- half is an OfType, a generic half a Generic. Nothing for every symbol with
--- one half, and deduplicated so the degenerate `Hybrid t t` offers one half.
+-- CR 118.7e's and 106.8's "one half of that symbol". Nothing for every symbol
+-- with one half, and deduplicated so the degenerate `Hybrid t t` offers one
+-- half.
 --
 -- CR 107.4f's Phyrexian symbol is not here: CR 118.7f gives such a reduction
 -- one mana of the symbol's colour with no choice (reducingManaTypeOf), and CR
@@ -1315,8 +1252,7 @@ hybridHalvesOf symbol = case symbol of
   ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian a b) ->
     Just (ListUtils.nubOrd [ManaSymbol.OfType (ManaType.Colored a), ManaSymbol.OfType (ManaType.Colored b)])
   ManaSymbol.Snow -> Nothing
-  -- {X} offers no halves to choose between, CR 107.3 making it a value a player
-  -- announces rather than a way of paying one symbol. Reached with the symbol
+  -- {X} offers no halves to choose between (CR 107.3). Reached with the symbol
   -- still unsubstituted wherever a PRINTED cost is read ahead of any
   -- announcement, which grantedForetellCost does; a cost being TOTALLED never
   -- carries one, CR 601.2b preceding CR 601.2f.
@@ -1327,10 +1263,9 @@ hybridHalvesOf symbol = case symbol of
   ManaSymbol.Endless _ -> Nothing
 
 -- CR 106.8-106.11: the ways an effect adding the mana one symbol represents
--- can go, each half (hybridHalvesOf) beside the mana it adds. A generic number
--- adds that much colorless (CR 106.10), a Phyrexian symbol its colour (CR
--- 106.9), {S} colorless (CR 106.11), and {X} nothing, read off a permanent's
--- mana cost as 0 (CR 107.3g; Elemental Resonance's ruling, 2006-05-01).
+-- can go, each half (hybridHalvesOf) beside the mana it adds. {X} adds nothing,
+-- read off a permanent's mana cost as 0 (CR 107.3g; Elemental Resonance's
+-- ruling, 2006-05-01).
 symbolAdds :: ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType])
 symbolAdds symbol =
   let plain one = case one of

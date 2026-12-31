@@ -3894,6 +3894,7 @@ effectIsImpossible asked resolution gs effect =
         -- drops before this is asked.
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
+        Effect.ResetCommanderTax {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals {} -> False
@@ -4226,6 +4227,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.GrantCopyCast {} -> False
         Effect.GrantLookAtExiled {} -> False
         Effect.MakePlotted {} -> False
+        Effect.PromoteToCommander {} -> False
         Effect.MakeForetold {} -> False
         Effect.MakeWarped {} -> False
         Effect.ForEach {} -> False

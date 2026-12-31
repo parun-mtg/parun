@@ -67,7 +67,7 @@ throughout. Rules only: the incidents behind them are in git history.
   ability marked `new` owes a scenario; a shared one does too unless a test of
   the card it names exercises it. A passage it stops at that the DSL expresses
   is a missing wording: add it to `Parun.Oracle.Syntax` rather than hand-write
-  the card, unless only that card says it.
+  the card. One only that card says may go in the phrase book.
 
 - `Parun.Oracle.Syntax` reads Oracle text into abilities, by a grammar that
   words them too. `Parun.OracleReadingSpec` holds each card to it: text it
@@ -80,3 +80,15 @@ throughout. Rules only: the incidents behind them are in git history.
   so words another says better are `Scope.rarely`, not left unwritten. A card
   whose text does not has a marker in `data/oracle-reworded/`; `parun oracle`
   syncs them and counts the cards read in full by how near their wording comes.
+
+- `Parun.Oracle.Syntax.PhraseBook` holds wordings only one card has: a table of
+  fixed phrases and the DSL value each stands for, offered wherever the grammar
+  takes a value of that kind.
+
+  - An entry is the smallest passage the grammar can't take, never a card's
+    whole text, and names no card.
+  - It must be all that stops its card: with it the card reads in full.
+  - A wording two cards share goes in the grammar. Once the grammar reads an
+    entry's phrase, delete the entry.
+  - At most 50 entries, the more played card first. A one-off left out needs no
+    issue: its marker in `data/oracle-unrendered/` stays.

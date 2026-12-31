@@ -1188,7 +1188,7 @@ arrivalsIfRead matching delayed ability bindings =
         TriggerCondition.PermanentSacrificed {} -> slot == Binding.became
         TriggerCondition.AbilityActivated {} -> slot == Binding.became || slot == Binding.sacrificedPermanent
         TriggerCondition.Enters {} -> slot == Binding.attachedHost
-        TriggerCondition.SpellCast {} -> slot == Binding.castSpellTargets
+        TriggerCondition.SpellCast {} -> slot == Binding.castSpellTargets || slot == Binding.sacrificedPermanent
         TriggerCondition.AnyOf conditions -> Foldable.all (unnamed slot) (filter (binds slot) conditions)
         TriggerCondition.CausedBy narrowed -> unnamed slot (CausedBy.condition narrowed)
         _ -> False
@@ -1740,7 +1740,7 @@ eventTriggersGiven scope standing events gs =
       -- (data/scenarios/keyword-trigger/cr-613-1f-imoti-grants-a-six-drop-spell-cascade.json).
       -- The face only gates a spell with a card behind it.
       spellCast event = case event of
-        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
+        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
           Nothing -> Map.empty
           Just _ ->
             let pc = Projection.project spell gs

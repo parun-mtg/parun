@@ -27,6 +27,7 @@ import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Claim as Claim
 import qualified Parun.Engine.Combat as Combat
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
@@ -918,6 +919,19 @@ makePlotted :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 makePlotted resolution ref =
   State.modify' $ \gs ->
     Foldable.foldr Plot.becomePlotted gs (Slots.objectRefObjects resolution gs ref)
+
+-- CR 903.3: a designation given during the game, beside those the decks made.
+promoteToCommander :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+promoteToCommander resolution ref =
+  State.modify' $ \gs ->
+    Foldable.foldr Commander.promote gs (Slots.objectRefObjects resolution gs ref)
+
+-- CR 903.8: the counter Commander.taxedCasts and PlayerRecord.CommanderCasts
+-- both read starts over.
+resetCommanderTax :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
+resetCommanderTax resolution ref =
+  State.modify' $ \gs ->
+    Foldable.foldr Commander.forgetCasts gs (Slots.playerRefPlayers resolution gs ref)
 
 -- CR 702.143d. The payload's reduction is cashed against the exiled card's own
 -- mana cost once, as this effect resolves.

@@ -1587,6 +1587,7 @@ effect context e = case e of
   Effect.GrantCopyCast {} -> []
   Effect.GrantLookAtExiled {} -> []
   Effect.MakePlotted {} -> []
+  Effect.PromoteToCommander {} -> []
   Effect.MakeForetold {} -> []
   Effect.MakeWarped {} -> []
   Effect.ForEach f -> Object.regeneratedEach context f
@@ -1611,6 +1612,7 @@ effect context e = case e of
   Effect.SetLifeTotal {} -> []
   Effect.LoseGame who -> Player.lostGame context who
   Effect.WinGame {} -> []
+  Effect.ResetCommanderTax {} -> []
   Effect.DrawGame {} -> []
   Effect.RedistributeLifeTotals {} -> []
   Effect.IncreaseSpeed {} -> []

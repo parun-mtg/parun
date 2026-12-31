@@ -448,12 +448,12 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
         Binding.setTriggerPlayer pid (Binding.setEventAmount amount Map.empty)
   -- CR 601.2i's spell, as the STACK object, and its caster (CR 112.2). The
   -- caster, targets and X are stamped now because the spell can be gone by
-  -- resolution (CR 608.2h). Also the other player who helped pay, where one
-  -- did.
+  -- resolution (CR 608.2h). Also the other player who helped pay and the
+  -- permanents sacrificed to, where any.
   --
   -- A Self subject binds nothing: it takes the fallthrough.
-  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _)) ->
-    Binding.setAssistingPlayer (Game.assistantOf spell caster gs) (Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty))))
+  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _ sacrificed)) ->
+    Binding.setSacrificed sacrificed (Binding.setAssistingPlayer (Game.assistantOf spell caster gs) (Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty)))))
   -- CR 707.10: magecraft's "or copy" binds the copy, who copied it, and the
   -- copy's X and targets.
   (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy)) ->
@@ -1643,9 +1643,10 @@ eventBindingSlotsSometimes cond = case cond of
   -- can leave none.
   TriggerCondition.PlayerManifestsDread _ -> Set.singleton Binding.became
   -- CR 702.132a's other payer, only where one spent mana on the spell (Yume,
-  -- Chronicler of Valor); a copy was never paid for (CR 707.10).
+  -- Chronicler of Valor), and CR 601.2h's permanents sacrificed to pay, where
+  -- some were; a copy was never paid for (CR 707.10).
   TriggerCondition.SpellCast c
-    | ActingPermanent.Matching _ <- SpellCast.spell c, SpellCast.copies c /= Copies.OnlyCopies -> Set.singleton Binding.assistingPlayer
+    | ActingPermanent.Matching _ <- SpellCast.spell c, SpellCast.copies c /= Copies.OnlyCopies -> Set.fromList [Binding.assistingPlayer, Binding.sacrificedPermanent]
   -- CR 601.2h's life paid and permanents sacrificed, each only where some was.
   TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.lifePaid, Binding.sacrificedPermanent]
   -- CR 706.2's highest result of a numbered roll and its results' total; the

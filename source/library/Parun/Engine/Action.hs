@@ -54,19 +54,8 @@ import qualified Parun.Types.Zone as Zone
 -- effect prohibits, each paired with CR 712.9's chosen face (Nothing where no
 -- face is chosen -- see Parun.Engine.Card.landFaces).
 --
--- ONE LIST PER SOURCE, the split Parun.Engine.Cast.permittedFrom draws for the
--- cast side. The player's OWN hand needs no permission (CR 305.1). The granted
--- piles are a CR 613.11 player-axis grant naming the zone and whose copy of it
--- (Crucible of Worlds, Sen Triplets), or a Play-verb permission's pile narrowed
--- card by card (Serra Paragon). Exile is the object-borne permission CR 716.3d
--- and Effect.GrantPlayFromExile write, read through Cast's own zoneCandidates
--- so the two cannot disagree: exile is filed by owner, and CR 601.3's
--- permission may reach a land somebody else owns. A graveyard card may carry
--- its own (CR 702.187c's mayhem, CastingPermission.PlayFromGraveyard).
---
--- A granted LIBRARY is its top card, Future Sight's land half: the narrowing is
--- Cast.pileCandidates', the one the cast side reads for the other half of that
--- sentence, so neither side can drift from the other about which card is on top.
+-- Exile's permission is read through Cast's own zoneCandidates: exile is filed
+-- by owner, and CR 601.3's permission may reach a land somebody else owns.
 --
 -- The OBJECT-BORNE permission is read with Cast.permitsLandPlayUnderPermission
 -- and not Cast.permitsCastFromExile: the plotted and foretold permissions that
@@ -78,18 +67,13 @@ import qualified Parun.Types.Zone as Zone
 -- data/scenarios/brightclimb-pathway-is-played-as-either-land-face.json).
 --
 -- The PROHIBITION is asked here and not in legalActions' `canPlayLand` gate,
--- because it is per-CARD rather than per-turn: CR 305.2/305.3's limits are about
--- the player and settle the whole list at once, while Null Chamber's is about
--- the land's name and stops one card while leaving the rest playable.
---
--- Asked per land FACE, against the one the player chooses (CR 712.9,
+-- because it is per-CARD rather than per-turn: CR 305.2/305.3's limits settle
+-- the whole list at once, while Null Chamber's stops one card by name. It is
+-- asked per land FACE, against the one the player chooses (CR 712.9,
 -- Cast.playableFaces): a face's ban leaves the other one playable, as CR 712.16
--- has the chooser name one of the two.
---
--- Both are one Filter read against the OBJECT as this zone shows it
--- (Filter.HasChosenName for Null Chamber, City in a Bottle's names beside it),
--- turned up first by CR 406.3a's Cast.turnedUpForPlay: a land exiled face down
--- is face up by the time it is played.
+-- has the chooser name one of the two. The object is read as turned up first
+-- (CR 406.3a, Cast.turnedUpForPlay): a land exiled face down is face up by the
+-- time it is played.
 playableLands :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName)]
 playableLands pid gs = fmap (\(oid, mName, _) -> (oid, mName)) (landPlays (Projection.projectOffBoard gs) (PlayerEffect.applying pid gs) pid gs)
 
@@ -114,10 +98,8 @@ landPlays offBoard effects pid gs =
       -- CR 305.1's own zone, which needs no permission.
       fromHand = Game.zoneMembers Zone.Hand pid gs
       -- The grant narrows no land (Parun.Types.PlayerEffect.PlayLandsFrom), so
-      -- it is asked once per pile rather than per card.
-      --
-      -- Nubbed: two grants naming one pile would otherwise offer every land in
-      -- it twice.
+      -- it is asked once per pile rather than per card. Nubbed: two grants
+      -- naming one pile would otherwise offer every land in it twice.
       --
       -- Read through Cast.pileCandidates and never Game.zoneMembers, so "from
       -- the top of your library" (Future Sight) means one card here as it does
@@ -125,26 +107,23 @@ landPlays offBoard effects pid gs =
       fromGranted = ListUtils.nubOrd (Foldable.concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playLandPiles effects pid gs))
       -- CR 305.1 / 601.3: a Play-verb permission (Serra Paragon) narrows by
       -- card and has a budget, so each land in the piles it opens is asked
-      -- whether a use is left for it, and CR 712.9's chosen face is what is
-      -- asked: Muldrotha's land row admits Zof Consumption as Zof Bloodbog.
+      -- whether a use is left for it, as CR 712.9's chosen face: Muldrotha's
+      -- land row admits Zof Consumption as Zof Bloodbog.
       permitted oid mName = not (Foldable.null (PlayerEffect.landPermissionsFrom pid (Game.castOrigin (Game.zoneOf oid gs)) oid (Cast.asPlayed oid mName gs)))
       fromPermitted = Foldable.concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playPermissionPiles effects pid gs)
       -- Per card instead, because CR 716.3d's permission is state on ONE
       -- incarnation naming ONE player: an exiled one, or a graveyard one
-      -- GrantPlayFromExile's zone wrote it on (Ark of Hunger's "Mill a card.
-      -- You may play that card this turn").
+      -- GrantPlayFromExile's zone wrote it on (Ark of Hunger).
       fromPermission = do
         zone <- [Zone.Exile, Zone.Graveyard]
         oid <- Cast.zoneCandidates zone pid gs
         Monad.guard (Cast.permitsLandPlayUnderPermission pid oid gs)
         pure oid
-      -- CR 702.187c: per card as well, the permission being the card's own
-      -- costless mayhem and the discard that arms it this player's.
+      -- CR 702.187c: per card as well, the permission being the card's own.
       fromMayhem = filter (\oid -> PlayerEffect.mayPlayByMayhem pid oid gs) (Game.zoneMembers Zone.Graveyard pid gs)
       -- CR 601.3 / 305.1: per card too, the permission being an ability the
       -- card has where it lies (CastingPermission.PlayFromGraveyard), so it is
       -- read through the projection and a layer-6 removal takes it away.
-      -- Against `offBoard`'s ONE gather rather than one per card (#6472).
       graveyard = Game.zoneMembers Zone.Graveyard pid gs
       fromGraveyard = filter (\oid -> PlayerEffect.mayPlayFromOwnGraveyard offBoard PermissionVerb.Play pid oid gs) graveyard
       -- Every card here is open whichever land face it is played as.
@@ -154,8 +133,7 @@ landPlays offBoard effects pid gs =
       fromOutside = Game.standInsOf pid gs
    in Foldable.concatMap playable (ListUtils.nubOrd (fromHand <> fromGranted <> fromPermitted <> fromPermission <> fromMayhem <> fromGraveyard <> fromOutside))
 
--- The cards in this player's hand whose text grants CR 116.2e's special action
--- (Circling Vultures).
+-- The cards in this player's hand whose text grants CR 116.2e's special action.
 --
 -- Read through Projection.specialActionsOf (CR 613.1f), since an effect may
 -- take the ability away in the hand: Patriar's Humiliation's perpetual "loses
@@ -169,9 +147,8 @@ discardableCards pid gs =
 -- CR 307.5: the objects granting this player a sorcery-timed special action
 -- (SpecialAction.PerformAsASorcery) they may take now: a face-up plane whose
 -- "you" they are (CR 311.4, 901.6; either member of the planar team, CR
--- 901.12c).
--- data/scenarios/planechase/cr-901-12c-talon-gates-lets-the-planar-controller-s-teammate-suspend-a-card.json
--- proves the teammate's.
+-- 901.12c). data/scenarios/planechase's "CR 901.12c Talon Gates lets the planar
+-- controller's teammate suspend a card" proves the teammate's.
 --
 -- Unprinted: such an action on anything but a plane, which this does not read;
 -- Parun.EffectLintSpec's "only a plane grants a sorcery-timed special action"
@@ -210,20 +187,15 @@ legalMenu pid gs = legalMenuGiven (Snapshot.whole gs) pid
 -- (Engine.priorityDecision).
 legalMenuGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> ([Action.Action], Bool)
 legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
-  let -- CR 305.3: "a player can't play a land, for any reason, if it isn't their
-      -- turn." The one conjunct of CR 116.2a's window that CR 702.8a does NOT
-      -- lift, which is why it is asked here, per PLAYER, while the phase and the
-      -- empty stack are asked per CARD in landTimingOk below. Dryad Arbor's own
-      -- ruling reads the split the same way: a land granted flash "can't be
-      -- played during another player's turn", and the land plays remaining still
-      -- gate it.
+  let -- CR 305.3, the one conjunct of CR 116.2a's window that CR 702.8a does NOT
+      -- lift (Dryad Arbor's ruling), so it is asked here, per PLAYER, while the
+      -- phase and the empty stack are asked per CARD in landTimingOk below.
       canPlayLand = Cast.landDropOpen rows pid gs
-      -- CR 305.1 / 116.2a: the rest of the window, per card (Cast.landTimingOk).
-      -- The face is the one this play would put onto the battlefield (CR
-      -- 712.9), resolved the way Cast.proposedFace resolves the half being
-      -- cast. A card played as a copy is played as none of its own, so its
-      -- timing is the copy's, asked by Cast.playAsCopyCandidates before
-      -- playableLands offers it.
+      -- CR 305.1 / 116.2a: the rest of the window, per card
+      -- (Cast.landTimingOk), on the face this play would put onto the
+      -- battlefield (CR 712.9). A card played as a copy is played as none of
+      -- its own, so its timing is the copy's, already asked by
+      -- Cast.playAsCopyCandidates.
       landTimingOk (oid, mName, asCopy) = asCopy || Cast.landTimingOk (Cast.playedRows rows pid oid mName gs) pid oid (fmap (Game.resolveFace mName) (Game.cardOf oid gs)) (Cast.asPlayed oid mName gs)
       lands =
         if canPlayLand
@@ -236,21 +208,18 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
           else []
       -- CR 709.3: one action per castable HALF, so choosing a half is choosing
       -- an action and the engine never asks which one. CR 702.37d adds one more
-      -- per half with morph, for the same reason: casting face down is a second
-      -- cast of the same card, not a rider on the first.
+      -- per half with morph.
       spells = fmap (\(oid, name, facing) -> Action.Cast oid name facing) (Cast.castableSpellsGiven (Snapshot.printedPlayerRows snapshot) (Cast.sharedBoard grants pcs castSupply gs) pid gs)
-      -- CR 116.2b / 702.37e: ungated by phase or by an empty stack.
-      --
-      -- One action per procedure, which is CR 701.40c's choice: a manifested
-      -- morph card may be turned face up by either rule's, at two different
-      -- prices.
+      -- CR 116.2b / 702.37e: ungated by phase or by an empty stack. One action
+      -- per procedure (CR 701.40c): a manifested morph card may be turned face
+      -- up by either rule's.
       turnUps = fmap (uncurry Action.TurnFaceUp) (FaceDown.turnableFaceUp pid gs)
-      -- CR 116.2m / 709.5e: sorcery timing, asked inside Room.canUnlock beside
-      -- the cost. One action per door, so the player chooses which.
+      -- CR 116.2m / 709.5e: sorcery timing, asked inside Room.canUnlock. One
+      -- action per door, so the player chooses which.
       unlocks = fmap (uncurry Action.Unlock) (Room.unlockable pid gs)
       -- CR 116.2e: any time they have priority. The card's "any time you could
-      -- cast an instant" is deliberately not asked: the rule states the timing,
-      -- so no casting permission or restriction is consulted.
+      -- cast an instant" is deliberately not asked: no casting permission or
+      -- restriction is consulted.
       discards = fmap Action.DiscardFromHand (discardableCards pid gs)
       -- CR 116.2d: any time they have priority. One action per named ability
       -- rather than per permanent, the rule's subject being "the effect from
@@ -270,23 +239,18 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- windows, this one and Cost.payManaWindowThen's. Only a timing
       -- restriction, so a prohibition on activating abilities has no say here.
       lifeForMana = fmap (uncurry Action.PayLifeForMana) (Cost.lifeForManaOffers rows pid gs)
-      -- CR 116.2k / 702.170a: sorcery timing, asked inside Plot.canPlot beside
-      -- the cost.
+      -- CR 116.2k / 702.170a: sorcery timing, asked inside Plot.canPlot.
       plots = fmap (uncurry Action.Plot) (Plot.plottable snapshot pid)
       -- CR 116.2h / 702.143a: any time they have priority during their turn,
-      -- asked inside Foretell.canForetell beside the {2}.
+      -- asked inside Foretell.canForetell.
       foretells = fmap Action.Foretell (Foretell.foretellable offBoard pid gs)
-      -- CR 116.2f / 702.62a: whenever they could begin to cast the card, so a
-      -- sorcery with suspend is offered at sorcery speed and an instant
-      -- whenever it could be cast. Asked inside Suspend.canSuspend beside the
-      -- cost.
+      -- CR 116.2f / 702.62a: whenever they could begin to cast the card, asked
+      -- inside Suspend.canSuspend.
       suspends = fmap Action.Suspend (Suspend.suspendable offBoard pid gs)
       -- CR 116.2g / 702.139a: sorcery timing, once per game, both asked inside
-      -- Companion.canTake beside the {3}. At most one, the companion CR 103.2b
-      -- let this player reveal.
+      -- Companion.canTake. At most one, CR 103.2b's.
       companions = if Companion.canTake pid gs then [Action.PutCompanionIntoHand] else []
-      -- CR 116.2i / 901.9: rolling the planar die, on CR 116.2a's window with a
-      -- cost that rises each time. Both are asked inside Planechase.canRoll.
+      -- CR 116.2i / 901.9: asked inside Planechase.canRoll.
       planarRolls = if Planechase.canRoll pid gs then [Action.RollPlanarDie] else []
       -- Pippa, Duchess of Dice's ruling: a die-roll modifier's reroll taken on
       -- a Die creature by its controller (CR 109.5) while the modifier's budget
@@ -304,58 +268,42 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- and threaded into every gate below: per object they would be repeated
       -- at a boundary the priority loop reaches on every pass. The caller takes
       -- them (legalMenuGiven), so consecutive grants can share one. No test
-      -- asserts that sharing, by choice; see #578.
-      --
-      -- Per object, a mana payment neither the plain sources settle
-      -- (Mana.plainPayable) nor the ceiling refuses (Mana.ceilingAdmits) walks
-      -- every source, and a mode whose slots read each other builds every
-      -- slot's whole legal set. The benchmark's `legal actions N signet` and
-      -- `joint modes` legs measure both against their controls.
+      -- asserts that sharing, by choice.
       grants = Snapshot.grants snapshot
       pcs = Snapshot.projected snapshot
       offBoard = Snapshot.offBoard snapshot
       -- One mana-source sweep of each kind for the whole enumeration, neither
-      -- depending on which ability is being gated.
-      --
-      -- Two sweeps, because the questions differ. `manaSources` is CR 605.3a's
-      -- offer, every source that could be tapped right now. `supplySources` is
-      -- what the supply walk can count (Mana.supplyCapacity): it drops the CR
-      -- 118.3 read of each route's own mana part, carrying that mana as a
-      -- demand instead, and drops what CR 601.2a's and CR 602.2a's move puts
-      -- out of reach (Cost.stackedManaActivations). Neither contains the other,
-      -- and the cost gate must take the supply list: the offer list would drop
-      -- the demand-carrying options Mana.payableResolutionsGiven weighs and
-      -- count a source its own payment could not reach.
-      --
-      -- Both read the player rows and the CR 602.5 prohibition rows off the
-      -- snapshot rather than walking the board per source.
+      -- depending on which ability is being gated. Two sweeps, because the
+      -- questions differ: `manaSources` is CR 605.3a's offer, every source that
+      -- could be tapped right now, and `supplySources` what the supply walk can
+      -- count (Cost.supplyManaSourcesGiven). Neither contains the other, and
+      -- the cost gate must take the supply list: the offer list would drop the
+      -- demand-carrying options Mana.payableResolutionsGiven weighs and count a
+      -- source its own payment could not reach.
       manaSources = Cost.activationManaSourcesGiven snapshot pid
       supplySources = Cost.supplyManaSourcesGiven snapshot pid
       -- The same supply list is each cast's own wherever CR 601.2a's move
       -- leaves it as it is (Cast.castableUnderHeld).
       castSupply = if Cost.castMoveQuiet snapshot pid then Just supplySources else Nothing
       -- One set of base target pools for the whole enumeration: CR 115's
-      -- candidate set for a Pool is a function of `gs` alone. Lazy per pool, so
-      -- an enumeration that targets only creatures pays for the creature walk
-      -- alone.
+      -- candidate set for a Pool is a function of `gs` alone. Lazy per pool.
       pools = Target.poolsOf snapshot
       -- ONE gather of this player's CR 613.10 rows for every group of the menu
-      -- that reads them on `gs`, off the snapshot's one printed-row walk.
+      -- that reads them on `gs`.
       rows = Snapshot.playerRowsOf snapshot pid
       activations =
         let forObject oid =
               fmap (Action.Activate oid) (filter (Activatable.activatableGiven pools supplySources pid oid) (Activatable.abilitiesForGiven pcs (Snapshot.offBoard snapshot) oid gs))
          in Foldable.concatMap forObject (Activatable.activationSourcesGiven grants pcs pid gs)
-      -- CR 605.3a's first window. Activatable.activatableGiven refuses a mana
-      -- ability outright, since CR 605.3b keeps it off the stack, so the list
-      -- above cannot serve it.
+      -- CR 605.3a's first window: Activatable.activatableGiven refuses a mana
+      -- ability outright (CR 605.3b), so the list above cannot serve it.
       --
       -- Cost.activationManaSourcesGiven is the whole gate, and the same list
       -- serves CR 605.3a's other two windows (Cost.payMana). Cost.tapForMana
       -- picks among exactly the options it admitted, so the offer and the
       -- payment cannot disagree, and a source that cannot pay again is refused,
-      -- so no offer can be taken forever. data/scenarios/mana's "CR 605.3a the
-      -- menu carries one activation per untapped source" is the proof.
+      -- so no offer can be taken forever (data/scenarios/mana's "CR 605.3a the
+      -- menu carries one activation per untapped source").
       manaAbilityActivations = fmap Action.ActivateManaAbility manaSources
       groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
       -- The same groups, cheapest first: only their emptiness is read.
