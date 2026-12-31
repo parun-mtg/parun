@@ -23,10 +23,12 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
@@ -43,6 +45,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
@@ -75,7 +78,17 @@ type Laden = Map.Map (CounterKind.CounterKind Keyword.Keyword) Quantity.Quantity
 -- tapped, then shuffle" (CR 701.23a, CR 701.24b), said of one player or of each
 -- of several who may.
 searched :: Mood.Person -> PlayerRef.PlayerRef -> Grammar Effect
-searched person who = seeking person who found
+searched person who =
+  let -- Whose library was really searched, where words after ask.
+      held slot = Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverPlayers (PlayerRef.InSlot slot), Count.Type.filter = Filter.And [], Count.Type.aggregation = Aggregation.Members}
+      get e = case e of
+        Effect.Search x -> Search.librarySlot x
+        _ -> Nothing
+      set slot e = case e of
+        Effect.Search x -> Effect.Search x {Search.librarySlot = slot}
+        _ -> e
+      noted slot _ s = let after = Scope.tallying False ("library searched", "") (held slot) s in after {Scope.much = Scope.much s}
+   in if who == Reference.you then Reference.foretold ["when you search your library this way"] "searched" get set noted (seeking person who found) else seeking person who found
 
 -- | "Search your library for a card, put that card into your graveyard, then
 -- shuffle", whose cards no destination of a search's own takes there.

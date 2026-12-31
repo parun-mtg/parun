@@ -274,7 +274,7 @@ kept g =
 -- way", "if you put a land card into your hand this way".
 housed :: Grammar [Effect] -> Grammar [Effect]
 housed g =
-  let zones = [(Zone.Hand, "put into your hand"), (Zone.Graveyard, "put into your graveyard")]
+  let zones = [(Zone.Hand, "put into your hand"), (Zone.Graveyard, "put into your graveyard"), (Zone.Battlefield, "put onto the battlefield")]
       slot = SlotName.MkSlotName (Text.pack "housed")
       -- Each place in the list, what went there and the list without a name for it.
       places es = do
@@ -288,7 +288,7 @@ housed g =
         ObjectRef.EachCardFromAmong _ -> True
         _ -> False
       -- A hand hides what it holds, which is asked of as it was before.
-      named name zone verb s = s {Scope.deeds = (doing [verb] (if zone == Zone.Hand then BoundReading.BeforeMove else BoundReading.AsBound) Noun.Card []) {Scope.done = name, Scope.besides = Monad.guard (zone /= Zone.Hand) *> [Filter.IsInZone zone], Scope.by = Just Reference.you} : Scope.deeds s, Scope.filled = Set.insert name (Scope.filled s)}
+      named name zone verb s = s {Scope.deeds = (doing [verb] (if zone == Zone.Hand then BoundReading.BeforeMove else BoundReading.AsBound) (if zone == Zone.Battlefield then Noun.Permanent else Noun.Card) []) {Scope.done = name, Scope.besides = Monad.guard (zone /= Zone.Hand) *> [Filter.IsInZone zone], Scope.by = Just Reference.you} : Scope.deeds s, Scope.filled = Set.insert name (Scope.filled s)}
       asked rest verb = Text.isInfixOf (Text.pack (verb <> " this way")) rest || Foldable.any (\part -> Text.isInfixOf (Text.pack "you put ") part && Text.isSuffixOf (Text.pack (drop 4 verb <> " this way")) part) (Text.split (\c -> c == ',' || c == '.') rest)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
@@ -541,7 +541,9 @@ occurring =
         verb <- fmap Text.unpack (Scope.participles d)
         let (one, many) = some d
         [(True, Grammar.after one (" is " <> verb <> " this way")), (False, Grammar.after many (" are " <> verb <> " this way"))]
-          <> foldMap (\now -> [(True, Grammar.before ("you " <> now <> " ") (Grammar.after one " this way")), (False, Grammar.before ("you " <> now <> " ") (Grammar.after many " this way"))]) (lookup verb presents)
+          <> foldMap (\now -> [(True, Grammar.before ("you " <> now <> " ") (Grammar.after one " this way")), (False, Grammar.before ("you " <> now <> " ") (Grammar.after many " this way"))]) (lookup verb (("revealed", "reveal") : presents))
+          -- "You put one or more Equipment onto the battlefield this way".
+          <> foldMap (\place -> Monad.guard (Scope.by d == Just Reference.you) *> [(True, Grammar.before "you put " (Grammar.after one (" " <> place <> " this way"))), (False, Grammar.before "you put " (Grammar.after many (" " <> place <> " this way")))]) (List.stripPrefix "put " verb)
       worded (d, (single, g)) =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens g,
@@ -559,17 +561,29 @@ occurring =
               _ -> Quantity.Literal 0
             heeded = Scope.heeding q s
             called = Text.pack "that card" : fmap (\verb -> Text.pack "the " <> verb <> Text.pack " card") (Scope.participles d)
-         in if single
-              then heeded {Scope.antecedent = [Scope.done d], Scope.called = [Text.pack "card"], Scope.worded = [(called, Scope.done d)], Scope.gathered = Nothing, Scope.plural = False}
-              else heeded {Scope.antecedent = [], Scope.much = Just q}
+            -- One of the cards revealed, however many they were.
+            sifting =
+              heeded {Scope.antecedent = [], Scope.gathered = Nothing, Scope.plural = not single, Scope.much = Just q, Scope.pile = fmap (\p -> p {Scope.sought = Nothing}) (Scope.pile heeded), Scope.sifted = case q of Quantity.Count n -> Just n; _ -> Nothing}
+         in if Foldable.elem d (revealed s)
+              then sifting
+              else
+                if single
+                  then heeded {Scope.antecedent = [Scope.done d], Scope.called = if Scope.carded d then [Text.pack "card"] else fmap Text.pack ["creature", "permanent"], Scope.worded = [(called, Scope.done d)], Scope.gathered = Nothing, Scope.plural = False}
+                  else if Scope.carded d then heeded {Scope.antecedent = [], Scope.much = Just q} else heeded {Scope.antecedent = [Scope.done d], Scope.gathered = Nothing, Scope.plural = True, Scope.much = Just q}
+      revealed s = foldMap (\p -> Monad.guard (Scope.act p == Scope.Revealed) *> [(doing ["revealed"] BoundReading.AsBound Noun.Card []) {Scope.done = Scope.cards p, Scope.by = Just Reference.you}]) (Scope.pile s)
+      -- CR 701.23a, whether or not anything was found.
+      searched s = do
+        ((one, _), q) <- Scope.tallies s
+        Monad.guard (one == Text.pack "library searched")
+        [Reference.noting (\_ after -> (Scope.heeding q after) {Scope.antecedent = []}) (Grammar.exactly "you search your library this way" (Comparing.compares q Comparison.AtLeast 1))]
       -- Any number, of which only how many is known.
       tallied s = do
         ((_, many), q) <- Scope.tallies s
         let (noun, verb) = Text.breakOnEnd (Text.pack " ") many
         now <- foldMap pure (lookup (Text.unpack verb) presents)
         [Reference.noting (\_ after -> (Scope.heeding q after) {Scope.antecedent = [], Scope.much = Just q}) (Grammar.exactly ("you " <> now <> " one or more " <> Text.unpack noun <> "this way") (Comparing.compares q Comparison.AtLeast 1))]
-      whole s = Grammar.choice (fmap worded (Foldable.concatMap (\d -> fmap ((,) d) (ways d)) (Scope.wrought s)) <> tallied s)
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you ", "a ", "one "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s c -> Grammar.render (whole s) s c}
+      whole s = Grammar.choice (fmap worded (Foldable.concatMap (\d -> fmap ((,) d) (ways d)) (Scope.wrought s <> revealed s)) <> tallied s <> searched s)
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you ", "a ", "an ", "one "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s c -> Grammar.render (whole s) s c}
 
 -- | What is done, by the word for its having been.
 presents :: [(String, String)]

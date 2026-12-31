@@ -18,6 +18,8 @@ data Holder
     Protector
   | -- | CR 406.3 / 607.2a: the player whom the instruction that exiled it told to exile it.
     Exiler
+  | -- | CR 103.2a: whose starting deck its card is from; no one for a copy or a card made later.
+    StartingDeck
   | -- | CR 110.2a / 116.2a / 608.3a: who is putting it onto the battlefield, or did in a look-back.
     --
     -- Unprinted: this holder anywhere but an entry rewrite's filter or an

@@ -12,6 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Archenemy as Archenemy
@@ -190,6 +191,7 @@ gameWith settings order =
               Player.draftNotes = Map.empty,
               -- CR 103.2a: createDeck's to fill.
               Player.startingDeck = Map.empty,
+              Player.startingCards = Set.empty,
               -- CR 905.1d: settled as the game begins ('notePools').
               Player.leftCardsOut = False,
               -- CR 103.2b: the reveal round runs in newGame.
@@ -422,8 +424,8 @@ createDeck pid deck = do
     Foldable.for_ sideIds $ \(printingId, n) ->
       Monad.replicateM_ (Natural.toIntSaturating n) (createInSideDeck kind pid printingId)
   cardIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.cards deck))
-  Foldable.for_ cardIds $ \(printingId, n) ->
-    Monad.replicateM_ (Natural.toIntSaturating n) (createCard pid printingId)
+  libraryCards <- fmap Foldable.concat . Traversable.for cardIds $ \(printingId, n) ->
+    Monad.replicateM (Natural.toIntSaturating n) (createCard pid printingId)
   -- Interned for every card the deck NAMED, because CR 702.139b counts each of
   -- them in `starting` below even when CR 702.124h refuses the designation.
   commanderIds <- traverse (State.state . Game.intern) (Commander.occurrences (Deck.commander deck))
@@ -433,10 +435,11 @@ createDeck pid deck = do
   designatedIds <- traverse (State.state . Game.intern) (Commander.occurrences (Commander.designations settings deck))
   -- CR 903.3: the card put there is the one designated, by its identity, so
   -- another copy of the printing in the library is no commander.
-  Foldable.for_ designatedIds $ \printingId -> do
+  commanderCards <- Traversable.for designatedIds $ \printingId -> do
     oid <- createInCommandZone pid printingId
     identity <- State.gets (Game.lookupObject oid >=> Object.identity)
     Foldable.for_ identity (State.modify' . Commander.designate pid)
+    pure oid
   -- CR 103.2a / CR 702.139b: recorded once for this game, because by the time a
   -- companion's condition could be asked again the opening hands have been drawn.
   --
@@ -447,7 +450,8 @@ createDeck pid deck = do
   State.modify' $ \gs ->
     gs
       { GameState.players =
-          Map.adjust (\p -> p {Player.startingDeck = starting}) pid (GameState.players gs)
+          let cards = Set.fromList (Maybe.mapMaybe (\oid -> Game.lookupObject oid gs >>= Object.identity) (libraryCards <> Foldable.toList commanderCards))
+           in Map.adjust (\p -> p {Player.startingDeck = starting, Player.startingCards = cards}) pid (GameState.players gs)
       }
 
 -- CR 903.6 / CR 902.3 / CR 315.2. A hand-written move outside Event.changeZone:
@@ -727,8 +731,9 @@ startGameFromCards perform exemptions = do
               Just printingId <- [printingOf obj]
               pure (printingId, 1)
           )
+      startingCardsOf pid = Set.fromList (Maybe.mapMaybe Object.identity (filter ((== pid) . Object.owner) (Map.elems deckCards)))
       withStartingDeck pid player =
-        if Foldable.elem pid owners then player {Player.startingDeck = startingDeckOf pid} else player
+        if Foldable.elem pid owners then player {Player.startingDeck = startingDeckOf pid, Player.startingCards = startingCardsOf pid} else player
   State.put
     gs
       { GameState.players = Map.mapWithKey withStartingDeck (GameState.players gs),

@@ -761,7 +761,7 @@ stage registry board =
               seatsPlaced <- placeSeats registry (NonEmpty.toList seated) (Staged.MkStaged positioned ids Map.empty)
               placed <- either (pure . Left) (placeStack registry board) seatsPlaced
               withDecks <- either (pure . Left) (recordOutsideCards registry (NonEmpty.toList seated)) placed
-              pure (fmap (designateDefenders . notePools . settleStartingLife) (withDecks >>= recordStickerSheets registry (NonEmpty.toList seated) >>= attachAll (placementsOf board) >>= stickerAll (placementsOf board)))
+              pure (fmap (designateDefenders . notePools . settleStartingLife . recordStartingCards (NonEmpty.toList seated) (placementsOf board)) (withDecks >>= recordStickerSheets registry (NonEmpty.toList seated) >>= attachAll (placementsOf board) >>= stickerAll (placementsOf board)))
 
 -- | CR 500.7: each seat's turns of the game on a board that starts at `turn`
 -- with `active`'s turn, as an ordinary rotation with no extra turn taken would
@@ -827,6 +827,26 @@ recordOutsideCards registry seated board =
               let (printingId, interned) = Game.intern (Printing.ofCard card) (Staged.state sofar)
                in Right sofar {Staged.state = interned {GameState.players = Map.adjust (stamp printingId) pid (GameState.players interned)}}
    in Foldable.foldlM record (Right board) (decks <> outside <> dungeons)
+
+-- | CR 103.2a: which placed cards are from their owner's starting deck: as many
+-- of each name as that deck counts, the earliest placed first. Zips with the
+-- objects as attachAll does.
+recordStartingCards :: [(Seat.Seat, PlayerId.PlayerId)] -> [Placement.Placement] -> Staged.Staged -> Staged.Staged
+recordStartingCards seated placements board =
+  let gs = Staged.state board
+      decks = Map.fromList (fmap (\(seat, pid) -> (pid, Seat.startingDeck seat)) seated)
+      deal (left, cards) (obj, placement) =
+        let owner = Object.owner obj
+            name = Placement.card placement
+         in case Object.identity obj of
+              Just identity
+                | not (Placement.token placement),
+                  Foldable.any (> 0) (Map.lookup owner left >>= Map.lookup name) ->
+                    (Map.adjust (Map.adjust (subtract 1) name) owner left, Map.insertWith Set.union owner (Set.singleton identity) cards)
+              _ -> (left, cards)
+      (_, started) = Foldable.foldl' deal (decks, Map.empty) (zip (Map.elems (GameState.objects gs)) placements)
+      stamp pid p = p {Player.startingCards = Map.findWithDefault Set.empty pid started}
+   in board {Staged.state = gs {GameState.players = Map.mapWithKey stamp (GameState.players gs)}}
 
 -- | CR 123.2: each seat's sticker sheets, by name, every one chosen, as the
 -- sheets CR 103.2d's draw kept.

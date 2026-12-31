@@ -173,6 +173,8 @@ data LastKnown = MkLastKnown
     --
     -- (data/scenarios/archenemy's My Champion Stands Supreme scenario)
     commander :: !Bool,
+    -- | CR 103.2a: whose starting deck its card was from.
+    startingDeckOf :: !(Maybe PlayerId.PlayerId),
     -- | CR 400.7d / 702.82b: what its bindings recorded of costs paid and creatures devoured.
     record :: !(Map.Map SlotName.SlotName Binding.Binding),
     -- | CR 106.7 / 608.2h: the types of mana the permanent could produce as it left.

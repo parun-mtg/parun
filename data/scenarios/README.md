@@ -29,7 +29,9 @@ subdirectory named for that spec.
   an offer to cast from there reads, and the `dungeons` it owns outside the game by name (CR 309.2,
   `["Undercity"]`), which a venture enters, and the `stickerSheets` it
   brought by name (CR 123.2, `["Night Brushwagg Ringmaster"]`), every one
-  chosen; none places anything. A
+  chosen; none places anything. A placed card is from its owner's
+  `startingDeck` while that counts more of its name than were placed before
+  it, so one it doesn't count is from elsewhere. A
   placement names its `card` and may give a `label`, `tapped`, `ready` (CR
   302.6), `damage`, `counters`, `token` (CR 111.1, battlefield only), a
   `controller`, the label of the object or seat it is `attached` to, and

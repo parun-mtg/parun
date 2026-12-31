@@ -111236,6 +111236,11 @@
       "17": {"card":"Thendar, the Overminer","rarity":"rare"},
       "40": {"card":"Woodland Cemetery","rarity":"rare"}
     },
+    "YFRA": {
+      "5": {"card":"Crux of the Theory","rarity":"uncommon"},
+      "15": {"card":"Etali, Primal Garden","rarity":"rare"},
+      "30": {"card":"Willbound Quill","rarity":"mythic"}
+    },
     "YLCI": {
       "14": {"card":"Caldera Breaker","rarity":"mythic"},
       "25": {"card":"Merfolk Tunnel-Guide","rarity":"uncommon"},
@@ -111293,7 +111298,8 @@
       "21": {"card":"Head of the Class","rarity":"rare"},
       "22": {"card":"Inspiring Easel","rarity":"uncommon"},
       "31": {"card":"Storm Crow"},
-      "28": {"card":"Summitfest Closing Ceremony","rarity":"rare"}
+      "28": {"card":"Summitfest Closing Ceremony","rarity":"rare"},
+      "11": {"card":"Ursine Guide // Ranger's Merit","rarity":"mythic"}
     },
     "YTDM": {
       "7": {"card":"Draconic Fealty","rarity":"uncommon"},

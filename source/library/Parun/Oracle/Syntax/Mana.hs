@@ -177,7 +177,10 @@ mana =
             Grammar.only (counted (ManaProduction.AnyColor ColorSpread.AnyCombination) " mana in any combination of colors"),
             Grammar.only produced
           ]
-      more = Grammar.choice [Grammar.admitting (\s _ -> tapped s) (Grammar.before "an additional " amounts), amounts]
+      more = Grammar.choice [Grammar.admitting (\s _ -> tapped s) (Grammar.before "an additional " amounts), again, amounts]
+      -- The color the source chose, which the event was of.
+      again :: Grammar [Effect]
+      again = Grammar.before "an additional " (Grammar.only (Noun.having (Set.member Scope.Color) (Grammar.exactly "one mana of that color" (add (Quantity.Literal 1) ManaProduction.Chosen))))
       -- "Its controller adds", of nobody but the player the event names.
       by (who, es) = traverse (\e -> case e of Effect.AddMana a | ManaAddition.player a == Reference.you -> Just (Effect.AddMana a {ManaAddition.player = who}); _ -> Nothing) es
       whose es = case es of

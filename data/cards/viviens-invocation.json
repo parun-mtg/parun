@@ -164,24 +164,18 @@
                           "type": "And",
                           "value": [
                             {
-                              "type": "IsBound",
-                              "value": "put"
-                            },
-                            {
                               "type": "HasCardType",
                               "value": "Creature"
+                            },
+                            {
+                              "type": "IsInZone",
+                              "value": "Battlefield"
                             }
                           ]
                         },
                         "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
+                          "type": "OverBound",
+                          "value": "put"
                         }
                       }
                     },

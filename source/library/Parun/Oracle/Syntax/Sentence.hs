@@ -418,7 +418,7 @@ sealing g =
          in after {Scope.antecedent = filter (\slot -> Set.notMember slot new) (Scope.antecedent after), Scope.exiled = Monad.mfilter (\(slot, _) -> Set.notMember slot new) (Scope.exiled after)}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
-          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forgotten s after, rest)) (Monad.mfilter (\(_, after, _) -> Set.isSubsetOf (Set.difference (Scope.unread after) (Set.fromList (foldMap (pure . fst) (Scope.culled after) <> fmap Scope.done (Scope.deeds after)))) (Scope.unread s)) (Grammar.parse g s t)),
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forgotten s after, rest)) (Monad.mfilter (\(_, after, _) -> Set.isSubsetOf (Set.difference (Scope.unread after) (Set.union (Scope.awaited after) (Set.fromList (foldMap (pure . fst) (Scope.culled after) <> fmap Scope.done (Scope.deeds after))))) (Scope.unread s)) (Grammar.parse g s t)),
           Grammar.render = \s a -> fmap (fmap (forgotten s)) (Grammar.render g s a)
         }
 
