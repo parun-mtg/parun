@@ -2229,6 +2229,8 @@ choices r =
           _ -> Set.empty
         EntryRewrite.ChoosePlayer {} -> Set.singleton Scope.Player
         EntryRewrite.RunEffects _ es | Foldable.any (Maybe.isJust . linkedChoice) es -> Set.singleton Scope.Object
+        -- One chosen in secret.
+        EntryRewrite.RunEffects _ (Effect.ChooseQuality c Seq.:<| Seq.Empty) | ChooseQuality.linked c -> made (EntryRewrite.ChooseQuality PlayerRelation.You (ChooseQuality.quality c))
         EntryRewrite.InOrder _ rs -> foldMap made rs
         _ -> Set.empty
    in case PrintedReplacement.effect r of
