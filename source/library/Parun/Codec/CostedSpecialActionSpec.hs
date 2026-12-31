@@ -33,5 +33,11 @@ spec s = Spec.describe s "Parun.Codec.CostedSpecialAction" $ do
     CommonSpec.assertCodec
       s
       CostedSpecialAction.codec
-      (CostedSpecialAction.Type.TurnFaceUp TurnUpProcedure.Disguise)
+      (CostedSpecialAction.Type.TurnFaceUp (Just TurnUpProcedure.Disguise))
       " {\"type\":\"TurnFaceUp\",\"value\":\"Disguise\"} "
+  Spec.it s "TurnFaceUp by any procedure" $
+    CommonSpec.assertCodec
+      s
+      CostedSpecialAction.codec
+      (CostedSpecialAction.Type.TurnFaceUp Nothing)
+      " {\"type\":\"TurnFaceUp\"} "

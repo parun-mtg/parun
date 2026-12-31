@@ -52,12 +52,9 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.Measure as Measure
-import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
-import qualified Parun.Types.Operand as Operand
-import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -237,8 +234,7 @@ actions verb who = do
           (\f -> discarding Nothing (picked (Noun.conjunction (filter (/= Filter.And []) [f] <> [most])) HowMany.one))
           (discarded Monad.>=> (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (Noun.conjunction (List.delete most (Noun.conjuncts (ChosenCardInHand.filter c)))); _ -> Nothing))
           (Grammar.before (verb "discard" "discards") (Grammar.closed (Cost.articled Noun.Card) (" with the greatest mana value among cards in " <> hand)))
-      -- No other a player may take has more.
-      most = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.ManaValue CandidateScope.EveryCandidate)))
+      most = Noun.most CandidateScope.EveryCandidate Measure.ManaValue
       -- CR 701.24a.
       shuffled = Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just who, ShuffleIntoLibrary.ref = ObjectRef.AllOf (hidden scope Nothing NonEmpty.:| [ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = Filter.And []}]), ShuffleIntoLibrary.slot = Nothing}
       picked f n = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
@@ -397,7 +393,19 @@ plucked =
 -- | "Choose a nonland card from it", after "you may" and before "if you do": the
 -- choice is what is taken or not, and what is done comes after it.
 option :: Grammar Effect
-option =
+option = picks ["choose "]
+
+-- | "You choose one of them. That card perpetually gains ...", where nothing moves
+-- it.
+elected :: Grammar Effect
+elected =
+  let g = Grammar.admitting (\s _ -> fmap Scope.holder (Scope.hand s) /= Just Reference.you) (picks ["you choose ", "choose "])
+      changed (_, _, rest) = Text.isPrefixOf (Text.pack ". that card perpetually ") rest
+   in g {Grammar.parse = \s t -> Monad.mfilter changed (Grammar.parse g s t)}
+
+-- | One of a hand's cards chosen after one of these words, the first preferred.
+picks :: [String] -> Grammar Effect
+picks openings =
   let slot = SlotName.MkSlotName (Text.pack "chosen")
       make h c = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = among (Scope.shownIn h) c, BindObjects.slot = slot, BindObjects.act = Nothing}
       match h e = case e of
@@ -405,7 +413,14 @@ option =
         _ -> Nothing
       -- Known by the slot the choice goes in, and whose hand that was.
       shown h = Reference.noting (\e s -> case e of Effect.BindObjects b -> Pile.holding Oracle.Filter.Singular (BindObjects.slot b) s {Scope.hand = Nothing, Scope.exposed = Just (BindObjects.slot b, Scope.holder h)}; _ -> s)
-   in over ["choose "] (\h -> shown h (Grammar.partial (Just . make h) (match h) (Grammar.before "choose " (oneOf h))))
+      worded h = Grammar.choice (take 1 (said h) <> fmap Scope.rarely (drop 1 (said h)))
+      said h = fmap (\w -> Grammar.before w (oneOf h)) openings
+   in over openings (\h -> shown h (Grammar.partial (Just . make h) (match h) (worded h)))
+
+-- | "Choose one of them", of cards revealed from a hand, before "that card
+-- perpetually gains" says what is done with it.
+singled :: Grammar Effect
+singled = Grammar.whereSaid [". that card perpetually "] option
 
 -- | "That card has the chosen name", "it's a land card": what is asked of a card
 -- just revealed.

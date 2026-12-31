@@ -296,7 +296,7 @@ kept g =
 -- of one sought or conjured.
 housed :: Grammar [Effect] -> Grammar [Effect]
 housed g =
-  let zones = [(Zone.Hand, "put into your hand"), (Zone.Graveyard, "put into your graveyard"), (Zone.Battlefield, "put onto the battlefield")]
+  let zones = [(Zone.Hand, "put into your hand"), (Zone.Graveyard, "put into your graveyard"), (Zone.Battlefield, entered)]
       slot = SlotName.MkSlotName (Text.pack "housed")
       -- Each place in the list, what went there and the list without a name for it.
       places es = do
@@ -315,7 +315,7 @@ housed g =
             -- A permanent, or the card it is.
             kinds = (Monad.guard (zone == Zone.Battlefield) *> [Noun.Permanent]) <> [Noun.Card]
          in s {Scope.deeds = fmap did kinds <> Scope.deeds s, Scope.filled = Set.insert name (Scope.filled s)}
-      asked rest verb = Text.isInfixOf (Text.pack (verb <> " this way")) rest || Foldable.any (\part -> Text.isInfixOf (Text.pack "you put ") part && Text.isSuffixOf (Text.pack (drop 4 verb <> " this way")) part) (Text.split (\c -> c == ',' || c == '.') rest)
+      asked rest verb = Text.isInfixOf (Text.pack (verb <> " this way")) rest || Foldable.any (\part -> Text.isInfixOf (Text.pack "you put ") part && Text.isSuffixOf (Text.pack (drop 4 verb <> " this way")) part) (Text.split (\c -> c == ',' || c == '.') rest) || verb == entered && Text.isInfixOf (Text.pack entering) rest && Text.isPrefixOf (Text.pack ". when a") rest
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
@@ -642,6 +642,8 @@ occurring =
           <> foldMap (\now -> [(True, Grammar.before ("you " <> now <> " ") (Grammar.after one " this way")), (False, Grammar.before ("you " <> now <> " ") (Grammar.after many " this way"))]) (lookup verb (("revealed", "reveal") : presents))
           -- "You put one or more Equipment onto the battlefield this way".
           <> foldMap (\place -> Monad.guard (Scope.by d == Just Reference.you) *> [(True, Grammar.before "you put " (Grammar.after one (" " <> place <> " this way"))), (False, Grammar.before "you put " (Grammar.after many (" " <> place <> " this way")))]) (List.stripPrefix "put " verb)
+          -- "An Equipment enters this way".
+          <> (Monad.guard (verb == entered) *> [(True, Grammar.after one entering)])
       worded (d, (single, g)) =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens g,
@@ -682,6 +684,11 @@ occurring =
         [Reference.noting (\_ after -> (Scope.heeding q after) {Scope.antecedent = [], Scope.much = Just q}) (Grammar.exactly ("you " <> now <> " one or more " <> Text.unpack noun <> "this way") (Comparing.compares q Comparison.AtLeast 1))]
       whole s = Grammar.choice (fmap worded (Foldable.concatMap (\d -> fmap ((,) d) (ways d)) (Scope.wrought s <> revealed s)) <> tallied s <> searched s)
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you ", "a ", "an ", "one "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s c -> Grammar.render (whole s) s c}
+
+-- | The words for what was put onto the battlefield, and for its entering so.
+entered, entering :: String
+entered = "put onto the battlefield"
+entering = " enters this way"
 
 -- | What is done, by the word for its having been.
 presents :: [(String, String)]

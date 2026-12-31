@@ -204,6 +204,15 @@ controlled =
           (Grammar.before words_ Reference.that)
    in Grammar.choice [holding yours "you control ", holding theirs "an opponent controls "]
 
+-- | That the top card of your library is so described.
+atop :: Noun.Conjunct -> Condition.Condition
+atop f = Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.InPosition ZonePosition.Top (InZone.MkInZone {InZone.zone = Zone.Library, InZone.player = Reference.you})) f Aggregation.Members))
+
+isAtop :: Condition.Condition -> Bool
+isAtop c = case c of
+  Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> c == atop (Count.Type.filter n)
+  _ -> False
+
 -- | How you stand, and what you did.
 ofYou :: Grammar Condition.Condition
 ofYou =
@@ -245,7 +254,6 @@ ofYou =
       played = Quantity.Tallied (TurnTally.LandsPlayed Set.empty) you
       lost = changed LifeDirection.Lost you WhichTurn.ThisTurn
       gained = changed LifeDirection.Gained you WhichTurn.ThisTurn
-      atop f = Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.InPosition ZonePosition.Top (InZone.MkInZone {InZone.zone = Zone.Library, InZone.player = you})) f Aggregation.Members))
       -- No other player has as many.
       rivalled margin =
         let rival f = zero (Quantity.Count (Count.Type.MkCount (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.AnotherPlayer)) (Filter.Controls margin f) Aggregation.Members))

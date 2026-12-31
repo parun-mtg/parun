@@ -18,7 +18,7 @@ data CountedAct = MkCountedAct
     value :: Natural.Natural,
     -- | CR 706.2: every kept result of a roll added up; Nothing for any other act.
     total :: Maybe Natural.Natural,
-    -- | The cards conjured, as they arrived; empty for any other act.
+    -- | The cards conjured or sought, as they arrived; empty for any other act.
     cards :: Seq.Seq ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

@@ -150,7 +150,7 @@ totalling had =
       begins q = case q of
         Quantity.StartingLifeTotal _ -> True
         _ -> False
-      amount = Grammar.choice [Grammar.admitting (const (not . begins)) (Grammar.choice [Number.literal Grammar.digits, Count.amount]), Grammar.admitting (const begins) (Grammar.before "equal to " Count.amount)]
+      amount = Grammar.choice [Grammar.admitting (const (not . begins)) (Grammar.choice [Number.amount, Count.amount]), Grammar.admitting (const begins) (Grammar.before "equal to " Count.amount)]
       whose = Grammar.choice [Grammar.exactly "your" Reference.you, Reference.possessed Reference.player]
       match e = case e of
         Effect.SetLifeTotal q -> Just (PlayerQuantity.player q, PlayerQuantity.quantity q)

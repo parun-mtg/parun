@@ -293,6 +293,7 @@ import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
@@ -2844,12 +2845,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (SlotName.MkSlotName (Text.pack "thatSpell")))))
-      " {\"type\":\"ChooseQuality\",\"value\":{\"among\":\"thatSpell\",\"linked\":true,\"quality\":{\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"ordinal\":\"Latest\"}}}} "
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (SubtypesHeld.MkSubtypesHeld (SlotName.MkSlotName (Text.pack "thatSpell")) False))))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"slot\":\"thatSpell\"},\"linked\":true,\"quality\":{\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"ordinal\":\"Latest\"}}}} "
   Spec.it s "ChooseQuality refuses a slot confining another quality" $
     Spec.assertBool
       s
-      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"among\":\"thatSpell\",\"quality\":{\"type\":\"Parity\"}}} ")))
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"slot\":\"thatSpell\"},\"quality\":{\"type\":\"Parity\"}}} ")))
       "expected a decode failure"
   Spec.it s "ChooseQuality refuses each player choosing a second subtype" $
     Spec.assertBool

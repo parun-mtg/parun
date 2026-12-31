@@ -40,6 +40,7 @@ import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Boon as Boon
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -65,6 +66,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
@@ -129,13 +131,13 @@ change quotation mood =
         Just (who, ms)
       -- A change to what a description takes in would turn on itself (CR 611.2c).
       steady (who, ms) = case who of
-        These rs -> not (Foldable.any (\r -> case r of ObjectRef.EachMatching f -> Becoming.disturbed f ms; _ -> False) rs)
+        These rs -> not (Foldable.any (\r -> case r of ObjectRef.EachMatching f -> Becoming.disturbed f ms; ObjectRef.TopOfLibrary t -> Foldable.length ms > 1 && Becoming.disturbed (TopOfLibrary.filter t) ms; _ -> False) rs)
         OneOf _ -> True
         Beside _ _ -> True
       verb number =
         let says one many = if mood == Mood.Had || number == Oracle.Filter.Plural then many else one
          in Grammar.choice
-              [ Grammar.before (says "gets " "get ") (Grammar.only Changing.resizing),
+              [ Grammar.before (says "gets " "get ") (Grammar.only (Grammar.choice [Changing.resizing, Changing.booked])),
                 Grammar.before (says "gains " "gain ") (Becoming.granted (Grammar.choice [quotation, prismatic, Grammar.exactly "this ability" [Modification.GainThisAbility]])),
                 Grammar.before (says "becomes " "become ") (Becoming.described quotation Count.amount number),
                 Grammar.before (says "has " "have ") (Grammar.only (Becoming.based Count.amount)),
@@ -225,6 +227,7 @@ subject number =
               one (Reference.inSlot (ofYours number)),
               these (Grammar.before "each " (cards number)),
               one (Grammar.before "each " theirs),
+              one (Reference.inSlot exiled),
               one topmost,
               Grammar.partial (\rs -> case rs of [r] -> Just (OneOf r); _ -> Nothing) (\w -> case w of OneOf r -> Just [r]; _ -> Nothing) (Grammar.before "a random " (cards number)),
               Grammar.embed OneOf (\w -> case w of OneOf r -> Just r; _ -> Nothing) (Grammar.before "a random " theirs)
@@ -237,6 +240,7 @@ subject number =
               one (Reference.inSlot (ofYours number)),
               beside,
               alongside,
+              crowning,
               these (cards number),
               one banished,
               one owned,
@@ -258,13 +262,29 @@ alongside =
     (\w -> case w of These [ObjectRef.InSlot a, ObjectRef.InSlot b] | a == Target.selfSlot -> Just (a, b); _ -> Nothing)
     (Grammar.both (Grammar.after Reference.source " and ") Reference.that)
 
+-- | "~ and the topmost creature card in your library without flying".
+crowning :: Grammar Subject
+crowning =
+  Grammar.mentioning " and the topmost " $
+    Grammar.partial
+      (\(slot, r) -> Just (These [ObjectRef.InSlot slot, r]))
+      (\w -> case w of These [ObjectRef.InSlot slot, r@(ObjectRef.TopOfLibrary _)] | slot == Target.selfSlot -> Just (slot, r); _ -> Nothing)
+      (Grammar.both (Grammar.after Reference.source " and ") topmost)
+
+-- | "The exiled card", of a permanent just exiled.
+exiled :: Grammar SlotName.SlotName
+exiled = Reference.noting (\slot s -> s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing}) (Reference.banished False ["the exiled card"])
+
 -- | "The topmost land card in your library", wherever in it that is.
 topmost :: Grammar ObjectRef.ObjectRef
 topmost =
-  Grammar.embed
-    (\f -> ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = Reference.you, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top, TopOfLibrary.filter = f})
-    (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.filter t); _ -> Nothing)
-    (Grammar.before "the topmost " (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " in your library"))
+  let plain = Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " in your library"
+      alone = Grammar.partial (Just . flip (,) ()) (Just . fst)
+      qualified = Grammar.partial (Just . fst) (Just . flip (,) ()) (later Oracle.Filter.Singular (alone plain))
+   in Grammar.embed
+        (\f -> ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = Reference.you, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top, TopOfLibrary.filter = f})
+        (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.filter t); _ -> Nothing)
+        (Grammar.before "the topmost " (Grammar.choice [plain, qualified]))
 
 -- | "Nonland card in that player's hand", "in defending player's hand".
 theirs :: Grammar ObjectRef.ObjectRef
@@ -457,9 +477,10 @@ owned :: Grammar ObjectRef.ObjectRef
 owned =
   Reference.noting (\r -> Reference.bearing (case r of ObjectRef.EachCard f -> Noun.conjuncts f; _ -> [])) $
     Grammar.partial
-      (Just . everywhere . Noun.conjuncts)
-      (\r -> case r of ObjectRef.EachCard (Filter.And (f : fs)) | f == yours -> Just (Noun.conjunction fs); _ -> Nothing)
-      (Grammar.before "all " (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " you own"))
+      (\(f, qs) -> Just (everywhere (Noun.conjuncts f <> qs)))
+      (\r -> case r of ObjectRef.EachCard (Filter.And (f : fs)) | f == yours -> let (qs, ns) = List.partition Noun.isQualifier fs in Just (Noun.conjunction ns, qs); _ -> Nothing)
+      -- "Creature cards you own with mana value 2 or less".
+      (Grammar.before "all " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " you own") (Noun.qualifiers Noun.Card Oracle.Filter.Plural)))
 
 yours :: Noun.Conjunct
 yours = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
@@ -496,7 +517,17 @@ cards number =
             (Text.pack " in your graveyard, hand, and library", [Zone.Graveyard, Zone.Hand, Zone.Library])
           ]
    in Reference.noting (\rs s -> Reference.bearing (foldMap (Noun.conjuncts . fst) (match rs)) s {Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing}) . Grammar.embed (\(f, zones) -> fmap (within_ f) zones) match $
-        Grammar.choice [Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) places, later number (Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) places)]
+        Grammar.choice [Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) places, later number (Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) places), greatest number]
+
+-- | "Creature card with the greatest mana value among creature cards in your hand".
+greatest :: Oracle.Filter.Number -> Grammar (Noun.Conjunct, [Zone.Zone])
+greatest number =
+  let most = Noun.most CandidateScope.EveryCandidate Measure.ManaValue
+   in Grammar.mentioning " with the greatest mana value among " $
+        Grammar.partial
+          (\(f, g) -> Monad.guard (f == g) *> Just (Noun.conjunction (Noun.conjuncts f <> [most]), [Zone.Hand]))
+          (\(f, zones) -> let fs = Noun.conjuncts f; bare = Noun.conjunction (List.delete most fs) in Monad.guard (zones == [Zone.Hand] && Foldable.elem most fs) *> Just (bare, bare))
+          (Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) (Grammar.before " with the greatest mana value among " (Grammar.closed (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " in your hand")))
 
 -- | "Nonland cards in your hand with mana value 3 or less", what a description
 -- ends with said after where the cards are.

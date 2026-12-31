@@ -506,8 +506,10 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
           -- Parun.Types.RandomCard: such a move is a seek, by each library's
           -- owner once however many cards it found.
           Monad.when (zone == Zone.Hand && seeks ref) $ do
-            found <- State.gets (\gs -> Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) (Foldable.concatMap Foldable.toList arrived))
-            Foldable.for_ (ListUtils.nubOrd found) (State.modify' . Event.recordAct PlayerAction.Seek)
+            found <- State.gets (\gs -> Maybe.mapMaybe (\oid -> fmap (\obj -> (Object.owner obj, oid)) (Game.lookupObject oid gs)) (Foldable.concatMap Foldable.toList arrived))
+            Foldable.for_ (ListUtils.nubOrd (fmap fst found)) $ \seeker ->
+              let cards = fmap snd (filter ((== seeker) . fst) found)
+               in State.modify' (Event.recordEvent (GameEvent.CountedAct CountedAct.MkCountedAct {CountedAct.action = PlayerAction.Seek, CountedAct.player = seeker, CountedAct.value = Natural.length cards, CountedAct.total = Nothing, CountedAct.cards = Seq.fromList cards}))
           -- CR 700.3 / 608.2c: the controller made them a pile.
           Monad.unless (piling == Piling.Unpiled || Foldable.all Foldable.null arrived) $
             State.modify' (Event.recordInstructed InstructedAct.GroupIntoPile (Just (Resolution.controller resolution)) (Resolution.resolving resolution))

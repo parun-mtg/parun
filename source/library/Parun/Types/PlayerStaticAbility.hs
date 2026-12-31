@@ -24,7 +24,8 @@ data PlayerStaticAbility = MkPlayerStaticAbility
     condition :: Maybe Condition.Condition,
     -- | CR 113.6b: the zones the ability says it functions from; empty is CR 113.6's default.
     --
-    -- Unprinted: any zone but the battlefield, the command zone and the stack.
+    -- In a library only its top card's functions. Unprinted: any zone but the
+    -- battlefield, the command zone, a library and the stack.
     -- Parun.Codec.PlayerStaticAbility refuses it.
     functionsFrom :: Set.Set Zone.Zone,
     -- | CR 116.2d: the name by which SpecialAction.IgnoreThisUntilEndOfTurn says WHICH effect.
