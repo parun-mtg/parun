@@ -269,6 +269,19 @@
     },
     {
       "check": {
+        "Count": {
+          "card": "Llanowar Elves",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
         "PowerToughness": {
           "object": "Llanowar Elves",
           "power": 1,
