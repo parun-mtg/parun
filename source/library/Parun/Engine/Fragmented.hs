@@ -617,6 +617,7 @@ records reading event = case reading of
   HistoryRead.Mills -> milled event
   HistoryRead.Moves -> moved event
   HistoryRead.PlanarRolls -> planarDieRolled event
+  HistoryRead.Rolls -> dieRolled event
   HistoryRead.Planeswalks -> MoveDuration.isPlaneswalk Nothing event
   HistoryRead.Regenerations -> Maybe.isJust (Game.regeneratedOf event)
   HistoryRead.Resolutions -> Maybe.isJust (Game.abilityResolved event)
@@ -756,6 +757,12 @@ abilityTriggered event = case event of
 coinFlipped :: GameEvent.GameEvent -> Bool
 coinFlipped event = case event of
   GameEvent.CoinFlipped {} -> True
+  _ -> False
+
+dieRolled :: GameEvent.GameEvent -> Bool
+dieRolled event = case event of
+  GameEvent.DieResultSettled {} -> True
+  GameEvent.RolledToVisit {} -> True
   _ -> False
 
 planarDieRolled :: GameEvent.GameEvent -> Bool

@@ -364,6 +364,7 @@ commands mood =
     Grammar.only Hand.plucked,
     Grammar.only (Scope.rarely Offer.wholesale),
     Grammar.only Choosing.choose,
+    Grammar.only Choosing.letter,
     Grammar.only Choosing.randomly,
     Grammar.only (Chance.taken Count.amount),
     Hand.purge,
@@ -956,7 +957,8 @@ chosen =
           (dash "choose one that hasn't been chosen", ModeMemory.ObjectLifetime, exactly 1),
           (dash "choose one that hasn't been chosen this turn", ModeMemory.ThisTurn, exactly 1),
           (dash "choose one that wasn't chosen during your last combat", ModeMemory.YourLastCombat, exactly 1),
-          (Text.pack "choose one that hasn't been chosen this turn. ", ModeMemory.ThisTurn, exactly 1)
+          (Text.pack "choose one that hasn't been chosen this turn. ", ModeMemory.ThisTurn, exactly 1),
+          (Text.pack "choose one. ", ModeMemory.NoMemory, exactly 1)
         ]
       -- "Choose one. If ~ was kicked, choose both instead." (CR 700.2), which
       -- number is asked as the spell is cast.

@@ -281,6 +281,7 @@ import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -1649,9 +1650,9 @@ representativeEvents cond =
           let rolled = DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 20, DieResult.result = case RollTrigger.result watched of RolledNumber.Stated n -> n; RolledNumber.Highest -> 20, DieResult.reading = RollTrigger.reading watched}
            in case RollTrigger.roll watched of
                 RollKind.AnyRoll -> one (GameEvent.DieResultSettled rolled)
-                RollKind.ToVisit -> one (GameEvent.RolledToVisit rolled)
+                RollKind.ToVisit -> one (GameEvent.RolledToVisit (VisitRoll.MkVisitRoll rolled Set.empty))
         -- CR 701.52a's own event, and the only one this condition admits.
-        TriggerCondition.Visit -> one (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult})
+        TriggerCondition.Visit -> one (GameEvent.RolledToVisit (VisitRoll.MkVisitRoll DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult} Set.empty))
         -- CR 311.7's own event, chaos ensuing.
         TriggerCondition.ChaosEnsues -> one (GameEvent.ChaosEnsued Nothing)
         -- CR 732.1a's own event, day becoming night.

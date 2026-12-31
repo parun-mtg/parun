@@ -38,9 +38,18 @@ deckOf = Game.sideDeckOf SideDeck.Attraction
 -- Contraption for the crank. Read off the projection, against one gather rather
 -- than one per permanent.
 controlsSubtype :: Subtype.Subtype -> PlayerId.PlayerId -> GameState.GameState -> Bool
-controlsSubtype subtype pid gs =
+controlsSubtype subtype pid = not . Foldable.null . controlledOf subtype pid
+
+controlledOf :: Subtype.Subtype -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+controlledOf subtype pid gs =
   let cands = Projection.gather gs
-   in Foldable.any (\oid -> Set.member subtype (PC.subtypes (Projection.projectFrom cands oid gs))) (Projection.controls pid gs)
+   in filter (\oid -> Set.member subtype (PC.subtypes (Projection.projectFrom cands oid gs))) (Projection.controls pid gs)
+
+-- | CR 701.52a: the Attractions this player's roll to visit visits, by the
+-- numbers lit up on the printings (data/scenarios/attraction's
+-- cr-701-52a-an-attraction-that-is-no-longer-an-artifact-is-not-visited).
+visited :: PlayerId.PlayerId -> Natural.Natural -> GameState.GameState -> Set.Set ObjectId.ObjectId
+visited pid result gs = Set.fromList (filter (\oid -> Set.member result (Game.lightsOf oid gs)) (controlledOf Subtype.Attraction pid gs))
 
 -- | CR 701.51b: move the top card of this player's Attraction deck onto the
 -- battlefield under their control. GameEvent.PlayerActed is recorded only when

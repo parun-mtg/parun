@@ -1799,6 +1799,8 @@ tallied viewOf context tally pid gs =
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
         TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
         TurnTally.PlanarDieRolls -> toInteger (Game.doneThisTurn Game.planarRoller gs pid)
+        TurnTally.DiceRolled comparison number -> toInteger (Game.doneThisTurn (Game.rollerOf (\n -> Filter.compares comparison (toInteger n) (toInteger number))) gs pid)
+        TurnTally.AttractionsVisited -> toInteger (Set.size (Game.visitedThisTurn gs pid))
         -- CR 702.15e: simultaneous lifelink gains are events of their own.
         TurnTally.LifeGains -> toInteger (Game.doneThisTurn (fmap fst . Game.lifeChangeOf LifeDirection.Gained) gs pid)
         TurnTally.CountersLost kind -> toInteger (Foldable.sum (Maybe.mapMaybe (countersLostBy kind pid . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))

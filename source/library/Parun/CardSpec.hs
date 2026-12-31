@@ -3575,6 +3575,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.FirstStrike -> []
   Keyword.LastStrike -> []
   Keyword.TripleStrike -> []
+  Keyword.AlphaStrike -> []
   -- CR 702.8a: flash is a static ability with no payload -- it changes WHEN the
   -- card may be cast, and names nothing to filter.
   Keyword.Flash -> []
@@ -4426,11 +4427,11 @@ durationFilters duration =
           Duration.UntilEndOfCombat -> []
           Duration.UntilEndOfCombatOnYourNextTurn -> []
           Duration.UntilUsed _ _ -> []
-          Duration.UntilEvent _ -> []
+          Duration.UntilEvent _ _ -> []
       )
     <> case duration of
       -- CR 601.2i: a cast's criterion, read as TriggerCondition.SpellCast's is.
-      Duration.UntilEvent (DurationEvent.SpellCast f) -> unframed [f]
+      Duration.UntilEvent (DurationEvent.SpellCast f) _ -> unframed [f]
       _ -> []
 
 -- A Modification reaches a Filter two ways: through its layer-7 quantities (a
@@ -7248,6 +7249,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in case RollDie.reading rollDie of
                   DiceReading.ChooseOne -> hasOther && notAPair
                   DiceReading.Total -> hasOther
+                  DiceReading.Different -> hasOther
                   DiceReading.Both -> not hasOther || notAPair
                   DiceReading.Matching _ second -> hasOther /= Maybe.isJust second || several
           _ -> False
