@@ -671,7 +671,7 @@ describedBy heard named =
       counting = do
         c@(Syntax.Cost.Paid [paid]) <- additionalCosts face
         r <- CastingCosts.costReductions (Face.castingCosts face)
-        Monad.guard (Foldable.any (\(slot, _) -> CostReduction.perEach r == Quantity.InSlot slot) (Syntax.Cost.numbering paid))
+        Monad.guard (Foldable.elem (CostReduction.perEach r) (fmap snd (Scope.tallies (Syntax.Cost.numbered_ [paid] (Syntax.Cost.removals [paid] Scope.empty)))))
         [(c, r)]
       -- An option to exert the source and what doing so triggers, one paragraph
       -- (CR 701.43d), its name dropped by 'Reflexive.inlinedFace'.

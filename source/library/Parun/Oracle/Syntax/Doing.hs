@@ -866,6 +866,10 @@ apiece g =
         Effect.CreateCopy c | CopyOriginal.OfObject ref <- CreateCopy.original c -> Just (eachSlot, ref, [Effect.CreateCopy c {CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot eachSlot)}])
         Effect.PutCounters p -> Just (eachSlot, PutCounters.ref p, [Effect.PutCounters p {PutCounters.ref = ObjectRef.InSlot eachSlot}])
         _ -> Nothing
+      -- "Double the number of +1/+1 counters on each of them" says it better.
+      doubles each es = case es of
+        [Effect.PutCounters p] -> PutCounters.quantity p == Count.against each (Quantity.ObjectCounters (PutCounters.kind p))
+        _ -> False
       -- What was made for each is several.
       heaped s = if Scope.called s == [Text.pack "token"] then s {Scope.plural = True} else s
       inside each s = s {Scope.antecedent = [each], Scope.befallen = [], Scope.called = fmap Text.pack ["creature", "permanent", "token"], Scope.gathered = Nothing, Scope.plural = False, Scope.unread = Set.insert each (Scope.unread s)}
@@ -878,7 +882,7 @@ apiece g =
             pure (together eachSlot ref es, heaped after, rest),
           Grammar.render = \s e -> do
             (each, ref, es) <- Foldable.toList (apart e)
-            Monad.guard (together each ref es == e)
+            Monad.guard (together each ref es == e && (not (doubles each es) || Maybe.isJust (Scope.wanted s)))
             (t1, s1) <- Grammar.render opened s ref
             (t2, after) <- Grammar.render g (inside each s1) es
             pure (t1 <> t2, heaped after)

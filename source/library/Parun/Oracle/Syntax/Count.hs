@@ -175,6 +175,8 @@ objects number =
           -- "Creatures that player controls with flying".
           Scope.rarely (Grammar.partial (uncurry trailing) trailed (Grammar.both permanents (Noun.qualifiers Noun.Permanent number))),
           buried,
+          -- CR 702.62b.
+          Grammar.embed (members Zone.Exile anyone) (Just . Count.filter) (Grammar.exactly (case number of Oracle.Filter.Singular -> "suspended card you own"; Oracle.Filter.Plural -> "suspended cards you own") Reference.suspendedOfYours),
           -- "Card in your hand with mana value 4 or greater".
           Scope.rarely (Grammar.partial (uncurry trailing) trailed (Grammar.both buried (Noun.qualifiers Noun.Card number))),
           -- "Cards in all graveyards with the same name as that spell".
@@ -243,6 +245,7 @@ pile =
             bound (Reference.they "their"),
             bound (Reference.possessed Reference.thatPlayer),
             bound (Reference.possessed Reference.targetPlayer),
+            bound (Reference.possessed Reference.defender),
             Reference.possessed Reference.choosing,
             Reference.possessed Reference.holder,
             Reference.chosenTheir,

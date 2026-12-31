@@ -183,6 +183,7 @@ move =
           -- became, or a permanent you own.
           put Zone.Hand (between "return " (Reference.inSlot (Grammar.choice [became, Reference.remains, followed, Reference.owned Oracle.Filter.Singular, Reference.owned Oracle.Filter.Plural])) " to your hand"),
           Scope.rarely (put Zone.Hand (between "return " (Reference.inSlot (Grammar.choice [Reference.owned Oracle.Filter.Singular, Reference.owned Oracle.Filter.Plural])) " from the battlefield to your hand")),
+          put Zone.Hand (between "return " (Reference.inSlot Reference.targetPermanentOrSuspended) " to its owner's hand"),
           put Zone.Hand (between "return " (Grammar.admitting (const mine) (Grammar.choice [Picking.one, Picking.several])) " to your hand"),
           put Zone.Hand (between "return " (Reference.inSlot (Reference.targetCard PlayerRelation.Opponent Oracle.Filter.Plural)) " to their hand"),
           Scope.rarely (put Zone.Hand (Grammar.before "return to their owners' hands " (Reference.every "all " Oracle.Filter.Plural))),
