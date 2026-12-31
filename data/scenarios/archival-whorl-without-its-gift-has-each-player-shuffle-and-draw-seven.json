@@ -1,0 +1,317 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "graveyard": [
+          {
+            "card": "Plains"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Archival Whorl",
+            "label": "whorl"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alice1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice7"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice8"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice9"
+          }
+        ],
+        "manaPool": "UUUUU",
+        "name": "alice"
+      },
+      {
+        "graveyard": [
+          {
+            "card": "Swamp"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Swamp"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "bob1"
+          },
+          {
+            "card": "Wastes",
+            "label": "bob2"
+          },
+          {
+            "card": "Wastes",
+            "label": "bob3"
+          },
+          {
+            "card": "Wastes",
+            "label": "bob4"
+          },
+          {
+            "card": "Wastes",
+            "label": "bob5"
+          },
+          {
+            "card": "Wastes",
+            "label": "bob6"
+          },
+          {
+            "card": "Wastes",
+            "label": "bob7"
+          },
+          {
+            "card": "Wastes",
+            "label": "bob8"
+          },
+          {
+            "card": "Wastes",
+            "label": "bob9"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "graveyard": [
+          {
+            "card": "Mountain"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mountain"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "carol1"
+          },
+          {
+            "card": "Wastes",
+            "label": "carol2"
+          },
+          {
+            "card": "Wastes",
+            "label": "carol3"
+          },
+          {
+            "card": "Wastes",
+            "label": "carol4"
+          },
+          {
+            "card": "Wastes",
+            "label": "carol5"
+          },
+          {
+            "card": "Wastes",
+            "label": "carol6"
+          },
+          {
+            "card": "Wastes",
+            "label": "carol7"
+          },
+          {
+            "card": "Wastes",
+            "label": "carol8"
+          },
+          {
+            "card": "Wastes",
+            "label": "carol9"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Archival Whorl with no gift promised has every player shuffle their hand and graveyard into their library and draw seven cards",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$whorl"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseKicker",
+          "with": 0
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest",
+            "Plains",
+            "$alice1",
+            "$alice2",
+            "$alice3",
+            "$alice4",
+            "$alice5",
+            "$alice6",
+            "$alice7",
+            "$alice8",
+            "$alice9"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Swamp",
+            "Swamp#2",
+            "$bob1",
+            "$bob2",
+            "$bob3",
+            "$bob4",
+            "$bob5",
+            "$bob6",
+            "$bob7",
+            "$bob8",
+            "$bob9"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Mountain#2",
+            "$carol1",
+            "$carol2",
+            "$carol3",
+            "$carol4",
+            "$carol5",
+            "$carol6",
+            "$carol7",
+            "$carol8",
+            "$carol9"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Rhystic Study",
+          "count": 0,
+          "player": "carol",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "count": 0,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Swamp",
+          "count": 0,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mountain",
+          "count": 0,
+          "player": "carol",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

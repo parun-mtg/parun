@@ -573,9 +573,36 @@ entries =
                 conjurer
                 False
                 [ holding drawn sampled,
-                  Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot drawn), Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just duplicates, Conjure.conjurer = PlayerRef.InSlot conjurer, Conjure.also = []},
+                  Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot drawn), Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just duplicates, Conjure.conjurer = PlayerRef.InSlot conjurer, Conjure.owner = Nothing, Conjure.also = []},
                   Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = prismatic, ModifyTarget.ref = ObjectRef.InSlot duplicates, ModifyTarget.each = Nothing}
                 ]
+            ],
+    after [slot "random"] "you may play that card for as long as it's in your graveyard" $
+      Instructed [Effect.GrantPlayFromExile (granting (ObjectRef.InSlot (slot "random"))) {GrantPlayFromExile.zone = GrantZone.Graveyard}],
+    entry "each other player also shuffles their hand and graveyard into their library, then draws seven cards" $
+      let others = PlayerRef.Relative PlayerRelation.AnotherPlayer
+          whose = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnotherPlayer)
+          hands = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = whose, EachCardInHiddenZone.filter = Nothing}
+          graveyards = ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = whose, EachCardInGraveyard.filter = Filter.And []}
+       in Instructed
+            [ Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just others, ShuffleIntoLibrary.ref = ObjectRef.AllOf (hands :| [graveyards]), ShuffleIntoLibrary.slot = Nothing},
+              drawing others (Quantity.Literal 7)
+            ],
+    after [slot "looked"] "you may put a creature card with mana value 3 or less from among them onto the battlefield, then conjure a duplicate of that card onto the battlefield. the duplicate perpetually has base power and toughness 1/1. put the rest on the bottom of your library in a random order" $
+      let found = slot "put"
+          duplicate = slot "conjured"
+          small = Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 3))]
+          one = Quantity.Literal 1
+       in Told
+            [ ( clause
+                  [ placing (ObjectRef.ChosenCardFromAmong (amongst (slot "looked") HowMany.one small)) Zone.Battlefield (Just found) EntryRiders.defaultValue,
+                    Effect.Conjure Conjure.MkConjure {Conjure.quantity = one, Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot found), Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.defaultValue, Conjure.slot = Just duplicate, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []},
+                    Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just one) (Just one)), ModifyTarget.ref = ObjectRef.InSlot duplicate, ModifyTarget.each = Nothing}
+                  ]
+              )
+                { Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst
+                },
+              clause [moving Zone.Library (ObjectRef.InSlot (slot "looked")) Nothing (LibraryPlacement.RandomOrder LibraryPosition.Bottom)]
             ],
     entry "from among cards put into your hand this turn" . Described . Filter.BeforeMove $
       Filter.And [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.empty, EnteredZone.to = Zone.Hand, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, owned],
@@ -651,7 +678,7 @@ entries =
           plains = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName (CardName.MkCardName (Text.pack "Plains")), FromReference.amount = Nothing, FromReference.set = Nothing}
        in Told
             [ (clause [moving Zone.Hand sought Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just corrupted, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
-              (clause [Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = plains, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Nothing, Conjure.conjurer = you, Conjure.also = []}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 0 :| []))}
+              (clause [Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = plains, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Nothing, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 0 :| []))}
             ],
     after [permanent] "that permanent's activated abilities can't be activated this turn" (Instructed [dormant]),
     entry "as ~ enters, you may reveal any number of other artifact cards from your hand. ~ enters with a +1/+1 counter on it for each card revealed this way" . replacing . entering Filter.IsSource $
@@ -1366,7 +1393,7 @@ entries =
     entry "chooses a card name, then reveals the top card of their library. if that card has the chosen name, that player puts it into their hand. if it doesn't, the player puts it into their graveyard" $
       Does
         (PlayerRef.InSlot (slot "target"))
-        [ Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.InSlot (slot "target"), ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}),
+        [ Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.InSlot (slot "target"), ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten, ChooseCardName.likeness = Nothing}),
           Effect.Reveal (Reveal.MkReveal (top (PlayerRef.InSlot (slot "target")) (Quantity.Literal 1)) (Just (slot "revealed")) Nothing),
           moving Zone.Hand (those (slot "revealed") (Filter.HasChosenName NameChooser.AnyChooser)) Nothing LibraryPlacement.defaultValue,
           moving Zone.Graveyard (ObjectRef.InSlot (slot "revealed")) Nothing LibraryPlacement.defaultValue
@@ -1374,7 +1401,7 @@ entries =
     entry "chooses a card name. then each player reveals the top card of their library. if the card a player revealed has the name they chose, that player puts it into their hand. if it doesn't, that player puts it on the bottom of their library" $
       Does
         (PlayerRef.Relative PlayerRelation.AnyPlayer)
-        [ Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.Relative PlayerRelation.AnyPlayer, ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}),
+        [ Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.Relative PlayerRelation.AnyPlayer, ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten, ChooseCardName.likeness = Nothing}),
           Effect.Reveal (Reveal.MkReveal (top (PlayerRef.Relative PlayerRelation.AnyPlayer) (Quantity.Literal 1)) (Just (slot "revealed")) Nothing),
           moving Zone.Hand (those (slot "revealed") (Filter.HasChosenName NameChooser.CandidateOwner)) Nothing LibraryPlacement.defaultValue,
           moving Zone.Library (ObjectRef.InSlot (slot "revealed")) Nothing LibraryPlacement.defaultValue
@@ -1488,7 +1515,7 @@ entries =
     entry "search that player's library for a card, then that player chooses a card name. if you searched for a creature card that doesn't have that name, you may put it onto the battlefield under your control. then that player shuffles" $
       Told
         [ clause [Effect.Search searching {Search.owner = PlayerRef.InSlot (slot "thatPlayer"), Search.slot = Just (slot "searched")}],
-          clause [Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.InSlot (slot "thatPlayer"), ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten})],
+          clause [Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.InSlot (slot "thatPlayer"), ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten, ChooseCardName.likeness = Nothing})],
           (clause [moving Zone.Battlefield (ObjectRef.InSlot (slot "searched")) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Library (PlayerRef.InSlot (slot "thatPlayer")))) (Filter.And [Filter.IsBound (slot "searched"), Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasChosenName NameChooser.AnyChooser)]]) Aggregation.Members))), Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
           clause [Effect.Shuffle (PlayerRef.InSlot (slot "thatPlayer"))]
         ],
@@ -1542,7 +1569,7 @@ entries =
         ],
     aiming [(slot "target", TargetSlot.required Pool.Players Nothing)] "target player chooses a card name, then reveals the top card of their library. if that card has the chosen name, that player puts it into their hand. otherwise, they put it into their graveyard and ~ deals 2 damage to them" $
       Told
-        [ clause [Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.InSlot (slot "target"), ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten})],
+        [ clause [Effect.ChooseCardName (ChooseCardName.MkChooseCardName {ChooseCardName.player = PlayerRef.InSlot (slot "target"), ChooseCardName.restriction = Filter.And [], ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten, ChooseCardName.likeness = Nothing})],
           clause [Effect.Reveal (Reveal.MkReveal (top (PlayerRef.InSlot (slot "target")) (Quantity.Literal 1)) (Just (slot "revealed")) Nothing)],
           clause [moving Zone.Hand (those (slot "revealed") (Filter.HasChosenName NameChooser.AnyChooser)) Nothing LibraryPlacement.defaultValue],
           clause [moving Zone.Graveyard (those (slot "revealed") (Filter.Not (Filter.HasChosenName NameChooser.AnyChooser))) Nothing LibraryPlacement.defaultValue],
@@ -1770,6 +1797,11 @@ entries =
             [ (clause [moving Zone.Battlefield (ObjectRef.InSlot exiled) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (held [lasting]), Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
               (clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = fish :| []})]) {Clause.condition = Just (Condition.Any [held [], none])}
             ],
+    -- The color ahead of the size.
+    entry "create a white 2/2 Cat creature token with flying" $
+      let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Cat]}
+          cat = Oracle.Face.bare (CardName.MkCardName (Text.pack "Cat Token")) Nothing Nothing (Set.singleton Color.White) line (Just (Power.MkPower (Quantity.Literal 2))) (Just (Toughness.MkToughness (Quantity.Literal 2))) (Map.singleton Keyword.Flying 1)
+       in Instructed [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = cat :| []})],
     entry "put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield" $
       let cheaper = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.OfBound (BoundMeasure.MkBoundMeasure (slot "thatDepartedPermanent") Measure.ManaValue)))
           kin = (anyOne (Filter.And [Filter.IsCard, Filter.HasCardType CardType.Creature, owned, cheaper])) {ChosenPermanents.zone = Zone.Command, ChosenPermanents.ownZones = Set.singleton Zone.Hand}
@@ -2268,7 +2300,7 @@ copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Li
 
 -- | A card of the reference conjured by you onto the battlefield, into a slot.
 conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = TapState.Untapped, ConjureEntry.attacking = False, ConjureEntry.attachedTo = Nothing}, Conjure.slot = to, Conjure.conjurer = you, Conjure.also = []}
+conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = TapState.Untapped, ConjureEntry.attacking = False, ConjureEntry.attachedTo = Nothing}, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
 
 -- | What is done for each opponent of whom that holds, one after another or not.
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -2316,7 +2348,7 @@ granting ref =
 
 -- | So many duplicates of that, conjured into that player's hand and the slot.
 duplicating :: ObjectRef.ObjectRef -> Quantity.Quantity -> SlotName.SlotName -> PlayerRef.PlayerRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-duplicating ref n to who = Effect.Conjure Conjure.MkConjure {Conjure.quantity = n, Conjure.cards = ConjureCards.Duplicate ref, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just to, Conjure.conjurer = who, Conjure.also = []}
+duplicating ref n to who = Effect.Conjure Conjure.MkConjure {Conjure.quantity = n, Conjure.cards = ConjureCards.Duplicate ref, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just to, Conjure.conjurer = who, Conjure.owner = Nothing, Conjure.also = []}
 
 amounts :: Grammar.Grammar Scope.Scope Quantity.Quantity
 amounts = offered (\m -> case m of Amount q -> Just q; _ -> Nothing)

@@ -48,6 +48,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Hand,
             Conjure.slot = Nothing,
             Conjure.conjurer = you,
+            Conjure.owner = Nothing,
             Conjure.also = []
           }
       )
@@ -66,6 +67,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Library Nothing,
             Conjure.slot = Nothing,
             Conjure.conjurer = you,
+            Conjure.owner = Nothing,
             Conjure.also = []
           }
       )
@@ -84,6 +86,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Hand,
             Conjure.slot = Nothing,
             Conjure.conjurer = you,
+            Conjure.owner = Nothing,
             Conjure.also = []
           }
       )
@@ -102,6 +105,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Hand,
             Conjure.slot = Nothing,
             Conjure.conjurer = you,
+            Conjure.owner = Nothing,
             Conjure.also = []
           }
       )
@@ -119,6 +123,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Hand,
             Conjure.slot = Nothing,
             Conjure.conjurer = you,
+            Conjure.owner = Nothing,
             Conjure.also = []
           }
       )
@@ -137,6 +142,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Hand,
             Conjure.slot = Nothing,
             Conjure.conjurer = you,
+            Conjure.owner = Nothing,
             Conjure.also = []
           }
       )
@@ -154,6 +160,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Hand,
             Conjure.slot = Just (SlotName.MkSlotName (Text.pack "conjured")),
             Conjure.conjurer = you,
+            Conjure.owner = Nothing,
             Conjure.also = []
           }
       )
@@ -171,6 +178,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Hand,
             Conjure.slot = Nothing,
             Conjure.conjurer = you,
+            Conjure.owner = Nothing,
             Conjure.also = [ConjurePart.MkConjurePart (Quantity.Literal 3) (ConjureCards.Written (Text.pack "Llanowar Elves" :| []))]
           }
       )
@@ -189,6 +197,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
             Conjure.destination = ConjureDestination.Hand,
             Conjure.slot = Nothing,
             Conjure.conjurer = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "land")),
+            Conjure.owner = Nothing,
             Conjure.also = []
           }
       )

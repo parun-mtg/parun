@@ -2,10 +2,12 @@
 
 module Parun.Codec.GiftSpec where
 
+import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Gift as Gift
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Subtype as Subtype
 
@@ -49,3 +51,9 @@ spec s = Spec.describe s "Parun.Codec.Gift" $ do
       Gift.codec
       Gift.ExtraTurn
       " {\"type\":\"ExtraTurn\"} "
+  Spec.it s "Conjured" $
+    CommonSpec.assertCodec
+      s
+      Gift.codec
+      (Gift.Conjured (CardName.MkCardName (Text.pack "Rhystic Study")))
+      " {\"type\":\"Conjured\",\"value\":\"Rhystic Study\"} "

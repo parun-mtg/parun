@@ -119,6 +119,7 @@ import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -275,6 +276,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -520,6 +522,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.Measure _ -> False
   Quantity.Type.Intensity -> False
   Quantity.Type.ManaSymbolCount _ -> False
+  Quantity.Type.GenericMana -> False
   Quantity.Type.InSlot _ -> False
   Quantity.Type.Share _ -> False
   Quantity.Type.WasBound _ -> False
@@ -1819,7 +1822,7 @@ effectObjectRefs effect =
         Effect.Proliferate _ -> []
         Effect.Rethrow -> []
         Effect.RerollStoredResults _ -> []
-        Effect.ChooseCardName {} -> []
+        Effect.ChooseCardName choice -> foldMap (\likeness -> [([], NameLikeness.objectOf likeness)]) (ChooseCardName.likeness choice)
         Effect.ChooseQuality _ -> []
         Effect.FromOutsideTheGame {} -> []
         Effect.ExileThisSpell -> []

@@ -1,0 +1,90 @@
+{
+  "abilities": [
+    {
+      "keywords": [
+        {
+          "type": "Mentor"
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Leaves",
+              "value": {}
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Destroy",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            },
+                            "regenerability": "Regenerable"
+                          }
+                        }
+                      ],
+                      "optionality": {
+                        "type": "Optional"
+                      }
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "filter": {
+                        "type": "Measures",
+                        "value": {
+                          "comparison": "AtLeast",
+                          "measure": "Power",
+                          "operand": {
+                            "type": "Literal",
+                            "value": 4
+                          }
+                        }
+                      },
+                      "pool": {
+                        "type": "Creatures"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Goblin Coward Parade",
+  "names": [
+    "Goblin",
+    "Coward",
+    "Parade"
+  ],
+  "number": 17,
+  "oracleText": "{TK}{TK} — Mentor (Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.)\n{TK}{TK}{TK} — When this permanent leaves the battlefield, you may destroy target creature with power 4 or greater.\n{TK}{TK} — 2/3\n{TK}{TK}{TK}{TK} — 8/4",
+  "powerToughness": [
+    {
+      "power": 2,
+      "tickets": 2,
+      "toughness": 3
+    },
+    {
+      "power": 8,
+      "tickets": 4,
+      "toughness": 4
+    }
+  ]
+}

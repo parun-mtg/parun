@@ -505,6 +505,7 @@ gift g = case g of
   Gift.Octopus s -> let word = Subtype.subtypeWord s in Text.unwords [Prose.article word, word]
   Gift.Treasure -> Text.pack "a Treasure"
   Gift.ExtraTurn -> Text.pack "an extra turn"
+  Gift.Conjured name -> let word = CardName.unwrap name in Text.unwords [Prose.article word, word]
 
 -- | The words after "partner" (CR 702.124i).
 partnerText :: PartnerText.PartnerText -> Text.Text
@@ -736,7 +737,7 @@ worded :: [Keyword.Keyword]
 worded =
   Keyword.Hexproof (Just Filter.Type.IsAbility)
     : fmap Keyword.PartnerText [minBound .. maxBound]
-      <> fmap Keyword.Gift [Gift.Card, Gift.Food, Gift.TappedFish Subtype.Fish, Gift.Octopus Subtype.Octopus, Gift.Treasure, Gift.ExtraTurn]
+      <> fmap Keyword.Gift [Gift.Card, Gift.Food, Gift.TappedFish Subtype.Fish, Gift.Octopus Subtype.Octopus, Gift.Treasure, Gift.ExtraTurn, Gift.Conjured (CardName.MkCardName (Text.pack "Rhystic Study"))]
 
 -- | What a typecycling ability may search for (CR 702.29e).
 typecyclings :: [Filter.Type.Filter Keyword.Keyword]

@@ -101,6 +101,7 @@ import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.Counter as Counter
@@ -125,6 +126,7 @@ import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.Game as Game.Type
@@ -140,16 +142,20 @@ import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManifestDread as ManifestDread.Type
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
@@ -445,8 +451,26 @@ putCounterOfEachKind resolution chosen (PutCounterOfEachKind.MkPutCounterOfEachK
 -- instruction's (ChooseCardName.earlier): "the chosen name" is the last alone,
 -- "a name chosen" any.
 chooseCardName :: Resolution.Resolution -> ChooseCardName.ChooseCardName -> Game.Type.Game ()
-chooseCardName resolution (ChooseCardName.MkChooseCardName ref restriction among selection earlier) = do
+chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among selection earlier likeness) = do
   gs <- State.get
+  -- CR 202.1 / 202.3 / 608.2h: the likeness as a number or a cost, read off the
+  -- one object it names. An object with no mana cost is like no card
+  -- (docs/decisions/maelstrom-archangel-avatar-and-no-mana-cost.md), and where
+  -- the reference holds no such card there is no name to choose (CR 609.3), so
+  -- one is asked for only where there is.
+  let alike likened = do
+        view <- case Slots.objectRefObjects resolution gs (NameLikeness.objectOf likened) of
+          [oid] -> Projection.viewWithLastKnownAnywhere gs oid
+          _ -> Nothing
+        case likened of
+          NameLikeness.SameManaCost _ -> fmap Filter.Type.HasManaCost (Filter.manaCost view)
+          NameLikeness.SameManaValue _ -> fmap (Filter.Type.Measures . Measures.MkMeasures Measure.ManaValue Comparison.Exactly . Operand.Literal) (Filter.manaValue view)
+      restriction = maybe printed (\x -> Filter.Type.And [printed, x]) (alike =<< likeness)
+  someLike <- case likeness of
+    Nothing -> pure True
+    Just likened
+      | Maybe.isNothing (alike likened) -> pure False
+      | otherwise -> not . Foldable.null <$> Game.ask (Prompt.ReferenceNames NameReading.Choosable restriction)
   -- CR 201.4a: a slot confines the offer to the names of its cards the
   -- restriction admits. Every face's name, each judged by that face alone off
   -- the printed card, since the rule reads Oracle text (CR 201.4b/d, 716.5): an
@@ -479,7 +503,7 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref restriction among
             drawn <- Game.drawAmong Prompt.RandomCard (ListUtils.nubOrd names)
             traverse Game.lookUpChosenName drawn
         pure (maybe made (\name -> made |> (chooser, name)) picked)
-  picked <- fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Foldable.foldlM ask Seq.empty (Common.apnapDecidersOf ref resolution gs))
+  picked <- fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Foldable.foldlM ask Seq.empty (if someLike then Common.apnapDecidersOf ref resolution gs else []))
   -- CR 101.3: a reference naming NOBODY skips the write, since assigning the
   -- empty set would clear a name an earlier instruction chose.
   --
@@ -489,6 +513,9 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref restriction among
   let record standing = case earlier of
         EarlierChoices.Forgotten -> picked
         EarlierChoices.Kept -> Map.unionWith Set.union picked (Maybe.fromMaybe Map.empty standing)
+  -- Nor is a name an earlier resolution chose read as this one's.
+  Monad.unless someLike $
+    State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (const Nothing) (Resolution.source resolution))
   Monad.unless (Map.null picked) $
     State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Just . record) (Resolution.source resolution))
   Foldable.for_ (Map.toList picked) $ \(chooser, names) -> Event.announce chooser (Resolution.source resolution) (fmap AnnouncedChoice.MkName (Set.toList names))
