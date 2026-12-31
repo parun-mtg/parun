@@ -814,12 +814,13 @@ function apply(json) {
     if (element.hasAttribute("data-focus")) element.focus({ preventScroll: element.hasAttribute("data-reveal") });
   }
   arrived = [];
-  // A sheet that just opened takes the focus, on its first action; closed,
+  // A sheet that just opened takes the focus, on its first action, but not on
+  // always passing for an ability (Parun.Web.Question's sheetFor); closed,
   // it gives the focus back to the card that had it.
   const sheet = openSheet();
   if (sheet && !hadSheet) {
     returnTo = focused?.matches?.(".card, .stack-item, [data-read], .read") ? focused : null;
-    sheet.querySelector(".sheet-actions button, button.close")?.focus({ preventScroll: true });
+    sheet.querySelector(".sheet-actions button:not(.yielding), button.close")?.focus({ preventScroll: true });
   } else if (sheet && held && !document.activeElement?.matches(`.sheet ${held}`)) {
     sheet.querySelector(held)?.focus({ preventScroll: true });
   } else if (!sheet && hadSheet) {
@@ -923,8 +924,9 @@ for (const type of events) {
     const tapped = type === "click" ? event.target.closest("button") : null;
     if (type === "change") typedWaits = true;
     if (tapped) {
-      // So does a way to pass, in the same menu.
-      if (!chosen && tapped.closest("details.auto-pass")) tapped.closest("details.auto-pass").open = false;
+      // So does a way to pass, in the same menu, but not an ability cleared
+      // from those always passed for.
+      if (!chosen && !tapped.closest(".yields") && tapped.closest("details.auto-pass")) tapped.closest("details.auto-pass").open = false;
       tapWaits = typedWaits;
       document.body.classList.add("busy");
       if (tapped.hasAttribute("data-pending")) tapped.setAttribute("aria-busy", "true");
