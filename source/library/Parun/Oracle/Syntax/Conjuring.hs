@@ -10,7 +10,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
@@ -304,23 +304,35 @@ destination who =
 -- their hand, as its reminder text says.
 seeks :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
 seeks verb who =
-  let sought (n, f) = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = who, RandomCard.filter = f, RandomCard.count = n}
+  let one (n, f) = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = who, RandomCard.filter = f, RandomCard.count = n}
+      sought parts = case parts of
+        first :| [] -> one first
+        _ -> ObjectRef.AllOf (fmap one parts)
+      part r = case r of
+        ObjectRef.RandomCard c | RandomCard.zone c == HiddenZone.Library -> Just (RandomCard.count c, RandomCard.filter c)
+        _ -> Nothing
       found e = case e of
-        Effect.MoveToZone m | ObjectRef.RandomCard c <- MoveToZone.ref m, RandomCard.zone c == HiddenZone.Library -> Just (RandomCard.count c, RandomCard.filter c)
+        Effect.MoveToZone m -> case MoveToZone.ref m of
+          ObjectRef.AllOf rs -> traverse part rs
+          r -> fmap pure (part r)
         _ -> Nothing
       make x = Pile.putting (sought x) (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))
       described =
         Grammar.choice
-          [ Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Cost.articled Noun.Card),
-            Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
+          [ alone single,
+            alone (Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))),
+            -- "A land card and a nonland card".
+            Grammar.mentioning " card and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single))
           ]
+      single = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Cost.articled Noun.Card)
+      alone = Grammar.partial (Just . pure) (\parts -> case parts of a :| [] -> Just a; _ -> Nothing)
       get e = case e of
         Effect.MoveToZone m -> MoveToZone.slot m
         _ -> Nothing
       set slot e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
         _ -> e
-   in Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap fst (found e) /= Just (Quantity.Literal 1))) . Reference.forgetting $
+   in Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap (fmap fst) (found e) /= Just (pure (Quantity.Literal 1)))) . Reference.forgetting $
         Grammar.embed make found (Grammar.before (verb "seek" "seeks") described)
 
 -- | "Heist target opponent's library", or twice: a look at three random nonland

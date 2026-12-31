@@ -95,6 +95,9 @@ import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NamedCopySource as NamedCopySource
@@ -181,6 +184,11 @@ entries :: [Entry]
 entries =
   [ after [slot "permanent"] "activated abilities of that permanent can't be activated this turn" $
       Instructed [Effect.Prohibit Prohibit.MkProhibit {Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named (ObjectRef.InSlot (slot "permanent")), Prohibit.what = Prohibition.Activate}],
+    after [] "return it to the battlefield and it perpetually gets +1/+1" $
+      Instructed
+        [ placing (ObjectRef.InSlot Target.selfSlot) Zone.Battlefield (Just (slot "returned")) EntryRiders.defaultValue,
+          Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 1) (Quantity.Literal 1)), ModifyTarget.ref = ObjectRef.InSlot (slot "returned"), ModifyTarget.each = Nothing}
+        ],
     after [destroyed] "a permanent you controlled or a token was destroyed this way" . Asked . Condition.Compares $
       Compares.MkCompares
         (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound destroyed, Count.filter = Filter.Or [yours, Filter.IsToken], Count.aggregation = Aggregation.Members})

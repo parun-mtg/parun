@@ -162,14 +162,16 @@ gating =
 -- when (CR 118.9).
 alternative :: Grammar AlternativeCost.AlternativeCost
 alternative =
-  let make (c, k) = AlternativeCost.MkAlternativeCost {AlternativeCost.condition = c, AlternativeCost.cost = k, AlternativeCost.spendOnly = Nothing}
-      match a = Just (AlternativeCost.condition a, AlternativeCost.cost a)
+  let make (c, (k, value)) = AlternativeCost.MkAlternativeCost {AlternativeCost.condition = c, AlternativeCost.cost = k, AlternativeCost.payingManaValue = value, AlternativeCost.spendOnly = Nothing}
+      match a = Just (AlternativeCost.condition a, (AlternativeCost.cost a, AlternativeCost.payingManaValue a))
       nothing = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
       said =
         Grammar.choice
-          [ Grammar.before "you may " (Grammar.after (Grammar.choice [paid, matched]) (" rather than pay " <> Reference.self <> "'s mana cost")),
-            Grammar.exactly ("you may cast " <> Reference.self <> " without paying its mana cost") nothing
+          [ stated (Grammar.before "you may " (Grammar.after (Grammar.choice [paid, matched]) (" rather than pay " <> Reference.self <> "'s mana cost"))),
+            stated (Grammar.exactly ("you may cast " <> Reference.self <> " without paying its mana cost") nothing),
+            Grammar.exactly ("you may pay {X} rather than pay " <> Reference.self <> "'s mana cost, where X is its mana value") (nothing, Just ManaValuePayment.GenericMana)
           ]
+      stated = Grammar.partial (\k -> Just (k, Nothing)) (\(k, value) -> maybe (Just k) (const Nothing) value)
    in Grammar.embed make match $
         Grammar.choice
           [ Grammar.both (Grammar.exactly "" Nothing) said,

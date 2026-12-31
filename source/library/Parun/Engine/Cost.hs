@@ -949,6 +949,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                     gs
                     oid
                     cond
+              alternativeCost alternative = maybe id (\payment -> paidInstead (PermissionCost.PayManaValue payment) face) (AlternativeCost.payingManaValue alternative) (AlternativeCost.cost alternative)
               -- CR 113.6d: a printed alternative cost is an ability that
               -- functions on the stack, so `Projection.faceAsCast` has dropped
               -- it where a layer-6 wipe reaches the spell. A GRANTED one is
@@ -960,7 +961,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- records which printed cost was paid; a granted one is not.
               -- Either carries its spend rule (CR 601.2h).
               alternatives =
-                fmap (\(index, alternative) -> ((untagged (withAdditional (AlternativeCost.cost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = Maybe.maybeToList (AlternativeCost.spendOnly alternative)})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (CastingCosts.alternativeCosts (Face.castingCosts face)) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
+                fmap (\(index, alternative) -> ((untagged (withAdditional (alternativeCost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = Maybe.maybeToList (AlternativeCost.spendOnly alternative)})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (CastingCosts.alternativeCosts (Face.castingCosts face)) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
               -- CR 702.103a: bestow, offered from EVERY zone the printed cost
               -- is, so it joins `ordinary` below, after the printed cost so
               -- that `firstOffered` still reads that. The keywords are

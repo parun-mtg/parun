@@ -16,6 +16,7 @@ import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Engaged as Engaged
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
@@ -56,6 +57,8 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -307,6 +310,7 @@ counting number =
           brought (plural Scope.One Scope.Many),
           unable number,
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) hued,
+          Grammar.admitting (const (const (number == Oracle.Filter.Singular))) pip,
           -- CR 702.82b, CR 702.51c.
           Grammar.exactly (plural "creature" "creatures" <> " it devoured") (Quantity.BoundCount (SlotName.MkSlotName (Text.pack "thatDevoured"))),
           Grammar.exactly (plural "creature" "creatures" <> " that convoked it") Quantity.Convokers,
@@ -426,6 +430,18 @@ hued =
         _ -> Nothing
     )
     (Grammar.before "of " (Grammar.both (Grammar.after (Grammar.choice [Reference.pronoun "its", Reference.possessed Reference.that]) " ") (Grammar.spelled [(Text.pack "colors", Measure.ColorCount), (Text.pack "creature types", Measure.CreatureTypeCount)])))
+
+-- | "{R} in that spell's mana cost", after "for each": that symbol and no hybrid
+-- of it (CR 107.4a).
+pip :: Grammar Quantity.Quantity
+pip =
+  Grammar.embed
+    (\(kind, slot) -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ManaSymbolCount (ManaSymbolKind.PlainSymbol kind))))
+    (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ManaSymbolCount (ManaSymbolKind.PlainSymbol kind))) -> Just (kind, slot); _ -> Nothing)
+    ( Grammar.both
+        (Grammar.after (Grammar.partial (\m -> case m of ManaSymbol.OfType t -> Just t; _ -> Nothing) (Just . ManaSymbol.OfType) Cost.symbol) " in ")
+        (Grammar.after (Reference.possessed Reference.that) " mana cost")
+    )
 
 -- | "+1/+1 counter on creatures you control", "counter among permanents you
 -- control" (CR 122.1), of them all together.

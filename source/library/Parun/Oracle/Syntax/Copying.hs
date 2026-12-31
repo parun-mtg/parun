@@ -12,6 +12,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
@@ -40,6 +41,7 @@ import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorScope as ColorScope
+import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
@@ -453,6 +455,21 @@ duplicatePicked =
           make
           (\es -> case es of Effect.ChoosePermanents p : _ -> Just (ChosenPermanents.filter (ChoosePermanents.permanents p)); _ -> Nothing)
           (Grammar.before "create a token that's a copy of " (Grammar.admitting (const (Foldable.any Noun.isHeld . Noun.conjuncts)) (Cost.articled Noun.Permanent)))
+
+-- | "Create a token that's a copy of a random creature card with mana value X",
+-- a card of the reference (CR 108.1).
+duplicateRandom :: Grammar Effect
+duplicateRandom =
+  let made from = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.AtRandom from, CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+      picked =
+        Grammar.partial
+          (\(_, (cards, _)) -> case cards of ConjureCards.Reference r -> Just r; _ -> Nothing)
+          (\r -> Just (Quantity.Literal 1, (ConjureCards.Reference r, CardSelection.AtRandom)))
+          Conjuring.picked
+   in Grammar.embed
+        made
+        (\e -> case e of Effect.CreateCopy c | CopyOriginal.AtRandom from <- CreateCopy.original c -> Just from; _ -> Nothing)
+        (Grammar.before "create a token that's a copy of " picked)
 
 -- | "Copy that spell twice. You may choose new targets for the copies" (CR
 -- 707.10), "copy it, except the copy isn't legendary", or what another player may

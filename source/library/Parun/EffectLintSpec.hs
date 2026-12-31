@@ -2388,7 +2388,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Conjure x | Conjure.quantity x /= Conjure.defaultQuantity -> case Conjure.cards x of
             ConjureCards.Written written -> Foldable.length written > 1 && (onBattlefield (Conjure.destination x) || (Conjure.selection x == CardSelection.ByChoice && not (Conjure.drafted x)))
             ConjureCards.Duplicate _ -> False
-            ConjureCards.Reference _ -> True
+            -- A name alone leaves nothing to pick (Boneyard Aberration).
+            ConjureCards.Reference from -> case FromReference.filter from of
+              Filter.Type.HasName _ -> onBattlefield (Conjure.destination x)
+              _ -> True
           _ -> False
         onBattlefield destination = case destination of
           ConjureDestination.Battlefield _ -> True
