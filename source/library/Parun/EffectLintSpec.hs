@@ -133,6 +133,7 @@ import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSides as ControlSides
@@ -1918,7 +1919,7 @@ effectObjectRefs effect =
         -- The WRITTEN arm is a token's case above: the card is minted text, not a
         -- ref. A DUPLICATE names an object already in the game, and reads it the
         -- way CreateCopy's arm below reads its own.
-        Effect.Conjure (Conjure.MkConjure _ cards _ _ _ _ _) -> case cards of
+        Effect.Conjure x -> flip Foldable.concatMap (Conjure.parts x) $ \part -> case ConjurePart.cards part of
           ConjureCards.Written {} -> []
           ConjureCards.Duplicate ref -> read_ [ref]
           -- A reference pick names no object at all.
@@ -2266,6 +2267,15 @@ requiredCardTypes predicate = case predicate of
   Filter.Type.HasCardType cardType -> Set.singleton cardType
   _ -> Set.empty
 
+-- The reference picks among everything a conjure conjures.
+conjuredFromReference :: Conjure.Conjure card -> [FromReference.FromReference]
+conjuredFromReference =
+  let fromReference cards = case cards of
+        ConjureCards.Reference from -> Just from
+        ConjureCards.Written _ -> Nothing
+        ConjureCards.Duplicate _ -> Nothing
+   in Maybe.mapMaybe (fromReference . ConjurePart.cards) . Conjure.parts
+
 effectLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 208.1 / 208.2: a printed power or toughness box holds a number, or a value
@@ -2362,7 +2372,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Filter.Type.Or fs -> Foldable.concatMap names fs
           _ -> []
         conjures effect = case effect of
-          Effect.Conjure x | ConjureCards.Reference from <- Conjure.cards x -> names (FromReference.filter from)
+          Effect.Conjure x -> Foldable.concatMap (names . FromReference.filter) (conjuredFromReference x)
           _ -> []
         known = Set.fromList (Foldable.concatMap (fmap Face.name . Foldable.toList . Card.Type.faces . Printing.card . fst) pool)
         asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap conjures . CardSpec.surveyedAuthoredEffects) surveys)) pool)
@@ -2372,7 +2382,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "every set a reference pick names is in the printing table" $ do
     let picks :: Effect.Effect card ability -> [FromReference.FromReference]
         picks effect = case effect of
-          Effect.Conjure x | ConjureCards.Reference from <- Conjure.cards x -> [from]
+          Effect.Conjure x -> conjuredFromReference x
           Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
             NamedCopySource.Unchosen _ -> []
             NamedCopySource.AtRandom from -> [from]

@@ -3608,11 +3608,14 @@ isCastAnnouncementCondition condition = case condition of
 -- 601.2c's step? The cost announcements (Cost.stampPaidCosts, stampCastUsing)
 -- must be settled above this step. Anything but a cast-announcement condition
 -- is treated as APPLYING, so this only ever narrows the declared slots.
+--
+-- A triggered ability's source may have left before the ability is put on the
+-- stack, so it is read as it last existed (CR 113.7a).
 clauseAppliesAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseAppliesAt pid sid gs clause = case Clause.condition clause of
   Nothing -> True
   Just condition
-    | isCastAnnouncementCondition condition -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) sid) gs sid condition
+    | isCastAnnouncementCondition condition -> Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Projection.sourceContext gs (Just pid) sid) gs sid condition
     | otherwise -> True
 
 -- CR 601.2i: files the game as the spell becomes cast, if a Quantity.AsCast
@@ -3738,8 +3741,8 @@ closeTargetSlotNames declared have =
 -- Waterveil's awaken clause alone reads "land".
 --
 -- A slot read by NO clause and named by no sibling is read by a delayed ability
--- the mode arms, or not at all: the CardSpec D4 lint (`modalSlotsOffend`) holds
--- every declared slot of a mode to one of those reads.
+-- the mode arms, or by a trigger's targeting alone (Oath of Druids' "target
+-- player"): it goes only where every clause arming one goes.
 --
 -- The modal's shared clauses read every mode's slots, so each mode's own
 -- clauses are joined by them.
@@ -3753,12 +3756,12 @@ trimModeTargetSlotsBy applies shared mode =
       -- CR 603.7a / 603.7c: a declared slot no clause reads is a delayed
       -- ability's (Hunter's Insight's "that creature"), filled when an applying
       -- clause arms one.
-      arms = Foldable.any (Foldable.any isArm . Clause.effects) applying
+      arming = filter (Foldable.any isArm . Clause.effects) clauses
       isArm effect = case effect of
         Effect.ArmDelayedTrigger {} -> True
         _ -> False
       unread = Set.difference (Map.keysSet (Mode.targetSlots mode)) (Set.unions (fmap clauseTargetSlotNames clauses))
-      direct = Set.unions (fmap clauseTargetSlotNames applying) <> (if arms then unread else Set.empty)
+      direct = Set.unions (fmap clauseTargetSlotNames applying) <> (if Foldable.null arming || Foldable.any applies arming then unread else Set.empty)
       needed = closeTargetSlotNames (Mode.targetSlots mode) direct
    in mode {Mode.targetSlots = Map.restrictKeys (Mode.targetSlots mode) needed}
 

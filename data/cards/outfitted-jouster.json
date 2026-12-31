@@ -106,32 +106,31 @@
                       {
                         "type": "Conjure",
                         "value": {
+                          "also": [
+                            {
+                              "cards": {
+                                "type": "Reference",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasName",
+                                    "value": "Brawler's Plate"
+                                  }
+                                }
+                              }
+                            }
+                          ],
                           "cards": {
                             "type": "Reference",
                             "value": {
                               "filter": {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasName",
-                                    "value": "Steelclaw Lance"
-                                  },
-                                  {
-                                    "type": "HasName",
-                                    "value": "Brawler's Plate"
-                                  }
-                                ]
+                                "type": "HasName",
+                                "value": "Steelclaw Lance"
                               }
                             }
                           },
                           "destination": {
                             "type": "Battlefield"
                           },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 2
-                          },
-                          "selection": "ByChoice",
                           "slot": "conjured"
                         }
                       },

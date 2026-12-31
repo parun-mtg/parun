@@ -93,6 +93,10 @@ subdirectory named for that spec.
   does: put an entry after it. `data/scenarios/mulligan/` starts this way;
   `the-starting-player-s-window-comes-before-the-other-player-s.json` is the
   example.
+- `misplay` (optional) — a decision its player says the search bot gets wrong,
+  as the web client saves it: `at`, how many entries come before the player's
+  own answer to it, the timeline's last, and `bot`, the bot's, as `Answer`
+  writes one. No run reads it.
 - **Restart and concession.** A restart (CR 728.1) is driven by Karn
   Liberated's last ability from a board, as
   `conjure/cr-728-2-707-2-a-duplicate-of-a-clone-rebuilt-out-of-a-merge-by-a-restart.json`

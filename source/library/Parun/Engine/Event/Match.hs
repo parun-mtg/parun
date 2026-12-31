@@ -96,6 +96,7 @@ import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.CrewerTrigger as CrewerTrigger
 import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
@@ -555,7 +556,7 @@ drawsBeforeStep drawer gs =
       drawsIn events =
         Natural.length
           ( do
-              GameEvent.Drew (Drew.MkDrew who _ _) <- events
+              GameEvent.Drew (Drew.MkDrew who _ _ _) <- events
               Monad.guard (who == drawer)
               pure ()
           )
@@ -1460,8 +1461,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         --
         -- `exceptFirstInDrawStep` drops the drawer's own CR 504.1 draw
         -- (docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md).
-        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased playerWho) -> case event of
-          GameEvent.Drew (Drew.MkDrew drawer ordinal turnBased) ->
+        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased playerWho described) -> case event of
+          GameEvent.Drew (Drew.MkDrew drawer ordinal turnBased card) ->
             PlayerEffect.inScopeWithin (Just bearer) (Just you) drawer you gs drawers
               && not (exceptTurnBased && turnBased)
               && case within of
@@ -1472,6 +1473,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                       && maybe True (\n -> ordinal == before + n) nth
                   Nothing -> False
               && eventPlayerHolds playerWho drawer
+              && Foldable.all (\f -> maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnownAnywhere atEvent card)) described
           _ -> False
         -- CR 726.1, CR 726.4's departure reassignment included
         -- (data/scenarios/card-trigger's "CR 726.4 a departure crowns alice,
@@ -1977,17 +1979,21 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- resolves. CR 702.122b / 702.171c: a Crewer is read off the event's
         -- set, since nothing on the battlefield afterwards records what was
         -- tapped to pay.
-        TriggerCondition.Crews role -> case (role, event) of
-          (CrewRole.Vehicle frequency, GameEvent.BecameCrewed ev) ->
-            Crewing.vehicle ev == bearer && case frequency of
-              TriggerFrequency.EveryTime -> True
-              -- The crewing being matched is already logged, so "the first
-              -- time" is "the only one so far".
-              TriggerFrequency.FirstTimeEachTurn -> crewingsOf bearer gs <= 1
-          (CrewRole.Crewer KeywordFamily.Crew, GameEvent.Crewed ev) -> Set.member bearer (Crewing.crewedBy ev)
-          (CrewRole.Crewer KeywordFamily.Saddle, GameEvent.Saddled ev) -> Set.member bearer (Saddling.saddledBy ev)
-          (CrewRole.Enlister, GameEvent.Enlisted ev) -> Enlisted.enlister ev == bearer
-          _ -> False
+        TriggerCondition.Crews role ->
+          let acted permanent oid = case permanent of
+                ActingPermanent.Self -> oid == bearer
+                ActingPermanent.Matching f -> maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown oid gs oid)
+           in case (role, event) of
+                (CrewRole.Vehicle frequency, GameEvent.BecameCrewed ev) ->
+                  Crewing.vehicle ev == bearer && case frequency of
+                    TriggerFrequency.EveryTime -> True
+                    -- The crewing being matched is already logged, so "the first
+                    -- time" is "the only one so far".
+                    TriggerFrequency.FirstTimeEachTurn -> crewingsOf bearer gs <= 1
+                (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Crew crewer), GameEvent.Crewed ev) -> Foldable.any (acted crewer) (Crewing.crewedBy ev)
+                (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Saddle crewer), GameEvent.Saddled ev) -> Foldable.any (acted crewer) (Saddling.saddledBy ev)
+                (CrewRole.Enlister enlisted, GameEvent.Enlisted ev) -> Enlisted.enlister ev == bearer && acted (ActingPermanent.Matching enlisted) (Enlisted.enlisted ev)
+                _ -> False
         -- CR 702.112b, the permanent read as it stands (CR 608.2h), a
         -- designation being no zone change.
         TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated wanted f) -> case event of

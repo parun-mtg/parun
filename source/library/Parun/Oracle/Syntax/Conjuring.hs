@@ -43,6 +43,7 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
@@ -115,20 +116,24 @@ conjuring who drafted ((n, (cards, selection)), to) =
         Conjure.drafted = drafted,
         Conjure.destination = to,
         Conjure.slot = Nothing,
-        Conjure.conjurer = who
+        Conjure.conjurer = who,
+        Conjure.also = []
       }
 
 conjured :: Effect -> Maybe (Conjured, ConjureDestination.ConjureDestination)
 conjured e = case e of
-  Effect.Conjure c -> Just ((Conjure.quantity c, (Conjure.cards c, Conjure.selection c)), Conjure.destination c)
+  Effect.Conjure c | Foldable.null (Conjure.also c) -> Just ((Conjure.quantity c, (Conjure.cards c, Conjure.selection c)), Conjure.destination c)
   _ -> Nothing
 
 -- | "Conjure a card named Ornithopter into your hand", after which "it", "that
 -- card" and "the duplicate" are what was conjured.
 conjures :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
 conjures verb who =
-  named . Grammar.embed (conjuring who False) conjured . Grammar.before (verb "conjure" "conjures") $
-    Grammar.both (Grammar.choice [called, paired, duplicates, picked, spellbound]) (destination who)
+  named . Grammar.before (verb "conjure" "conjures") $
+    Grammar.choice
+      [ Grammar.embed (conjuring who False) conjured (Grammar.both (Grammar.choice [called, duplicates, picked, spellbound]) (destination who)),
+        paired who
+      ]
 
 -- | "Draft a card from ~'s spellbook", one of three drawn at random from it,
 -- which is put into its drafter's hand unless they are told to exile it.
@@ -154,21 +159,24 @@ named =
       set slot e = case e of
         Effect.Conjure c -> Effect.Conjure c {Conjure.slot = slot}
         _ -> e
-      copied e = case fmap (fst . snd . fst) (conjured e) of
+      copied e = case fmap (fst . snd . fst) (conjured (foremost e)) of
         Just (ConjureCards.Duplicate _) -> True
         _ -> False
       calling e = fmap Text.pack ((Monad.guard (copied e) *> ["duplicate"]) <> ["card"])
+      further e = case e of
+        Effect.Conjure c -> not (Foldable.null (Conjure.also c))
+        _ -> False
       -- Of targets, as many as were named.
-      numerous e s = case fmap fst (conjured e) of
+      numerous e s = further e || case fmap fst (conjured (foremost e)) of
         Just (n, (ConjureCards.Duplicate (ObjectRef.InSlot _), _)) -> n /= Quantity.Literal 1 || Scope.plural s
         Just (n, (ConjureCards.Duplicate (ObjectRef.TopOfLibrary _), _)) -> n /= Quantity.Literal 1
         Just (_, (ConjureCards.Duplicate _, _)) -> True
         Just (n, _) -> n /= Quantity.Literal 1
         Nothing -> False
-      banished slot e s = case fmap snd (conjured e) of
+      banished slot e s = case fmap snd (conjured (foremost e)) of
         Just (ConjureDestination.Exile _) -> s {Scope.exiled = Just (slot, numerous e s)}
         _ -> s
-      there e = case fmap snd (conjured e) of
+      there e = case fmap snd (conjured (foremost e)) of
         Just (ConjureDestination.Battlefield _) -> False
         _ -> True
    in Reference.filling "conjured" get set (\slot e s -> held slot (there e) (calling e) (numerous e s) (banished slot e s)) . Reference.forgetting
@@ -191,16 +199,33 @@ called =
     (\(n, (cards, _)) -> case cards of ConjureCards.Reference r | Filter.HasName name <- FromReference.filter r -> Just (n, name); _ -> Nothing)
     (Grammar.both (Grammar.after (Number.counted "card" "cards") " named ") Reference.cardName)
 
--- | "A card named Steelclaw Lance and a card named Brawler's Plate", as many of the
--- two as there are.
-paired :: Grammar Conjured
-paired =
-  let make (a, b) = (Quantity.Literal 2, (among (a :| [b]), CardSelection.ByChoice))
-      match c = case c of
-        (_, (ConjureCards.Reference r, _)) | Filter.Or [Filter.HasName a, Filter.HasName b] <- FromReference.filter r, make (a, b) == c -> Just (a, b)
+-- | "A card named Steelclaw Lance and a card named Brawler's Plate onto the
+-- battlefield", in one action (CR 608.2f).
+paired :: PlayerRef.PlayerRef -> Grammar Effect
+paired who =
+  let one = reference . Filter.HasName
+      also name = [ConjurePart.MkConjurePart {ConjurePart.quantity = Conjure.defaultQuantity, ConjurePart.cards = one name Nothing}]
+      make ((a, b), to) = case conjuring who False ((Conjure.defaultQuantity, (one a Nothing, Conjure.defaultSelection)), to) of
+        Effect.Conjure c -> Effect.Conjure c {Conjure.also = also b}
+        e -> e
+      match e = do
+        ((_, (cards, _)), to) <- conjured (foremost e)
+        a <- nameOf cards
+        b <- case e of
+          Effect.Conjure c | [part] <- Conjure.also c -> nameOf (ConjurePart.cards part)
+          _ -> Nothing
+        Monad.guard (make ((a, b), to) == e) *> Just ((a, b), to)
+      nameOf cards = case cards of
+        ConjureCards.Reference r | Filter.HasName name <- FromReference.filter r -> Just name
         _ -> Nothing
-      one = Grammar.before "a card named " Reference.cardName
-   in Grammar.mentioning " and a card named " (Grammar.embed make match (Grammar.both (Grammar.after one " and ") one))
+      card = Grammar.before "a card named " Reference.cardName
+   in Grammar.mentioning " and a card named " (Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after card " and ") card) (destination who)))
+
+-- | A conjure of its first cards alone.
+foremost :: Effect -> Effect
+foremost e = case e of
+  Effect.Conjure c -> Effect.Conjure c {Conjure.also = []}
+  _ -> e
 
 -- | "A duplicate of that card", "X duplicates of it".
 duplicates :: Grammar Conjured

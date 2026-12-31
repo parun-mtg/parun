@@ -5,6 +5,7 @@ module Parun.Types.Conjure where
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
@@ -31,9 +32,15 @@ data Conjure card = MkConjure
     -- | The slot the conjured cards are bound to, for a later clause to name (CR 603.7c).
     slot :: Maybe SlotName.SlotName,
     -- | Who conjures, so owns the card and controls its permanent (CR 110.2a); "you" by default.
-    conjurer :: PlayerRef.PlayerRef
+    conjurer :: PlayerRef.PlayerRef,
+    -- | CR 608.2f: further cards of the same instruction, conjured with the first as one action.
+    also :: [ConjurePart.ConjurePart card]
   }
   deriving (Eq, Ord, Show)
+
+-- | Each kind of card the instruction conjures, the first beside its `also`.
+parts :: Conjure card -> [ConjurePart.ConjurePart card]
+parts conjure = ConjurePart.MkConjurePart {ConjurePart.quantity = quantity conjure, ConjurePart.cards = cards conjure} : also conjure
 
 -- | What a card conjuring one card writes, and the value the codec elides.
 defaultQuantity :: Quantity.Quantity

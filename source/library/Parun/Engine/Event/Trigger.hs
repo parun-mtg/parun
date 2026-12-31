@@ -324,26 +324,28 @@ standingOf gs =
       -- ability or a grant is in force (`exileGrantInForce`).
       --
       -- The controller is the OWNER (CR 108.4a). A card exiled FACE DOWN has no
-      -- characteristics (CR 406.3a), so it is skipped: a regression fence.
+      -- characteristics (CR 406.3a), so none of its own abilities stand here,
+      -- only those an effect gave it
+      -- (data/scenarios/conjure/darigaaz-shivan-champion-hatches-the-dragon-it-conjures-into-exile.json).
       --
       -- The KEYWORD-MINTED abilities are NOT filtered by `functionsIn`: CR
       -- 702.62a states their zone itself, and their condition (an upkeep) says
       -- nothing about exile. CR 702.35a's madness trigger is
       -- `exiledForMadness`'s.
-      exileCandidate oid = case Game.lookupObject oid gs of
-        Just obj
-          | not (Object.exiledFaceDown obj),
-            Just face <- Projection.abilityFaceOf oid obj gs ->
-              let inExileZone subtypes triggered keywords = Maybe.mapMaybe (functionsIn subtypes (Face.delayedAbilities face) Zone.Exile) triggered <> fmap whole (Keyword.exileTriggeredAbilitiesOf keywords)
-                  onFace = inExileZone (Set.fromList (TypeLine.subtypes (Face.typeLine face))) (Face.triggeredAbilities face) (Face.keywords face)
-               in if Foldable.null onFace && not exileGrantInForce
-                    then Nothing
-                    else
-                      let pc = Projection.project oid gs
-                       in case inExileZone (PC.subtypes pc) (PC.triggeredAbilities pc) (PC.keywords pc) of
-                            [] -> Nothing
-                            abilities -> Just (oid, (Object.owner obj, abilities))
-        _ -> Nothing
+      exileCandidate oid =
+        let inExileZone delayed subtypes triggered keywords = Maybe.mapMaybe (functionsIn subtypes delayed Zone.Exile) triggered <> fmap whole (Keyword.exileTriggeredAbilitiesOf keywords)
+            projected obj delayed =
+              let pc = Projection.project oid gs
+               in case inExileZone delayed (PC.subtypes pc) (PC.triggeredAbilities pc) (PC.keywords pc) of
+                    [] -> Nothing
+                    abilities -> Just (oid, (Object.owner obj, abilities))
+         in case Game.lookupObject oid gs of
+              Just obj
+                | Object.exiledFaceDown obj -> Monad.guard exileGrantInForce *> projected obj Map.empty
+                | Just face <- Projection.abilityFaceOf oid obj gs ->
+                    let onFace = inExileZone (Face.delayedAbilities face) (Set.fromList (TypeLine.subtypes (Face.typeLine face))) (Face.triggeredAbilities face) (Face.keywords face)
+                     in Monad.guard (not (Foldable.null onFace) || exileGrantInForce) *> projected obj (Face.delayedAbilities face)
+              _ -> Nothing
       -- `graveyardGrantInForce`'s exile twin, a thunk too.
       exileGrantInForce = Projection.mintingOrTriggeredGrantInForce (Keyword.exileTriggeredAbilitiesOf . Map.fromSet (const 1)) gs
       inExile = Map.fromList (Maybe.mapMaybe exileCandidate (Set.toAscList (GameState.exile gs)))

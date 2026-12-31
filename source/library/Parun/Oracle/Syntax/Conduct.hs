@@ -129,7 +129,7 @@ acts :: PlayerRelation.PlayerRelation -> PlayerAction.PlayerAction -> TriggerCon
 acts relation action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = relation, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
 
 draws :: PlayerScope.PlayerScope -> Maybe Natural.Natural -> Maybe StepBegins.StepBegins -> TriggerCondition.TriggerCondition
-draws who n within = TriggerCondition.PlayerDrawsNthCard PlayerDrawsNthCard.MkPlayerDrawsNthCard {PlayerDrawsNthCard.player = who, PlayerDrawsNthCard.nth = n, PlayerDrawsNthCard.within = within, PlayerDrawsNthCard.exceptFirstInDrawStep = False, PlayerDrawsNthCard.playerWho = Nothing}
+draws who n within = TriggerCondition.PlayerDrawsNthCard PlayerDrawsNthCard.MkPlayerDrawsNthCard {PlayerDrawsNthCard.player = who, PlayerDrawsNthCard.nth = n, PlayerDrawsNthCard.within = within, PlayerDrawsNthCard.exceptFirstInDrawStep = False, PlayerDrawsNthCard.playerWho = Nothing, PlayerDrawsNthCard.card = Nothing}
 
 doing :: Grammar TriggerCondition.TriggerCondition
 doing =

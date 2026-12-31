@@ -123,6 +123,7 @@ import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.CrewerTrigger as CrewerTrigger
 import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
@@ -1277,7 +1278,7 @@ representativeEvents cond =
         -- The ordinal matches the condition's own, so the event is one this
         -- condition genuinely admits -- an event it rejected would pin nothing,
         -- eventBindings being consulted only for a match.
-        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard _ nth _ _ _) -> one (GameEvent.Drew (Drew.MkDrew S.alice (Maybe.fromMaybe 1 nth) False))
+        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard _ nth _ _ _ _) -> one (GameEvent.Drew (Drew.MkDrew S.alice (Maybe.fromMaybe 1 nth) False arrived))
         -- CR 508.3: one shape of event per arity, and per field the slots read.
         TriggerCondition.Attacks trigger -> case trigger of
           -- CR 508.5's defending player, and deliberately NOT the attacker's
@@ -1545,9 +1546,9 @@ representativeEvents cond =
         -- whichever side the arm reads; CR 702.154c's for an Enlister likewise.
         TriggerCondition.Crews role -> one $ case role of
           CrewRole.Vehicle _ -> GameEvent.BecameCrewed (Crewing.MkCrewing departed (Set.singleton departed))
-          CrewRole.Crewer KeywordFamily.Saddle -> GameEvent.Saddled (Saddling.MkSaddling departed (Set.singleton departed))
+          CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Saddle _) -> GameEvent.Saddled (Saddling.MkSaddling departed (Set.singleton departed))
           CrewRole.Crewer _ -> GameEvent.Crewed (Crewing.MkCrewing departed (Set.singleton departed))
-          CrewRole.Enlister -> GameEvent.Enlisted (Enlisted.MkEnlisted departed departed)
+          CrewRole.Enlister _ -> GameEvent.Enlisted (Enlisted.MkEnlisted departed departed)
         -- CR 701.21a's own event. The pair need not match, `departed` being no
         -- artifact on the empty board: the arm binds the event's player under
         -- every relation the condition admits.
@@ -1760,9 +1761,10 @@ everyTriggerCondition =
     TriggerCondition.Mills (MillTrigger.MkMillTrigger (Just PlayerRelation.AnyPlayer) (Filter.Type.And []) Batching.EachOccurrence),
     TriggerCondition.Mills (MillTrigger.MkMillTrigger (Just PlayerRelation.AnyPlayer) (Filter.Type.And []) Batching.OneOrMore),
     TriggerCondition.Mills (MillTrigger.MkMillTrigger Nothing (Filter.Type.And []) Batching.OneOrMore),
-    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) (Just 2) Nothing False Nothing),
-    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing),
-    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing True Nothing),
+    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) (Just 2) Nothing False Nothing Nothing),
+    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing Nothing),
+    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing (Just (Filter.Type.And []))),
+    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing True Nothing Nothing),
     TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue),
     -- Each field away from its default, so an arm that had cased on one and
     -- stamped nothing under it would go unseen if only the default were listed.
@@ -2019,9 +2021,9 @@ everyTriggerCondition =
     TriggerCondition.Exploits ExploitTrigger.defaultValue,
     TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Filter.Type.And [])),
     TriggerCondition.Crews (CrewRole.Vehicle TriggerFrequency.EveryTime),
-    TriggerCondition.Crews (CrewRole.Crewer KeywordFamily.Crew),
-    TriggerCondition.Crews (CrewRole.Crewer KeywordFamily.Saddle),
-    TriggerCondition.Crews CrewRole.Enlister,
+    TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self KeywordFamily.Crew)),
+    TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self KeywordFamily.Saddle)),
+    TriggerCondition.Crews (CrewRole.Enlister (Filter.Type.And [])),
     -- ALL THREE relations, on the Declaration rows' reasoning above: an
     -- eventBindings arm that had cased on the relation and stamped nothing under
     -- one of them would go unseen if only one were listed. Vengeful Tracker
