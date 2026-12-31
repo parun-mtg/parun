@@ -123,6 +123,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
+import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -1511,6 +1512,8 @@ effectChildren c effect = case effect of
   Effect.PayAny (PayAny.MkPayAny resource named linked payer upTo) -> fmap Effect.PayAny (PayAny.MkPayAny resource <$> onSlot c named <*> pure linked <*> onPlayer c payer <*> traverse (onQuantity c) upTo)
   Effect.ChooseNumber (ChooseNumber.MkChooseNumber named least upTo chooser selection) ->
     fmap Effect.ChooseNumber (ChooseNumber.MkChooseNumber <$> onSlot c named <*> pure least <*> traverse (onQuantity c) upTo <*> onPlayer c chooser <*> pure selection)
+  Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind named among chooser) ->
+    fmap Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind <$> onSlot c named <*> traverse (onCounterKind c) among <*> onPlayer c chooser)
   Effect.BindAmount (BindAmount.MkBindAmount quantity named) -> fmap Effect.BindAmount (BindAmount.MkBindAmount <$> onQuantity c quantity <*> onSlot c named)
   Effect.BindPlayers (BindPlayers.MkBindPlayers who named) -> fmap Effect.BindPlayers (BindPlayers.MkBindPlayers <$> onPlayer c who <*> onSlot c named)
   Effect.BindObjects (BindObjects.MkBindObjects ref named act) -> fmap Effect.BindObjects (BindObjects.MkBindObjects <$> onObjectRef c ref <*> onSlot c named <*> traverse (pickedActChildren c) act)

@@ -668,6 +668,7 @@ qualifiers kind number =
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " with a mana ability"; Oracle.Filter.Plural -> " with mana abilities") (Filter.HasAbility (Just AbilityTrait.IsManaAbility)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),
+          Scope.rarely (Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not a commander"; Oracle.Filter.Plural -> " that aren't commanders") (Filter.Not Filter.IsCommander)),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") colored,
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") (eitherOf number),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") worn,

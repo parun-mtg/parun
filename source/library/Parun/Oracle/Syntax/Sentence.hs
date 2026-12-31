@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -23,6 +24,8 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
+import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -31,6 +34,7 @@ import qualified Parun.Oracle.Syntax.Turn as Turn
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition
@@ -43,7 +47,9 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -430,6 +436,24 @@ sealing g =
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forgotten s after, rest)) (Monad.mfilter (\(_, after, _) -> Set.isSubsetOf (Set.difference (Scope.unread after) (Set.union (Scope.awaited after) (Set.fromList (foldMap (pure . fst) (Scope.culled after) <> fmap Scope.done (Scope.deeds after))))) (Scope.unread s)) (Grammar.parse g s t)),
           Grammar.render = \s a -> fmap (fmap (forgotten s)) (Grammar.render g s a)
+        }
+
+-- | "You draw X cards, where X is the mana value of a commander you own on the
+-- battlefield or in the command zone": one of them, where there are two (CR
+-- 903.3), chosen before anything is done with its number.
+commanded :: Grammar [Effect] -> Grammar [Effect]
+commanded g =
+  let commanders = SlotName.MkSlotName (Text.pack "commanders")
+      places = Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]
+      bind objects slot = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = objects, BindObjects.slot = slot, BindObjects.act = Nothing}
+      binds = [bind (ObjectRef.EachCard (Noun.conjunction (Noun.conjuncts Noun.commander <> [places]))) commanders, bind (ObjectRef.ChosenCardFromAmong (Pile.amongst commanders HowMany.one (Filter.And []))) PhraseBook.chosenCommander]
+      asks = Text.isInfixOf (Text.pack " the mana value of a commander you own ")
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(es, after, rest) -> (if asks (Text.dropEnd (Text.length rest) t) then binds <> es else es, after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s es -> case List.stripPrefix binds es of
+            Just more -> filter (asks . fst) (Grammar.render g s more)
+            Nothing -> filter (not . asks . fst) (Grammar.render g s es)
         }
 
 -- | "For each creature you control, create a 1/1 white Soldier creature token and

@@ -1474,7 +1474,10 @@ setRollTotal :: Maybe Natural.Natural -> Map.Map SlotName.SlotName Binding.Bindi
 setRollTotal = maybe id (Map.insert rollTotal . toAmount)
 
 setThoseKinds :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-setThoseKinds ks = Map.insert thoseKinds Binding.empty {Binding.kinds = Just ks}
+setThoseKinds = Map.insert thoseKinds . toKinds
+
+toKinds :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural -> Binding.Binding
+toKinds ks = Binding.empty {Binding.kinds = Just ks}
 
 kindsOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
 kindsOf slot = Binding.kinds <=< Map.lookup slot

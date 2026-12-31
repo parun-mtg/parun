@@ -1549,7 +1549,7 @@ prohibitsAttackingWithCreatures pid gs = Foldable.any (Maybe.isNothing . snd) (a
 soleAttackable :: PlayerId.PlayerId -> GameState.GameState -> [Maybe PlayerId.PlayerId]
 soleAttackable pid gs =
   let seen source x = Foldable.elem x (Players.table (RowSource.controller source) gs)
-      nearest (source, except) = fmap (\neighbor -> Monad.mfilter (seen source) (Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor pid)) except
+      nearest (source, except) = fmap (\neighbor -> Monad.mfilter (seen source) (Filter.neighborOf (Game.teams gs) (Turn.orderReversed gs) (Game.stillPlayingInOrder gs) neighbor pid)) except
    in Maybe.mapMaybe nearest (attackBans pid gs)
 
 -- CR 508.1c: every effect over `pid` forbidding attacks with creatures, as its

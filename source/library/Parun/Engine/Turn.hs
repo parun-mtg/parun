@@ -411,9 +411,11 @@ thatExtraTurn source controller gs =
 -- seats included. Not rotated: a reversed order does not begin with the
 -- starting player, so who started and who sits where read seating.
 turnOrder :: GameState.GameState -> [PlayerId.PlayerId]
-turnOrder gs =
-  let reversed = GameState.turnOrderReversed gs /= Bookkeeping.turnOrderReversedByStatic (GameState.bookkeeping gs)
-   in (if reversed then reverse else id) (GameState.seating gs)
+turnOrder gs = (if orderReversed gs then reverse else id) (GameState.seating gs)
+
+-- | CR 101.4: whether turn order runs to the right of the seating.
+orderReversed :: GameState.GameState -> Bool
+orderReversed gs = GameState.turnOrderReversed gs /= Bookkeeping.turnOrderReversedByStatic (GameState.bookkeeping gs)
 
 -- | Every active player in turn order from the active player, departed seats
 -- included (CR 800.4j); a caller that must not name one filters them.

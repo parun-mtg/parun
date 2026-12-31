@@ -1651,29 +1651,34 @@ readRelation context relation = if youIsTeam context then PlayerRelation.asPlana
 -- | CR 800.5 / 103.1: the player ControllerRelation.Neighbor names, off the
 -- perspective or the one player the slot names. Nothing where the anchor is
 -- unreadable.
+--
+-- Unprinted: a neighbor in turn order here, which would need the context to know
+-- a reversal (Turn.orderReversed). Parun.Codec.Neighbor.sided refuses it.
 neighborOfAnchor :: Context -> Neighbor.Neighbor -> Maybe SlotName.SlotName -> Maybe PlayerId.PlayerId
 neighborOfAnchor context neighbor anchor =
   let named = case anchor of
         Nothing -> perspective context
         Just slot -> soleInSlot slotPlayers slot context
-   in named >>= neighborOf (teams context) (seated context) neighbor
+   in named >>= neighborOf (teams context) False (seated context) neighbor
 
--- | CR 800.5 / 103.1: the nearest player to one side of @from@ standing in the
--- neighbor's relation to them, over the players still in the game in seating
--- order. A departed seat is passed over
+-- | CR 800.5 / 103.1: the nearest player to one side of @from@, or next in turn
+-- order where no side is named (CR 101.4), standing in the neighbor's relation
+-- to them, over the players still in the game in seating order. A departed seat
+-- is passed over
 -- (docs/decisions/whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md),
 -- and so is one outside the relation
 -- (docs/decisions/whether-the-opponent-to-your-left-passes-over-a-teammate.md).
 -- One out of range is not, and the caller drops it
 -- (docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md). Nothing
 -- where @from@ is not seated, or nobody else stands in the relation.
-neighborOf :: Teams.Teams -> [PlayerId.PlayerId] -> Neighbor.Neighbor -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
-neighborOf roster seats neighbor from = case break (== from) seats of
+neighborOf :: Teams.Teams -> Bool -> [PlayerId.PlayerId] -> Neighbor.Neighbor -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
+neighborOf roster turnsRightward seats neighbor from = case break (== from) seats of
   (before, _ : after) ->
     let leftward = after <> before
         walked = case Neighbor.side neighbor of
-          SeatSide.Leftward -> leftward
-          SeatSide.Rightward -> reverse leftward
+          Just SeatSide.Leftward -> leftward
+          Just SeatSide.Rightward -> reverse leftward
+          Nothing -> if turnsRightward then reverse leftward else leftward
      in Foldable.find (PlayerRelation.holds roster (Neighbor.relation neighbor) from) walked
   _ -> Nothing
 
