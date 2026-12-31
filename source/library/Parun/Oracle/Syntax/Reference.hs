@@ -1285,7 +1285,7 @@ burdened =
 entangled :: Grammar ObjectRef.ObjectRef
 entangled =
   let -- Whether they are described by what the first of them fought.
-      by slot f = Foldable.elem (Engaged.fighting f) (fmap Just [Filter.IsBound slot, if slot == Target.selfSlot then Filter.IsSource else Filter.IsBound slot])
+      by slot f = Engaged.fighting f == Just (if slot == Target.selfSlot then Filter.IsSource else Filter.IsBound slot)
       foes slot r = case r of
         ObjectRef.EachMatching f -> Foldable.any (by slot) (Noun.conjuncts f)
         _ -> False

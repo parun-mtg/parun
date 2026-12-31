@@ -50,9 +50,9 @@ normalise line name =
 --
 -- A named character's "he", "she" or "him" is written "it", as the renderer
 -- writes the source, and "his owner" and "her owner" "its owner", as with its
--- sneak or additional cost or its combat damage. "Her" is also a possessive, so it is written "it"
--- only after "counter on" or "counters on" (Mockingbird, Bobbi Morse) and in
--- "put her into" (God-Eternal Bontu).
+-- sneak or additional cost or its combat damage. "Her" is also a possessive, so
+-- it is written "it" only after "counter on" or "counters on" (Mockingbird, Bobbi
+-- Morse) and in "put her into" (God-Eternal Bontu).
 --
 -- A legendary card or a planeswalker goes by its 'givenNames' too.
 selfReferences :: TypeLine.TypeLine -> CardName.CardName -> Text.Text -> Text.Text
