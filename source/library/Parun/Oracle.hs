@@ -210,10 +210,10 @@ scopeOf face =
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["kicker ", "multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
       -- What is after each "named " or "Partner with ", and after the "or" of two names or
-      -- the "and" of those of several things.
+      -- the "and" or comma of those of several things.
       naming = do
         after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
-        ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "])))
+        ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "]) <> (Monad.guard (tells ["cards named "]) *> [", ", ", and "])))
       printed = Normalise.withoutReminders stamped
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.

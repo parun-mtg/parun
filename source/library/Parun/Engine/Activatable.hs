@@ -716,7 +716,7 @@ announceableGiven pools sources pid srcId ability =
          in (fillableUnder, candidateSlotsGiven (ActivatedAbility.name ability) pools pid srcId seed modal fillableUnder)
       -- CR 700.2a: a mode the modal remembers choosing can't be chosen, so
       -- an ability with too few left is not offered.
-      remembered = Target.rememberedModes (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)) modal srcId gs
+      remembered = Target.rememberedModes (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)) modal pid srcId gs
       selectable fillableUnder = Modal.selectionPossible (Set.difference fillableUnder remembered) (Modal.Type.selection modal)
       mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
       floorX = leastX pid srcId ability gs
