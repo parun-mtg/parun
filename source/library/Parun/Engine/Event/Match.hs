@@ -2233,6 +2233,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 RolledNumber.Highest -> DieResult.sides settled
               rolledBy settled =
                 DieResult.reading settled == RollTrigger.reading watched
+                  && Foldable.all (== DieResult.sides settled) (RollTrigger.sides watched)
                   && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (statedFor settled (RollTrigger.result watched)))
                   && PlayerRelation.holds (Game.teams gs) (RollTrigger.roller watched) you (DieResult.roller settled)
            in case (RollTrigger.roll watched, event) of

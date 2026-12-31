@@ -171,7 +171,28 @@ liningBoth g = Grammar.partial (\(c, cs) -> Just (fmap (\x -> x {Clause.conditio
 
 -- | "Draw a card if you control an artifact", asked as this resolves.
 trailing :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-trailing g = Grammar.partial (\(x, c) -> Monad.guard (Maybe.isNothing (Clause.condition x) && not (permits x)) *> Just x {Clause.condition = Just c}) (\x -> fmap ((,) x {Clause.condition = Nothing}) (Clause.condition x)) (Grammar.both (Grammar.unbroken g) (Grammar.choice [Grammar.before " if " asked, Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite asked)]))
+trailing = conditioned (Grammar.choice [Grammar.before " if " asked, excuse])
+
+-- | "Discard a card unless you control an artifact". Of what is done first and
+-- what "then" it says so of the last alone ('excusedLast').
+excused :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+excused g =
+  let joint = Text.isInfixOf (Text.pack ", then ")
+      single = g {Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> not (joint (Text.dropEnd (Text.length rest) t))) (Grammar.parse g s t), Grammar.render = \s c -> filter (not . joint . fst) (Grammar.render g s c)}
+   in Grammar.mentioning " unless " (conditioned excuse single)
+
+-- | "Draw a card, then discard a card unless ~'s additional cost was paid", what
+-- is done first being the first grammar's.
+excusedLast :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+excusedLast first g =
+  Grammar.mentioning " unless " . Grammar.partial Just (Monad.mfilter ((== [False, True]) . fmap (Maybe.isJust . Clause.condition)) . Just) $
+    Sentence.two first (Grammar.before ", then " (excused g))
+
+excuse :: Grammar Condition.Type.Condition
+excuse = Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite asked)
+
+conditioned :: Grammar Condition.Type.Condition -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+conditioned joined g = Grammar.partial (\(x, c) -> Monad.guard (Maybe.isNothing (Clause.condition x) && not (permits x)) *> Just x {Clause.condition = Just c}) (\x -> fmap ((,) x {Clause.condition = Nothing}) (Clause.condition x)) (Grammar.both (Grammar.unbroken g) joined)
 
 -- | Whether it ends in leave to play cards, of which an "if" after it is part.
 permits :: Clause.Clause Card.Card Ability -> Bool
@@ -191,7 +212,9 @@ replaced :: Grammar [Effect] -> Grammar Branches
 replaced sentence =
   let -- Announcing no target.
       targetless g = g {Grammar.parse = \s t -> Attempt.among (filter (\(_, after, _) -> Map.size (Scope.slots after) == Map.size (Scope.slots s))) (Grammar.parse g s t)}
-      other a = Grammar.unbroken (Grammar.choice [sentence, Sentence.revised a])
+      other a = Grammar.unbroken (Grammar.choice [sentence, Sentence.defining (Sentence.revised a), Scope.rarely (longer (take 1 a))])
+      -- "Create X of those tokens and you gain X life".
+      longer a = Grammar.partial (\(es, fs) -> Just (es <> fs)) (\es -> Monad.guard (Foldable.length es > 1) *> Just (splitAt 1 es)) (Grammar.both (Sentence.revised a) (Grammar.before " and " sentence))
       -- A new power and toughness alone leaves the rest of the first as it is
       -- said: "becomes an artifact creature with base power and toughness
       -- 4/3. If c, it has base power and toughness 1/1 instead".

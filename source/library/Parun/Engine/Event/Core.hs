@@ -2572,6 +2572,11 @@ apply settle batch applied batchPrevented candidate event =
                     }
               )
           )
+      -- Krark's Other Thumb, as Krark's Thumb scales coins above: each die is
+      -- its own pair, so the roller picks one of each (throwSettled's units).
+      DieRollRewrite.EachTwice -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        pure (Just (ProposedEvent.WouldThrow throw {Throw.units = fmap (2 *) (Throw.units throw)}))
       -- The mirror of InstructionRewrite.RollD20Instead above, for its reason
       -- and under the same decision: a coin for each d20, and Pixie Guide's
       -- ignored die an ignored coin, which Krark's Thumb may then resize.

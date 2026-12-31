@@ -84,15 +84,18 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Clamfolk
--- (Clam-I-Am), Die (Pippa, Duchess of Dice's token), Fan (The Sphere's token),
--- Pigeon (New Coopenna) and planar types (Mojave Desert). An object printed
--- with one keeps it, but no enumeration of a family reaches it.
+-- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Brainiac
+-- (Painiac), Clamfolk (Clam-I-Am), Die (Pippa, Duchess of Dice's token), Elves
+-- (Elvish Impersonators), Fan (The Sphere's token), Pigeon (New Coopenna) and
+-- planar types (Mojave Desert). An object printed with one keeps it, but no
+-- enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
-    [ Subtype.Clamfolk,
+    [ Subtype.Brainiac,
+      Subtype.Clamfolk,
       Subtype.Die,
+      Subtype.Elves,
       Subtype.Fan,
       Subtype.Pigeon,
       Subtype.Amsterdam,

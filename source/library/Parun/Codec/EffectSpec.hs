@@ -225,6 +225,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -2631,8 +2632,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PlaySubgame (SlotName.MkSlotName (Text.pack "loser")))
-      " {\"type\":\"PlaySubgame\",\"value\":\"loser\"} "
+      (Effect.PlaySubgame (PlaySubgame.MkPlaySubgame (SlotName.MkSlotName (Text.pack "winner")) Nothing))
+      " {\"type\":\"PlaySubgame\",\"value\":{\"winner\":\"winner\"}} "
   Spec.it s "ChoosePlayer, an opponent" $
     CommonSpec.assertJsonCodec
       s

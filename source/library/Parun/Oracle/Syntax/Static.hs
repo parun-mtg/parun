@@ -561,7 +561,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
+   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
 
 -- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
 -- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
@@ -790,7 +790,8 @@ data Rest
 
 -- | "Equipped creature gets +1/+1. If it's a Warrior, it gets +2/+1 instead",
 -- "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as you've
--- completed a dungeon": the first only while the second is not so.
+-- completed a dungeon": the first only while the second is not so. "It gets an
+-- additional +0/+2 as long as you control a Plains": the first as well.
 replacing :: Grammar [Modification] -> Grammar Statics
 replacing quotation =
   let number = Oracle.Filter.Singular
@@ -826,7 +827,19 @@ replacing quotation =
               _ -> Nothing
           )
           (Grammar.both first (Grammar.before ". it " (Grammar.both (Grammar.after said " instead as long as ") Condition.condition)))
-   in Grammar.choice [sorted, gated]
+      further =
+        Grammar.partial
+          (\((f, ms), (ns, c)) -> changing (Affected.Matching f) Nothing ms >>= \a -> changing (Affected.Matching f) (Just c) ns >>= \b -> Just mempty {changes = [a, b]})
+          ( \s -> case changes s of
+              [a, b]
+                | Affected.Matching f <- StaticAbility.affected a,
+                  StaticAbility.affected b == StaticAbility.affected a,
+                  Nothing <- StaticAbility.condition a ->
+                    fmap (\c -> ((f, lefts a), (lefts b, c))) (StaticAbility.condition b)
+              _ -> Nothing
+          )
+          (Grammar.both first (Grammar.before ". it " (Grammar.both (Grammar.after said " as long as ") Condition.condition)))
+   in Grammar.choice [sorted, gated, further]
 
 -- | "As long as ~ is in your graveyard and you control a Mountain, creatures you
 -- control have haste": an ability functioning there (CR 113.6b).
