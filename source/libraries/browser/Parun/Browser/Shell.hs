@@ -35,6 +35,7 @@ import qualified Parun.Decks as Decks
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Encoding as Encoding.Extra
+import qualified Parun.Extra.Eq as Eq
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -2547,7 +2548,9 @@ work shell =
         let root = Registry.rootIn Browser.dataRoot
         bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
         let files = Registry.readBundles root bundles
-            byFile = LazyMap.fromList (fmap (fmap Registry.parseCard) files)
+            -- Each held once a bot deals it (Sample.pooled), so evaluated whole
+            -- then: half of one decoded is work put off, and its file's JSON.
+            byFile = LazyMap.fromList (fmap (fmap (Eq.whole . Registry.parseCard)) files)
         _ <- Exception.evaluate (LazyMap.size byFile)
         IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile, characteristics = fmap (fmap Registry.parseCharacteristics) files, printed = fmap (\(path, bytes) -> (Registry.parsePrinted bytes, Map.findWithDefault (Left Text.empty) path byFile)) files}
    in do

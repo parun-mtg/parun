@@ -47,8 +47,9 @@ readingSpec s = Spec.describe s "Parun.Web.Seat" . Spec.describe s "witness" $ d
       reads' :: (Stack.HasCallStack) => String -> PlayerView.PlayerView -> IO ()
       reads' part view = EqSpec.reaches (Seat.witness view seat) >>= \evaluated -> Spec.assertBool s evaluated part
   Spec.it s "keeps each request it is asked at once" $ do
-    evaluated <- EqSpec.reaches (Seat.keepAsked (Request.MkRequest EqSpec.unread (Question.MkQuestion EqSpec.unread Text.empty R.Null Nothing Nothing) Nothing 0) seat)
-    Spec.assertBool s evaluated "the seat asked"
+    -- Read past those kept before, as no screen may ask for them.
+    evaluated <- EqSpec.reaches (Seat.keepAsked (Request.MkRequest Nothing (Question.MkQuestion (PlayerId.MkPlayerId 0) Text.empty R.Null Nothing Nothing) Nothing 0) seat {Seat.latest = EqSpec.unread})
+    Spec.assertBool s evaluated "the requests before"
   Spec.it s "carries what was typed on to the next request's screen at once" $ do
     let request = Request.MkRequest Nothing (Question.MkQuestion (PlayerId.MkPlayerId 0) Text.empty R.Null Nothing Nothing) Nothing EqSpec.unread
     evaluated <- EqSpec.reaches (Web.Question.replaced (Just request) request Web.Question.blank)
