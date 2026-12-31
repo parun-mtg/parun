@@ -874,6 +874,14 @@ targetPlayer =
               ]
           )
 
+-- | "An opponent" or "target opponent", who chooses among cards.
+anOpponent :: Grammar PlayerRef.PlayerRef
+anOpponent =
+  Grammar.choice
+    [ Grammar.exactly "an opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+      Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) targetPlayer
+    ]
+
 -- | Target players in number, each of whom an instruction is to: "any number of
 -- target opponents".
 targetPlayers :: Grammar SlotName.SlotName

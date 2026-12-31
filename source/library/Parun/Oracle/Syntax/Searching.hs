@@ -151,7 +151,7 @@ conceded person who =
             make whole == es ->
               Just whole
         _ -> Nothing
-      picking = Grammar.both (Grammar.before ". " (Grammar.after opponents " chooses ")) (Grammar.after Number.several " of those cards")
+      picking = Grammar.both (Grammar.before ". " (Grammar.after Reference.anOpponent " chooses ")) (Grammar.after Number.several " of those cards")
       rests = Grammar.spelled [(Text.pack "into your hand. then shuffle", (Zone.Hand, TapState.Untapped)), (Text.pack "onto the battlefield tapped, then shuffle", (Zone.Battlefield, TapState.Tapped))]
    in Reference.forgetting . Grammar.partial (Just . make) match $
         Grammar.both (Grammar.both (seeking person who shown) picking) (Grammar.before ". put the chosen cards into your graveyard and the rest " rests)
@@ -186,19 +186,11 @@ relinquished person who =
             HowMany.Exactly (Quantity.Literal n) <- ChosenCardFromAmong.count c ->
               Foldable.find ((== es) . make) (fmap (\rest -> (Effect.Search x {Search.slot = Nothing}, ((ChosenCardFromAmong.chooser c, n), rest))) [Just (MoveToZone.zone l), Nothing])
         _ -> Nothing
-      chooses = Grammar.before ". " (Grammar.after opponents " chooses ")
+      chooses = Grammar.before ". " (Grammar.after Reference.anOpponent " chooses ")
       several = Grammar.both (Grammar.both chooses (Grammar.after Number.several " of those cards. shuffle the chosen cards into your library and put the rest ")) (Grammar.embed Just id (Grammar.spelled [(Text.pack "into your hand", Zone.Hand), (Text.pack "onto the battlefield", Zone.Battlefield)]))
       one :: Grammar ((PlayerRef.PlayerRef, Integer), Maybe Zone.Zone)
       one = Grammar.partial (\p -> Just ((p, 1), Nothing)) (\((p, n), rest) -> Monad.guard (n == 1 && Maybe.isNothing rest) *> Just p) (Grammar.after chooses "one. put that card into your hand and the rest into your graveyard. then shuffle")
    in Grammar.mentioning " chooses " . Reference.forgetting . Grammar.partial (Just . make) match $ Grammar.both (seeking person who shown) (Grammar.choice [several, one])
-
--- | "An opponent" or "target opponent", who chooses among what was found.
-opponents :: Grammar PlayerRef.PlayerRef
-opponents =
-  Grammar.choice
-    [ Grammar.exactly "an opponent" (PlayerRef.Relative PlayerRelation.Opponent),
-      Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot s -> Just s; _ -> Nothing) Reference.targetPlayer
-    ]
 
 -- | "Search your library for a creature or land card and reveal it. Put it onto the
 -- battlefield tapped if it's a land card. Otherwise, put it into your hand. Then

@@ -388,6 +388,7 @@ exhuming =
             Grammar.parse = \s t -> do
               (who, s1, t1) <- Grammar.parse (Grammar.after chooser " chooses ") s t
               holder <- Attempt.each (case who of One person -> [person]; Each _ _ -> fresh s)
+              Monad.guard (Set.notMember slot (Scope.filled s))
               (found, s2, t2) <- Grammar.parse (card holder) s1 t1
               pure (whole who holder (bind holder found), named who found s2, t2),
             Grammar.render = \s e -> do

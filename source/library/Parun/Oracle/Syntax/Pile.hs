@@ -717,12 +717,7 @@ picked manner =
 -- picks to be put somewhere (CR 608.2d).
 conceded :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 conceded =
-  let who =
-        Grammar.choice
-          [ Grammar.exactly "an opponent" (PlayerRef.Relative PlayerRelation.Opponent),
-            Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) Reference.targetPlayer
-          ]
-      picks number = Grammar.partial (\(n, r) -> Monad.guard (numbered n == number) *> Just r) (\r -> case r of ObjectRef.ChosenCardFromAmong c -> Just (ChosenCardFromAmong.count c, r); _ -> Nothing) chosen
+  let picks number = Grammar.partial (\(n, r) -> Monad.guard (numbered n == number) *> Just r) (\r -> case r of ObjectRef.ChosenCardFromAmong c -> Just (ChosenCardFromAmong.count c, r); _ -> Nothing) chosen
       numbered n = if n == HowMany.one then Oracle.Filter.Singular else Oracle.Filter.Plural
       named number = case number of
         Oracle.Filter.Singular -> [Grammar.word "that card", Scope.rarely (Grammar.word "the chosen card")]
@@ -737,7 +732,7 @@ conceded =
         Grammar.partial
           (\((p, r), ()) -> fmap ((,) number) (by p r))
           (\(k, r) -> Monad.guard (k == number) *> ((\p own -> ((p, own), ())) <$> pickedBy r <*> by Reference.you r))
-          (Grammar.both (Grammar.both (Grammar.after who " chooses ") (picks number)) (Grammar.before ". put " (Grammar.choice (named number))))
+          (Grammar.both (Grammar.both (Grammar.after Reference.anOpponent " chooses ") (picks number)) (Grammar.before ". put " (Grammar.choice (named number))))
    in Grammar.choice (fmap of_ [Oracle.Filter.Singular, Oracle.Filter.Plural])
 
 -- | "Put one of them into your hand and the rest into your graveyard".
