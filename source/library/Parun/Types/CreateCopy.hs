@@ -17,8 +17,8 @@ data CreateCopy card ability = MkCreateCopy
     original :: CopyOriginal.CopyOriginal card,
     -- | How the tokens enter (CR 122.6); no riders is CR 110.5b's default.
     --
-    -- Only `counters`, `tapped`, `attacking`, `blocking` and `attachedTo` are
-    -- read here (Parun.EffectLintSpec).
+    -- Only `counters`, `countersOf`, `tapped`, `attacking`, `blocking` and
+    -- `attachedTo` are read here (Parun.EffectLintSpec).
     riders :: EntryRiders.EntryRiders Quantity.Quantity ability,
     -- | CR 603.7c: the slot the minted token is bound under.
     slot :: Maybe SlotName.SlotName,

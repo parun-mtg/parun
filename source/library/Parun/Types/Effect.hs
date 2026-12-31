@@ -26,6 +26,7 @@ import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
+import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -319,6 +320,8 @@ data Effect card ability
     PayAny PayAny.PayAny
   | -- | CR 107.1c / 608.2d: choose or randomize a number from zero to the payload's bound.
     ChooseNumber ChooseNumber.ChooseNumber
+  | -- | CR 608.2d: a player chooses one of these kinds of counter, bound for a later instruction.
+    ChooseCounterKind ChooseCounterKind.ChooseCounterKind
   | -- | CR 608.2h: bind the quantity's value, determined once.
     BindAmount BindAmount.BindAmount
   | -- | CR 608.2c: bind the players the PlayerRef names.

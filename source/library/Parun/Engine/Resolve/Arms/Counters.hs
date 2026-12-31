@@ -94,6 +94,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chosen as Chosen
@@ -1518,6 +1519,21 @@ chooseNumber resolution (ChooseNumber.MkChooseNumber slot least upTo chooser sel
         Foldable.for_ (bound gs) $ \most -> case most of
           Just only | only <= least -> Monad.when (only == least) (settle only)
           _ -> ask most
+
+-- CR 608.2d: the kind is bound as one counter of it, read as a slot's own tally
+-- (Common.countersHad, Common.freezeRiders). One kind offered is no choice.
+--
+-- The offer is not narrowed to what a permanent could take: nothing is placed
+-- yet, and the chooser is not told what will be
+-- (docs/decisions/whether-mad-labs-choosers-are-told-what-they-choose-for.md).
+chooseCounterKind :: Resolution.Resolution -> ChooseCounterKind.ChooseCounterKind -> Game.Type.Game ()
+chooseCounterKind resolution (ChooseCounterKind.MkChooseCounterKind slot among chooser) = do
+  asked <- Common.askedChooser resolution chooser
+  Foldable.for_ asked $ \pid -> do
+    picked <- Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.NamedFor (Resolution.source resolution))) pid (NonEmpty.toList among)
+    Foldable.for_ picked $ \kind -> do
+      State.modify' (Common.bindOrDetach (Resolution.resolving resolution) slot (Binding.toKinds (Map.singleton kind 1)))
+      Event.announce pid (Resolution.source resolution) [AnnouncedChoice.MkCounterKind kind]
 
 -- CR 608.2h: the quantity is read once, here, against the source or its last
 -- known information

@@ -108,8 +108,8 @@ data PlayerRef
     Together (NonEmpty.NonEmpty PlayerRef)
   | -- | CR 102.1 / 802.2: the players holding a role.
     InRole PlayerRole.PlayerRole
-  | -- | CR 103.1 / 800.5: this neighbor of the perspective.
-    Neighbor Neighbor.Neighbor
+  | -- | CR 103.1 / 800.5: this neighbor of the perspective, or of the player a slot names.
+    Neighbor Neighbor.Neighbor (Maybe SlotName.SlotName)
   | -- | CR 104.3: the players who have lost the game, for a Scope.OverPlayers count.
     LostTheGame
   deriving (Eq, Ord, Show)

@@ -58,6 +58,7 @@ import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
+import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -561,6 +562,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice))
       " {\"type\":\"ChooseNumber\",\"value\":{\"slot\":\"number\"}} "
+  Spec.it s "ChooseCounterKind" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (CounterKind.Shield :| []) (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"ChooseCounterKind\",\"value\":{\"slot\":\"kind\",\"among\":[{\"type\":\"Shield\"}]}} "
   Spec.it s "BindAmount" $
     CommonSpec.assertJsonCodec
       s

@@ -38,6 +38,7 @@ import qualified Parun.Codec.ChangeTargets as ChangeTargets
 import qualified Parun.Codec.ChangeText as ChangeText
 import qualified Parun.Codec.ChooseCardName as ChooseCardName
 import qualified Parun.Codec.ChooseCastSpell as ChooseCastSpell
+import qualified Parun.Codec.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Codec.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Codec.ChooseGroup as ChooseGroup
 import qualified Parun.Codec.ChooseNewTargets as ChooseNewTargets
@@ -294,6 +295,7 @@ codec cardCodec abilityCodec =
           Arm.payload "RemovePlayerCounters" RemovePlayerCounters.codec Effect.RemovePlayerCounters (\x -> case x of Effect.RemovePlayerCounters y -> Just y; _ -> Nothing),
           Arm.payload "PayAny" PayAny.codec Effect.PayAny (\x -> case x of Effect.PayAny y -> Just y; _ -> Nothing),
           Arm.payload "ChooseNumber" ChooseNumber.codec Effect.ChooseNumber (\x -> case x of Effect.ChooseNumber y -> Just y; _ -> Nothing),
+          Arm.payload "ChooseCounterKind" ChooseCounterKind.codec Effect.ChooseCounterKind (\x -> case x of Effect.ChooseCounterKind y -> Just y; _ -> Nothing),
           Arm.payload "BindAmount" BindAmount.codec Effect.BindAmount (\x -> case x of Effect.BindAmount y -> Just y; _ -> Nothing),
           Arm.payload "BindPlayers" BindPlayers.codec Effect.BindPlayers (\x -> case x of Effect.BindPlayers y -> Just y; _ -> Nothing),
           Arm.payload "BindObjects" BindObjects.codec Effect.BindObjects (\x -> case x of Effect.BindObjects y -> Just y; _ -> Nothing),
@@ -501,6 +503,7 @@ tagOf x = case x of
   Effect.RemovePlayerCounters {} -> "RemovePlayerCounters"
   Effect.PayAny {} -> "PayAny"
   Effect.ChooseNumber {} -> "ChooseNumber"
+  Effect.ChooseCounterKind {} -> "ChooseCounterKind"
   Effect.BindAmount {} -> "BindAmount"
   Effect.BindPlayers {} -> "BindPlayers"
   Effect.BindObjects {} -> "BindObjects"
