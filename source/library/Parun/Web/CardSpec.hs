@@ -188,7 +188,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       lasts (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry them (Cost.MkCost Nothing []) cast)) "until Player 2 pays to end it"
       lasts (Expiry.WhenUsed Nothing WhileLimit.UntilEndOfTurn) "until it is used or the turn ends"
       lasts (Expiry.WhenUsed Nothing WhileLimit.Unlimited) "until it is used"
-      lasts (Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard)) "until its event happens"
+      lasts (Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard WhileLimit.Unlimited)) "until its event happens"
     Spec.it s "CR 613.11 says each rule changed, after the layers" $ do
       let ruled changes = (entry (Just spell) [] Nothing) {AffectedBy.rules = Set.fromList changes}
           says changes said = Spec.assertEqWith s (show changes) (lines' [ruled changes]) [Text.pack ("Affected by Giant Growth: " <> said)]

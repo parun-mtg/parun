@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.WhileLimit as WhileLimit
 
 spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EventExpiry" $ do
@@ -20,7 +21,8 @@ spec s = Spec.describe s "Parun.Codec.EventExpiry" $ do
       Codec.codec
       ( EventExpiry.MkEventExpiry
           { EventExpiry.controller = PlayerId.MkPlayerId 1,
-            EventExpiry.event = DurationEvent.SourceTurnedFaceDown
+            EventExpiry.event = DurationEvent.SourceTurnedFaceDown,
+            EventExpiry.limit = WhileLimit.UntilEndOfTurn
           }
       )
-      " {\"controller\":1,\"event\":{\"type\":\"SourceTurnedFaceDown\"}} "
+      " {\"controller\":1,\"event\":{\"type\":\"SourceTurnedFaceDown\"},\"limit\":\"UntilEndOfTurn\"} "

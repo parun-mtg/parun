@@ -272,14 +272,15 @@ permitted = Grammar.choice [zoned, flashing]
 -- | A permission to cast the card from another zone (CR 113.6f).
 zoned :: Grammar CastingPermission.CastingPermission
 zoned =
-  let make ((zone, how), (gate, counters)) =
+  let make (((zone, how), (gate, counters)), away) =
         CastingPermission.CastFrom
           (ZonePermission.plain zone)
             { ZonePermission.using = case how of Just (Left family) -> Just family; _ -> Nothing,
               ZonePermission.additionalCosts = case how of Just (Right (Also cs)) -> cs; Just (Right (Instead _ cs)) -> cs; _ -> [],
               ZonePermission.alternativeCost = case how of Just (Right (Instead k _)) -> Just (PermissionCost.InsteadOfManaCost k); _ -> Nothing,
               ZonePermission.condition = gate,
-              ZonePermission.entersWith = counters
+              ZonePermission.entersWith = counters,
+              ZonePermission.exiledInstead = away
             }
       match p = case p of
         CastingPermission.CastFrom z ->
@@ -288,7 +289,7 @@ zoned =
                 (_, Just (PermissionCost.InsteadOfManaCost k), cs) -> Just (Right (Instead k cs))
                 (_, _, cs@(_ : _)) -> Just (Right (Also cs))
                 _ -> Nothing
-           in Just ((ZonePermission.from z, how), (ZonePermission.condition z, ZonePermission.entersWith z))
+           in Just (((ZonePermission.from z, how), (ZonePermission.condition z, ZonePermission.entersWith z)), ZonePermission.exiledInstead z)
         _ -> Nothing
       zones = Grammar.choice [Grammar.exactly "your graveyard" Zone.Graveyard, Grammar.exactly "exile" Zone.Exile]
       families = [("bestow", KeywordFamily.Bestow), ("blitz", KeywordFamily.Blitz), ("mutate", KeywordFamily.Mutate), ("warp", KeywordFamily.Warp)]
@@ -298,7 +299,8 @@ zoned =
       gated = Grammar.choice [Grammar.exactly "" Nothing, just (Grammar.before " as long as " Condition.casting), just (Grammar.before " if " Condition.casting)]
       laden = Grammar.partial (\r -> case r of EntryRewrite.WithCounters c -> Just c; _ -> Nothing) (Just . EntryRewrite.WithCounters) Static.laden
       countered = Grammar.choice (Grammar.exactly "" Nothing : fmap (\whole -> just (Grammar.before (". if you do, " <> whole <> " enters with ") laden)) ["it", Reference.self])
-   in Grammar.embed make match (Grammar.before ("you may cast " <> Reference.self <> " from ") (Grammar.both (Grammar.both zones manner) (Grammar.both gated countered)))
+      gone = Grammar.choice (Grammar.exactly "" Nothing : fmap (\it -> Grammar.exactly (". if you cast " <> it <> " this way and it would be put into your graveyard, exile it instead") (Just PlayerRelation.You)) ["it", Reference.self])
+   in Grammar.embed make match (Grammar.both (Grammar.before ("you may cast " <> Reference.self <> " from ") (Grammar.both (Grammar.both zones manner) (Grammar.both gated countered))) gone)
 
 -- | A permission to cast the spell as though it had flash (CR 601.3c).
 flashing :: Grammar CastingPermission.CastingPermission

@@ -81,6 +81,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -251,7 +252,7 @@ data GameEvent
   | -- | CR 706.2: one unignored die's result (CR 706.6), or the natural result of one of its rolls.
     DieResultSettled (DieResult.DieResult PlayerId.PlayerId)
   | -- | CR 701.52a: a player rolled to visit their Attractions, with the result (CR 702.159a).
-    RolledToVisit (DieResult.DieResult PlayerId.PlayerId)
+    RolledToVisit VisitRoll.VisitRoll
   | -- | CR 901.9: a player rolled the planar die, which records no DieResultSettled.
     PlanarDieRolled PlanarDieRolled.PlanarDieRolled
   | -- | CR 701.32b / 312.5 / 701.31b: a player turned the top card of a side deck face up off it.

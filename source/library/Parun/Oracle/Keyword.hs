@@ -180,6 +180,7 @@ printed self keyword = case keyword of
   Keyword.FirstStrike -> [Text.pack "First strike"]
   Keyword.LastStrike -> [Text.pack "Last strike"]
   Keyword.TripleStrike -> [Text.pack "Triple strike"]
+  Keyword.AlphaStrike -> [Text.pack "Alpha strike"]
   Keyword.Flash -> [Text.pack "Flash"]
   Keyword.Flying -> [Text.pack "Flying"]
   Keyword.Haste -> [Text.pack "Haste"]
@@ -619,6 +620,7 @@ standalone =
     Keyword.FirstStrike,
     Keyword.LastStrike,
     Keyword.TripleStrike,
+    Keyword.AlphaStrike,
     Keyword.Flash,
     Keyword.Flying,
     Keyword.Haste,

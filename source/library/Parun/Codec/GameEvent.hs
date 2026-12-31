@@ -86,6 +86,7 @@ import qualified Parun.Codec.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Codec.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Codec.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Codec.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Codec.VisitRoll as VisitRoll
 import qualified Parun.Codec.VoteFinished as VoteFinished
 import qualified Parun.Codec.Voted as Voted
 import qualified Parun.Codec.ZoneChange as ZoneChange
@@ -175,7 +176,7 @@ codec =
       Arm.payload "CommittedCrime" CommittedCrime.codec GameEvent.CommittedCrime (\x -> case x of GameEvent.CommittedCrime y -> Just y; _ -> Nothing),
       Arm.payload "Expended" Expended.codec GameEvent.Expended (\x -> case x of GameEvent.Expended y -> Just y; _ -> Nothing),
       Arm.payload "DieResultSettled" (DieResult.codec PlayerId.codec) GameEvent.DieResultSettled (\x -> case x of GameEvent.DieResultSettled y -> Just y; _ -> Nothing),
-      Arm.payload "RolledToVisit" (DieResult.codec PlayerId.codec) GameEvent.RolledToVisit (\x -> case x of GameEvent.RolledToVisit y -> Just y; _ -> Nothing),
+      Arm.payload "RolledToVisit" VisitRoll.codec GameEvent.RolledToVisit (\x -> case x of GameEvent.RolledToVisit y -> Just y; _ -> Nothing),
       Arm.payload "PlanarDieRolled" PlanarDieRolled.codec GameEvent.PlanarDieRolled (\x -> case x of GameEvent.PlanarDieRolled y -> Just y; _ -> Nothing),
       Arm.optionalPayload "ChaosEnsued" ObjectId.codec GameEvent.ChaosEnsued (\x -> case x of GameEvent.ChaosEnsued y -> Just y; _ -> Nothing),
       Arm.payload "DaytimeChanged" Daytime.codec GameEvent.DaytimeChanged (\x -> case x of GameEvent.DaytimeChanged y -> Just y; _ -> Nothing),
