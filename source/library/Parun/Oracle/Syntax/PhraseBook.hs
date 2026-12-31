@@ -539,7 +539,7 @@ entries =
                 [placing (ObjectRef.AllOf (theirs :| [seeking who nonland (Quantity.Literal 1)])) Zone.Exile (Just exiled) EntryRiders.defaultValue, dealing (eachOf who) total]
             ],
     -- Those there are then (CR 611.2c), by whichever procedure (CR 708.7).
-    entry "each face-down creature you control gains \"~ costs {2} less to turn face up\" and \"when ~ is turned face up, if it's a creature, put a +1/+1 counter on it\"" $
+    entry "each face-down creature you control gains \"~ costs {2} less to turn face up\" and \"when ~ is turned face up, if it's a creature, put a +1/+1 counter on it.\"" $
       let cheaper =
             forbidding PlayerRelation.You $
               PlayerEffect.ModifyCost
@@ -2482,16 +2482,19 @@ rules = offered (\m -> case m of Governed a -> Just a; _ -> Nothing)
 sets :: Grammar.Grammar Scope.Scope Text.Text
 sets = offered (\m -> case m of FromSet code -> Just code; _ -> Nothing)
 
--- | Phrases that end in a quotation, given all there are. Oracle text prints the
--- sentence's period inside it, and what is quoted calls its holder "this
--- permanent".
-quoting :: [Text.Text] -> Grammar.Grammar s Text.Text -> Grammar.Grammar s Text.Text
-quoting every g =
+-- | Phrases, of which one ending in a quotation holds the sentence's period as
+-- Oracle text prints it: the period is left to be read after it. What is quoted
+-- calls its holder "this permanent".
+quoting :: Grammar.Grammar s Text.Text -> Grammar.Grammar s Text.Text
+quoting g =
   let mark = Text.pack "\""
-      quoted = filter (Text.isSuffixOf mark) every
-      outside t = Maybe.fromMaybe t (Foldable.asum (fmap (\p -> fmap ((p <> Text.pack ".") <>) (Text.stripPrefix (Text.dropEnd 1 p <> Text.pack ".\"") t)) quoted))
-      held t = Text.intercalate mark (zipWith ($) (cycle [id, Text.replace (Text.pack "~") (Text.pack "this permanent")]) (Text.splitOn mark t))
-   in if Foldable.null quoted then g else g {Grammar.parse = \s t -> Grammar.parse g s (outside t), Grammar.render = \s p -> fmap (Bifunctor.first held) (Grammar.render g s p)}
+      closing = Text.pack ".\""
+      ending = Text.isSuffixOf closing
+      held p = Text.intercalate mark (zipWith ($) (cycle [id, Text.replace (Text.pack "~") (Text.pack "this permanent")]) (Text.splitOn mark (Text.dropEnd 2 p <> mark)))
+   in g
+        { Grammar.parse = \s t -> fmap (\(p, after_, rest) -> (p, after_, if ending p then Text.pack "." <> rest else rest)) (Grammar.parse g s t),
+          Grammar.render = \s p -> if ending p then fmap (Bifunctor.first held) (Grammar.render g s p) else Grammar.render g s p
+        }
 
 -- | The entries of one kind. 'Grammar.rather' puts them after the grammar's own
 -- wordings.
@@ -2506,5 +2509,5 @@ offered kind =
       aimed = Map.fromList (Maybe.mapMaybe (\e -> if Foldable.null (aims e) then Nothing else Just (phrase e, aims e)) entries)
       -- Two may mean the same.
       phrases = Map.fromListWith (flip (<>)) (fmap (\(p, a) -> (a, [p])) kept)
-      spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) . quoting (fmap fst kept) $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
+      spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) . quoting $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
    in (Grammar.partial (\p -> Map.lookup p meanings) (const Nothing) spelled) {Grammar.render = \s a -> Foldable.concatMap (Grammar.render spelled s) (Map.findWithDefault [] a phrases)}
