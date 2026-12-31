@@ -118,14 +118,18 @@ quotation costed payload =
               foldMap pure (Text.stripSuffix stop t)
             -- Those that are a quotation of the text.
             quoting text = do
-              each <- quoted_ (Text.splitOn (markIn s) (Text.toLower text))
+              each <- marked s (Text.toLower text)
               let (body, _) = closed each
-              take 1 . filter ((== body) . Text.toLower) $ ways (within s) {Scope.wanted = body <$ Scope.wanted s, Scope.aimed = body <$ Scope.aimed s}
+              take 1 . filter ((== body) . Reference.unnamed . Text.toLower) $ ways (within s) {Scope.wanted = body <$ Scope.wanted s, Scope.aimed = body <$ Scope.aimed s}
          in case (Scope.aimed s, foldMap quoting (Scope.wanted s)) of
               (Just text, _) -> quoting text
               (Nothing, body : _) -> [body]
               _ -> ways (within s)
-      -- What is between marks.
+      -- What is between marks: those of an inner quotation open after a space, and
+      -- close as `ends` says.
+      marked s text
+        | Scope.quoted s = Text.Extra.breakOnAll (' ' :| "'") text >>= fmap fst . ends s . Text.drop 2 . snd
+        | otherwise = quoted_ (Text.splitOn (markIn s) text)
       quoted_ pieces = case pieces of
         _ : inside : rest -> inside : quoted_ rest
         _ -> []

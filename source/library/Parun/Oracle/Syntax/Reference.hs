@@ -190,8 +190,13 @@ heeding texts g =
         _ -> pieces
       -- What closes a quotation may move inside it.
       loose = Text.dropWhile (\c -> Foldable.elem c (".," :: String))
-      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") (Text.toLower t)))) (texts s)
+      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") ((if Scope.quoted s then unnamed else id) (Text.toLower t))))) (texts s)
    in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
+
+-- | Text in lower case with what a quotation inside another calls its holder, "this
+-- token", as the text read has it, "~".
+unnamed :: Text.Text -> Text.Text
+unnamed t = Foldable.foldl' (\text noun -> Text.replace (Text.pack ("this " <> noun)) (Text.pack self) text) t ["token", "emblem", "creature", "planeswalker", "land", "artifact", "enchantment", "permanent"]
 
 -- | Words after which the scope is changed as given.
 noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar a -> Grammar a
