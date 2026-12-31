@@ -6,6 +6,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
@@ -21,6 +22,8 @@ data ChooseCardName = MkChooseCardName
     -- | Whether the chooser picks the name or one of the offered names is drawn at random.
     selection :: CardSelection.CardSelection,
     -- | CR 607.2d: whether the names already chosen for the source stay chosen.
-    earlier :: EarlierChoices.EarlierChoices
+    earlier :: EarlierChoices.EarlierChoices,
+    -- | CR 201.4a: what the card named must share with an object in the game.
+    likeness :: Maybe NameLikeness.NameLikeness
   }
   deriving (Eq, Ord, Show)

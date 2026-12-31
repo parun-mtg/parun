@@ -407,6 +407,11 @@ option =
       shown h = Reference.noting (\e s -> case e of Effect.BindObjects b -> Pile.holding Oracle.Filter.Singular (BindObjects.slot b) s {Scope.hand = Nothing, Scope.exposed = Just (BindObjects.slot b, Scope.holder h)}; _ -> s)
    in over ["choose "] (\h -> shown h (Grammar.partial (Just . make h) (match h) (Grammar.before "choose " (oneOf h))))
 
+-- | "Choose one of them", of cards revealed from a hand, before "that card
+-- perpetually gains" says what is done with it.
+singled :: Grammar Effect
+singled = Grammar.whereSaid [". that card perpetually "] option
+
 -- | "That card has the chosen name", "it's a land card": what is asked of a card
 -- just revealed.
 condition :: Grammar Condition.Condition

@@ -39,4 +39,5 @@ codec cardCodec =
       <*> Fields.required "destination" ConjureDestination.codec Conjure.destination
       <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Conjure.slot
       <*> Fields.defaulted "conjurer" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Conjure.conjurer
+      <*> Fields.defaulted "owner" Nothing (Common.maybe PlayerRef.codec) Conjure.owner
       <*> Fields.defaulted "also" [] (Common.list (ConjurePart.codec cardCodec)) Conjure.also

@@ -362,6 +362,7 @@ commands mood =
     Grammar.only Return.divided,
     Grammar.only (Hand.choose (mood == Mood.Offered)),
     Grammar.only Hand.plucked,
+    Grammar.only Hand.singled,
     Grammar.only (Scope.rarely Offer.wholesale),
     Grammar.only Choosing.choose,
     Grammar.only Choosing.letter,
@@ -381,6 +382,7 @@ commands mood =
     Conjuring.heists,
     Grammar.only severally,
     Grammar.only Conjuring.conjuresBoth,
+    Grammar.only Conjuring.strews,
     Prevention.prevention rider
   ]
 

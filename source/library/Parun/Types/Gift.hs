@@ -2,6 +2,7 @@
 
 module Parun.Types.Gift where
 
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Subtype as Subtype
 
 -- | CR 702.174a's [something]: what "Gift a [something]" promises, from which
@@ -19,4 +20,6 @@ data Gift
     Treasure
   | -- | CR 702.174g: "Gift an extra turn" -- the chosen player takes an extra turn after this one.
     ExtraTurn
+  | -- | Arena's "Gift a Rhystic Study": the chosen player conjures the card onto the battlefield.
+    Conjured CardName.CardName
   deriving (Eq, Ord, Show)

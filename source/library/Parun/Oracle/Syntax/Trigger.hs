@@ -1511,11 +1511,11 @@ acting =
       mana =
         Verb.MkVerb
           { Verb.said = " is tapped for mana",
-            Verb.of_ = others,
+            Verb.of_ = every,
             Verb.slots = [Trigger.manaSource],
-            Verb.noted = \s -> s {Scope.called = fmap Text.pack ["land", "permanent"] <> Scope.called s},
+            Verb.noted = \s -> s {Scope.called = fmap Text.pack ["land", "permanent"] <> Scope.called s, Scope.befallen = [Trigger.manaSource]},
             Verb.make = \a -> tappedForMana PlayerRelation.AnyPlayer (case a of ActingPermanent.Self -> Filter.IsSource; ActingPermanent.Matching f -> f),
-            Verb.match = fmap ActingPermanent.Matching . manaTapped
+            Verb.match = fmap (\f -> if f == Filter.IsSource then ActingPermanent.Self else ActingPermanent.Matching f) . manaTapped
           }
       exploits =
         Verb.MkVerb
@@ -1816,16 +1816,19 @@ deeds =
       tapping relation verb =
         Reference.noting (\c s -> s {Scope.called = Text.pack "permanent" : foldMap Noun.callings (manaTapped c)}) . Befalling.about [Trigger.manaSource] $
           Grammar.embed (tappedForMana relation) manaTapped (Grammar.before verb (Grammar.after (Cost.articled Noun.Permanent) " for mana"))
+      -- What you exert or visit is yours.
+      mine verb action =
+        Grammar.embed
+          (\f -> TriggerCondition.PermanentActs (performing action (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [yours])))))
+          (\c -> case c of TriggerCondition.PermanentActs t | ActingPermanent.Matching f <- PermanentActed.permanent (PermanentActsTrigger.acted t) -> Just (Noun.conjunction (List.delete yours (Noun.conjuncts f))); _ -> Nothing)
+          (Befalling.describing [Target.becameSlot] (Grammar.before verb (Cost.articled Noun.Permanent)))
    in Grammar.choice
         [ tapping PlayerRelation.You "you tap ",
           Befalling.befalling (tapping PlayerRelation.AnyPlayer "a player taps "),
           Befalling.befalling (tapping PlayerRelation.Opponent "an opponent taps "),
           Befalling.about [Target.selfSlot] (Grammar.exactly ("you tap " <> Reference.self <> " for mana") (tappedForMana PlayerRelation.You Filter.IsSource)),
-          -- What you exert is yours.
-          Grammar.embed
-            (\f -> TriggerCondition.PermanentActs (performing PermanentAction.Exert (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [yours])))))
-            (\c -> case c of TriggerCondition.PermanentActs t | ActingPermanent.Matching f <- PermanentActed.permanent (PermanentActsTrigger.acted t) -> Just (Noun.conjunction (List.delete yours (Noun.conjuncts f))); _ -> Nothing)
-            (Befalling.describing [Target.becameSlot] (Grammar.before "you exert " (Cost.articled Noun.Permanent)))
+          mine "you exert " PermanentAction.Exert,
+          mine "you visit " PermanentAction.Visit
         ]
 
 -- | The source becoming attached or unattached (CR 701.3).
@@ -2049,20 +2052,21 @@ doing =
       played_ = Befalling.noting (\s -> s {Scope.called = [Text.pack "card"]}) . Befalling.about [Trigger.castSpell]
       land = Filter.HasCardType CardType.Land
       -- "An Island" is a land (CR 205.3i).
-      landed = Foldable.any (\g -> case g of Filter.HasSubtype t -> Foldable.elem t [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]; _ -> False) . Noun.conjuncts
-      played from f = TriggerCondition.PlayerPlaysLand PlaysLand.MkPlaysLand {PlaysLand.player = PlayerRelation.You, PlaysLand.from = from, PlaysLand.filter = f, PlaysLand.thisWay = False}
+      landed = Foldable.any (\g -> case g of Filter.HasSubtype t -> Foldable.elem t [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest, Subtype.Desert]; _ -> False) . Noun.conjuncts
+      played = playedBy PlayerRelation.You
+      playedBy relation from f = TriggerCondition.PlayerPlaysLand PlaysLand.MkPlaysLand {PlaysLand.player = relation, PlaysLand.from = from, PlaysLand.filter = f, PlaysLand.thisWay = False}
       cast zone f = TriggerCondition.SpellCast (SpellCast.matching f) {SpellCast.zone = zone}
       yours = Filter.HeldBy Holder.Controller you
       -- "An Island", "another land"; "a land" is said with the rest.
-      lands =
-        nothing $
-          Grammar.partial
-            (\f -> let fs = Noun.conjuncts f in Monad.guard (fs /= [land] && (Foldable.elem land fs || landed f)) *> Just (played Nothing (Noun.conjunction (List.delete land fs))))
-            ( \c -> case c of
-                TriggerCondition.PlayerPlaysLand t | c == played Nothing (PlaysLand.filter t), PlaysLand.filter t /= Filter.And [] -> let f = PlaysLand.filter t in Just (if landed f then f else Noun.conjunction (Noun.conjuncts f <> [land]))
-                _ -> Nothing
-            )
-            (Grammar.before "you play " (Cost.articled Noun.Permanent))
+      lands = Grammar.choice [nothing (landing PlayerRelation.You "you play "), Befalling.befalling (landing PlayerRelation.AnyPlayer "a player plays ")]
+      landing relation who =
+        Grammar.partial
+          (\f -> let fs = Noun.conjuncts f in Monad.guard (fs /= [land] && (Foldable.elem land fs || landed f)) *> Just (playedBy relation Nothing (Noun.conjunction (List.delete land fs))))
+          ( \c -> case c of
+              TriggerCondition.PlayerPlaysLand t | c == playedBy relation Nothing (PlaysLand.filter t), PlaysLand.filter t /= Filter.And [] -> let f = PlaysLand.filter t in Just (if landed f then f else Noun.conjunction (Noun.conjuncts f <> [land]))
+              _ -> Nothing
+          )
+          (Grammar.before who (Cost.articled Noun.Permanent))
       -- CR 601.1a: played or cast, a card and no copy of one.
       card zone = TriggerCondition.AnyOf [played zone (Filter.And []), cast zone (Filter.And [Filter.IsCard, yours])]
       legendary = Filter.HasSupertype Supertype.Legendary

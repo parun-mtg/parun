@@ -99,8 +99,6 @@ change quotation mood =
       -- duration following it.
       increased = Grammar.partial multiplied divided (Grammar.both resizing each)
       each = Grammar.before " for each " (Count.counting Oracle.Filter.Singular)
-      booked :: Grammar (Modification.Modification Ability)
-      booked = Grammar.embed Modification.ModifyPowerToughness (\m -> case m of Modification.ModifyPowerToughness c -> Just c; _ -> Nothing) PhraseBook.changes
       multiplied (m, q) = case m of
         Modification.ModifyPowerToughness c -> fmap (Modification.ModifyPowerToughness . uncurry ModifyPowerToughness.MkModifyPowerToughness) (Count.resized Count.floored ((ModifyPowerToughness.power c, ModifyPowerToughness.toughness c), q))
         _ -> Nothing
@@ -511,6 +509,10 @@ licid =
         Grammar.both
           (Grammar.before (Reference.self <> " loses this ability and becomes an Aura enchantment with enchant creature. Attach it to ") (Reference.targetPermanent Oracle.Filter.Singular))
           (Grammar.before ". You may pay " (Grammar.after Syntax.Cost.cost " to end this effect"))
+
+-- | A change to power and toughness only one card says.
+booked :: Grammar (Modification.Modification Ability)
+booked = Grammar.embed Modification.ModifyPowerToughness (\m -> case m of Modification.ModifyPowerToughness c -> Just c; _ -> Nothing) PhraseBook.changes
 
 -- | "+2/+2", as an instruction gives it.
 resizing :: Grammar (Modification.Modification Ability)

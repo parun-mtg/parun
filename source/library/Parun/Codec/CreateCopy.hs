@@ -19,7 +19,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 -- | The count is ELIDED when it is one. So are the riders at CR 110.5b's
 -- default and the CR 707.9 exceptions when the card prints none.
-codec :: (Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (CreateCopy.CreateCopy card ability)
+codec :: (Eq card, Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (CreateCopy.CreateCopy card ability)
 codec cardCodec abilityCodec =
   Fields.object $
     CreateCopy.MkCreateCopy

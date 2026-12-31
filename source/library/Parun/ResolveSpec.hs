@@ -475,7 +475,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   -- which its own Reveal binds, so the pool cannot observe the read either.
   Spec.it s "CR 201.4a slotsOf reads the slot a ChooseCardName draws names from" $ do
     let slot = SlotName.MkSlotName (Text.pack "revealed")
-        named among = Resolve.slotsOf (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) among CardSelection.ByChoice EarlierChoices.Forgotten))
+        named among = Resolve.slotsOf (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) among CardSelection.ByChoice EarlierChoices.Forgotten Nothing))
     Spec.assertEqWith s "the among slot is a read" (named (Just slot)) (Map.singleton slot SlotArity.Many)
     Spec.assertEqWith s "and every name reads none" (named Nothing) Map.empty
   -- The same fence for ChooseQuality's "among" slot (Volo's Journal).
@@ -505,7 +505,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 303.4i slotsOf finds the slot a conjure's attachedTo names" $ do
     let slot = SlotName.MkSlotName (Text.pack "creature")
         named = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "original"))
-        conjuring host = Resolve.slotsOf (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Duplicate named) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.attachedTo = host}) Nothing (PlayerRef.Relative PlayerRelation.You) []))
+        conjuring host = Resolve.slotsOf (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Duplicate named) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.attachedTo = host}) Nothing (PlayerRef.Relative PlayerRelation.You) Nothing []))
     Spec.assertEqWith s "the host is a read at arity One" (Map.lookup slot (conjuring (Just slot))) (Just SlotArity.One)
     Spec.assertEqWith s "and a conjure stating none reads no such slot" (Map.lookup slot (conjuring Nothing)) Nothing
   -- The same fence for CR 122.6's countersOf rider (Tawnos's Coffin), whose
