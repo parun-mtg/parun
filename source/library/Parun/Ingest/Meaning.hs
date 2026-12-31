@@ -598,7 +598,7 @@ natural q = case tagOf q of
   Just "Count" -> case fields q >>= lookup "value" >>= fields >>= lookup "aggregation" of
     Just a | Foldable.elem (tagOf a) [Just "Total", Just "Greatest"] -> maybe False natural (fields a >>= lookup "value")
     _ -> True
-  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "LandsPlayedThisTurn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ObjectCountersOfAnyKind", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
+  Just t -> Foldable.elem t ["TimesPaid", "CastUsing", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "LandsPlayedThisTurn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ObjectCountersOfAnyKind", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
   Nothing -> False
 
 -- | A rule or change on the source, or on what it is attached to, while that is

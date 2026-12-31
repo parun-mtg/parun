@@ -92,6 +92,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -111,6 +112,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
@@ -166,6 +168,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
@@ -184,6 +187,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Parity as Parity
@@ -2448,7 +2452,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "discarded by you alone" (asked "Discard a card. If you discarded a card this way, draw a card.") [Filter.And []]
     Spec.assertEqWith s "discarded by each player" (asked "Each player discards a card. If you discarded a card this way, draw a card.") [Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)]
     -- The offer is made only where a card was discarded.
-    Spec.assertEqWith s "offered whether or not it was" (effects "Discard a card at random. If you discard a creature card this way, return it from your graveyard to the battlefield unless any player pays 5 life.") []
+    Spec.assertEqWith s "offered where it was" (asked "Discard a card at random. If you discard a creature card this way, return it from your graveyard to the battlefield unless any player pays 5 life.") [Filter.HasCardType CardType.Creature]
     -- CR 608.2h: a card exiled from a graveyard had its power there.
     let measuring text = do
           Effect.GainLife g <- Foldable.concat (effects text)
@@ -4908,6 +4912,93 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     unread "no damage was dealt" permanent "{1}: draw a card. when excess damage is dealt to the creature an opponent controls this way, draw a card."
     unread "no quality was chosen" permanent "each creature with mana value of the chosen quality has haste."
     unread "it is not there as the game begins" permanent "at the beginning of the first upkeep, draw a card."
+
+  Spec.it s "reads who did what was done this way, that it was not done, and what is picked or paid for it" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+        unread why text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (read_ Scope.empty text)) 0
+        clauses text = do
+          Ability.Spell m <- read_ Scope.empty text
+          Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+        effects = Foldable.concatMap (Foldable.toList . Clause.effects) . clauses
+        named = SlotName.MkSlotName . Text.pack
+        creature = Filter.HasCardType CardType.Creature
+        yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+    Foldable.traverse_
+      (wanting Scope.empty)
+      [ -- Who did it.
+        "Each player may discard a card. Each player who discarded a card this way draws a card.",
+        "Each player may discard a card. Each player who discarded a card this way may search their library for a basic land card, reveal it, put it into their hand, then shuffle.",
+        "Each player on your team may discard a card, then each player who discarded a card this way draws a card.",
+        "Each player may draw a card, then each player who drew a card this way gains 1 life.",
+        "Each player sacrifices a creature of their choice. Each player who sacrificed a creature this way draws two cards.",
+        "Each opponent discards a card, then each opponent who didn't discard a nonland card this way loses 3 life.",
+        -- That it was not done.
+        "Draw a card if you control an artifact. If you don't draw a card this way, you gain 2 life.",
+        "You may search your library for a basic land card, reveal it, put it into your hand, then shuffle. If you don't put a card into your hand this way, you gain 2 life.",
+        "Look at the top six cards of your library. Put up to two land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order. If you put fewer than two lands onto the battlefield this way, proliferate a number of times equal to the difference.",
+        -- What was countered.
+        "Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        "Counter target spell. If a permanent spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        "Counter target spell. If an artifact or creature spell is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard.",
+        "Counter target activated or triggered ability. If a permanent's ability is countered this way, destroy that permanent.",
+        "Counter all other spells. Draw a card for each spell countered this way.",
+        "Counter all spells your opponents control and all abilities your opponents control. You gain 1 life for each spell and ability countered this way.",
+        -- What was chosen.
+        "Each player chooses a creature type. Destroy all creatures that aren't of a type chosen this way.",
+        "Exile all opponents' graveyards. Choose a nonland card exiled this way. You may cast that card for as long as it remains exiled.",
+        -- The other card, and whose it was.
+        "Each player sacrifices a creature of their choice. If you sacrificed a creature this way, you may return another permanent card from your graveyard to your hand.",
+        "Destroy target creature. If a creature you controlled was destroyed this way, draw a card.",
+        "Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield.",
+        -- Prices, and what can't be regenerated.
+        "Destroy all Plains. For each land destroyed this way, ~ deals 1 damage to that land's controller unless they pay {2}.",
+        "Destroy all nonbasic lands. For each land destroyed this way, its controller may search their library for a basic land card and put it onto the battlefield. Then each player who searched their library this way shuffles.",
+        "Destroy target creature unless its controller pays life equal to its toughness. A creature destroyed this way can't be regenerated.",
+        "Any player may have ~ deal 6 damage to them. If no one does, destroy all creatures. Creatures destroyed this way can't be regenerated.",
+        "Destroy all creatures. They can't be regenerated. If there are seven or more cards in your graveyard, instead destroy all creatures, then draw a card. Creatures destroyed this way can't be regenerated.",
+        -- What a card returned is besides, and a number added to a roll (CR 706.2).
+        "Return target creature card from your graveyard to the battlefield. That creature is a black Zombie in addition to its other colors and types.",
+        "Destroy all creatures, then return a creature card put into a graveyard this way to the battlefield under your control. It's a black Zombie in addition to its other colors and types.",
+        "Each player sacrifices a creature of their choice. Roll a d20 and add the toughness of the creature you sacrificed this way. 1\8212\&14 | Draw a card. 15+ | Draw two cards."
+      ]
+    wanting permanent "At the beginning of each player's upkeep, that player may choose any number of tapped blue creatures they control and pay {4} for each creature chosen this way. If the player does, untap those creatures."
+    wanting permanent "When ~ enters, sacrifice it unless it escaped."
+    unread "you are not one of several" "Draw a card. Each player who drew a card this way gains 1 life."
+    unread "what each did was another thing" "Each player draws a card. Each player who discarded a card this way gains 1 life."
+    unread "not all of what each sacrificed" "Each player sacrifices a permanent of their choice. Each player who sacrificed a land this way draws a card."
+    unread "nothing was to be drawn" "You gain 2 life. If you don't draw a card this way, you gain 2 life."
+    unread "nothing was countered" "Draw a card. If a permanent's ability is countered this way, destroy that permanent."
+    unread "nothing was sacrificed" "Each player discards a card. Return another permanent card from your graveyard to your hand."
+    unread "no type was chosen" "Destroy all creatures that aren't of a type chosen this way."
+    unread "only a card put onto the battlefield is that" "Return target creature card from your graveyard to your hand. That creature is a black Zombie in addition to its other colors and types."
+    unread "nothing was destroyed" "Draw a card. For each land destroyed this way, ~ deals 1 damage to that land's controller unless they pay {2}."
+    unread "nothing was exiled" "Draw a card. An opponent chooses a nonland card exiled this way. You may cast up to two spells from among the other cards exiled this way without paying their mana costs."
+    let asked text = do
+          Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- Foldable.concatMap (Foldable.toList . Clause.condition) (clauses text)
+          [Count.Type.filter n]
+    Spec.assertEqWith s "whose it was" (asked "Destroy target creature. If a creature you controlled was destroyed this way, draw a card.") [yours]
+    -- Card data asks who drew, a replaced draw's cards being others (CR 121.6c).
+    Spec.assertEqWith s "those who drew" (do Effect.GainLife g <- effects "Each player may draw a card, then each player who drew a card this way gains 1 life."; [PlayerQuantity.player g]) [PlayerRef.EachInSlot (named "drew")]
+    Spec.assertEqWith s "those who discarded" (do Effect.Draw d <- effects "Each player may discard a card. Each player who discarded a card this way draws a card."; [Draw.player d]) [PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (named "discarded" NonEmpty.:| [])]
+    let diverting text = do
+          Effect.Counter c <- effects text
+          fmap CounterDestination.only (Foldable.toList (Counter.instead c))
+    Spec.assertEqWith s "whatever spell it is" (diverting "Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.") [Nothing]
+    Spec.assertEqWith s "such a spell alone, and a card" (diverting "Counter target spell. If a creature spell is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard.") [Just (Filter.And [Filter.IsCard, creature])]
+    -- CR 400.7: what you sacrificed is another object by now.
+    let others text = do
+          Effect.MoveToZone m <- effects text
+          ObjectRef.ChosenCardInGraveyard c <- [MoveToZone.ref m]
+          [ChosenCardInGraveyard.filter c]
+    Spec.assertEqWith s "but what you sacrificed" (others "Each player sacrifices a creature of their choice. If you sacrificed a creature this way, you may return another creature card from your graveyard to your hand.") [Filter.And [creature, Filter.Not (Filter.BeforeMove (Filter.And [Filter.IsBound (named "sacrificed"), yours]))]]
+    -- Each of those who may is asked for as many as they controlled (CR 608.2h).
+    Spec.assertEqWith s "whose lands they were" (fmap Clause.optionality (drop 1 (clauses "Destroy all nonbasic lands. For each land destroyed this way, its controller may search their library for a basic land card and put it onto the battlefield. Then each player who searched their library this way shuffles."))) [Optionality.Optional (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (named "destroyed" NonEmpty.:| [])) MayPass.AllSeatsFirst]
+    let regenerable text = do
+          Effect.Destroy d <- effects text
+          [Destroy.regenerability d]
+    Spec.assertEqWith s "what is destroyed instead too" (regenerable "Destroy all creatures. If there are seven or more cards in your graveyard, instead destroy all creatures, then draw a card. Creatures destroyed this way can't be regenerated.") [Regenerability.CantBeRegenerated, Regenerability.CantBeRegenerated]
 
   Spec.it s "reads what an ability that watches for a turn waits for of what was named before" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}

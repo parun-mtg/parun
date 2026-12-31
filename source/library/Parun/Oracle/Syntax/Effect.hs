@@ -65,6 +65,7 @@ import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Rewording as Rewording
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Searching as Searching
 import qualified Parun.Oracle.Syntax.Selecting as Selecting
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -86,6 +87,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.Daytime as Daytime
+import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -205,6 +207,8 @@ stated =
     Grammar.exactly "it becomes day" [Effect.ItBecomes Daytime.Day],
     Grammar.exactly "it becomes night" [Effect.ItBecomes Daytime.Night],
     Grammar.only Voting.vote,
+    Grammar.only Choosing.everyone,
+    Return.regained,
     Grammar.only InTurn.paying,
     Grammar.only InTurn.putting,
     Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
@@ -265,7 +269,7 @@ commands mood =
   [ Grammar.only Doubling.doubling,
     Grammar.only Doubling.exchange,
     Copying.duplicatePicked,
-    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)])),
+    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Return.garbed (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]))),
     Grammar.only (Doing.kept (Grammar.choice [Apiece.hued, Apiece.typed])),
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
@@ -275,6 +279,8 @@ commands mood =
     Grammar.only Attaching.attaching,
     Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,
+    Grammar.only KeywordAction.swept,
+    KeywordAction.silencing (instruction Mood.Stated),
     Grammar.only Retargeting.changing,
     Grammar.only Rewording.rewording,
     Grammar.only Combat.removed,
@@ -306,7 +312,7 @@ commands mood =
     Grammar.only Hand.plucked,
     Grammar.only (Scope.rarely Offer.wholesale),
     Grammar.only Choosing.choose,
-    Grammar.only Chance.taken,
+    Grammar.only (Chance.taken Count.amount),
     Hand.purge,
     Grammar.only Choosing.mana,
     Mana.mana,
@@ -398,7 +404,7 @@ players :: Mood.Mood -> Grammar [Effect]
 players mood =
   let person = if mood == Mood.Had then Mood.Bare else Mood.Third
       -- The player is read first and says who the rest is about.
-      about = informed (\s -> Grammar.depending (Grammar.after Reference.player " ") (whoever s) (Player.performed quotation person))
+      about = informed (\s -> Grammar.depending (Grammar.after (Grammar.choice [Reference.player, Doing.doers]) " ") (whoever s) (Player.performed quotation person))
       aboutThem = informed (\s -> Grammar.depending Reference.severally (whoever s) (Player.performed quotation Mood.Bare))
       -- An effect on a card that names nobody is by whose hand it is in.
       whoever s es = case take 1 (foldMap Player.actor es) of
@@ -413,6 +419,7 @@ players mood =
    in Grammar.choice
         ( (if mood == Mood.Stated then [Player.performed quotation Mood.Imperative Reference.you, Grammar.before "you " (Player.performed quotation Mood.Second Reference.you)] else [])
             <> [about, aboutThem, eitherWay person]
+            <> (Monad.guard (mood == Mood.Stated) *> [Grammar.only (Doing.shirkers (Player.performed quotation Mood.Third)), Grammar.only (Doing.kept Player.shed)])
         )
 
 -- | The clauses of one sentence or two, the first of them at the place given.
@@ -451,6 +458,8 @@ sentence =
             ],
           Grammar.only Sentence.rebounding,
           Grammar.only (Doing.severally together),
+          Grammar.only (Doing.pricedly (Payment.unless (instruction Mood.Stated))),
+          Grammar.only (Grammar.ahead "choose " (Doing.singled together)),
           Grammar.only Doing.drawn,
           Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
@@ -516,15 +525,19 @@ optional =
 -- whom those who do are then the ones instructed.
 permitted :: Grammar (Clause.Clause Card.Card Ability)
 permitted =
-  let granted who = case who of
+  let -- What each of several may discard is asked of them all at once ('Player.shed').
+      shed who es = case es of
+        Effect.Discard (Discard.Counted _) : _ -> Doing.crowded who
+        _ -> False
+      granted who = case who of
         PlayerRef.InSlot _ -> Player.performed quotation Mood.Bare who
         PlayerRef.HolderOfBound {} -> Player.performed quotation Mood.Bare who
         _ -> Player.performed quotation Mood.Bare (PlayerRef.EachInSlot Target.mayersSlot)
       optionally who = Optionality.Optional who MayPass.AllSeatsFirst
    in Grammar.partial
-        (\(who, es) -> Just (Sentence.clause (optionally who) Nothing es))
+        (\(who, es) -> Monad.guard (not (shed who es)) *> Just (Sentence.clause (optionally who) Nothing es))
         (\c -> case Clause.optionality c of Optionality.Optional who MayPass.AllSeatsFirst | who /= Reference.you, c == Sentence.clause (Clause.optionality c) Nothing (Sentence.effects c) -> Just (who, Sentence.effects c); _ -> Nothing)
-        (Grammar.depending (Grammar.after Reference.player " may ") (\(who, _) -> [who]) (\who -> Grammar.partial (Just . (,) who) (\(p, es) -> Monad.guard (p == who) *> Just es) (granted who)))
+        (Grammar.depending (Grammar.after (Grammar.choice [Reference.player, Doing.doers]) " may ") (\(who, _) -> [who]) (\who -> Grammar.partial (Just . (,) who) (\(p, es) -> Monad.guard (p == who) *> Just es) (granted who)))
 
 -- | "You may discard a card. If you do, draw a card", where paying it is no cost
 -- 'Payment.gated' reads.
@@ -619,11 +632,18 @@ units place =
         spanning 1 (Grammar.only (Grammar.mentioning ", if " (Conditional.foregone Trigger.watching told))),
         spanning 2 (Conditional.exhumed sentence),
         spanning 1 (Grammar.only (Conditional.repeating sentence)),
-        spanning 1 (Conditional.unregenerated (Grammar.only (Grammar.choice [told, Conditional.trailing told]))),
+        spanning 1 (Conditional.unregenerated (Grammar.only (Grammar.choice [told, Conditional.trailing told, unless]))),
+        spanning 2 (Conditional.unregenerated (Grammar.choice [Conditional.instead False sentence, Conditional.dared place sentence])),
+        spanning 2 (settled (Conditional.dared place sentence)),
+        spanning 2 Payment.ransomed,
+        spanning 1 (Grammar.only (Doing.regrown (Searching.searched Mood.Bare (PlayerRef.EachInSlot Target.mayersSlot)))),
+        spanning 3 (Conditional.unregenerated (Conditional.instead True sentence)),
+        spanning 1 (Grammar.only (Payment.redeemed sentence)),
+        spanning 3 (Grammar.partial (Just . fmap (Sentence.clause Optionality.Mandatory Nothing . pure)) (traverse (\c -> case Sentence.effects c of [e] | c == Sentence.clause Optionality.Mandatory Nothing [e] -> Just e; _ -> Nothing)) Return.renewed),
         spanning 1 (Grammar.only Payment.enduring),
         spanning 2 (Sentence.two (Sentence.mandatory (instruction Mood.Stated)) (Grammar.before " and " Payment.enduring)),
         spanning 2 (Sentence.two Payment.offered (Conditional.offering place Payment.enduring)),
-        spanning 1 (Grammar.only (Grammar.choice [unless, Payment.apiece unless])),
+        spanning 1 (Grammar.only (Grammar.choice [unless, Payment.apiece unless, KeywordAction.diverting unless])),
         spanning 2 (Payment.priceLast sooner unless),
         spanning 1 (Grammar.only (Payment.answered sentences)),
         spanning 1 (Grammar.only (Payment.invited sentences)),
@@ -666,6 +686,8 @@ clauses =
         Grammar.choice
           [ Grammar.exactly "." [],
             next (Grammar.choice (fmap Reference.apart [". ", ". then "])) (from place (Just u) False),
+            -- "Each player may draw a card, then each player who drew a card this way".
+            Scope.rarely (next (Reference.apart ", then ") (Grammar.ahead "each player who " (from place (Just u) False))),
             -- What is done "if you do" ends with its paragraph.
             if branched u then next (Reference.apart ".\n") (from place (Just u {branched = False}) False) else Grammar.choice [],
             -- A line of a table is printed as one.
