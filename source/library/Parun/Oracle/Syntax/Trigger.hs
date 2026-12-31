@@ -1576,6 +1576,7 @@ acting =
                 either_ every attacks dies,
                 acts " explores" every PermanentAction.Explore,
                 acts " connives" every PermanentAction.Connive,
+                acts " specializes" [Verb.Itself] PermanentAction.Specialize,
                 acts " evolves" [Verb.Itself] PermanentAction.Evolve,
                 acts " mutates" [Verb.Itself] PermanentAction.Mutate,
                 acts " trains" [Verb.Itself] PermanentAction.Train,

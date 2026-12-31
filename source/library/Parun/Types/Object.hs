@@ -281,7 +281,7 @@ data Object = MkObject
     --
     -- Stored on both creatures: only Parun.Engine.Soulbond may write it.
     paired :: Maybe Pairing.Pairing,
-    -- | A conjured duplicate's own copiable values, beneath any copy stamp; kept across CR 400.7.
+    -- | A conjured duplicate's or a specialized card's own copiable values, beneath any copy stamp; kept across CR 400.7.
     duplicate :: Maybe ProjectedCharacteristics.ProjectedCharacteristics,
     -- | CR 123.1: the stickers on it, oldest first, kept on a move into a public zone (CR 123.5).
     stickers :: Seq.Seq StickerPlacement.StickerPlacement

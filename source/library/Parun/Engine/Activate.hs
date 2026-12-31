@@ -280,7 +280,8 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- 2016-08-23), and bound below as Binding.definingCard. One candidate is
       -- no choice (the scenario
       -- caller-of-the-untamed-chooses-its-card-as-x-is-defined).
-      let definingCandidates = Cost.definingCandidates pid srcId ability gs
+      let optionsPaid = Activatable.optionsPaid mUnattached printedCost pid srcId ability gs
+          definingCandidates = Cost.definingCandidates pid srcId ability gs
           -- CR 107.3: the chosen cost's {X}, kept for CR 106.6 once X is
           -- substituted (Cost.announcing).
           paying = Cost.announcing printedCost spendable
@@ -409,7 +410,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- judged against it survives the source moving: the scenario
                   -- plasma-caster-moved-in-response-still-flips-for-the-blocker.
                   let declared = Projection.delayedSnapshotOf srcId gs
-                  State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = maybe id Binding.setAttachedHost (Monad.guard (Referent.hostReferredTo declared (Left ability)) *> Game.hostOf srcId gs) (maybe id Binding.setGranter (Referent.granterReferredTo declared (Left ability)) (Binding.setAnnouncedTargets chosen (Binding.setThisAbility abilId (Binding.setYou pid (Binding.setTriggerSource srcId (Target.stampChoosers slots seats (Target.stampDefendingPlayers srcId slots chosen g (Binding.setDivisions divisions (Binding.setPaid (maybe Map.empty (Binding.paidObjects Binding.definingCard . Set.singleton . Recipient.ToObject) mDefining) (Map.union chosenSeed (Binding.fromChoices chosen mAmount chosenModes)))))))))))}) abilId (GameState.objects g)})
+                  State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = maybe id Binding.setAttachedHost (Monad.guard (Referent.hostReferredTo declared (Left ability)) *> Game.hostOf srcId gs) (maybe id Binding.setGranter (Referent.granterReferredTo declared (Left ability)) (Binding.setAnnouncedTargets chosen (Binding.setThisAbility abilId (Binding.setYou pid (Binding.setTriggerSource srcId (Target.stampChoosers slots seats (Target.stampDefendingPlayers srcId slots chosen g (Binding.setDivisions divisions (Binding.setPaid (maybe Map.empty (Binding.paidObjects Binding.definingCard . Set.singleton . Recipient.ToObject) mDefining) (Map.unions [chosenSeed, optionsPaid, Binding.fromChoices chosen mAmount chosenModes]))))))))))}) abilId (GameState.objects g)})
                   -- CR 601.2c's board, before CR 601.2g/h's window and payment can
                   -- change it: what Event.becameTarget samples below.
                   announced <- State.get

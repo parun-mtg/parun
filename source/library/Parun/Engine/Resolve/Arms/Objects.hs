@@ -35,6 +35,7 @@ import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Specialize as Event
 import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
@@ -89,6 +90,7 @@ import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -2035,6 +2037,11 @@ counterAndMark controller legal (PermanentActed.MkPermanentActed action slot () 
   Just target -> do
     placed <- Event.putCounters (CounterCause.ByEffect controller) target CounterKind.PlusOnePlusOne 1
     Monad.when (placed > 0) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action target Nothing Nothing [] Nothing))))
+
+-- Alchemy's "this creature perpetually specializes". The card is looked up by
+-- name (CR 108.1), and an interpreter that has none leaves the creature as it is.
+specialize :: Resolution.Resolution -> CardName.CardName -> Game.Type.Game ()
+specialize resolution name = Game.lookUpCard name >>= Foldable.traverse_ (Event.specialize (Resolution.source resolution))
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters

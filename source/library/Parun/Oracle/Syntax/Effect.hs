@@ -542,6 +542,11 @@ spanning n g = MkUnit {size = n, bare = False, closing = False, lined = False, b
 sentence :: Grammar [Effect]
 sentence =
   let waiting = Grammar.choice [told, optional, Conditional.trailing told]
+      -- Its cost may have exiled the source, which these words don't know (Shifty
+      -- Doppelganger).
+      movesSource e = case e of
+        Effect.MoveToZone m -> MoveToZone.ref m == ObjectRef.InSlot Target.selfSlot
+        _ -> False
       -- What is known as the ability is created 'Conditional.foregone' asks then.
       contingency = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after (Grammar.admitting (const (not . Condition.declared)) Condition.resolving) ", "))]
    in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.settling . Counters.begetting . Sentence.commanded . Choosing.demanded . Grammar.choice $
@@ -563,6 +568,9 @@ sentence =
           Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
           Grammar.only (Sentence.contingent Time.then_ Offer.unplayed (Sentence.alone (Offer.stranded waiting))),
+          -- "Return that creature to its owner's hand. If you do, create a Treasure token",
+          -- asked of the return then.
+          Grammar.only (Grammar.mentioning ". if you do, " (Sentence.contingent Time.then_ (Grammar.exactly "" Nothing) (Conditional.done told (Grammar.admitting (const (not . Foldable.any movesSource . Clause.effects)) (Conditional.following 0 branching))))),
           -- "If that card is still exiled", asked then.
           Grammar.only (Sentence.contingent Time.then_ (Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after PhraseBook.conditions ", "))) (Sentence.alone waiting)),
           Grammar.only (Lending.copied (Sentence.awaiting Trigger.next_ waiting)),
@@ -753,7 +761,7 @@ units place =
         -- "You may choose a card in your hand. If you do, ... Otherwise, ..."
         spanning 3 (Grammar.mentioning " otherwise, " (Grammar.embed (uncurry (:)) List.uncons (Grammar.both (Grammar.admitting (const (Foldable.all Perpetual.isChoice . Clause.effects)) optional) (Sentence.two following (Conditional.refusing place (Grammar.before ". otherwise, " sentences)))))),
         (spanning 1 (Grammar.only (Payment.gated branching))) {branched = True},
-        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal, Prompting.coerced sentence modal, Prompting.connived sentence modal, Prompting.spent sentence modal]) {closing = True},
+        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal, Prompting.accepted optional modal, Prompting.coerced sentence modal, Prompting.connived sentence modal, Prompting.spent sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
         (spanning 1 (Grammar.only (Conditional.prompting modal))) {closing = True},
         spanning 1 (Grammar.only (Grammar.mentioning ", if " (Conditional.foregone Trigger.watching told))),

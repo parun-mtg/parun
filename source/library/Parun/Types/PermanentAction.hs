@@ -41,4 +41,6 @@ data PermanentAction
     Fight
   | -- | CR 701.54a: its controller chose it as their Ring-bearer, even if it already was.
     ChosenAsRingBearer
+  | -- | Alchemy's specialize, digital-only: it became another card, which is what then triggers.
+    Specialize
   deriving (Bounded, Enum, Eq, Ord, Show)

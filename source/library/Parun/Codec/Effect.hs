@@ -34,6 +34,7 @@ import qualified Parun.Codec.BindObjects as BindObjects
 import qualified Parun.Codec.BindPlayers as BindPlayers
 import qualified Parun.Codec.Blight as Blight
 import qualified Parun.Codec.Bolster as Bolster
+import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.ChangeTargets as ChangeTargets
 import qualified Parun.Codec.ChangeText as ChangeText
@@ -341,6 +342,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Undesignate" Undesignate.codec Effect.Undesignate (\x -> case x of Effect.Undesignate y -> Just y; _ -> Nothing),
           Arm.payload "SetHalfLocked" SetHalfLocked.codec Effect.SetHalfLocked (\x -> case x of Effect.SetHalfLocked y -> Just y; _ -> Nothing),
           Arm.payload "CounterAndMark" (PermanentActed.codec (pure ()) (pure ()) (pure ()) (pure ()) SlotName.codec) Effect.CounterAndMark (\x -> case x of Effect.CounterAndMark y -> Just y; _ -> Nothing),
+          Arm.payload "Specialize" CardName.codec Effect.Specialize (\x -> case x of Effect.Specialize y -> Just y; _ -> Nothing),
           Arm.payload "BecomeProtector" SlotName.codec Effect.BecomeProtector (\x -> case x of Effect.BecomeProtector y -> Just y; _ -> Nothing),
           Arm.payload "Mentor" SlotName.codec Effect.Mentor (\x -> case x of Effect.Mentor y -> Just y; _ -> Nothing),
           Arm.nullary "Exploit" Effect.Exploit,
@@ -549,6 +551,7 @@ tagOf x = case x of
   Effect.Undesignate {} -> "Undesignate"
   Effect.SetHalfLocked {} -> "SetHalfLocked"
   Effect.CounterAndMark {} -> "CounterAndMark"
+  Effect.Specialize {} -> "Specialize"
   Effect.BecomeProtector {} -> "BecomeProtector"
   Effect.Mentor {} -> "Mentor"
   Effect.Exploit {} -> "Exploit"

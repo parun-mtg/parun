@@ -2012,6 +2012,8 @@ library
     Parun.Codec.SourcePlayerSpec
     Parun.Codec.SpecialAction
     Parun.Codec.SpecialActionSpec
+    Parun.Codec.Specialize
+    Parun.Codec.SpecializeSpec
     Parun.Codec.SpeedDecrease
     Parun.Codec.SpeedDecreaseSpec
     Parun.Codec.SpellCast
@@ -2463,6 +2465,7 @@ library
     Parun.Engine.Event.Propose
     Parun.Engine.Event.Record
     Parun.Engine.Event.Reveal
+    Parun.Engine.Event.Specialize
     Parun.Engine.Event.Status
     Parun.Engine.Event.Step
     Parun.Engine.Event.Trigger
@@ -4216,6 +4219,7 @@ library
     Parun.Types.SourceDealtDamage
     Parun.Types.SourcePlayer
     Parun.Types.SpecialAction
+    Parun.Types.Specialize
     Parun.Types.SpeedDecrease
     Parun.Types.SpellCast
     Parun.Types.SpellExile

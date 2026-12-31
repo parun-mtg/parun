@@ -4151,6 +4151,7 @@ effectIsImpossible asked resolution gs effect =
           let named = Slots.objectRefObjects resolution gs ref
            in not (Foldable.null named) && Foldable.all (\target -> Foldable.null (if locked then Room.unlockedHalves target gs else Room.lockedHalves target gs)) named
         Effect.CounterAndMark {} -> False
+        Effect.Specialize _ -> False
         Effect.BecomeProtector {} -> False
         Effect.Mentor {} -> False
         -- CR 702.110a: no creature it could sacrifice

@@ -2574,6 +2574,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve (SlotName.MkSlotName (Text.pack "self")) () () () ()))
       " {\"type\":\"CounterAndMark\",\"value\":{\"action\":\"Evolve\",\"permanent\":\"self\"}} "
+  Spec.it s "Specialize" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Specialize (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind")))
+      " {\"type\":\"Specialize\",\"value\":\"Alora, Cheerful Mastermind\"} "
   Spec.it s "BecomeProtector" $
     CommonSpec.assertJsonCodec
       s

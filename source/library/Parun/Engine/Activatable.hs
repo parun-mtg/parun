@@ -615,9 +615,21 @@ boundXs mCeiling floorX modal gs costXs
 -- off `srcId`, once per card it could name (Cost.withManaCostsOf).
 costsFor :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 costsFor effects pid srcId ability gs =
-  let printed = Foldable.concatMap (Cost.withManaCostsOf pid srcId gs) (Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
-      alternatives = fmap (\alternative -> alternative {Cost.Type.components = Cost.Type.components alternative <> ruleComponents ability}) (PlayerEffect.alternativeActivationCosts effects pid srcId (ActivatedAbility.keyword ability) gs)
-   in ListUtils.nubOrd (printed <> alternatives)
+  let alternatives = fmap (\alternative -> alternative {Cost.Type.components = Cost.Type.components alternative <> ruleComponents ability}) (PlayerEffect.alternativeActivationCosts effects pid srcId (ActivatedAbility.keyword ability) gs)
+   in ListUtils.nubOrd (fmap snd (printedCostsFor pid srcId ability gs) <> alternatives)
+
+-- CR 601.2b through CR 602.2b: costsFor's printed costs, each beside the option
+-- it takes of each choice inside the cost, by index.
+printedCostsFor :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [([Natural.Type.Natural], Cost.Type.Cost Keyword.Type.Keyword)]
+printedCostsFor pid srcId ability gs = Foldable.concatMap (traverse (Cost.withManaCostsOf pid srcId gs)) (Cost.indexedChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
+
+-- CR 601.2b through CR 602.2b: the options the cost announced takes, bound as a
+-- spell's are (Binding.additionalCostChosen); none for a cost an effect offers.
+-- `chosen` is the permanent it unattaches, if any (costsUnattaching).
+optionsPaid :: Maybe ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding
+optionsPaid chosen paid pid srcId ability gs =
+  let taken = Foldable.find ((== paid) . maybe id Cost.unattaching chosen . snd) (printedCostsFor pid srcId ability gs)
+   in Map.fromList (zipWith (\index option -> (Binding.additionalCostChosen index, Binding.toAmount option)) [0 ..] (foldMap fst taken))
 
 -- CR 601.2h: costsFor, each unattaching the permanent chosen, where one is
 -- (Cost.unattachChoices).

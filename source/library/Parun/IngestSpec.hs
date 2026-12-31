@@ -124,13 +124,14 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Ingest" $ do
   -- number, a mana cost (CR 107.4) or both reads back as itself, except where
   -- the name carries a filter (devour, splice, craft, typecycling, and equip and
   -- emerge with a quality) or the payload means more than it prints (backup, CR
-  -- 702.165a).
+  -- 702.165a; specialize).
   Spec.it s "keyword reads back each pool keyword printed with a number or a mana cost" $ do
     let excluded k = case k of
           Keyword.Type.Backup _ -> True
           Keyword.Type.Devour d -> Maybe.isJust (Devour.quality d)
           Keyword.Type.Splice _ -> True
           Keyword.Type.Craft _ -> True
+          Keyword.Type.Specialize _ -> True
           Keyword.Type.Cycling c -> Maybe.isJust (Cycling.searchFor c)
           Keyword.Type.Equip e -> Maybe.isJust (Equip.quality e)
           Keyword.Type.Emerge e -> Maybe.isJust (Emerge.quality e)

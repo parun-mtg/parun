@@ -1,0 +1,95 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Hexproof",
+          "value": {
+            "type": "Or",
+            "value": [
+              {
+                "type": "HasCardType",
+                "value": "Artifact"
+              },
+              {
+                "type": "HasCardType",
+                "value": "Enchantment"
+              }
+            ]
+          }
+        },
+        {
+          "type": "Specialize",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ]
+            },
+            "forms": [
+              {
+                "key": "White",
+                "value": "Jaheira, Heroic Harper"
+              },
+              {
+                "key": "Blue",
+                "value": "Jaheira, Insightful Harper"
+              },
+              {
+                "key": "Black",
+                "value": "Jaheira, Ruthless Harper"
+              },
+              {
+                "key": "Red",
+                "value": "Jaheira, Stirring Harper"
+              },
+              {
+                "key": "Green",
+                "value": "Jaheira, Merciful Harper"
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Jaheira, Harper Emissary",
+      "oracleText": "Specialize {2}\nHexproof from artifacts and enchantments",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Elf",
+          "Druid"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

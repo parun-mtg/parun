@@ -30,6 +30,7 @@ import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Reinforce as Reinforce
+import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.Ward as Ward
@@ -400,6 +401,8 @@ data Keyword
     Bargain
   | -- | 702.167a: craft with [materials] [cost], returning this card transformed.
     Craft (Craft.Craft Keyword)
+  | -- | Alchemy's "Specialize [cost]", in no CR rule: this creature becomes another card for good.
+    Specialize (Specialize.Specialize Keyword)
   | -- | 702.168a: disguise; the Cost is what CR 702.168d charges to turn it face up.
     Disguise (Cost.Cost Keyword)
   | -- | 702.170a: plot [cost], CR 116.2k's special action, for a free later cast (CR 702.170d).
