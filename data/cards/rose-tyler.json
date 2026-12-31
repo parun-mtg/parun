@@ -134,6 +134,17 @@
                                     "type": "And",
                                     "value": [
                                       {
+                                        "type": "IsInZone",
+                                        "value": "Exile"
+                                      },
+                                      {
+                                        "type": "HeldBy",
+                                        "value": {
+                                          "holder": "Owner",
+                                          "relation": "You"
+                                        }
+                                      },
+                                      {
                                         "type": "HasKeywordFamily",
                                         "value": "Suspend"
                                       },
@@ -143,13 +154,6 @@
                                           "kind": {
                                             "type": "Time"
                                           }
-                                        }
-                                      },
-                                      {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Owner",
-                                          "relation": "You"
                                         }
                                       }
                                     ]
@@ -182,18 +186,18 @@
                                         }
                                       },
                                       {
+                                        "type": "HeldBy",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "relation": "You"
+                                        }
+                                      },
+                                      {
                                         "type": "HasCounters",
                                         "value": {
                                           "kind": {
                                             "type": "Time"
                                           }
-                                        }
-                                      },
-                                      {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Controller",
-                                          "relation": "You"
                                         }
                                       }
                                     ]

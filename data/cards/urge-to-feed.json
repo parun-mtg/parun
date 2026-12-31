@@ -65,12 +65,18 @@
                           "type": "And",
                           "value": [
                             {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "Not",
+                              "value": {
+                                "type": "IsTapped"
+                              }
                             },
                             {
                               "type": "HasSubtype",
                               "value": "Vampire"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
                             },
                             {
                               "type": "HeldBy",
@@ -78,17 +84,11 @@
                                 "holder": "Controller",
                                 "relation": "You"
                               }
-                            },
-                            {
-                              "type": "Not",
-                              "value": {
-                                "type": "IsTapped"
-                              }
                             }
                           ]
                         }
                       },
-                      "slot": "chosen"
+                      "slot": "picked"
                     }
                   },
                   {
@@ -96,27 +96,16 @@
                     "value": {
                       "ref": {
                         "type": "InSlot",
-                        "value": "chosen"
+                        "value": "picked"
                       }
                     }
                   }
-                ]
+                ],
+                "optionality": {
+                  "type": "Optional"
+                }
               },
               {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "BoundCount",
-                      "value": "chosen"
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
-                    }
-                  }
-                },
                 "effects": [
                   {
                     "type": "PutCounters",
@@ -130,11 +119,17 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "chosen"
+                        "value": "picked"
                       }
                     }
                   }
-                ]
+                ],
+                "ifTaken": {
+                  "type": "AnyTaken",
+                  "value": [
+                    1
+                  ]
+                }
               }
             ],
             "targetSlots": {

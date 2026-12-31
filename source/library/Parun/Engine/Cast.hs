@@ -3464,7 +3464,7 @@ bindUser :: [ActivePlayerEffect.ActivePlayerEffect] -> ObjectId.ObjectId -> Game
 bindUser spent spell gs =
   let binds = do
         row <- spent
-        Expiry.WhenUsed (Just slot) <- [ActivePlayerEffect.expiry row]
+        Expiry.WhenUsed (Just slot) _ <- [ActivePlayerEffect.expiry row]
         pure (ActivePlayerEffect.source row, slot)
       bindIn named source slots = Foldable.foldr (\(from, slot) -> if from == source then Map.insertWith (\_ old -> old) slot (Set.singleton named) else id) slots binds
       bindPlayer row = row {ActivePlayerEffect.slots = bindIn spell (ActivePlayerEffect.source row) (ActivePlayerEffect.slots row)}

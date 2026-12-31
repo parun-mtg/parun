@@ -167,15 +167,22 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
     CommonSpec.assertCodec
       s
       Duration.codec
-      (Duration.UntilUsed Nothing)
+      (Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn)
       " {\"type\":\"UntilUsed\"} "
   -- CR 611.2a / Savage Summoning: "the next ... That spell", binding its user.
   Spec.it s "UntilUsed, binding a slot" $
     CommonSpec.assertCodec
       s
       Duration.codec
-      (Duration.UntilUsed (Just (SlotName.MkSlotName (Text.pack "nextSpell"))))
+      (Duration.UntilUsed (Just (SlotName.MkSlotName (Text.pack "nextSpell"))) WhileLimit.UntilEndOfTurn)
       " {\"type\":\"UntilUsed\",\"value\":\"nextSpell\"} "
+  -- Draconic Debut's "the next ... you cast", with no "this turn".
+  Spec.it s "UntilUsed, at any time" $
+    CommonSpec.assertCodec
+      s
+      Duration.codec
+      (Duration.UntilUsed Nothing WhileLimit.Unlimited)
+      " {\"type\":\"UntilNextUsed\"} "
   -- CR 611.2a / Vesuvan Shapeshifter: "until this creature is turned face down".
   Spec.it s "UntilEvent" $
     CommonSpec.assertCodec

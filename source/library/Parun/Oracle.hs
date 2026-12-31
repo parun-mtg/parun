@@ -67,6 +67,7 @@ import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
@@ -78,7 +79,10 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -89,6 +93,7 @@ import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
@@ -156,7 +161,13 @@ renderable card = do
 attachedWord :: Face.Face Card.Card -> Maybe Text.Text
 attachedWord face =
   let bestowed = Foldable.any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
-   in Continuous.attachedWord (Set.fromList (TypeLine.subtypes (Face.typeLine face))) bestowed
+      -- What it becomes, no Equipment as printed (Domesticated Watercourse).
+      becomes = do
+        Effect.Type.ModifyTarget m <- Foldable.concatMap (Foldable.concatMap (Foldable.toList . Mode.allEffects) . Modal.modes . ActivatedAbility.modal) (Face.activatedAbilities face)
+        Modification.Subtype _ subtype <- [ModifyTarget.modification m]
+        Monad.guard (subtype == Subtype.Equipment && ModifyTarget.ref m == ObjectRef.InSlot Target.selfSlot)
+        [subtype]
+   in Continuous.attachedWord (Set.fromList (TypeLine.subtypes (Face.typeLine face) <> becomes)) bestowed
 
 -- | What a face's abilities call the object it is attached to.
 attachedTo :: Face.Face Card.Card -> [Text.Text]
@@ -660,7 +671,7 @@ describedBy heard named =
       counting = do
         c@(Syntax.Cost.Paid [paid]) <- additionalCosts face
         r <- CastingCosts.costReductions (Face.castingCosts face)
-        Monad.guard (Foldable.any (\(slot, _) -> CostReduction.perEach r == Quantity.InSlot slot) (Syntax.Cost.numbering paid))
+        Monad.guard (Foldable.elem (CostReduction.perEach r) (fmap snd (Scope.tallies (Syntax.Cost.numbered_ [paid] (Syntax.Cost.removals [paid] Scope.empty)))))
         [(c, r)]
       -- An option to exert the source and what doing so triggers, one paragraph
       -- (CR 701.43d), its name dropped by 'Reflexive.inlinedFace'.

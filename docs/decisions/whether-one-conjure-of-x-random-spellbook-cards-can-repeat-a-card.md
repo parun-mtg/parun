@@ -8,11 +8,13 @@
 - **Decision**: The X cards are different cards of the spellbook, as "N cards at
   random" from a hand are. Past the spellbook's size each card is conjured once
   and the conjure stops. A later conjure picks from the whole spellbook again.
+  Cards of your choice are different likewise (Swine Rebellion's two).
 - **Rejected**: Independent picks. Their only support, a Wizards designer's 2021
   statement that conjuring a card doesn't remove it from the spellbook, is about
   later conjures. Refilling the spellbook once it runs out, which nothing
   supports.
 - **Site**: `Parun.Engine.Resolve.Arms.Objects.conjure`, proved by the scenarios
   `giant-secrets-conjures-six-different-random-cards-from-its-spellbook` and
-  `giant-secrets-for-fourteen-conjures-its-thirteen-card-spellbook-once`.
+  `giant-secrets-for-fourteen-conjures-its-thirteen-card-spellbook-once`, and for
+  a choice `swine-rebellion-conjures-two-different-pigs-into-hand-and-puts-one-onto-the-battlefield`.
 - **Issue**: #3648.

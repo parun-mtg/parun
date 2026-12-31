@@ -1444,7 +1444,7 @@ effectChildren c effect = case effect of
           <*> onQuantity c quantity
           <*> traverse (onEffect c) riders
       )
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost effects) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> traverse (onEffect c) effects)
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost payer effects) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> onPlayer c payer <*> traverse (onEffect c) effects)
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders riderObligation) ->
     fmap
       Effect.PreventAllDamage
@@ -1800,6 +1800,7 @@ exchangedValueChildren :: (Applicative f) => EffectChildren card ability f -> Ex
 exchangedValueChildren c value = case value of
   ExchangedValue.LifeTotal who -> fmap ExchangedValue.LifeTotal (onPlayer c who)
   ExchangedValue.Power ref -> fmap ExchangedValue.Power (onObjectRef c ref)
+  ExchangedValue.BasePower ref -> fmap ExchangedValue.BasePower (onObjectRef c ref)
   ExchangedValue.Toughness ref -> fmap ExchangedValue.Toughness (onObjectRef c ref)
 
 conjureCardsChildren :: (Applicative f) => EffectChildren card ability f -> ConjureCards.ConjureCards card -> f (ConjureCards.ConjureCards card)
@@ -2163,7 +2164,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger end direction other) -> (\renamed qualified -> TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger renamed direction qualified)) <$> attachmentEndChildren c end <*> triggerFilter c other
   TriggerCondition.Reflexive -> pure condition
   TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action permanent revealed () payer linked) batching) -> (\p r -> TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action p r () payer linked) batching)) <$> actingChildren c permanent <*> traverse (triggerFilter c) revealed
-  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _ ()) frequency) -> fmap (TriggerCondition.PlayerActs . PlayerActsTrigger.MkPlayerActsTrigger acted) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
+  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _ ()) frequency others) -> fmap (\often -> TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted often others)) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
   TriggerCondition.PlacesSticker (PlacesSticker.MkPlacesSticker placer kinds stickered) -> fmap (TriggerCondition.PlacesSticker . PlacesSticker.MkPlacesSticker placer kinds) (triggerFilter c stickered)
 
 attackTriggerChildren :: (Applicative f) => TriggerChildren f -> AttackTrigger.AttackTrigger -> f AttackTrigger.AttackTrigger
@@ -3281,7 +3282,7 @@ durationChildren c duration = case duration of
   Duration.UntilEndOfCombat -> pure duration
   Duration.UntilEndOfCombatOnYourNextTurn -> pure duration
   Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost) -> fmap Duration.UntilPaid (UntilPaid.MkUntilPaid <$> durationPlayer c payer <*> durationCost c cost)
-  Duration.UntilUsed used -> Duration.UntilUsed <$> traverse (durationSlot c) used
+  Duration.UntilUsed used limit -> flip Duration.UntilUsed limit <$> traverse (durationSlot c) used
   Duration.UntilEvent event -> Duration.UntilEvent <$> durationEventChildren c event
 
 -- | The event that ends a duration (CR 611.2a): a filter, a slot or a baked card.
@@ -3917,7 +3918,7 @@ expiryChildren c expiry = case expiry of
   Expiry.AtEndOf _phaseSelector -> pure expiry
   Expiry.AtEndOfCombatOn _afterTurn -> pure expiry
   Expiry.WhenPaid (PaidExpiry.MkPaidExpiry payer cost resolution) -> fmap Expiry.WhenPaid (PaidExpiry.MkPaidExpiry payer <$> storedCost c cost <*> storedObject c resolution)
-  Expiry.WhenUsed used -> Expiry.WhenUsed <$> traverse (storedSlot c) used
+  Expiry.WhenUsed used limit -> flip Expiry.WhenUsed limit <$> traverse (storedSlot c) used
   Expiry.OnEvent (EventExpiry.MkEventExpiry controller event) -> fmap Expiry.OnEvent (EventExpiry.MkEventExpiry controller <$> storedDurationEvent c event)
 
 traverseSlots :: (Applicative f) => StoredChildren f -> (a -> f a) -> Map.Map SlotName.SlotName a -> f (Map.Map SlotName.SlotName a)

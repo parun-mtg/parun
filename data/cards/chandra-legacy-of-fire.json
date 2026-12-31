@@ -131,7 +131,8 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "chosen"
-                          }
+                          },
+                          "tally": "removed"
                         }
                       },
                       {
@@ -141,8 +142,8 @@
                             "type": "TopOfLibrary",
                             "value": {
                               "count": {
-                                "type": "BoundCount",
-                                "value": "chosen"
+                                "type": "InSlot",
+                                "value": "removed"
                               },
                               "player": {
                                 "type": "Relative",
