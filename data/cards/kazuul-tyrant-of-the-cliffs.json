@@ -40,11 +40,19 @@
               "value": {
                 "creature": {
                   "type": "And",
-                  "value": []
-                },
-                "target": {
-                  "type": "Defending",
-                  "value": "You"
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "Opponent"
+                      }
+                    }
+                  ]
                 }
               }
             }
