@@ -586,13 +586,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.Devotion (Devotion.MkDevotion ref counted) -> case yoursOf playersOf ref of
           Just pids ->
             let ofColors colors symbol = Foldable.any (\x -> Set.member x colors) (ManaSymbolText.symbolColors symbol)
-                counts = case counted of
-                  DevotionColors.Listed listed -> ofColors listed
+                (counts, raisable) = case counted of
+                  DevotionColors.Listed listed -> (ofColors listed, True)
                   -- CR 608.2d: a ChooseQuality earlier in the same resolution
                   -- wrote the source's choice (Nyx, Hotel of Fears).
-                  DevotionColors.SourceChosen -> ofColors (Filter.sourceChosenColors context)
-                  DevotionColors.Hybrid -> isHybrid
-             in Just (Foldable.sum (fmap (\pid -> devotionOf viewOf counts pid gs) pids))
+                  DevotionColors.SourceChosen -> (ofColors (Filter.sourceChosenColors context), True)
+                  -- Neither a colour nor a combination of them, so CR 700.5a's
+                  -- increase passes it by
+                  -- (blended-twistling-gets-nothing-from-altar-of-the-pantheon).
+                  DevotionColors.Hybrid -> (isHybrid, False)
+             in Just (Foldable.sum (fmap (\pid -> devotionOf viewOf counts raisable pid gs) pids))
           _ -> Nothing
         -- CR 700.8a: of exactly one player, control off the view for Devotion's
         -- reason.
@@ -1718,11 +1721,11 @@ isHybrid symbol = case symbol of
 --
 -- CR 700.5a's "effects that modify devotion" are added ONCE per question,
 -- however many colours it names (Altar of the Pantheon's ruling 2020-01-24).
-devotionOf :: Count.ViewOf -> (ManaSymbol.ManaSymbol -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Integer
-devotionOf viewOf counts pid gs =
+devotionOf :: Count.ViewOf -> (ManaSymbol.ManaSymbol -> Bool) -> Bool -> PlayerId.PlayerId -> GameState.GameState -> Integer
+devotionOf viewOf counts raisable pid gs =
   let controlled = filter (\view -> Filter.controller view == Just pid) (Maybe.mapMaybe viewOf (Set.toList (GameState.battlefield gs)))
       symbols = Foldable.concatMap (filter counts . foldMap ManaCost.unwrap . Filter.manaCost) controlled
-   in toInteger (Foldable.length symbols) + toInteger (Foldable.sum (fmap Filter.devotionBonus controlled))
+   in toInteger (Foldable.length symbols) + (if raisable then toInteger (Foldable.sum (fmap Filter.devotionBonus controlled)) else 0)
 
 -- CR 700.8a / 700.8b: a maximum bipartite matching (Count.oneOfEach), not a
 -- per-type sum: a changeling fills one slot, not four
