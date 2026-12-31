@@ -186,7 +186,8 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       lasts (Expiry.AtEndOfCombatOn (after (Just you) 3)) "until end of combat on your next turn"
       lasts (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry you (Cost.MkCost Nothing []) cast)) "until you pay to end it"
       lasts (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry them (Cost.MkCost Nothing []) cast)) "until Player 2 pays to end it"
-      lasts (Expiry.WhenUsed Nothing) "until it is used or the turn ends"
+      lasts (Expiry.WhenUsed Nothing WhileLimit.UntilEndOfTurn) "until it is used or the turn ends"
+      lasts (Expiry.WhenUsed Nothing WhileLimit.Unlimited) "until it is used"
       lasts (Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard)) "until its event happens"
     Spec.it s "CR 613.11 says each rule changed, after the layers" $ do
       let ruled changes = (entry (Just spell) [] Nothing) {AffectedBy.rules = Set.fromList changes}

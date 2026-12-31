@@ -541,7 +541,7 @@ statics quotation =
       -- "As long as it's your turn, it's a 3/3 Bear creature and has trample".
       contracted = Grammar.both (Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just (Affected.Matching Filter.IsSource)) (\who -> Monad.guard (who == Affected.Matching Filter.IsSource) *> Just Target.selfSlot) (Reference.pronoun "it's ")) (trailed joint (being quotation Oracle.Filter.Singular) (part quotation Oracle.Filter.Singular))
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, outmatched, confined, walking, bonded quotation]
+      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, wounded, outmatched, confined, walking, bonded quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -1013,6 +1013,13 @@ luring =
         [Right (Lures (Just (Affected.Matching f)))] -> Just (f, who)
         _ -> Nothing
    in Grammar.embed make match (Grammar.before "all " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " able to block ") (Grammar.after (subject Oracle.Filter.Singular) " do so")))
+
+-- | "Damage isn't removed from creatures during cleanup steps" (CR 514.2).
+wounded :: Grammar (Affected.Affected, [Either Modification Rule])
+wounded =
+  let make who = (who, [Right (Waived RuleWaiver.CleanupDamage)])
+      match (who, said) = Monad.guard (said == [Right (Waived RuleWaiver.CleanupDamage)]) *> Just who
+   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice (fmap subject [Oracle.Filter.Singular, Oracle.Filter.Plural])) " during cleanup steps"))
 
 -- | "Creatures with power less than ~'s power can't block it", "creatures with
 -- flying can't block creatures you control": a rule on what is blocked, where the
@@ -1772,6 +1779,8 @@ entering quotation =
                   always (Grammar.before "with your choice of " (Grammar.choice [chosenCounters, variousCounters]))
                 ],
             failing (Grammar.before "If " (Grammar.after Condition.condition (", " <> Reference.self <> " enters tapped"))),
+            -- CR 103.1.
+            failing (Grammar.exactly ("During your first three turns of the game, " <> Reference.self <> " enters tapped if you were the starting player") Condition.leading),
             foremost (Grammar.choice [with, withKeywords, Grammar.exactly "tapped" tapped]),
             foremostly (", " <> Reference.self <> " enters ") with,
             -- CR 702.138c.
