@@ -5,6 +5,7 @@ module Parun.Codec.Quantity where
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Codec.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Codec.AgainstLastCardExiledWith as AgainstLastCardExiledWith
@@ -18,6 +19,7 @@ import qualified Parun.Codec.CastFrom as CastFrom
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Codec.CombatPart as CombatPart
 import qualified Parun.Codec.CommanderColors as CommanderColors
+import qualified Parun.Codec.Comparison as Comparison
 import qualified Parun.Codec.CompletedDungeon as CompletedDungeon
 import qualified Parun.Codec.ControllerGrant as ControllerGrant
 import qualified Parun.Codec.Count as Count
@@ -75,6 +77,7 @@ import qualified Parun.Types.BlockCompany as BlockCompanyType
 import qualified Parun.Types.CardName as CardNameType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal.Type
 import qualified Parun.Types.CombatPart as CombatPartType
+import qualified Parun.Types.Comparison as ComparisonType
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWayType
@@ -246,6 +249,8 @@ codec =
       Arm.payload "DilemmasFacedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.DilemmasFaced) (\x -> case x of Quantity.Tallied TurnTally.DilemmasFaced y -> Just y; _ -> Nothing),
       Arm.payload "CrimesCommittedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CrimesCommitted) (\x -> case x of Quantity.Tallied TurnTally.CrimesCommitted y -> Just y; _ -> Nothing),
       Arm.payload "PlanarDieRollsThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.PlanarDieRolls) (\x -> case x of Quantity.Tallied TurnTally.PlanarDieRolls y -> Just y; _ -> Nothing),
+      Arm.payload "DiceRolledThisTurn" diceRolledCodec (\(comparison, number, ref) -> Quantity.Tallied (TurnTally.DiceRolled comparison number) ref) (\x -> case x of Quantity.Tallied (TurnTally.DiceRolled comparison number) ref -> Just (comparison, number, ref); _ -> Nothing),
+      Arm.payload "AttractionsVisitedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.AttractionsVisited) (\x -> case x of Quantity.Tallied TurnTally.AttractionsVisited y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
       Arm.payload "LifeGainsThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.LifeGains) (\x -> case x of Quantity.Tallied TurnTally.LifeGains y -> Just y; _ -> Nothing),
       Arm.payload "CountersLostThisTurn" countersLostCodec (\(kind, ref) -> Quantity.Tallied (TurnTally.CountersLost kind) ref) (\x -> case x of Quantity.Tallied (TurnTally.CountersLost kind) ref -> Just (kind, ref); _ -> Nothing),
@@ -351,6 +356,15 @@ landsPlayedCodec =
     (,)
       <$> Fields.defaulted "excluding" Set.empty (Common.set Zone.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
+
+-- TurnTally.DiceRolled's payload, beside whose rolls they are.
+diceRolledCodec :: Codec.Codec (ComparisonType.Comparison, Natural.Natural, PlayerRefType.PlayerRef)
+diceRolledCodec =
+  Fields.object $
+    (,,)
+      <$> Fields.defaulted "comparison" ComparisonType.Exactly Comparison.codec (\(comparison, _, _) -> comparison)
+      <*> Fields.required "result" Common.natural (\(_, number, _) -> number)
+      <*> Fields.required "player" PlayerRef.codec (\(_, _, ref) -> ref)
 
 -- Quantity.DeclaredDuring's payload: which window, which combat parts, and
 -- whose window it is.
@@ -506,6 +520,8 @@ tagOf x = case x of
   Quantity.Tallied TurnTally.DilemmasFaced _ -> "DilemmasFacedThisTurn"
   Quantity.Tallied TurnTally.CrimesCommitted _ -> "CrimesCommittedThisTurn"
   Quantity.Tallied TurnTally.PlanarDieRolls _ -> "PlanarDieRollsThisTurn"
+  Quantity.Tallied (TurnTally.DiceRolled _ _) _ -> "DiceRolledThisTurn"
+  Quantity.Tallied TurnTally.AttractionsVisited _ -> "AttractionsVisitedThisTurn"
   Quantity.Tallied TurnTally.LandsPlayed {} _ -> "LandsPlayedThisTurn"
   Quantity.Tallied TurnTally.CountersLost {} _ -> "CountersLostThisTurn"
   Quantity.Tallied TurnTally.LifeGains _ -> "LifeGainsThisTurn"

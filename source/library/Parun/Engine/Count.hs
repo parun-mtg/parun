@@ -812,6 +812,7 @@ aggregate quantityOf evaluated aggregation members =
         -- CR 205.3j: a member's creature or other subtypes add nothing.
         Aggregation.Distinct DistinctOf.PlaneswalkerTypes -> toInteger (Set.size (Set.filter Subtype.isPlaneswalkerType (Set.unions (fmap (Filter.subtypes . snd) members))))
         -- CR 122.1: a kind no member holds a counter of adds nothing.
+        Aggregation.Distinct DistinctOf.Supertypes -> toInteger (Set.size (Set.unions (fmap (Filter.supertypes . snd) members)))
         Aggregation.Distinct DistinctOf.CounterKinds -> toInteger (Set.size (Set.unions (fmap (Map.keysSet . Map.filter (> 0) . Filter.counters . snd) members)))
         -- CR 201.2b counts names, not members: a Room with both doors unlocked
         -- adds two (CR 709.5), a nameless one none.

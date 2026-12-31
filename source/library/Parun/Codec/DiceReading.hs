@@ -17,6 +17,7 @@ codec =
     [ Arm.nullary "ChooseOne" DiceReading.ChooseOne,
       Arm.nullary "Total" DiceReading.Total,
       Arm.nullary "Both" DiceReading.Both,
+      Arm.nullary "Different" DiceReading.Different,
       Arm.payload "Matching" matching (uncurry DiceReading.Matching) (\x -> case x of DiceReading.Matching y z -> Just (y, z); _ -> Nothing)
     ]
 
@@ -29,4 +30,5 @@ tagOf x = case x of
   DiceReading.ChooseOne {} -> "ChooseOne"
   DiceReading.Total {} -> "Total"
   DiceReading.Both {} -> "Both"
+  DiceReading.Different {} -> "Different"
   DiceReading.Matching {} -> "Matching"

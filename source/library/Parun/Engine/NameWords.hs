@@ -59,6 +59,11 @@ letterAt n = lookup n (zip [1 ..] alphabet)
 beginsWithLetterAt :: Natural.Type.Natural -> Text.Text -> Bool
 beginsWithLetterAt n text = initialLetter text == Just n
 
+-- | CR 123.6a / 123.6d: whether the name's first word holds the letter at this
+-- position, either case.
+firstWordHasLetterAt :: Natural.Type.Natural -> CardName.CardName -> Bool
+firstWordHasLetterAt n name = Foldable.any (Foldable.any ((== Just n) . letterPosition) . Text.unpack) (take 1 (wordsOf name))
+
 -- | CR 123.6d: the position of the letter the text starts with, spaces and
 -- punctuation, a blank's underscores among them, ignored (Knight in _____
 -- Armor's ruling); Nothing where it starts with no letter, a digit or a

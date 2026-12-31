@@ -69,7 +69,8 @@
                           }
                         },
                         {
-                          "type": "NameBeginsWithChosenLetter"
+                          "type": "NameHasChosenLetter",
+                          "value": "AtStart"
                         }
                       ]
                     },
@@ -102,7 +103,8 @@
                           }
                         },
                         {
-                          "type": "NameBeginsWithChosenLetter"
+                          "type": "NameHasChosenLetter",
+                          "value": "AtStart"
                         }
                       ]
                     },
