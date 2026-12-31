@@ -161,6 +161,13 @@
                   "type": "And",
                   "value": [
                     {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "Opponent"
+                      }
+                    },
+                    {
                       "type": "Not",
                       "value": {
                         "type": "IsBound",

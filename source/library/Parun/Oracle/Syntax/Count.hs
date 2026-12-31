@@ -623,7 +623,7 @@ theSpell :: Grammar SlotName.SlotName
 theSpell =
   let spells s = ListUtils.nubOrd (filter (== Trigger.castSpell) (Scope.befallen s) <> Scope.spells s)
       only s = case spells s of [slot] -> Just slot; _ -> Nothing
-      named = Grammar.word "that spell"
+      named = Grammar.choice [Grammar.word "that spell", Scope.rarely (Grammar.word "the spell")]
       g =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens named,
@@ -928,7 +928,7 @@ characteristic =
                   fmap (\((), after, rest) -> (slot, after, rest)) (Grammar.parse g s t),
                 Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (card s)) *> Grammar.render g s ()
               }
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed interred, Reference.possessed Reference.victim, Reference.possessed theSpell, Scope.rarely (Reference.possessed Reference.asWorded)])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Scope.rarely (Reference.possessed shed), Reference.possessed interred, Reference.possessed Reference.victim, Reference.possessed theSpell, Scope.rarely (Reference.possessed Reference.asWorded), Scope.rarely Reference.asWorded])
       gone =
         let worded s = Grammar.choice (foldMap (\(ws, slot) -> fmap (\w -> Grammar.exactly (Text.unpack w) slot) ws) (Scope.gone s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s slot -> Grammar.render (worded s) s slot}
@@ -936,6 +936,8 @@ characteristic =
       interred =
         let card s = foldMap (\(slot, _) -> Monad.guard (Scope.adrift s == Just slot || fmap snd (Scope.exiled s) == Just False) *> [slot]) (Scope.interred s)
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card"], Grammar.parse = \s t -> Grammar.parse (Grammar.choice (fmap (Grammar.exactly "that card") (card s))) s t, Grammar.render = \s slot -> Grammar.render (Grammar.choice (fmap (Grammar.exactly "that card") (card s))) s slot}
+      -- The card discarded to pay, where no other has been named.
+      shed = Grammar.admitting (\s _ -> Scope.discarding s && Foldable.notElem (Text.pack "card") (Scope.called s)) (Grammar.exactly "that card" Target.discardedSlot)
       -- A card just revealed (CR 701.20a).
       revealed =
         let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))

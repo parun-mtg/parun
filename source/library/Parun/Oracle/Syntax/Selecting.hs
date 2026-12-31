@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.Selecting where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -16,22 +17,35 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Types.Again as Again
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.Chooser as Chooser
+import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Compares as Compares
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Discard as Discard
@@ -39,23 +53,37 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PayBranch as PayBranch
+import qualified Parun.Types.PayGate as PayGate
+import qualified Parun.Types.PayObligation as PayObligation
+import qualified Parun.Types.PayerGrouping as PayerGrouping
+import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneScope as ZoneScope
 
 type Effect = Picking.Effect
 
@@ -74,6 +102,11 @@ type Pick = ((HowMany.HowMany, Noun.Conjunct), Maybe TotalCap.TotalCap)
 fromYou :: LoopOrder.LoopOrder
 fromYou = LoopOrder.StartingWith Reference.you Nothing
 
+-- | In turn order from the opponent after you: "starting with the next opponent
+-- in turn order".
+fromNext :: LoopOrder.LoopOrder
+fromNext = LoopOrder.StartingWith (PlayerRef.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.Opponent) Nothing) Nothing
+
 -- | "Each player chooses ", "target opponent chooses ".
 chooser :: Grammar Chooser
 chooser =
@@ -82,6 +115,9 @@ chooser =
         [ person (Grammar.exactly "each player" (Each PlayerRelation.AnyPlayer LoopOrder.Apnap)),
           person (Grammar.exactly "each opponent" (Each PlayerRelation.Opponent LoopOrder.Apnap)),
           person (Grammar.exactly "starting with you, each player" (Each PlayerRelation.AnyPlayer fromYou)),
+          person (Grammar.exactly "starting with the next opponent in turn order, each player" (Each PlayerRelation.AnyPlayer fromNext)),
+          -- You are none of them.
+          person (Grammar.exactly "starting with the next opponent in turn order, each opponent" (Each PlayerRelation.Opponent fromYou)),
           Grammar.embed One (\c -> case c of One slot -> Just slot; Each _ _ -> Nothing) (Grammar.choice [Reference.targetPlayer, Reference.thatPlayer, Reference.defender])
         ]
 
@@ -186,7 +222,8 @@ loopingIn order relation holder es =
         ForEach.members = LoopMembers.Every,
         ForEach.slot = holder,
         ForEach.body = Seq.fromList es,
-        ForEach.individually = False,
+        -- One player chooses all of theirs before the next does.
+        ForEach.individually = order /= LoopOrder.Apnap && Foldable.length es > 1,
         ForEach.payGate = Nothing,
         ForEach.outcomes = Map.empty,
         ForEach.order = order
@@ -268,18 +305,42 @@ selecting doing =
         Effect.Sacrifice _ -> True
         _ -> False
       acting = Grammar.before " and " (Grammar.admitting (const (not . sacrifices)) (agreeing doing))
+      -- "Each opponent exiles a creature they control", all at once (CR 101.4).
+      given = Grammar.before " exiles " (Grammar.partial (Just . pure . flip (,) Nothing) (\ps -> case ps of [(p, Nothing)] -> Just p; _ -> Nothing) Picking.numbers)
+      theirs holder ((n, f), cap) =
+        let mine = Filter.HeldByBound Holder.Controller holder
+            (others_, fs) = List.partition compared (List.delete mine (Noun.conjuncts f))
+         in ((n, Noun.conjunction (fs <> [mine] <> others_)), cap)
+      compared f = case f of
+        Filter.Measures m | Operand.OfEachOtherCandidate _ <- Measures.operand m -> True
+        _ -> False
+      ours holder ((n, f), cap) = ((n, Noun.conjunction (List.delete (Filter.HeldByBound Holder.Controller holder) (Noun.conjuncts f))), cap)
+      exile slot = Move.moving Zone.Exile Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot slot)
+      yielded who holder slots ps acts e t1 s1 = do
+        Monad.guard (Foldable.null acts && fmap exile slots == [e] && (case who of One _ -> False; Each _ _ -> True))
+        form <- [ps, fmap (ours holder) ps]
+        fmap (Bifunctor.bimap (t1 <>) (named who holder slots ps)) (Grammar.render (Scope.rarely given) (choosing holder s1) form)
+      yielding s t = do
+        (who, s1, t1) <- Grammar.parse chooser s t
+        Monad.guard (case who of One _ -> False; Each _ _ -> True)
+        holder <- Attempt.each (fresh "player" s)
+        (ps, s2, t2) <- Grammar.parse given (choosing holder s1) t1
+        slot <- Attempt.each (fresh "chosen" s)
+        let picks_ = fmap (theirs holder) ps
+        pure (whole who holder (fmap (choice_ holder slot) picks_) <> [exile slot], named who holder [slot] picks_ s2, t2)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens chooser,
-          Grammar.parse = \s t -> do
-            (who, s1, t1) <- Grammar.parse chooser s t
-            holder <- Attempt.each (case who of One slot -> [slot]; Each _ _ -> fresh "player" s)
-            (ps, s2, t2) <- Grammar.parse (chosen who) (choosing holder s1) t1
-            let slots = take (Foldable.length ps) (filter (\n -> Set.notMember n (Scope.filled s)) (names "chosen"))
-                choices = zipWith (choice_ holder) slots ps
-                s3 = named who holder slots ps s2
-                leaving = fmap (\((), after, rest) -> (whole who holder choices <> [sacrificed (others who holder slots ps)], after, rest)) (Grammar.parse resting s3 t2)
-                done = fmap (\(e, after, rest) -> (if apiece who e then whole who holder (choices <> [e]) else whole who holder choices <> [e], after {Scope.plural = Scope.plural s3, Scope.chooser = Scope.chooser s3}, rest)) (Grammar.parse acting (within who holder ps s3) t2)
-            leaving <> done <> pure (whole who holder choices, s3, t2),
+          Grammar.parse = \s t ->
+            yielding s t <> do
+              (who, s1, t1) <- Grammar.parse chooser s t
+              holder <- Attempt.each (case who of One slot -> [slot]; Each _ _ -> fresh "player" s)
+              (ps, s2, t2) <- Grammar.parse (chosen who) (choosing holder s1) t1
+              let slots = take (Foldable.length ps) (filter (\n -> Set.notMember n (Scope.filled s)) (names "chosen"))
+                  choices = zipWith (choice_ holder) slots ps
+                  s3 = named who holder slots ps s2
+                  leaving = fmap (\((), after, rest) -> (whole who holder choices <> [sacrificed (others who holder slots ps)], after, rest)) (Grammar.parse resting s3 t2)
+                  done = fmap (\(e, after, rest) -> (if apiece who e then whole who holder (choices <> [e]) else whole who holder choices <> [e], after {Scope.plural = Scope.plural s3, Scope.chooser = Scope.chooser s3}, rest)) (Grammar.parse acting (within who holder ps s3) t2)
+              leaving <> done <> pure (whole who holder choices, s3, t2),
           Grammar.render = \s es -> do
             (who, holder, inner, more) <- case es of
               Effect.ForEach f : more
@@ -301,20 +362,222 @@ selecting doing =
               [] -> [(t1 <> t2, s3)]
               [e]
                 | e == sacrificed (others who holder slots ps), (case who of One _ -> True; Each _ _ -> Foldable.null acts) -> fmap (\(t3, after) -> (t1 <> t2 <> t3, after)) (Grammar.render resting s3 ())
-                | (case who of One _ -> True; Each _ _ -> Foldable.null more == apiece who e) -> fmap (\(t3, after) -> (t1 <> t2 <> t3, after {Scope.plural = Scope.plural s3, Scope.chooser = Scope.chooser s3})) (Grammar.render acting (within who holder ps s3) e)
+                | (case who of One _ -> True; Each _ _ -> Foldable.null more == apiece who e) -> yielded who holder slots ps acts e t1 s1 <> fmap (\(t3, after) -> (t1 <> t2 <> t3, after {Scope.plural = Scope.plural s3, Scope.chooser = Scope.chooser s3})) (Grammar.render acting (within who holder ps s3) e)
               _ -> []
         }
 
--- | "Target opponent chooses self or others", which "if that player chooses self"
--- then asks about.
+-- | "Target opponent chooses an artifact card in their graveyard", "defending
+-- player chooses a nonland card in your graveyard", "each opponent chooses a
+-- creature card in your graveyard that hasn't been chosen": a card by each, which
+-- "that card" or "those cards" are after it (CR 608.2d).
+exhuming :: Grammar Effect
+exhuming =
+  let fresh s = take 1 (filter (\n -> Set.notMember n (Scope.filled s)) (fmap (SlotName.MkSlotName . Text.pack) ("player" : fmap (\n -> "player" <> show n) [2 :: Integer ..])))
+      slot = SlotName.MkSlotName (Text.pack "chosen")
+      yours = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)
+      -- What those before in the loop chose.
+      unchosen = Filter.Not (Filter.IsBound (SlotName.MkSlotName (Text.pack "thoseChosenForOthers")))
+      bind holder (f, whose) =
+        Effect.BindObjects
+          BindObjects.MkBindObjects
+            { BindObjects.objects =
+                ObjectRef.ChosenCardInGraveyard
+                  ChosenCardInGraveyard.MkChosenCardInGraveyard
+                    { ChosenCardInGraveyard.chooser = Chooser.BoundInSlot holder,
+                      ChosenCardInGraveyard.players = whose,
+                      ChosenCardInGraveyard.filter = f,
+                      ChosenCardInGraveyard.count = HowMany.one,
+                      ChosenCardInGraveyard.total = Nothing,
+                      ChosenCardInGraveyard.differentIn = Set.empty
+                    },
+              BindObjects.slot = slot,
+              BindObjects.act = Nothing
+            }
+      unbind holder e = case e of
+        Effect.BindObjects b | ObjectRef.ChosenCardInGraveyard c <- BindObjects.objects b, found <- (ChosenCardInGraveyard.filter c, ChosenCardInGraveyard.players c) -> Monad.guard (bind holder found == e) *> Just found
+        _ -> Nothing
+      card holder =
+        Grammar.choice
+          [ Grammar.both (Cost.articled Noun.Card) (Grammar.choice [Grammar.exactly " in their graveyard" (ZoneScope.InSlot holder), Grammar.exactly " in your graveyard" yours]),
+            Grammar.partial
+              (\f -> Just (Noun.conjunction (Noun.conjuncts f <> [unchosen]), yours))
+              (\(f, whose) -> Monad.guard (whose == yours && Foldable.elem unchosen (Noun.conjuncts f)) *> Just (Noun.conjunction (filter (/= unchosen) (Noun.conjuncts f))))
+              (Grammar.after (Cost.articled Noun.Card) " in your graveyard that hasn't been chosen")
+          ]
+      whole who holder e = case who of
+        One _ -> e
+        Each relation order -> loopingIn order relation holder [e]
+      named who (f, whose) s =
+        (Reference.bearing (Noun.conjuncts f) s)
+          { Scope.antecedent = [slot],
+            Scope.called = [Text.pack "card"],
+            Scope.gathered = Nothing,
+            Scope.plural = case who of One _ -> False; Each _ _ -> True,
+            Scope.interred = Just (slot, whose == yours),
+            Scope.exiled = Nothing,
+            Scope.filled = Set.insert slot (Scope.filled s),
+            Scope.unread = Set.insert slot (Scope.unread s)
+          }
+   in Grammar.mentioning " graveyard" $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens chooser,
+            Grammar.parse = \s t -> do
+              (who, s1, t1) <- Grammar.parse (Grammar.after chooser " chooses ") s t
+              holder <- Attempt.each (case who of One person -> [person]; Each _ _ -> fresh s)
+              Monad.guard (Set.notMember slot (Scope.filled s))
+              (found, s2, t2) <- Grammar.parse (card holder) s1 t1
+              pure (whole who holder (bind holder found), named who found s2, t2),
+            Grammar.render = \s e -> do
+              (who, holder, inner) <- case e of
+                Effect.ForEach f
+                  | ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative relation) Nothing Nothing) <- ForEach.ref f,
+                    [inner] <- Foldable.toList (ForEach.body f),
+                    whole (Each relation (ForEach.order f)) (ForEach.slot f) inner == e ->
+                      [(Each relation (ForEach.order f), ForEach.slot f, inner)]
+                Effect.BindObjects b | ObjectRef.ChosenCardInGraveyard c <- BindObjects.objects b, Chooser.BoundInSlot person <- ChosenCardInGraveyard.chooser c -> [(One person, person, e)]
+                _ -> []
+              found <- foldMap pure (unbind holder inner)
+              (t1, s1) <- Grammar.render (Grammar.after chooser " chooses ") s who
+              (t2, s2) <- Grammar.render (card holder) s1 found
+              pure (t1 <> t2, named who found s2)
+          }
+
+-- | "Target opponent chooses self or others", "each opponent chooses money,
+-- friends, or secrets": words, which "if that player chooses self" and "for each
+-- player who chose money" then ask about.
 wording :: Grammar Effect
 wording =
-  let ws = Text.pack "self" :| [Text.pack "others"]
-      make slot = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word ws, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player (PlayerRef.InSlot slot), ChooseQuality.among = Nothing}
+  let listed_ = fmap ((\ws -> (Prose.listing "or" (NonEmpty.toList ws), ws)) . fmap Text.pack) ["self" :| ["others"], "fame" :| ["fortune"], "money" :| ["friends", "secrets"]]
+      make (who, ws) = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word ws, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = who, ChooseQuality.among = Nothing}
       match e = case e of
-        Effect.ChooseQuality q | QualityChooser.Player (PlayerRef.InSlot slot) <- ChooseQuality.chooser q -> Monad.guard (make slot == e) *> Just slot
+        Effect.ChooseQuality q | ChosenQuality.Word ws <- ChooseQuality.quality q -> Monad.mfilter ((== e) . make) (Just (ChooseQuality.chooser q, ws))
         _ -> Nothing
-   in Reference.noting (\_ s -> s {Scope.choices = Set.insert (Scope.Word (NonEmpty.toList ws)) (Scope.choices s)}) (Grammar.embed make match (Grammar.after Reference.targetPlayer " chooses self or others"))
+      who_ =
+        Grammar.choice
+          [ Grammar.embed (QualityChooser.Player . PlayerRef.InSlot) (\q -> case q of QualityChooser.Player (PlayerRef.InSlot slot) -> Just slot; _ -> Nothing) Reference.targetPlayer,
+            Grammar.exactly "each opponent" (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.Opponent) ChoiceDistinct.MayRepeat)
+          ]
+      heard (_, ws) s = s {Scope.choices = Set.insert (Scope.Word (NonEmpty.toList ws)) (Scope.choices s)}
+   in Grammar.embed make match (Reference.noting heard (Grammar.both (Grammar.after who_ " chooses ") (Grammar.spelled listed_)))
+
+-- | "For each player who chose money, you and that player each create a Treasure
+-- token", of the opponents who chose that word.
+worded :: Grammar [Effect] -> Grammar Effect
+worded doing =
+  let holder = SlotName.MkSlotName (Text.pack "that")
+      whose n = Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest (Just PlayerRef.Candidate)) Comparison.Exactly (Quantity.Literal n))
+      -- A card drawn is seen before the next is (CR 121.2).
+      draws e = case e of
+        Effect.Draw _ -> True
+        _ -> False
+      make (n, es) =
+        Effect.ForEach
+          ForEach.MkForEach
+            { ForEach.ref = ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing (Just (whose n))),
+              ForEach.members = LoopMembers.Every,
+              ForEach.slot = holder,
+              ForEach.body = Seq.fromList es,
+              ForEach.individually = Foldable.any draws es,
+              ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
+              ForEach.order = LoopOrder.Apnap
+            }
+      match e = case e of
+        Effect.ForEach f
+          | ObjectRef.Players p <- ForEach.ref f,
+            Just (Condition.Compares c) <- PlayersWho.whose p,
+            Quantity.Literal n <- Compares.threshold c ->
+              Monad.mfilter ((== e) . make) (Just (n, Foldable.toList (ForEach.body f)))
+        _ -> Nothing
+      chosen_ s = do
+        Scope.Word ws <- Set.toList (Scope.choices s)
+        zip [1 ..] ws
+      word_ s = Grammar.choice (fmap (\(n, w) -> Grammar.exactly (Text.unpack w) (n :: Integer)) (chosen_ s))
+      number = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (word_ s) s t, Grammar.render = \s n -> Grammar.render (word_ s) s n}
+      said = Grammar.both (Grammar.before "for each player who chose " (Reference.noting (\_ s -> s {Scope.person = Just holder, Scope.whom = Nothing}) number)) (Grammar.before ", " doing)
+      left s after = after {Scope.person = Scope.person s, Scope.whom = Scope.whom s}
+   in Grammar.embed make match said {Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, left s after, rest)) (Grammar.parse said s t), Grammar.render = \s a -> fmap (fmap (left s)) (Grammar.render said s a)}
+
+-- | "Their controller chooses and sacrifices one of them", of two targets one
+-- player controls (CR 608.2d).
+pared :: Grammar [Effect]
+pared =
+  let slot = SlotName.MkSlotName (Text.pack "chosen")
+      make (a, b) =
+        [ Effect.ChoosePermanents
+            ChoosePermanents.MkChoosePermanents
+              { ChoosePermanents.permanents = (Picking.pick HowMany.one (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsBound a, Filter.IsBound b]])) {ChosenPermanents.chooser = PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (a :| [b])},
+                ChoosePermanents.slot = slot,
+                ChoosePermanents.pileChooser = Nothing,
+                ChoosePermanents.rest = Nothing,
+                ChoosePermanents.linked = False,
+                ChoosePermanents.act = Just (PickedAct.Caused CausedAct.Sacrifice),
+                ChoosePermanents.secret = False
+              },
+          Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot slot) Sacrificer.PermanentController Nothing Nothing)
+        ]
+      words_ = ["their controller chooses and sacrifices one of them", "that player chooses and sacrifices one of those creatures", "that player sacrifices one of them of their choice"]
+      named s = Grammar.choice (foldMap (\pair -> fmap (\w -> Grammar.exactly w (make pair)) words_) (Scope.fellows s))
+   in Reference.noting (\_ s -> s {Scope.filled = Set.insert slot (Scope.filled s)}) Grammar.MkGrammar {Grammar.opens = Grammar.anyOf (fmap Grammar.verbatim words_), Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s es -> Grammar.render (named s) s es}
+
+-- | "Target opponent chooses a card in your graveyard. You may pay {G}. If you do,
+-- repeat this process except that opponent can't choose a card already chosen for
+-- ~. Then put the last chosen card into your hand."
+repeated :: Grammar [Effect]
+repeated =
+  let named = SlotName.MkSlotName . Text.pack
+      bind ref slot = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ref, BindObjects.slot = named slot, BindObjects.act = Nothing}
+      held = ObjectRef.InSlot . named
+      pick who =
+        ObjectRef.ChosenCardInGraveyard
+          ChosenCardInGraveyard.MkChosenCardInGraveyard
+            { ChosenCardInGraveyard.chooser = Chooser.BoundInSlot who,
+              ChosenCardInGraveyard.players = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You),
+              ChosenCardInGraveyard.filter = Filter.Not (Filter.IsBound (named "chosen")),
+              ChosenCardInGraveyard.count = HowMany.one,
+              ChosenCardInGraveyard.total = Nothing,
+              ChosenCardInGraveyard.differentIn = Set.empty
+            }
+      paying cost =
+        PayGate.MkPayGate
+          { PayGate.payer = Reference.you,
+            PayGate.grouping = PayerGrouping.Severally,
+            PayGate.cost = CostChoice.MkCostChoice (cost :| []),
+            PayGate.basis = Nothing,
+            PayGate.branch = PayBranch.IfPaid Nothing,
+            PayGate.obligation = PayObligation.Optional,
+            PayGate.perEach = Nothing,
+            PayGate.x = Nothing,
+            PayGate.offeredAt = Nothing,
+            PayGate.marks = Map.empty
+          }
+      make (who, cost) =
+        [ Effect.Repeat
+            Repeat.MkRepeat
+              { Repeat.again = Again.AskPlayer Reference.you,
+                Repeat.body = Seq.singleton (bind (pick who) "pick"),
+                Repeat.ifDone = Seq.empty,
+                Repeat.gate = Nothing,
+                Repeat.otherChooser = Nothing,
+                Repeat.ifAgain = Seq.fromList [bind (ObjectRef.AllOf (held "chosen" :| [held "pick"])) "chosen", bind (held "pick") "last"],
+                Repeat.payGate = Just (paying cost),
+                Repeat.across = Set.empty
+              },
+          bind (held "pick") "last",
+          Move.moving Zone.Hand Nothing LibraryPlacement.defaultValue (held "last")
+        ]
+      match es = case es of
+        Effect.Repeat r : _
+          | [Effect.BindObjects b] <- Foldable.toList (Repeat.body r),
+            ObjectRef.ChosenCardInGraveyard c <- BindObjects.objects b,
+            Chooser.BoundInSlot who <- ChosenCardInGraveyard.chooser c,
+            Just (cost :| []) <- fmap (CostChoice.unwrap . PayGate.cost) (Repeat.payGate r) ->
+              Monad.mfilter ((== es) . make) (Just (who, cost))
+        _ -> Nothing
+   in Grammar.mentioning " repeat this process except that opponent can't choose a card already chosen for " . Grammar.partial (Just . make) match $
+        Grammar.both
+          (Grammar.after Reference.targetPlayer " chooses a card in your graveyard. you may pay ")
+          (Grammar.after Cost.cost (". if you do, repeat this process except that opponent can't choose a card already chosen for " <> Reference.self <> ". then put the last chosen card into your hand"))
 
 -- | "Each player chooses a number of lands they control equal to the number of
 -- lands controlled by the player who controls the fewest, then sacrifices the

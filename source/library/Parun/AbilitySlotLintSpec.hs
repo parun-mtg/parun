@@ -1484,7 +1484,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = filter (CardSpec.anyFace faceOffends . Printing.card) ps
     Spec.assertEqWith s "no dangling ignore names" (fmap (S.nameOf . Printing.card) offenders) []
   -- Every slot a delayed ability READS must be one the arming card DEFINES: the
-  -- reserved trigger-source slot, what an effect of the card binds, what CR
+  -- reserved slots every trigger is stamped with as it is placed (CR 113.7,
+  -- 109.5), what an effect of the card binds, what CR
   -- 603.7c captures from the arming carrier (armingTargetSlots,
   -- armingEventSlots, armingCostSlots, armingPayGateSlots, armingCastSlots), or
   -- a CR 603.2 event slot the entry's own condition binds as it fires
@@ -1500,7 +1501,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- own abilities and is minted with empty bindings (Resolve.Slots), so nothing
   -- the minting resolution bound is in scope.
   Spec.it s "every slot a delayed ability reads is bound by its card" $ do
-    let cardBound card = Set.insert Binding.triggerSource (Set.unions [armingTargetSlots card, armingEventSlots card, armingCostSlots (CardSpec.ownFace card), armingPayGateSlots (CardSpec.ownFace card), armingSpendSlots card, armingCastSlots (CardSpec.ownFace card), Resolve.definedSlots (CardSpec.cardResolutionEffects card)])
+    let cardBound card = Set.union (Set.fromList [Binding.triggerSource, Binding.you]) (Set.unions [armingTargetSlots card, armingEventSlots card, armingCostSlots (CardSpec.ownFace card), armingPayGateSlots (CardSpec.ownFace card), armingSpendSlots card, armingCastSlots (CardSpec.ownFace card), Resolve.definedSlots (CardSpec.cardResolutionEffects card)])
         abilityOffends card ability =
           CardSpec.modalSlotsOffend
             (CardSpec.armedReads card)

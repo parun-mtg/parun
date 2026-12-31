@@ -61,11 +61,8 @@
                         "type": "Indefinite"
                       },
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "IsBound",
-                          "value": "taken"
-                        }
+                        "type": "InSlot",
+                        "value": "taken"
                       }
                     }
                   }

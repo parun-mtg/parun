@@ -94,6 +94,7 @@ type Modification = Modification.Modification Ability
 data Voice = MkVoice
   { is :: String,
     has :: String,
+    hasNot :: String,
     -- | "Isn't", in each way it is put.
     isNot :: [String],
     loses :: String,
@@ -105,23 +106,23 @@ data Voice = MkVoice
 -- | "It", "his", "they": a copy by a pronoun.
 pronouns :: [Voice]
 pronouns =
-  let one whose = MkVoice {is = "it's ", has = "it has ", isNot = ["it isn't ", "it's not "], loses = "it loses ", name = Just (whose <> " name is "), number = Oracle.Filter.Singular}
+  let one whose = MkVoice {is = "it's ", has = "it has ", hasNot = "it doesn't have ", isNot = ["it isn't ", "it's not "], loses = "it loses ", name = Just (whose <> " name is "), number = Oracle.Filter.Singular}
    in one "its"
-        : MkVoice {is = "they're ", has = "they have ", isNot = ["they aren't ", "they're not "], loses = "they lose ", name = Nothing, number = Oracle.Filter.Plural}
+        : MkVoice {is = "they're ", has = "they have ", hasNot = "they don't have ", isNot = ["they aren't ", "they're not "], loses = "they lose ", name = Nothing, number = Oracle.Filter.Plural}
         : fmap one ["his", "her"]
 
 -- | A copy by a noun: "the token".
 nouns :: String -> String -> [Voice]
 nouns one many =
-  [ MkVoice {is = one <> " is ", has = one <> " has ", isNot = [one <> " isn't "], loses = one <> " loses ", name = Nothing, number = Oracle.Filter.Singular},
-    MkVoice {is = many <> " are ", has = many <> " have ", isNot = [many <> " aren't "], loses = many <> " lose ", name = Nothing, number = Oracle.Filter.Plural}
+  [ MkVoice {is = one <> " is ", has = one <> " has ", hasNot = one <> " doesn't have ", isNot = [one <> " isn't "], loses = one <> " loses ", name = Nothing, number = Oracle.Filter.Singular},
+    MkVoice {is = many <> " are ", has = many <> " have ", hasNot = many <> " don't have ", isNot = [many <> " aren't "], loses = many <> " lose ", name = Nothing, number = Oracle.Filter.Plural}
   ]
 
 -- | A verb whose subject was said already: "it isn't legendary and is a Mutant".
 unsaid :: Oracle.Filter.Number -> Voice
 unsaid n = case n of
-  Oracle.Filter.Singular -> MkVoice {is = "is ", has = "has ", isNot = ["isn't "], loses = "loses ", name = Nothing, number = n}
-  Oracle.Filter.Plural -> MkVoice {is = "are ", has = "have ", isNot = ["aren't "], loses = "lose ", name = Nothing, number = n}
+  Oracle.Filter.Singular -> MkVoice {is = "is ", has = "has ", hasNot = "doesn't have ", isNot = ["isn't "], loses = "loses ", name = Nothing, number = n}
+  Oracle.Filter.Plural -> MkVoice {is = "are ", has = "have ", hasNot = "don't have ", isNot = ["aren't "], loses = "lose ", name = Nothing, number = n}
 
 -- | ", except it's an artifact in addition to its other types and it has haste"
 -- (CR 707.9), or nothing. Given how a quoted ability is read and what may be said
@@ -166,7 +167,8 @@ excepted quotation voice =
       -- The words after a subject, which only the first need have.
       said v =
         [ Grammar.before (is v) being,
-          Grammar.before (has v) having
+          Grammar.before (has v) having,
+          Grammar.exactly (hasNot v <> "this ability") [CopyException.LoseThisAbility]
         ]
           <> fmap (\w -> Grammar.exactly (w <> "legendary") [CopyException.RemoveSupertypes legendary]) (isNot v)
           <> foldMap (\w -> [Grammar.before w called]) (name v)
@@ -535,6 +537,34 @@ spell quotation who =
          in Grammar.mentioning " could target" (Grammar.before "copy " (Grammar.choice [one "spell" Reference.thatSpell, one "ability" (Reference.thatCalled (const [Text.pack "ability"])), one "ability" Reference.asWorded]))
    in Grammar.choice [Grammar.embed make match (Grammar.before "copy " (Grammar.both (Grammar.both onStack times) (Grammar.both except choosing))), Grammar.admitting (const (const yours)) fanned]
 
+-- | "Copy target spell. If c, copy that spell twice instead. You may choose new
+-- targets for the copies" (CR 707.10c), said of every copy the clauses make.
+retargeted :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+retargeted g =
+  let turning from to = traverse (\c -> fmap (\es -> c {Clause.effects = es}) (traverse (turn from to) (Clause.effects c)))
+      turn from to e = case e of
+        Effect.CopyStackObject c -> Monad.guard (CopyStackObject.targets c == from) *> Just (Effect.CopyStackObject c {CopyStackObject.targets = to})
+        -- A copy made later is no copy yet.
+        Effect.ArmDelayedTrigger _ -> Nothing
+        _ -> Just e
+      copies cs = Foldable.any (Foldable.any isCopy . Clause.effects) (cs :: [Clause.Clause Card.Card Ability])
+      isCopy e = case e of
+        Effect.CopyStackObject _ -> True
+        _ -> False
+      closing = Grammar.choice (fmap (\w -> Grammar.word (". you may choose new targets for " <> w)) ["the copy", "the copies"])
+   in Grammar.mentioning ". you may choose new targets for the cop" $
+        Grammar.partial
+          (\(cs, ()) -> Monad.guard (copies cs) *> turning CopyTargets.Copied CopyTargets.ChosenByController cs)
+          (\cs -> Monad.guard (copies cs) *> fmap (\ds -> (ds, ())) (turning CopyTargets.ChosenByController CopyTargets.Copied cs))
+          (Grammar.both g closing)
+
+-- | A clause that copies and then does something more, so that new targets are
+-- said after both.
+unfinished :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+unfinished = Grammar.admitting . const $ \c -> case reverse (Foldable.toList (Clause.effects c)) of
+  Effect.CopyStackObject _ : _ -> False
+  _ -> True
+
 -- | "Copy that spell or ability", of whichever of the two the event was: the
 -- other is none to copy.
 whichever :: Grammar [Effect]
@@ -607,6 +637,7 @@ counting count e = case e of
   CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness p t)) -> fmap (CopyException.SetPowerToughness . CopyPowerToughness.Numbers) (SetPowerToughness.MkSetPowerToughness <$> count p <*> count t)
   CopyException.GainKeywords ks -> Just (CopyException.GainKeywords ks)
   CopyException.GainThisAbility -> Just CopyException.GainThisAbility
+  CopyException.LoseThisAbility -> Just CopyException.LoseThisAbility
   CopyException.CardTypes how ts -> Just (CopyException.CardTypes how ts)
   CopyException.AddSubtypes ts -> Just (CopyException.AddSubtypes ts)
   CopyException.AddSupertypes ts -> Just (CopyException.AddSupertypes ts)
