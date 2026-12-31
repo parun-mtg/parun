@@ -3739,7 +3739,8 @@ closeTargetSlotNames declared have =
 --
 -- A slot read by NO clause and named by no sibling is read by a delayed ability
 -- the mode arms, or not at all: the CardSpec D4 lint (`modalSlotsOffend`) holds
--- every declared slot of a mode to one of those reads.
+-- every declared slot of a mode to one of those reads. A mode with no clause at
+-- all targets and does nothing (Indicate), so its slots stand.
 --
 -- The modal's shared clauses read every mode's slots, so each mode's own
 -- clauses are joined by them.
@@ -3759,7 +3760,7 @@ trimModeTargetSlotsBy applies shared mode =
         _ -> False
       unread = Set.difference (Map.keysSet (Mode.targetSlots mode)) (Set.unions (fmap clauseTargetSlotNames clauses))
       direct = Set.unions (fmap clauseTargetSlotNames applying) <> (if arms then unread else Set.empty)
-      needed = closeTargetSlotNames (Mode.targetSlots mode) direct
+      needed = if Foldable.null clauses then Map.keysSet (Mode.targetSlots mode) else closeTargetSlotNames (Mode.targetSlots mode) direct
    in mode {Mode.targetSlots = Map.restrictKeys (Mode.targetSlots mode) needed}
 
 trimModalBy :: (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)

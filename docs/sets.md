@@ -15,7 +15,8 @@ otherwise. Every other card of these sets is in the pool.
 | Unlimited (2ED) | Chaos Orb, a dexterity card (#250) |
 | Legends (LEG) | Falling Star, a dexterity card |
 | Secret Lair Drop (SLD), no list | 6 un-cards: Applejack, Blacker Lotus, Fluttershy, Pinkie Pie, Rainbow Dash and the sticker sheet (#16376) |
-| Mystery Booster 2 (MB2), no list | Its playtest cards (#16378) |
+| Mystery Booster 2 (MB2), no list | Reading what no card data holds: Abbot of the Sacred Meeple (another game's board and sheep) |
+| Mystery Booster 2 (MB2), no list | Its other playtest cards still missing: A to L (#16673), M to Z (#16378) |
 | Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |
 | Unsanctioned (UND), no list | Art: Acornelia, Fashionable Filcher; Goblin Haberdasher |
 | Unsanctioned (UND), no list | Dexterity: Boomstacker, Pointy Finger of Doom, Slaying Mantis |

@@ -441,7 +441,9 @@ resolveCardBacked runSubgame oid rest printingId = do
             Foldable.for_ sneakAttack (\choice -> Foldable.traverse_ (Combat.putOntoBattlefieldAttacking choice) arrivals)
             armBecame oid obj gs1 arrivals
           entersOrdinarily = entersAs Nothing (Object.facing obj)
-       in if not (Card.isPermanent face)
+       in -- A permanent spell rebounding is exiled in place of entering (Jeskai
+          -- Baller's ruling, 2024-11-08).
+          if not (Card.isPermanent face) || Resolve.reboundApplies oid controller gs1
             then Resolve.resolveSpellWith runSubgame oid
             else
               if mutating

@@ -723,7 +723,7 @@ filterChildren children predicate = case predicate of
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameWordsAtLeast _ -> pure predicate
-  Filter.NameHasLetter _ -> pure predicate
+  Filter.NameContains _ -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
   Filter.HasKeywordFamily _ -> pure predicate
   Filter.HasEnchant _ -> pure predicate

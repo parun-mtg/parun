@@ -4686,13 +4686,24 @@ sacrificedBetween before after =
 -- is on the stack, and Snapshots.stackArchive once its own instruction has
 -- moved it off (CR 201.5, 400.7), where a later clause still reads the slot.
 -- Slots.resolvingBindings is the reading side.
+--
+-- A holder in neither is a permanent whose own replacement moved it (Liliana's
+-- Other Contract, exiled in place of a loss): its slots go to
+-- GameState.detachedBindings, as bindOrDetach's do, for Effect.runCarrying.
 overHolderBindings :: ObjectId.ObjectId -> (Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding) -> GameState.GameState -> GameState.GameState
 overHolderBindings holder f gs =
   let put obj = obj {Object.bindings = f (Object.bindings obj)}
-   in gs
-        { GameState.objects = Map.adjust put holder (GameState.objects gs),
-          GameState.snapshots = (GameState.snapshots gs) {Snapshots.stackArchive = Map.adjust put holder (Snapshots.stackArchive (GameState.snapshots gs))}
-        }
+      archive = Snapshots.stackArchive (GameState.snapshots gs)
+      detach slots = case f (Maybe.fromMaybe Map.empty slots) of
+        bound | Map.null bound -> Nothing
+        bound -> Just bound
+   in if Map.member holder (GameState.objects gs) || Map.member holder archive
+        then
+          gs
+            { GameState.objects = Map.adjust put holder (GameState.objects gs),
+              GameState.snapshots = (GameState.snapshots gs) {Snapshots.stackArchive = Map.adjust put holder archive}
+            }
+        else gs {GameState.detachedBindings = Map.alter detach holder (GameState.detachedBindings gs)}
 
 -- CR 608.2c: `slot` names an object loop's members on `holder` as a group, a
 -- note happenedBetween reads so that clearing or filling it is no act.
