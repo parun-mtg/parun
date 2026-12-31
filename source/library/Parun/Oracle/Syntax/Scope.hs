@@ -39,6 +39,9 @@ data Choice
   | CardType
   | CardName
   | Player
+  | Number
+  | -- | A permanent, "the chosen creature".
+    Object
   | -- | Odd or even, "the chosen quality" of a number.
     Parity
   | -- | One of these by each player, "a type chosen this way" (CR 608.2d).

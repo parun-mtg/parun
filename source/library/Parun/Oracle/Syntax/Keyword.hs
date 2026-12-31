@@ -223,6 +223,7 @@ quality =
           Noun.having (Set.member Scope.CardType) (Grammar.exactly "the chosen card type" (Filter.HasChosenCardType ChoiceOrdinal.First)),
           Grammar.before "the " Noun.chosenQuality,
           Grammar.before "that " Noun.settledQuality,
+          Grammar.before "each mana value other than " (Grammar.embed (Filter.Not . Filter.Measures . Measures.MkMeasures Measure.ManaValue Comparison.Exactly) (\f -> case f of Filter.Not (Filter.Measures (Measures.MkMeasures _ _ n)) -> Just n; _ -> Nothing) Noun.theNumber),
           -- CR 702.16i.
           Grammar.before "each of " (Grammar.after (Grammar.embed (Filter.Shares Trait.Color . Anchor.Bound Nothing) (\f -> case f of Filter.Shares Trait.Color (Anchor.Bound Nothing slot) -> Just slot; _ -> Nothing) (Reference.possessed Reference.that)) " colors"),
           Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)

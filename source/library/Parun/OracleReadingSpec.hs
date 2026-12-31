@@ -66,6 +66,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.Batching as Batching
@@ -102,6 +103,7 @@ import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -114,6 +116,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostKeyword as CostKeyword
+import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Count as Count.Type
@@ -141,11 +144,15 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
+import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryTriggering as EntryTriggering
+import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
@@ -176,6 +183,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
@@ -3325,6 +3333,74 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "each five" (Maybe.mapMaybe (\e -> case e of Effect.TakeExtraTurn x -> Just (TakeExtraTurn.count x); _ -> Nothing) (effects "remove all +1/+1 counters from ~: for each five counters removed this way, take an extra turn after this one.")) [Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.InSlot Target.removedCountersSlot) (Quantity.Literal 5)))]
     -- CR 118.12a: a payment for each.
     Spec.assertEqWith s "unless you pay for it" (Maybe.mapMaybe (\e -> case e of Effect.ForEachNumber f -> Just (Maybe.isJust (ForEachNumber.payGate f)); _ -> Nothing) (effects "at the beginning of your upkeep, remove all delay counters from ~. for each delay counter removed this way, you lose 1 life unless you pay {1}{w}.")) [True]
+
+  Spec.it s "reads what is chosen, paid and copied as something enters, and what enters with counters" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        having choices = permanent {Scope.choices = Set.fromList choices}
+        spell = Scope.empty
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        parsed scope = Ability.parse scope . Text.toLower . Text.pack
+        yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+        entries text = do
+          Ability.Entering r <- parsed permanent text
+          ReplacementEffect.EntryR e <- [PrintedReplacement.effect r]
+          pure (PrintedReplacement.condition r, EntryR.matching e, EntryR.rewrite e)
+        clauses text = do
+          Ability.Spell modal <- parsed spell text
+          mode <- Foldable.toList (Modal.modes modal)
+          Foldable.toList (Mode.clauses mode)
+        laid text = fmap (fmap (\e -> case e of Effect.MoveToZone m -> Map.toList (EntryRiders.counters (MoveToZone.riders m)); _ -> []) . Foldable.toList . Clause.effects) (clauses text)
+        counted n = EntryRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne n)
+    Foldable.traverse_
+      (rare permanent)
+      [ "As ~ enters, choose a number between 0 and 10.",
+        "As ~ enters, choose 2, 3, or 4 at random.",
+        "As ~ enters, choose left or right.",
+        "As ~ enters, choose two players.",
+        "As ~ enters, choose another creature you control.",
+        "As ~ enters, sacrifice any number of permanents. ~ enters with that many +1/+1 counters on it.",
+        "As ~ enters, you may sacrifice any number of artifacts. If you do, it enters with twice that many +1/+1 counters on it.",
+        "As ~ enters, you may return a nonland permanent you control to its owner's hand. If you do, ~ enters with a +1/+1 counter on it.",
+        "~ enters under the control of an opponent of your choice.",
+        "~ enters with two +1/+1 counters on it if it wasn't cast or no mana was spent to cast it.",
+        "If you attacked this turn, you may have ~ enter as a copy of any creature on the battlefield.",
+        "You may have ~ enter as a copy of any permanent that entered this turn.",
+        "Whenever you cast a creature spell, it enters with an additional +1/+1 counter on it.",
+        "{T}: This turn, each creature you control enters with an additional +1/+1 counter on it.",
+        "Each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled by that opponent."
+      ]
+    rare (having [Scope.Number]) "Creature spells with mana value equal to the chosen number can't be cast."
+    rare (having [Scope.Object]) "The chosen creature gets +1/+1."
+    -- Of none chosen there is nothing to say (CR 607.2d).
+    Spec.assertEqWith s "no number chosen" (Foldable.length (parsed permanent "Creature spells with mana value equal to the chosen number can't be cast.")) 0
+    Spec.assertEqWith s "no creature chosen" (Foldable.length (parsed permanent "The chosen creature gets +1/+1.")) 0
+    -- What another casts, or puts there, is not cast from your hand.
+    Spec.assertEqWith
+      s
+      "not from your hand"
+      (entries "~ enters with a +1/+1 counter on it if you didn't cast it from your hand.")
+      [(Nothing, Filter.And [Filter.IsSource, Filter.Not (Filter.And [Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You), Filter.HeldBy Holder.Caster (ControllerRelation.Related PlayerRelation.You)])], counted (Quantity.Literal 1))]
+    -- Two of the color for each.
+    Spec.assertEqWith
+      s
+      "two green mana"
+      (entries "~ enters with a +1/+1 counter on it for each {G}{G} spent to cast it.")
+      [(Nothing, Filter.IsSource, counted (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored Color.Green) CostPortion.TotalCost ColorWording.Unwritten)) (Quantity.Literal 2)))))]
+    -- Yours alone, and only since the turn began.
+    Spec.assertEqWith
+      s
+      "a card of yours"
+      (fmap (\(_, _, r) -> case r of EntryRewrite.AsCopy c -> Just (AsCopy.eligible c); _ -> Nothing) (entries "You may have ~ enter as a copy of any creature card in your graveyard that was put there from the battlefield this turn."))
+      [Just (Filter.And [Filter.HasCardType CardType.Creature, Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Battlefield, EnteredZone.to = Zone.Graveyard, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)])]
+    -- Asked once, before the card leaves the graveyard (CR 608.2h).
+    let mastered = "Put target creature card from a graveyard onto the battlefield under your control. If there are two or more instant and/or sorcery cards in your graveyard, that creature enters with two additional +1/+1 counters on it."
+        one n kind = [(EntryCounter.unconditional kind, Quantity.Literal n)]
+    Spec.assertEqWith s "with counters or without" (laid mastered) [[[]], [[]], [one 2 CounterKind.PlusOnePlusOne]]
+    Spec.assertEqWith s "asked first" (fmap (Maybe.isJust . Clause.condition) (clauses mastered)) [False, True, True]
+    Spec.assertEqWith s "each of them" (laid "Put two target creature cards from graveyards onto the battlefield under your control. Each of them enters with an additional -1/-1 counter on it.") [[one 1 CounterKind.MinusOneMinusOne]]
+    -- Said better by the instruction itself.
+    inWording spell "Put two target creature cards from graveyards onto the battlefield under your control with an additional -1/-1 counter on each of them."
+    Spec.assertEqWith s "yours or not" (Foldable.length (filter (\(_, f, _) -> f == Filter.And [Filter.HasCardType CardType.Creature, yours]) (entries "Creatures you control enter as a copy of enchanted creature."))) 1
 
   Spec.it s "reads what is said of counters on each of several, suspended cards and those who don't pay" $ do
     let rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text

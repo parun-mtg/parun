@@ -319,6 +319,7 @@ unqualified =
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering (Static.entering Effect.quotation),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.arrivals,
+      own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering PhraseBook.replacements,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.escaping, Static.graded]),
       -- "When it enters this way", which was so as it entered.
       Grammar.mentioning ". when it enters this way, " $

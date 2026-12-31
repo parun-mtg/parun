@@ -1185,8 +1185,13 @@ object =
     [ inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "them", pronouns "those creatures", thoseTokens, targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
       jointly,
       hosting,
-      tenant (ObjectRef.EachMatching Filter.IsHostOfSource)
+      tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
+      designated
     ]
+
+-- | "The chosen creature", which the source chose as it entered (CR 607.2d).
+designated :: Grammar ObjectRef.ObjectRef
+designated = Grammar.partial (Just . ObjectRef.EachMatching) (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) Noun.chosenObject
 
 -- | What each counter an instruction puts goes on: each of several is said so.
 bearer :: Grammar ObjectRef.ObjectRef
@@ -1271,6 +1276,7 @@ subject number = case number of
         jointly,
         hosting,
         tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
+        designated,
         every "each " number,
         inSlot (pronouns "each of them")
       ]
@@ -1481,6 +1487,11 @@ holder =
             (\(slot, role) -> Monad.guard (slot /= Target.selfSlot) *> Just (PlayerRef.HolderOfBound role Hop.Itself slot))
             (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot -> Just (slot, role); _ -> Nothing)
             (Grammar.both (Grammar.after whose " ") roles),
+          -- Of a permanent someone else controls or may activate: "~'s owner".
+          Grammar.partial
+            (Just . (\role -> PlayerRef.HolderOfBound role Hop.Itself Target.selfSlot))
+            (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot | slot == Target.selfSlot -> Just role; _ -> Nothing)
+            (Grammar.before (self <> "'s ") roles),
           -- Of the source's host, while the source is on it. What an instruction
           -- says of that player the data asks of the host it has named
           -- (docs/decisions/whether-an-aura-whose-host-left-first-still-reads-that-hosts-controller.md).

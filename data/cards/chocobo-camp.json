@@ -234,7 +234,7 @@
                         "type": "Replace",
                         "value": {
                           "duration": {
-                            "type": "UntilEndOfTurn"
+                            "type": "Indefinite"
                           },
                           "effect": {
                             "type": "EntryR",

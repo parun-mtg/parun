@@ -37,7 +37,10 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -59,6 +62,7 @@ import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -590,21 +594,26 @@ kicked noun =
 -- | "Mana from a Cave spent to cast it" (CR 106.3), the source.
 manaFrom :: Grammar Quantity.Quantity
 manaFrom =
-  Grammar.partial
-    (Just . fst)
-    (\q -> Just (q, Target.selfSlot))
-    (Grammar.both (Grammar.after manaOf " spent to cast ") itself)
+  let -- Nothing done after is said of the source for that.
+      kept g = g {Grammar.parse = \s t -> fmap (\(a, _, rest) -> (a, s, rest)) (Grammar.parse g s t), Grammar.render = \s a -> fmap (fmap (const s)) (Grammar.render g s a)}
+   in Grammar.partial
+        (Just . fst)
+        (\q -> Just (q, Target.selfSlot))
+        (Grammar.both (Grammar.after manaOf " spent to cast ") (kept itself))
 
--- | "Mana from a Treasure", "mana from an artifact source" (CR 106.3).
+-- | "Mana from a Treasure", "mana from an artifact source" (CR 106.3), "{G}{G}".
 manaOf :: Grammar Quantity.Quantity
 manaOf =
-  let tagged make match = Grammar.partial (fmap (Quantity.ManaSpent . ManaSpent.Tagged) . make) (\q -> case q of Quantity.ManaSpent (ManaSpent.Tagged t) -> match t; _ -> Nothing)
+  let -- "{G}{G}", two of it at a time.
+      pairs t = Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = Rounding.Down, Quotient.quantity = Quantity.ManaSpent (ManaSpent.OfType t CostPortion.TotalCost ColorWording.Unwritten), Quotient.divisor = Quantity.Literal 2})
+      tagged make match = Grammar.partial (fmap (Quantity.ManaSpent . ManaSpent.Tagged) . make) (\q -> case q of Quantity.ManaSpent (ManaSpent.Tagged t) -> match t; _ -> Nothing)
    in Grammar.choice
         [ tagged
             (\f -> case f of Filter.HasSubtype t -> Just (ProductionTag.Subtype t); _ -> Nothing)
             (\t -> case t of ProductionTag.Subtype x -> Just (Filter.HasSubtype x); _ -> Nothing)
             (Grammar.before "mana from a " (Noun.subtyped Oracle.Filter.Singular)),
-          tagged (const (Just (ProductionTag.CardType CardType.Artifact))) (\t -> Monad.guard (t == ProductionTag.CardType CardType.Artifact) *> Just ()) (Grammar.word "mana from an artifact source")
+          tagged (const (Just (ProductionTag.CardType CardType.Artifact))) (\t -> Monad.guard (t == ProductionTag.CardType CardType.Artifact) *> Just ()) (Grammar.word "mana from an artifact source"),
+          Grammar.spelled (fmap (\(w, c) -> (Text.pack (w <> w), pairs (ManaType.Colored c))) [("{W}", Color.White), ("{U}", Color.Blue), ("{B}", Color.Black), ("{R}", Color.Red), ("{G}", Color.Green)])
         ]
 
 -- | The mana spent to cast the source, or the spell cast (CR 601.2h), after the

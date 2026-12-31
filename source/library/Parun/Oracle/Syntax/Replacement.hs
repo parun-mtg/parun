@@ -649,6 +649,7 @@ lasting saying =
           Grammar.embed (make Uses.Once) match nextDraw,
           -- "Permanents enter tapped this turn" (CR 611.2c).
           arriving (Grammar.partial (Just . (,) Duration.UntilEndOfTurn) (\(duration, r) -> Monad.guard (duration == Duration.UntilEndOfTurn) *> Just r) (Grammar.after Static.arrival " this turn")),
+          arriving (Grammar.partial (Just . (,) Duration.UntilEndOfTurn) (\(duration, r) -> Monad.guard (duration == Duration.UntilEndOfTurn) *> Just r) (Grammar.before "this turn, " Static.arrival)),
           arriving (Grammar.both Time.leading Static.arrival)
         ]
 

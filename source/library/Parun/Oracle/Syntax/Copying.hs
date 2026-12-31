@@ -42,6 +42,7 @@ import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
@@ -59,6 +60,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Modal as Modal
@@ -625,9 +627,22 @@ entry quotation =
           [ in_ Zone.Battlefield (Grammar.before "any " (Grammar.after (phrase Noun.Permanent) " on the battlefield")),
             in_ Zone.Battlefield (held (Cost.articled Noun.Permanent)),
             Scope.rarely (in_ Zone.Battlefield (Grammar.after (Cost.articled Noun.Permanent) " on the battlefield")),
+            in_ Zone.Battlefield (Grammar.before "any " (Grammar.admitting (const (Foldable.any arrived . Noun.conjuncts)) (phrase Noun.Permanent))),
             in_ Zone.Graveyard (Grammar.before "any " (Grammar.after (phrase Noun.Card) " in a graveyard")),
+            in_ Zone.Graveyard (Grammar.before "any " (buried [] " in a graveyard")),
+            in_ Zone.Graveyard (Grammar.before "any " (buried [Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)] " in your graveyard")),
             Scope.rarely (in_ Zone.Graveyard (Grammar.after (Cost.articled Noun.Card) " in a graveyard"))
           ]
+      arrived f = case f of
+        Filter.EnteredThisTurn _ -> True
+        _ -> False
+      -- "Creature card in your graveyard that was put there from the battlefield
+      -- this turn", given what else says whose it is.
+      buried whose place =
+        Grammar.partial
+          (\(f, since) -> since *> fmap (Noun.conjunction . (<> whose)) (Noun.arriving (Noun.conjuncts f) since))
+          (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.all (\g -> Foldable.elem g fs) whose) *> Noun.arrived (filter (\g -> Foldable.notElem g whose) fs) >>= \(gs, since) -> since *> Just (Noun.conjunction gs, since))
+          (Grammar.both (Grammar.after (phrase Noun.Card) place) (Noun.putThere Oracle.Filter.Singular))
       how = Grammar.choice [Grammar.exactly "enter as a copy of " False, Grammar.exactly "enter tapped as a copy of " True]
    in Grammar.partial make match (Grammar.before ("you may have " <> Reference.self <> " ") (Grammar.both how (Grammar.both (being eligible) (excepting quotation pronouns))))
 
