@@ -45,7 +45,7 @@
                   {
                     "type": "DealDamage",
                     "value": {
-                      "dealer": "hunter",
+                      "dealer": "dealer",
                       "dealers": {
                         "type": "EachMatching",
                         "value": {
@@ -82,7 +82,7 @@
                                 "type": "Measure",
                                 "value": "Power"
                               },
-                              "slot": "hunter"
+                              "slot": "dealer"
                             }
                           },
                           "ref": {
