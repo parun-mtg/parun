@@ -1678,9 +1678,6 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
 --
 -- Not implemented: choosing a die or coin another player threw at the same time
 -- as a throw further out (#16700).
---
--- Not implemented: choosing a Die creature while a modifier of its reroll is
--- being paid for, when Scratch.throwing doesn't hold it (#16596).
 rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 rethrow throwDice runSubgame resolving controller = do
   gs <- State.get
