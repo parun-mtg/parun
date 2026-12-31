@@ -348,6 +348,7 @@ expansionOf keyword = case keyword of
   Keyword.FirstStrike -> mempty
   Keyword.LastStrike -> mempty
   Keyword.TripleStrike -> mempty
+  Keyword.AlphaStrike -> mempty
   Keyword.Flash ->
     mempty
       { -- CR 702.8a grants no permission: its SECOND sentence widens the TIME a
@@ -2252,6 +2253,7 @@ numberOf keyword = case keyword of
   Keyword.FirstStrike -> Nothing
   Keyword.LastStrike -> Nothing
   Keyword.TripleStrike -> Nothing
+  Keyword.AlphaStrike -> Nothing
   Keyword.Flash -> Nothing
   Keyword.Flying -> Nothing
   Keyword.Haste -> Nothing
@@ -3764,6 +3766,7 @@ mintedStaticAbilitiesOf = Maybe.mapMaybe mintedStaticAbilityOf . Set.toAscList
 mintedStaticAbilityOf :: Keyword.Keyword -> Maybe (StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card))
 mintedStaticAbilityOf keyword = case keyword of
   Keyword.LivingMetal -> Just livingMetal
+  Keyword.AlphaStrike -> Just alphaStrike
   Keyword.Dash _ -> Just (whilePaid (KeywordDesignator.OfFamily KeywordFamily.Dash) (NonEmpty.singleton (Modification.GainKeyword Keyword.Haste)))
   Keyword.Blitz _ -> Just (whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste :| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)]))
   Keyword.Reconfigure _ -> Just reconfigured
@@ -3828,6 +3831,30 @@ livingMetal =
         Modification.CardType ChangeMode.InAddition CardType.Artifact
           :| [Modification.CardType ChangeMode.InAddition CardType.Creature]
     }
+
+-- Unfinity's alpha strike, by its reminder text (CR 701.45a leaves it out), its
+-- order docs/decisions/how-names-are-put-in-alphabetical-order.md's.
+alphaStrike :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
+alphaStrike =
+  let opposed = Filter.Or (fmap (Filter.IsBlockPartnerOf Anchor.Source) [minBound .. maxBound])
+      after = Filter.Measures Measures.MkMeasures {Measures.measure = Measure.AlphabeticalPlace, Measures.comparison = Comparison.GreaterThan, Measures.operand = Operand.OfSource Measure.AlphabeticalPlace}
+   in StaticAbility.MkStaticAbility
+        { StaticAbility.affected = Affected.Matching Filter.IsSource,
+          StaticAbility.condition =
+            Just
+              ( Condition.Compares
+                  ( Compares.MkCompares
+                      (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [opposed, after]) Aggregation.Members))
+                      Comparison.AtLeast
+                      (Quantity.Literal 1)
+                  )
+              ),
+          StaticAbility.functionsFrom = Set.empty,
+          StaticAbility.lingers = Nothing,
+          StaticAbility.name = Nothing,
+          StaticAbility.characteristicDefining = False,
+          StaticAbility.modifications = NonEmpty.singleton (Modification.GainKeyword Keyword.FirstStrike)
+        }
 
 -- CR 702.151b: a layer-4 card-type REMOVAL (CR 613.1d) while an Equipment with
 -- reconfigure is attached to another creature.
@@ -4334,6 +4361,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.FirstStrike -> True
   Keyword.LastStrike -> True
   Keyword.TripleStrike -> True
+  Keyword.AlphaStrike -> True
   Keyword.Flanking -> True
   Keyword.Flying -> True
   Keyword.ForMirrodin -> True
@@ -4786,6 +4814,7 @@ familyOf keyword = case keyword of
   Keyword.FirstStrike -> Nothing
   Keyword.LastStrike -> Nothing
   Keyword.TripleStrike -> Nothing
+  Keyword.AlphaStrike -> Nothing
   Keyword.Flash -> Nothing
   Keyword.Flying -> Nothing
   Keyword.Haste -> Nothing

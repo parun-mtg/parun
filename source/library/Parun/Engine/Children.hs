@@ -1042,6 +1042,8 @@ quantityChildren children quantity =
         TurnTally.DilemmasFaced -> pure tally
         TurnTally.CrimesCommitted -> pure tally
         TurnTally.PlanarDieRolls -> pure tally
+        TurnTally.DiceRolled _ _ -> pure tally
+        TurnTally.AttractionsVisited -> pure tally
         TurnTally.LandsPlayed _ -> pure tally
         TurnTally.CountersLost _ -> pure tally
         TurnTally.LifeGains -> pure tally
@@ -2299,6 +2301,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.FirstStrike -> pure keyword_
   Keyword.LastStrike -> pure keyword_
   Keyword.TripleStrike -> pure keyword_
+  Keyword.AlphaStrike -> pure keyword_
   Keyword.Flash -> pure keyword_
   Keyword.Flying -> pure keyword_
   Keyword.Haste -> pure keyword_
@@ -3303,7 +3306,7 @@ durationChildren c duration = case duration of
   Duration.UntilEndOfCombatOnYourNextTurn -> pure duration
   Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost) -> fmap Duration.UntilPaid (UntilPaid.MkUntilPaid <$> durationPlayer c payer <*> durationCost c cost)
   Duration.UntilUsed used limit -> flip Duration.UntilUsed limit <$> traverse (durationSlot c) used
-  Duration.UntilEvent event -> Duration.UntilEvent <$> durationEventChildren c event
+  Duration.UntilEvent event limit -> flip Duration.UntilEvent limit <$> durationEventChildren c event
 
 -- | The event that ends a duration (CR 611.2a): a filter, a slot or a baked card.
 durationEventChildren :: (Applicative f) => DurationChildren f -> DurationEvent.DurationEvent -> f DurationEvent.DurationEvent
@@ -3315,6 +3318,7 @@ durationEventChildren c event = case event of
   DurationEvent.SourceLeftBattlefield -> pure event
   DurationEvent.BoundCardCast bound -> DurationEvent.BoundCardCast <$> durationSlot c bound
   DurationEvent.CardCast card -> DurationEvent.CardCast <$> durationObject c card
+  DurationEvent.DieRolled _ -> pure event
 
 -- | One visitor per kind of child an ability record holds: an activated (CR
 -- 602), triggered (CR 603) or static (CR 604) ability, a printed replacement
@@ -3939,7 +3943,7 @@ expiryChildren c expiry = case expiry of
   Expiry.AtEndOfCombatOn _afterTurn -> pure expiry
   Expiry.WhenPaid (PaidExpiry.MkPaidExpiry payer cost resolution) -> fmap Expiry.WhenPaid (PaidExpiry.MkPaidExpiry payer <$> storedCost c cost <*> storedObject c resolution)
   Expiry.WhenUsed used limit -> flip Expiry.WhenUsed limit <$> traverse (storedSlot c) used
-  Expiry.OnEvent (EventExpiry.MkEventExpiry controller event) -> fmap Expiry.OnEvent (EventExpiry.MkEventExpiry controller <$> storedDurationEvent c event)
+  Expiry.OnEvent (EventExpiry.MkEventExpiry controller event limit) -> (\x -> Expiry.OnEvent (EventExpiry.MkEventExpiry controller x limit)) <$> storedDurationEvent c event
 
 traverseSlots :: (Applicative f) => StoredChildren f -> (a -> f a) -> Map.Map SlotName.SlotName a -> f (Map.Map SlotName.SlotName a)
 traverseSlots c onValue = fmap Map.fromList . traverse (\(name, value) -> (,) <$> storedSlot c name <*> onValue value) . Map.toList

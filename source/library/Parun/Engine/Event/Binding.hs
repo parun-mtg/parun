@@ -163,6 +163,7 @@ import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -711,7 +712,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
       eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you (CausedBy.condition narrowed) event
   -- CR 706.2: the number the condition compared.
   (TriggerCondition.PlayerRollsResult _, GameEvent.DieResultSettled settled) -> Binding.setEventAmount (DieResult.result settled) Map.empty
-  (TriggerCondition.PlayerRollsResult _, GameEvent.RolledToVisit rolled) -> Binding.setEventAmount (DieResult.result rolled) Map.empty
+  (TriggerCondition.PlayerRollsResult _, GameEvent.RolledToVisit rolled) -> Binding.setEventAmount (DieResult.result (VisitRoll.rolled rolled)) Map.empty
   -- The CR 701/702 keyword-action conditions and CR 705.2's FlipsCoin reach
   -- this fallthrough deliberately: no card reads what their events name beyond
   -- the bearer or CR 109.5's "you". CR 603.12's Reflexive admits no event at

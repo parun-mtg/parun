@@ -266,7 +266,7 @@ settledParts parts settled =
 -- nothing.
 proposeDiceRoll :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game [Natural.Type.Natural]) -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game (Either (Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, GameEvent.GameEvent)])) Throw.Throw)
 proposeDiceRoll reflip pid sides named ignore = do
-  let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Dice sides, Throw.units = Seq.replicate (Natural.toIntSaturating named) 1, Throw.ignored = ignore, Throw.ignoredAtWill = 0, Throw.instead = False}
+  let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Dice sides, Throw.units = Seq.replicate (Natural.toIntSaturating named) 1, Throw.ignored = ignore, Throw.ignoredAtWill = [], Throw.instead = False}
   if named == 0
     then pure (Right proposed)
     else do

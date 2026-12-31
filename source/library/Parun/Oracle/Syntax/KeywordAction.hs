@@ -236,14 +236,6 @@ special =
   let replicated how = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.EachOnStack Filter.IsSource, CopyStackObject.targets = how, CopyStackObject.quantity = Quantity.Recorded PlayerRecord.CommanderCasts Reference.you, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
       empower n = Effect.Amass Amass.MkAmass {Amass.player = Reference.you, Amass.quantity = n, Amass.kind = AmassKind.EmpowerJace, Amass.slot = Nothing}
       numbered name make match = Grammar.embed make match (Grammar.before (name <> " ") Number.amount)
-      -- CR 123.3: a sticker of a kind, or of any, on an object picked.
-      sticking (words_, kinds) =
-        let make f = Effect.PutSticker PutSticker.MkPutSticker {PutSticker.player = Reference.you, PutSticker.ref = ObjectRef.ChosenPermanents (Picking.pick HowMany.one f), PutSticker.kinds = Set.fromList kinds, PutSticker.ticketCap = Nothing, PutSticker.free = False, PutSticker.bound = Nothing, PutSticker.optional = False, PutSticker.from = Nothing}
-            match e = case e of
-              Effect.PutSticker p | ObjectRef.ChosenPermanents c <- PutSticker.ref p -> Just (ChosenPermanents.filter c)
-              _ -> Nothing
-         in Grammar.embed make match (Grammar.before ("put " <> words_ <> " on ") (Cost.articled Noun.Permanent))
-      stickers = [("a sticker", [minBound .. maxBound]), ("a name sticker", [StickerKind.Name]), ("an ability sticker", [StickerKind.Ability]), ("a power and toughness sticker", [StickerKind.PowerToughness]), ("an art sticker", [StickerKind.Art])]
    in Grammar.choice
         [ Grammar.exactly ("abandon " <> Reference.self) Effect.Abandon,
           -- CR 104.4c.
@@ -260,7 +252,7 @@ special =
           Grammar.exactly "venture into the dungeon" (Effect.Venture Nothing),
           Grammar.exactly "open an Attraction" Effect.OpenAttraction,
           Grammar.exactly "roll to visit your Attractions" Effect.RollToVisit,
-          Grammar.choice (fmap sticking stickers),
+          Grammar.choice (fmap stuck stickers),
           numbered "bolster" (\n -> Effect.Bolster (Bolster.MkBolster n Nothing)) (\e -> case e of Effect.Bolster (Bolster.MkBolster n Nothing) -> Just n; _ -> Nothing),
           numbered "adapt" Effect.Adapt (\e -> case e of Effect.Adapt n -> Just n; _ -> Nothing),
           -- CR 701.66a, CR 701.41a: each announces targets its words leave unsaid.
@@ -281,6 +273,18 @@ special =
             Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.choice [Grammar.exactly "" (replicated CopyTargets.Copied), Grammar.exactly ". you may choose new targets for the copies" (replicated CopyTargets.ChosenByController)]),
           Grammar.embed empower (\e -> case e of Effect.Amass a -> Just (Amass.quantity a); _ -> Nothing) (Grammar.before "empower Jace " Number.amount)
         ]
+
+-- | What a sticker of any kind, or of one, is called (CR 123.1).
+stickers :: [(String, [StickerKind.StickerKind])]
+stickers = [("a sticker", [minBound .. maxBound]), ("a name sticker", [StickerKind.Name]), ("an ability sticker", [StickerKind.Ability]), ("a power and toughness sticker", [StickerKind.PowerToughness]), ("an art sticker", [StickerKind.Art])]
+
+-- | "Put a sticker on a nonland permanent you own" (CR 123.3).
+stuck :: (String, [StickerKind.StickerKind]) -> Grammar Effect
+stuck (literal, kinds) =
+  Grammar.embed
+    (\r -> Effect.PutSticker PutSticker.MkPutSticker {PutSticker.player = Reference.you, PutSticker.ref = r, PutSticker.kinds = Set.fromList kinds, PutSticker.ticketCap = Nothing, PutSticker.free = False, PutSticker.bound = Nothing, PutSticker.optional = False, PutSticker.from = Nothing})
+    (\e -> case e of Effect.PutSticker p -> Just (PutSticker.ref p); _ -> Nothing)
+    (Grammar.before ("put " <> literal <> " on ") (Grammar.choice [Picking.one, Reference.inSlot (Reference.pronoun "it")]))
 
 -- | What is assimilated: "target creature card from a graveyard", "a creature
 -- card exiled with ~" (CR 701.72).

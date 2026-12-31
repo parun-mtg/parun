@@ -106,6 +106,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       (Filter.codec Keyword.codec)
       (Filter.TappedToPaySourceThisTurn Nothing (Just (SlotName.MkSlotName (Text.pack "thatSpell"))))
       " {\"type\":\"TappedToPayBoundThisTurn\",\"value\":{\"slot\":\"thatSpell\"}} "
+  Spec.it s "NameHasChosenLetter carries its place" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.NameHasChosenLetter LetterPlace.InFirstWord)
+      " {\"type\":\"NameHasChosenLetter\",\"value\":\"InFirstWord\"} "
   Spec.it s "NameContains carries its text" $
     CommonSpec.assertCodec
       s

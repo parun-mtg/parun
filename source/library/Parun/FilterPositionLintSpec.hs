@@ -3813,6 +3813,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       controllerRelatesToBoundCounts
       [ ("Bioshift", 1), -- its second target slot
         ("Simic Guildmage", 1), -- its first ability, Bioshift's sentence
+        ("Down for Repairs", 1), -- its second target slot, relative to the first's opponent
         ("Glamer Spinners", 1), -- its attach destination
         ("Sorrow's Path", 1), -- its second target slot
         ("Mark for Death", 1), -- its stored class, baked by Parun.Engine.Resolve.Common.storedClass
@@ -4326,6 +4327,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("The Dining Car", 1),
             ("Will of the Abzan", 1),
             ("Witch-king, Bringer of Ruin", 1),
+            ("Bounce Chamber", 1),
             ("Zzzyxas's Abyss", 1) -- an EachMatching
           ]
     assertAuthors s registry pool "each author's operands are in a choice's, a target slot's or a leaves trigger's filter" otherCandidateCounts authors
@@ -6487,7 +6489,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let planted =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.UntilEvent (DurationEvent.CardCast (ObjectId.MkObjectId 1))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.UntilEvent (DurationEvent.CardCast (ObjectId.MkObjectId 1)) WhileLimit.Unlimited) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
             }
     Spec.assertEqWith s "a planted event is seen" (atoms planted) 1
   -- Parun.Types.AimedAt's permanents filter is read only on a stored
@@ -7286,7 +7288,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
-        (Filter.Type.NameHasChosenLetter LetterPlace.Initial, ChosenQuality.Letter ChoiceOrdinal.First Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
+        (Filter.Type.NameHasChosenLetter LetterPlace.AtStart, ChosenQuality.Letter ChoiceOrdinal.First Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do
         let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]

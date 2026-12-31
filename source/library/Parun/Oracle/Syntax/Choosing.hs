@@ -87,7 +87,6 @@ kind q = case q of
   ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Just Scope.CardType
   ChosenQuality.CardName _ -> Just Scope.CardName
   ChosenQuality.Parity -> Just Scope.Parity
-  ChosenQuality.Letter ChoiceOrdinal.First _ -> Just Scope.Letter
   _ -> Nothing
 
 -- | "Choose a color", where the source chose none as it entered, which "the
@@ -123,6 +122,17 @@ demanded g =
               Monad.guard (e == choosing q)
               filter (Maybe.isNothing . Scope.demanded . snd) (Grammar.render g s {Scope.demanded = Just k} rest)
         }
+
+-- | "Choose a letter", "choose a consonant" (CR 123.6d): kept for another
+-- ability where the ability says no more (CR 607.2d).
+letter :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
+letter =
+  let make linked among = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Letter ChoiceOrdinal.First among, ChooseQuality.linked = linked, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
+      ending wanted g = g {Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> wanted == Text.null (Text.dropWhile (== '.') rest)) (Grammar.parse g s t)}
+   in Grammar.choice $ do
+        linked <- [True, False]
+        (literal, among) <- [("a letter", Nothing), ("a consonant", Just (Text.pack "BCDFGHJKLMNPQRSTVWXYZ"))]
+        [ending linked (Grammar.exactly ("choose " <> literal) (make linked among))]
 
 quality :: Grammar Quality
 quality =

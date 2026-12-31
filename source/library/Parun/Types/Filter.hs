@@ -96,9 +96,9 @@ data Filter keyword
     HasNameOriginallyPrintedIn Expansion.Expansion
   | -- | CR 201.1: one of its names contains this text, in either case.
     NameContains Text.Text
-  | -- | CR 607.2d: one of its names has a letter the source chose there (NameWords.initialLetter).
+  | -- | CR 607.2d: one of its names has a letter the source chose at this place.
     NameHasChosenLetter LetterPlace.LetterPlace
-  | -- | CR 201.1: one of its names begins with one of these letters (NameWords.initialLetter).
+  | -- | CR 201.1: one of its names begins with one of these letters (NameWords.initial).
     NameBeginsWithAny Text.Text
   | -- | CR 702.1: it has this keyword as written, so `HasKeyword (Toxic 2)` is not toxic 1.
     --

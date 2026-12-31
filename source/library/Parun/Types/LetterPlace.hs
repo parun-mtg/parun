@@ -2,10 +2,12 @@
 
 module Parun.Types.LetterPlace where
 
--- | CR 201.1: where in a name a letter is looked for.
+-- | CR 201.1: where in a name Parun.Types.Filter's NameHasChosenLetter looks.
 data LetterPlace
-  = -- | It is the name's first letter, spaces and punctuation ignored.
-    Initial
-  | -- | It is anywhere in the name.
+  = -- | The first letter (NameWords.initialLetter).
+    AtStart
+  | -- | CR 123.6a: anywhere in the first word, a blank not being one.
+    InFirstWord
+  | -- | Anywhere in the name.
     Anywhere
   deriving (Bounded, Enum, Eq, Ord, Show)

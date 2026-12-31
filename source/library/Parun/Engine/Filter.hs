@@ -2459,9 +2459,10 @@ matches context view predicate = case predicate of
   -- Any of the letters chosen, for a card choosing two (Leading Performance).
   Filter.NameHasChosenLetter place ->
     let holds n name = case place of
-          LetterPlace.Initial -> NameWords.beginsWithLetterAt n name
-          LetterPlace.Anywhere -> Foldable.any ((== Just n) . NameWords.letterPosition) (Text.unpack name)
-     in Foldable.any (\n -> Foldable.any (holds n . CardName.unwrap) (names view)) (foldMap NonEmpty.toList (sourceChosenNumbers context))
+          LetterPlace.AtStart -> NameWords.beginsWithLetterAt n (CardName.unwrap name)
+          LetterPlace.InFirstWord -> NameWords.firstWordHasLetterAt n name
+          LetterPlace.Anywhere -> Foldable.any ((== Just n) . NameWords.letterPosition) (Text.unpack (CardName.unwrap name))
+     in Foldable.any (\n -> Foldable.any (holds n) (names view)) (foldMap NonEmpty.toList (sourceChosenNumbers context))
   Filter.NameBeginsWithAny letters -> Foldable.any (maybe False (\c -> Text.elem c (Text.toUpper letters)) . NameWords.initial . CardName.unwrap) (names view)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
   -- Parun.FilterSpec's "an object showing a listed name among others"). False

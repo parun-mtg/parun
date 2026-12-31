@@ -90,6 +90,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -344,12 +345,13 @@ found =
 eachOf :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 eachOf =
   let ref pile f = (Oracle.Filter.Plural, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) f))
-      described admits =
+      described = numbered Oracle.Filter.Plural
+      numbered number admits =
         from
           (\pile f -> Monad.guard (admits pile && not (Scope.parted pile) && f /= Filter.And []) *> Just (ref pile f))
           (\pile r -> case r of (_, ObjectRef.EachCardFromAmong e) | admits pile, not (Scope.parted pile), r == ref pile (EachCardFromAmong.filter e) -> Just (EachCardFromAmong.filter e); _ -> Nothing)
           (\(_, r) pile -> pile {Scope.parted = True, Scope.left = Nothing, Scope.sought = case r of ObjectRef.EachCardFromAmong e -> Just (EachCardFromAmong.filter e); _ -> Nothing})
-          (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
+          (Noun.filtered (Noun.phrase Noun.Card number))
       way act = described ((== act) . Scope.act)
       worded =
         [ Grammar.after (way Scope.Revealed) " revealed this way",
@@ -359,7 +361,7 @@ eachOf =
           Scope.rarely (Grammar.after (described (const True)) " from among those cards"),
           Scope.rarely (Grammar.after (way Scope.Revealed) " from among the revealed cards")
         ]
-   in Reference.forgetting (Grammar.choice (fmap (Grammar.before "all ") worded <> fmap (Scope.rarely . Grammar.before "the ") worded))
+   in Reference.forgetting (Grammar.choice (fmap (Grammar.before "all ") worded <> fmap (Scope.rarely . Grammar.before "the ") worded <> [Scope.rarely (Grammar.before "each " (Grammar.after (numbered Oracle.Filter.Singular (const True)) " from among them"))]))
 
 -- | All the cards revealed or exiled, whatever has become of some.
 entire :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
@@ -1128,7 +1130,7 @@ permitted =
         [ ("this turn", Duration.UntilEndOfTurn),
           ("until the end of your next turn", Duration.UntilEndOfYourNextTurn),
           ("until your next end step", nextEnd),
-          ("until you exile another card with " <> Reference.self, Duration.UntilEvent DurationEvent.SourceExiledCard),
+          ("until you exile another card with " <> Reference.self, Duration.UntilEvent DurationEvent.SourceExiledCard WhileLimit.Unlimited),
           ("for as long as it remains exiled", Duration.Indefinite),
           ("for as long as they remain exiled", Duration.Indefinite)
         ]

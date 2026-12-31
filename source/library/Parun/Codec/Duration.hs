@@ -38,7 +38,8 @@ codec =
       Arm.payload "UntilPaid" UntilPaid.codec Duration.UntilPaid (\x -> case x of Duration.UntilPaid y -> Just y; _ -> Nothing),
       Arm.optionalPayload "UntilUsed" SlotName.codec (\y -> Duration.UntilUsed y WhileLimit.UntilEndOfTurn) (\x -> case x of Duration.UntilUsed y WhileLimit.UntilEndOfTurn -> Just y; _ -> Nothing),
       Arm.optionalPayload "UntilNextUsed" SlotName.codec (\y -> Duration.UntilUsed y WhileLimit.Unlimited) (\x -> case x of Duration.UntilUsed y WhileLimit.Unlimited -> Just y; _ -> Nothing),
-      Arm.payload "UntilEvent" DurationEvent.codec Duration.UntilEvent (\x -> case x of Duration.UntilEvent y -> Just y; _ -> Nothing)
+      Arm.payload "UntilEvent" DurationEvent.codec (\y -> Duration.UntilEvent y WhileLimit.Unlimited) (\x -> case x of Duration.UntilEvent y WhileLimit.Unlimited -> Just y; _ -> Nothing),
+      Arm.payload "UntilEndOfTurnOrEvent" DurationEvent.codec (\y -> Duration.UntilEvent y WhileLimit.UntilEndOfTurn) (\x -> case x of Duration.UntilEvent y WhileLimit.UntilEndOfTurn -> Just y; _ -> Nothing)
     ]
 
 tagOf :: Duration.Duration -> String
@@ -62,4 +63,5 @@ tagOf x = case x of
   Duration.UntilPaid {} -> "UntilPaid"
   Duration.UntilUsed _ WhileLimit.UntilEndOfTurn -> "UntilUsed"
   Duration.UntilUsed _ WhileLimit.Unlimited -> "UntilNextUsed"
-  Duration.UntilEvent {} -> "UntilEvent"
+  Duration.UntilEvent _ WhileLimit.Unlimited -> "UntilEvent"
+  Duration.UntilEvent _ WhileLimit.UntilEndOfTurn -> "UntilEndOfTurnOrEvent"

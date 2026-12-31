@@ -909,7 +909,7 @@ dungeonRoomNames asking onCard x = case x of
 durationNames :: (Monoid r) => Asking r -> Duration.Duration -> r
 durationNames asking x =
   let own = case x of
-        Duration.UntilEvent DurationEvent.SourceExiledCard -> exilePile asking
+        Duration.UntilEvent DurationEvent.SourceExiledCard _ -> exilePile asking
         _ -> mempty
    in own <> Const.getConst (Children.durationChildren (durationVisitors asking) x)
 
@@ -1467,6 +1467,8 @@ quantityNames asking x =
           TurnTally.DilemmasFaced -> history asking (HistoryRead.Instructions (Set.singleton InstructedAct.FaceDilemma))
           TurnTally.CrimesCommitted -> history asking HistoryRead.Crimes
           TurnTally.PlanarDieRolls -> history asking HistoryRead.PlanarRolls
+          TurnTally.DiceRolled _ _ -> history asking HistoryRead.Rolls
+          TurnTally.AttractionsVisited -> history asking HistoryRead.Rolls
           TurnTally.LandsPlayed excluding
             | Set.null excluding -> mempty
             | otherwise -> history asking HistoryRead.LandPlays

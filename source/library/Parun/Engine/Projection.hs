@@ -3317,7 +3317,10 @@ conditionHolds cands gs =
             live = viewAdmitting (View.controlGrants gs) (<= through) (settledOn gs living) gs
             beside = viewAdmitting (View.controlGrants board) (<= through) (settledOn board (filter (\c -> Set.notMember (gSource c) subjects) living)) board
             viewOf oid = if Set.member oid subjects then live oid else beside oid
-         in Condition.holds viewOf (SourceContext.staticContext viewOf gs (View.controllerOf src gs) src) board src clause
+            -- The source's measures as affectedContext's, for alpha strike's
+            -- comparison of names.
+            context = (SourceContext.staticContext viewOf gs (View.controllerOf src gs) src) {Filter.sourceMeasures = sourceMeasuresOf (viewOf src)}
+         in Condition.holds viewOf context board src clause
       -- An asker whose clause the sweep settled takes that answer rather than
       -- reading its peers again: in a layer holding a loop, one applied in
       -- timestamp order need not match a fresh read, and elsewhere the two
@@ -5774,6 +5777,7 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.PlaneswalkerTypes -> Set.singleton Subtypes
   -- CR 109.3 lists no counters among the characteristics.
   Aggregation.Distinct DistinctOf.CounterKinds -> Set.empty
+  Aggregation.Distinct DistinctOf.Supertypes -> Set.singleton Supertypes
   -- CR 201.1's names have no Aspect.
   Aggregation.Distinct DistinctOf.Names -> Set.empty
   Aggregation.Distinct DistinctOf.NameLetters -> Set.empty

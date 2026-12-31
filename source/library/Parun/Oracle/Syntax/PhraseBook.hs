@@ -132,6 +132,8 @@ import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.DieRollR as DieRollR
+import qualified Parun.Types.DieRollRewrite as DieRollRewrite
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.DiscardCards as DiscardCards
@@ -185,6 +187,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -193,6 +196,7 @@ import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
+import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -264,6 +268,7 @@ import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
+import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -482,6 +487,31 @@ entries =
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
     -- CR 400.7d: asked of the spell, the permanent not being foretold.
     entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
+    entry "whose name starts with the chosen letter" (Described (Filter.NameHasChosenLetter LetterPlace.AtStart)),
+    entry "that has the chosen letter in the first word of its name" (Described (Filter.NameHasChosenLetter LetterPlace.InFirstWord)),
+    entry "the number of Attractions you've visited this turn" (Amount (Quantity.Tallied TurnTally.AttractionsVisited you)),
+    entry "the number of words in the name with the most words among permanents you control" . Amount . Quantity.Count $
+      Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = yours, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.NameWords)},
+    entry "the result is equal to or less than the number of Robots you control" . Asked . Condition.Compares $
+      Compares.MkCompares (Quantity.InSlot (slot "result")) Comparison.AtMost (controlled (Filter.HasSubtype Subtype.Robot)),
+    entry "that creature's controller loses 1 life for each unique vowel in the creature's name" $
+      let has letter = Quantity.AtMost (AtMost.MkAtMost (Quantity.LettersInName (Just (Text.singleton letter))) (Quantity.Literal 1 :| []))
+          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
+          vowels = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Foldable.foldr1 plus (fmap has ('A' :| "EIOUY"))))
+       in Instructed [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "target"), LifeLoss.quantity = vowels, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}],
+    entry "+1/+1 for each supertype, card type, and subtype it has" $
+      let kinds distinct = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound (slot "target"), Count.filter = Filter.And [], Count.aggregation = Aggregation.Distinct distinct}
+          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
+          each = Foldable.foldr1 plus (fmap kinds (DistinctOf.Supertypes :| [DistinctOf.CardTypes, DistinctOf.CreatureTypes, DistinctOf.NoncreatureSubtypes]))
+       in Resized (ModifyPowerToughness.MkModifyPowerToughness each each),
+    aiming [(slot "target", TargetSlot.required Pool.Players Nothing)] "the next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore" $
+      Instructed [Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DieRollR DieRollR.MkDieRollR {DieRollR.whose = ControllerRelation.InSlot (slot "target"), DieRollR.rewrite = DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController}}],
+    entry "you control an Employee, a Performer, or a Robot" (Asked (least 1 (controlled (Filter.Or (fmap Filter.HasSubtype staff))))),
+    entry "you control all three" (Asked (Condition.All (fmap (least 1 . controlled . Filter.HasSubtype) staff))),
+    entry "you may get {TK} or create a Treasure token" $
+      let ticket = Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = you, PlayerCounters.kind = PlayerCounterKind.Ticket, PlayerCounters.quantity = Quantity.Literal 1, PlayerCounters.also = []}
+          either_ n es = (clause es) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst, Clause.orElse = Just (exclusive CardSelection.ByChoice 2 n)}
+       in Told [either_ 0 [ticket], either_ 1 (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))],
     entry "seek a card with the highest mana value among cards in your library with mana value less than or equal to the amount of life you gained this turn" $
       let gained = slot "gained"
           highest = slot "highest"
@@ -1963,6 +1993,14 @@ playing duration who cards how =
 
 moving :: Zone.Zone -> ObjectRef.ObjectRef -> Maybe Zone.Zone -> LibraryPlacement.LibraryPlacement -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 moving zone ref origin placement = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ref, MoveToZone.zone = zone, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = origin, MoveToZone.placement = placement, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
+
+-- | Whom Done for the Day counts.
+staff :: [Subtype.Subtype]
+staff = [Subtype.Employee, Subtype.Performer, Subtype.Robot]
+
+-- | How many permanents of a description you control.
+controlled :: Filter.Filter Keyword.Keyword -> Quantity.Quantity
+controlled f = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [f, yours], Count.aggregation = Aggregation.Members}
 
 -- | One permanent of your choice.
 anyOne :: Filter.Filter Keyword.Keyword -> ChosenPermanents.ChosenPermanents
