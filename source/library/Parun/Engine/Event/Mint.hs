@@ -11,7 +11,6 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
@@ -151,9 +150,10 @@ conjure pid card copied dest position concealed = do
 -- 603.6a's trigger scan read the duplicated values.
 --
 -- Not written where the minted card has those values already, on either face of
--- a double-faced card: a stamp is one set of values, and would hide the card's
--- other half or face. So a duplicate of a permanent with its back face up shows
--- its front (CR 712.6a,
+-- a double-faced card or as one half of it on the stack (CR 709.3b, 721.3b): a
+-- stamp is one set of values, and would hide the card's other half or face. So
+-- a duplicate of a permanent with its back face up shows its front (CR 712.6a),
+-- and one of a spell cast as an Omen is the omen card (CR 721.4,
 -- docs/decisions/whether-a-duplicate-of-a-two-sided-card-has-both-sides.md).
 -- What the snapshot leaves out, and what it is of a face-down or prototyped
 -- permanent:
@@ -163,10 +163,8 @@ markDuplicate :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Game.Type.G
 markDuplicate oid snapshot =
   State.modify' $ \g ->
     let onObject f = g {GameState.objects = Map.adjust f oid (GameState.objects g)}
-        doubleFaces = case Game.cardOf oid g of
-          Just card | Card.isDoubleFaced card -> fmap (Just . Face.name) (Foldable.toList (Card.Type.faces card))
-          _ -> []
-        ownValues = fmap (\shown -> Copy.copiedSnapshot oid (onObject (\o -> o {Object.face = shown}))) (Nothing : doubleFaces)
+        faces = foldMap (fmap (Just . Face.name) . Foldable.toList . Card.Type.faces) (Game.cardOf oid g)
+        ownValues = fmap (\shown -> Copy.copiedSnapshot oid (onObject (\o -> o {Object.face = shown}))) (Nothing : faces)
      in if Foldable.elem snapshot ownValues
           then g
           else onObject (\o -> o {Object.duplicate = Just snapshot})

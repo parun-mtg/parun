@@ -3,7 +3,6 @@
 module Parun.Codec.EffectSpec where
 
 import qualified Data.Either as Either
-import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -2849,6 +2848,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (QualitiesHeld.MkQualitiesHeld (SlotName.MkSlotName (Text.pack "thatSpell")) HeldShare.Some))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"slot\":\"thatSpell\"},\"linked\":true,\"quality\":{\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"ordinal\":\"Latest\"}}}} "
+  Spec.it s "ChooseQuality of colors among a slot's" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (QualitiesHeld.MkQualitiesHeld (SlotName.MkSlotName (Text.pack "hand")) HeldShare.Some))))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"slot\":\"hand\"},\"linked\":true,\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":0,\"most\":2}}}} "
   Spec.it s "ChooseQuality at random among the colors an object isn't" $
     CommonSpec.assertJsonCodec
       s
@@ -2856,10 +2862,10 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.AtRandom) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (QualitiesHeld.MkQualitiesHeld (SlotName.MkSlotName (Text.pack "self")) HeldShare.None))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"share\":\"None\",\"slot\":\"self\"},\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"selection\":\"AtRandom\"}}}} "
-  Spec.it s "ChooseQuality refuses the colors an object is and the subtypes it hasn't" . Foldable.for_ [("\"slot\":\"self\"", "\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1}"), ("\"share\":\"None\",\"slot\":\"self\"", "\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}")] $ \(among, quality) ->
+  Spec.it s "ChooseQuality refuses the subtypes an object hasn't" $
     Spec.assertBool
       s
-      (Either.isLeft (fromJson =<< Common.parse (Text.pack (" {\"type\":\"ChooseQuality\",\"value\":{\"among\":{" <> among <> "},\"quality\":{" <> quality <> "}}} "))))
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"share\":\"None\",\"slot\":\"self\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} ")))
       "expected a decode failure"
   Spec.it s "ChooseQuality refuses a slot confining another quality" $
     Spec.assertBool

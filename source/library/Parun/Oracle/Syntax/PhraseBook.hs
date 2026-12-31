@@ -201,6 +201,7 @@ import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.FreeCast as FreeCast
+import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -338,6 +339,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
+import qualified Parun.Types.Reach as Reach
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
@@ -485,6 +487,23 @@ entries =
             [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong one, BindObjects.slot = chosen, BindObjects.act = Nothing},
               placing (ObjectRef.InSlot chosen) Zone.Battlefield Nothing EntryRiders.defaultValue,
               Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just you, ShuffleIntoLibrary.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong found (Filter.Not (Filter.IsBound chosen))), ShuffleIntoLibrary.slot = Nothing}
+            ],
+    after [slot "sought"] "put one of them onto the battlefield and put one of them into your graveyard" $
+      let found = slot "sought"
+          one f = ObjectRef.ChosenCardFromAmong (amongst found HowMany.one f)
+       in Instructed
+            [ holding chosen (one (Filter.And [])),
+              placing (ObjectRef.InSlot chosen) Zone.Battlefield Nothing EntryRiders.defaultValue,
+              moving Zone.Graveyard (one (Filter.Not (Filter.IsBound chosen))) Nothing LibraryPlacement.defaultValue
+            ],
+    -- What the spell itself destroyed is still found (CR 400.7j).
+    aiming [(slot "target", TargetSlot.required Pool.Permanents (Just (Filter.Not (Filter.HasCardType CardType.Land))))] "destroy target nonland permanent. if a Dragon creature was beheld, it perpetually gets +2/+2" $
+      let beheld = slot "thatBeheldObject"
+          interred = slot "buried"
+          it = ObjectRef.AllOf (ObjectRef.InSlot beheld :| [ObjectRef.FromAnywhere FromAnywhere.MkFromAnywhere {FromAnywhere.slot = beheld, FromAnywhere.among = Just interred, FromAnywhere.reach = Reach.PublicZone}])
+       in Told
+            [ clause [Effect.Destroy Destroy.MkDestroy {Destroy.ref = ObjectRef.InSlot (slot "target"), Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Just interred, Destroy.permanents = Nothing}],
+              (clause [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 2) (Quantity.Literal 2)), ModifyTarget.ref = it, ModifyTarget.each = Nothing}]) {Clause.condition = Just (least 1 (Quantity.WasBound beheld))}
             ],
     entry "they choose another player. that player conjures a duplicate of that card into their hand. it perpetually gains prismatic" $
       let discarder = Trigger.thatPlayer

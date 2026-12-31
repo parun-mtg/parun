@@ -27,13 +27,12 @@ import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 -- player choosing anything but a word, one subtype at the first ordinal in the
 -- open, or a number in secret (ChooseQuality.chooser), a Distinct word in
 -- secret, a card name, which Effect.ChooseCardName chooses, and a slot
--- confining anything but a subtype to those held or colours to those not
--- (ChooseQuality.among).
+-- confining anything but colours or a subtype held (ChooseQuality.among).
 codec :: Codec.Codec ChooseQuality.ChooseQuality
 codec =
   let printed choice = case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
         (_, ChosenQuality.Type.CardName _) -> Left (Text.pack "ChooseQuality: a card name chosen as an effect resolves is ChooseCardName's")
-        (_, quality) | Just among <- ChooseQuality.among choice, not (confines (QualitiesHeld.Type.share among == HeldShare.None) quality) -> Left (Text.pack "ChooseQuality: a slot confines only a subtype to those its objects have, or colors to those they aren't")
+        (_, quality) | Just among <- ChooseQuality.among choice, not (confines (QualitiesHeld.Type.share among == HeldShare.None) quality) -> Left (Text.pack "ChooseQuality: a slot confines only colors, or a subtype to those its objects have")
         (QualityChooser.Type.Player _, _) -> Right choice
         (QualityChooser.Type.EachPlayer _ distinct, ChosenQuality.Type.Word _)
           | distinct == ChoiceDistinct.MayRepeat || not (ChooseQuality.secret choice) -> Right choice
@@ -44,7 +43,7 @@ codec =
         (QualityChooser.Type.EachPlayer _ _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word, one subtype in the open, or a number in secret, and a distinct word only in the open")
       confines absent quality = case quality of
         ChosenQuality.Type.Subtype {} -> not absent
-        ChosenQuality.Type.Colors {} -> absent
+        ChosenQuality.Type.Colors {} -> True
         _ -> False
    in Fields.objectWith printed $
         ChooseQuality.MkChooseQuality
