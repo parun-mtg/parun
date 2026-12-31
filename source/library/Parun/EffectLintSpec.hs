@@ -2060,8 +2060,8 @@ effectObjectRefs effect =
         Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> read_ [ref]
         Effect.Ante (Ante.MkAnte _ ref _) -> read_ [ref]
         -- Proficient Pyrodancer's "a nonland permanent you own" and Scampire's "a
-        -- creature card in your graveyard".
-        Effect.PutSticker (PutSticker.MkPutSticker _ ref _ _ _ _ _) -> [(CardInGraveyard : permanentQuestions, ref)]
+        -- creature card in your graveyard"; what a sticker is moved off is a READ.
+        Effect.PutSticker (PutSticker.MkPutSticker _ ref _ _ _ _ _ from) -> (CardInGraveyard : permanentQuestions, ref) : read_ (Maybe.maybeToList from)
         Effect.SetOwner (SetOwner.MkSetOwner _ ref) -> read_ [ref]
         Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership one other) -> read_ [one, other]
         -- No ObjectRef at all: the opcode names a library.

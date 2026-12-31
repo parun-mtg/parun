@@ -637,7 +637,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
             State.modify' (NonEmpty.toList offered :)
             pure 2
           _ -> pure (S.identityAnswer p)
-        ((_, placed), asked) = State.runState (Engine.runGame answer (S.attach kitId bearsId g3) (Sticker.place False S.alice bearsId (Set.singleton StickerKind.Name) Nothing True)) []
+        ((_, placed), asked) = State.runState (Engine.runGame answer (S.attach kitId bearsId g3) (Sticker.place False S.alice bearsId (Set.singleton StickerKind.Name) Nothing True Nothing)) []
         shown = Set.fromList (nameTexts bearsId placed)
     Spec.assertEqWith s "CR 123.6b the start or after up to three words, Wall of Stone's count" asked [[0, 1, 2, 3]]
     Spec.assertBool s (Set.member (Text.pack "Wall of Otter Stone") shown) "the longest name takes the word after two words"

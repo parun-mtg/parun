@@ -4204,7 +4204,7 @@ effectIsImpossible asked resolution gs effect =
         -- put on a named object it owns, at its cost and cap. The two choosing
         -- refs are read as their candidate sets, since objectRefObjects answers
         -- nothing for them.
-        Effect.PutSticker (PutSticker.MkPutSticker player ref kinds cap free _ _) ->
+        Effect.PutSticker (PutSticker.MkPutSticker player ref kinds cap free _ _ from) ->
           let placers = Slots.playerRefPlayers resolution gs player
               named = case ref of
                 ObjectRef.ChosenPermanents choice -> Slots.chosenCandidates resolution gs choice
@@ -4217,7 +4217,7 @@ effectIsImpossible asked resolution gs effect =
                   Chooser.TheControllerInEach -> graveyardCards context (Resolution.legal resolution) (Resolution.source resolution) (Resolution.controller resolution) gs scope filter_
                 _ -> Slots.objectRefObjects resolution gs ref
               owns pid oid = fmap Object.owner (Game.lookupObject oid gs) == Just pid
-              placeable pid = Foldable.any (\oid -> owns pid oid && not (Foldable.null (StickerSupply.offered pid oid kinds (ticketCapOf resolution gs cap) free gs))) named
+              placeable pid = Foldable.any (\oid -> owns pid oid && not (Foldable.null (StickerSupply.offered pid oid kinds (ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from) gs))) named
            in not (Foldable.null placers) && not (Foldable.any placeable placers)
         Effect.Shuffle {} -> False
         Effect.OfferCast {} -> False

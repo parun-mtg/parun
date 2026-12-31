@@ -4803,7 +4803,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                                   )
                               Foldable.for_ [1 .. stickerKicks] $ \_ -> do
                                 Event.putPlayerCounters [(pid, Map.singleton (CounterCause.ByPayment pid) (Map.singleton PlayerCounterKind.Ticket 1))]
-                                Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False)
+                                Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False Nothing)
                               -- CR 700.14: the mana each payer spent, against
                               -- their own running total. The spell's record
                               -- holds both payers' (CR 400.7d), so an assisting
