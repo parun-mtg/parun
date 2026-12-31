@@ -541,7 +541,7 @@ statics quotation =
       -- "As long as it's your turn, it's a 3/3 Bear creature and has trample".
       contracted = Grammar.both (Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just (Affected.Matching Filter.IsSource)) (\who -> Monad.guard (who == Affected.Matching Filter.IsSource) *> Just Target.selfSlot) (Reference.pronoun "it's ")) (trailed joint (being quotation Oracle.Filter.Singular) (part quotation Oracle.Filter.Singular))
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, outmatched, confined, walking, bonded quotation]
+      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, wounded, outmatched, confined, walking, bonded quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -1013,6 +1013,13 @@ luring =
         [Right (Lures (Just (Affected.Matching f)))] -> Just (f, who)
         _ -> Nothing
    in Grammar.embed make match (Grammar.before "all " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " able to block ") (Grammar.after (subject Oracle.Filter.Singular) " do so")))
+
+-- | "Damage isn't removed from creatures during cleanup steps" (CR 514.2).
+wounded :: Grammar (Affected.Affected, [Either Modification Rule])
+wounded =
+  let make who = (who, [Right (Waived RuleWaiver.CleanupDamage)])
+      match (who, said) = Monad.guard (said == [Right (Waived RuleWaiver.CleanupDamage)]) *> Just who
+   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice (fmap subject [Oracle.Filter.Singular, Oracle.Filter.Plural])) " during cleanup steps"))
 
 -- | "Creatures with power less than ~'s power can't block it", "creatures with
 -- flying can't block creatures you control": a rule on what is blocked, where the
@@ -1772,6 +1779,8 @@ entering quotation =
                   always (Grammar.before "with your choice of " (Grammar.choice [chosenCounters, variousCounters]))
                 ],
             failing (Grammar.before "If " (Grammar.after Condition.condition (", " <> Reference.self <> " enters tapped"))),
+            -- CR 103.1.
+            failing (Grammar.exactly ("During your first three turns of the game, " <> Reference.self <> " enters tapped if you were the starting player") Condition.leading),
             foremost (Grammar.choice [with, withKeywords, Grammar.exactly "tapped" tapped]),
             foremostly (", " <> Reference.self <> " enters ") with,
             -- CR 702.138c.
@@ -1819,7 +1828,9 @@ chosenCounters =
         _ -> Nothing
       -- Card data keeps no order of them.
       either_ g = g {Grammar.render = \s ks -> Foldable.concatMap (Grammar.render g s) (List.permutations ks)}
-   in Grammar.partial make match (Grammar.after (either_ (Grammar.listed "or" Syntax.Cost.tallied)) " on it")
+      -- "A +1/+1, first strike, or vigilance counter on it".
+      single = Grammar.partial (Just . fmap ((,) (Quantity.Literal 1))) (traverse (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind)) (Grammar.before "a " (Grammar.after (Grammar.listed "or" CounterWord.counterKind) " counter"))
+   in Grammar.partial make match (Grammar.after (either_ (Grammar.choice [Grammar.listed "or" Syntax.Cost.tallied, single])) " on it")
 
 -- | "Two different counters on it from among menace, deathtouch, and lifelink".
 variousCounters :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
@@ -2007,7 +2018,18 @@ arrivals =
           ]
       make ((zones, gate), r) = r {PrintedReplacement.functionsFrom = zones, PrintedReplacement.condition = gate}
       match r = ((PrintedReplacement.functionsFrom r, PrintedReplacement.condition r), r {PrintedReplacement.functionsFrom = Set.empty, PrintedReplacement.condition = Nothing})
-   in Grammar.mentioning " enter" (Grammar.choice [Grammar.embed make (Just . match) (Grammar.both gated arrival), storming])
+   in Grammar.mentioning " enter" (Grammar.choice [Grammar.embed make (Just . match) (Grammar.both gated arrival), storming, mirroring])
+
+-- | "For each kind of counter on ~, each other Dinosaur you control enters with a
+-- counter of that kind on it" (CR 614.1d).
+mirroring :: Grammar Replacement
+mirroring =
+  let make f = arriving f (EntryRewrite.WithCounterOfEachKind Filter.IsSource)
+      match r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR e -> Just (EntryR.matching e)
+        _ -> Nothing
+      each = Grammar.partial (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Just . ObjectRef.EachMatching) (Reference.every "each " Oracle.Filter.Singular)
+   in Reference.forgetting (Grammar.embed make match (Grammar.before ("for each kind of counter on " <> Reference.self <> ", ") (Grammar.after each " enters with a counter of that kind on it")))
 
 -- | "If a creature you control would enter while you control an attacking
 -- creature, instead it enters tapped and attacking" (CR 614.1a, CR 508.4).
@@ -2290,6 +2312,9 @@ governing =
       top audience = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = audience, Shows.matching = Nothing}
    in Grammar.choice
         [ own "you have no maximum hand size" PlayerEffect.NoMaximumHandSize,
+          own "you draw cards from the bottom of your library rather than the top" PlayerEffect.DrawsFromBottom,
+          -- Lantern of Undersight.
+          Scope.rarely (own "you draw cards from the bottom of your library instead of the top of your library" PlayerEffect.DrawsFromBottom),
           own "you may play an additional land on each of your turns" (lands 1),
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),

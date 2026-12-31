@@ -774,7 +774,7 @@ participants event =
         GameEvent.LeftTheGame l -> one (LeftTheGame.object l)
         GameEvent.ArrivedUnseen oid -> one oid
         GameEvent.PlayerActed acted -> player (PlayerActed.player acted)
-        GameEvent.CountedAct counted -> player (CountedAct.player counted)
+        GameEvent.CountedAct counted -> (Foldable.toList (CountedAct.cards counted), [CountedAct.player counted])
         GameEvent.LandPlayed l -> ([LandPlayed.land l], [LandPlayed.player l])
         GameEvent.LostTheGame pid -> player pid
         GameEvent.ManifestedDread d -> (Foldable.toList (ManifestedDread.cards d), [ManifestedDread.player d])

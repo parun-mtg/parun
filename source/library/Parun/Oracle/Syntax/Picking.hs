@@ -151,7 +151,7 @@ picked g =
       choosing :: Effect -> SlotName.SlotName -> ChosenPermanents.ChosenPermanents -> Effect
       choosing e slot c = Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = c, ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = act e, ChoosePermanents.secret = False}
       -- "It" after it is the one picked, and "another" other than that.
-      named slot c s = (Reference.bearing (Noun.conjuncts (ChosenPermanents.filter c)) s) {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = ChosenPermanents.count c /= HowMany.one, Scope.filled = Set.insert slot (Scope.filled s)}
+      named slot c s = (Reference.bearing (Noun.conjuncts (ChosenPermanents.filter c)) s) {Scope.antecedent = [slot], Scope.called = if ChosenPermanents.count c == HowMany.one then [] else Noun.callings (ChosenPermanents.filter c), Scope.gathered = Nothing, Scope.plural = ChosenPermanents.count c /= HowMany.one, Scope.filled = Set.insert slot (Scope.filled s)}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do

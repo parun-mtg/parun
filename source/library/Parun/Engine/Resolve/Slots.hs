@@ -850,7 +850,7 @@ effectPlayerRefs effect = case effect of
   Effect.Replace x -> durationPlayerRefs (Replace.duration x)
   Effect.SkipPhase (SkipPhase.MkSkipPhase ref _ _ duration _) -> ref : durationPlayerRefs duration
   Effect.PreventNextDamage x -> durationPlayerRefs (PreventNextDamage.duration x)
-  Effect.LaterPayment x -> durationPlayerRefs (LaterPayment.duration x) <> foldMap effectPlayerRefs (LaterPayment.effects x)
+  Effect.LaterPayment x -> LaterPayment.payer x : durationPlayerRefs (LaterPayment.duration x) <> foldMap effectPlayerRefs (LaterPayment.effects x)
   Effect.PreventAllDamage x -> durationPlayerRefs (PreventAllDamage.duration x)
   Effect.NextDamageInstance x -> durationPlayerRefs (NextDamageInstance.duration x)
   Effect.RedirectDamage x -> durationPlayerRefs (RedirectDamage.duration x)
@@ -1072,12 +1072,14 @@ exchangedObjectRefs :: ExchangedValue.ExchangedValue -> [ObjectRef.ObjectRef]
 exchangedObjectRefs value = case value of
   ExchangedValue.LifeTotal _ -> []
   ExchangedValue.Power ref -> [ref]
+  ExchangedValue.BasePower ref -> [ref]
   ExchangedValue.Toughness ref -> [ref]
 
 exchangedPlayerRefs :: ExchangedValue.ExchangedValue -> [PlayerRef.PlayerRef]
 exchangedPlayerRefs value = case value of
   ExchangedValue.LifeTotal ref -> [ref]
   ExchangedValue.Power _ -> []
+  ExchangedValue.BasePower _ -> []
   ExchangedValue.Toughness _ -> []
 
 -- WithinSlot takes both permanents out of one slot (CR 601.2c, 608.2d) and
@@ -1274,7 +1276,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- binds. The card-authored filters are reads too: the recipient description
   -- and CR 609.7b's source properties ride the installed row, and CR 609.7a's
   -- chosen-source predicate is asked once as this effect resolves.
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ effects) -> joinSlots [durationSlots duration, riderSlotsOf effects]
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects) -> joinSlots [durationSlots duration, riderSlotsOf effects]
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ _ whatRecipient _ chosenSource whatSource quantity rider) ->
     joinSlots
       [ durationSlots duration,
@@ -1467,7 +1469,7 @@ durationPlayerRefs duration = case duration of
   Duration.UntilPaid untilPaid -> [UntilPaid.payer untilPaid]
   Duration.UntilEndOfCombat -> []
   Duration.UntilEndOfCombatOnYourNextTurn -> []
-  Duration.UntilUsed _ -> []
+  Duration.UntilUsed _ _ -> []
   Duration.UntilEvent _ -> []
 
 -- CR 610.3: the one object whose leaving ends the move.
@@ -1500,7 +1502,7 @@ durationSlots duration = case duration of
   Duration.UntilEndOfCombatOnYourNextTurn -> Map.empty
   -- Expiry.WhenUsed reads the effect's own Filter, walked wherever that
   -- effect's payload is. The slot it may name is WRITTEN (boundSlots).
-  Duration.UntilUsed _ -> Map.empty
+  Duration.UntilUsed _ _ -> Map.empty
   -- CR 611.2a: a criterion may name a seat by slot, which
   -- Parun.Engine.Expiry.arm bakes.
   Duration.UntilEvent DurationEvent.SourceTurnedFaceDown -> Map.empty
@@ -2107,7 +2109,7 @@ ownSlotsAreExhaustive effect = case effect of
       && Foldable.all Quantity.slotsAreExhaustive (snd (replacementRowReads re))
       && Foldable.all slotsAreExhaustive (replacementRowEffects re)
   Effect.SkipPhase (SkipPhase.MkSkipPhase _ _ _ duration count) -> durationSlotsAreExhaustive duration && Quantity.slotsAreExhaustive count
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ effects) -> durationSlotsAreExhaustive duration && Foldable.all slotsAreExhaustive effects
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects) -> durationSlotsAreExhaustive duration && Foldable.all slotsAreExhaustive effects
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ _ _ _ _ _ quantity rider) ->
     durationSlotsAreExhaustive duration && Quantity.slotsAreExhaustive quantity && Foldable.all slotsAreExhaustive rider
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ _ _ _ _ _ rider _) ->
@@ -2252,7 +2254,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.UntilPaid _ -> True
   Duration.UntilEndOfCombat -> True
   Duration.UntilEndOfCombatOnYourNextTurn -> True
-  Duration.UntilUsed _ -> True
+  Duration.UntilUsed _ _ -> True
   Duration.UntilEvent _ -> True
 
 conditionSlotsAreExhaustive :: Condition.Type.Condition -> Bool
@@ -2402,7 +2404,7 @@ hasRead wanted =
         Effect.Replace (Replace.MkReplace _ _ _ _ re) -> hasRead wanted (replacementRowEffects re) || Foldable.any (Quantity.hasRead wanted) (snd (replacementRowReads re))
         Effect.SkipPhase skipPhase -> Quantity.hasRead wanted (SkipPhase.count skipPhase)
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ quantity rider) -> Quantity.hasRead wanted quantity || hasRead wanted (Foldable.toList rider)
-        Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ effects) -> hasRead wanted (Foldable.toList effects)
+        Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects) -> hasRead wanted (Foldable.toList effects)
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ amount _ _ _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) amount
@@ -2699,7 +2701,7 @@ boundSlots effect = case effect of
   Effect.SkipPhase {} -> Set.empty
   -- CR 615.5's rider is an effect list, so a name IT authors is this card's.
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ _ rider) -> foldMap boundSlots rider
-  Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ effects) -> foldMap boundSlots effects
+  Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects) -> foldMap boundSlots effects
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.RedirectDamage {} -> Set.empty
@@ -2757,7 +2759,7 @@ boundSlots effect = case effect of
   Effect.ArmDelayedTrigger {} -> Set.empty
   -- CR 611.2a: the spell whose cast uses the grant up, bound after this
   -- resolution by Parun.Engine.Cast.bindUser.
-  Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed slot) _ _) -> foldMap Set.singleton slot
+  Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed slot _) _ _) -> foldMap Set.singleton slot
   Effect.AffectPlayers {} -> Set.empty
   Effect.RequireBlock {} -> Set.empty
   Effect.Prohibit {} -> Set.empty

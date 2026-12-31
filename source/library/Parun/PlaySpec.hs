@@ -358,9 +358,9 @@ spec s registry = Spec.describe s "Play" $ do
   Spec.it s "CR 701.22a / 701.25a / 706.1 a scry and a surveil are told, a roll only by its result" $ do
     gs <- started s registry
     let logged =
-          [ GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 2 Nothing),
+          [ GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 2 Nothing Seq.empty),
             GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Surveil S.bob Nothing),
-            GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 4 (Just 4)),
+            GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 4 (Just 4) Seq.empty),
             GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.sides = 6, DieResult.result = 4, DieResult.reading = RollReading.FinalResult},
             GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.sides = 6, DieResult.result = 4, DieResult.reading = RollReading.NaturalResult}
           ]

@@ -84,25 +84,32 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Alicorn and
--- Pony (Princess Twilight Sparkle), Brainiac (Painiac), Chicken (Robot
--- Chicken), Clamfolk (Clam-I-Am), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die
--- (Pippa, Duchess of Dice's token), Elves (Elvish Impersonators), Fan (The
--- Sphere's token), Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna),
--- Shrimp (Auspicious Aquarium's list) and planar types (Mojave Desert). An
--- object printed with one keeps it, but no enumeration of a family reaches it.
+-- | Printed on an un-card or a playtest card, in no CR 205.3 list: Alicorn and
+-- Pony (Princess Twilight Sparkle), Brainiac (Painiac), Cephalid and Nautilid
+-- (Khod, Etlan Shiis Envoy), Chicken (Robot Chicken), Clamfolk (Clam-I-Am),
+-- Cloud (Barry's Land), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa,
+-- Duchess of Dice's token), Elves (Elvish Impersonators), Fan (The Sphere's
+-- token), Gorilla (Gorilla Tactics' token), Key (Corrupted Key), Note (Saheeli,
+-- Poet's Muse's token), Pigeon (New Coopenna), Shrimp (Auspicious Aquarium's
+-- list) and planar types (Mojave Desert). An object printed with one keeps it,
+-- but no enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
     [ Subtype.Alicorn,
       Subtype.Brainiac,
+      Subtype.Cephalid,
       Subtype.Chicken,
       Subtype.Clamfolk,
+      Subtype.Cloud,
       Subtype.Cyborg,
       Subtype.Deb,
       Subtype.Die,
       Subtype.Elves,
       Subtype.Fan,
+      Subtype.Gorilla,
+      Subtype.Key,
+      Subtype.Nautilid,
       Subtype.Note,
       Subtype.Pigeon,
       Subtype.Pony,
@@ -138,6 +145,7 @@ everyInRules = filter inRules [minBound ..]
 isLandType :: Subtype.Subtype -> Bool
 isLandType subtype = case subtype of
   Subtype.Cave -> True
+  Subtype.Cloud -> True
   Subtype.Desert -> True
   Subtype.Forest -> True
   Subtype.Gate -> True
@@ -206,6 +214,7 @@ correlatedCardTypes subtype
       Subtype.Incubator -> Set.singleton CardType.Artifact
       Subtype.Infinity -> Set.singleton CardType.Artifact
       Subtype.Junk -> Set.singleton CardType.Artifact
+      Subtype.Key -> Set.singleton CardType.Artifact
       Subtype.Lander -> Set.singleton CardType.Artifact
       Subtype.Map -> Set.singleton CardType.Artifact
       Subtype.Mutagen -> Set.singleton CardType.Artifact

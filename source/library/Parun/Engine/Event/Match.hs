@@ -88,6 +88,7 @@ import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.Copies as Copies
+import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
@@ -2177,11 +2178,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- "For the first time each turn" counts acts the bearer was not there
         -- to see (Whispering Snitch's ruling of 2018-10-05;
         -- whispering-snitch-does-not-fire-when-a-surveil-before-it-entered-was-the-first).
-        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched frequency) ->
-          let admits e = case Game.actOf e of
+        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched frequency others) ->
+          let besides e = case e of
+                GameEvent.CountedAct counted -> Foldable.any (/= bearer) (CountedAct.cards counted)
+                _ -> False
+              admits e = case Game.actOf e of
                 Just acted ->
                   PlayerActed.action acted == PlayerActed.action watched
                     && PlayerRelation.holds (Game.teams gs) (PlayerActed.player watched) you (PlayerActed.player acted)
+                    && (not others || besides e)
                 Nothing -> False
            in admits event && case frequency of
                 TriggerFrequency.EveryTime -> True

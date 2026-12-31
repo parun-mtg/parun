@@ -175,6 +175,8 @@ reckoning g =
              in back (Grammar.render g s {Scope.reckoning = True, Scope.reckoned = reverse (Maybe.mapMaybe binding bound) <> Scope.reckoned s} others)
                   -- One two of the instructions share is theirs to word.
                   <> (Monad.guard (SharedAmount.paired es) *> back (Grammar.render g s {Scope.reckoning = True} es))
+                  -- An entry's wording says the numbers it binds.
+                  <> (Monad.guard (not (Foldable.null bound)) *> back (Grammar.render PhraseBook.instructions s {Scope.reckoning = True} es))
         }
 
 -- | What "you may" is never said of. A pile's words come first of all, a card in
@@ -325,7 +327,7 @@ commands mood =
     Grammar.only Offer.elected,
     Picking.picked Counters.counters,
     Grammar.only Counters.distributed,
-    Grammar.only (Counters.numbered Counters.uncounting),
+    Counters.uncounted,
     Grammar.only (Counters.numbered Counters.clearing),
     Grammar.only (Counters.numbered Counters.sundry),
     Grammar.only Counters.moving,
@@ -589,7 +591,7 @@ permitted =
 -- 'Payment.gated' reads.
 accepted :: Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
 accepted place =
-  let whole = Sentence.two optional (Conditional.following place branching)
+  let whole = Sentence.two (Grammar.choice [optional, Counters.exacting]) (Conditional.following place branching)
       gated = Payment.gated branching
    in whole {Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Attempt.readings (Grammar.parse gated s t))) *> Grammar.parse whole s t}
 
