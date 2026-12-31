@@ -1,0 +1,31 @@
+{
+  "description": "CR 608.2d Gurzigost's controller chooses as the ability resolves, so a blocked Gurzigost deals its damage to the player and nobody is asked as it does (its 2008-04-01 ruling)",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "hand": [{ "card": "Hill Giant", "label": "spare" }],
+        "battlefield": [
+          { "card": "Gurzigost", "label": "beast", "ready": true },
+          { "card": "Forest", "label": "f1", "ready": true },
+          { "card": "Forest", "label": "f2", "ready": true }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Rotting Mastodon", "label": "mastodon", "ready": true }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$beast"] } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": { "$mastodon": ["$beast"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": { "Activate": { "object": "$beast", "ability": 0, "mana": ["$f1", "$f2"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 14 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Damage": { "object": "$mastodon", "damage": 0 } } }
+  ]
+}

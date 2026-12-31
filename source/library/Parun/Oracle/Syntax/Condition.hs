@@ -638,7 +638,7 @@ standing ofSource sourceStatus =
                   _ -> Nothing
               _ -> Nothing
           )
-          (Grammar.admitting (const (not . arrival)) (Past.did Oracle.Filter.Singular))
+          (Grammar.admitting (const (not . arrival)) (Grammar.choice [Past.did Oracle.Filter.Singular, Noun.fought Oracle.Filter.Singular]))
       arrival f = case f of
         Filter.Not g -> arrival g
         Filter.EnteredThisTurn _ -> True
