@@ -356,6 +356,7 @@ import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
@@ -2269,9 +2270,9 @@ freezeCounters viewOf context gs resolving source =
 -- naming then. A PlayerRef naming no one seat is left standing and names
 -- nobody.
 --
--- Unprinted: an AtGrant anywhere but a granted triggered ability's trigger,
--- its "may" and either-or askers and its effects' player and object
--- references, or one around a choice or a random pick (CR 608.2d), left
+-- Unprinted: an AtGrant anywhere but a granted triggered ability's trigger, a
+-- granted ability's "may" and either-or askers and its effects' player and
+-- object references, or one around a choice or a random pick (CR 608.2d), left
 -- standing too; Parun.FilterPositionLintSpec's AtGrant sweep keeps both out of
 -- card data.
 bakeAtGrant :: (PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId) -> (ObjectRef.ObjectRef -> [ObjectId.ObjectId]) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)
@@ -4607,19 +4608,20 @@ withEnteringHeldOff act = do
       State.modify' (\g -> g {GameState.battlefield = Set.union (GameState.battlefield g) held})
       pure result
 
--- | Opens the throw being made (Scratch.throwing) for
--- ActivationRestriction.DuringThrow and Effect.Rethrow while `act` runs,
--- answering beside it who is to throw it again. Closed by dropping it alone: a
--- roll nested in `act` can ask for a throw further out.
-withThrowing :: Game.Type.Game a -> Game.Type.Game (a, [PlayerId.PlayerId])
-withThrowing act = do
+-- | Opens the throw being made (Scratch.throwing), as it shows and over the die
+-- or coin at this place, for ActivationRestriction.DuringThrow and
+-- Effect.Rethrow while `act` runs, answering beside it which places are to be
+-- thrown again and by whom. Closed by dropping it alone: a roll nested in `act`
+-- can ask for a throw further out.
+withThrowing :: Natural.Type.Natural -> ThrownBeside.ThrownBeside -> Game.Type.Game a -> Game.Type.Game (a, [(Natural.Type.Natural, PlayerId.PlayerId)])
+withThrowing place showing act = do
   let set open = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = open}})
   scratch <- State.gets GameState.scratch
   let die = do
         oid <- Scratch.thrownFor scratch >>= Recipient.objectOf
         Monad.guard (Set.member oid (Scratch.rerolling scratch))
         pure oid
-  set (OpenThrow.MkOpenThrow {OpenThrow.die = die, OpenThrow.askedBy = []} : Scratch.throwing scratch)
+  set (OpenThrow.MkOpenThrow {OpenThrow.die = die, OpenThrow.place = place, OpenThrow.showing = showing, OpenThrow.askedBy = []} : Scratch.throwing scratch)
   result <- act
   (here, outer) <- State.gets (List.splitAt 1 . Scratch.throwing . GameState.scratch)
   set outer
@@ -4941,22 +4943,23 @@ changeLifeByDelta settle pid delta =
 -- CR 400.11b: where a card a search found outside the game arrives, and whether
 -- it is shown (CR 701.23e), for a destination that can take one. Nothing for
 -- the rest, which then offers nothing out there: only Invasion of Arcavios and
--- Turtles Forever search outside the game (MTGJSON, 2026-08-23); a search
--- sending a card from out there onto the battlefield would refute it.
+-- Turtles Forever search outside the game, and Grizzled Huntmaster chooses there
+-- (MTGJSON, 2026-12-28); a search sending a card from out there onto the
+-- battlefield would refute it.
 --
 -- Just Nothing arrives nowhere: CR 400.11 keeps the card out there until a
--- later clause brings it in (Event.holdFound).
+-- later clause brings it in, if one does (Event.holdFound).
 outsideArrival :: SearchDestination.SearchDestination -> Maybe (Maybe OutsideDestination.OutsideDestination, Bool)
 outsideArrival destination = case destination of
   SearchDestination.RevealThenHand -> Just (Just OutsideDestination.Hand, True)
   SearchDestination.Hand -> Just (Just OutsideDestination.Hand, False)
   SearchDestination.Reveal -> Just (Nothing, True)
+  SearchDestination.Stay -> Just (Nothing, False)
   SearchDestination.Battlefield -> Nothing
   SearchDestination.BattlefieldTapped -> Nothing
   SearchDestination.Exile -> Nothing
   SearchDestination.BattlefieldAttachedOrHand -> Nothing
   SearchDestination.BattlefieldAttached -> Nothing
-  SearchDestination.Stay -> Nothing
   SearchDestination.RevealThenTop -> Nothing
   SearchDestination.Top {} -> Nothing
 

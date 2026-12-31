@@ -14,6 +14,7 @@ import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.BecomeCopy as BecomeCopy
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
@@ -363,7 +364,7 @@ data Effect card ability
   | -- | CR 506.4: remove the permanents named from combat; may unblock attackers (CR 509.1h).
     RemoveFromCombat RemoveFromCombat.RemoveFromCombat
   | -- | CR 509.1h: the slot's attacking creature becomes blocked, by nothing.
-    BecomesBlocked SlotName.SlotName
+    BecomesBlocked BecomesBlocked.BecomesBlocked
   | -- | CR 509.3a: the creature named blocks an attacking creature the controller chooses.
     BlockAttacker ObjectRef.ObjectRef
   | -- | CR 508.4: the creatures named are now attacking, each what the payload says.

@@ -43,7 +43,7 @@ unreserved =
 make :: Text.Text -> Either Text.Text CounterName.CounterName
 make text
   | Text.null text = Left (Text.pack "CounterName: a counter's name must not be empty")
-  | Set.member text reserved || powerToughnessSpelling text =
+  | Set.member text reserved || powerToughnessSpelling text || baseSpelling text =
       Left
         ( Text.pack "CounterName: CR 122.1 makes counters with the same name interchangeable, and Parun.Types.CounterKind already names "
             <> text
@@ -67,8 +67,8 @@ reserved = foldMap spellings [minBound .. maxBound]
 --
 -- 'CounterKindFamily.Named' answers the empty set, since reserving the names
 -- 'make' checks would reserve every name. 'CounterKindFamily.PowerToughness'
--- does too, its open set of spellings rejected by 'powerToughnessSpelling'
--- instead.
+-- and 'CounterKindFamily.BasePowerToughness' do too, their open sets of
+-- spellings rejected by 'powerToughnessSpelling' and 'baseSpelling' instead.
 spellings :: CounterKindFamily.CounterKindFamily -> Set.Set Text.Text
 spellings family =
   let one = Set.singleton . Text.pack
@@ -112,6 +112,7 @@ spellings family =
         -- CR 122.1a's +X/+Y is an open set of spellings, so 'make' rejects the
         -- pattern instead ('powerToughnessSpelling').
         CounterKindFamily.PowerToughness -> Set.empty
+        CounterKindFamily.BasePowerToughness -> Set.empty
         CounterKindFamily.Named -> Set.empty
 
 -- | Parun.Engine.Keyword.familyOf's twin, one layer down because 'reserved' is
@@ -138,6 +139,7 @@ familyOf kind = case kind of
   CounterKind.Stun -> CounterKindFamily.Stun
   CounterKind.Level -> CounterKindFamily.Level
   CounterKind.Hone -> CounterKindFamily.Hone
+  CounterKind.BasePowerToughness _ _ -> CounterKindFamily.BasePowerToughness
   CounterKind.UnsafePowerToughness _ _ -> CounterKindFamily.PowerToughness
   CounterKind.Named _ -> CounterKindFamily.Named
 
@@ -151,3 +153,8 @@ powerToughnessSpelling text =
    in case Text.Extra.splitOn (pure '/') text of
         [power, toughness] -> signed power && signed toughness
         _ -> False
+
+-- | The "base power 4" or "base toughness 4" spelling, which
+-- 'Parun.Types.CounterKind.BasePowerToughness' already names.
+baseSpelling :: Text.Text -> Bool
+baseSpelling text = Foldable.any (\word -> Text.isPrefixOf (Text.pack word) text) ["base power ", "base toughness "]

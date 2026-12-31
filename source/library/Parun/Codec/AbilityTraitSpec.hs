@@ -24,3 +24,9 @@ spec s = Spec.describe s "Parun.Codec.AbilityTrait" $ do
       AbilityTrait.codec
       AbilityTrait.IsManaAbility
       " {\"type\":\"IsManaAbility\"} "
+  Spec.it s "IsNotKeyword" $
+    CommonSpec.assertCodec
+      s
+      AbilityTrait.codec
+      AbilityTrait.IsNotKeyword
+      " {\"type\":\"IsNotKeyword\"} "

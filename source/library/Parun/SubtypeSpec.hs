@@ -103,6 +103,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
                 "New Coopenna",
                 "New York",
                 "Note",
+                "Omenpath",
                 "Pigeon",
                 "Pony",
                 "Schoolyard",
@@ -111,6 +112,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
                 "Shrimp",
                 "Sothera System",
                 "Thunder Junction",
+                "Ulamog's",
                 "You"
               ]
           )

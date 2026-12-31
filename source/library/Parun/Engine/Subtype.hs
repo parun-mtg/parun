@@ -112,9 +112,11 @@ printedOnly =
       Subtype.Naga, -- Hish of the Snake Cult's text
       Subtype.Nautilid, -- Khod, Etlan Shiis Envoy
       Subtype.Note, -- Saheeli, Poet's Muse's token
+      Subtype.Omenpath, -- Omenpath to Naya
       Subtype.Pigeon, -- New Coopenna
       Subtype.Pony, -- Princess Twilight Sparkle
       Subtype.Shrimp, -- Auspicious Aquarium's list
+      Subtype.Ulamogs, -- Processing Plant
       Subtype.You, -- Liliana's Undead Minion
       -- The planar types (Mojave Desert).
       Subtype.Amsterdam,
@@ -157,6 +159,7 @@ isLandType subtype = case subtype of
   Subtype.Locus -> True
   Subtype.Mine -> True
   Subtype.Mountain -> True
+  Subtype.Omenpath -> True
   Subtype.Plains -> True
   Subtype.Planet -> True
   Subtype.PowerPlant -> True
@@ -164,6 +167,7 @@ isLandType subtype = case subtype of
   Subtype.Swamp -> True
   Subtype.Tower -> True
   Subtype.Town -> True
+  Subtype.Ulamogs -> True
   Subtype.Urzas -> True
   _ -> False
 

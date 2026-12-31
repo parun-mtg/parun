@@ -97,6 +97,7 @@ import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BlockCost as BlockCost
@@ -241,6 +242,7 @@ import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.Layer as Layer
@@ -702,6 +704,7 @@ phasePatternOffends replacement = case replacement of
     (ControllerRelation.NamedBySource SourcePlayer.Attacking) -> False
     (ControllerRelation.NamedBySource SourcePlayer.AttackedThisTurn) -> False
     (ControllerRelation.NamedBySource SourcePlayer.Owner) -> False
+    (ControllerRelation.NamedBySource SourcePlayer.Controller) -> False
     ControllerRelation.Neighbor _ _ -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
@@ -1392,6 +1395,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.SetMaximumHandSize _ -> False
   PlayerEffect.IncreaseMaximumHandSize _ -> False
   PlayerEffect.IncreaseDevotion _ -> False
+  PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
   PlayerEffect.DontLoseUnspentMana {} -> False
   PlayerEffect.LoseLifeForUnspentMana -> False
@@ -1474,6 +1478,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.SetMaximumHandSize _ -> False
   PlayerEffect.IncreaseMaximumHandSize _ -> False
   PlayerEffect.IncreaseDevotion _ -> False
+  PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
   PlayerEffect.DontLoseUnspentMana {} -> False
   PlayerEffect.LoseLifeForUnspentMana -> False
@@ -1968,7 +1973,7 @@ effectObjectRefs effect =
         Effect.BlockAttacker ref -> read_ [ref]
         Effect.ReselectAttack payload -> read_ [ReselectAttack.creature payload]
         Effect.JoinAttack payload -> read_ [JoinAttack.creature payload]
-        Effect.BecomesBlocked {} -> []
+        Effect.BecomesBlocked payload -> read_ [BecomesBlocked.attackers payload]
         -- The pair comes out of a target slot, not an ObjectRef.
         Effect.SwitchBlockers {} -> []
         Effect.ExchangeBlocks {} -> []
@@ -2577,7 +2582,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Fight (Fight.MkFight one two _ _ False) -> [one, two]
           Effect.Fight (Fight.MkFight _ _ _ _ True) -> []
           Effect.ChangeText (ChangeText.MkChangeText _ _ slot _) -> [slot]
-          Effect.BecomesBlocked slot -> [slot]
+          Effect.BecomesBlocked payload -> Foldable.toList (BecomesBlocked.by payload)
           Effect.Designate (Designate.MkDesignate _ slot _) -> [slot]
           Effect.RollDie rollDie -> Foldable.toList (RollDie.store rollDie)
           Effect.RerollStoredResults slot -> [slot]
@@ -2783,16 +2788,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       ( clashes
           [ Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Zone.Exile EntryRiders.defaultValue (Just exiledSlot) Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled),
-            Effect.BecomesBlocked exiledSlot
+            Effect.BecomeProtector exiledSlot
           ]
       )
       "a singular read of a plurally bound slot is caught"
-    -- Neither BecomesBlocked nor MoveToZone is the only half. The enumeration above IS
-    -- the lint, so a fence only BecomesBlocked's slot could trip would leave every
+    -- Neither BecomeProtector nor MoveToZone is the only half. The enumeration above IS
+    -- the lint, so a fence only BecomeProtector's slot could trip would leave every
     -- other one-object instruction open. Paired with the board below, which
     -- differs in the slot name alone, so what catches is the intersection rather
     -- than `clashes` answering True for any two effects.
-    Spec.assertBool s (clashes [destruction, giving destroyedSlot]) "a singular read outside BecomesBlocked is caught"
+    Spec.assertBool s (clashes [destruction, giving destroyedSlot]) "a singular read outside BecomeProtector is caught"
     Spec.assertBool s (not (clashes [destruction, giving elsewhereSlot])) "a singular read of another slot is left alone"
     -- One effect, both postures: ExileHaunting's host is a legalOne read and
     -- its haunting card a group-tolerant one (slotGroup first, CR 731.3c), so
@@ -3961,10 +3966,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           pure (ForEach.slot loop)
         -- Or for the cards an earlier move took along with the Auras attached
         -- to its host, the host gone by then: Flickerform's "the other cards
-        -- exiled this way".
+        -- exiled this way". Or for the Aura granting the ability that moves
+        -- it: Meandered Towershell.
         auraMoveSlots face = do
           Effect.MoveToZone move <- CardSpec.cardResolutionEffects face
-          Monad.guard (attachedAuras (MoveToZone.ref move))
+          Monad.guard (attachedAuras (MoveToZone.ref move) || (MoveToZone.ref move == ObjectRef.InSlot Binding.grantingPermanent && Foldable.elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine face))))
           Maybe.maybeToList (MoveToZone.slot move)
         attachedAuras ref = case ref of
           ObjectRef.AttachedToBound bound -> requires [Subtype.Type.Aura] (AttachedToBound.filter bound)
@@ -4837,6 +4843,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- that prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (isUnpreventable . snd) . cardPlayerScopes) . snd) pool) "the pool has a card printing unpreventable damage"
     Spec.assertEqWith s "CR 615.12 names no player, so its carrier is scoped to every player" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Parun.Engine.Resolve.Effect's land offers play a land with madness without
+  -- paying; Madlands' {0} is nothing to pay.
+  Spec.it s "no land has a madness cost but {0}" $ do
+    let free = KeywordCost.Stated (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [])
+        dearer cost keyword = case keyword of
+          Keyword.Madness stated -> stated /= cost
+          _ -> False
+        offends cost surveyed =
+          let face = CardSpec.ownFace surveyed
+           in Set.member CardType.Land (TypeLine.types (Face.typeLine face)) && Foldable.any (dearer cost) (Face.keywordSet face)
+    Spec.assertBool s (Foldable.any (Foldable.any (offends (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) . snd) pool) "setup: Madlands is a land with madness"
+    Spec.assertEqWith s "played without paying" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends free) . snd) pool)) []
   -- See devotionIncreaseOffends; Altar of the Pantheon is the card that
   -- prints one, and rescoped to every player it is what the lint rejects.
   Spec.it s "no card authors a devotion increase Parun.Engine.Devotion cannot read" $ do
@@ -6753,6 +6771,7 @@ namesOneGraveyard scope = case scope of
   ZoneScope.Scoped (PlayerScope.InRole (PlayerRole.Holding _)) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Chosen) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Owner) -> True
+  ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Controller) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Enchanted) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.HostController) -> True
   -- CR 508.5a: one specific defending player.

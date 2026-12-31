@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
@@ -268,4 +269,4 @@ removed =
 
 -- | "Target unblocked attacking creature becomes blocked" (CR 509.1h).
 obstructed :: Grammar Effect
-obstructed = Grammar.embed Effect.BecomesBlocked (\e -> case e of Effect.BecomesBlocked slot -> Just slot; _ -> Nothing) (Grammar.after (Reference.targetPermanent Oracle.Filter.Singular) " becomes blocked")
+obstructed = Grammar.embed (\slot -> Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked (ObjectRef.InSlot slot) Nothing)) (\e -> case e of Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked (ObjectRef.InSlot slot) Nothing) -> Just slot; _ -> Nothing) (Grammar.after (Reference.targetPermanent Oracle.Filter.Singular) " becomes blocked")
