@@ -3078,7 +3078,7 @@ damageRewriteChildren c rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> pure rewrite
   DamageRewrite.PreventAllBut _ -> pure rewrite
   DamageRewrite.PreventHalf _ -> pure rewrite
-  DamageRewrite.PreventUpTo span_ most -> DamageRewrite.PreventUpTo span_ <$> replacementQuantity c most
+  DamageRewrite.PreventUpTo span_ least most -> DamageRewrite.PreventUpTo span_ least <$> replacementQuantity c most
   DamageRewrite.Scale scaling -> DamageRewrite.Scale <$> scalingChildren c scaling
   DamageRewrite.Redirect destination -> DamageRewrite.Redirect <$> traverse (replacementRecipient c) destination
   DamageRewrite.RedirectNext amount destination -> DamageRewrite.RedirectNext amount <$> traverse (replacementRecipient c) destination

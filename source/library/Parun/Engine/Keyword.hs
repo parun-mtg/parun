@@ -710,7 +710,7 @@ expansionOf keyword = case keyword of
                           DamagePattern.boundRecipient = Nothing,
                           DamagePattern.whatAmount = Nothing
                         },
-                    DamageR.rewrite = DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Quantity.Literal (toInteger n)),
+                    DamageR.rewrite = DamageRewrite.PreventUpTo CeilingSpan.EachRecipient Nothing (Quantity.Literal (toInteger n)),
                     DamageR.riders = Seq.empty,
                     DamageR.optional = False,
                     DamageR.eachSource = False
