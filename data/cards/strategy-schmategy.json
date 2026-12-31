@@ -96,7 +96,6 @@
                                 }
                               }
                             ],
-                            "individually": true,
                             "slot": "once",
                             "upTo": {
                               "type": "AtMost",
@@ -154,7 +153,6 @@
                                 }
                               }
                             ],
-                            "individually": true,
                             "slot": "once",
                             "upTo": {
                               "type": "AtMost",
@@ -195,83 +193,126 @@
                           }
                         },
                         {
-                          "type": "ForEachNumber",
+                          "type": "DealDamage",
                           "value": {
-                            "body": [
+                            "parts": [
                               {
-                                "type": "DealDamage",
-                                "value": {
-                                  "parts": [
-                                    {
-                                      "quantity": {
-                                        "type": "Literal",
-                                        "value": 3
-                                      },
-                                      "ref": {
-                                        "type": "EachMatching",
-                                        "value": {
-                                          "type": "HasCardType",
-                                          "value": "Creature"
-                                        }
-                                      }
+                                "quantity": {
+                                  "type": "Times",
+                                  "value": {
+                                    "factor": {
+                                      "type": "Literal",
+                                      "value": 3
                                     },
-                                    {
-                                      "quantity": {
-                                        "type": "Literal",
-                                        "value": 3
-                                      },
-                                      "ref": {
-                                        "type": "Players",
+                                    "quantity": {
+                                      "type": "NonNegative",
+                                      "value": {
+                                        "type": "AtMost",
                                         "value": {
-                                          "players": {
-                                            "type": "Relative",
-                                            "value": "AnyPlayer"
+                                          "limits": [
+                                            {
+                                              "type": "Plus",
+                                              "value": {
+                                                "left": {
+                                                  "type": "Literal",
+                                                  "value": 5
+                                                },
+                                                "right": {
+                                                  "type": "Negate",
+                                                  "value": {
+                                                    "type": "InSlot",
+                                                    "value": "result"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ],
+                                          "quantity": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "InSlot",
+                                                "value": "result"
+                                              },
+                                              "right": {
+                                                "type": "Literal",
+                                                "value": -3
+                                              }
+                                            }
                                           }
                                         }
                                       }
                                     }
-                                  ]
+                                  }
+                                },
+                                "ref": {
+                                  "type": "EachMatching",
+                                  "value": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  }
                                 }
-                              }
-                            ],
-                            "individually": true,
-                            "slot": "once",
-                            "upTo": {
-                              "type": "AtMost",
-                              "value": {
-                                "limits": [
-                                  {
-                                    "type": "Plus",
-                                    "value": {
-                                      "left": {
-                                        "type": "Literal",
-                                        "value": 5
-                                      },
-                                      "right": {
-                                        "type": "Negate",
+                              },
+                              {
+                                "quantity": {
+                                  "type": "Times",
+                                  "value": {
+                                    "factor": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "quantity": {
+                                      "type": "NonNegative",
+                                      "value": {
+                                        "type": "AtMost",
                                         "value": {
-                                          "type": "InSlot",
-                                          "value": "result"
+                                          "limits": [
+                                            {
+                                              "type": "Plus",
+                                              "value": {
+                                                "left": {
+                                                  "type": "Literal",
+                                                  "value": 5
+                                                },
+                                                "right": {
+                                                  "type": "Negate",
+                                                  "value": {
+                                                    "type": "InSlot",
+                                                    "value": "result"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ],
+                                          "quantity": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "InSlot",
+                                                "value": "result"
+                                              },
+                                              "right": {
+                                                "type": "Literal",
+                                                "value": -3
+                                              }
+                                            }
+                                          }
                                         }
                                       }
                                     }
                                   }
-                                ],
-                                "quantity": {
-                                  "type": "Plus",
+                                },
+                                "ref": {
+                                  "type": "Players",
                                   "value": {
-                                    "left": {
-                                      "type": "InSlot",
-                                      "value": "result"
-                                    },
-                                    "right": {
-                                      "type": "Literal",
-                                      "value": -3
+                                    "players": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
                                     }
                                   }
                                 }
                               }
-                            }
+                            ]
                           }
                         },
                         {
@@ -312,7 +353,6 @@
                                 }
                               }
                             ],
-                            "individually": true,
                             "slot": "once",
                             "upTo": {
                               "type": "AtMost",

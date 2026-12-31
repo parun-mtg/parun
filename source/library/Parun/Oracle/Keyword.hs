@@ -595,7 +595,7 @@ landwalk self walked = case walked of
   f -> do
     p <- Filter.phrase f (keywordWord self)
     adjectives <- Filter.adjectiveText Filter.Singular (Filter.adjectives p)
-    -- "Snow-covered" on an un-card (Old Fogey), which had no CR 205.4g errata.
+    -- Old Fogey's "snow-covered plainswalk", its only wording in Oracle text.
     before <- adjectives : fmap (Text.pack "snow-covered" :) (Maybe.maybeToList (List.stripPrefix [Text.pack "snow"] adjectives))
     word <- case (Filter.nouns p, Filter.qualifiers p, f) of
       ([], [], _) -> [Text.pack "landwalk"]

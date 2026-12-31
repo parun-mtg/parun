@@ -86,8 +86,9 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 
 -- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Brainiac
 -- (Painiac), Clamfolk (Clam-I-Am), Die (Pippa, Duchess of Dice's token), Elves
--- (Elvish Impersonators), Fan (The Sphere's token), Pigeon (New Coopenna) and planar types (Mojave Desert). An object printed
--- with one keeps it, but no enumeration of a family reaches it.
+-- (Elvish Impersonators), Fan (The Sphere's token), Pigeon (New Coopenna) and
+-- planar types (Mojave Desert). An object printed with one keeps it, but no
+-- enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList

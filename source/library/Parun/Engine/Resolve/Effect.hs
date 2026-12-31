@@ -1848,10 +1848,10 @@ throwSettled runSubgame roll perDie = do
       -- opens each die, and `settling` takes the dice once the offers are done.
       --
       -- A unit of several dice is Krark's Thumb's "flip two coins and ignore
-      -- one" carried across by Pokey: one of them is kept, chosen once every
-      -- die is up (CR 706.4). Elided where they agree: the same number thrown
-      -- by the same player with the same face. FILTERED, NOT TRUSTED: an index
-      -- past the end keeps the first die.
+      -- one" carried across by Pokey, or Krark's Other Thumb's own: one of them
+      -- is kept, chosen once every die is up (CR 706.4). Elided where they
+      -- agree: the same number thrown by the same player with the same face.
+      -- FILTERED, NOT TRUSTED: an index past the end keeps the first die.
       --
       -- Each die keeps the player who threw its final natural result, which a
       -- Goblin Bookie reroll can make another seat's, so dice tied for

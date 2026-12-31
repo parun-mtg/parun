@@ -1195,7 +1195,8 @@ phasesReversed pid gs = odd (Foldable.length (filter ((== PlayerEffect.PhasesRev
 
 -- | CR 514.2: do "until end of turn" and "this turn" effects outlast this
 -- cleanup step (Staying Power)? Read for every player, the effects being no
--- one player's.
+-- one player's. Once it has gone they end at the next cleanup step
+-- (docs/decisions/when-effects-staying-power-kept-end.md).
 turnEffectsLast :: GameState.GameState -> Bool
 turnEffectsLast gs = Foldable.any (\pid -> Foldable.any ((== PlayerEffect.TurnEffectsDontEnd) . snd) (applying pid gs)) (Game.stillPlaying gs)
 
