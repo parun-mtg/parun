@@ -295,14 +295,14 @@ data Face card = MkFace
     -- This window reveals each card at most once (CR 103.6b;
     -- Parun.MulliganSpec's "a card revealed first may still begin").
     openingHandActions :: [HandAction.HandAction card],
-    -- | CR 902.7 / 315.5a: actions taken unasked from the command zone as the game begins.
+    -- | CR 902.7 / 315.5a / 103.3: a vanguard's or conspiracy's are taken unasked, a deck card's offered.
     --
-    -- Not implemented: such an action on a card that is neither a vanguard nor
-    -- a conspiracy, which takeGameStartActions does not look for (Buried Ogre,
-    -- printed and not in the pool, #9918), or one carrying a HandAction
-    -- condition, which it does not read. Parun.EffectLintSpec's "only a
-    -- vanguard or a conspiracy acts as the game begins, unconditionally" keeps
-    -- both out of card data.
+    -- The offer is Parun.Engine.Mulligan.deckActions' (Buried Ogre).
+    --
+    -- Unprinted: a HandAction condition on a vanguard's or conspiracy's, which
+    -- takeGameStartActions does not read, or a deck card's that leaves it in
+    -- the deck. Parun.EffectLintSpec's "only a vanguard or a conspiracy acts as
+    -- the game begins without leaving the deck" keeps both out of card data.
     gameStartActions :: [HandAction.HandAction card],
     -- | CR 116.2: the special actions this face's printed text grants.
     --

@@ -182,18 +182,21 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "IsBound",
-                              "value": "put"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Equipment"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "put"
                             }
                           }
                         },

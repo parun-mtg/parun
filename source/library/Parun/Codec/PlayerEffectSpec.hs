@@ -2,6 +2,7 @@
 
 module Parun.Codec.PlayerEffectSpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -69,6 +70,7 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
@@ -853,6 +855,14 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       (PlayerEffect.Precluded GameOutcome.Win)
       " {\"type\":\"Precluded\",\"value\":\"Win\"} "
+  -- CR 104.2b, Team-Up!'s win (data/cards/team-up.json), as card data and as
+  -- stored.
+  Spec.it s "WinsOnceGone, a neighbor and a player" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.WinsOnceGone (PlayerRef.Neighbor (Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.AnyPlayer}) :| [PlayerRef.Specific (PlayerId.MkPlayerId 1)]))
+      " {\"type\":\"WinsOnceGone\",\"value\":[{\"type\":\"Neighbor\",\"value\":{\"side\":\"Leftward\"}},{\"type\":\"Specific\",\"value\":1}]} "
   -- CR 400.2, a revealed hand.
   Spec.it s "Shows, a hand to every player" $
     CommonSpec.assertCodec

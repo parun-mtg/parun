@@ -2660,6 +2660,8 @@ data PlayerEffectChildren f = MkPlayerEffectChildren
     playerActivations :: ActivationCriteria.ActivationCriteria Keyword.Keyword -> f (ActivationCriteria.ActivationCriteria Keyword.Keyword),
     -- | The zone a permission reaches into, whole.
     playerZone :: InZone.InZone -> f InZone.InZone,
+    -- | A player an effect waits on (CR 104.2b).
+    playerPlayer :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef,
     -- | The turn an "only the first" limit counts over (CR 500.1), whole.
     playerTurn :: TurnScope.TurnScope -> f TurnScope.TurnScope,
     -- | Which mana an effect keeps or spends (CR 106.4), whole.
@@ -2693,6 +2695,7 @@ playerEffectLeaves =
       playerDesignator = pure,
       playerActivations = pure,
       playerZone = pure,
+      playerPlayer = pure,
       playerTurn = pure,
       playerManaFilter = pure,
       playerSpending = pure,
@@ -2807,6 +2810,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
       PlayerEffect.Cant . ForbiddenAct.CausedTo . ForbiddenCausing.MkForbiddenCausing act cause kind <$> playerFilter c matching
   PlayerEffect.Precluded _ -> pure effect
+  PlayerEffect.WinsOnceGone gone -> fmap PlayerEffect.WinsOnceGone (traverse (playerPlayer c) gone)
   PlayerEffect.Shows grant -> (\matching -> PlayerEffect.Shows grant {Shows.matching = matching}) <$> traverse (playerFilter c) (Shows.matching grant)
   PlayerEffect.RevealsDraw _ -> pure effect
 

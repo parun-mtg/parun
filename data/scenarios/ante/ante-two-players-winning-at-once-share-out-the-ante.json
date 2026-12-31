@@ -1,0 +1,247 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice",
+        "ante": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "command": [
+          {
+            "card": "Krosa"
+          }
+        ],
+        "sideDecks": [
+          {
+            "key": "Planar",
+            "value": [
+              {
+                "card": "Team-Up!"
+              },
+              {
+                "card": "Academy at Tolaria West"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob",
+        "ante": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          }
+        ]
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol",
+        "ante": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ]
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "dave",
+        "ante": [
+          {
+            "card": "Gray Ogre",
+            "label": "ogre"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain",
+    "ante": true
+  },
+  "description": "CR 407.2 / 104.2b two players Team-Up! has win at once share out the ante, the first in turn order choosing",
+  "note": "The same reading as a winning team's (docs/decisions/who-on-a-winning-team-takes-the-ante.md): alice, the first winner in turn order, gives each card to herself or carol.",
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Take": {
+          "action": "RollPlanarDie"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "RollDie",
+          "with": 6
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "do": "Concede"
+    },
+    {
+      "player": "dave",
+      "step": "EndStep",
+      "turn": 1,
+      "do": "Concede"
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePlayer",
+          "with": "carol"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePlayer",
+          "with": "alice"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePlayer",
+          "with": "carol"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePlayer",
+          "with": "alice"
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "View": {
+        "of": "OwnershipChanges",
+        "is": [
+          [
+            "$bears",
+            "alice",
+            "carol"
+          ],
+          [
+            "$piker",
+            "bob",
+            "alice"
+          ],
+          [
+            "$ogre",
+            "dave",
+            "alice"
+          ]
+        ]
+      }
+    },
+    {
+      "View": {
+        "of": "Result",
+        "is": {
+          "won": [
+            "alice",
+            "carol"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -43,6 +43,7 @@ import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -50,6 +51,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -57,6 +59,8 @@ import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
@@ -206,7 +210,8 @@ inheriting =
         (\e -> case e of Effect.PutCountersFrom p | Maybe.isNothing (PutCountersFrom.kind p), Maybe.isNothing (PutCountersFrom.putter p) -> Just (PutCountersFrom.from p, PutCountersFrom.ref p); _ -> Nothing)
         (Grammar.before "put " (Grammar.both (Grammar.after whose " on ") Reference.bearer))
 
--- | "Exile ~ with three time counters on it" (CR 122.1).
+-- | "Exile ~ with three time counters on it" (CR 122.1), and "it gains suspend"
+-- after it.
 exiled :: Grammar [Effect]
 exiled =
   let slot = SlotName.MkSlotName (Text.pack "counting down")
@@ -217,7 +222,10 @@ exiled =
       match es = case es of
         [Effect.MoveToZone m, Effect.PutCounters p] -> Just (MoveToZone.ref m, (PutCounters.quantity p, PutCounters.kind p))
         _ -> Nothing
-   in Grammar.partial (Just . make) (\es -> Monad.mfilter ((== es) . make) (match es)) (Grammar.before "exile " (Grammar.both (Grammar.after Reference.object " with ") (Grammar.after Syntax.Cost.tallied " on it")))
+      plain = Grammar.partial (Just . make) (\es -> Monad.mfilter ((== es) . make) (match es)) (Grammar.before "exile " (Grammar.both (Grammar.after Reference.object " with ") (Grammar.after Syntax.Cost.tallied " on it")))
+      suspends = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword (Keyword.Suspend Nothing), ModifyTarget.ref = ObjectRef.InSlot slot, ModifyTarget.each = Nothing}
+      suspended words_ = Grammar.partial (Just . (<> [suspends]) . fst) (List.unsnoc Monad.>=> \(front, e) -> Monad.guard (e == suspends) *> Just (front, ())) (Grammar.both plain (Grammar.word words_))
+   in Grammar.choice (plain : fmap suspended [" and it gains suspend", ". it gains suspend"])
 
 -- | "Choose a counter on a permanent you control. Put a counter of that kind on
 -- target permanent you control if it doesn't have a counter of that kind on it",

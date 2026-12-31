@@ -76,6 +76,7 @@ import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Violation as Violation
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
@@ -96,10 +97,12 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
       printingAt name identity = (\p -> p {Printing.identity = Just identity}) <$> S.printingOf s registry name
       lookUpIn printings n = Right (Foldable.find (Foldable.any ((== n) . Face.name) . Card.faces) (fmap Printing.card printings)) :: Either () (Maybe Card.Card)
       viewOf seat oid gs = maybe (Spec.assertFailure s "not in view") pure (Wording.recalled (PlayerView.viewFor (Viewpoint.Seat seat) gs) oid)
-      sidesIn texts printings o = either (Spec.assertFailure s . show) pure (Web.Card.sidesOf texts (lookUpIn printings) o)
+      sidesIn texts printings o = either (Spec.assertFailure s . show) pure (Web.Card.sidesOf texts Catalog.MkCatalog {Catalog.cardNamed = lookUpIn printings, Catalog.rarityOf = Registry.rarityAt registry} o)
       -- The printed view's sides, each its name and text.
       printedIn = Maybe.mapMaybe (\side -> fmap ((,) (Text.unpack (Side.name side)) . fmap Text.unpack) (Side.textIn Side.MkPrinted side))
       empty = Setup.emptyGame S.bothPlayers
+      -- The sheet alice opens on it, switched to the printed text.
+      printedSheet gs o oid sides = Web.Card.sheet Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs) (Just o) (Web.Card.MkReading oid sides True (Just Side.MkPrinted)) [] Just Nothing
       -- What each window offers as alice pays {G} with only these cards in hand.
       offered printings =
         let (ids, gs) = Foldable.foldl' (\(oids, g) p -> let (oid, g') = S.addHandCard p S.alice g in (oids <> [oid], g')) ([], empty) printings
@@ -256,12 +259,26 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     Spec.assertEqWith s "the same but for how it names itself" same [Side.MkRendered]
     Spec.assertEqWith s "no words" textless [Side.MkRendered]
     Spec.assertEqWith s "reminder text, which the rendered text lacks" reminded [Side.MkRendered, Side.MkPrinted]
-    let reading = Web.Card.MkReading oid failed True (Just Side.MkPrinted)
-        html = Html.toText (Web.Card.sheet Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs) (Just o) reading [] Just Nothing)
+    let html = Html.toText (printedSheet gs o oid failed)
         has needle = Text.isInfixOf (Text.pack needle) html
     Spec.assertBool s (has "aria-pressed=\"true\">Printed</button>") "the button to retry"
-    Spec.assertBool s (has ">LEA 161</p>") ("its printing: " <> Text.unpack html)
+    Spec.assertBool s (has ">LEA 161</span>") ("its printing: " <> Text.unpack html)
     Spec.assertBool s (not (has "any target")) "no Oracle text"
+
+  -- Lightning Bolt's first printing in the table is common.
+  Spec.it s "CR 206.2 a sheet says how rare the printing it names is, and nothing of one not known" $ do
+    let said identity = do
+          bolt <- (\p -> p {Printing.identity = identity}) <$> S.printingOf s registry "Lightning Bolt"
+          let (oid, gs) = S.addHandCard bolt S.alice empty
+          o <- viewOf S.alice oid gs
+          sides <- sidesIn Printed.MkFailed [bolt] o
+          let drawn = printedSheet gs o oid sides
+              ofClass name = Text.isPrefixOf (Text.pack ("<" <> name)) . Html.toText
+          pure (fmap (Text.unpack . Html.spoken) (filter (ofClass "p class=\"printing\"") (Html.elements (Text.pack "p") drawn)), Foldable.length (filter (ofClass "span class=\"rarity") (Html.elements (Text.pack "span") drawn)))
+    said (Just a25) >>= \got -> Spec.assertEqWith s "A25's" got (["A25 141 Uncommon"], 1)
+    said (Just lea) >>= \got -> Spec.assertEqWith s "LEA's" got (["LEA 161 Common"], 1)
+    said (Just (at "LEA" "9999")) >>= \got -> Spec.assertEqWith s "one the table lacks" got (["LEA 9999"], 0)
+    said Nothing >>= \got -> Spec.assertEqWith s "no printing" got ([], 0)
 
 -- A token's source.
 isToken :: Source.Source -> Bool

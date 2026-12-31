@@ -211,7 +211,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$blast",
+            3
+          ]
         }
       },
       "player": "alice",

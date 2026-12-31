@@ -17,7 +17,8 @@
         ],
         "graveyard": [
           {
-            "card": "Stinkweed Imp"
+            "card": "Stinkweed Imp",
+            "label": "imp"
           },
           {
             "card": "Forest"
@@ -115,7 +116,7 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Declines"
+          "with": null
         }
       },
       "player": "alice",
@@ -126,7 +127,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$imp",
+            5
+          ]
         }
       },
       "player": "alice",

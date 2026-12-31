@@ -19,7 +19,8 @@
         ],
         "graveyard": [
           {
-            "card": "Greater Mossdog"
+            "card": "Greater Mossdog",
+            "label": "mossdog"
           },
           {
             "card": "Swamp"
@@ -149,7 +150,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$mossdog",
+            3
+          ]
         }
       },
       "player": "alice",

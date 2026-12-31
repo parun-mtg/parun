@@ -1405,6 +1405,8 @@ settlePasses = do
   -- a permanent a CR 613.1b grant is derived from. Before the SBA pass, so CR
   -- 704.5m reads the board the exile leaves.
   orphaned <- Departure.exileOrphanedByEndedControl
+  -- CR 104.2b: a win an effect no longer precludes.
+  Monad.void Departure.settleWins
   -- CR 702.145c/d/f/g, checked here for CR 704.3's reason. Before the SBA pass,
   -- since turning a permanent over changes its power and toughness.
   --

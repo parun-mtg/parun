@@ -162,7 +162,7 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Declines"
+          "with": null
         }
       }
     },
@@ -173,7 +173,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$dark",
+            3
+          ]
         }
       }
     },

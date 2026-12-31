@@ -289,6 +289,8 @@ alike pcs stamps gs x y =
         (Just ox, Just oy) ->
           ox {Object.timestamp = Object.timestamp oy, Object.exposed = Object.exposed oy, Object.controlClock = if sameClock then Object.controlClock ox else Object.controlClock oy} == oy
             && loneCommander x == loneCommander y
+            -- CR 103.2a, off the serials withoutSerials drops.
+            && Filter.Engine.startingDeckOf (loneView x) == Filter.Engine.startingDeckOf (loneView y)
         _ -> False
       -- CR 702.30a's window (Object.controlClock) is read only by
       -- Quantity.ControlGained's SinceLastUpkeep arm, which only echo's

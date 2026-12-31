@@ -346,6 +346,14 @@ combatReplaySpec s =
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith s "declines" (Replay.defaultAnswer p) Nothing
           Spec.assertEqWith s "a copy target's response does not answer it" (Replay.decode p (Replay.encode other answer)) Nothing
+        -- CR 702.52a: the card dredged and which of its numbers.
+        Spec.it s "ChooseDredge records and replays the card and number, or none" $ do
+          let p = Prompt.ChooseDredge decider S.alice ((oid, 3) :| [(ObjectId.MkObjectId 8, 5)])
+              answer :: Maybe (ObjectId.ObjectId, Natural.Natural)
+              answer = Just (ObjectId.MkObjectId 8, 5)
+          Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
+          Spec.assertEqWith s "declining round trips" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
+          Spec.assertEqWith s "a short transcript draws" (Replay.defaultAnswer p) Nothing
         -- CR 706.2b: a Die creature or the die under way; ChooseEnlist is the
         -- foil of the same Maybe-ObjectId head.
         Spec.it s "ChooseRerolledDie records and replays a Maybe ObjectId, and rejects an enlist answer" $ do
@@ -664,6 +672,10 @@ combatReplaySpec s =
           Spec.assertEqWith s "and the same card's other action replays as itself" (Replay.decode p (Replay.encode p (Just first))) (Just (Just first))
         Spec.it s "OpeningHandAction records and replays which action of which card" $ do
           let p = Prompt.OpeningHandAction decider S.alice [(ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0), (ObjectId.MkObjectId 8, HandActionIndex.MkHandActionIndex 0)]
+              answer = Just (ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0)
+          Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
+        Spec.it s "DeckAction records and replays which action of which card" $ do
+          let p = Prompt.DeckAction decider S.alice [(ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0), (ObjectId.MkObjectId 8, HandActionIndex.MkHandActionIndex 0)]
               answer = Just (ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0)
           Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
         -- CR 603.5: both answers to a printed "may", so the transcript is
@@ -2424,7 +2436,7 @@ replaySpec s registry =
           -- replay does not consume it, and every later prompt meets the same
           -- entry -- so the whole transcript is stranded behind it.
           ((_, drifted), desync) = Replay.replay (Response.ChoseX (XDecision.Announces 0) : transcript) base Engine.runStep
-      Spec.assertEqWith s "recorded: alice conceded, bob wins" (GameState.result conceded) (Just (Result.Won S.bob))
+      Spec.assertEqWith s "recorded: alice conceded, bob wins" (GameState.result conceded) (Just (Result.Won (pure S.bob)))
       Spec.assertEqWith s "replayed: the concession is gone" (GameState.result drifted) Nothing
       Spec.assertEqWith s "and the report says so" desync (Just (Desync.Mismatched 0 (Response.ChoseX (XDecision.Announces 0))))
     Spec.it s "a ChooseTargets answer round-trips through the transcript" $ do

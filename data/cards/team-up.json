@@ -1,0 +1,67 @@
+{
+  "faces": [
+    {
+      "name": "Team-Up!",
+      "oracleText": "Whenever you encounter this Phenomenon, for the rest of the game, each player wins the game if the players to their left and right are eliminated. (Multiple players can win the game this way.)",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AffectPlayers",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "effect": {
+                            "type": "WinsOnceGone",
+                            "value": [
+                              {
+                                "type": "Neighbor",
+                                "value": {
+                                  "side": "Leftward"
+                                }
+                              },
+                              {
+                                "type": "Neighbor",
+                                "value": {
+                                  "side": "Rightward"
+                                }
+                              }
+                            ]
+                          },
+                          "players": {
+                            "type": "Named",
+                            "value": {
+                              "type": "Relative",
+                              "value": "AnyPlayer"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Phenomenon"
+        ]
+      }
+    }
+  ]
+}

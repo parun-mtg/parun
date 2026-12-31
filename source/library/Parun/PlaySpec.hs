@@ -175,9 +175,9 @@ spec s registry = Spec.describe s "Play" $ do
       s
       "told to Player 2"
       (told (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))
-      [ Text.pack "Player 1's library is shuffled.",
+      [ Text.pack "Player 1 plays first.",
+        Text.pack "Player 1's library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
-        Text.pack "Player 1 plays first.",
         Text.pack "Player 1 draws 7 cards.",
         Text.pack "Player 2 draws 7 cards.",
         Text.pack "Player 1 mulligans, bottoming 1 card.",
@@ -199,8 +199,8 @@ spec s registry = Spec.describe s "Play" $ do
       "logged for Player 1"
       (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))
       [ Log.MkPregame,
-        Log.MkEvent Log.MkMajor (Text.pack "Your library is shuffled."),
         Log.MkEvent Log.MkMajor (Text.pack "You play first."),
+        Log.MkEvent Log.MkMajor (Text.pack "Your library is shuffled."),
         Log.MkEvent Log.MkMajor (Text.pack "You draw 7 cards."),
         Log.MkEvent Log.MkMajor (Text.pack "You keep.")
       ]
@@ -224,9 +224,9 @@ spec s registry = Spec.describe s "Play" $ do
       s
       "logged for Player 1"
       (Log.events Wording.unnamed (Just S.alice) (Seq.fromList (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))))
-      [ Text.pack "Your library is shuffled.",
+      [ Text.pack "You play first.",
+        Text.pack "Your library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
-        Text.pack "You play first.",
         Text.pack "You draw 7 cards.",
         Text.pack "Player 2 draws 7 cards.",
         Text.pack "You mulligan, bottoming 1 card.",
@@ -356,7 +356,7 @@ spec s registry = Spec.describe s "Play" $ do
     let bots :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
         bots = Map.fromList [(S.alice, Game.bot (S.fixtureRegistry [])), (S.bob, Game.bot (S.fixtureRegistry []))]
     case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] bots (S.seeded 1) Map.empty Nothing matchup) of
-      Right (Result.Won winner, gs) ->
+      Right (Result.Won (winner :| []), gs) ->
         let loser = if winner == S.alice then S.bob else S.alice
          in Spec.assertEq s (Wording.departures Wording.unnamed Nothing gs) [Wording.player Wording.unnamed loser <> Text.pack " lost the game: drew from an empty library."]
       outcome -> Spec.assertBool s False ("won: " <> show (fmap fst outcome))
@@ -420,7 +420,10 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "told to Player 1, one" (departing (told (PlayerView.viewFor (Viewpoint.Seat S.alice) (leavesAs S.carol board)))) [Text.pack "A permanent leaves the game."]
 
   Spec.it s "CR 104.2a a win is told to its reader as the board names the seat" $
-    Spec.assertEq s (fmap (\reader -> Wording.result Wording.unnamed reader (Result.Won S.alice)) [Nothing, Just S.alice, Just S.bob]) [Text.pack "Player 1 wins.", Text.pack "You win.", Text.pack "Player 1 wins."]
+    Spec.assertEq s (fmap (\reader -> Wording.result Wording.unnamed reader (Result.Won (pure S.alice))) [Nothing, Just S.alice, Just S.bob]) [Text.pack "Player 1 wins.", Text.pack "You win.", Text.pack "Player 1 wins."]
+
+  Spec.it s "CR 104.2b a win several players share names each" $
+    Spec.assertEq s (fmap (\reader -> Wording.result Wording.unnamed reader (Result.Won (S.alice :| [S.carol]))) [Nothing, Just S.carol]) [Text.pack "Player 1 and Player 3 win.", Text.pack "You and Player 1 win."]
 
   Spec.it s "CR 104.2c a team's win names the team" $
     Spec.assertEq s (Wording.result Wording.unnamed Nothing (Result.TeamWon (TeamId.MkTeamId 1))) (Text.pack "Team 2 wins.")
@@ -767,7 +770,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
     left <- IORef.readIORef leftRef
     case outcome of
-      Right (Result.Won winner, gs) -> do
+      Right (Result.Won (winner :| []), gs) -> do
         Spec.assertBool s (winner /= S.bob) "a seat still playing wins"
         Spec.assertEqWith s "Player 2 conceded" (filter (Text.isPrefixOf (Text.pack "Player 2")) (Wording.departures Wording.unnamed Nothing gs)) [Text.pack "Player 2 conceded."]
         Spec.assertBool s (maybe False (< TurnRegisters.turnNumber (GameState.turn gs)) left) ("the others played on past the turn it left in: " <> show (left, TurnRegisters.turnNumber (GameState.turn gs)))

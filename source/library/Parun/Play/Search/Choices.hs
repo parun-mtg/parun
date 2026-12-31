@@ -78,7 +78,6 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
 -- | A budget whose playouts reach past the next turn, and so the attack made
@@ -219,7 +218,7 @@ squanders pid gs action steps =
             not (Foldable.any repaid (Map.keys (Face.keywords face))),
             (gains, pumps) <- List.partition gaining (Engine.Modal.allEffects (Face.spell face)),
             Just refs@(_ : _) <- traverse helpful pumps ->
-              let instant = Set.member CardType.Instant (TypeLine.types (Face.typeLine face))
+              let instant = Set.member CardType.Instant (ProjectedCharacteristics.cardTypes (Projection.project oid gs))
                   helped = relieved instant pid gs
                   misses = Set.disjoint helped . foldMap Set.singleton . Recipient.objectOf
                   missed ref = case ref of

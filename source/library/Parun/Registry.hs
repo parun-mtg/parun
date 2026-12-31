@@ -48,6 +48,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.StickerSheet as StickerSheet
 
 -- Nothing says only that no card has that name, and the caller supplied the
@@ -121,6 +122,14 @@ stickerSheetNamed registry name = Map.lookup (Slug.fromText name) (stickerSheets
 -- in it.
 withPrintings :: PrintingTable.PrintingTable -> Registry m -> Registry m
 withPrintings table registry = registry {printings = table, firstPrinted = firstPrintings table}
+
+-- | What this set code and collector number print, if the table says.
+printingAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe PrintingEntry.PrintingEntry
+printingAt registry (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (PrintingTable.printings (printings registry)) >>= Map.lookup number
+
+-- | How rare this printing is, if the table says.
+rarityAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe Rarity.Rarity
+rarityAt registry = fmap PrintingEntry.rarity . printingAt registry
 
 -- | Each card's first printing in the table, by set code then collector
 -- number: the printing a bare name means

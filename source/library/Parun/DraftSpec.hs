@@ -63,7 +63,7 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
       drafted booster = do
         coloured <- sound (Sealed.colouring registry booster)
         let packs = fmap (Sealed.opened Draft.count coloured booster (Key.UnsafeKey (Seq.replicate 8 15456))) [0 .. 7]
-        cards <- sound (Draft.known registry booster (Foldable.concat (Foldable.concat packs)))
+        cards <- sound (Draft.known registry (Foldable.concat (Foldable.concat packs)))
         pure (cards, packs, DraftSpec.played cards (Draft.new packs))
       -- These commons, as rated so, by number.
       table cards = fmap Map.fromList . Traversable.for (zip [1 :: Int ..] cards) $ \(n, (rating, name)) -> do
@@ -113,11 +113,11 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
     (cards, packs, _) <- drafted booster
     let entrant (i, opened) = Tournament.MkEntrant (Text.pack ("Bot " <> show i) <$ Monad.guard (i > (0 :: Int))) (Text.pack "Foundations draft") Text.empty opened Map.empty
         start = Tournament.new (SealedSpec.keyed 3) (Tournament.MkDraft (Text.pack "FDN")) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant (zip [0 ..] packs))
-        builds = sound . Sealed.built registry booster Map.empty
+        builds = sound . Sealed.built registry Map.empty
         -- A pick by two taps on the screen, the page left and opened again
         -- after it.
         step event _ = do
-          now <- maybe (Spec.assertFailure s "no draft") (pure . Drafting.new (Text.pack "Foundations draft") [] cards) (Tournament.draft event)
+          now <- maybe (Spec.assertFailure s "no draft") (pure . Drafting.new (Text.pack "Foundations draft") [] Map.empty cards) (Tournament.draft event)
           let (front, held) = Drafting.yours (Drafting.draft now)
           card <- maybe (Spec.assertFailure s "no pick") pure (Draft.choice cards front held)
           let tap = Drafting.update (Drafting.MkTap (Maybe.fromMaybe 0 (List.elemIndex card front)))
@@ -132,7 +132,7 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
     Spec.assertEqWith s "your pool is your picks" (Tournament.packs <$> Tournament.entrantAt over 0) (Just [mine])
     (held, _) <- sound (Limited.pool registry mine)
     let pools = fmap Tournament.packs (Tournament.entrants over)
-        builder = Builder.forEvent (Text.pack "Foundations draft") (Sealed.unbegun registry Map.empty held) (Builder.new [])
+        builder = Builder.forEvent (Text.pack "Foundations draft") Map.empty (Sealed.unbegun registry Map.empty held) (Builder.new [])
         named = Map.mapKeysWith (+) (Packs.nameOf . Printing.card) held
     Spec.assertEqWith s "the builder's pool" (Builder.held builder) named
     Spec.assertEqWith s "every card in one pool" (List.sort (Foldable.concat (Foldable.concat pools))) (List.sort (Foldable.concat (Foldable.concat packs)))
@@ -145,7 +145,7 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
   Spec.it s "shows the pack as cards, and the picks by colour over their curve" $ do
     cards <- table [(3, "Grizzly Bears"), (3, "Savannah Lions"), (2, "Llanowar Elves"), (4, "Shock"), (3, "Ornithopter"), (0, "Forest")]
     let seat = (Draft.seated []) {Draft.pack = fmap DraftSpec.marked ["4"], Draft.picks = fmap DraftSpec.marked ["1", "2", "3", "1", "5", "6"]}
-        page = Html.toText (Drafting.view (Drafting.new (Text.pack "Test draft") [] cards (Draft.new []) {Draft.seats = [seat]}))
+        page = Html.toText (Drafting.view (Drafting.new (Text.pack "Test draft") [] Map.empty cards (Draft.new []) {Draft.seats = [seat]}))
         shows' t = Text.isInfixOf (Text.pack t) page
         at t = Text.length (fst (Text.breakOn (Text.pack t) page))
         headings = ["White \xb7 1", "Green \xb7 3", "Colorless \xb7 1", "Lands \xb7 1"]
@@ -273,7 +273,7 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
 
   Spec.it s "the screen asks what an ability does, hides a pack not to be seen, and says what is face up and noted" $ do
     (card, cards, start) <- dealt [["Cogwork Librarian", "Ornithopter", "Memnite"], ["Archdemon of Paliano", "Lurking Automaton", "Hill Giant"], ["Shock", "Unsummon", "Storm Crow"]]
-    let screen = Drafting.new (Text.pack "Test draft") (fmap Text.pack ["", "Ann", "Bea"]) cards
+    let screen = Drafting.new (Text.pack "Test draft") (fmap Text.pack ["", "Ann", "Bea"]) Map.empty cards
         page = Html.toText . Drafting.view . screen
         shows' draft = Foldable.all (\t -> Text.isInfixOf (Text.pack t) (page draft))
         tapped label draft = do
@@ -289,7 +289,7 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
     (card2, cards2, start2) <- dealt [["Cogwork Librarian", "Ornithopter", "Memnite", "Forest"], bears, ["Shock", "Archdemon of Paliano", "Unsummon", "Swamp"]]
     unseen <- answering cards2 start2 [pick (card2 "Cogwork Librarian"), pick (card2 "Archdemon of Paliano"), Draft.MkGoOn]
     more <- answering cards2 unseen [Draft.MkRandom]
-    let shown draft = Html.toText (Drafting.view (Drafting.new (Text.pack "Test draft") [] cards2 draft))
+    let shown draft = Html.toText (Drafting.view (Drafting.new (Text.pack "Test draft") [] Map.empty cards2 draft))
         passed = fmap (Text.unpack . CardName.unwrap . Draft.nameOf cards2) (foldMap (Draft.pack . seatOf 0 . Draft.during) (Draft.asked cards2 more))
     Spec.assertBool s (Text.isInfixOf (Text.pack "Draft a card at random") (shown unseen)) "at random"
     Spec.assertEqWith s "an additional card offered of one" (asks cards2 more, Foldable.length passed) (Just Draft.MkAnother, 1)
@@ -351,7 +351,7 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
         Spec.assertEqWith s (about "'s pool sizes") (fmap Foldable.length pools) (replicate 8 (div (Foldable.length opened) 8))
       Traversable.for pools $ \mine -> do
         (held, _) <- sound (Limited.pool registry mine)
-        let deck = Limited.build (Limited.rarityIn booster) plenty held
+        let deck = Limited.build (Limited.rarityIn registry) plenty held
         Spec.assertEqWith s (about "'s violations") (check GameSettings.plain (Just (Legality.poolOf (Deck.fromCards held))) deck) []
         pure (splash deck)
     let all' = Foldable.concat splashes

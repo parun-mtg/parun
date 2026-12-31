@@ -276,8 +276,8 @@ data Response
     ChoseUnleash OptionalDecision.OptionalDecision
   | -- | CR 702.104a: whether the chosen opponent had a tribute creature enter with the counters.
     ChoseTribute OptionalDecision.OptionalDecision
-  | -- | CR 702.52a: whether a draw was replaced by dredge.
-    ChoseDredge OptionalDecision.OptionalDecision
+  | -- | CR 702.52a: the card dredged in place of a draw and how many it milled, or Nothing for the draw.
+    ChoseDredge (Maybe (ObjectId.ObjectId, Natural.Natural))
   | -- | CR 614.1a: the kind Abundance reveals down to, or Nothing for the draw left standing.
     ChoseLandOrNonland (Maybe LandOrNonland.LandOrNonland)
   | -- | CR 614.1a: whether an optional redirect applied (Exercises) or the move stood (Declines).
@@ -408,6 +408,8 @@ data Response
     TookMulliganAction (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
   | -- | CR 103.6: the hand card and which of its opening-hand actions was taken, if any.
     TookOpeningHandAction (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
+  | -- | CR 103.3: the deck card and which of its game-start actions was taken, if any.
+    TookDeckAction (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
   | -- | CR 603.5: whether a player a printed "may" asked exercised it, one answer per seat asked.
     ChoseOptional OptionalDecision.OptionalDecision
   | -- | CR 608.2d: which either-or branch a player announced, one per seat; Nothing is neither.

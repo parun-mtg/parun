@@ -8,6 +8,7 @@ import qualified Data.Text as Text
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
+import qualified Parun.Types.Rarity as Rarity
 
 -- | A text the reader may have a sheet show.
 data View
@@ -46,6 +47,8 @@ data Side = MkSide
     printed :: Maybe [Text.Text],
     -- | Which printing `printed` is the text of.
     printing :: Maybe PrintingIdentity.PrintingIdentity,
+    -- | How rare `printing` is, where that is known.
+    rarity :: Maybe Rarity.Rarity,
     -- | The view that says what it is now, before the reader picks one.
     opening :: View,
     -- | Whether the renderer words every ability `rendered` is of.

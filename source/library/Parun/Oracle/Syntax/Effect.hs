@@ -257,6 +257,7 @@ commands :: Mood.Mood -> [Grammar [Effect]]
 commands mood =
   [ Grammar.only Doubling.doubling,
     Grammar.only Doubling.exchange,
+    Copying.duplicatePicked,
     Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)])),
     Grammar.only (Doing.kept (Grammar.choice [Apiece.hued, Apiece.typed])),
     Picking.picked (Picking.counting Status.status),
@@ -767,7 +768,8 @@ chosen =
           (dash "choose one or both", ModeMemory.NoMemory, \n -> if n == 2 then between 2 else Nothing),
           (dash "choose one or more", ModeMemory.NoMemory, \n -> if n > 2 then between n else Nothing),
           (dash "choose one that hasn't been chosen", ModeMemory.ObjectLifetime, exactly 1),
-          (dash "choose one that hasn't been chosen this turn", ModeMemory.ThisTurn, exactly 1)
+          (dash "choose one that hasn't been chosen this turn", ModeMemory.ThisTurn, exactly 1),
+          (Text.pack "choose one that hasn't been chosen this turn. ", ModeMemory.ThisTurn, exactly 1)
         ]
       -- "Choose one. If ~ was kicked, choose both instead." (CR 700.2), which
       -- number is asked as the spell is cast.

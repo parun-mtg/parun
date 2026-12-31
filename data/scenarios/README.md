@@ -29,7 +29,9 @@ subdirectory named for that spec.
   an offer to cast from there reads, and the `dungeons` it owns outside the game by name (CR 309.2,
   `["Undercity"]`), which a venture enters, and the `stickerSheets` it
   brought by name (CR 123.2, `["Night Brushwagg Ringmaster"]`), every one
-  chosen; none places anything. A
+  chosen; none places anything. A placed card is from its owner's
+  `startingDeck` while that counts more of its name than were placed before
+  it, so one it doesn't count is from elsewhere. A
   placement names its `card` and may give a `label`, `tapped`, `ready` (CR
   302.6), `damage`, `counters`, `token` (CR 111.1, battlefield only), a
   `controller`, the label of the object or seat it is `attached` to, and
@@ -83,11 +85,12 @@ subdirectory named for that spec.
   naming every card in the order wanted; `RandomFirstPlayer` (CR 103.1c,
   808.4, 809.4, likewise keyed); `ChooseCardName` for a hidden agenda (CR
   702.106a); `KeepHand` by index (CR 315.5a); `DeclareMulligan` (CR 103.5,
-  `"Keep"`), and
-  `OpeningHandAction`, `null` declining. A game started this way ends where
-  its timeline does: the first prompt past the last entry stops it, and the
-  rest of that step is answered quietly; `final` checks the state that
-  prompt was asked in. `data/scenarios/mulligan/` starts this way;
+  `"Keep"`), and `OpeningHandAction`, or ahead of every `Shuffle` `DeckAction`
+  (CR 103.3), `null` declining. A game started this way ends where its
+  timeline does: the first prompt past the last entry stops it, and the rest
+  of that step is answered quietly; `final` checks the state that prompt was
+  asked in. A `refuse` as the last entry therefore passes whatever the engine
+  does: put an entry after it. `data/scenarios/mulligan/` starts this way;
   `the-starting-player-s-window-comes-before-the-other-player-s.json` is the
   example.
 - **Restart and concession.** A restart (CR 728.1) is driven by Karn

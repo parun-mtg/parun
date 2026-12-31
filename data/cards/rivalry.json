@@ -37,7 +37,7 @@
           "intervening": {
             "type": "Compares",
             "value": {
-              "comparison": "GreaterThan",
+              "comparison": "AtLeast",
               "measured": {
                 "type": "Count",
                 "value": {
@@ -45,82 +45,30 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
+                    "type": "Controls",
+                    "value": {
+                      "filter": {
                         "type": "HasCardType",
                         "value": "Land"
                       },
-                      {
-                        "type": "HeldByBound",
-                        "value": {
-                          "holder": "Controller",
-                          "slot": "thatPlayer"
-                        }
+                      "margin": {
+                        "type": "MoreThanEachOther",
+                        "value": 1
                       }
-                    ]
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
+                    "type": "OverPlayers",
                     "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
+                      "type": "InSlot",
+                      "value": "thatPlayer"
                     }
                   }
                 }
               },
               "threshold": {
-                "type": "Count",
-                "value": {
-                  "aggregation": {
-                    "type": "Greatest",
-                    "value": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            },
-                            {
-                              "type": "HeldByRecipient",
-                              "value": "Controller"
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  "filter": {
-                    "type": "And",
-                    "value": []
-                  },
-                  "scope": {
-                    "type": "OverPlayers",
-                    "value": {
-                      "type": "EachPlayerExcept",
-                      "value": "thatPlayer"
-                    }
-                  }
-                }
+                "type": "Literal",
+                "value": 1
               }
             }
           },
@@ -140,13 +88,8 @@
                                 "value": 2
                               },
                               "ref": {
-                                "type": "Players",
-                                "value": {
-                                  "players": {
-                                    "type": "InSlot",
-                                    "value": "thatPlayer"
-                                  }
-                                }
+                                "type": "InSlot",
+                                "value": "thatPlayer"
                               }
                             }
                           ]

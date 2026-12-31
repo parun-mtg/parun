@@ -2,6 +2,7 @@
 
 module Parun.Types.PlayerEffect where
 
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
@@ -35,6 +36,7 @@ import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -250,6 +252,11 @@ data PlayerEffect
     Cant ForbiddenAct.ForbiddenAct
   | -- | CR 104.2b / 104.3 / 704.5a: can't win, can't lose, or doesn't lose for 0 or less life.
     Precluded GameOutcome.GameOutcome
+  | -- | CR 104.2b: this player wins the game once every player named has left it.
+    --
+    -- Each reference is read with this player as CR 109.5's "you", and fixed as
+    -- the effect begins (data/scenarios/planechase/team-up-*.json).
+    WinsOnceGone (NonEmpty.NonEmpty PlayerRef.PlayerRef)
   | -- | CR 401.5 / 400.2 / 708.5: cards of this player's that are shown, and to whom.
     Shows Shows.Shows
   | -- | CR 603.11 / 121.9: reveals, or may reveal, the first or each card they draw, as drawn.

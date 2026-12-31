@@ -18,8 +18,27 @@
                           "parts": [
                             {
                               "quantity": {
-                                "type": "InSlot",
-                                "value": "mv"
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Total",
+                                    "value": {
+                                      "type": "Measure",
+                                      "value": "ManaValue"
+                                    }
+                                  },
+                                  "filter": {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "revealed"
+                                  }
+                                }
                               },
                               "ref": {
                                 "type": "InSlot",
@@ -123,32 +142,17 @@
               {
                 "effects": [
                   {
-                    "type": "BindAmount",
+                    "type": "MoveToZone",
                     "value": {
-                      "quantity": {
-                        "type": "Count",
-                        "value": {
-                          "aggregation": {
-                            "type": "Total",
-                            "value": {
-                              "type": "Measure",
-                              "value": "ManaValue"
-                            }
-                          },
-                          "filter": {
-                            "type": "Not",
-                            "value": {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            }
-                          },
-                          "scope": {
-                            "type": "OverBound",
-                            "value": "revealed"
-                          }
-                        }
+                      "placement": {
+                        "type": "RandomOrder",
+                        "value": "Bottom"
                       },
-                      "slot": "mv"
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "revealed"
+                      },
+                      "zone": "Library"
                     }
                   }
                 ]
@@ -188,24 +192,6 @@
                     "type": "ArmDelayedTrigger",
                     "value": {
                       "name": "damage when you reveal"
-                    }
-                  }
-                ]
-              },
-              {
-                "effects": [
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "placement": {
-                        "type": "RandomOrder",
-                        "value": "Bottom"
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "revealed"
-                      },
-                      "zone": "Library"
                     }
                   }
                 ]

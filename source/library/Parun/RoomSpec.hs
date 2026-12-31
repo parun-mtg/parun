@@ -414,7 +414,7 @@ spec s registry = Spec.describe s "Room" $ do
         eight = [("Central Elevator", both), ("Roaring Furnace", both), ("Spiked Corridor", both), ("Dazzling Theater", both)]
     Spec.it s "eight names among four fully unlocked Rooms win the game at alice's upkeep" $ do
       result <- stairsWins eight
-      Spec.assertEqWith s "alice won" result (Just (Result.Won S.alice))
+      Spec.assertEqWith s "alice won" result (Just (Result.Won (pure S.alice)))
     Spec.it s "seven names do not" $ do
       result <- stairsWins (take 3 eight <> [("Dazzling Theater", [RoomHalf.LeftHalf])])
       Spec.assertEqWith s "nobody won" result Nothing

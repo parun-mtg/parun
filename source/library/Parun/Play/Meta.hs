@@ -115,7 +115,7 @@ matchup registry format searchers prior seed games index deck opponent =
 -- | Whether seat 1 won; a draw or a stop is not a win.
 won :: Either Text.Text (Result.Result, GameState.GameState) -> Bool
 won outcome = case outcome of
-  Right (Result.Won pid, _) -> pid == Command.idOf 1
+  Right (Result.Won pids, _) -> Foldable.elem (Command.idOf 1) pids
   _ -> False
 
 -- | The report on the versions named, each meta deck with its share, its name

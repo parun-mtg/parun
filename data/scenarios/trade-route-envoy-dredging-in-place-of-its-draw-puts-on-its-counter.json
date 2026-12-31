@@ -144,7 +144,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$imp",
+            5
+          ]
         }
       },
       "player": "alice",

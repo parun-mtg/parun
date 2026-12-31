@@ -34,6 +34,7 @@ import qualified Parun.Codec.ModifiedRoll as ModifiedRoll
 import qualified Parun.Codec.Neighbor as Neighbor
 import qualified Parun.Codec.PlayAsCopy as PlayAsCopy
 import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.PlayerRole as PlayerRole
 import qualified Parun.Codec.PlayerScope as PlayerScope
@@ -196,6 +197,7 @@ codec =
           Arm.payload "PutTappedAsYouCascade" filterCodec PlayerEffect.PutTappedAsYouCascade (\x -> case x of PlayerEffect.PutTappedAsYouCascade y -> Just y; _ -> Nothing),
           Arm.payload "Cant" ForbiddenAct.codec PlayerEffect.Cant (\x -> case x of PlayerEffect.Cant y -> Just y; _ -> Nothing),
           Arm.payload "Precluded" GameOutcome.codec PlayerEffect.Precluded (\x -> case x of PlayerEffect.Precluded y -> Just y; _ -> Nothing),
+          Arm.payload "WinsOnceGone" (Common.nonEmpty PlayerRef.codec) PlayerEffect.WinsOnceGone (\x -> case x of PlayerEffect.WinsOnceGone y -> Just y; _ -> Nothing),
           Arm.payload "Shows" Shows.codec PlayerEffect.Shows (\x -> case x of PlayerEffect.Shows y -> Just y; _ -> Nothing),
           Arm.payload "RevealsDraw" DrawReveal.codec PlayerEffect.RevealsDraw (\x -> case x of PlayerEffect.RevealsDraw y -> Just y; _ -> Nothing)
         ]
@@ -268,5 +270,6 @@ tagOf x = case x of
   PlayerEffect.AdditionalSurveilCards {} -> "AdditionalSurveilCards"
   PlayerEffect.Cant {} -> "Cant"
   PlayerEffect.Precluded {} -> "Precluded"
+  PlayerEffect.WinsOnceGone {} -> "WinsOnceGone"
   PlayerEffect.Shows {} -> "Shows"
   PlayerEffect.RevealsDraw {} -> "RevealsDraw"

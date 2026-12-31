@@ -323,6 +323,10 @@ assailed =
       least = Grammar.after (Grammar.choice [Grammar.exactly "one" 1, Number.several]) " or more "
       eitherKind = Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker]
       besieging literal f = Befalling.massing (Befalling.assailed (Befalling.noting (\s -> s {Scope.person = Just Trigger.attackingPlayer}) (Grammar.exactly literal (declaring PlayerRelation.Opponent (counting 1 f)))))
+      -- With whatever it is.
+      anyhow relation = case declaring relation (counting 1 (Filter.And [])) of
+        TriggerCondition.Attacks (AttackTrigger.Declaration t) -> TriggerCondition.Attacks (AttackTrigger.Declaration t {DeclarationTrigger.attackers = Nothing})
+        c -> c
       crowned crown who_ = Subject.least (Quantity.IsMonarch (CrownHeld.MkCrownHeld {CrownHeld.crown = crown, CrownHeld.player = who_, CrownHeld.moment = CrownMoment.Now})) 1
       -- "All non-Wall creatures you control attack": you attack, and none of them
       -- stays out of it.
@@ -338,7 +342,7 @@ assailed =
          in Grammar.embed all_ found (Grammar.before "all " (Grammar.after (Grammar.admitting (const (Foldable.elem Subject.yours . Noun.conjuncts)) (Noun.filtered Subject.plural)) " attack"))
    in Grammar.choice $
         foldMap whom who
-          <> [ Befalling.massing (Grammar.exactly "a player attacks" (case declaring PlayerRelation.AnyPlayer (counting 1 (Filter.And [])) of TriggerCondition.Attacks (AttackTrigger.Declaration t) -> TriggerCondition.Attacks (AttackTrigger.Declaration t {DeclarationTrigger.attackers = Nothing}); c -> c)),
+          <> [ Befalling.massing (Grammar.exactly "a player attacks" (anyhow PlayerRelation.AnyPlayer)),
                Befalling.massing (Befalling.befalling (Grammar.exactly "one or more creatures attack one of your opponents" (attacked Nothing (related PlayerRelation.Opponent) Nothing))),
                Befalling.massing (Befalling.befalling (pairing (attacked (Just PlayerRelation.You) (related PlayerRelation.AnyPlayer) . Just) (Grammar.before "you attack a player with " (Grammar.both least Subject.several)))),
                -- CR 726.1, CR 727.1.
@@ -346,6 +350,8 @@ assailed =
                Befalling.assailed (Befalling.noting (\s -> s {Scope.person = Just Trigger.attackingPlayer}) (Grammar.exactly "an opponent attacks you while you're the monarch" (attacked (Just PlayerRelation.Opponent) (AttackedSubject.PlayerWho (Condition.All [Subject.least (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers PlayerRef.Candidate) (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.You)) Aggregation.Members)) 1, crowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You)])) Nothing))),
                Befalling.massing wholly,
                -- "That player" is whose attack it was.
+               besieging "an opponent attacks with creatures" (Filter.And []),
+               Befalling.massing (Befalling.assailed (Befalling.noting (\s -> s {Scope.person = Just Trigger.attackingPlayer}) (Grammar.exactly "an opponent attacks" (anyhow PlayerRelation.Opponent)))),
                besieging "an opponent attacks you and/or one or more planeswalkers you control" (Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingPlaneswalker PlayerRelation.You]),
                besieging "an opponent attacks a planeswalker you control with one or more creatures" (Filter.IsAttackingPlaneswalker PlayerRelation.You),
                Befalling.massing (Grammar.exactly "one or more creatures attack one of your opponents or a planeswalker they control" (attacked Nothing (AttackedSubject.Related PlayerRelation.Opponent eitherKind) Nothing)),

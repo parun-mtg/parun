@@ -4,7 +4,6 @@ module Parun.Codec.Booster where
 
 import qualified Parun.Codec.BoosterLayout as BoosterLayout
 import qualified Parun.Codec.BoosterSheet as BoosterSheet
-import qualified Parun.Codec.Rarity as Rarity
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -19,4 +18,3 @@ codec =
       <*> Fields.required "releaseDate" Common.text Booster.releaseDate
       <*> Fields.required "layouts" (Common.nonEmpty BoosterLayout.codec) Booster.layouts
       <*> Fields.required "sheets" (Common.textMap id Right BoosterSheet.codec) Booster.sheets
-      <*> Fields.required "rarities" (Common.textMap id Right (Common.textMap id Right Rarity.codec)) Booster.rarities

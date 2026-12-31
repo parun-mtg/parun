@@ -173,6 +173,7 @@ samples =
          Response.CastWhileSearched (Just (o1, name, Facing.FaceUp)),
          Response.ChoseCopyTarget (Just o1),
          Response.ChoseRevealOnEntry (Just o1),
+         Response.ChoseDredge (Just (o1, 2)),
          Response.ChoseEnlist (Just o1),
          Response.ChoseEncode (Just o1),
          Response.ChoseRerolledDie (Just o1),
@@ -198,6 +199,7 @@ samples =
          Response.PutOnBottom [o2, o1],
          Response.TookMulliganAction (Just (o1, HandActionIndex.MkHandActionIndex 9)),
          Response.TookOpeningHandAction (Just (o1, HandActionIndex.MkHandActionIndex 9)),
+         Response.TookDeckAction (Just (o1, HandActionIndex.MkHandActionIndex 9)),
          Response.ChoseOfferedCastSpell (o1, name, Facing.FaceUp),
          Response.AnnouncedSplice [o2, o1],
          Response.ChoseTimeTravel (Map.fromList [(o1, TimeTravelChoice.Add), (o2, TimeTravelChoice.Remove)])

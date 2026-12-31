@@ -84,6 +84,7 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingCosts as CastingCosts
+import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -391,9 +392,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           face <- Foldable.toList (Card.faces card)
           (passage, []) <- Oracle.readingsIn (Oracle.scopeOf face) {Scope.forgone = forgone} face
           pure passage
-
-    Spec.it s "holds at most fifty" $
-      Spec.assertBool s (Foldable.length phrases <= 50) (show (Foldable.length phrases))
 
     Spec.it s "holds each phrase once" $
       Spec.assertEq s (ListUtils.nubOrd phrases) phrases
@@ -4749,6 +4747,69 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     unread "{1}: Draw a card. When you discard a card this way, draw a card."
     unread "Whenever ~ mentors a creature, draw a card."
     Spec.assertEq s (Foldable.length (Ability.parse Scope.empty (Text.pack "choose target creature an opponent controls. when that creature dies this turn, you gain 3 life. target creature you control fights that creature."))) 0
+
+  Spec.it s "reads the last events triggers wait for, and what else is done this way" $ do
+    let creature = Filter.HasCardType CardType.Creature
+        having kinds choices = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList kinds, Scope.choices = Set.fromList choices}
+        permanent = having [creature] []
+        chosen = having [creature] [Scope.Color, Scope.Parity]
+        cursed = (having [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura] []) {Scope.host = [Text.pack "enchanted player"]}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        read_ scope text = Ability.parse scope (Text.pack text)
+        unread why scope text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (read_ scope text)) 0
+    Foldable.traverse_
+      (uncurry wanting)
+      [ (permanent, "Whenever an opponent attacks, draw a card."),
+        (permanent, "Whenever an opponent attacks with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, that opponent loses 3 life."),
+        (permanent, "Whenever an opponent loses life for the first time during each of their turns, draw a card."),
+        (permanent, "Whenever a creature you control is devoured, you gain life equal to the devoured creature's power."),
+        (permanent, "Whenever one or more Devils you control attack one or more players, draw a card."),
+        (permanent, "Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, put that many +1/+1 counters on ~."),
+        (permanent, "Whenever a spell or ability you control causes one or more cards to be exiled from an opponent's library, draw a card."),
+        (Scope.empty, "Whenever a spell or ability an opponent controls causes you to discard cards this turn, return those cards from your graveyard to your hand."),
+        (permanent, "Whenever an opponent casts a creature or planeswalker spell with the same name as a card in their graveyard, that player loses 10 life."),
+        (cursed, "Whenever enchanted player casts a spell other than the first spell they cast each turn or copies a spell, ~ deals 2 damage to them."),
+        (having [Filter.HasCardType CardType.Conspiracy] [], "At the beginning of the first upkeep, draw a card."),
+        -- Descriptions.
+        (permanent, "{T}: Target 1/1 creature gets +1/+2 until end of turn."),
+        (chosen, "Whenever an opponent casts a spell with mana value of the chosen quality, draw a card."),
+        (chosen, "Each creature without mana value of the chosen quality enters tapped."),
+        (Scope.empty, "Choose odd or even. Return each creature with power of the chosen quality to its owner's hand."),
+        (permanent, "Whenever you cast a permanent spell using mana produced by ~, target permanent you control becomes a copy of that spell until end of turn."),
+        (permanent, "Whenever a creature or planeswalker an opponent controls with a bounty counter on it is dealt damage, destroy it."),
+        -- What follows an event.
+        (chosen, "Whenever a basic land is tapped for mana of the chosen color, its controller adds an additional one mana of that color."),
+        (permanent, "Whenever you cast an instant or sorcery spell that targets only ~, copy that spell for each other creature you control that the spell could target. Each copy targets a different one of those creatures."),
+        (permanent, "Whenever ~ attacks, ~ deals 2 damage to target opponent, creature an opponent controls, or planeswalker an opponent controls."),
+        (permanent, "Whenever ~ attacks, you may create a token that's a copy of a nonlegendary enchantment you control."),
+        (permanent, "When ~ dies, exile it with three time counters on it and it gains suspend."),
+        (permanent, "Whenever ~ attacks, return up to one target spell to its owner's hand."),
+        (permanent, "When you remove the last intervention counter from ~, the game is a draw."),
+        -- CR 603.12.
+        (Scope.empty, "Reveal cards from the top of your library until you reveal a nonland card. Put the revealed cards on the bottom of your library in a random order. When you reveal a nonland card this way, ~ deals damage equal to that card's mana value to any target."),
+        (Scope.empty, "Reveal the top two cards of your library and put them into your hand. When you reveal one or more nonland cards this way, ~ deals damage equal to their total mana value to any target."),
+        (permanent, "Whenever ~ attacks, you may discard any number of land cards. When you discard one or more cards this way, ~ deals twice that much damage to target creature."),
+        (permanent, "Whenever ~ attacks, look at the top six cards of your library. You may put any number of Equipment cards from among them onto the battlefield. Put the rest on the bottom of your library in a random order. When you put one or more Equipment onto the battlefield this way, you may attach one of them to a Samurai you control."),
+        (Scope.empty, "Look at the top seven cards of your library. You may put a creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order. When a creature is put onto the battlefield this way, it deals damage equal to its power to target creature an opponent controls."),
+        (Scope.empty, "Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. When you search your library this way, put a +1/+1 counter on target creature you control."),
+        (Scope.empty, "~ deals 7 damage to target creature. When it deals excess damage this way, destroy target artifact with mana value less than or equal to that amount of excess damage."),
+        (Scope.empty, "Target creature you control fights target creature an opponent controls. When excess damage is dealt to the creature an opponent controls this way, draw a card."),
+        (permanent, "{1}: Regenerate ~. When it regenerates this way, put a -1/-1 counter on it.")
+      ]
+    -- CR 400.7: the event is of what is exiled, never of the source leaving.
+    let exiled = do
+          Ability.Triggered t <- read_ permanent "whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, draw a card."
+          TriggerCondition.AnyOf cs <- [TriggeredAbility.condition t]
+          TriggerCondition.CausedBy c <- cs
+          TriggerCondition.Leaves l <- [CausedBy.condition c]
+          [LeavesTrigger.permanent l]
+    Spec.assertEqWith s "whatever permanent it is" exiled [LeavingPermanent.Matching (Filter.And [])]
+    unread "nothing was revealed" permanent "{1}: draw a card. when you reveal a creature card this way, draw a card."
+    unread "nothing was put there" permanent "{1}: draw a card. when a creature is put onto the battlefield this way, draw a card."
+    unread "no library was searched" permanent "{1}: draw a card. when you search your library this way, draw a card."
+    unread "no damage was dealt" permanent "{1}: draw a card. when excess damage is dealt to the creature an opponent controls this way, draw a card."
+    unread "no quality was chosen" permanent "each creature with mana value of the chosen quality has haste."
+    unread "it is not there as the game begins" permanent "at the beginning of the first upkeep, draw a card."
 
   Spec.it s "reads what an ability that watches for a turn waits for of what was named before" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}

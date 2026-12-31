@@ -28,7 +28,6 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.CardColors as CardColors
 import qualified Parun.Play.Rating as Rating
 import qualified Parun.Registry as Registry
-import qualified Parun.Types.Booster as Booster
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
@@ -42,7 +41,6 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
-import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Rarity as Rarity
 
 -- | A deck as the list a player enters with, its sideboard the rest of the
@@ -54,7 +52,7 @@ render registry = DeckList.render registry (Just (Text.pack "limited"))
 -- for.
 pool :: (Monad m) => Registry.Registry m -> [PrintingIdentity.PrintingIdentity] -> m (Either InvalidCorpus.InvalidCorpus (Map.Map Printing.Printing Natural.Type.Natural, [PrintingIdentity.PrintingIdentity]))
 pool registry identities =
-  let nameOf (PrintingIdentity.MkPrintingIdentity set number) = PrintingEntry.card <$> (Map.lookup set (PrintingTable.printings (Registry.printings registry)) >>= Map.lookup number)
+  let nameOf = fmap PrintingEntry.card . Registry.printingAt registry
       look identity = maybe (pure (Right Nothing)) (\name -> printed registry name (Just identity)) (nameOf identity)
       sorted looked =
         ( Map.fromListWith (+) (Maybe.mapMaybe (\(_, found) -> fmap (\printing -> (printing, 1)) found) looked),
@@ -96,11 +94,10 @@ printed registry written identity =
       found card = either (const Nothing) Just (card >>= printing)
    in fmap found <$> DeckList.resolve registry 0 name
 
--- | A printing's rarity in a set's boosters, special for one not in them.
-rarityIn :: Booster.Booster -> Printing.Printing -> Rarity.Rarity
-rarityIn booster printing = Maybe.fromMaybe Rarity.MkSpecial $ do
-  PrintingIdentity.MkPrintingIdentity set number <- Printing.identity printing
-  Map.lookup set (Booster.rarities booster) >>= Map.lookup number
+-- | A printing's rarity (Registry.rarityAt), special for one the registry has
+-- none of.
+rarityIn :: Registry.Registry m -> Printing.Printing -> Rarity.Rarity
+rarityIn registry printing = Maybe.fromMaybe Rarity.MkSpecial (Printing.identity printing >>= Registry.rarityAt registry)
 
 -- | A deck of 40 or more (CR 100.2b) from a pool, given each printing's
 -- rarity and a basic land of each colour: two colours ('strongest'), 23
