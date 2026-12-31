@@ -48,18 +48,22 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.DamagePart as DamagePart
+import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
@@ -367,6 +371,19 @@ done told after =
 merged :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 merged first second = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Clause.effects = Clause.effects a <> Clause.effects b}) (const Nothing) (Grammar.both first second))
 
+-- | "Any player may have ~ deal 5 damage to them. If no one does, target player
+-- draws three cards", the first at the place given (CR 608.2d).
+dared :: Natural.Natural -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+dared place sentence =
+  let anyone = Optionality.Optional (PlayerRef.Relative PlayerRelation.AnyPlayer) MayPass.AllSeatsFirst
+      dealt n = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.parts = Seq.singleton DamagePart.MkDamagePart {DamagePart.quantity = Quantity.Literal n, DamagePart.ref = ObjectRef.InSlot Target.mayersSlot}}
+      offer =
+        Grammar.embed
+          (Sentence.clause anyone Nothing . pure . dealt)
+          (\c -> case Sentence.effects c of [Effect.DealDamage d] | [Quantity.Literal n] <- fmap DamagePart.quantity (Foldable.toList (DealDamage.parts d)) -> Just n; _ -> Nothing)
+          (Grammar.before ("any player may have " <> Reference.self <> " deal ") (Grammar.after Grammar.digits " damage to them"))
+   in Grammar.mentioning ". if no one does, " (Sentence.two offer (refusing place (Grammar.before ". if no one does, " sentence)))
+
 -- | "Target player mills two cards. If two cards that share a color were milled
 -- this way, repeat this process": what is done, again for as long as that is so of
 -- it (CR 608.2c).
@@ -406,14 +423,16 @@ unregenerated g =
           { Grammar.opens = Grammar.opens g,
             Grammar.parse = \s t -> do
               (cs, after, rest) <- Grammar.parse g s t
-              Monad.guard (all_ Regenerability.Regenerable cs)
+              Monad.guard (Foldable.any ((== Regenerability.Regenerable) . Destroy.regenerability) (destroyed cs))
               end <- Attempt.strip (Text.pack ". ") rest
               w <- Attempt.each (said after cs)
               left <- Attempt.strip w end
               pure (fmap (destroying Regenerability.CantBeRegenerated) cs, after, left),
             Grammar.render = \s cs -> do
               Monad.guard (all_ Regenerability.CantBeRegenerated cs)
-              let plain = fmap (destroying Regenerability.Regenerable) cs
+              -- Said of what is destroyed instead, where the first sentence said so of its
+              -- own.
+              plain <- fmap (destroying Regenerability.Regenerable) cs : (Monad.guard (Foldable.length cs == 2) *> fmap (\n -> zipWith (\k c -> if k == n then destroying Regenerability.Regenerable c else c) [0 :: Int ..] cs) [0, 1])
               (t, after) <- Grammar.render g s plain
               w <- said s plain
               pure (t <> Text.pack ". " <> Text.toUpper (Text.take 1 w) <> Text.drop 1 w, after)

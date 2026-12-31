@@ -28,11 +28,13 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
@@ -53,6 +55,8 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LoopMembers as LoopMembers
@@ -60,14 +64,18 @@ import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Trait as Trait
@@ -123,7 +131,11 @@ holds s e = case e of
          in [hold milled, hold milled {Scope.participles = Text.pack ("put into " <> whose <> " graveyard") : (Monad.guard (whose == "a") *> [Text.pack "put into graveyards"]), Scope.besides = [Filter.IsInZone Zone.Graveyard]}]
   Effect.Discard (Discard.Counted c) -> [MkHold (CountedDiscard.discarded c) (\slot -> Effect.Discard (Discard.Counted c {CountedDiscard.discarded = slot})) (doing ["discarded"] BoundReading.AsBound Noun.Card []) {Scope.by = Just (CountedDiscard.player c)}]
   Effect.Discard (Discard.These c) -> [MkHold (TheseDiscard.discarded c) (\slot -> Effect.Discard (Discard.These c {TheseDiscard.discarded = slot})) (doing ["discarded"] BoundReading.AsBound Noun.Card []) {Scope.by = case TheseDiscard.cards c of ObjectRef.RandomCard r -> Just (RandomCard.player r); _ -> Nothing}]
-  Effect.Draw d -> [MkHold (Draw.counted d) (\slot -> Effect.Draw d {Draw.counted = slot}) (doing ["drawn"] BoundReading.AsBound Noun.Card [])]
+  Effect.Discard (Discard.AnyNumber c) | AnyNumberDiscard.player c /= Reference.you -> [MkHold (AnyNumberDiscard.discarded c) (\slot -> Effect.Discard (Discard.AnyNumber c {AnyNumberDiscard.discarded = slot})) (doing ["discarded"] BoundReading.AsBound Noun.Card []) {Scope.by = Just (AnyNumberDiscard.player c)}]
+  Effect.Draw d ->
+    let drawn_ verb = (doing [verb] BoundReading.AsBound Noun.Card []) {Scope.by = Just (Draw.player d)}
+     in [MkHold (Draw.counted d) (\slot -> Effect.Draw d {Draw.counted = slot}) (drawn_ "drawn"), MkHold (Draw.drawers d) (\slot -> Effect.Draw d {Draw.drawers = slot}) (drawn_ "drew")]
+  Effect.Search x | Foldable.elem (Search.destination x) [SearchDestination.Hand, SearchDestination.RevealThenHand], Search.searcher x == Reference.you -> [MkHold (Search.slot x) (\slot -> Effect.Search x {Search.slot = slot}) (doing ["put into your hand"] BoundReading.AsBound Noun.Card []) {Scope.by = Just Reference.you}]
   Effect.PlayerSacrifices x -> [MkHold (PlayerSacrifices.permanents x) (\slot -> Effect.PlayerSacrifices x {PlayerSacrifices.permanents = slot}) (doing ["sacrificed"] BoundReading.AsBound Noun.Permanent (Noun.conjuncts (PlayerSacrifices.filter x))) {Scope.by = Just (PlayerSacrifices.players x)}] <> interred (PlayerSacrifices.buried x) (\slot -> Effect.PlayerSacrifices x {PlayerSacrifices.buried = slot})
   _ -> []
 
@@ -220,11 +232,15 @@ kept g =
       remembering w s = s {Scope.gone = w : Scope.gone s}
       -- Who could not discard is asked of what was (CR 101.3).
       unable rest h = Foldable.elem (Text.pack "discarded") (Scope.participles (deed h)) && Foldable.any (\w -> Text.isInfixOf (Text.pack w) rest) ["opponent who can't", "opponents who can't"]
-      asked rest h = unable rest h || active rest h || Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace unregenerated Text.empty (if Maybe.isNothing (Scope.subject (deed h)) && draws rest then rest else Text.replace partings Text.empty rest))) (Scope.participles (deed h))
+      asked rest h = unable rest h || active rest h || shirked rest h || performed rest h || Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace unregenerated Text.empty (if Maybe.isNothing (Scope.subject (deed h)) && draws rest then rest else Text.replace partings Text.empty rest))) (Scope.participles (deed h))
       -- "If you discarded a land card this way", "when you discard a card this
       -- way".
       active rest h = Foldable.any (\part -> Text.isSuffixOf (Text.pack " this way") part && Foldable.any (\base -> Foldable.any (\who -> Text.isInfixOf (Text.pack (who <> " " <> base)) part) ["you", "player", "they"]) (bases (deed h))) (Text.split (\c -> c == ',' || c == '.') rest)
       bases d = Maybe.mapMaybe (\verb -> lookup (Text.unpack verb) presents) (Scope.participles d)
+      -- "If you don't draw a card this way".
+      shirked rest h = Foldable.any (\w -> Text.isInfixOf (Text.pack w) rest && Text.isInfixOf (Text.pack " this way, ") rest) (Foldable.concatMap shirks (Scope.participles (deed h)))
+      -- "Each player who discarded a card this way".
+      performed rest h = Foldable.any (\w -> Foldable.any (Text.isInfixOf (Text.pack " this way") . Text.takeWhile (/= '.')) (drop 1 (Text.splitOn (Text.pack w) rest))) (foldMap (\verb -> fmap (\w -> " who " <> w <> " ") (pastOf verb) <> foldMap (\w -> [" who didn't " <> w <> " "]) (lookup verb presents)) (fmap Text.unpack (Scope.participles (deed h))))
       -- "Sacrifice a creature. You gain life equal to that creature's toughness":
       -- the one thing it was done to, which is then the object named last.
       done h w = fmap (\verb -> Text.pack "the " <> verb <> Text.pack " " <> w) (Scope.participles (deed h))
@@ -383,7 +399,11 @@ happened =
          in do
               verb <- Scope.participles d
               (tense, number) <- if dying verb then [("", True), ("", False)] else [("was", True), ("is", True), ("were", False), ("are", False)]
-              [asking d [] (Grammar.admitting (const ((== number) . one)) (Grammar.closed (some d) (way tense verb)))]
+              asking d [] (Grammar.admitting (const ((== number) . one)) (Grammar.closed (some d) (way tense verb)))
+                -- "If a creature you controlled was destroyed this way", asked of it as it was.
+                : ( Monad.guard (not (Scope.carded d) && tense == "was")
+                      *> [asking d [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)] (Grammar.admitting (const (\x -> one x && not (Foldable.any Noun.isHeld (Noun.conjuncts (snd x))))) (Grammar.closed (some d) (" you controlled" <> way tense verb)))]
+                  )
       -- Said of who did it, which is asked only where others did too.
       doing_ s d = do
         verb <- Scope.participles d
@@ -395,6 +415,14 @@ happened =
         final <- Maybe.mapMaybe (Text.stripPrefix (Text.pack "put ")) (Scope.participles d)
         Monad.guard (Scope.by d == Just Reference.you)
         [asking d [] (Grammar.before "you put " (Grammar.closed (some d) (" " <> Text.unpack final <> " this way")))]
+      -- "You don't draw a card this way", "you didn't put a card into your hand this
+      -- way".
+      shirking d = do
+        verb <- Scope.participles d
+        who <- foldMap pure (Scope.by d)
+        Monad.guard (who == Reference.you)
+        let nothing = Comparing.compares (Quantity.BoundCount (Scope.done d)) Comparison.Exactly 0
+        fmap (\w -> Grammar.exactly (w <> "a card" <> foldMap (" " <>) (List.stripPrefix "put " (Text.unpack verb)) <> " this way") nothing) (shirks verb)
       -- CR 105.2, CR 205.2a.
       alike d = do
         (words_, trait) <- [(" that share a color", Trait.Color), (" that share a card type", Trait.CardType Nothing), (" that share all their card types", Trait.CardTypeSet)]
@@ -408,7 +436,9 @@ happened =
         [Grammar.MkGrammar {Grammar.opens = Grammar.opens said, Grammar.parse = \s t -> fmap (\(f, after, rest) -> (sharing f, after, rest)) (Grammar.parse said s t), Grammar.render = \s c -> Foldable.concatMap (Grammar.render said s) (shared c)}]
       -- "It" is what the instruction was done to, if it was one thing, and is
       -- not the source.
-      spoken c s =
+      spoken c s
+        | Condition.Type.Compares (Compares.MkCompares _ Comparison.Exactly _) <- c = Scope.heeding (asked c) s
+        | otherwise =
         let one = take 1 (filter (Maybe.isJust . Scope.subject) (take 1 (asking_ c (Scope.wrought s) <> Scope.wrought s)))
             -- What is held is told from the rest by what was asked of it.
             held_ d = Scope.subject d == Just (Scope.done d)
@@ -428,12 +458,80 @@ happened =
         tense <- ["is", "was"]
         let any_ = Comparing.compares (Quantity.Count (Count.done d (Filter.And []))) Comparison.AtLeast 1
         [Grammar.partial (\x -> Monad.guard (x == slot) *> Just any_) (\c -> Monad.guard (c == any_) *> Just slot) (Grammar.after (Grammar.choice [Reference.that, Grammar.exactly Reference.self Target.selfSlot]) (" " <> tense <> " " <> Text.unpack verb <> " this way"))]
-      whole s = Grammar.choice (Foldable.concatMap (\d -> agreeing d <> same d <> alike d <> doing_ s d <> placing d) (Scope.wrought s))
+      whole s = Grammar.choice (Foldable.concatMap (\d -> agreeing d <> same d <> alike d <> doing_ s d <> placing d <> shirking d) (Scope.wrought s))
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> fmap (\(c, after, rest) -> (c, spoken c after, rest)) (Grammar.parse (whole s) s t),
           Grammar.render = \s c -> fmap (fmap (spoken c)) (Grammar.render (whole s) s c)
         }
+
+-- | "You don't draw", "you didn't put", of what is said to have been done.
+shirks :: Text.Text -> [String]
+shirks verb = do
+  base <- foldMap pure (if Text.isPrefixOf (Text.pack "put ") verb then Just "put" else lookup (Text.unpack verb) (("drawn", "draw") : presents))
+  fmap (\w -> "you " <> w <> " " <> base <> " ") ["don't", "didn't"]
+
+-- | What someone did, by the word for its having been done to something.
+pastOf :: String -> [String]
+pastOf verb = Monad.guard (verb /= "drawn") *> [verb]
+
+-- | "Each player who discarded a card this way" (CR 608.2c), of what each of
+-- several was told to do or might have done.
+doers :: Grammar PlayerRef.PlayerRef
+doers =
+  let ways s = do
+        d <- Scope.wrought s
+        Monad.guard (maybe False crowded (Scope.by d))
+        verb <- fmap Text.unpack (Scope.participles d)
+        past <- pastOf verb
+        let holder = if Scope.carded d then Holder.Owner else Holder.Controller
+            who = if verb == "drew" then PlayerRef.EachInSlot (Scope.done d) else PlayerRef.HoldersOfBound holder Hop.Itself (Scope.done d :| [])
+            -- What each was told to do it to, or less.
+            whole f = Foldable.all (\g -> Foldable.elem g (Scope.already d)) (Noun.conjuncts f)
+            noun = Grammar.partial (\f -> Monad.guard (whole f) *> Just who) (\p -> Monad.guard (p == who) *> Just (Noun.conjunction (Scope.already d))) (Cost.articled (kindOf d))
+        [Reference.noting (\_ after -> after {Scope.person = Nothing, Scope.unread = Set.delete (Scope.done d) (Scope.unread after)}) (Grammar.before ("each player who " <> past <> " ") (Grammar.after noun " this way"))]
+      named s = Grammar.choice (ways s)
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each player who "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s p -> Grammar.render (named s) s p}
+
+-- | Whether it is several players.
+crowded :: PlayerRef.PlayerRef -> Bool
+crowded who = case who of
+  PlayerRef.InSlot _ -> False
+  PlayerRef.HolderOfBound {} -> False
+  _ -> who /= Reference.you
+
+-- | "Each opponent who didn't discard a nonland card this way loses 3 life", given
+-- what one of them does.
+shirkers :: (PlayerRef.PlayerRef -> Grammar [Effect]) -> Grammar Effect
+shirkers does =
+  let slot = SlotName.MkSlotName (Text.pack "player")
+      make d who f es =
+        Effect.ForEach
+          ForEach.MkForEach
+            { ForEach.ref = ObjectRef.Players (PlayersWho.MkPlayersWho who (Just (Filter.Not (Filter.HoldsBoundAtLeast HoldsBound.MkHoldsBound {HoldsBound.atLeast = 1, HoldsBound.filter = f, HoldsBound.holder = if Scope.carded d then Holder.Owner else Holder.Controller, HoldsBound.reading = Scope.reading d, HoldsBound.slot = Scope.done d}))) Nothing),
+              ForEach.members = LoopMembers.Every,
+              ForEach.slot = slot,
+              ForEach.body = Seq.fromList es,
+              ForEach.individually = False,
+              ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
+              ForEach.order = LoopOrder.Apnap
+            }
+      match d who e = case e of
+        Effect.ForEach x | ObjectRef.Players p <- ForEach.ref x, Just (Filter.Not (Filter.HoldsBoundAtLeast h)) <- PlayersWho.who p, es <- Foldable.toList (ForEach.body x), make d who (HoldsBound.filter h) es == e -> Just (HoldsBound.filter h, es)
+        _ -> Nothing
+      ways s = do
+        d <- Scope.wrought s
+        who <- foldMap pure (Scope.by d)
+        noun <- case who of
+          PlayerRef.Relative PlayerRelation.Opponent -> ["opponent"]
+          PlayerRef.Relative PlayerRelation.AnyPlayer -> ["player"]
+          _ -> []
+        base <- Maybe.mapMaybe (\verb -> lookup (Text.unpack verb) presents) (Scope.participles d)
+        let heeded after = after {Scope.unread = Set.delete (Scope.done d) (Scope.unread after)}
+        [Grammar.partial (Just . uncurry (make d who)) (match d who) (Grammar.both (Reference.noting (const heeded) (Grammar.before ("each " <> noun <> " who didn't " <> base <> " ") (Grammar.after (Cost.articled (kindOf d)) " this way "))) (does (PlayerRef.InSlot slot)))]
+      named s = Grammar.choice (ways s)
+   in Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s e -> Grammar.render (named s) s e}
 
 kindOf :: Scope.Deed -> Noun.Kind
 kindOf d = if Scope.carded d then Noun.Card else Noun.Permanent
@@ -634,12 +732,86 @@ severally g =
             _ -> []
         }
 
+-- | "For each land destroyed this way, ~ deals 1 damage to that land's controller
+-- unless they pay {2}", paid for each apart (CR 118.12a), given how that is said.
+pricedly :: Grammar (Clause.Clause Card.Card Ability) -> Grammar Effect
+pricedly g =
+  let slot = SlotName.MkSlotName (Text.pack "each")
+      loops s = filter (\d -> Scope.reading d == BoundReading.AsBound && not (Scope.carded d)) (Scope.wrought s)
+      plain es gate =
+        Clause.MkClause
+          { Clause.ifTaken = Nothing,
+            Clause.condition = Nothing,
+            Clause.orElse = Nothing,
+            Clause.optionality = Optionality.Mandatory,
+            Clause.payGate = gate,
+            Clause.simultaneous = False,
+            Clause.effects = es
+          }
+      loop done_ c =
+        Effect.ForEach
+          ForEach.MkForEach
+            { ForEach.ref = ObjectRef.InSlot done_,
+              ForEach.members = LoopMembers.Every,
+              ForEach.slot = slot,
+              ForEach.body = Clause.effects c,
+              ForEach.individually = False,
+              ForEach.payGate = Clause.payGate c,
+              ForEach.outcomes = Map.empty,
+              ForEach.order = LoopOrder.Apnap
+            }
+      inside d s = s {Scope.antecedent = [slot], Scope.befallen = [], Scope.called = Noun.callings (Noun.conjunction (Scope.already d)), Scope.gathered = Nothing, Scope.plural = False, Scope.person = Nothing, Scope.unread = Set.insert slot (Scope.unread s)}
+   in Reference.forgetting . Grammar.mentioning " unless " $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.starting ["for each "],
+            Grammar.parse = \s t -> do
+              d <- Attempt.each (loops s)
+              ((), s1, t1) <- Grammar.parse (foreach d) s t
+              (c, after, rest) <- Grammar.parse g (inside d s1) t1
+              Monad.guard (Set.notMember slot (Scope.unread after))
+              pure (loop (Scope.done d) c, after, rest),
+            Grammar.render = \s e -> case e of
+              Effect.ForEach f | Maybe.isJust (ForEach.payGate f) -> do
+                d <- loops s
+                let c = plain (ForEach.body f) (ForEach.payGate f)
+                Monad.guard (loop (Scope.done d) c == e)
+                (t1, s1) <- Grammar.render (foreach d) s ()
+                (t2, after) <- Grammar.render g (inside d s1) c
+                pure (t1 <> t2, after)
+              _ -> []
+          }
+
 -- | "For each creature destroyed this way, ", all that was done, by any word for
 -- it.
 foreach :: Scope.Deed -> Grammar ()
 foreach d =
   let whole = Count.done d (Filter.And [])
    in Grammar.partial (\n -> Monad.guard (n == whole) *> Just ()) (\() -> Just whole) (Grammar.before "for each " (Grammar.after (Count.wrought Oracle.Filter.Singular) ", "))
+
+-- | "Choose a nonland card exiled this way. You may cast that card for as long as it
+-- remains exiled", of the one picked as this happens (CR 608.2d).
+singled :: Grammar [Effect] -> Grammar Effect
+singled g =
+  let slot = SlotName.MkSlotName (Text.pack "chosen")
+      make (ref, es) =
+        Effect.ForEach
+          ForEach.MkForEach
+            { ForEach.ref = ref,
+              ForEach.members = LoopMembers.Every,
+              ForEach.slot = slot,
+              ForEach.body = Seq.fromList es,
+              ForEach.individually = False,
+              ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
+              ForEach.order = LoopOrder.Apnap
+            }
+      match e = case e of
+        Effect.ForEach f | ObjectRef.ChosenCardFromAmong _ <- ForEach.ref f, x <- (ForEach.ref f, Foldable.toList (ForEach.body f)), make x == e -> Just x
+        _ -> Nothing
+      pick = Grammar.both (Grammar.exactly "" HowMany.one) (Cost.articled Noun.Card)
+      named s = s {Scope.antecedent = [slot], Scope.befallen = [], Scope.called = [Text.pack "card"], Scope.gathered = Nothing, Scope.plural = False, Scope.exiled = Just (slot, False), Scope.filled = Set.insert slot (Scope.filled s), Scope.unread = Set.insert slot (Scope.unread s)}
+   in Reference.forgetting . Grammar.embed make match . Grammar.mentioning " this way. " $
+        Grammar.both (Reference.noting (const named) (Grammar.before "choose " (Grammar.after (taken pick) ". "))) g
 
 -- | "For each creature exiled this way, its controller draws a card", of those of
 -- a description: one instruction to each player to draw as many as they

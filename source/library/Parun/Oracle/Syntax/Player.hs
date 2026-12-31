@@ -272,6 +272,17 @@ tokened who kind =
         (\e -> case e of Effect.GainPlayerCounters c -> Just (PlayerCounters.quantity c); _ -> Nothing)
         (Grammar.choice [Count.scaled plain, plain, Count.halfX (word <> " counters"), Grammar.before equal Count.amount])
 
+-- | "Each player may discard a card", which each of them chooses to or not (CR
+-- 608.2e).
+shed :: Grammar Effect
+shed =
+  let make (who, n) = Effect.Discard (Discard.AnyNumber AnyNumberDiscard.MkAnyNumberDiscard {AnyNumberDiscard.player = who, AnyNumberDiscard.cards = AnyNumberMatching.MkAnyNumberMatching {AnyNumberMatching.filter = Filter.And [], AnyNumberMatching.atMost = Just n}, AnyNumberDiscard.discarded = Nothing})
+      match e = case e of
+        Effect.Discard (Discard.AnyNumber d) -> fmap ((,) (AnyNumberDiscard.player d)) (AnyNumberMatching.atMost (AnyNumberDiscard.cards d))
+        _ -> Nothing
+      whom = Grammar.spelled (fmap (\(w, relation) -> (Text.pack w, PlayerRef.Relative relation)) [("each player", PlayerRelation.AnyPlayer), ("each opponent", PlayerRelation.Opponent), ("each player on your team", PlayerRelation.YourTeam)])
+   in Reference.forgetting (Grammar.embed make match (Grammar.both (Grammar.after whom " may discard ") (Grammar.choice [Grammar.exactly "a card" (Quantity.Literal 1), Grammar.before "up to " (Grammar.after (Number.literal Number.several) " cards")])))
+
 -- | 'action', and what is done in a number the words after may ask for: "each
 -- opponent loses 3 life. You gain life equal to the life lost this way", "discard
 -- any number of cards, then draw that many cards".
