@@ -95,6 +95,8 @@ data PlayerEffect
     PoisonTolerance Natural.Natural
   | -- | CR 702.166a: this player may sacrifice any permanent to bargain.
     BargainsAnyPermanent
+  | -- | CR 119.3: this player's life total can't go above this number by a gain (You Compleat Me).
+    MaximumLifeTotal Natural.Natural
   | -- | CR 500.5 / 703.4q: this player keeps matching unspent mana as a step or phase ends.
     --
     -- With a type, mana they would lose becomes it instead (CR 614.1a).

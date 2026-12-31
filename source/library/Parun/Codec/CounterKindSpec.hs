@@ -118,6 +118,13 @@ spec s = Spec.describe s "Parun.Codec.CounterKind" $ do
       (CounterKind.codec Keyword.codec)
       CounterKind.Hone
       " {\"type\":\"Hone\"} "
+  -- Two by Four's base power 4 counter.
+  Spec.it s "BasePowerToughness" $
+    CommonSpec.assertCodec
+      s
+      (CounterKind.codec Keyword.codec)
+      (CounterKind.BasePowerToughness (Just 4) Nothing)
+      " {\"type\":\"BasePowerToughness\",\"value\":[4,null]} "
   -- CR 122.1a's other +X/+Y counters, Frankenstein's Monster's +0/+2.
   Spec.it s "PowerToughness" $
     CommonSpec.assertCodec

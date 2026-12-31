@@ -2780,6 +2780,9 @@ matches context view predicate = case predicate of
   -- CR 109.5 reframed to the candidate's own holder.
   Filter.FromPerspective (FilterPerspective.OfHolder holder) f ->
     maybe False (\you -> matches context {perspective = Just you} view f) (heldBy holder view)
+  -- The same, reframed to the players the source names.
+  Filter.FromPerspective (FilterPerspective.NamedBySource which) f ->
+    Foldable.any (\you -> matches context {perspective = Just you} view f) (Map.findWithDefault Set.empty which (sourcePlayers context))
   -- False wherever it is reached, likewise: this module holds no game state to
   -- ask CR 400.7j's question of the slot's objects with.
   Filter.HoldsBoundAtLeast {} -> False

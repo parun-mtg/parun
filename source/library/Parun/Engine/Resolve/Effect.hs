@@ -204,6 +204,7 @@ import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -525,6 +526,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               fmap (Maybe.mapMaybe (proposal oid)) (faces oid card)
           )
           named
+      byMadness = case CastOffer.offeredBy offer of
+        Just (Keyword.Type.Madness _) -> True
+        _ -> False
       -- One entry per land face (CR 712.9). The spells hold no land face
       -- (CR 305.9, Cast.printedRestrictionsOk), so no pair is offered both
       -- ways.
@@ -534,6 +538,15 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               oid <- named
               Just obj <- [Game.lookupLayerOne oid gs]
               Just card <- [Game.cardOf oid gs]
+              -- CR 702.35a lets madness CAST the card, and Madlands' reminder text
+              -- plays it, so only a card whose front face is a land is played with
+              -- it: not a modal double-faced card's land back, a regression
+              -- fence, no card in the pool being one with madness.
+              --
+              -- Unprinted: a land whose madness cost is not {0}, which would be
+              -- played here without paying it (Parun.EffectLintSpec's "no land
+              -- has a madness cost but {0}").
+              Monad.guard (not byMadness || Set.member CardType.Land (TypeLine.types (Face.typeLine (Card.frontFace card))))
               (mName, face) <- Cast.playableFaces (PlayerEffect.applying caster gs) caster oid obj card gs
               pure (oid, mName, Face.name face)
         | otherwise = []
@@ -699,7 +712,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.TurnFaceDown payload -> Damage.turnFaceDown resolution payload
   Effect.TurnFaceUp payload -> Damage.turnFaceUp resolution payload
   Effect.RemoveFromCombat payload -> Damage.removeFromCombat resolution payload
-  Effect.BecomesBlocked payload -> Damage.becomesBlocked (Resolution.legal resolution) payload
+  Effect.BecomesBlocked payload -> Damage.becomesBlocked resolution payload
   Effect.BlockAttacker payload -> Damage.blockAttacker resolution payload
   Effect.JoinAttack payload -> Damage.joinAttack resolution payload
   Effect.ReselectAttack payload -> Damage.reselectAttack resolution payload
@@ -1492,7 +1505,7 @@ throwSettled runSubgame roll perDie = do
                 again <- takeOffer (shownDice natural dice) index thrower payer stated kind
                 case again of
                   [] -> offeringAll taken next (replacingDie index (OpenDie (byNumber, thrower, natural, (payer, stated, kind) : declined, finish)) slots)
-                  _ -> rethrownEach again slots >>= offeringAll True next
+                  _ -> rethrownEach again slots >>= offeringAll True next . snd
               -- A candidate naming no open die is unreachable.
               _ -> pure settle
           Nothing -> pure settle
@@ -1529,7 +1542,7 @@ throwSettled runSubgame roll perDie = do
       -- The places with each die asked for rerolled by the player asking, in
       -- order. A die is asked for by its place as the window opened: `origins`
       -- holds that of each die now standing, a reroll's dice taking the place
-      -- of the die they rerolled.
+      -- of the die they rerolled. Answered beside those places.
       rethrownEach asked held =
         let step (origins, now) (place, by) = case lookup place (zip origins [0 :: Natural.Type.Natural ..]) of
               Nothing -> pure (origins, now)
@@ -1538,7 +1551,7 @@ throwSettled runSubgame roll perDie = do
                 let (before, later) = fmap (drop 1) (List.genericSplitAt index origins)
                     thrown = Foldable.length (Foldable.concatMap slotDice after) - Foldable.length before - Foldable.length later
                 pure (before <> replicate thrown place <> later, after)
-         in fmap snd (Foldable.foldlM step (zipWith const [0 ..] (Foldable.concatMap slotDice held), held) asked)
+         in Foldable.foldlM step (zipWith const [0 ..] (Foldable.concatMap slotDice held), held) asked
       -- An act run with the roll open over its `index`th die
       -- (Common.withThrowing).
       opening index dice act = do
@@ -1567,13 +1580,13 @@ throwSettled runSubgame roll perDie = do
                 OptionalDecision.Declines -> Nothing
         case kind of
           Left offer -> do
-            taken <- askPaying Set.empty thrower payer stated mCost ask
+            (taken, again) <- askPaying (opening index dice) Set.empty thrower payer stated offer ask
             case taken of
-              Nothing -> pure []
-              -- The roller throws it, whoever pays.
-              Just () -> do
-                State.modify' (Dice.spendLimit stated offer)
-                pure [(index, controller)]
+              Nothing -> pure again
+              -- The roller throws it, whoever pays, once the rerolls the payment
+              -- asked for are made
+              -- (docs/decisions/when-an-outer-throw-is-thrown-again.md).
+              Just () -> pure (again <> [(index, controller)])
           Right (oid, ability) -> do
             answer <- ask
             case answer of
@@ -1738,6 +1751,10 @@ throwSettled runSubgame roll perDie = do
       --
       -- What nobody is asked about (CR 706.2a) moves every result first, sums
       -- commuting, so the numbers shown are what a choice is made over.
+      --
+      -- Unprinted: a mana cost here, whose window would want the roll open as a
+      -- reroll's does. Parun.CardSpec's "CR 706.2a no card writes an increase or
+      -- decrease of a die roll with a mana cost" keeps it out of card data.
       adjusting results = do
         modifiers <- Dice.modifiersFor controller
         gs <- State.get
@@ -1754,11 +1771,10 @@ throwSettled runSubgame roll perDie = do
             Just (chosen@(payer, stated, (offer, RollShift.MkRollShift amount ways _)), rest) -> do
               let mCost = ModifiedRoll.cost offer
                   passed = adjustingThrough rest (chosen : idle <> waiting) results
-              taken <- askPaying Set.empty controller payer stated mCost (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer (fmap (\n -> if numbered then Right n else Left (Planechase.faceOf (Integer.toNaturalSaturating n))) shown) amount ways mCost))
+              (taken, _) <- askPaying (fmap (flip (,) [])) Set.empty controller payer stated offer (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer (fmap (\n -> if numbered then Right n else Left (Planechase.faceOf (Integer.toNaturalSaturating n))) shown) amount ways mCost))
               case taken of
                 Nothing -> passed
                 Just (index, direction) -> do
-                  State.modify' (Dice.spendLimit stated offer)
                   -- FILTERED, NOT TRUSTED: an index past the end shifts
                   -- the first die, and a way not offered is the first offered.
                   let at = if index < List.genericLength results then index else 0
@@ -1791,15 +1807,28 @@ throwSettled runSubgame roll perDie = do
       -- the cost is printed on the MODIFIER's object, so no text of the
       -- resolving one can name what it took (Parun.DiceSpec's "a modifier's
       -- waterbend cost is weighed").
-      askPaying failed roller payer stated mCost ask = do
+      --
+      -- `open` runs the payment with the roll open to an ability activated
+      -- inside it, and the rerolls it asks for are answered beside the choice
+      -- (cr-706-2b-goblin-bookie-inside-monitor-monitor-s-payment-rerolls-the-die-creature).
+      -- Where a failed payment left some standing the offer is not asked again
+      -- here: they change the dice it is asked over.
+      --
+      -- The budget is spent as the offer is taken, so a roll made inside the
+      -- payment is not offered it, and given back where the payment fails.
+      askPaying open failed roller payer stated offer ask = do
         answer <- ask
-        case (answer, stated, mCost) of
+        Monad.when (Maybe.isJust answer) (State.modify' (Dice.spendLimit stated offer))
+        case (answer, stated, ModifiedRoll.cost offer) of
           (Just taken, Just oid, Just cost) -> do
-            (paid, answered) <- Throwing.throwingFor Nothing $ do
+            ((paid, answered), again) <- open . Throwing.throwingFor Nothing $ do
               rollerWindow runSubgame roller payer cost
               payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer oid cost
-            Common.payAgain failed (taken, answered) paid (fmap (const taken)) (\failed' -> askPaying failed' roller payer stated mCost ask)
-          _ -> pure answer
+            Monad.when (Maybe.isNothing paid) (State.modify' (Dice.unspendLimit stated offer))
+            if Maybe.isNothing paid && not (Foldable.null again)
+              then pure (Nothing, again)
+              else Common.payAgain failed (taken, answered) paid (\p -> (fmap (const taken) p, again)) (\failed' -> askPaying open failed' roller payer stated offer ask)
+          _ -> pure (answer, [])
       windowCandidates = fmap (\(pid, oid, ability) -> (pid, Just oid, Right (oid, ability))) . windowAbilities
       -- CR 706.2b's first step over several dice at once: a modifier reaching
       -- any number of the dice its payer rolled at the same time, for one
@@ -1831,6 +1860,10 @@ throwSettled runSubgame roll perDie = do
       -- A reroll whose keep waits on its dice (RerolledDice) sits at the first
       -- picked place (SharedDice), the others answering from it (TakenDie;
       -- cr-706-2b-a-reroll-of-dice-apart-under-barbarian-class-takes-their-places).
+      --
+      -- The rerolls the payment asked for are made first, and each picked die is
+      -- then the first standing in its place
+      -- (cr-706-2b-monitor-monitor-rerolls-the-die-picked-once-its-payment-s-rerolls-are-made).
       rerollingDice already next slots dice payer stated offer reached = case NonEmpty.nonEmpty reached of
         -- Unreachable: `severalOver` offers only a modifier with a die to reach.
         Nothing -> offeringAll already next slots
@@ -1840,27 +1873,30 @@ throwSettled runSubgame roll perDie = do
                 _ -> held
            in do
                 let mCost = ModifiedRoll.cost offer
-                taken <- askPaying Set.empty payer payer stated mCost $ do
+                (taken, again) <- askPaying (opening (fst (NonEmpty.head shown)) (shownDice (snd (NonEmpty.head shown)) dice)) Set.empty payer payer stated offer $ do
                   now <- State.get
                   chosen <- Game.choose (Prompt.RerollDice (Decide.deciderFor payer now) payer (fmap (showing . snd) shown) mCost)
                   -- FILTERED, NOT TRUSTED: an index past the end is dropped.
                   let kept = Set.filter (< List.genericLength reached) chosen
                   pure (if Set.null kept then Nothing else Just kept)
+                (origins, slots') <- rethrownEach again slots
                 case taken of
-                  Nothing -> offeringAll already next (Foldable.foldr declining slots reached)
+                  Nothing
+                    | Foldable.null again -> offeringAll already next (Foldable.foldr declining slots reached)
+                    | otherwise -> offeringAll True next slots'
                   Just chosen -> do
-                    State.modify' (Dice.spendLimit stated offer)
-                    let targets = fmap (fst . List.genericIndex reached) (Set.toAscList chosen)
-                        finishes = do
-                          index <- targets
-                          Right (_, _, _, _, finish) <- take 1 (List.genericDrop index dice)
-                          pure finish
+                    let found = do
+                          picked <- Set.toAscList chosen
+                          (index, _, Right (_, _, _, _, finish)) <- take 1 (filter (\(_, origin, _) -> origin == fst (List.genericIndex reached picked)) (zip3 [0 :: Natural.Type.Natural ..] origins (Foldable.concatMap slotDice slots')))
+                          pure (index, finish)
+                        targets = fmap fst found
+                        finishes = fmap snd found
                     thrown <- rethrow payer (Just next) (List.genericLength targets)
                     let placed = case (thrown, targets) of
                           ([RerolledDice inner keep], first : others@(_ : _)) -> (first, SharedDice next (RerolledDice inner (fmap (zipWith ($) finishes) . keep))) : fmap (\index -> (index, TakenDie next)) others
                           _ -> zip targets (zipWith finishingSlot finishes thrown)
                     -- The last place first, so each place's index still holds.
-                    offeringAll True (next + 1) (Foldable.foldr (uncurry replacingDie) slots placed)
+                    offeringAll True (next + 1) (Foldable.foldr (uncurry replacingDie) slots' placed)
       -- The roll's units again, `flat` cut back to their sizes.
       regroup units flat = case units of
         [] -> []
@@ -2216,14 +2252,16 @@ rerollShownDieWith :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Objec
 rerollShownDieWith runSubgame payer stated die = do
   gs <- State.get
   Foldable.for_ (Foldable.find (\(s, _, d, _) -> s == stated && d == die) (Dice.shownDieRerolls gs)) $ \(_, offer, _, roller) -> do
+    -- Spent as throwSettled's `askPaying` spends it.
+    State.modify' (Dice.spendLimit (Just stated) offer)
     paid <- case ModifiedRoll.cost offer of
       Nothing -> pure True
       Just cost -> do
         rollerWindow runSubgame roller payer cost
         fmap (Maybe.isJust . fst) (payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer stated cost)
-    Monad.when paid $ do
-      State.modify' (Dice.spendLimit (Just stated) offer)
-      Damage.rerollShownDie throwDice runSubgame roller die
+    if paid
+      then Damage.rerollShownDie throwDice runSubgame roller die
+      else State.modify' (Dice.unspendLimit (Just stated) offer)
 
 -- CR 706.2a's second sentence: a modifier with a mana cost gives the player who
 -- ROLLED a chance to activate mana abilities before it applies, as a mana

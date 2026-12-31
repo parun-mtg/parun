@@ -1,0 +1,167 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Tireless Angler",
+      "oracleText": "Whenever an Island or Swamp you control enters, draft a card from Tireless Angler's spellbook.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {
+              "permanent": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Island"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Swamp"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Archipelagore"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Fleet Swallower"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Moat Piranhas"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mystic Skyfish"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Nadir Kraken"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Pouncing Shoreshark"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Riptide Turtle"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ruin Crab"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sea-Dasher Octopus"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Serpent of Yawning Depths"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sigiled Starfish"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spined Megalodon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Stinging Lionfish"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Voracious Greatshark"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Wormhole Serpent"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Rogue"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

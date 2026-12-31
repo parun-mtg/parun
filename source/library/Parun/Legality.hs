@@ -291,6 +291,13 @@ addedCommanders boosters held deck =
 withCommander :: Deck.Deck -> Map.Map Printing.Printing Natural.Natural
 withCommander deck = Map.unionWith (+) (Deck.cards deck) (Deck.commander deck)
 
+-- Partner with itself (Mothers Yamazaki): a Commander deck, whose limit is one,
+-- may hold two. Every other format's limit is higher.
+partnersWithItself :: Card.Type.Card -> Bool
+partnersWithItself card =
+  let face = Card.frontFace card
+   in Set.member (Keyword.PartnerWith (Face.name face)) (Face.keywordSet face)
+
 -- CR 100.2a / 100.4a: at most so many cards of one English name, among the
 -- cards `counted` picks: one for a card the pool restricts, else the card's
 -- own deckLimit where it prints one, else the format's limit, and none for a
@@ -303,7 +310,7 @@ copiesAtMost pile restricted limit counted deck =
   let limitOf card
         | restricted card = Just 1
         | otherwise = case Face.deckLimit (Card.combined card) of
-            Nothing -> limit
+            Nothing -> if partnersWithItself card then fmap (max 2) limit else limit
             Just (DeckLimit.UpTo most) -> Just most
             Just DeckLimit.AnyNumber -> Nothing
             Just DeckLimit.NotInStartingDeck -> limit

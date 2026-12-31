@@ -1,0 +1,140 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Cursebound Witch",
+      "oracleText": "When this creature dies, draft a card from Cursebound Witch's spellbook.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Leaves",
+            "value": {
+              "destinations": [
+                {
+                  "zone": "Graveyard"
+                }
+              ]
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Black Cat"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bloodhunter Bat"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cauldron Familiar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cruel Reality"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Curse of Leeches"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Expanded Anatomy"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sorcerer's Broom"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Torment of Scarabs"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Trespasser's Curse"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Unwilling Ingredient"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Witch's Cauldron"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Witch's Cottage"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Witch's Familiar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Witch's Oven"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Witch's Vengeance"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Warlock"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

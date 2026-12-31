@@ -84,51 +84,43 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest card, in no CR 205.3 list: Alicorn and
--- Pony (Princess Twilight Sparkle), Armored (Bolshack Dragon), Athlete (Jeskai
--- Baller), Brainiac (Painiac), Cephalid and Nautilid (Khod, Etlan Shiis Envoy),
--- Chicken (Robot Chicken), Clamfolk (Clam-I-Am), Cloud (Barry's Land), Cow
--- (Krazy Kow), Critter (Critter, Behind the Camera), Cyborg (Rules Lawyer), Deb
--- (Deb Thomas), Die (Pippa, Duchess of Dice's token), Duck (Personal Decoy),
--- Elves (Elvish Impersonators), Fan (The Sphere's token), Gorilla (Gorilla
--- Tactics' token), Gunk (Fludge, Gunk Guardian's card), Key (Corrupted Key),
--- Killbot (Curious Killbot), Koala (Drop Bear), Luxior (Luxior, Ignited), Naga
--- (Hish of the Snake Cult's text), Note (Saheeli, Poet's Muse's token), Pigeon
--- (New Coopenna), Shrimp (Auspicious Aquarium's list), You (Liliana's Undead
--- Minion) and planar types (Mojave Desert). An object printed with one keeps
--- it, but no enumeration of a family reaches it.
+-- | Printed on an un-card or a playtest card, in no CR 205.3 list. An object
+-- printed with one keeps it, but no enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
-    [ Subtype.Alicorn,
-      Subtype.Armored,
-      Subtype.Athlete,
-      Subtype.Brainiac,
-      Subtype.Cephalid,
-      Subtype.Chicken,
-      Subtype.Clamfolk,
-      Subtype.Cloud,
-      Subtype.Cow,
-      Subtype.Critter,
-      Subtype.Cyborg,
-      Subtype.Deb,
-      Subtype.Die,
-      Subtype.Duck,
-      Subtype.Elves,
-      Subtype.Fan,
-      Subtype.Gorilla,
-      Subtype.Gunk,
-      Subtype.Key,
-      Subtype.Killbot,
-      Subtype.Koala,
-      Subtype.Luxior,
-      Subtype.Naga,
-      Subtype.Nautilid,
-      Subtype.Note,
-      Subtype.Pigeon,
-      Subtype.Pony,
-      Subtype.Shrimp,
-      Subtype.You,
+    [ Subtype.Alicorn, -- Princess Twilight Sparkle
+      Subtype.Armored, -- Bolshack Dragon
+      Subtype.Athlete, -- Jeskai Baller
+      Subtype.Brainiac, -- Painiac
+      Subtype.Cephalid, -- Khod, Etlan Shiis Envoy
+      Subtype.Chicken, -- Robot Chicken
+      Subtype.Clamfolk, -- Clam-I-Am
+      Subtype.Cloud, -- Barry's Land
+      Subtype.Cow, -- Krazy Kow
+      Subtype.Critter, -- Critter, Behind the Camera
+      Subtype.Cyborg, -- Rules Lawyer
+      Subtype.Deb, -- Deb Thomas
+      Subtype.Die, -- Pippa, Duchess of Dice's token
+      Subtype.Duck, -- Personal Decoy
+      Subtype.Elves, -- Elvish Impersonators
+      Subtype.Fan, -- The Sphere's token
+      Subtype.Gorilla, -- Gorilla Tactics' token
+      Subtype.Gunk, -- Fludge, Gunk Guardian's card
+      Subtype.Key, -- Corrupted Key
+      Subtype.Killbot, -- Curious Killbot
+      Subtype.Koala, -- Drop Bear
+      Subtype.Luxior, -- Luxior, Ignited
+      Subtype.Naga, -- Hish of the Snake Cult's text
+      Subtype.Nautilid, -- Khod, Etlan Shiis Envoy
+      Subtype.Note, -- Saheeli, Poet's Muse's token
+      Subtype.Omenpath, -- Omenpath to Naya
+      Subtype.Pigeon, -- New Coopenna
+      Subtype.Pony, -- Princess Twilight Sparkle
+      Subtype.Shrimp, -- Auspicious Aquarium's list
+      Subtype.Ulamogs, -- Processing Plant
+      Subtype.You, -- Liliana's Undead Minion
+      -- The planar types (Mojave Desert).
       Subtype.Amsterdam,
       Subtype.Atlanta,
       Subtype.BlindEternities,
@@ -169,6 +161,7 @@ isLandType subtype = case subtype of
   Subtype.Locus -> True
   Subtype.Mine -> True
   Subtype.Mountain -> True
+  Subtype.Omenpath -> True
   Subtype.Plains -> True
   Subtype.Planet -> True
   Subtype.PowerPlant -> True
@@ -176,6 +169,7 @@ isLandType subtype = case subtype of
   Subtype.Swamp -> True
   Subtype.Tower -> True
   Subtype.Town -> True
+  Subtype.Ulamogs -> True
   Subtype.Urzas -> True
   _ -> False
 

@@ -69,6 +69,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackedBy as AttackedBy
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.BecomeCopy as BecomeCopy
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
@@ -1207,7 +1208,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.BlockAttacker _ -> Map.empty
   Effect.ReselectAttack _ -> Map.empty
   Effect.JoinAttack _ -> Map.empty
-  Effect.BecomesBlocked slot -> oneSlot slot
+  Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked _ by) -> foldMap oneSlot by
   -- CR 601.2c gives this one "target" exactly two recipients and resolution
   -- reads both.
   Effect.SwitchBlockers slot -> Map.singleton slot SlotArity.Many

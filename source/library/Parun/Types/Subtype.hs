@@ -59,6 +59,7 @@ data Subtype
   | Locus
   | Mine
   | Mountain
+  | Omenpath
   | Plains
   | Planet
   | PowerPlant
@@ -66,6 +67,7 @@ data Subtype
   | Swamp
   | Tower
   | Town
+  | Ulamogs
   | Urzas
   | -- CR 205.3j
     Ajani
@@ -719,6 +721,7 @@ subtypeWord subtype = case subtype of
   Locus -> Text.pack "Locus"
   Mine -> Text.pack "Mine"
   Mountain -> Text.pack "Mountain"
+  Omenpath -> Text.pack "Omenpath"
   Plains -> Text.pack "Plains"
   Planet -> Text.pack "Planet"
   PowerPlant -> Text.pack "Power-Plant"
@@ -726,6 +729,7 @@ subtypeWord subtype = case subtype of
   Swamp -> Text.pack "Swamp"
   Tower -> Text.pack "Tower"
   Town -> Text.pack "Town"
+  Ulamogs -> Text.pack "Ulamog's"
   Urzas -> Text.pack "Urza's"
   -- CR 205.3j: the planeswalker types.
   Ajani -> Text.pack "Ajani"

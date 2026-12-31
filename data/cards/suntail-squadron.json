@@ -1,0 +1,102 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Suntail Squadron",
+      "oracleText": "Conjure a card named Suntail Hawk into your hand. If you have fewer than seven cards in hand, repeat this process.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "RepeatIf",
+                    "value": {
+                      "condition": {
+                        "type": "Compares",
+                        "value": {
+                          "comparison": "LessThan",
+                          "measured": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  },
+                                  "zone": "Hand"
+                                }
+                              }
+                            }
+                          },
+                          "threshold": {
+                            "type": "Literal",
+                            "value": 7
+                          }
+                        }
+                      },
+                      "ifHolds": [],
+                      "process": [
+                        {
+                          "type": "Conjure",
+                          "value": {
+                            "cards": {
+                              "type": "Reference",
+                              "value": {
+                                "filter": {
+                                  "type": "HasName",
+                                  "value": "Suntail Hawk"
+                                }
+                              }
+                            },
+                            "destination": {
+                              "type": "Hand"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

@@ -481,14 +481,21 @@ unpaid sentence =
       (fmap (\((_, cs), es) -> (es, cs)) . paid)
       (Grammar.both sentence (Grammar.before " unless any player " (Syntax.Cost.options Syntax.Cost.Third)))
 
--- | "Any player may sacrifice a creature. If a player does, counter ~."
+-- | "Any player may sacrifice a creature. If a player does, counter ~", or any
+-- opponent, "if they do", which is for each who does. "If a player does" is once
+-- however many do, so of opponents it is not read.
 invited :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 invited sentences =
-  announcing $
-    Grammar.embed
-      (\(cs, es) -> paying (PayBranch.IfPaid Nothing) (anyone, cs) es)
-      (paid Monad.>=> \((payer, cs), es) -> Monad.guard (payer == anyone) *> Just (cs, es))
-      (Grammar.both (Grammar.before "any player may " (Syntax.Cost.options Syntax.Cost.Plural)) (Grammar.before ". if a player does, " sentences))
+  let extended who opened followed =
+        Grammar.embed
+          (\(cs, es) -> paying (PayBranch.IfPaid Nothing) (who, cs) es)
+          (paid Monad.>=> \((payer, cs), es) -> Monad.guard (payer == who) *> Just (cs, es))
+          (Grammar.both (Grammar.before opened (Syntax.Cost.options Syntax.Cost.Plural)) (Grammar.before followed sentences))
+   in announcing $
+        Grammar.choice
+          [ extended anyone "any player may " ". if a player does, ",
+            Scope.rarely (extended (PlayerRef.Relative PlayerRelation.Opponent) "any opponent may " ". if they do, ")
+          ]
 
 -- | A bill, and what it is multiplied by or its X is: "{1} for each card in your
 -- hand", "{X}, where X is ~'s power".

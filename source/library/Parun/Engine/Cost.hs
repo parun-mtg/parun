@@ -196,6 +196,7 @@ import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlashPermission as FlashPermission
+import qualified Parun.Types.Foretelling as Foretelling
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -765,7 +766,7 @@ permitsCastPlotted pid oid gs = Maybe.fromMaybe False $ do
 permitsCastForetold :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsCastForetold pid oid gs = Maybe.fromMaybe False $ do
   obj <- Game.lookupObject oid gs
-  turn <- Object.foretold obj
+  turn <- fmap Foretelling.turn (Object.foretold obj)
   pure (Object.owner obj == pid && TurnRegisters.turnNumber (GameState.turn gs) > turn)
 
 -- | candidateCostsFor, told whether CR 601.3's permission comes from the EFFECT

@@ -31,7 +31,7 @@ otherwise. Every other card of these sets is in the pool.
 | Mystery Booster playtest cards (CMB1, CMB2), no list | Until their issue lands: 28 of the names from A to L (#16663), 25 from M to Z (#16678) |
 | Mystery Booster playtest cards (CMB1, CMB2), no list | Reading what no card data holds: Metagamer (the deck that won the latest major tournament) |
 | Mystery Booster 2 (MB2), no list | Reading what no card data holds: Abbot of the Sacred Meeple (another game's board and sheep) |
-| Mystery Booster 2 (MB2), no list | Its other playtest cards still missing: A to L (#16673), M to Z (#16378) |
+| Mystery Booster 2 (MB2), no list | Until their issue lands: 26 of the playtest names from A to L (#16673); 24 of those from M to Z (#16691) |
 | Unknown Event (UNK), no list | Reading what a player says, does or is, names A to D: A-Town (the city), Blue Screen of Death (the seconds taken), Drive to Work (a story told) |
 | Unknown Event (UNK), no list | Reading what no card data holds, names A to D: Agoraphobic Phyrexian (the event's own plane effects), Artist Alley (signatures on the card) |
 | Unknown Event (UNK), no list | Until their issue lands: 22 of the names from A to D (#16705), A Container of Booster Packs (#16504), Clear, Fair Magic (#16691); the names from E to Z (#16378) |

@@ -119,6 +119,7 @@ import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.Foretelling as Foretelling
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -1358,7 +1359,7 @@ stampCastPrepared sid prepared gs =
 -- which CR 400.7 would otherwise forget, whatever cost it was cast for.
 --
 -- Harmless to the stamp's other readers, which each ask about a card in exile.
-stampForetold :: ObjectId.ObjectId -> Maybe Natural.Type.Natural -> GameState.GameState -> GameState.GameState
+stampForetold :: ObjectId.ObjectId -> Maybe Foretelling.Foretelling -> GameState.GameState -> GameState.GameState
 stampForetold sid foretold gs =
   gs
     { GameState.objects =

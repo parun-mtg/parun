@@ -524,8 +524,14 @@ blockerChooser gs attackers controller =
 -- the filter a blocker emits a DamageEvent addressed to an object off the
 -- battlefield, which enters the CR 608.2i history and runs its own CR 616.1
 -- loop, where it could spend a one-shot shield on damage never assigned.
-blockerAssignment :: GameState.GameState -> Maybe Integer -> (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Game.Type.Game Assignment
-blockerAssignment gs amount (blocker, attackers) = case amount of
+--
+-- With tantrum (Toddler's Rage), the attacking player stands past the blocked
+-- creatures as CR 702.19b's defending player stands past the blocking ones:
+-- `announced` and `contested` are attackerAssignment's, of the blocking side.
+-- With no blocked creature left it still assigns nothing
+-- (docs/decisions/what-a-creature-with-tantrum-assigns-once-what-it-blocked-is-gone.md).
+blockerAssignment :: GameState.GameState -> Maybe Integer -> [DamageEvent.DamageEvent] -> Bool -> (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Game.Type.Game Assignment
+blockerAssignment gs amount announced contested (blocker, attackers) = case amount of
   Nothing -> pure (Nothing, Right [], Map.empty)
   Just p
     | p <= 0 -> pure (Nothing, Right [], Map.empty)
@@ -533,13 +539,19 @@ blockerAssignment gs amount (blocker, attackers) = case amount of
         let power = Integer.toNaturalSaturating p
          in case filter (\attacker -> onBattlefield attacker gs) (Set.toList attackers) of
               [] -> pure (Nothing, Right [], Map.empty)
+              blocked@(first : _)
+                | Projection.hasKeyword Keyword.Tantrum blocker gs,
+                  contested || power > Foldable.sum (fmap (lethalFrom gs blocker) blocked),
+                  Just pid <- Projection.controllerOf blocker gs,
+                  Just attacking <- Projection.controllerOf first gs -> do
+                    chooser <- blockerChooser gs blocked pid
+                    divideAssignment gs announced blocker power chooser $
+                      fmap (\attacker -> (Recipient.ToCreature attacker, lethalFrom gs blocker attacker)) blocked <> [(Recipient.ToPlayer attacking, 0)]
               [attacker] -> pure (Nothing, Right [Event.damageEvent gs DamageKind.Combat Nothing blocker (Recipient.ToCreature attacker) power], Map.empty)
               blocked -> case Projection.controllerOf blocker gs of
                 Nothing -> pure (Nothing, Right [], Map.empty)
                 -- Every threshold is 0: CR 510.1d's division is unconstrained,
-                -- trample being an attacker's keyword. tiersCleared over an
-                -- all-zero map is vacuous, so gatherCombatDamage leaves a
-                -- blocking creature's division out.
+                -- so tiersCleared over this map is vacuous.
                 Just pid -> do
                   chooser <- blockerChooser gs blocked pid
                   divideAssignment gs [] blocker power chooser $
@@ -647,29 +659,31 @@ gatherCombatDamage assigns = do
         now <- State.get
         let amount = Projection.combatDamageAmountOf chosen creature now
         (who, division, thresholds) <- case entry of
-          Left x -> attackerAssignment now amount (announcedBy others) (contestedAssignment now attackers x) x
-          Right y -> blockerAssignment now amount y
+          Left x -> attackerAssignment now amount (announcedBy Either.isLeft others) (contestedAssignment now attackers x) x
+          Right y@(blocker, blocked) -> blockerAssignment now amount (announcedBy Either.isRight others) (Foldable.any (\(other, theirs) -> other /= blocker && not (Set.disjoint blocked theirs)) blocking) y
         pure (Monad.mplus who (chosen *> Projection.controllerOf creature now), division, thresholds)
-      announcedBy others =
+      announcedBy side others =
         Foldable.concat
           ( do
-              (Left _, (_, division, _)) <- others
+              (entry, (_, division, _)) <- others
+              Monad.guard (side entry)
               pure (divisionEvents division)
           )
       choosing group (_, (chooser, _, _)) = maybe False (\z -> Foldable.elem z group) chooser
       -- CR 510.1e: the choosers whose assignment the total makes illegal --
-      -- a division that is not one, or an attacking creature's that fails a
-      -- CR 702.19b-c gate over every attacking creature's announcement so far,
-      -- which is what both rules' last sentences take into account.
+      -- a division that is not one, or one that fails a CR 702.19b-c gate over
+      -- every announcement of its own side so far, which is what both rules'
+      -- last sentences take into account.
       illegal :: [(Assigning, Assignment)] -> [PlayerId.PlayerId]
       illegal current =
-        let attacking = do
-              (i, (Left _, (_, division, thresholds))) <- zip [0 :: Int ..] current
+        let announcements side = do
+              (i, (entry, (_, division, thresholds))) <- zip [0 :: Int ..] current
+              Monad.guard (side entry)
               pure (i, (divisionEvents division, thresholds))
-            kept = Set.fromList (fmap fst (settledAnnouncements attacking))
+            kept = Set.fromList (fmap fst (Foldable.concatMap (settledAnnouncements . announcements) [Either.isLeft, Either.isRight]))
          in do
-              (i, (entry, (Just chooser, division, _))) <- zip [0 :: Int ..] current
-              Monad.guard (Either.isLeft division || (Either.isLeft entry && Set.notMember i kept))
+              (i, (_, (Just chooser, division, _))) <- zip [0 :: Int ..] current
+              Monad.guard (Either.isLeft division || Set.notMember i kept)
               pure chooser
       -- Who goes back to before they began assigning: the chooser, or under
       -- CR 805.10f the whole team, which announces as one.
@@ -710,18 +724,14 @@ gatherCombatDamage assigns = do
         asked <- Foldable.foldlM (\done entry -> fmap (\fresh -> done <> [(entry, fresh)]) (assignOne done entry)) sofar group
         settle rejected asked
   (_, settled) <- Foldable.foldlM announce (Set.empty, []) groups
-  pure
-    ( settleAssignments
-        ( do
-            (Left _, (_, division, thresholds)) <- settled
-            pure (divisionEvents division, thresholds)
-        )
-        <> Foldable.concat
+  let settledOn side =
+        settleAssignments
           ( do
-              (Right _, (_, division, _)) <- settled
-              pure (divisionEvents division)
+              (entry, (_, division, thresholds)) <- settled
+              Monad.guard (side entry)
+              pure (divisionEvents division, thresholds)
           )
-    )
+  pure (settledOn Either.isLeft <> settledOn Either.isRight)
 
 -- CR 614.1a / Illusionary Mask: "would assign ... damage ..., instead it's
 -- turned face up and assigns ... damage". Asked as the creature's own

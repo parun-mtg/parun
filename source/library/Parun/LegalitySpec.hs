@@ -682,6 +682,13 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     found <- ledViolations s registry RuleFamily.Commander [] [("Mountain", 100)] []
     Spec.assertEqWith s "violations" found [Violation.NoCommander]
 
+  Spec.it s "Mothers Yamazaki partners with itself: two lead one Commander deck, three do not fit in it" $ do
+    let mothers = CardName.MkCardName (Text.pack "Mothers Yamazaki")
+    both <- ledViolations s registry RuleFamily.Commander ["Mothers Yamazaki", "Mothers Yamazaki"] [("Mountain", 49), ("Plains", 49)] []
+    Spec.assertEqWith s "both as commanders" both []
+    third <- ledViolations s registry RuleFamily.Commander ["Mothers Yamazaki", "Mothers Yamazaki"] [("Mothers Yamazaki", 1), ("Mountain", 48), ("Plains", 49)] []
+    Spec.assertEqWith s "a third" third [Violation.TooManyCopies Nothing mothers 3 2]
+
   Spec.it s "CR 702.124h: Rograkh beside Shimatsu, who has no partner, is refused" $ do
     refused <- ledViolations s registry RuleFamily.Commander ["Rograkh, Son of Rohgahh", "Shimatsu the Bloodcloaked"] [("Mountain", 98)] []
     Spec.assertEqWith s "refused" refused [Violation.IllegalCommander (nameOf "Rograkh, Son of Rohgahh"), Violation.IllegalCommander (nameOf "Shimatsu the Bloodcloaked")]

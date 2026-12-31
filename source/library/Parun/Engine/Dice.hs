@@ -5,6 +5,7 @@
 -- replaceable event itself is Parun.Engine.Event.Propose's proposeDiceRoll.
 module Parun.Engine.Dice where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -19,6 +20,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
@@ -194,13 +196,21 @@ readsNoStater cost =
 
 -- | A no-op for an unbudgeted modifier.
 spendLimit :: Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> GameState.GameState -> GameState.GameState
-spendLimit stated modifier gs = case stated of
+spendLimit = overUses Set.insert
+
+-- | `spendLimit` undone, for a modifier whose payment failed (CR 734.1).
+unspendLimit :: Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> GameState.GameState -> GameState.GameState
+unspendLimit = overUses Set.delete
+
+-- | A change to which of the object's budgeted modifiers were taken this turn.
+overUses :: ((Acquisition.Acquisition, ModifiedRoll.ModifiedRoll) -> Set.Set (Acquisition.Acquisition, ModifiedRoll.ModifiedRoll) -> Set.Set (Acquisition.Acquisition, ModifiedRoll.ModifiedRoll)) -> Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> GameState.GameState -> GameState.GameState
+overUses change stated modifier gs = case stated of
   Just oid
     | ModifiedRoll.limit modifier /= PermissionLimit.Unlimited ->
         gs
           { GameState.turn =
               (GameState.turn gs)
-                { TurnRegisters.rollModifiersUsedThisTurn = Map.insertWith Set.union oid (Set.singleton (Game.acquisitionOf oid gs, modifier)) (TurnRegisters.rollModifiersUsedThisTurn (GameState.turn gs))
+                { TurnRegisters.rollModifiersUsedThisTurn = Map.alter (Monad.mfilter (not . Set.null) . Just . change (Game.acquisitionOf oid gs, modifier) . Maybe.fromMaybe Set.empty) oid (TurnRegisters.rollModifiersUsedThisTurn (GameState.turn gs))
                 }
           }
   _ -> gs
