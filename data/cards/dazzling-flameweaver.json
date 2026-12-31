@@ -1,0 +1,181 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Ward",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "PayLife",
+                  "value": {
+                    "type": "Fixed",
+                    "value": 3
+                  }
+                }
+              ],
+              "mana": []
+            }
+          }
+        },
+        {
+          "type": "Menace"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Dazzling Flameweaver",
+      "oracleText": "Menace, Ward—Pay 3 life.\nWhenever one or more creatures you control deal combat damage to a player, conjure a random card from Dazzling Flameweaver's spellbook into exile. You may play that card until the end of your next turn.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "PermanentsDealDamageToPlayer",
+            "value": {
+              "filter": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "You"
+                    }
+                  }
+                ]
+              },
+              "kind": "Combat",
+              "recipient": "AnyPlayer"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Blade Juggler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Body Count"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Dead Revels"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Drill Bit"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Hackrobat"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Light Up the Stage"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Rafter Demon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Rix Maadi Reveler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Skewer the Critics"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spawn of Mayhem"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spikewheel Acrobat"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Exile"
+                          },
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "GrantPlayFromExile",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfYourNextTurn"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Lizard",
+          "Warlock"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -1206,7 +1206,7 @@ movesLibraryCard effect = case effect of
   -- docs/synthetic-readings/whether-conjuring-into-a-library-is-a-library-move-for-a-mana-ability.md.
   -- The scenario "CR 605.1a conjuring into a library keeps an ability that adds
   -- mana off the mana path" proves it.
-  Effect.Conjure (Conjure.MkConjure _ _ _ _ destination _ _ _) -> case destination of
+  Effect.Conjure (Conjure.MkConjure _ _ _ _ destination _ _ _ _) -> case destination of
     ConjureDestination.Hand -> False
     ConjureDestination.Library _ -> True
     ConjureDestination.Graveyard -> False

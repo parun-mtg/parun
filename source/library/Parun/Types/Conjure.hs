@@ -31,8 +31,10 @@ data Conjure card = MkConjure
     destination :: ConjureDestination.ConjureDestination,
     -- | The slot the conjured cards are bound to, for a later clause to name (CR 603.7c).
     slot :: Maybe SlotName.SlotName,
-    -- | Who conjures, so owns the card and controls its permanent (CR 110.2a); "you" by default.
+    -- | Who conjures; "you" by default.
     conjurer :: PlayerRef.PlayerRef,
+    -- | Who owns the cards and controls their permanents, each the whole count; Nothing for the conjurer.
+    owner :: Maybe PlayerRef.PlayerRef,
     -- | CR 608.2f: further cards of the same instruction, conjured with the first as one action.
     also :: [ConjurePart.ConjurePart card]
   }

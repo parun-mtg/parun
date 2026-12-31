@@ -420,8 +420,10 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         holding wording = do
           (card, face) <- faced
           Monad.guard (Foldable.all (\piece -> Text.isInfixOf piece (said face)) (Text.splitOn (Text.pack Reference.self) wording))
-          Monad.guard (Foldable.any (Text.isInfixOf wording) (Oracle.passages face))
+          Monad.guard (Foldable.any (Text.isInfixOf wording . less wording) (Oracle.passages face))
           pure card
+        -- What a longer phrase says is not said by one it holds.
+        less wording passage = Foldable.foldr (\each -> Text.replace each (Text.pack "|")) passage (filter (\each -> each /= wording && Text.isInfixOf wording each) (fmap Text.toLower phrases))
         unreadWithout forgone card = do
           face <- Foldable.toList (Card.faces card)
           (passage, []) <- Oracle.readingsIn (Oracle.scopeOf face) {Scope.forgone = forgone} face

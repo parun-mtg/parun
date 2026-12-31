@@ -290,9 +290,11 @@ layer m = case m of
   Modification.GrantsController _ -> Layer.Ability
   -- CR 613.11: how a cost counts the creature, not a characteristic.
   Modification.TapsCounting {} -> Layer.Rules
-  -- No CR 613.1 layer: intensity is not a characteristic (CR 109.3), so it
-  -- applies after every layer, with CR 613.11's rules-modifying effects.
-  Modification.Intensify _ -> Layer.Rules
+  -- No CR 613.1 layer: intensity is not a characteristic (CR 109.3) and nothing
+  -- in a layer changes it, so it applies ahead of them all, for an "as long as"
+  -- clause to read whatever its layer
+  -- (awestruck-cygnet-becomes-radiant-swan-at-intensity-3-and-then-intensifies-no-more).
+  Modification.Intensify _ -> Layer.Copy
   Modification.IncreaseCost _ -> Layer.Rules
   Modification.LoyaltyIsToughness -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules

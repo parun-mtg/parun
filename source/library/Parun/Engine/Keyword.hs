@@ -83,6 +83,10 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyException as CopyException
@@ -160,6 +164,7 @@ import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
@@ -6021,6 +6026,20 @@ giftEffect something instance_ =
         Gift.Food -> giftToken chosen TapState.Untapped foodToken
         Gift.Treasure -> giftToken chosen TapState.Untapped treasureToken
         Gift.ExtraTurn -> Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = chosen, TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = TakeExtraTurn.defaultCount, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn}
+        -- docs/decisions/where-a-gifted-card-goes.md.
+        Gift.Conjured name ->
+          Effect.Conjure
+            Conjure.MkConjure
+              { Conjure.quantity = Conjure.defaultQuantity,
+                Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName name, FromReference.amount = Nothing, FromReference.set = Nothing},
+                Conjure.selection = Conjure.defaultSelection,
+                Conjure.drafted = False,
+                Conjure.destination = ConjureDestination.Battlefield ConjureEntry.defaultValue,
+                Conjure.slot = Nothing,
+                Conjure.conjurer = chosen,
+                Conjure.owner = Nothing,
+                Conjure.also = []
+              }
 
 -- CR 702.174d's, 702.174f's, 702.174h's and 702.174i's effect. The chosen
 -- player creates the token, so they own and control it (CR 111.2), rather than
@@ -6064,6 +6083,7 @@ printedGift something = case something of
   Gift.Food -> something
   Gift.Treasure -> something
   Gift.ExtraTurn -> something
+  Gift.Conjured _ -> something
 
 -- | The key a keyword's CR 601.2b payment is filed under in Object.paidCosts:
 -- the keyword with any word a CR 612 text change can swap put back as printed,

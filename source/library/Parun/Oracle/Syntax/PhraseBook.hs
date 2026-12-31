@@ -93,6 +93,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
@@ -549,9 +550,36 @@ entries =
                 conjurer
                 False
                 [ holding drawn sampled,
-                  Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot drawn), Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just duplicates, Conjure.conjurer = PlayerRef.InSlot conjurer, Conjure.also = []},
+                  Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot drawn), Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just duplicates, Conjure.conjurer = PlayerRef.InSlot conjurer, Conjure.owner = Nothing, Conjure.also = []},
                   Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = prismatic, ModifyTarget.ref = ObjectRef.InSlot duplicates, ModifyTarget.each = Nothing}
                 ]
+            ],
+    after [slot "random"] "you may play that card for as long as it's in your graveyard" $
+      Instructed [Effect.GrantPlayFromExile (granting (ObjectRef.InSlot (slot "random"))) {GrantPlayFromExile.zone = GrantZone.Graveyard}],
+    entry "each other player also shuffles their hand and graveyard into their library, then draws seven cards" $
+      let others = PlayerRef.Relative PlayerRelation.AnotherPlayer
+          whose = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnotherPlayer)
+          hands = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = whose, EachCardInHiddenZone.filter = Nothing}
+          graveyards = ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = whose, EachCardInGraveyard.filter = Filter.And []}
+       in Instructed
+            [ Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just others, ShuffleIntoLibrary.ref = ObjectRef.AllOf (hands :| [graveyards]), ShuffleIntoLibrary.slot = Nothing},
+              drawing others (Quantity.Literal 7)
+            ],
+    after [slot "looked"] "you may put a creature card with mana value 3 or less from among them onto the battlefield, then conjure a duplicate of that card onto the battlefield. the duplicate perpetually has base power and toughness 1/1. put the rest on the bottom of your library in a random order" $
+      let found = slot "put"
+          duplicate = slot "conjured"
+          small = Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 3))]
+          one = Quantity.Literal 1
+       in Told
+            [ ( clause
+                  [ placing (ObjectRef.ChosenCardFromAmong (amongst (slot "looked") HowMany.one small)) Zone.Battlefield (Just found) EntryRiders.defaultValue,
+                    Effect.Conjure Conjure.MkConjure {Conjure.quantity = one, Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot found), Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.defaultValue, Conjure.slot = Just duplicate, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []},
+                    Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just one) (Just one)), ModifyTarget.ref = ObjectRef.InSlot duplicate, ModifyTarget.each = Nothing}
+                  ]
+              )
+                { Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst
+                },
+              clause [moving Zone.Library (ObjectRef.InSlot (slot "looked")) Nothing (LibraryPlacement.RandomOrder LibraryPosition.Bottom)]
             ],
     entry "from among cards put into your hand this turn" . Described . Filter.BeforeMove $
       Filter.And [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.empty, EnteredZone.to = Zone.Hand, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, owned],
@@ -567,7 +595,7 @@ entries =
           plains = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName (CardName.MkCardName (Text.pack "Plains")), FromReference.amount = Nothing, FromReference.set = Nothing}
        in Told
             [ (clause [moving Zone.Hand sought Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just corrupted, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
-              (clause [Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = plains, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Nothing, Conjure.conjurer = you, Conjure.also = []}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 0 :| []))}
+              (clause [Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = plains, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Nothing, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 0 :| []))}
             ],
     after [permanent] "that permanent's activated abilities can't be activated this turn" (Instructed [dormant]),
     after [permanent] "destroy that artifact if it's on the battlefield" $
@@ -2056,7 +2084,7 @@ granting ref =
 
 -- | So many duplicates of that, conjured into that player's hand and the slot.
 duplicating :: ObjectRef.ObjectRef -> Quantity.Quantity -> SlotName.SlotName -> PlayerRef.PlayerRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-duplicating ref n to who = Effect.Conjure Conjure.MkConjure {Conjure.quantity = n, Conjure.cards = ConjureCards.Duplicate ref, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just to, Conjure.conjurer = who, Conjure.also = []}
+duplicating ref n to who = Effect.Conjure Conjure.MkConjure {Conjure.quantity = n, Conjure.cards = ConjureCards.Duplicate ref, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just to, Conjure.conjurer = who, Conjure.owner = Nothing, Conjure.also = []}
 
 amounts :: Grammar.Grammar Scope.Scope Quantity.Quantity
 amounts = offered (\m -> case m of Amount q -> Just q; _ -> Nothing)

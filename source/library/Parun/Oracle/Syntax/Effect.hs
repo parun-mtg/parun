@@ -365,6 +365,7 @@ commands mood =
     KeywordAction.assembled,
     Conjuring.heists,
     Grammar.only Conjuring.conjuresBoth,
+    Grammar.only Conjuring.strews,
     Prevention.prevention rider
   ]
 
