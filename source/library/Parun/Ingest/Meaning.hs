@@ -23,6 +23,7 @@ import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.CostReduction as Codec.CostReduction
 import qualified Parun.Codec.Counterability as Codec.Counterability
 import qualified Parun.Codec.DeckLimit as Codec.DeckLimit
+import qualified Parun.Codec.DeckRule as Codec.DeckRule
 import qualified Parun.Codec.Effect as Codec.Effect
 import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
 import qualified Parun.Codec.HandAction as Codec.HandAction
@@ -42,6 +43,7 @@ import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
@@ -116,6 +118,7 @@ said a =
         Ability.Restricted rs -> Value.array (List.sort (fmap (Codec.encode Codec.CastingRestriction.codec) rs))
         Ability.Permitted p -> Codec.encode Codec.CastingPermission.codec p
         Ability.Commanding -> Value.string "commander"
+        Ability.Building rs -> Codec.encode (Common.set Codec.DeckRule.codec) rs
         Ability.Limited n -> Codec.encode Codec.DeckLimit.codec n
         Ability.Intense n -> Value.array [Value.string "intensity", Value.integer (toInteger n)]
         Ability.Opening h -> Codec.encode (Codec.HandAction.codec Codec.Card.codec) h

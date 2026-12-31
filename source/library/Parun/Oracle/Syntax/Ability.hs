@@ -18,6 +18,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Causing as Causing
@@ -29,6 +30,7 @@ import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Overload as Overload
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
@@ -61,6 +63,7 @@ import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.DeckLimit as DeckLimit
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
@@ -103,6 +106,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -150,6 +154,8 @@ data Ability
     Permitted CastingPermission.CastingPermission
   | -- | It can be your commander (CR 903.3a).
     Commanding
+  | -- | What a deck it is the commander of may hold (CR 903.5e).
+    Building (Set.Set DeckRule.DeckRule)
   | -- | How many of it a deck may hold (CR 100.2a).
     Limited DeckLimit.DeckLimit
   | -- | The intensity Alchemy has it start with.
@@ -309,6 +315,7 @@ unqualified =
       own ruled ruling Causing.rules,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
+      Grammar.embed Building (\a -> case a of Building rs -> Just rs; _ -> Nothing) building,
       Grammar.embed
         Limited
         (\a -> case a of Limited n -> Just n; _ -> Nothing)
@@ -341,6 +348,34 @@ unqualified =
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) (Overload.overloading Effect.modal)),
       Grammar.embed (uncurry Priced) (\a -> case a of Priced costs m -> Just (costs, m); _ -> Nothing) Effect.priced
     ]
+
+-- | "A deck with this commander can have Angel cards of any color identity and any
+-- basic land cards."
+building :: Grammar (Set.Set DeckRule.DeckRule)
+building =
+  let basic = Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]
+      lands = Foldable.elem (Filter.HasCardType CardType.Land) . Noun.conjuncts
+      cards = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
+      exempt =
+        Grammar.choice
+          [ Grammar.admitting (const lands) (Grammar.before "any " cards),
+            Grammar.admitting (const (not . lands)) (Grammar.after cards " of any color identity")
+          ]
+      exemptions =
+        Grammar.partial
+          (Just . Set.fromList . fmap DeckRule.AnyColorIdentity)
+          (fmap (List.sortOn (== basic)) . traverse (\r -> case r of DeckRule.AnyColorIdentity f -> Just f; _ -> Nothing) . Set.toList)
+          (Grammar.listed "and" exempt)
+      extra =
+        Grammar.partial
+          (\f -> Just (Set.fromList [DeckRule.ChosenExtraColor f, DeckRule.AnyColorIdentity basic]))
+          (\rs -> case filter (/= DeckRule.AnyColorIdentity basic) (Set.toList rs) of [DeckRule.ChosenExtraColor f] | Set.size rs == 2 -> Just f; _ -> Nothing)
+          (Grammar.before ("if " <> Reference.self <> " is your commander, the color identity of ") (Grammar.after cards " in your deck can include one color of your choice not in your commander's color identity, and your deck can have any basic land cards."))
+   in Grammar.choice
+        [ Grammar.exactly "a deck with this commander has no maximum deck size." (Set.singleton DeckRule.NoMaximumDeckSize),
+          Grammar.before "a deck with this commander can have " (Grammar.after exemptions "."),
+          extra
+        ]
 
 -- | What a face's spell does, with the costs of its modes where each has one.
 spelling :: Face.Face Card.Card -> Ability

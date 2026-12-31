@@ -306,6 +306,8 @@ original =
           -- What the source's own abilities exiled (CR 607.2a).
           Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s) && Maybe.isNothing (Scope.adrift s) && not (Scope.banishing s)) (Grammar.exactly "the exiled card" (ObjectRef.EachCardInExiledPile (pile Nothing))),
           Grammar.admitting (\s _ -> Scope.banishing s) (Grammar.exactly "the exiled card" (ObjectRef.InSlot Target.exiledSlot)),
+          -- One of them, where there are two (CR 903.3).
+          Grammar.exactly "your commander" (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard Noun.commander)),
           held (Grammar.before "a " (Exiled.kinds Oracle.Filter.Singular)),
           held (Grammar.before "an " (Exiled.kinds Oracle.Filter.Singular)),
           Reference.inSlot (Reference.targetCardExiled Oracle.Filter.Singular)

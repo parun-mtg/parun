@@ -10,6 +10,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor as Functor
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -418,6 +419,7 @@ move manner =
             Grammar.before "return " (from remaining returned),
             Grammar.before "put " (from remaining (Grammar.choice . library)),
             Grammar.exactly "put your commander into your hand from the command zone" (moving commander Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue),
+            Grammar.before "put " (from (taking Oracle.Filter.Singular True Nothing (Reference.forgetting (Grammar.exactly "a commander you own from the command zone" (ref commander)))) laid),
             Grammar.exactly "exile all graveyards" Effect.ExileAllGraveyards,
             Grammar.exactly "exile all cards from all graveyards" Effect.ExileAllGraveyards
           ]
@@ -635,7 +637,19 @@ returns who =
         [ Grammar.partial (const (Just (laid pile))) (\e -> Monad.guard (e == laid pile) *> Just ()) (Grammar.before "returns to the battlefield " all_exiled),
           Scope.rarely (Grammar.partial (const (Just (held pile))) (\e -> Monad.guard (e == held pile) *> Just ()) (Grammar.before "returns to their hand " all_exiled))
           ]
-   in Reference.forgetting (Grammar.choice (linked <> [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"]))
+      -- "Returns each commander they control from the battlefield to the command
+      -- zone".
+      recalled = case who of
+        PlayerRef.InSlot slot ->
+          let theirs = Filter.HeldByBound Holder.Controller slot
+              back f = moving (MkTaken Oracle.Filter.Plural False (Just Zone.Battlefield) (ObjectRef.EachMatching (Noun.conjunction (Noun.conjuncts f <> [theirs])))) Zone.Command LibraryPlacement.defaultValue EntryRiders.defaultValue
+           in [ Grammar.embed
+                  back
+                  (\e -> case e of Effect.MoveToZone m | ObjectRef.EachMatching f <- MoveToZone.ref m -> Just (Noun.conjunction (List.delete theirs (Noun.conjuncts f))); _ -> Nothing)
+                  (Grammar.before "returns each " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)) " they control from the battlefield to the command zone"))
+              ]
+        _ -> []
+   in Reference.forgetting (Grammar.choice (linked <> recalled <> [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"]))
 
 -- | Whom 'returns' says moves the cards of a reference.
 putting :: ObjectRef.ObjectRef -> [PlayerRef.PlayerRef]
@@ -650,4 +664,6 @@ putting r =
         ObjectRef.ChosenCardInGraveyard c | ZoneScope.InSlot slot <- ChosenCardInGraveyard.players c, ChosenCardInGraveyard.chooser c == Chooser.EachInScope -> [PlayerRef.EachInSlot slot]
         ObjectRef.ChosenCardInGraveyard c -> holders (ChosenCardInGraveyard.players c)
         ObjectRef.EachCardInExiledPile _ -> [PlayerRef.Relative PlayerRelation.AnyPlayer]
+        -- Permanents that player controls.
+        ObjectRef.EachMatching f -> foldMap (\g -> case g of Filter.HeldByBound Holder.Controller slot -> [PlayerRef.InSlot slot]; _ -> []) (Noun.conjuncts f)
         _ -> []

@@ -439,7 +439,7 @@ targeting = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (G
 
 -- | The source, or a permanent, which a card elsewhere is not (CR 109.2).
 targetable :: Grammar Noun.Conjunct
-targetable = Grammar.choice [Grammar.exactly Reference.self Filter.IsSource, lying Zone.Battlefield (Cost.articled Noun.Permanent)]
+targetable = Grammar.choice [Grammar.exactly Reference.self Filter.IsSource, lying Zone.Battlefield (Grammar.choice [Cost.articled Noun.Permanent, Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))])]
 
 -- | Abilities, which cost what they do to activate (CR 602.2b): "equip abilities
 -- you activate that target ~", "activated abilities of creatures you control".
