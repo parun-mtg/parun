@@ -59,8 +59,8 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO 
 spec s registry = Spec.describe s "Parun.Scenario.Puzzle" $ do
   let at turn result = S.threePlayerGame {GameState.result = result, GameState.turn = (GameState.turn S.threePlayerGame) {TurnRegisters.turnNumber = turn}}
       judged goal = fmap (\(turn, result) -> Puzzle.judge goal S.alice (at turn result))
-      won = Just (Result.Won S.alice)
-      lost = Just (Result.Won S.bob)
+      won = Just (Result.Won (pure S.alice))
+      lost = Just (Result.Won (pure S.bob))
       drawn = Just Result.Drawn
 
   Spec.it s "WinBy is met by the solver's win, its last turn's too, and failed by any other result or the turn passing" $ do
@@ -98,7 +98,7 @@ spec s registry = Spec.describe s "Parun.Scenario.Puzzle" $ do
     Spec.assertEqWith s "WinBy 1, as turn 2 begins" stopped (Right (Nothing, 2))
     Spec.assertEqWith s "SurviveTo 3, as turn 3 begins" survived (Right (Nothing, 3))
     -- Bob draws from an empty library first (CR 704.5b).
-    Spec.assertEqWith s "no goal, to the game's end" onward (Right (Just (Result.Won S.alice), 4))
+    Spec.assertEqWith s "no goal, to the game's end" onward (Right (Just (Result.Won (pure S.alice)), 4))
 
   Spec.it s "the scenario a puzzle is played from asks the solver from the board's own step" $ do
     puzzle <- decoded s attackFirst

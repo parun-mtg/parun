@@ -291,6 +291,7 @@ layer m = case m of
   -- No CR 613.1 layer: intensity is not a characteristic (CR 109.3), so it
   -- applies after every layer, with CR 613.11's rules-modifying effects.
   Modification.Intensify _ -> Layer.Rules
+  Modification.IncreaseCost _ -> Layer.Rules
   Modification.LoyaltyIsToughness -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules
   Modification.LethalDamage _ -> Layer.Rules
@@ -960,6 +961,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- counts from 0.
         Modification.Intensify n ->
           pc {PC.intensity = fmap (Maybe.fromMaybe 0 (PC.intensity pc) +) (Quantity.evaluate viewOf context gs oid n)}
+        -- CR 601.2f: recorded for Parun.Engine.Cost.selfSentences.
+        Modification.IncreaseCost more ->
+          pc {PC.costIncreases = PC.costIncreases pc <> [more]}
         -- A bare marker.
         Modification.LoyaltyIsToughness ->
           pc {PC.loyaltyIsToughness = True}
@@ -1194,6 +1198,7 @@ cardTypesAfter m types = case m of
   Modification.GrantsController _ -> types
   Modification.TapsCounting {} -> types
   Modification.Intensify _ -> types
+  Modification.IncreaseCost _ -> types
   Modification.LoyaltyIsToughness -> types
   Modification.NotesExiled -> types
   Modification.LethalDamage _ -> types
@@ -1276,6 +1281,7 @@ exchangeTextBoxFrom from pc =
       PC.replacementEffects = PC.replacementEffects from,
       PC.enchant = PC.enchant from,
       PC.castingPermissions = PC.castingPermissions from,
+      PC.actsBeforeGame = PC.actsBeforeGame from,
       -- CR 604.3: a characteristic-defining ability is printed in the text box.
       -- Unproven: the one producer's test board uses two literal
       -- power/toughness boxes.
@@ -1415,7 +1421,8 @@ setLandSubtypeTo types s pc
           -- sets the land subtype of a permanent that has one.
           PC.enchant = [],
           -- CR 601.3's permission is an ability too; unproven for the same reason.
-          PC.castingPermissions = []
+          PC.castingPermissions = [],
+          PC.actsBeforeGame = False
         }
 
 -- CR 613.4b: layer 7b establishes base P/T, so an object with no printed P/T
@@ -2438,6 +2445,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.TapsCounting {} -> Just m
         Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
+        Modification.IncreaseCost _ -> Just m
         Modification.LoyaltyIsToughness -> Just m
         Modification.NotesExiled -> Just m
         Modification.LethalDamage _ -> Just m
@@ -2501,6 +2509,7 @@ quantitiesOf m = case m of
   Modification.TapsCounting {} -> []
   Modification.AssignCombatDamageAs {} -> []
   Modification.Intensify n -> [n]
+  Modification.IncreaseCost _ -> []
   Modification.LoyaltyIsToughness -> []
   Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
@@ -2558,6 +2567,7 @@ referenceQuery m = case m of
   Modification.TapsCounting {} -> Nothing
   Modification.AssignCombatDamageAs {} -> Nothing
   Modification.Intensify _ -> Nothing
+  Modification.IncreaseCost _ -> Nothing
   Modification.LoyaltyIsToughness -> Nothing
   Modification.NotesExiled -> Nothing
   Modification.LethalDamage _ -> Nothing
@@ -2651,6 +2661,7 @@ setsLandSubtype m = case m of
   Modification.GrantsController _ -> False
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
+  Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
@@ -4082,6 +4093,7 @@ removesAbilities m = case m of
   Modification.GrantsController _ -> False
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
+  Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
@@ -4733,6 +4745,7 @@ holderReads holder = case holder of
   Holder.PlayedBy -> Set.empty
   Holder.Protector -> Set.empty
   Holder.Exiler -> Set.empty
+  Holder.StartingDeck -> Set.empty
   Holder.Putter -> Set.empty
 
 -- What a comparison's operand reads off a projection: the source's or the
@@ -5461,6 +5474,8 @@ modificationWrites m = case m of
   -- PC.intensity, which no Filter atom reads.
   Modification.Intensify _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.singleton Keywords
+  -- PC.costIncreases, which no Filter atom reads.
+  Modification.IncreaseCost _ -> Set.empty
   -- PC.notesExiled, which no Filter atom reads.
   Modification.NotesExiled -> Set.empty
   -- PC.lethalDamage, which no Filter atom reads.
@@ -5529,6 +5544,7 @@ modificationReads m = case m of
   Modification.GrantsController _ -> Set.empty
   Modification.TapsCounting {} -> Set.empty
   Modification.Intensify n -> quantityReads n
+  Modification.IncreaseCost _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.empty
   Modification.NotesExiled -> Set.empty
   Modification.LethalDamage _ -> Set.empty
@@ -7692,6 +7708,7 @@ grantsKeywordWhere p m = case m of
   Modification.TapsCounting {} -> False
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
+  Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
@@ -7768,6 +7785,7 @@ grantsMintingType m = case m of
   Modification.TapsCounting {} -> False
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
+  Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
@@ -7867,6 +7885,7 @@ grantsAbilityWhere p m = case m of
   Modification.TapsCounting {} -> False
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
+  Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False

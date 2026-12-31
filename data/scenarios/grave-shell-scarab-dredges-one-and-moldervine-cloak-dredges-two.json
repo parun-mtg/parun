@@ -5,7 +5,8 @@
       {
         "graveyard": [
           {
-            "card": "Moldervine Cloak"
+            "card": "Moldervine Cloak",
+            "label": "cloak"
           }
         ],
         "library": [
@@ -39,7 +40,8 @@
       {
         "graveyard": [
           {
-            "card": "Grave-Shell Scarab"
+            "card": "Grave-Shell Scarab",
+            "label": "scarab"
           }
         ],
         "library": [
@@ -80,7 +82,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$scarab",
+            1
+          ]
         }
       },
       "player": "bob",
@@ -156,7 +161,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$cloak",
+            2
+          ]
         }
       },
       "player": "alice",

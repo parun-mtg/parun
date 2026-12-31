@@ -987,7 +987,7 @@ passScreen naming seat what ready =
 -- its asking alone would reveal.
 asking :: Text.Text -> Text.Text
 asking kind
-  | Foldable.elem (Text.unpack kind) ["ChooseCompanion", "MulliganAction", "OpeningHandAction", "OfferedMiracleReveal"] = Text.pack "decide"
+  | Foldable.elem (Text.unpack kind) ["ChooseCompanion", "MulliganAction", "OpeningHandAction", "DeckAction", "OfferedMiracleReveal"] = Text.pack "decide"
   | otherwise = verbOf kind
 
 -- | A question's kind as what its seat does: "ChooseTargets" as
@@ -998,6 +998,7 @@ verbOf kind = case Text.unpack kind of
   "DeclareMulligan" -> Text.pack "decide whether to mulligan"
   "MulliganAction" -> Text.pack "use a card before a mulligan"
   "OpeningHandAction" -> Text.pack "use a card in the opening hand"
+  "DeckAction" -> Text.pack "use a card in the deck"
   "OfferedCast" -> Text.pack "decide whether to cast"
   "OfferedTokenCopy" -> Text.pack "decide whether to create a token copy"
   "OfferedMiracleReveal" -> Text.pack "decide whether to reveal a miracle"
@@ -1498,7 +1499,11 @@ form naming request texts picked focused typed =
         Monad.guard (Foldable.all (maybe True ((== Zone.Library) . fst) . Wording.located shown) among)
         Monad.guard (Foldable.any (Maybe.isJust . Wording.recalled shown) among)
         pure (looking naming shown among (Board.object (cues naming request picked focused)))
-      -- The check mark is drawn only: aria-pressed says it.
+      -- What a picked option starts with, drawn only: aria-pressed, or a
+      -- shared row's count, says it.
+      tick on = do
+        Monad.guard on
+        [Element.el "span" [] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "\x2713 "]]
       toggle attrs g i label =
         let on = Set.member (g, i) picked
          in pressable
@@ -1506,12 +1511,7 @@ form naming request texts picked focused typed =
               attrs
               (pressedIf on)
               (MkToggle g i)
-              ( ( do
-                    Monad.guard on
-                    [Element.el "span" [] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "\x2713 "]]
-                )
-                  <> Mana.rich label
-              )
+              (tick on <> Mana.rich label)
       -- Options the seat can't tell apart share a row: their label and a
       -- stepper, whose plus picks the first unpicked while the group has
       -- room and whose minus drops the last picked, so every count from none
@@ -1538,7 +1538,7 @@ form naming request texts picked focused typed =
                                   "div"
                                   ["amount-row", "shared"]
                                   [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" spokenName]
-                                  [ Element.el "span" ["amount-label"] [] (Mana.rich named),
+                                  [ Element.el "span" ["amount-label"] [] (tick (not (Foldable.null chosen)) <> Mana.rich named),
                                     stepper
                                       g
                                       spokenName
@@ -1565,7 +1565,6 @@ form naming request texts picked focused typed =
               : Element.el "div" ["actions"] [Element.attr "id" (Text.pack "combo-options")] (toggles Nothing g room (spread (fmap (\(indices, label, _) -> (indices, label)) on)) <> toggles (Just comboFirst) g room (spread shown))
               : comboNudges (Foldable.length matching) (Foldable.length shown)
       attacking = Text.pack "Attacking\x2026"
-      many n = if n > 1 then Text.pack (" \x00d7" <> show n) else Text.empty
       fits (g, group) = let n = Natural.length (filter ((== g) . fst) (Set.toList picked)) in least group <= n && n <= most group
       makes yields = if Foldable.null yields then Text.empty else Text.pack " (makes " <> Text.intercalate (Text.pack " or ") (fmap (foldMap (\m -> Text.pack "{" <> Wording.manaType m <> Text.pack "}")) yields) <> Text.pack ")"
       heading t = Html.element (Text.pack "h2") [] (Mana.rich $ Text.pack t)
@@ -1690,6 +1689,13 @@ form naming request texts picked focused typed =
                                       else maybe (button (MkAnswer R.Null) (Text.pack "Stop paying")) cancel (Question.withdraw question)
                                   ]
                          ]
+        _
+          | Just shown <- Request.view request,
+            Just asked <- headingOf naming shown request,
+            Just (draw, cards) <- dredges shown request ->
+              Html.element (Text.pack "h2") [] (Mana.rich asked)
+                : fmap (\(option, label) -> button (MkAnswer option) label) cards
+                  <> [Element.el "div" ["passes"] [] [uncurry (primary . MkAnswer) draw]]
         kind
           | Foldable.elem kind ["ChooseOptional", "ReverseManaAbilities"],
             Just shown <- Request.view request ->
@@ -2185,6 +2191,7 @@ headingOf naming shown request =
           Just voter | Offer.playerOf voter /= Just (Question.seat question) -> Text.pack "Choose " <> Offer.playerName naming voter <> Text.pack "'s vote for " <> self <> Text.pack "."
           _ -> Text.pack "Vote for " <> self <> Text.pack "."
         "ChooseReplacement" -> Just (Text.pack "Choose the replacement effect that applies first.")
+        "ChooseDredge" -> Just (Text.pack "Draw a card, or dredge instead?")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")
         -- CR 705.1, Krark's Thumb.
@@ -2202,6 +2209,7 @@ headingOf naming shown request =
         "ChoosePlayPermission" -> Just (Text.pack "Choose the permission to play " <> self <> Text.pack " by.")
         "ChooseCompanion" -> Just (Text.pack "Reveal a companion? It waits outside the game, and you may put it into your hand for {3}.")
         "OpeningHandAction" -> Just (Text.pack "Before the game begins: use a card in your opening hand?")
+        "DeckAction" -> Just (Text.pack "Before you shuffle your deck: use a card in it?")
         "MulliganAction" -> Just (Text.pack "Before you take a mulligan: use a card in your hand?")
         "KeepHand" -> Just (Text.pack "Choose the hand to keep.")
         "ChooseForage" -> Just (Text.pack "Forage for " <> self <> Text.pack ": exile three cards from your graveyard, or sacrifice a Food?")
@@ -2481,6 +2489,29 @@ indexed naming shown request =
           let labelled (lap, places) = fmap (\(_, label) -> Text.pack (if onlyPasses review then "Stop it " else "Stop it in repeat " <> show lap <> ", ") <> label) places
           Just (proposal review <> Text.pack " " <> Text.intercalate (Text.pack ", ") (along review) <> Text.pack ".", Text.pack "Accept" : Foldable.concatMap labelled (Map.toAscList (stops review)))
         _ -> Nothing
+
+-- | How many options a label shared by some stands for (collapsed).
+many :: Int -> Text.Text
+many n = if n > 1 then Text.pack (" \x00d7" <> show n) else Text.empty
+
+-- | CR 702.52a: a draw that may be a dredge instead: the draw, then each card
+-- with how many it mills, those the seat can't tell apart once, for the first.
+dredges :: PlayerView.PlayerView -> Request.Request -> Maybe ((R.Reply, Text.Text), [(R.Reply, Text.Text)])
+dredges shown request = do
+  Monad.guard (Question.kind (Request.question request) == Text.pack "ChooseDredge")
+  offered <- Protocol.field "options" (Question.offer (Request.question request)) >>= Protocol.arrayOf
+  pure
+    ( (R.Null, Text.pack "Draw"),
+      do
+        (option : _, label, count) <-
+          collapsed
+            (const True)
+            ( do
+                option@(R.Array [card, R.Number n]) <- offered
+                pure (option, Text.pack "Dredge " <> Offer.objectName shown card <> Text.pack (" (mill " <> show n <> ")"))
+            )
+        pure (option, label <> many count)
+    )
 
 -- | Card options in a stated order and the line saying it: as the seat's
 -- latest look showed them where they are all among it, since there the order

@@ -928,7 +928,7 @@ spec s registry = Spec.describe s "Scenario" $ do
     (atOne, atEnd) <- (,) <$> fmap handed (played 1) <*> fmap handed (played 3)
     Spec.assertEqWith s "the first question the hand answers is the stop's" (snd atOne) (either (const Nothing) (Just . Stop.state) stop)
     Spec.assertEqWith s "past the last entry, the hand starts in the next step" (fmap described (snd atEnd)) (Just (Phase.Combat CombatStep.BeginningOfCombat, 1))
-    Spec.assertEqWith s "both play on until Bob draws from an empty library" (fst atOne, fst atEnd) (Right (Just (Result.Won S.alice)), Right (Just (Result.Won S.alice)))
+    Spec.assertEqWith s "both play on until Bob draws from an empty library" (fst atOne, fst atEnd) (Right (Just (Result.Won (pure S.alice))), Right (Just (Result.Won (pure S.alice))))
 
 -- Every scenario under data/scenarios: each file matches the schema parun
 -- emits for it, and runs clean.

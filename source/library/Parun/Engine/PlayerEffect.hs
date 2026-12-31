@@ -211,15 +211,16 @@ inScopeWithin source reach pid controller gs scope = case scope of
 -- The same question over a CARRIER's affected set. A Named or AllBut seat is
 -- the one CR 601.2c chose and Parun.Engine.Resolve baked.
 --
--- Only the stored carrier is asked through this: printedRows asks inScope and
--- the range itself, since CR 801.18 lifts the range cut for a planar source.
+-- Only the stored carrier is asked through this; rowsOf asks for a printed row.
 --
 -- CR 801.10's range is cut here rather than in inScope, whose other readers ask
--- about a relation between two players and not about an effect's reach.
-applies :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> AffectedPlayers.AffectedPlayers PlayerId.PlayerId -> Bool
-applies pid controller gs affected =
-  Game.inRangeOf controller pid gs && case affected of
-    AffectedPlayers.Scoped scope -> inScope pid controller gs scope
+-- about a relation between two players and not about an effect's reach. CR
+-- 801.18 lifts it for a planar @source@
+-- (data/scenarios/planechase/cr-801-18-team-up-lets-a-player-outside-the-planar-controllers-range-win.json).
+applies :: ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> AffectedPlayers.AffectedPlayers PlayerId.PlayerId -> Bool
+applies source pid controller gs affected =
+  (Game.inRangeOf controller pid gs || Plane.exemptFromRange source gs) && case affected of
+    AffectedPlayers.Scoped scope -> inScopeWithin Nothing (Plane.rangePerspective source controller gs) pid controller gs scope
     AffectedPlayers.Named seat -> pid == seat
     AffectedPlayers.AllBut seat -> pid /= seat && pid /= controller
 
@@ -486,7 +487,7 @@ applyingGiven printed pid gs =
           -- CR 611.2a: not an ability, so there is no printed name for CR
           -- 116.2d's ignore to have named.
           Nothing,
-          \who -> applies who (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active),
+          \who -> applies (ActivePlayerEffect.source active) who (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active),
           ActivePlayerEffect.effect active
         )
       stored = fmap storedOne (filter (standing gs) (StoredEffects.playerEffects (GameState.stored gs)))
@@ -684,6 +685,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any prohibits (applying pid gs)
 
@@ -791,6 +793,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any prohibits effects
 
@@ -868,6 +871,7 @@ searchPortion pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
       portions = Maybe.mapMaybe (portion . snd) (applying pid gs)
    in if Foldable.null portions then Nothing else Just (Foldable.minimum portions)
@@ -958,6 +962,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any (prohibits . snd) (applying pid gs)
 
@@ -1079,6 +1084,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in -- CR 810.10c: a teammate who can't get poison counters stops the team,
       -- since the team shares them (Game.counterSharers).
@@ -1171,6 +1177,7 @@ exemptsFrom action oid gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in exempts
 
@@ -1296,6 +1303,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any (Foldable.any (prohibits . snd) . snd) (applyingEach gs)
 
@@ -1389,6 +1397,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
       -- CR 119.9 / 121.1: a life gain or a draw is no permanent's, so no
       -- entrant is read.
@@ -1510,6 +1519,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
    in Maybe.mapMaybe triggering (applying pid gs)
 
@@ -1614,6 +1624,7 @@ attackBans pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
    in Maybe.mapMaybe (traverse banOf) (applying pid gs)
 
@@ -1691,6 +1702,7 @@ combatCostsOver pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
    in Maybe.mapMaybe costOf (applying pid gs)
 
@@ -2629,6 +2641,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.Cant _ -> Nothing
   PlayerEffect.RevealsDraw _ -> Nothing
   PlayerEffect.Precluded _ -> Nothing
+  PlayerEffect.WinsOnceGone _ -> Nothing
   PlayerEffect.Shows _ -> Nothing
 
 -- The same axis for a CAST: the cast-scoped grant, and -- CR 601.1a, casting
@@ -2889,6 +2902,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.Cant _ -> Nothing
   PlayerEffect.RevealsDraw _ -> Nothing
   PlayerEffect.Precluded _ -> Nothing
+  PlayerEffect.WinsOnceGone _ -> Nothing
   PlayerEffect.Shows _ -> Nothing
 
 -- Is a CR 601.3 CastFrom row printed or stored anywhere, whoever it reaches and
@@ -3095,7 +3109,7 @@ spendCastPermission pid spent gs = case spent of
               ActivePlayerEffect.source active == sid
                 && castFromGrantOf (ActivePlayerEffect.effect active) == Just grant
                 && Expiry.begun gs (ActivePlayerEffect.expiry active)
-                && applies pid (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active)
+                && applies (ActivePlayerEffect.source active) pid (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active)
          in case List.sortOn ActivePlayerEffect.timestamp (filter carries rows) of
               [] -> gs
               oldest : _ -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.playerEffects = List.delete oldest rows}}
@@ -3264,6 +3278,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         -- The CR 601.3 permissions, which say WHERE a spell may be cast from and
         -- WHEN. Neither states a cost.
@@ -3418,6 +3433,7 @@ playLandPiles effects pid gs =
         PlayerEffect.Cant _ -> []
         PlayerEffect.RevealsDraw _ -> []
         PlayerEffect.Precluded _ -> []
+        PlayerEffect.WinsOnceGone _ -> []
         PlayerEffect.Shows _ -> []
    in Foldable.concatMap (piles . snd) effects
 
@@ -3534,6 +3550,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any (stops . snd) rows
 
@@ -3636,6 +3653,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any stops rows
 
@@ -3727,6 +3745,7 @@ protectionCarriers gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
    in Foldable.concatMap (\(pid, rows) -> Maybe.mapMaybe (carrier pid) rows) (applyingEach gs)
 
@@ -3815,6 +3834,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
       grantFrom (source, effect) = (,) source <$> grantOf effect
       add total (source, allowance) = case allowance of
@@ -3909,6 +3929,7 @@ votesAllowed pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
    in defaultVotes + Foldable.sum (Maybe.mapMaybe (grantOf . snd) (applying pid gs))
 
@@ -3988,6 +4009,7 @@ offeredExtras pid gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
       rowOf (source, effect) = case RowSource.object source of
         Just oid | offered effect -> Just (oid, effect)
@@ -4067,6 +4089,7 @@ cascadeActions pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
    in Maybe.mapMaybe (\(source, effect) -> fmap ((,) (RowSource.object source)) (grantOf effect)) (applying pid gs)
 
@@ -4146,6 +4169,7 @@ drawReveals pid nth gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw reveal -> Just reveal
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
       revealing reveal = case DrawReveal.nth reveal of
         Nothing -> True
@@ -4227,6 +4251,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows grant -> Just grant
    in Maybe.mapMaybe (\(source, effect) -> (,) source <$> grantOf effect) (applyingGiven printed pid gs)
 
@@ -4326,6 +4351,7 @@ maximumHandSize pid gs =
         PlayerEffect.Cant _ -> current
         PlayerEffect.RevealsDraw _ -> current
         PlayerEffect.Precluded _ -> current
+        PlayerEffect.WinsOnceGone _ -> current
         PlayerEffect.Shows _ -> current
    in Foldable.foldl' apply (Just (Vanguard.handSize defaultMaximumHandSize pid gs)) (applying pid gs)
 
@@ -4431,6 +4457,7 @@ unspentManaRows pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
    in Maybe.mapMaybe (\(source, effect) -> fmap (\(f, becomes) -> (source, ManaFilter.matches f, becomes)) (keeps effect)) (applying pid gs)
 
@@ -4514,6 +4541,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any (charges . snd) (applying pid gs)
 
@@ -4604,6 +4632,7 @@ forbids reaches pid live =
         PlayerEffect.AdditionalSurveilCards _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any (prohibits . snd) (applying pid gs)
 
@@ -4734,6 +4763,35 @@ forbiddenSacrifices subject pid gs =
         [] -> Nothing
         _ -> Just (\oid -> Foldable.any (\(source, criterion) -> matchesObjectFor pid source criterion oid gs) rows)
 
+-- CR 104.2b: the players a stored effect says win the game now, each with that
+-- effect's source: those still playing whose every awaited player has left. Not
+-- cut to the players an effect says can't win.
+--
+-- Unprinted: a WinsOnceGone outside a resolution's row over named players,
+-- which no reader asks about. Parun.EffectLintSpec's "no card waits for a win
+-- but over named players" keeps it out of card data.
+winning :: GameState.GameState -> [(ObjectId.ObjectId, PlayerId.PlayerId)]
+winning gs =
+  let playing = Game.stillPlaying gs
+      gone ref = case ref of
+        PlayerRef.Specific pid -> Foldable.notElem pid playing
+        _ -> False
+   in do
+        active <- Foldable.toList (StoredEffects.playerEffects (GameState.stored gs))
+        PlayerEffect.WinsOnceGone awaited <- [ActivePlayerEffect.effect active]
+        Monad.guard (Foldable.all gone awaited && standing gs active)
+        pid <- playing
+        Monad.guard (applies (ActivePlayerEffect.source active) pid (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active))
+        pure (ActivePlayerEffect.source active, pid)
+
+-- The players a WinsOnceGone awaits fixed as `named` reads each reference, one
+-- naming nobody left standing: it is never gone.
+fixAwaited :: (PlayerRef.PlayerRef -> [PlayerId.PlayerId]) -> PlayerEffect.PlayerEffect -> PlayerEffect.PlayerEffect
+fixAwaited named effect = case effect of
+  PlayerEffect.WinsOnceGone awaited ->
+    PlayerEffect.WinsOnceGone (fmap (\ref -> case named ref of [pid] -> PlayerRef.Specific pid; _ -> ref) awaited)
+  _ -> effect
+
 -- CR 601.2h / 602.2b: whether a PayToCastOrActivate naming this kind of
 -- activated ability (every kind where Nothing) reaches the payment `subject`
 -- names. Every cast; none of CR 116.2's special actions nor CR 118.12's
@@ -4759,6 +4817,7 @@ precludes :: GameOutcome.GameOutcome -> PlayerId.PlayerId -> GameState.GameState
 precludes outcome pid gs =
   let says effect = case effect of
         PlayerEffect.Precluded precluded -> precluded == outcome
+        PlayerEffect.WinsOnceGone _ -> False
         -- No other arm says anything of CR 104.2b's and 104.3's outcomes -- Cant
         -- LoseLife included, which says nothing of CR 104.3b's loss.
         PlayerEffect.RevealsDraw _ -> False
@@ -4914,6 +4973,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
    in Maybe.mapMaybe (\(source, effect) -> fmap ((,) source) (spends effect)) (applying pid gs)
 
@@ -5091,6 +5151,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
+        PlayerEffect.WinsOnceGone _ -> False
         PlayerEffect.Shows _ -> False
    in Foldable.any stops (applying pid gs)
 
@@ -5165,6 +5226,7 @@ targetingRestrictions =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
@@ -5259,6 +5321,7 @@ hexproofExemptions =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
@@ -5341,6 +5404,7 @@ unpreventable gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
@@ -5426,6 +5490,7 @@ unredirectable gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
@@ -5504,6 +5569,7 @@ damageAsThough gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
@@ -5551,6 +5617,7 @@ statedFlips pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
         PlayerEffect.CantActivateAbilities {} -> Nothing
@@ -5634,6 +5701,7 @@ rollModifiers pid gs =
         PlayerEffect.Cant _ -> Nothing
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
+        PlayerEffect.WinsOnceGone _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
         PlayerEffect.CantActivateAbilities {} -> Nothing
@@ -5780,7 +5848,7 @@ matchingGrants :: (PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keywor
 matchingGrants useOf pid oid gs =
   let matching active =
         standing gs active
-          && applies pid (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active)
+          && applies (ActivePlayerEffect.source active) pid (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active)
           && maybe False (\criterion -> matchesObjectFor pid (storedSource active) criterion oid gs) (useOf (ActivePlayerEffect.effect active))
    in filter matching (StoredEffects.playerEffects (GameState.stored gs))
 
@@ -5885,6 +5953,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.Cant _ -> pure effect
   PlayerEffect.RevealsDraw _ -> pure effect
   PlayerEffect.Precluded _ -> pure effect
+  PlayerEffect.WinsOnceGone gone -> fmap PlayerEffect.WinsOnceGone (traverse f gone)
   PlayerEffect.Shows _ -> pure effect
 
 -- CR 608.2h / 611.2d: the quantities a resolving spell or ability determines
@@ -5988,6 +6057,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.Cant _ -> pure effect
   PlayerEffect.RevealsDraw _ -> pure effect
   PlayerEffect.Precluded _ -> pure effect
+  PlayerEffect.WinsOnceGone _ -> pure effect
   PlayerEffect.Shows _ -> pure effect
 
 -- The SLOTS this effect's patterns name as their recipient

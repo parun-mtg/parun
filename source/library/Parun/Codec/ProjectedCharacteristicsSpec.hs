@@ -158,7 +158,9 @@ testCharacteristics =
             CastingCosts.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]
           },
       PC.castingRestrictions = [CastingRestriction.AttackedThisStep],
+      PC.actsBeforeGame = True,
       PC.grantedCostReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less],
+      PC.costIncreases = [ManaCost.MkManaCost [ManaSymbol.Generic 3]],
       PC.grantedAlternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) Nothing],
       PC.grantedSpendManaAsThough = [SpendManaAsThough.MkSpendManaAsThough ManaFilter.Any (Set.singleton ManaType.Colorless) True SpendScope.EveryPayment False],
       -- Synthetic like the rest of this value: a Mountain has no halves, and
@@ -242,7 +244,9 @@ testCharacteristicsJson =
     <> "\"alternativeCosts\":[{\"cost\":{\"mana\":[]}}],"
     <> "\"costReductions\":[{\"amount\":[{\"type\":\"Generic\",\"value\":3}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}],"
     <> "\"castingRestrictions\":[{\"type\":\"AttackedThisStep\"}],"
+    <> "\"actsBeforeGame\":true,"
     <> "\"grantedCostReductions\":[{\"amount\":[{\"type\":\"Generic\",\"value\":1}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}],"
+    <> "\"costIncreases\":[[{\"type\":\"Generic\",\"value\":3}]],"
     <> "\"grantedAlternativeCosts\":[{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}],"
     <> "\"grantedSpendManaAsThough\":[{\"which\":{\"type\":\"Any\"},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":true}],"
     <> "\"halves\":{\"faces\":[{\"name\":\"Mountain\",\"typeLine\":{\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"Mountain\"]}}]},"
@@ -318,7 +322,9 @@ minimalCharacteristics =
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
+      PC.actsBeforeGame = False,
       PC.grantedCostReductions = [],
+      PC.costIncreases = [],
       PC.grantedAlternativeCosts = [],
       PC.grantedSpendManaAsThough = [],
       PC.halves = Nothing,

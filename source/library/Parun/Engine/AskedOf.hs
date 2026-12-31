@@ -146,7 +146,7 @@ subjectOf prompt = case prompt of
   Prompt.OrderTriggers _ pid _ -> Just pid
   Prompt.AllocateDamage _ pid _ _ _ -> Just pid
   Prompt.ChooseReplacement _ pid _ -> Just pid
-  Prompt.ChooseDredge _ pid _ _ -> Just pid
+  Prompt.ChooseDredge _ pid _ -> Just pid
   Prompt.ChooseLandOrNonland _ pid _ -> Just pid
   Prompt.ChooseRedirect _ pid _ _ -> Just pid
   Prompt.ChooseSubstitute _ pid _ -> Just pid
@@ -191,6 +191,7 @@ subjectOf prompt = case prompt of
   Prompt.Bottom _ pid _ _ -> Just pid
   Prompt.MulliganAction _ pid _ -> Just pid
   Prompt.OpeningHandAction _ pid _ -> Just pid
+  Prompt.DeckAction _ pid _ -> Just pid
   Prompt.ChooseOptional _ pid _ _ _ _ -> Just pid
   Prompt.ChooseClause _ pid _ _ _ _ _ _ -> Just pid
   Prompt.OfferedCast _ pid _ _ _ -> Just pid
@@ -332,7 +333,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseRiot decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseUnleash decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseTribute decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseDredge decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseDredge decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseLandOrNonland decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRedirect decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCombatDamageOption decider _ _ _ -> Just (Decider.unwrap decider)
@@ -389,6 +390,7 @@ deciderOf prompt = case prompt of
   Prompt.Bottom decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.MulliganAction decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OpeningHandAction decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.DeckAction decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseOptional decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseClause decider _ _ _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.OfferedCast decider _ _ _ _ -> Just (Decider.unwrap decider)

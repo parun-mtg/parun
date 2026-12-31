@@ -1413,6 +1413,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.Cant _ -> False
   PlayerEffect.RevealsDraw _ -> False
   PlayerEffect.Precluded _ -> False
+  PlayerEffect.WinsOnceGone _ -> False
   PlayerEffect.Shows _ -> False
 
 -- Does this card author a field of that DamagePattern the engine bakes?
@@ -1492,6 +1493,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.Cant _ -> False
   PlayerEffect.RevealsDraw _ -> False
   PlayerEffect.Precluded _ -> False
+  PlayerEffect.WinsOnceGone _ -> False
   PlayerEffect.Shows _ -> False
 
 -- The fields of one such pattern only the engine writes. `whoRecipient` offends
@@ -1859,8 +1861,8 @@ effectObjectRefs effect =
         -- Deadbridge Chant's "a card at random in your graveyard" ask here, and
         -- Extract Brain's "target opponent chooses X cards from their hand" asks
         -- the hand's owner. Thieving Aven's heist looks at three at random in a
-        -- library.
-        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard, RandomInLibrary], ref)]
+        -- library. Mapping the Maze's "in your hand or graveyard" is ChosenAmong.
+        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard, RandomInLibrary, ChosenAmong], ref)]
         -- Master of Predicaments' "choose a card in your hand" asks here;
         -- Liar's Pendulum's whole hand asks nothing.
         Effect.Guess guess -> case Guess.subject guess of
@@ -4798,6 +4800,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any isAllBut scopes) "setup: Choose Your Champion stores an AllBut player effect"
     Spec.assertBool s (not (Foldable.any allButOffends scopes)) "its one chosen player is accepted"
     Spec.assertBool s (Foldable.any (allButOffends . plural) scopes) "and the same effect excepting every player its slot names is rejected"
+  -- Unprinted: a WinsOnceGone on a static ability or over a class of players,
+  -- which would need its awaited players read live: only a resolution's row
+  -- over named players has them fixed
+  -- (Parun.Engine.Resolve.Arms.Objects.affectPlayers).
+  Spec.it s "no card waits for a win but over named players" $ do
+    let offenders = fmap fst (filter (Foldable.any (Foldable.any winOffends . cardPlayerScopes) . snd) pool)
+    Spec.assertEqWith s "every win waited for is stored over named players" (fmap (S.nameOf . Printing.card) offenders) []
+    teamUp <- S.printingOf s registry "Team-Up!"
+    let scopes = CardSpec.overFaces cardPlayerScopes (Printing.card teamUp)
+        waits = filter (\(_, effect) -> case effect of PlayerEffect.WinsOnceGone _ -> True; _ -> False) scopes
+        rescoped = fmap (\(_, effect) -> (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer), effect)) waits
+    Spec.assertBool s (not (Foldable.null waits)) "setup: Team-Up! waits for a win"
+    Spec.assertBool s (not (Foldable.any winOffends scopes)) "its named players are accepted"
+    Spec.assertBool s (Foldable.any winOffends rescoped) "and the same effect over a class is rejected"
   -- Unprinted: a Shows grant narrowed by a Filter over anything but a hand,
   -- which Parun.Engine.Visibility.revealedTop would read unnarrowed.
   Spec.it s "no card narrows a shown top card or face-down creature by a Filter" $ do
@@ -4973,18 +4989,26 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offends c = isVanguard c /= Maybe.isJust (Face.vanguard c)
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "vanguard iff modifiers" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Parun.Engine.Setup.takeGameStartActions takes Face.gameStartActions off a
-  -- player's vanguard and conspiracies only (CR 902.7, 315.5a), so the field on
-  -- any other card is never read, and performs each action without reading its HandAction.condition.
-  -- Buried Ogre (CMB2) prints a non-vanguard game-start action and is not in
-  -- the pool (#9918).
-  Spec.it s "only a vanguard or a conspiracy acts as the game begins, unconditionally" $ do
+  -- Parun.Engine.Setup.takeGameStartActions performs a vanguard's or a
+  -- conspiracy's Face.gameStartActions (CR 902.7, 315.5a) without reading its
+  -- HandAction.condition. Any other card's are Mulligan.deckActions' to offer
+  -- from the deck, until the card has left it.
+  Spec.it s "only a vanguard or a conspiracy acts as the game begins without leaving the deck" $ do
     ps <- S.allPrintings s corpus
-    let offends c =
-          (not (Foldable.null (Face.gameStartActions c)) && Set.disjoint (Set.fromList [CardType.Vanguard, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c)))
+    let leavesDeck =
+          Foldable.any
+            ( \effect -> case effect of
+                Effect.MoveToZone move -> MoveToZone.ref move == ObjectRef.InSlot Binding.triggerSource && MoveToZone.zone move /= Zone.Library
+                _ -> False
+            )
+            . HandAction.effects
+        offends c =
+          (not (Foldable.all leavesDeck (Face.gameStartActions c)) && Set.disjoint (Set.fromList [CardType.Vanguard, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c)))
             || Foldable.any (Maybe.isJust . HandAction.condition) (Face.gameStartActions c)
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no other card in the pool acts as the game begins" (fmap (S.nameOf . Printing.card) offenders) []
+    ogre <- S.combinedFace <$> S.printingOf s registry "Buried Ogre"
+    Spec.assertBool s (not (Foldable.null (Face.gameStartActions ogre)) && not (offends ogre)) "the real Buried Ogre is accepted"
     avatar <- S.combinedFace <$> S.printingOf s registry "Elvish Champion Avatar"
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
     Spec.assertBool s (not (offends avatar)) "the real Elvish Champion Avatar is accepted"
@@ -6661,6 +6685,14 @@ allButOffends affected = case affected of
   AffectedPlayers.Scoped _ -> False
   AffectedPlayers.Named _ -> False
   AffectedPlayers.AllBut player -> not (namesOneSeat player)
+
+-- Does a player effect wait for a win over players no resolution names
+-- (Unprinted, see its lint)?
+winOffends :: (AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef, PlayerEffect.PlayerEffect) -> Bool
+winOffends (affected, effect) = case (effect, affected) of
+  (PlayerEffect.WinsOnceGone _, AffectedPlayers.Named _) -> False
+  (PlayerEffect.WinsOnceGone _, _) -> True
+  _ -> False
 
 -- Does this PlayerRef name at most ONE seat? A per-player count over it
 -- -- a library's top card, a card chosen out of a hand -- moves at most

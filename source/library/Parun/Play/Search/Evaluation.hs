@@ -45,7 +45,7 @@ cut weights pid gs =
 -- | A result for `pid`.
 score :: PlayerId.PlayerId -> Result.Result -> Integer
 score pid result = case result of
-  Result.Won winner | winner == pid -> won
+  Result.Won winners | Foldable.elem pid winners -> won
   Result.Drawn -> 0
   _ -> negate won
 

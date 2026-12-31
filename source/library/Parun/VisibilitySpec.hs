@@ -413,7 +413,7 @@ apertureMidInstructionSpec s registry =
                 Prompt.ChooseDredge {} -> do
                   let top = Game.topOf Zone.Library S.alice g
                   State.modify' (<> [(top, maybe Visibility.Type.Obscured (\oid -> Visibility.sees (Viewpoint.Seat S.bob) oid g) top)])
-                  pure OptionalDecision.Declines
+                  pure Nothing
                 p -> pure (S.identityAnswer p)
         ((_, after), seen) = State.runState (Engine.runGameAsked answer (Staged.state built) Engine.priorityLoop) []
     -- THE gameplay reading, and first: at the second dredge prompt bob does not

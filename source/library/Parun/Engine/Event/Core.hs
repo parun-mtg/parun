@@ -545,14 +545,21 @@ loop scope progress0 event = do
 -- The CR 616.1 choice among the card-borne candidates of one bucket, and its
 -- application.
 chooseAndApply :: LoopScope.LoopScope -> LoopProgress.LoopProgress -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Game.Type.Game LoopOutcome.LoopOutcome
-chooseAndApply scope progress gs event bucket = do
-  picked <- Replacement.choose gs event (Step.inCreationOrder gs event bucket)
-  case picked of
-    -- Unreachable: highestBucket never answers an empty bucket here.
-    Nothing -> pure (LoopOutcome.whole (Just event) progress)
-    Just candidate -> do
-      Step.noteCreationOrder event candidate
-      applyPicked scope progress gs event candidate
+chooseAndApply scope progress gs event bucket = case Replacement.dredging event bucket of
+  Just (pid, offers) -> do
+    dredged <- Replacement.chooseDredge gs pid offers
+    case dredged of
+      Just candidate -> applyPicked scope progress gs event candidate
+      -- CR 614.5: each had its one opportunity to affect this draw.
+      Nothing -> loop scope progress {LoopProgress.applied = LoopProgress.applied progress <> Set.fromList (fmap ReplacementCandidate.identity bucket)} event
+  Nothing -> do
+    picked <- Replacement.choose gs event (Step.inCreationOrder gs event bucket)
+    case picked of
+      -- Unreachable: highestBucket never answers an empty bucket here.
+      Nothing -> pure (LoopOutcome.whole (Just event) progress)
+      Just candidate -> do
+        Step.noteCreationOrder event candidate
+        applyPicked scope progress gs event candidate
 
 -- Settles the candidate's share of a spanning ceiling's surplus, then applies
 -- it.
@@ -2219,27 +2226,18 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         Outside.bringInto payload (ReplacementCandidate.source candidate) pid
         pure Nothing
-      -- CR 702.52a. Never elided: CR 702.52b's short library is
-      -- `Replacement.stocked`'s refusal, which keeps the row out of CR 616.1's
-      -- offer.
-      --
-      -- Declining leaves the event standing for a second dredger; this row is
-      -- already recorded under CR 614.5. The mill goes through `millFrom`, so a
-      -- watcher cannot tell it from any other (CR 701.17a).
+      -- CR 702.52a, chosen before it applies (chooseAndApply). CR 702.52b's
+      -- short library is `Replacement.stocked`'s refusal, which keeps the row
+      -- out of the offer. The mill goes through `millFrom`, so a watcher cannot
+      -- tell it from any other (CR 701.17a).
       --
       -- Parun.Engine.Replacement.readsSource keeps two dredgers in one
       -- graveyard from being elided into one.
       DrawRewrite.Dredge n -> do
-        gs <- State.get
-        let decider = Decide.deciderFor pid gs
-        answer <- Game.choose (Prompt.ChooseDredge decider pid (ReplacementCandidate.source candidate) n)
-        case answer of
-          OptionalDecision.Declines -> pure (Just event)
-          OptionalDecision.Exercises -> do
-            Replacement.consume (ReplacementCandidate.identity candidate)
-            Monad.void (millFrom settle pid n)
-            Monad.void (changeZoneReturning settle (ReplacementCandidate.source candidate) Zone.Hand)
-            pure Nothing
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        Monad.void (millFrom settle pid n)
+        Monad.void (changeZoneReturning settle (ReplacementCandidate.source candidate) Zone.Hand)
+        pure Nothing
       -- CR 614.10 / 614.6: Plagiarize. Offered to every row but those already
       -- applied (CR 614.5), so targeting yourself does nothing. A row with no
       -- controller leaves the draw skipped. An instruction (CR 121.2a), so a

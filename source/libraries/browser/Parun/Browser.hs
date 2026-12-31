@@ -81,7 +81,8 @@ data Linked = MkLinked
   deriving (Eq, Show)
 
 -- | A chunk of the data directory (engine.js) merged into it, or failed:
--- "decks", "cards-0" to "cards-3", "rules", "scenarios" or "printed".
+-- "decks", "cards-0" to "cards-3", "rules", "scenarios", a shard of them
+-- (Parun.Web.Loading.shardOf), "boosters" or "printed".
 data Arrival
   = MkArrived Text.Text
   | MkFailed Text.Text
@@ -192,10 +193,14 @@ printed page = do
 printedChunk :: Text.Text
 printedChunk = Text.pack "printed"
 
--- | Asks the worker to fetch this chunk next (engine.js), the scenarios, the
--- printed texts and the boosters only once asked for.
+-- | Asks the worker to fetch this chunk next (engine.js), the scenarios' list
+-- and shards, the printed texts and the boosters only once asked for.
 want :: Text.Text -> IO ()
 want = wantChunk . Prim.toJSString . Text.unpack
+
+-- | Has the worker take this shard of the scenarios out of the data directory.
+release :: Text.Text -> IO ()
+release = releaseChunk . Prim.toJSString . Text.unpack
 
 -- | Saves a deck list under this slug: the worker writes it beneath the
 -- deck root at once (engine.js), and the page keeps it for later visits.
@@ -606,6 +611,9 @@ foreign import javascript unsafe "globalThis.parunTakeArrivals()"
 
 foreign import javascript unsafe "globalThis.parunWant($1)"
   wantChunk :: Prim.JSString -> IO ()
+
+foreign import javascript unsafe "globalThis.parunRelease($1)"
+  releaseChunk :: Prim.JSString -> IO ()
 
 foreign import javascript unsafe "globalThis.parunSave($1, $2)"
   saveJs :: Prim.JSString -> Prim.JSString -> IO ()

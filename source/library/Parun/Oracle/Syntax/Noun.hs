@@ -580,6 +580,10 @@ isQualifier f = case f of
   Filter.Not g | isChosen g -> True
   _ -> isChosen f
 
+-- | "A spell that isn't from your starting deck" (CR 103.2a).
+undecked :: Conjunct
+undecked = Filter.Not (Filter.HeldBy Holder.StartingDeck (ControllerRelation.Related PlayerRelation.You))
+
 -- | What wasn't cast from your hand (CR 400.7d).
 uncast :: Conjunct
 uncast = Filter.Not (Filter.And [Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)])
@@ -649,6 +653,7 @@ qualifiers kind number =
           -- CR 105.2.
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's one or more colors"; Oracle.Filter.Plural -> " that are one or more colors") (colorCount Comparison.AtLeast 1),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's exactly "; Oracle.Filter.Plural -> " that are exactly ") (Grammar.partial (Just . colorCount Comparison.Exactly) (\f -> case f of Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal n)) | n > 1 -> Just n; _ -> Nothing) (Grammar.after Number.several " colors")),
+          Grammar.admitting (\_ _ -> kind == Spell) (Grammar.exactly (case number of Oracle.Filter.Singular -> " that isn't from your starting deck"; Oracle.Filter.Plural -> " that aren't from your starting deck") undecked),
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]

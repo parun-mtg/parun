@@ -1245,7 +1245,7 @@ playSubgame :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> SlotName.Slo
 playSubgame runSubgame resolving slot = do
   result <- runSubgame
   case result of
-    Result.Won winner -> State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton winner))
+    Result.Won winners -> State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList (Foldable.toList winners)))
     -- CR 104.2c.
     Result.TeamWon team -> do
       gs <- State.get

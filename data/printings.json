@@ -66270,6 +66270,7 @@
       "20250207": {"card":"The Bean"},
       "20240616": {"card":"The Food Court"},
       "20250608": {"card":"The Merch Booth"},
+      "20241012": {"card":"Team-Up!"},
       "20241013": {"card":"The Sphere"},
       "20260515": {"card":"The Sphere"},
       "20240209": {"card":"The Windy City"},
@@ -111228,6 +111229,11 @@
       "17": {"card":"Thendar, the Overminer"},
       "40": {"card":"Woodland Cemetery"}
     },
+    "YFRA": {
+      "5": {"card":"Crux of the Theory"},
+      "15": {"card":"Etali, Primal Garden"},
+      "30": {"card":"Willbound Quill"}
+    },
     "YLCI": {
       "14": {"card":"Caldera Breaker"},
       "25": {"card":"Merfolk Tunnel-Guide"},
@@ -111245,9 +111251,14 @@
     },
     "YMKM": {
       "4": {"card":"Case of the Lost Witness"},
+      "15": {"card":"Construction Arsonist"},
       "5": {"card":"Emporium Thopterist"},
       "23": {"card":"Furgul, Quag Nurturer"},
-      "11": {"card":"Perforator Crocodile"}
+      "17": {"card":"Guildpact Greenwalker"},
+      "10": {"card":"Lurking Spinecrawler"},
+      "7": {"card":"Mapping the Maze"},
+      "11": {"card":"Perforator Crocodile"},
+      "1": {"card":"Scrutiny of the Guildpact"}
     },
     "YNEO": {
       "14": {"card":"Kami of Mourning"},
@@ -111278,8 +111289,10 @@
     "YSOS": {
       "32": {"card":"Bridge from Below"},
       "21": {"card":"Head of the Class"},
+      "22": {"card":"Inspiring Easel"},
       "31": {"card":"Storm Crow"},
-      "28": {"card":"Summitfest Closing Ceremony"}
+      "28": {"card":"Summitfest Closing Ceremony"},
+      "11": {"card":"Ursine Guide // Ranger's Merit"}
     },
     "YTDM": {
       "7": {"card":"Draconic Fealty"},

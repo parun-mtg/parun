@@ -4,12 +4,15 @@
 -- what its screens wait on, and the screen shown while they wait.
 module Parun.Web.Loading where
 
+import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Text.Encoding as Encoding
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Int as Int
+import qualified Parun.Extra.Word8 as Word8
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 
@@ -21,11 +24,13 @@ data Need
     MkCards
   | -- | The legalities, printings and sticker sheets a game needs.
     MkRules
-  | -- | The scenarios a replay plays.
+  | -- | Every scenario's title, and the manifest's themes.
     MkScenarios
+  | -- | The scenario of this name.
+    MkScenario Text.Text
   | -- | What each set's boosters hold.
     MkBoosters
-  deriving (Eq, Ord, Show, Enum, Bounded)
+  deriving (Eq, Ord, Show)
 
 data Loading = MkLoading
   { -- | The chunks merged into the data directory.
@@ -48,7 +53,21 @@ chunksOf need = fmap Text.pack $ case need of
   MkCards -> fmap (\k -> "cards-" <> show k) [0 :: Int .. 3]
   MkRules -> ["rules"]
   MkScenarios -> ["scenarios"]
+  MkScenario name -> [shardPrefix <> show (shardOf name)]
   MkBoosters -> ["boosters"]
+
+-- | What the name of each shard of the scenarios begins with.
+shardPrefix :: String
+shardPrefix = "scenarios-"
+
+-- | How many shards the scenarios are packed in (script/scenario-shards.json).
+shards :: Int
+shards = 64
+
+-- | The shard a scenario is packed in, by its name: the sum of its UTF-8
+-- bytes, as script/scenario-shards.js has it.
+shardOf :: Text.Text -> Int
+shardOf name = mod (ByteString.foldl' (\total byte -> total + Word8.toInt byte) 0 (Encoding.encodeUtf8 name)) shards
 
 -- | A chunk merged (Right) or failed (Left).
 arrive :: Either Text.Text Text.Text -> Loading -> Loading
@@ -72,10 +91,19 @@ demand need loading =
     filter (\x -> Set.notMember x (arrived loading)) (chunksOf need)
   )
 
+-- | The shards of the scenarios arrived that a need for one of them is not
+-- read from, to take out of the data directory, no longer arrived.
+release :: Need -> Loading -> (Loading, [Text.Text])
+release need loading = case need of
+  MkScenario _ ->
+    let spare = Set.filter (\x -> Text.isPrefixOf (Text.pack shardPrefix) x && Foldable.notElem x (chunksOf need)) (arrived loading)
+     in (loading {arrived = Set.difference (arrived loading) spare}, Set.toAscList spare)
+  _ -> (loading, [])
+
 -- | Why the first need that cannot load did not, said for the screen
--- waiting on it.
+-- waiting on it: one scenario's is its replay's alone to say.
 problem :: Loading -> Maybe Text.Text
-problem loading = Maybe.listToMaybe (Maybe.mapMaybe (\x -> problemFor x loading) [minBound .. maxBound])
+problem loading = Maybe.listToMaybe (Maybe.mapMaybe (\x -> problemFor x loading) [MkDecks, MkCards, MkRules, MkScenarios, MkBoosters])
 
 -- | Why this need did not load, if it cannot.
 problemFor :: Need -> Loading -> Maybe Text.Text
@@ -85,6 +113,7 @@ problemFor need loading =
         MkCards -> "cards"
         MkRules -> "rules"
         MkScenarios -> "scenarios"
+        MkScenario _ -> "scenario"
         MkBoosters -> "boosters"
    in Text.pack ("Couldn't load the " <> said <> ". Reload to try again.") <$ blocked need loading
 

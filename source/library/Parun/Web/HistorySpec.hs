@@ -29,10 +29,12 @@ spec s = Spec.describe s "Parun.Web.History" $ do
       Spec.assertEqWith s "round trip" (History.decode line) (Right game)
 
     Spec.it s "reads back each verdict, a shared screen's winner too, writing the others as bare tags" $ do
-      let verdicts = [Ending.MkWon, Ending.MkLost, Ending.MkDrawn, Ending.MkWonBy (PlayerId.MkPlayerId 1), Ending.MkTeamWonBy (TeamId.MkTeamId 1), Ending.MkStopped]
+      let verdicts = [Ending.MkWon, Ending.MkLost, Ending.MkDrawn, Ending.MkWonBy (pure (PlayerId.MkPlayerId 1)), Ending.MkWonBy (PlayerId.MkPlayerId 0 :| [PlayerId.MkPlayerId 2]), Ending.MkTeamWonBy (TeamId.MkTeamId 1), Ending.MkStopped]
       Spec.assertEqWith s "round trip" (fmap (\v -> fmap History.verdict (History.decode (History.encode game {History.verdict = v}))) verdicts) (fmap Right verdicts)
       -- As summaries kept before the shared screen's verdict hold them.
       Spec.assertBool s (Text.isInfixOf (Text.pack "\"verdict\":\"MkLost\"") (History.encode game)) "a bare tag"
+      -- As summaries kept before several players could win hold a lone winner.
+      Spec.assertBool s (Text.isInfixOf (Text.pack "\"verdict\":{\"MkWonBy\":1}") (History.encode game {History.verdict = Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))})) "a bare seat"
 
     Spec.it s "reads back a game imported, and a summary kept before imports as one played here" $ do
       Spec.assertEqWith s "imported" (History.decode (History.encode game {History.imported = True})) (Right game {History.imported = True})
@@ -94,8 +96,8 @@ spec s = Spec.describe s "Parun.Web.History" $ do
 
     Spec.it s "keeps, titles and lists a game the player hosted without a seat, taking no side" $ do
       let bots = fmap (\seat -> seat {History.who = History.MkBot}) (History.seats game)
-          kept = fst <$> History.recordOf 1795266300000 60 (Text.pack "build") bots Nothing (finished (Ending.MkWonBy (PlayerId.MkPlayerId 1)))
-      Spec.assertEqWith s "kept" (fmap History.verdict kept) (Just (Ending.MkWonBy (PlayerId.MkPlayerId 1)))
+          kept = fst <$> History.recordOf 1795266300000 60 (Text.pack "build") bots Nothing (finished (Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))))
+      Spec.assertEqWith s "kept" (fmap History.verdict kept) (Just (Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))))
       Spec.assertEqWith s "read back" (fmap (History.decode . History.encode) kept) (fmap Right kept)
       Spec.assertEqWith s "titled" (fmap History.title kept) (Just (Text.pack "Game between Player 1 and Player 2"))
       Spec.assertEqWith s "nobody the viewer" (kept >>= History.viewerLabel) Nothing
@@ -161,12 +163,12 @@ spec s = Spec.describe s "Parun.Web.History" $ do
       Spec.assertBool s (Text.isInfixOf (Text.pack ">Imported</span>") page) (Text.unpack page)
 
     Spec.it s "names a shared screen's winner and players without taking a seat's side" $ do
-      let page = Html.toText (History.row game {History.verdict = Ending.MkWonBy (PlayerId.MkPlayerId 1), History.seats = History.seats game <> [History.MkSeat History.MkHere (Text.pack "Vivien (M19)") Nothing Set.empty Nothing]} [])
+      let page = Html.toText (History.row game {History.verdict = Ending.MkWonBy (pure (PlayerId.MkPlayerId 1)), History.seats = History.seats game <> [History.MkSeat History.MkHere (Text.pack "Vivien (M19)") Nothing Set.empty Nothing]} [])
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"result drawn\">Player 2 won</span>") page) (Text.unpack page)
       Spec.assertBool s (Text.isInfixOf (Text.pack "Game between Player 1, Player 2 and Player 3") page) (Text.unpack page)
 
     Spec.it s "names a shared screen's winner by name" $ do
-      let page = Html.toText (History.row named {History.verdict = Ending.MkWonBy (PlayerId.MkPlayerId 1), History.seats = take 1 (History.seats named) <> [(History.seats named !! 1) {History.who = History.MkHere}]} [])
+      let page = Html.toText (History.row named {History.verdict = Ending.MkWonBy (pure (PlayerId.MkPlayerId 1)), History.seats = take 1 (History.seats named) <> [(History.seats named !! 1) {History.who = History.MkHere}]} [])
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"result drawn\">Lucas won</span>") page) (Text.unpack page)
 
 game :: History.Game

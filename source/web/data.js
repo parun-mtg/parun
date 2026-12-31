@@ -3,6 +3,7 @@
 import { Directory, File, OpenDirectory, wasi as defs } from "./browser_wasi_shim/index.js";
 
 // A ustar archive's files as nested directories: a Map of name to File or Map.
+// File copies the bytes it is given, so none keeps the archive.
 export function untar(bytes) {
   const tree = new Map();
   const text = (start, length) => new TextDecoder().decode(bytes.subarray(start, start + length)).replace(/\0.*$/s, "");
@@ -21,7 +22,7 @@ export function untar(bytes) {
     if (type === "5") {
       if (!parent.has(last)) parent.set(last, new Map());
     } else if (type === "0" || type === "") {
-      parent.set(last, new File(bytes.slice(at + 512, at + 512 + size), { readonly: true }));
+      parent.set(last, new File(bytes.subarray(at + 512, at + 512 + size), { readonly: true }));
     }
     at += 512 + Math.ceil(size / 512) * 512;
   }
@@ -54,6 +55,18 @@ export function merge(dir, tree) {
       }
       merge(sub, node);
     } else dir.contents.set(name, node);
+  }
+}
+
+// Takes a merged tree's files out again, and the directories that leaves empty.
+export function unmerge(dir, tree) {
+  for (const [name, node] of tree) {
+    const held = dir.contents.get(name);
+    if (node instanceof Map) {
+      if (!(held instanceof Directory)) continue;
+      unmerge(held, node);
+      if (held.contents.size === 0) dir.contents.delete(name);
+    } else if (held === node) dir.contents.delete(name);
   }
 }
 

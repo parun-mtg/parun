@@ -1597,6 +1597,12 @@ affectPlayers resolution (AffectPlayers.MkAffectPlayers duration affected player
         -- one effect apiece, one naming none stores nothing (CR 608.2b), and a
         -- pattern naming no slot yields exactly one effect, unchanged.
         bakedEffects = PlayerEffect.overDamagePatterns (Common.bakeDamagePatternRecipient resolution gs) withAmounts
+        -- A player each affected one waits on is read from that one's own seat
+        -- and fixed now
+        -- (docs/decisions/which-neighbors-team-up-waits-on.md).
+        awaiting scope = case scope of
+          AffectedPlayers.Named pid -> PlayerEffect.fixAwaited (Slots.playerRefPlayers resolution {Resolution.controller = pid} gs)
+          _ -> id
         -- CR 611.2b: a duration that never started stores nothing. A window
         -- naming "that player" (Expiry.perSeat) is one window per affected
         -- player, each its own row over that one seat, since each has a
@@ -1609,7 +1615,7 @@ affectPlayers resolution (AffectPlayers.MkAffectPlayers duration affected player
           Just seated ->
             do
               pid <- Game.stillPlaying gs
-              Monad.guard (Foldable.any (PlayerEffect.applies pid (Resolution.controller resolution) gs) baked)
+              Monad.guard (Foldable.any (PlayerEffect.applies (Resolution.source resolution) pid (Resolution.controller resolution) gs) baked)
               expiry <- Maybe.maybeToList (Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) (seated pid) gs)
               pure (AffectedPlayers.Named pid, expiry)
         install g ((scope, expiry), bakedEffect) =
@@ -1625,7 +1631,7 @@ affectPlayers resolution (AffectPlayers.MkAffectPlayers duration affected player
                     ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
                     ActivePlayerEffect.expiry = expiry,
                     ActivePlayerEffect.scope = scope,
-                    ActivePlayerEffect.effect = bakedEffect,
+                    ActivePlayerEffect.effect = awaiting scope bakedEffect,
                     ActivePlayerEffect.ability = Slots.resolvingAbilityName (Resolution.resolving resolution) gs,
                     -- The slots the effect's Filters name, captured now since
                     -- the bindings end with the resolution (CR 601.2c, 608.2b).

@@ -7,6 +7,7 @@ module Parun.SealedSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -90,7 +91,7 @@ playing s registry poolOf builds =
               decks <- (NonEmpty.:|) <$> deckOf s registry now <*> fmap pure (deckOf s registry theirs)
               (outcome, _) <- Match.game registry Nothing Map.empty Sample.known deal 0 [] decks
               result <- case outcome of
-                Right (Result.Won winner, _) -> pure (Series.MkWonBy winner)
+                Right (Result.Won (winner :| []), _) -> pure (Series.MkWonBy winner)
                 Right _ -> pure Series.MkDrawn
                 Left why -> Spec.assertFailure s (Text.unpack why)
               go (Tournament.report round' game Nothing result [now, theirs] after)
@@ -127,13 +128,13 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
         disabled builder = Text.isInfixOf (Text.pack "disabled") (Text.takeWhile (/= '>') (snd (Text.breakOn (Text.pack "primary enter") (Html.toText (Builder.view builder)))))
     (held, missing) <- sound (Limited.pool registry (Foldable.concat packs))
     Spec.assertEqWith s "every card known" missing []
-    let bare = Builder.forEvent (Text.pack "Sealed") (Sealed.unbegun registry Map.empty held) (Builder.new [])
+    let bare = Builder.forEvent (Text.pack "Sealed") Map.empty (Sealed.unbegun registry Map.empty held) (Builder.new [])
     Spec.assertEqWith s "the pool" (Foldable.sum (Builder.held bare)) (Foldable.sum held)
     Spec.assertEqWith s "none in the deck" (Builder.deck bare) Map.empty
     empty' <- checking bare
     Spec.assertEqWith s "nor enters" (Builder.refusals empty') [Text.pack "0 cards in the deck, fewer than 40"]
     list <- builds packs
-    full <- checking (Builder.forEvent (Text.pack "Sealed") list (Builder.new []))
+    full <- checking (Builder.forEvent (Text.pack "Sealed") Map.empty list (Builder.new []))
     Spec.assertEqWith s "40" (Foldable.sum (Builder.deck full), Builder.refusals full, disabled full) (40, [], False)
     Spec.assertEqWith s "Enter" (enters full) (Just Builder.MkEnter)
     let land = Maybe.fromMaybe forest (Foldable.find (\card -> Map.member card (Builder.deck full)) Builder.basics)

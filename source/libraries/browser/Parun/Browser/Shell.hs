@@ -158,8 +158,8 @@ data Loaded = MkLoaded
     -- | The decks whose colours are still to read.
     unread :: [(Text.Text, FilePath)],
     registry :: Maybe (Registry.Registry Identity.Identity),
-    -- | The manifest's themes (or why it does not decode), the description
-    -- of each scenario it names, and every scenario's name, once listed.
+    -- | The manifest's themes (or why the list does not decode), and every
+    -- scenario's description and name, once listed.
     scenarioList :: Maybe (Either Text.Text (Map.Map Text.Text [Text.Text]), Map.Map Text.Text Text.Text, [Text.Text]),
     -- | Every puzzle by name, or why one does not decode, once listed.
     puzzleList :: Maybe (Either Text.Text [(Text.Text, Puzzle.Type.Puzzle)]),
@@ -606,35 +606,34 @@ building shell = do
             case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Draft.known reg booster (Tournament.cards event)) of
               Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
               Right (_ : _, _) -> pure Navigate.MkToEvents
-              Right ([], known) -> draftScreen shell (Drafting.new (Tournament.deck you) (fmap (Maybe.fromMaybe Text.empty . Tournament.called) (Tournament.entrants event)) known draft)
-    Just (event, you) | Tournament.building event -> do
-      built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
-      case built of
-        Left problem -> notice shell [problem]
-        Right reg ->
-          let pooled = Identity.runIdentity . Limited.pool reg
-              cardsOf = either (const []) (fmap Printing.card . Map.keys . fst) . pooled . pure
-              -- Only the pool and the basic lands are indexed: every card
-              -- takes seconds.
-              screen held list =
-                let lands = either (const []) Map.elems (Identity.runIdentity (Limited.basics reg))
-                    entries = Maybe.mapMaybe (CardIndex.entryOf . Printing.card) (Map.keys held <> lands)
-                    each = Map.elems (Map.fromList (fmap (\e -> (CardIndex.name e, e)) entries))
-                 in Builder.withIndex (Seq.fromList each) (Builder.forEvent (Tournament.deck you) list (Builder.new []))
-              unbegun = Sealed.unbegun reg (Tournament.notes you)
-           in case pooled (Foldable.concat (Tournament.packs you)) of
-                Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
-                Right (_, _ : _) -> pure Navigate.MkToEvents
-                Right (held, [])
-                  | Text.null (Tournament.list you), Tournament.MkDraft _ <- Tournament.kind event -> deckBuilder shell (screen held (unbegun held)) Navigate.MkToEvents
-                  | Text.null (Tournament.list you) -> do
-                      onwards <- packsScreen shell (Packs.MkPacks (Tournament.deck you) (fmap (Foldable.concatMap cardsOf) (Tournament.packs you)) 0)
-                      if onwards == Navigate.MkToBuilding
-                        then do
-                          changeEvent shell (fmap (Tournament.rebuilt (unbegun held)))
-                          deckBuilder shell (screen held (unbegun held)) Navigate.MkToEvents
-                        else pure onwards
-                  | otherwise -> deckBuilder shell (screen held (Tournament.list you)) Navigate.MkToEvents
+              Right ([], known) -> draftScreen shell (Drafting.new (Tournament.deck you) (fmap (Maybe.fromMaybe Text.empty . Tournament.called) (Tournament.entrants event)) (Map.mapMaybeWithKey (\identity _ -> Limited.recorded booster identity) known) known draft)
+      | Just set <- Tournament.setOf (Tournament.kind event),
+        Tournament.building event ->
+          withBoosters shell set $ \reg booster _ _ ->
+            let pooled = Identity.runIdentity . Limited.pool reg
+                rarityOf = Limited.recorded booster
+                cardsOf identity = either (const []) (fmap (\printing -> (Printing.card printing, rarityOf identity)) . Map.keys . fst) (pooled [identity])
+                -- Only the pool and the basic lands are indexed: every card
+                -- takes seconds.
+                screen held list =
+                  let lands = either (const []) Map.elems (Identity.runIdentity (Limited.basics reg))
+                      entries = Maybe.mapMaybe (CardIndex.entryOf . Printing.card) (Map.keys held <> lands)
+                      each = Map.elems (Map.fromList (fmap (\e -> (CardIndex.name e, e)) entries))
+                   in Builder.withIndex (Seq.fromList each) (Builder.forEvent (Tournament.deck you) (Builder.raritiesOf rarityOf (Map.keys held)) list (Builder.new []))
+                unbegun = Sealed.unbegun reg (Tournament.notes you)
+             in case pooled (Foldable.concat (Tournament.packs you)) of
+                  Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
+                  Right (_, _ : _) -> pure Navigate.MkToEvents
+                  Right (held, [])
+                    | Text.null (Tournament.list you), Tournament.MkDraft _ <- Tournament.kind event -> deckBuilder shell (screen held (unbegun held)) Navigate.MkToEvents
+                    | Text.null (Tournament.list you) -> do
+                        onwards <- packsScreen shell (Packs.MkPacks (Tournament.deck you) (fmap (Foldable.concatMap cardsOf) (Tournament.packs you)) 0)
+                        if onwards == Navigate.MkToBuilding
+                          then do
+                            changeEvent shell (fmap (Tournament.rebuilt (unbegun held)))
+                            deckBuilder shell (screen held (unbegun held)) Navigate.MkToEvents
+                          else pure onwards
+                    | otherwise -> deckBuilder shell (screen held (Tournament.list you)) Navigate.MkToEvents
     _ -> pure Navigate.MkToEvents
 
 -- | The draft, the event keeping it after each pick, until it is over, which
@@ -2243,7 +2242,7 @@ replays shell wanted = do
           Just known -> pure (Just known)
           Nothing
             | Just problem <- Loading.problemFor Loading.MkScenarios (loading now) -> pure (Just (Left problem, Map.empty, []))
-            -- Tens of thousands of names, so listed only to be shown.
+            -- Tens of thousands of titles, so read only to be shown.
             | Web.Replay.shelf shown == Web.Replay.MkScenarios,
               Loading.ready Loading.MkScenarios (loading now) -> do
                 known <- Replay.listing
@@ -2414,7 +2413,7 @@ opened shell source continue = do
   Browser.display (page shell) (message ["Loading the cards\x2026"])
   let needs =
         [Loading.MkCards, Loading.MkRules] <> case source of
-          Web.Replay.MkScenario _ -> Web.Replay.needs Web.Replay.MkScenarios
+          Web.Replay.MkScenario name -> [Loading.MkScenario name]
           Web.Replay.MkPlayed _ -> Web.Replay.needs Web.Replay.MkYourGames
           Web.Replay.MkPuzzle _ -> Web.Replay.needs Web.Replay.MkPuzzles
   built <- untilBuilt shell (loadingScreen shell) needs $ do
@@ -2498,12 +2497,15 @@ arrived shell chunks =
         Browser.MkFailed name -> Left name
    in IORef.modifyIORef' (loaded shell) $ \l -> l {loading = Foldable.foldr (Loading.arrive . arrival) (loading l) chunks}
 
--- | Asks the worker for what a screen waits on, first.
+-- | Asks the worker for what a screen waits on, first, letting go of what it
+-- need no longer hold (Loading.release).
 need :: Shell -> Loading.Need -> IO ()
 need shell wanted = do
   now <- IORef.readIORef (loaded shell)
-  let (next, chunks) = Loading.demand wanted (loading now)
+  let (kept, spare) = Loading.release wanted (loading now)
+      (next, chunks) = Loading.demand wanted kept
   IORef.writeIORef (loaded shell) now {loading = next}
+  Foldable.traverse_ Browser.release spare
   Foldable.traverse_ Browser.want chunks
 
 -- | One batch of loading work, if any is ready to do: the deck list, the

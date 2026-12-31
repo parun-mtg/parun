@@ -11,7 +11,6 @@ import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
-import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
@@ -41,21 +40,20 @@ import qualified Parun.Web.Scenario as Web.Scenario
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
 
--- | The scenarios' names, the manifest's themes (or why it does not
--- decode), and each scenario's description from the titles
--- (Parun.Scenario.Load.titlesPath), none where they are missing or do not
--- decode, once the scenarios have arrived.
+-- | The manifest's themes (or why it does not decode), each scenario's
+-- description from the titles (Parun.Scenario.Load.titlesPath), and the names
+-- they are under, once their chunk has arrived. No names, and why, where the
+-- titles do not decode.
 listing :: IO (Either Text.Text (Map.Map Text.Text [Text.Text]), Map.Map Text.Text Text.Text, [Text.Text])
 listing = do
-  let root = Load.rootIn Browser.dataRoot
-  paths <- Load.listRoot root
   themes <- Load.parseManifest <$> ByteString.readFile (Load.manifestPath Browser.dataRoot)
-  titles <- Exception.try (ByteString.readFile (Load.titlesPath Browser.dataRoot))
-  let described = either (const Map.empty) (Either.fromRight Map.empty . Load.parseTitles) (titles :: Either Exception.IOException ByteString.ByteString)
-  pure (themes, described, fmap (Web.Scenario.nameOf root) paths)
+  titles <- Load.parseTitles <$> ByteString.readFile (Load.titlesPath Browser.dataRoot)
+  pure $ case titles of
+    Left problem -> (Left (Text.pack "The scenarios' titles do not decode: " <> problem), Map.empty, [])
+    Right described -> (themes, described, Map.keys described)
 
 -- | The scenario named (a file name beneath data/scenarios, less its
--- extension), or why it does not decode.
+-- extension), or why it does not decode, once its shard has arrived.
 decode :: Text.Text -> IO (Either String Scenario.Type.Scenario)
 decode name = do
   let root = Load.rootIn Browser.dataRoot
