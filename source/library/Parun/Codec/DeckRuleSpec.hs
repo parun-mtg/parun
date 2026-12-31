@@ -34,4 +34,4 @@ spec s = Spec.describe s "Parun.Codec.DeckRule" $ do
     CommonSpec.assertCodec s DeckRule.codec (DeckRule.NoneMatching (Filter.HasCardType CardType.Land)) " {\"type\":\"NoneMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
 
   Spec.it s "AlsoCommander" $
-    CommonSpec.assertCodec s DeckRule.codec (DeckRule.AlsoCommander (AlsoCommander.MkAlsoCommander (Set.singleton Subtype.Ral) Set.empty)) " {\"type\":\"AlsoCommander\",\"value\":{\"subtypes\":[\"Ral\"]}} "
+    CommonSpec.assertCodec s DeckRule.codec (DeckRule.AlsoCommander (AlsoCommander.MkAlsoCommander (Set.singleton Subtype.Ral) Set.empty Set.empty)) " {\"type\":\"AlsoCommander\",\"value\":{\"subtypes\":[\"Ral\"]}} "

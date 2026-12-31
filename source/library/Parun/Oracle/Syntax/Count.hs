@@ -843,6 +843,8 @@ term =
           Grammar.before "the number of " (counting Oracle.Filter.Plural),
           Grammar.embed (\slot -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ColorCount))) (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ColorCount)) -> Just slot; _ -> Nothing) (Grammar.before "the number of colors " (Grammar.after theSpell " is")),
           spentTogether,
+          -- CR 903.8.
+          Grammar.exactly "your highest commander tax among your commanders" (Quantity.Recorded PlayerRecord.CommanderTax Reference.you),
           characteristic,
           intensity,
           excess,

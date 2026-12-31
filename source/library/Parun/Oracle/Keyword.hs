@@ -358,6 +358,7 @@ printed self keyword = case keyword of
     Just _ -> []
   Keyword.Fabricate n -> [numbered "Fabricate" n]
   Keyword.Partner -> [Text.pack "Partner"]
+  Keyword.PartnerText PartnerText.ReadyToRun -> [Text.pack "Ready to run"]
   Keyword.PartnerText t -> [Text.pack "Partner\8212" <> partnerText t]
   Keyword.PartnerWith name -> [Text.pack "Partner with " <> CardName.unwrap name]
   Keyword.ChooseABackground -> [Text.pack "Choose a Background"]
@@ -514,6 +515,8 @@ partnerText t = Text.pack $ case t of
   PartnerText.FatherAndSon -> "Father & son"
   PartnerText.FriendsForever -> "Friends forever"
   PartnerText.Survivors -> "Survivors"
+  PartnerText.KingAndQueen -> "King and Queen"
+  PartnerText.ReadyToRun -> "Ready to run"
 
 -- | A keyword and its cost, or the choice of costs printed in its place:
 -- "Ward--Discard a card or pay {2}." (Titania, Rugged Rumbler).

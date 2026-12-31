@@ -27,8 +27,10 @@ data Subtype
   | Lander
   | Map
   | Mutagen
+  | Nail
   | Note
   | Powerstone
+  | Scrap
   | Spacecraft
   | Stone
   | Treasure
@@ -192,6 +194,7 @@ data Subtype
   | Armored
   | Army
   | Artificer
+  | Artist
   | Assassin
   | AssemblyWorker
   | Astartes
@@ -236,6 +239,7 @@ data Subtype
   | Cat
   | Centaur
   | Cephalid
+  | Chef
   | Chicken
   | Child
   | Chimera
@@ -330,6 +334,7 @@ data Subtype
   | Halfling
   | Hamster
   | Harpy
+  | Hawk
   | Hedgehog
   | Hellion
   | Hero
@@ -354,6 +359,7 @@ data Subtype
   | Jackal
   | Jellyfish
   | JemHadar
+  | Judge
   | Juggernaut
   | Kangaroo
   | Kavu
@@ -473,6 +479,7 @@ data Subtype
   | Scientist
   | Scion
   | Scorpion
+  | Scotsman
   | Scout
   | Sculpture
   | Seal
@@ -511,6 +518,7 @@ data Subtype
   | Spy
   | Squid
   | Squirrel
+  | StainedGlass
   | Starfish
   | Surrakar
   | Survivor
@@ -557,6 +565,7 @@ data Subtype
   | Weird
   | Werewolf
   | Whale
+  | Windmill
   | Wizard
   | Wolf
   | Wolverine
@@ -700,8 +709,10 @@ subtypeWord subtype = case subtype of
   Lander -> Text.pack "Lander"
   Map -> Text.pack "Map"
   Mutagen -> Text.pack "Mutagen"
+  Nail -> Text.pack "Nail"
   Note -> Text.pack "Note"
   Powerstone -> Text.pack "Powerstone"
+  Scrap -> Text.pack "Scrap"
   Spacecraft -> Text.pack "Spacecraft"
   Stone -> Text.pack "Stone"
   Treasure -> Text.pack "Treasure"
@@ -981,6 +992,7 @@ creatureTypeWord subtype = case subtype of
   Armored -> Just (Text.pack "Armored")
   Army -> Just (Text.pack "Army")
   Artificer -> Just (Text.pack "Artificer")
+  Artist -> Just (Text.pack "Artist")
   Assassin -> Just (Text.pack "Assassin")
   AssemblyWorker -> Just (Text.pack "Assembly-Worker")
   Astartes -> Just (Text.pack "Astartes")
@@ -1025,6 +1037,7 @@ creatureTypeWord subtype = case subtype of
   Cat -> Just (Text.pack "Cat")
   Centaur -> Just (Text.pack "Centaur")
   Cephalid -> Just (Text.pack "Cephalid")
+  Chef -> Just (Text.pack "Chef")
   Chicken -> Just (Text.pack "Chicken")
   Child -> Just (Text.pack "Child")
   Chimera -> Just (Text.pack "Chimera")
@@ -1119,6 +1132,7 @@ creatureTypeWord subtype = case subtype of
   Halfling -> Just (Text.pack "Halfling")
   Hamster -> Just (Text.pack "Hamster")
   Harpy -> Just (Text.pack "Harpy")
+  Hawk -> Just (Text.pack "Hawk")
   Hedgehog -> Just (Text.pack "Hedgehog")
   Hellion -> Just (Text.pack "Hellion")
   Hero -> Just (Text.pack "Hero")
@@ -1143,6 +1157,7 @@ creatureTypeWord subtype = case subtype of
   Jackal -> Just (Text.pack "Jackal")
   Jellyfish -> Just (Text.pack "Jellyfish")
   JemHadar -> Just (Text.pack "Jem'Hadar")
+  Judge -> Just (Text.pack "Judge")
   Juggernaut -> Just (Text.pack "Juggernaut")
   Kangaroo -> Just (Text.pack "Kangaroo")
   Kavu -> Just (Text.pack "Kavu")
@@ -1262,6 +1277,7 @@ creatureTypeWord subtype = case subtype of
   Scientist -> Just (Text.pack "Scientist")
   Scion -> Just (Text.pack "Scion")
   Scorpion -> Just (Text.pack "Scorpion")
+  Scotsman -> Just (Text.pack "Scotsman")
   Scout -> Just (Text.pack "Scout")
   Sculpture -> Just (Text.pack "Sculpture")
   Seal -> Just (Text.pack "Seal")
@@ -1300,6 +1316,7 @@ creatureTypeWord subtype = case subtype of
   Spy -> Just (Text.pack "Spy")
   Squid -> Just (Text.pack "Squid")
   Squirrel -> Just (Text.pack "Squirrel")
+  StainedGlass -> Just (Text.pack "Stained Glass")
   Starfish -> Just (Text.pack "Starfish")
   Surrakar -> Just (Text.pack "Surrakar")
   Survivor -> Just (Text.pack "Survivor")
@@ -1346,6 +1363,7 @@ creatureTypeWord subtype = case subtype of
   Weird -> Just (Text.pack "Weird")
   Werewolf -> Just (Text.pack "Werewolf")
   Whale -> Just (Text.pack "Whale")
+  Windmill -> Just (Text.pack "Windmill")
   Wizard -> Just (Text.pack "Wizard")
   Wolf -> Just (Text.pack "Wolf")
   Wolverine -> Just (Text.pack "Wolverine")

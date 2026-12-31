@@ -839,7 +839,7 @@ modal =
    in Grammar.choice [one, chosen]
 
 -- | A mode, whose target slots are the ones its words announce, from first word
--- to the period ending it.
+-- to the period ending it, or the name of a card with none.
 mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
   let -- "The exiled card" of 'Offer.casting' is what another ability exiled (CR
@@ -865,7 +865,7 @@ mode =
       either_ = Grammar.choice [clauses, Sentence.choosing clauses]
       -- What a line of a table is done to is best chosen before the roll.
       worded = either_ {Grammar.render = \s cs -> Grammar.render (if Sentence.rolling cs then Grammar.choice [Sentence.choosing clauses, clauses] else either_) s cs}
-   in Grammar.admitting (const sound) (Sentence.moded worded)
+   in Grammar.rather (Grammar.admitting (const sound) (Sentence.moded worded)) PhraseBook.titles
 
 -- | What an activated ability does, whose "add {G} or {W}" is a mode for each.
 activated :: Grammar (Modal.Modal Card.Card Ability)

@@ -1,0 +1,216 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "p"
+          },
+          {
+            "card": "Island",
+            "label": "i"
+          }
+        ],
+        "hand": [
+          {
+            "card": "The Keeper of the Yellow Hat",
+            "label": "k"
+          }
+        ],
+        "library": [
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          },
+          {
+            "card": "Bayou"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "not in the seventh of its controller's turns, but in the eighth",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$k"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$k"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 13
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p",
+            "$i"
+          ],
+          "object": "$k"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 15
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 15
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 15
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Yellow Hat",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 15
+    }
+  ]
+}
