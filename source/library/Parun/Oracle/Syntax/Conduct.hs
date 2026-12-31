@@ -170,7 +170,7 @@ doing =
 
 -- | "A player loses the game" (CR 104.3).
 losing :: Grammar TriggerCondition.TriggerCondition
-losing = Grammar.choice (fmap (\(who, relation) -> befalling [(who <> " loses the game", TriggerCondition.PlayerLosesGame (PlayerRef.Relative relation))]) Subject.players)
+losing = Grammar.choice (fmap (\(who, player) -> befalling [(who <> " loses the game", TriggerCondition.PlayerLosesGame player)]) (("enchanted player", PlayerRef.PlayerHostOfBound Target.selfSlot) : fmap (fmap PlayerRef.Relative) Subject.players))
 
 -- | "A spell or ability an opponent controls causes a land to be put into your
 -- graveyard from the battlefield": an event with a cause.

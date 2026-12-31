@@ -82,37 +82,8 @@
           "condition": {
             "type": "PlayerLosesGame",
             "value": {
-              "type": "Relative",
-              "value": "AnyPlayer"
-            }
-          },
-          "intervening": {
-            "type": "Compares",
-            "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "Count",
-                "value": {
-                  "aggregation": {
-                    "type": "Members"
-                  },
-                  "filter": {
-                    "type": "IsBound",
-                    "value": "thatPlayer"
-                  },
-                  "scope": {
-                    "type": "OverPlayers",
-                    "value": {
-                      "type": "PlayerHostOfBound",
-                      "value": "self"
-                    }
-                  }
-                }
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
-              }
+              "type": "PlayerHostOfBound",
+              "value": "self"
             }
           },
           "modal": {
@@ -122,6 +93,19 @@
                   {
                     "effects": [
                       {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "ObjectCounters",
+                            "value": {
+                              "type": "Named",
+                              "value": "spite"
+                            }
+                          },
+                          "slot": "counted"
+                        }
+                      },
+                      {
                         "type": "GainLife",
                         "value": {
                           "player": {
@@ -129,27 +113,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "ObjectCounters",
-                                  "value": {
-                                    "type": "Named",
-                                    "value": "spite"
-                                  }
-                                }
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "self"
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "counted"
                           }
                         }
                       },
@@ -161,27 +126,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "ObjectCounters",
-                                  "value": {
-                                    "type": "Named",
-                                    "value": "spite"
-                                  }
-                                }
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "self"
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "counted"
                           }
                         }
                       }

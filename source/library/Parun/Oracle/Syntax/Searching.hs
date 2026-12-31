@@ -4,6 +4,7 @@
 module Parun.Oracle.Syntax.Searching where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -23,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
@@ -40,6 +42,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
@@ -306,7 +309,35 @@ oneSought =
       named = Grammar.before "a card named " (Grammar.choice [titled, together titled titled])
       plain = Syntax.Cost.articled Noun.Card
       together a b = Grammar.partial (\(f, g) -> Just (Filter.Or [f, g])) (\f -> case f of Filter.Or [g, h] -> Just (g, h); _ -> Nothing) (Grammar.both (Grammar.after a " or ") b)
-   in Grammar.choice [plain, named, namesake plain, together (Grammar.before "a card named " titled) (Grammar.before "a card named " titled), together (Syntax.Cost.single Noun.Card) named]
+   in Grammar.choice [plain, Scope.rarely (reckoning plain), named, namesake plain, together (Grammar.before "a card named " titled) (Grammar.before "a card named " titled), together (Syntax.Cost.single Noun.Card) named]
+
+-- | "A creature card with mana value X or less, where X is 2 plus the sacrificed
+-- creature's mana value", a number worked out before the search (CR 608.2h).
+reckoning :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
+reckoning g =
+  let clause = ", where X is "
+      swapped from to f = case f of
+        Filter.Measures m | Measures.operand m == from -> Filter.Measures m {Measures.operand = to}
+        _ -> f
+      put from to f = let fs = fmap (swapped from to) (Noun.conjuncts f) in Monad.guard (fs /= Noun.conjuncts f) *> Just (Noun.conjunction fs)
+      within q s = s {Scope.limit = Just (Just q), Scope.known = Scope.Announced}
+      restored s after = after {Scope.limit = Scope.limit s, Scope.known = Scope.known s, Scope.defined = Scope.defined s}
+   in Grammar.mentioning clause $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens g,
+            Grammar.parse = \s t -> do
+              Monad.guard (Scope.reckoning s)
+              (f, after, rest) <- Grammar.parse g (within (Quantity.InSlot Target.xSlot) s) t
+              let slot = Noun.nextReckoned s
+              held <- foldMap pure (put Operand.EnclosingAmount (Operand.AmountInSlot slot) f)
+              (q, end, more) <- Grammar.parse (Grammar.before clause Count.amount) (restored s after) rest
+              pure (held, end {Scope.reckoned = (slot, q) : Scope.reckoned s}, more),
+            Grammar.render = \s f -> do
+              (slot, q) <- Scope.reckoned s
+              open <- foldMap pure (put (Operand.AmountInSlot slot) Operand.EnclosingAmount f)
+              (t, after) <- Grammar.render g (within q s) open
+              fmap (Bifunctor.first (t <>)) (Grammar.render (Grammar.before clause Count.amount) (restored s after) q)
+          }
 
 -- | "A card with the same name as target nontoken creature": the search has the
 -- target its words announce (CR 115.1).

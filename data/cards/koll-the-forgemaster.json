@@ -121,25 +121,47 @@
                         "holder": "Controller",
                         "relation": "You"
                       }
-                    },
-                    {
-                      "type": "HasAttached",
-                      "value": {
-                        "type": "Or",
-                        "value": [
-                          {
-                            "type": "HasSubtype",
-                            "value": "Aura"
-                          },
-                          {
-                            "type": "HasSubtype",
-                            "value": "Equipment"
-                          }
-                        ]
-                      }
                     }
                   ]
                 }
+              }
+            }
+          },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "HasAttached",
+                    "value": {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Aura"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Equipment"
+                        }
+                      ]
+                    }
+                  },
+                  "scope": {
+                    "type": "OverBound",
+                    "value": "thatDepartedPermanent"
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
               }
             }
           },

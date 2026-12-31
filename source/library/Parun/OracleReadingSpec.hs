@@ -34,6 +34,7 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Reflexive as Reflexive
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
@@ -3680,8 +3681,10 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "that many creatures" (drawn "whenever one or more creatures you control enter, draw that many cards.") [Quantity.BoundCount Target.becameSlot]
     -- CR 601.2c, 601.2h: a target is chosen before the cost says how many.
     Spec.assertEqWith s "removed this way" (Foldable.length (heard "{t}, remove one or more +1/+1 counters from ~: gain control of target creature with power less than or equal to the number of +1/+1 counters removed this way.")) 0
-    -- No filter reads the cards in a hand but as an amount worked out for it.
-    Spec.assertEqWith s "a rule on attacking" (Foldable.length (heard "creatures with power greater than the number of cards in your hand can't attack.")) 0
+    -- No filter reads the cards in a hand but as an amount worked out for it, which
+    -- a rule on attacking holds.
+    Spec.assertEqWith s "a rule on attacking" (Foldable.length (heard "creatures with power greater than the number of cards in your hand can't attack.")) 1
+    Spec.assertEqWith s "a change to them" (Foldable.length (heard "creatures with power greater than the number of cards in your hand have haste.")) 0
 
   Spec.it s "reads conditions on what a player has or did, and on what was dealt with before" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
@@ -3843,13 +3846,25 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Whenever enchanted creature attacks or blocks, its controller loses 3 life.",
         "Sacrifice enchanted creature: Draw a card.",
         "{U}{U}: Shuffle enchanted creature into its owner's library.",
-        "When ~ enters, suspect enchanted creature."
+        "When ~ enters, suspect enchanted creature.",
+        "~ and enchanted creature each get +2/+2 and have flying.",
+        "Enchanted creature can't attack or block. Its activated abilities can't be activated.",
+        "As long as enchanted creature is white or blue, it has flying.",
+        "Whenever enchanted creature deals combat damage to a creature, tap the other creature.",
+        "When ~ enters, if enchanted creature is red, ~ gains \"Enchanted creature loses flying.\"",
+        "When enchanted creature dies, return ~ to the battlefield transformed under your control attached to target player."
       ]
       (wanting aura)
     Foldable.for_
       [ "Whenever enchanted player draws a card, they lose 2 life and you gain 2 life.",
         "Whenever a creature deals combat damage to enchanted player, put a +1/+1 counter on that creature.",
-        "Creatures attacking enchanted player have trample."
+        "Creatures attacking enchanted player have trample.",
+        "Enchanted player can't draw cards.",
+        "At the beginning of your upkeep, enchanted player loses 1 life.",
+        "When enchanted player loses the game, draw a card.",
+        "Noncreature spells you cast that target enchanted player cost {1} less to cast.",
+        "Whenever enchanted player is attacked, you draw two cards. Each opponent attacking that player does the same.",
+        "Whenever a player attacks enchanted player with one or more creatures, that attacking player may pay {2}. If the player does, they draw a card."
       ]
       (wanting curse)
     -- Each half is a creature, not a creature that is one or the other twice over.
@@ -4987,6 +5002,56 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     unread "no damage was dealt" permanent "{1}: draw a card. when excess damage is dealt to the creature an opponent controls this way, draw a card."
     unread "no quality was chosen" permanent "each creature with mana value of the chosen quality has haste."
     unread "it is not there as the game begins" permanent "at the beginning of the first upkeep, draw a card."
+
+  Spec.it s "reads \"that many\" of what an instruction did or said, and the greatest of what a player controls" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        effectsOf scope text = do
+          a <- Ability.parse scope (Text.pack text)
+          m <- case a of
+            Ability.Spell x -> [x]
+            Ability.Triggered x -> [TriggeredAbility.modal x]
+            _ -> []
+          pure (foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m))
+        drawn = Maybe.mapMaybe (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing)
+        bound = Maybe.mapMaybe (\e -> case e of Effect.BindAmount _ -> Just (); _ -> Nothing)
+        unread why text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (Ability.parse Scope.empty (Text.pack text))) 0
+    Foldable.traverse_
+      (uncurry wanting)
+      [ (Scope.empty, "Exile all artifacts target player controls, then draw that many cards."),
+        (Scope.empty, "Return up to two target creature cards from your graveyard to the battlefield. Create that many Treasure tokens."),
+        (Scope.empty, "Exile all the cards from your hand, then draw that many cards."),
+        (Scope.empty, "Remove all +1/+1 counters from target creature you control. You gain that much life."),
+        (Scope.empty, "Target opponent loses 1 life for each artifact you control. You gain that much life."),
+        (Scope.empty, "Draw cards equal to the number of artifacts you control, then discard that many cards."),
+        (Scope.empty, "You gain life equal to the number of lands you control. If ~ was kicked, you gain twice that much life instead."),
+        (Scope.empty, "If you control an artifact, you gain life equal to the number of lands you control. Otherwise, you lose that much life."),
+        (Scope.empty, "Target opponent exiles an artifact they control."),
+        (Scope.empty, "Each opponent exiles a creature they control."),
+        (Scope.empty, "Target player sacrifices a creature they control with the greatest toughness among creatures they control."),
+        (Scope.empty, "Each opponent sacrifices an artifact they control with the greatest mana value."),
+        (Scope.empty, "Target opponent exiles a creature they control with the greatest power."),
+        (Scope.empty, "Search your library for an artifact card with mana value X or less, where X is the number of lands you control, put that card onto the battlefield, then shuffle."),
+        (Scope.empty, "Counter target spell unless its controller pays mana equal to the number of artifacts you control."),
+        (Scope.empty, "Exile all opponents' graveyards."),
+        (Scope.empty, "Reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield, then shuffle the rest into your library."),
+        (permanent, "Creatures with toughness greater than the number of lands you control can't attack."),
+        (permanent, "Whenever ~ attacks, exile cards equal to its power from the top of your library."),
+        (permanent, "Whenever you sacrifice an artifact, you gain life equal to its mana value.")
+      ]
+    -- CR 111.7, CR 713.8e: of permanents as they were, tokens and all, not of the
+    -- cards there are since.
+    let exiled = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.BeforeMove (SlotName.MkSlotName (Text.pack "exiled")), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}
+    Spec.assertEqWith s "as many as were exiled" (fmap drawn (effectsOf Scope.empty "exile all artifacts, then draw that many cards.")) [[exiled]]
+    -- An event's own number is so called whatever is exiled after it.
+    Spec.assertEqWith s "as much as the event" (fmap drawn (effectsOf permanent "whenever you gain life, exile all artifacts, then draw that many cards.")) [[Quantity.InSlot Target.thatMuchSlot]]
+    -- CR 608.2h: counted once, before a card drawn is one more.
+    Spec.assertEqWith s "counted once" (fmap (\es -> (Foldable.length (bound es), drawn es)) (effectsOf Scope.empty "draw cards equal to the number of cards in your hand, then discard that many cards.")) [(1, [Quantity.InSlot SharedAmount.counted])]
+    unread "one is no many" "draw a card. discard that many cards."
+    unread "no number was said" "tap target creature. draw that many cards."
+    unread "no number was said to double" "tap target creature. if you control an artifact, ~ deals twice that much damage to target player instead."
+    unread "measured among others" "target player sacrifices a creature they control with the greatest power among artifacts they control."
+    unread "nothing was revealed" "draw a card, then shuffle the rest into your library."
 
   Spec.it s "reads who did what was done this way, that it was not done, and what is picked or paid for it" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
