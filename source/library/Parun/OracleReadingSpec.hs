@@ -507,6 +507,22 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           Spec.assertBool s (Foldable.notElem (Text.pack text) (worded Nothing)) (text <> ": written unasked")
       )
 
+  -- Where none is, every wording of the words around it is tried with every one of
+  -- the ability's.
+  Spec.it s "words a quotation as the text aimed at does, whatever closes it" $
+    Foldable.for_
+      [ "Create a token that's a copy of target creature, except it has \"{T}: You gain 3 life.\"",
+        "Create a token that's a copy of target creature, except it has \"{T}: You gain 3 life,\" and it isn't legendary."
+      ]
+      ( \text -> do
+          let lowered = Text.toLower (Text.pack text)
+              scope = Scope.empty {Scope.permanent = True}
+              read_ = Ability.parse scope lowered
+              worded = Ability.wordings id scope {Scope.wanted = Just lowered, Scope.aimed = Just lowered}
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (not (Foldable.any (Foldable.null . worded) read_)) (text <> ": not written when aimed at")
+      )
+
   -- CR 701.41a: a permanent supports others, a spell any.
   Spec.it s "reads support as of other creatures where a permanent says it" $ do
     let filters permanent = do
