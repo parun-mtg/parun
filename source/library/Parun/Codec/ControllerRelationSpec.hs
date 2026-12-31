@@ -98,4 +98,4 @@ spec s = Spec.describe s "Parun.Codec.ControllerRelation" $ do
     CommonSpec.assertHasSchema s ControllerRelation.bare
 
 toTheLeft :: Neighbor.Neighbor
-toTheLeft = Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.AnyPlayer}
+toTheLeft = Neighbor.MkNeighbor {Neighbor.side = Just SeatSide.Leftward, Neighbor.relation = PlayerRelation.AnyPlayer}

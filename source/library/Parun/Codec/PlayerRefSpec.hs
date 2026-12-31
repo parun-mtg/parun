@@ -181,11 +181,17 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
       (PlayerRef.InRole PlayerRole.Defending)
       " {\"type\":\"InRole\",\"value\":\"Defending\"} "
   -- Barroom Brawl's "the opponent to your left".
+  Spec.it s "Neighbor of a slot's player, in turn order" $
+    CommonSpec.assertCodec
+      s
+      PlayerRef.codec
+      (PlayerRef.Neighbor (Neighbor.MkNeighbor Nothing PlayerRelation.AnyPlayer) (Just (SlotName.MkSlotName (Text.pack "first"))))
+      " {\"type\":\"Neighbor\",\"value\":{\"of\":\"first\"}} "
   Spec.it s "Neighbor" $
     CommonSpec.assertCodec
       s
       PlayerRef.codec
-      (PlayerRef.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.Opponent))
+      (PlayerRef.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.Opponent) Nothing)
       " {\"type\":\"Neighbor\",\"value\":{\"side\":\"Leftward\",\"relation\":\"Opponent\"}} "
   -- Rampant Frogantua's "each player who has lost the game".
   Spec.it s "LostTheGame" $

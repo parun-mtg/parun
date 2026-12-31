@@ -559,7 +559,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
+   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
 
 -- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
 -- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
@@ -681,6 +681,35 @@ stating gate who parts = do
   let (said, laid) = Either.partitionEithers parts
   condition <- traverse holding gate
   fmap (mappend mempty {changes = foldMap (pure . while who condition) (NonEmpty.nonEmpty (Becoming.losingFirst said))} . Foldable.fold) (traverse (ruling who gate) laid)
+
+-- | "As long as you control your commander, ~ gets +2/+2 and other creatures you
+-- control have trample": two subjects while one condition holds.
+twofold :: Grammar [Modification] -> Grammar Statics
+twofold quotation =
+  let one number = Grammar.both (Grammar.after (subject number) " ") (Grammar.chunked (Grammar.word " and ") (part quotation number))
+      each = Grammar.choice (fmap one [Oracle.Filter.Singular, Oracle.Filter.Plural])
+      make (gate, ((a, as), (b, bs))) = Monad.guard (a /= b) *> ((<>) <$> stating (Just gate) a as <*> stating (Just gate) b bs)
+      told a = (StaticAbility.affected a, fmap Left (Foldable.toList (StaticAbility.modifications a)))
+      match s = case changes s of
+        [a, b] | Just c <- StaticAbility.condition a -> Just (While c, (told a, told b))
+        _ -> Nothing
+   in Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.both opening (Grammar.both each (Grammar.before " and " each)))
+
+-- | "Equipped creature gets +3/+3 and has" keywords each of which it has while a
+-- condition of its own holds.
+warded :: Grammar [Modification] -> Grammar Statics
+warded quotation =
+  let make ((f, ms), gained) = do
+        let who = Affected.Matching f
+        first <- stating Nothing who ms
+        Just (mappend first mempty {changes = fmap (\(c, k) -> while who (Just c) (NonEmpty.singleton (Modification.GainKeyword k))) gained})
+      match s = do
+        (a, rest) <- List.uncons (changes s)
+        f <- case StaticAbility.affected a of Affected.Matching f -> Just f; _ -> Nothing
+        gained <- traverse (\b -> case (StaticAbility.condition b, Foldable.toList (StaticAbility.modifications b)) of (Just c, [Modification.GainKeyword k]) -> Just (c, k); _ -> Nothing) rest
+        Just ((f, fmap Left (Foldable.toList (StaticAbility.modifications a))), gained)
+      said = Grammar.chunked (Grammar.word " and ") (part quotation Oracle.Filter.Singular)
+   in Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " and has " PhraseBook.keywords))
 
 -- | "Enchanted creature is a Turtle with base power and toughness 0/1. It can't
 -- attack and loses all abilities": one subject, in two sentences.
@@ -1968,7 +1997,7 @@ ladenWith onto tallied =
           (\(n, q) -> Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal n) (Quantity.Arithmetic (Arithmetic.Negate q)))))))
           (\q -> case q of Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal n) (Quantity.Arithmetic (Arithmetic.Negate m)))))) -> Just (n, m); _ -> Nothing)
           (Grammar.both (Grammar.after Number.several " minus ") Number.x)
-      amount = Grammar.choice [short, Grammar.exactly "the amount of mana spent to cast it" (Quantity.ManaSpent ManaSpent.Total), Count.amount]
+      amount = Grammar.choice [short, Grammar.exactly "the amount of mana spent to cast it" (Quantity.ManaSpent ManaSpent.Total), Grammar.exactly "the number of times it's been cast from the command zone this game" Count.timesCommanded, Count.amount]
       equal = Grammar.partial (\(kind, n) -> Just (n, kind)) (\(n, kind) -> Just (kind, n)) (Grammar.before "a number of " (Grammar.both (Grammar.choice (fmap (\more -> Grammar.before more (Grammar.after CounterWord.counterKind (" counters" <> onto <> " equal to "))) ["", "additional "])) amount))
    in Grammar.embed
         (EntryRewrite.WithCounters . WithCounters.MkWithCounters)

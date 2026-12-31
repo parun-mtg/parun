@@ -24,6 +24,7 @@ import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
@@ -47,6 +48,7 @@ import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -58,10 +60,13 @@ import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.DamageKind as DamageKind
+import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamageTally as DamageTally
+import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
@@ -82,6 +87,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -124,6 +130,7 @@ import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
@@ -162,6 +169,8 @@ data Meaning
   | -- | What is said of an object after its noun, one conjunct of its filter: one
     -- that is no disjunction is worded only once Noun.isQualifier knows it.
     Described (Filter.Filter Keyword.Keyword)
+  | -- | Keywords, after "has", each had while its own condition holds.
+    Gained [(Condition.Condition, Keyword.Keyword)]
   | -- | An event, after its "when" or "whenever".
     Happens TriggerCondition.TriggerCondition
   | -- | A rule for players (CR 604.1).
@@ -335,6 +344,40 @@ entries =
       Instructed [Effect.Counter Counter.MkCounter {Counter.ref = ObjectRef.EachAbility (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)), Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing}],
     -- CR 702.122c.
     entry "crewed by ~ this turn" (Described (Filter.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Source))),
+    entry "distribute X +1/+1 counters among it and any number of commanders" $
+      let grown = SlotName.MkSlotName (Text.pack "grown")
+       in Instructed
+            [ Effect.Divide
+                Divide.MkDivide
+                  { Divide.quantity = Quantity.InSlot Target.xSlot,
+                    Divide.among = ObjectRef.EachMatching (Filter.Or [Filter.IsSource, Filter.IsCommander]),
+                    Divide.chooser = you,
+                    Divide.slot = grown,
+                    Divide.fewest = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) Filter.IsSource Aggregation.Members)
+                  },
+              Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.PlusOnePlusOne, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Share grown, PutCounters.ref = ObjectRef.InSlot grown, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}
+            ],
+    -- CR 903.4: from each color while that identity lacks it.
+    entry "protection from each color that's not in your commander's color identity" $
+      Gained (fmap (\color -> (Condition.Compares (Compares.MkCompares (Quantity.CommanderColors (CommanderColors.MkCommanderColors you (Set.singleton color))) Comparison.Exactly (Quantity.Literal 0)), Keyword.Protection (Protection.MkProtection (Filter.Unwritten (Filter.HasColor color)) Nothing))) [minBound .. maxBound]),
+    -- Of each, where there are two (CR 903.3).
+    entry "it deals damage equal to your commander's mana value to each noncommander creature your opponents control" $
+      let commander = SlotName.MkSlotName (Text.pack "commander")
+       in Instructed
+            [ Effect.ForEach
+                ForEach.MkForEach
+                  { ForEach.ref = ObjectRef.EachCard commanders,
+                    ForEach.members = LoopMembers.One,
+                    ForEach.slot = commander,
+                    ForEach.body = Seq.singleton (Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent), Filter.Not Filter.IsCommander])) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot commander (Quantity.Measure Measure.ManaValue)))), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}),
+                    ForEach.individually = False,
+                    ForEach.payGate = Nothing,
+                    ForEach.outcomes = Map.empty,
+                    ForEach.order = LoopOrder.Apnap
+                  }
+            ],
+    entry "put all commanders you own from the command zone and from your graveyard into your hand" (Instructed [Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ObjectRef.EachCard (Filter.And [Filter.IsCommander, owned, Filter.Or (fmap Filter.IsInZone [Zone.Command, Zone.Graveyard])]), MoveToZone.zone = Zone.Hand, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = Nothing, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}]),
+    entry "the mana value of a commander you own on the battlefield or in the command zone" (Amount (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot chosenCommander (Quantity.Measure Measure.ManaValue)))),
     -- CR 608.2i.
     entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype Subtype.Spider, Filter.IsInZone Zone.Battlefield, yours])) False)),
     entry "from the Lorwyn Eclipsed expansion" (FromSet (Text.pack "ECL")),
@@ -481,6 +524,17 @@ entry literal m = MkEntry {phrase = Text.pack literal, meaning = m, heeds = []}
 after :: [SlotName.SlotName] -> String -> Meaning -> Entry
 after slots literal m = (entry literal m) {heeds = slots}
 
+owned :: Filter.Filter Keyword.Keyword
+owned = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+
+-- | The slot of the one 'Sentence.commanded' has chosen.
+chosenCommander :: SlotName.SlotName
+chosenCommander = SlotName.MkSlotName (Text.pack "commander")
+
+-- | Yours, wherever they are (CR 903.3).
+commanders :: Filter.Filter Keyword.Keyword
+commanders = Filter.And [Filter.IsCommander, owned]
+
 yours :: Filter.Filter Keyword.Keyword
 yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
 
@@ -520,6 +574,9 @@ events = offered (\m -> case m of Happens c -> Just c; _ -> Nothing)
 
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions = offered (\m -> case m of Instructed es -> Just es; _ -> Nothing)
+
+keywords :: Grammar.Grammar Scope.Scope [(Condition.Condition, Keyword.Keyword)]
+keywords = offered (\m -> case m of Gained ks -> Just ks; _ -> Nothing)
 
 -- | The slots the instructions these entries follow fill, and one of their own.
 exiled, destroyed, discarded, chosen :: SlotName.SlotName

@@ -246,6 +246,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.RemovePlayerCounters {} -> Set.empty
         Effect.PayAny _ -> Set.empty
         Effect.ChooseNumber _ -> Set.empty
+        Effect.ChooseCounterKind _ -> Set.empty
         Effect.BindAmount _ -> Set.empty
         Effect.BindPlayers _ -> Set.empty
         Effect.BindObjects _ -> Set.empty

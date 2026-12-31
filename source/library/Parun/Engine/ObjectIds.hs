@@ -137,6 +137,7 @@ response f answer = case answer of
   Response.ChoseAnotherPlayerCounter _ -> pure answer
   Response.ChosePlacedCounter _ -> pure answer
   Response.ChoseCopiedCounter _ -> pure answer
+  Response.ChoseNamedCounter _ -> pure answer
   Response.ChoseMovedCounters _ -> pure answer
   Response.ChoseMovedCountersAtLeastOne _ -> pure answer
   Response.ChoseDistributedMovedCounters spread x -> fmap (Response.ChoseDistributedMovedCounters spread) (entries f pure x)

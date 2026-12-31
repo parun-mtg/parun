@@ -85,7 +85,7 @@ codec =
       Arm.payload "InRole" PlayerRole.codec PlayerRef.InRole (\x -> case x of PlayerRef.InRole y -> Just y; _ -> Nothing),
       -- A seat beside yours, which a card writes: Barroom Brawl's "the opponent
       -- to your left".
-      Arm.payload "Neighbor" Neighbor.codec PlayerRef.Neighbor (\x -> case x of PlayerRef.Neighbor y -> Just y; _ -> Nothing),
+      Arm.payload "Neighbor" (Neighbor.anchored Right) (uncurry PlayerRef.Neighbor) (\x -> case x of PlayerRef.Neighbor y z -> Just (y, z); _ -> Nothing),
       -- The players gone from the table, which a card writes: Rampant
       -- Frogantua's "each player who has lost the game".
       Arm.nullary "LostTheGame" PlayerRef.LostTheGame,

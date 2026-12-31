@@ -90,7 +90,7 @@ data EntryRiders count ability = MkEntryRiders
     characteristics :: Seq.Seq (Modification.Modification ability),
     -- | CR 101.1: an instant or sorcery card enters anyway (CR 400.4a). Read by MoveToZone alone.
     admitsInstantOrSorcery :: Bool,
-    -- | CR 122.6 / 122.2: also enters with the counters the slot's object had as it last existed.
+    -- | CR 122.6 / 122.2: also with the counters the slot's object last had, or the slot's own kind.
     countersOf :: Maybe SlotName.SlotName,
     -- | CR 614.15: enters tapped if it matches as it would exist on the battlefield (CR 614.12).
     tappedIf :: Maybe (Filter.Filter Keyword.Keyword)

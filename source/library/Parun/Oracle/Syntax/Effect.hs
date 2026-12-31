@@ -85,10 +85,14 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.Create as Create
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryAttack as EntryAttack
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -110,6 +114,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RiderObligation as RiderObligation
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Zone as Zone
 
@@ -195,6 +200,7 @@ stated =
     Combat.elided,
     Grammar.only Combat.obstructed,
     Grammar.only (Combat.dispatched quotation),
+    Grammar.only assailing,
     Grammar.only Combat.homing,
     Grammar.exactly "the Ring tempts you" [Effect.TemptWithTheRing],
     -- CR 732.1.
@@ -376,6 +382,23 @@ eitherWay person =
             Monad.guard (t == u) *> [(words_ <> t, after)]
         }
 
+-- | "For each opponent, create a 1/1 white Human creature token that's tapped and
+-- attacking that player" (CR 508.4).
+assailing :: Grammar Effect
+assailing =
+  let holder = SlotName.MkSlotName (Text.pack "opponent")
+      sent e = case e of
+        Effect.Create c -> Foldable.elem (EntryRiders.attacking (Create.riders c)) (fmap Just [EntryAttack.ThatPlayer holder, EntryAttack.UnderPlayer holder])
+        _ -> False
+      created = Player.performed quotation Mood.Imperative Reference.you
+      among s = s {Scope.person = Just holder, Scope.whom = Nothing}
+      token = created {Grammar.parse = Grammar.parse created . among, Grammar.render = Grammar.render created . among}
+   in Reference.forgetting . Grammar.mentioning "attacking" $
+        Grammar.embed
+          (Selecting.looping PlayerRelation.Opponent holder)
+          (\e -> case e of Effect.ForEach f -> Just (Foldable.toList (ForEach.body f)); _ -> Nothing)
+          (Grammar.before "for each opponent, " (Grammar.admitting (const (Foldable.all sent)) token))
+
 -- | What one player does, one thing or several.
 players :: Mood.Mood -> Grammar [Effect]
 players mood =
@@ -426,7 +449,7 @@ sentence =
   let waiting = Grammar.choice [told, optional, Conditional.trailing told]
       -- What is known as the ability is created 'Conditional.foregone' asks then.
       contingency = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after (Grammar.admitting (const (not . Condition.declared)) Condition.resolving) ", "))]
-   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.begetting . Choosing.demanded . Grammar.choice $
+   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.begetting . Sentence.commanded . Choosing.demanded . Grammar.choice $
         [ Sentence.postponing . Grammar.choice $
             [ Sentence.defining together,
               Changing.retaining (Sentence.defining together),
@@ -603,7 +626,7 @@ units place =
         -- "You may choose a card from it. If you do, ... If you don't, ..."
         spanning 3 (Grammar.embed (uncurry (:)) List.uncons (Grammar.both taking (Sentence.two following (Conditional.refusing place (Grammar.before ". if you don't, " sentences))))),
         (spanning 1 (Grammar.only (Payment.gated branching))) {branched = True},
-        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal, Prompting.connived sentence modal]) {closing = True},
+        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal, Prompting.connived sentence modal, Prompting.spent sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
         (spanning 1 (Grammar.only (Conditional.prompting modal))) {closing = True},
         spanning 1 (Grammar.only (Grammar.mentioning ", if " (Conditional.foregone Trigger.watching told))),
