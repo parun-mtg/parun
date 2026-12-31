@@ -314,6 +314,13 @@ copiesAtMost pile restricted limit counted deck =
             Just (DeckLimit.UpTo most) -> Just most
             Just DeckLimit.AnyNumber -> Nothing
             Just DeckLimit.NotInStartingDeck -> limit
+            Just (DeckLimit.NotOnEventTeam _) -> limit
+      -- A card its own text keeps out of this deck altogether.
+      barred own = case own of
+        DeckLimit.UpTo _ -> False
+        DeckLimit.AnyNumber -> False
+        DeckLimit.NotInStartingDeck -> True
+        DeckLimit.NotOnEventTeam team -> Deck.eventTeam deck == Just team
    in let tallies =
             Map.fromListWith
               (\(_, new) (card, old) -> (card, old + new))
@@ -333,7 +340,7 @@ copiesAtMost pile restricted limit counted deck =
                    -- The deck alone, whatever `counted` adds (CR 103.2a).
                    (printing, count) <- Map.toList (Deck.cards deck)
                    let face = Card.combined (Printing.card printing)
-                   Monad.guard (Face.deckLimit face == Just DeckLimit.NotInStartingDeck)
+                   Monad.guard (Foldable.any barred (Face.deckLimit face))
                    pure (Violation.TooManyCopies pile (Face.name face) count 0)
                )
 

@@ -13,10 +13,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Listed" (Common.set Color.codec) DevotionColors.Listed (\x -> case x of DevotionColors.Listed y -> Just y; _ -> Nothing),
-      Arm.nullary "SourceChosen" DevotionColors.SourceChosen
+      Arm.nullary "SourceChosen" DevotionColors.SourceChosen,
+      Arm.nullary "Hybrid" DevotionColors.Hybrid
     ]
 
 tagOf :: DevotionColors.DevotionColors -> String
 tagOf x = case x of
   DevotionColors.Listed {} -> "Listed"
   DevotionColors.SourceChosen {} -> "SourceChosen"
+  DevotionColors.Hybrid -> "Hybrid"
