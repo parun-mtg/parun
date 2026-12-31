@@ -12,7 +12,10 @@ import qualified Parun.Types.RiderClause as RiderClause
 -- the keyword's rider.
 data KeywordRiderGrant = MkKeywordRiderGrant
   { -- | Which abilities, compared against Parun.Types.ActivatedAbility.keyword.
-    abilities :: KeywordDesignator.KeywordDesignator Keyword.Keyword,
+    --
+    -- Nothing is every activated ability, a keyword's or not (Terry Pin,
+    -- Turboturtle).
+    abilities :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword),
     relaxes :: RiderClause.RiderClause,
     -- | Which permanents, asked from the effect's source.
     permanents :: Filter.Filter Keyword.Keyword

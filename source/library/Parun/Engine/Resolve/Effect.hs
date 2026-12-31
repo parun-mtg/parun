@@ -204,6 +204,7 @@ import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -525,6 +526,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               fmap (Maybe.mapMaybe (proposal oid)) (faces oid card)
           )
           named
+      byMadness = case CastOffer.offeredBy offer of
+        Just (Keyword.Type.Madness _) -> True
+        _ -> False
       -- One entry per land face (CR 712.9). The spells hold no land face
       -- (CR 305.9, Cast.printedRestrictionsOk), so no pair is offered both
       -- ways.
@@ -534,6 +538,15 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               oid <- named
               Just obj <- [Game.lookupLayerOne oid gs]
               Just card <- [Game.cardOf oid gs]
+              -- CR 702.35a lets madness CAST the card, and Madlands' reminder text
+              -- plays it, so only a card whose front face is a land is played with
+              -- it: not a modal double-faced card's land back, a regression
+              -- fence, no card in the pool being one with madness.
+              --
+              -- Unprinted: a land whose madness cost is not {0}, which would be
+              -- played here without paying it (Parun.EffectLintSpec's "no land
+              -- has a madness cost but {0}").
+              Monad.guard (not byMadness || Set.member CardType.Land (TypeLine.types (Face.typeLine (Card.frontFace card))))
               (mName, face) <- Cast.playableFaces (PlayerEffect.applying caster gs) caster oid obj card gs
               pure (oid, mName, Face.name face)
         | otherwise = []
@@ -699,7 +712,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.TurnFaceDown payload -> Damage.turnFaceDown resolution payload
   Effect.TurnFaceUp payload -> Damage.turnFaceUp resolution payload
   Effect.RemoveFromCombat payload -> Damage.removeFromCombat resolution payload
-  Effect.BecomesBlocked payload -> Damage.becomesBlocked (Resolution.legal resolution) payload
+  Effect.BecomesBlocked payload -> Damage.becomesBlocked resolution payload
   Effect.BlockAttacker payload -> Damage.blockAttacker resolution payload
   Effect.JoinAttack payload -> Damage.joinAttack resolution payload
   Effect.ReselectAttack payload -> Damage.reselectAttack resolution payload

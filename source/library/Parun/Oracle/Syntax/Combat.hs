@@ -26,6 +26,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
@@ -283,17 +284,19 @@ diverted mood =
         _ -> Nothing
    in Grammar.embed (Effect.BlockAttacker . ObjectRef.InSlot) match (Grammar.after (Grammar.choice [Reference.pronoun "it", Reference.that]) (blocks <> " an attacking creature of your choice"))
 
--- | "Target unblocked attacking creature becomes blocked" (CR 509.1h), or each of
--- several does.
+-- | "Target unblocked attacking creature becomes blocked" (CR 509.1h), or several
+-- become so.
 obstructed :: Grammar Effect
 obstructed =
-  let attacker = SlotName.MkSlotName (Text.pack "attacker")
-      each ref = Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = attacker, ForEach.body = Seq.singleton (Effect.BecomesBlocked attacker), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
-      several = Grammar.choice [Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural), Reference.every "" Oracle.Filter.Plural]
-   in Grammar.choice
-        [ Grammar.embed Effect.BecomesBlocked (\e -> case e of Effect.BecomesBlocked slot -> Just slot; _ -> Nothing) (Grammar.after (Reference.targetPermanent Oracle.Filter.Singular) " becomes blocked"),
-          Grammar.embed each (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.after several " become blocked")
-        ]
+  let make ref = Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked ref Nothing)
+      match e = case e of
+        Effect.BecomesBlocked b -> Just (BecomesBlocked.attackers b)
+        _ -> Nothing
+   in Grammar.embed make match $
+        Grammar.choice
+          [ Grammar.after (Reference.inSlot (Reference.targetPermanent Oracle.Filter.Singular)) " becomes blocked",
+            Grammar.after (Grammar.choice [Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural), Reference.every "" Oracle.Filter.Plural]) " become blocked"
+          ]
 
 -- | "You may reselect which player or permanent target attacking creature is
 -- attacking" (CR 508.7): the one it is attacking may be selected again.

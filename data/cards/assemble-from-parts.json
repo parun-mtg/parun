@@ -1,0 +1,172 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Assemble from Parts",
+      "oracleText": "Target creature card in your graveyard perpetually gains \"{1}{B}{B}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie in addition to its other types. Shuffle the exiled card into its owner's library. Activate only as a sorcery.\"",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "Perpetual"
+                      },
+                      "modification": {
+                        "type": "GainAbility",
+                        "value": {
+                          "type": "Activated",
+                          "value": {
+                            "cost": {
+                              "components": [
+                                {
+                                  "type": "MoveThisFrom",
+                                  "value": {
+                                    "zone": "Graveyard"
+                                  }
+                                }
+                              ],
+                              "mana": [
+                                {
+                                  "type": "Generic",
+                                  "value": 1
+                                },
+                                {
+                                  "type": "OfType",
+                                  "value": {
+                                    "type": "Colored",
+                                    "value": "Black"
+                                  }
+                                },
+                                {
+                                  "type": "OfType",
+                                  "value": {
+                                    "type": "Colored",
+                                    "value": "Black"
+                                  }
+                                }
+                              ]
+                            },
+                            "modal": {
+                              "modes": [
+                                {
+                                  "clauses": [
+                                    {
+                                      "effects": [
+                                        {
+                                          "type": "CreateCopy",
+                                          "value": {
+                                            "exceptions": [
+                                              {
+                                                "type": "SetPowerToughness",
+                                                "value": {
+                                                  "type": "Numbers",
+                                                  "value": {
+                                                    "power": {
+                                                      "type": "Literal",
+                                                      "value": 4
+                                                    },
+                                                    "toughness": {
+                                                      "type": "Literal",
+                                                      "value": 4
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              {
+                                                "type": "SetColors",
+                                                "value": {
+                                                  "colors": [
+                                                    "Black"
+                                                  ],
+                                                  "mode": "Replace"
+                                                }
+                                              },
+                                              {
+                                                "type": "AddSubtypes",
+                                                "value": [
+                                                  "Zombie"
+                                                ]
+                                              }
+                                            ],
+                                            "original": {
+                                              "type": "OfObject",
+                                              "value": {
+                                                "type": "InSlot",
+                                                "value": "self"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "ShuffleIntoLibrary",
+                                          "value": {
+                                            "ref": {
+                                              "type": "InSlot",
+                                              "value": "thatExiledCard"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "restrictions": [
+                              {
+                                "type": "SorcerySpeed"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "pool": {
+                  "type": "CardsInGraveyard",
+                  "value": {
+                    "type": "Scoped",
+                    "value": {
+                      "type": "You"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

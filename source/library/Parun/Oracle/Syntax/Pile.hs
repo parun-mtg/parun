@@ -121,6 +121,8 @@ looked e = case e of
 look :: Grammar Effect
 look =
   let hand slot = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Nothing}
+      -- "The creature cards in target opponent's hand".
+      partly slot f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Just f}
       seen ref s = case ref of
         ObjectRef.TopOfLibrary _ -> piling Scope.Looked ref s
         ObjectRef.EachCardInHiddenZone _ -> piling Scope.Looked ref s
@@ -128,7 +130,11 @@ look =
    in Grammar.embed looking looked . Grammar.before "look at " . Reference.noting seen . Count.defining (const id) (const Nothing) $
         Grammar.choice
           [ topCards whoseLibrary,
-            Grammar.embed hand (\r -> case r of ObjectRef.EachCardInHiddenZone c | ZoneScope.InSlot slot <- EachCardInHiddenZone.scope c -> Just slot; _ -> Nothing) (Grammar.after (Grammar.choice [Reference.targetPlayer, Reference.thatPlayer]) "'s hand")
+            Grammar.embed hand (\r -> case r of ObjectRef.EachCardInHiddenZone c | ZoneScope.InSlot slot <- EachCardInHiddenZone.scope c -> Just slot; _ -> Nothing) (Grammar.after (Grammar.choice [Reference.targetPlayer, Reference.thatPlayer]) "'s hand"),
+            Grammar.embed
+              (\(f, slot) -> partly slot f)
+              (\r -> case r of ObjectRef.EachCardInHiddenZone c | ZoneScope.InSlot slot <- EachCardInHiddenZone.scope c -> fmap (flip (,) slot) (EachCardInHiddenZone.filter c); _ -> Nothing)
+              (Grammar.before "the " (Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) (Grammar.before " in " (Grammar.after Reference.targetPlayer "'s hand"))))
           ]
 
 -- | Whose library an instruction to you names.
@@ -154,11 +160,12 @@ topCards whose =
             Grammar.after (Grammar.choice [Number.thatMuch "that many", Scope.rarely several]) " cards from the top of ",
             Grammar.before "cards equal to " (Grammar.after Count.amount " from the top of ")
           ]
-      -- "The bottom creature card of your library".
+      -- "The bottom creature card of your library", "the bottom card of target
+      -- opponent's library".
       lowest =
         Grammar.embed
           (\(f, who) -> ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Bottom, TopOfLibrary.filter = f})
-          (\r -> case r of ObjectRef.TopOfLibrary t | TopOfLibrary.count t == Quantity.Literal 1, TopOfLibrary.end t == LibraryPosition.Bottom, TopOfLibrary.filter t /= Filter.And [] -> Just (TopOfLibrary.filter t, TopOfLibrary.player t); _ -> Nothing)
+          (\r -> case r of ObjectRef.TopOfLibrary t | TopOfLibrary.count t == Quantity.Literal 1, TopOfLibrary.end t == LibraryPosition.Bottom -> Just (TopOfLibrary.filter t, TopOfLibrary.player t); _ -> Nothing)
           (Grammar.before "the bottom " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " of ") whose))
    in Grammar.choice
         [ Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted whose),
@@ -1155,9 +1162,11 @@ permitted =
           (Grammar.both (Grammar.choice [before_, after_]) (Grammar.before " if it's " (Noun.workedOut (Cost.articled Noun.Spell))))
       whole = Grammar.partial make (\e -> Monad.mfilter ((== Just e) . make) (match e))
       -- "You may play it if you control a Kavu", asked whenever it is played.
-      gated = Grammar.partial (\(e, c) -> Just (conditioned c e)) ungated (Grammar.both (whole shaped) (Grammar.before " if " Syntax.Condition.condition))
+      -- After what mana may be spent, the condition would be of that.
+      gated = Grammar.partial (\(e, c) -> Just (conditioned c e)) (Monad.mfilter (\(e, _) -> produced e) . ungated) (Grammar.both (whole shaped) (Grammar.before " if " Syntax.Condition.condition))
       -- "During any turn you attacked with ~, you may play that card".
       during = Grammar.partial (\(c, e) -> Just (conditioned c e)) (fmap (\(e, c) -> (c, e)) . ungated) (Grammar.both (Grammar.before "during any turn " (Grammar.after (Syntax.Condition.attacked "") ", ")) (whole (Grammar.partial (\(o, x) -> Just (o, (Duration.Indefinite, (x, ManaSpending.AsProduced)))) (\(o, (d, (x, m))) -> Monad.guard (d == Duration.Indefinite && m == ManaSpending.AsProduced) *> Just (o, x)) (Grammar.both may deed))))
+      produced e = case e of Effect.GrantPlayFromExile g -> GrantPlayFromExile.spending g == ManaSpending.AsProduced; _ -> True
       conditioned c = granting (\g -> g {GrantPlayFromExile.condition = Just c})
       ungated e = case e of
         Effect.GrantPlayFromExile g | Just c <- GrantPlayFromExile.condition g -> Just (Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Nothing}, c)

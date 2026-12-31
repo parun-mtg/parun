@@ -100,6 +100,9 @@ quotation costed payload =
         Modification.GainAbility (GrantedAbility.SelfCostReduction _) -> True
         Modification.GainAbility (GrantedAbility.SelfAlternativeCost _) -> True
         _ -> False
+      triggers m = case m of
+        Modification.GainAbility (GrantedAbility.Triggered _) -> True
+        _ -> False
       stop = Text.pack "."
       inner = Text.pack "'"
       markIn s = if Scope.quoted s then inner else Text.pack "\""
@@ -124,6 +127,9 @@ quotation costed payload =
          in case (Scope.aimed s, foldMap quoting (Scope.wanted s)) of
               (Just text, _) -> quoting text
               (Nothing, body : _) -> [body]
+              -- A trigger within another quotation is worded once, each of its many
+              -- wordings otherwise being tried with all those around it.
+              _ | Scope.quoted s && Maybe.isNothing (Scope.wanted s) && Foldable.any triggers a -> take 1 (ways (within s))
               _ -> ways (within s)
       -- What is between marks: those of an inner quotation open after a space, and
       -- close as `ends` says.
@@ -372,6 +378,8 @@ restrictions =
    in Grammar.choice
         [ Grammar.exactly "" [],
           Grammar.before " Activate only " (Grammar.after (Grammar.chunked (Grammar.word " and only ") one) "."),
+          -- CR 113.6b.
+          Grammar.exactly (" You may also activate this ability while " <> Reference.self <> " is in your graveyard.") [ActivationRestriction.OnlyIf Condition.abroad],
           times " Activate no more than twice each turn." 2,
           times " Activate no more than three times each turn." 3
         ]

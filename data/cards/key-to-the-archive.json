@@ -1,0 +1,187 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "production": {
+                            "type": "AnyColor",
+                            "value": "AnyCombination"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        }
+      ],
+      "name": "Key to the Archive",
+      "oracleText": "This artifact enters tapped.\nWhen this artifact enters, draft a card from Key to the Archive's spellbook, then discard a card.\n{T}: Add two mana in any combination of colors.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "Tapped"
+              }
+            }
+          }
+        }
+      ],
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Approach of the Second Sun"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Claim the Firstborn"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Counterspell"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Day of Judgment"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Demonic Tutor"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Despark"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Doom Blade"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Electrolyze"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Growth Spiral"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Krosan Grip"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Lightning Bolt"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Lightning Helix"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Putrefy"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Regrowth"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Time Warp"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      },
+                      {
+                        "type": "Discard",
+                        "value": {
+                          "type": "Counted",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

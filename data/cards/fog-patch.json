@@ -44,15 +44,9 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "BecomesBlocked",
                     "value": {
-                      "body": [
-                        {
-                          "type": "BecomesBlocked",
-                          "value": "attacker"
-                        }
-                      ],
-                      "ref": {
+                      "attackers": {
                         "type": "EachMatching",
                         "value": {
                           "type": "And",
@@ -66,8 +60,7 @@
                             }
                           ]
                         }
-                      },
-                      "slot": "attacker"
+                      }
                     }
                   }
                 ]

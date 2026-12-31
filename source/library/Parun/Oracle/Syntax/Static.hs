@@ -40,6 +40,7 @@ import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -87,7 +88,9 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
@@ -127,6 +130,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
@@ -573,7 +577,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, overgrown, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating, Grammar.mentioning " escapes with \"" (fugitive quotation), Grammar.mentioning ", and " (insistent quotation), besieged]
+   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, lasting, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, overgrown, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating, Grammar.mentioning " escapes with \"" (fugitive quotation), Grammar.mentioning ", and " (insistent quotation), besieged]
 
 -- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
 -- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
@@ -1372,6 +1376,16 @@ elective =
   Grammar.exactly
     ("You may choose not to untap " <> Reference.self <> " during your untap step")
     mempty {rules = mempty {RuleAbilities.untapRestrictions = [UntapRestriction.MkUntapRestriction {UntapRestriction.affected = Affected.Matching Filter.IsSource, UntapRestriction.hold = UntapHold.Elective, UntapRestriction.while = Nothing}]}}
+
+-- | "Damage isn't removed from creatures your opponents control during cleanup
+-- steps" (CR 514.2).
+lasting :: Grammar Statics
+lasting =
+  let make f = mempty {rules = mempty {RuleAbilities.rulePermissions = [RulePermission.MkRulePermission {RulePermission.affected = f, RulePermission.while = Nothing, RulePermission.waives = RuleWaiver.CleanupDamage, RulePermission.against = Nothing, RulePermission.attackers = Nothing}]}}
+      match s = case RuleAbilities.rulePermissions (rules s) of
+        [p] -> Just (RulePermission.affected p)
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (subject Oracle.Filter.Plural) " during cleanup steps"))
 
 -- | "Untap all creatures you control during each other player's untap step" (CR
 -- 502.3), and while what is so.
@@ -2321,6 +2335,16 @@ choosable =
           (\q -> case q of ChosenQuality.Subtype choice | SubtypeChoice.selection choice == CardSelection.ByChoice -> SubtypeChoice.among choice; _ -> Nothing)
           (oneOf (fmap (\s -> (Subtype.subtypeWord s, s)) (filter inFamily [minBound .. maxBound])))
       basics = [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
+      -- "A permanent you don't control", "another creature you control".
+      picking f =
+        EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton $
+          Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = Picking.pick HowMany.one f, ChoosePermanents.slot = SlotName.MkSlotName (Text.pack "chosen"), ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = True, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}
+      object :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+      object =
+        Grammar.embed
+          picking
+          (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ChoosePermanents p Seq.:<| Seq.Empty) -> Just (ChosenPermanents.filter (ChoosePermanents.permanents p)); _ -> Nothing)
+          (Grammar.admitting (const (Foldable.any Noun.isHeld . Noun.conjuncts)) (Syntax.Cost.articled Noun.Permanent))
    in Grammar.choice
         [ asked (Grammar.before "a color other than " otherThan),
           asked (Grammar.embed among (\q -> case q of ChosenQuality.Colors _ _ cs CardSelection.ByChoice -> cs; _ -> Nothing) (oneOf hues)),
@@ -2341,6 +2365,7 @@ choosable =
           quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
           quality "odd or even" ChosenQuality.Parity,
           asked (Grammar.embed ChosenQuality.Word (\q -> case q of ChosenQuality.Word ws -> Just ws; _ -> Nothing) (oneOf (fmap (\w -> (w, w)) Normalise.anchors))),
+          object,
           Grammar.exactly "an opponent" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent False),
           Grammar.exactly "a player" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.AnyPlayer False)
         ]

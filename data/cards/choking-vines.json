@@ -43,19 +43,12 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "BecomesBlocked",
                     "value": {
-                      "body": [
-                        {
-                          "type": "BecomesBlocked",
-                          "value": "attacker"
-                        }
-                      ],
-                      "ref": {
+                      "attackers": {
                         "type": "InSlot",
                         "value": "creatures"
-                      },
-                      "slot": "attacker"
+                      }
                     }
                   },
                   {

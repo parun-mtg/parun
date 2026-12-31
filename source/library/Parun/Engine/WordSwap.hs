@@ -73,6 +73,7 @@ rewriteCounterKind pairs kind = case kind of
   CounterKind.Stun -> kind
   CounterKind.Level -> kind
   CounterKind.Hone -> kind
+  CounterKind.BasePowerToughness _ _ -> kind
   CounterKind.UnsafePowerToughness _ _ -> kind
   -- A counter's name is Text and never a TextWord, so no word swap reaches it.
   CounterKind.Named _ -> kind
