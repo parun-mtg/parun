@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Engaged as Engaged
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
@@ -686,7 +687,7 @@ qualifiers kind number =
         Oracle.Filter.Singular -> [wearing, Grammar.exactly " that wasn't cast from your hand" uncast]
         Oracle.Filter.Plural -> [Grammar.exactly " that weren't cast from your hand" uncast]
       adventurous = Grammar.exactly (case number of Oracle.Filter.Singular -> " that has an Adventure"; Oracle.Filter.Plural -> " that have an Adventure") (Filter.HasInsetFrame Layout.Adventure)
-      more = Grammar.choice (held <> described <> [others, adventurous, chosen, unchosen number, namesake, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
+      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> [others, adventurous, chosen, unchosen number, namesake, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =

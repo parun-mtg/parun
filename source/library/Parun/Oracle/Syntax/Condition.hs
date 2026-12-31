@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.PlayerCondition as PlayerCondition
 import qualified Parun.Oracle.Syntax.Record as Record
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -165,7 +166,7 @@ bare =
 -- say.
 conditionOver :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Conjunct) -> Grammar Condition.Condition
 conditionOver ofSource sourceStatus =
-  let one = Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost, answering]
+  let one = Grammar.rather (Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost, answering]) PhraseBook.conditions
       -- "If you control a Desert or there is a Desert card in your graveyard".
       more = Grammar.choice [Grammar.exactly "" Nothing, second " or " False, second " or if " False, second " and " True]
       second :: String -> Bool -> Grammar (Maybe (Bool, Condition.Condition))

@@ -51,6 +51,7 @@ import qualified Parun.Oracle.Syntax.Offer as Offer
 import qualified Parun.Oracle.Syntax.Paying as Paying
 import qualified Parun.Oracle.Syntax.Payment as Payment
 import qualified Parun.Oracle.Syntax.Perpetual as Perpetual
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Player as Player
@@ -137,7 +138,7 @@ instruction mood =
             <> commands mood
             <> [Player.performed quotation Mood.Second Reference.you]
         Mood.Had -> statements mood
-   in reckoning . Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all Changing.modifying es}) $ Grammar.choice wordings
+   in reckoning . Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all Changing.modifying es}) $ if mood == Mood.Had then Grammar.choice wordings else Grammar.rather (Grammar.choice wordings) PhraseBook.instructions
 
 -- | An instruction after the numbers its descriptions are measured against, which
 -- are worked out before anything it does changes them (CR 608.2h).

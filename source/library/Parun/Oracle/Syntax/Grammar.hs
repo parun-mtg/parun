@@ -202,6 +202,17 @@ choice gs =
           render = \s a -> Foldable.concatMap (\g -> render g s a) gs
         }
 
+-- | The first grammar, and the second for text the first does not read just as far.
+rather :: Grammar s a -> Grammar s a -> Grammar s a
+rather first second =
+  MkGrammar
+    { opens = anyOf [opens first, opens second],
+      parse = \s t ->
+        let lengths = fmap (\(_, _, rest) -> Text.length rest) (Attempt.readings (parse first s t))
+         in parse first s t <> Monad.mfilter (\(_, _, rest) -> Foldable.notElem (Text.length rest) lengths) (parse second s t),
+      render = \s a -> render first s a <> render second s a
+    }
+
 -- | A grammar giving each reading once, however many ways the words come to it,
 -- and each wording once, which would otherwise multiply with those of what
 -- comes after.
