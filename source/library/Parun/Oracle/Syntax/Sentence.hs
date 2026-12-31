@@ -350,7 +350,7 @@ contingent moment gate g =
 continued :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 continued =
   let -- What was done "this way" is asked of whether or not it was.
-      new s after = Set.difference (Scope.unread after) (Set.unions [Scope.unread s, Scope.awaited after, Set.fromList (foldMap (pure . fst) (Scope.culled after) <> fmap Scope.done (Scope.deeds after))])
+      new s after = Set.difference (Scope.unread after) (Set.union (Scope.unread s) (Set.fromList (foldMap (pure . fst) (Scope.culled after) <> fmap Scope.done (Scope.deeds after))))
    in continuing id new (\s after -> Set.difference (Scope.filled after) (Scope.filled s))
 
 -- | A clause of an ability and the sentences after it that speak of what its
