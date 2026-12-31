@@ -135,7 +135,8 @@
                                 "scope": {
                                   "type": "InHistory",
                                   "value": {
-                                    "type": "TurnedFaceUp"
+                                    "type": "PermanentActed",
+                                    "value": "TurnFaceUp"
                                   }
                                 }
                               }

@@ -14,7 +14,8 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 -- - `spent`: the mana CR 702.24a's cumulative upkeep payment spent, on the
 --   event only.
 -- - `payer`: every player who paid (who did not, for a declined CR 702.24a
---   cumulative upkeep), or the relation the payer must hold.
+--   cumulative upkeep), CR 701.44a's controller of a permanent that explored, or
+--   the relation the payer must hold.
 -- - `linked`: the CR 701.43d paragraph an exert was made through, by the name
 --   Parun.Types.Exert gives its linked triggers (CR 607.2h).
 data PermanentActed revealed spent payer linked permanent = MkPermanentActed

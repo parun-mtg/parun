@@ -48,6 +48,7 @@ import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.AffectPlayers as AffectPlayers
@@ -114,12 +115,15 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
+import qualified Parun.Types.EntryAct as EntryAct
+import qualified Parun.Types.EntryExtent as EntryExtent
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.ExtraVotes as ExtraVotes
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
@@ -143,6 +147,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.Operand as Operand
@@ -169,6 +174,8 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.SacrificeCause as SacrificeCause
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
@@ -1511,6 +1518,7 @@ part quotation number =
             stated "can't attack you" (CantAttackPlayers yourself (Set.singleton AttackTargetKind.OfPlayer)),
             Grammar.exactly "can't attack a player it has already attacked this turn" [Right (CantAttackPlayers (PlayerScope.NamedBySource SourcePlayer.AttackedThisTurn) (Set.singleton AttackTargetKind.OfPlayer))],
             stated "can't attack you or planeswalkers you control" (CantAttackPlayers yourself (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])),
+            stated "can't attack its owner or planeswalkers its owner controls" (CantAttackPlayers (PlayerScope.NamedBySource SourcePlayer.Owner) (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])),
             stated "can't attack alone" CantAttackAlone,
             stated "can't block alone" CantBlockAlone,
             Grammar.only (rule (Grammar.embed (CantBeBlocked PairwiseFrame.Counterpart) (\r -> case r of CantBeBlocked _ f -> Just f; _ -> Nothing) (Grammar.before "can't be blocked" blockers))),
@@ -1592,10 +1600,14 @@ becoming number =
             (\m -> Modification.ChosenSubtype ChoiceOrdinal.First m family)
             (\m -> case m of Modification.ChosenSubtype _ how _ -> Just how; _ -> Nothing)
             (Grammar.choice (Grammar.before "the chosen type" (mode "types") : (Monad.guard (family == SubtypeFamily.CreatureType) *> [Grammar.before "the chosen creature type" (mode "types")])))
+      -- Of two chosen (CR 607.2d).
+      second :: Grammar Modification
+      second = Noun.having (Set.member (Scope.Subtype SubtypeFamily.BasicLandType)) (Grammar.exactly "the second chosen type" (Modification.ChosenSubtype ChoiceOrdinal.Second ChangeMode.Replace SubtypeFamily.BasicLandType))
    in Grammar.choice
         ( Noun.having
             (Set.member Scope.Color)
             (Grammar.embed Modification.ChosenColor (\m -> case m of Modification.ChosenColor how -> Just how; _ -> Nothing) (Grammar.before "the chosen color" (mode "colors")))
+            : second
             : fmap typed [minBound .. maxBound]
         )
 
@@ -1660,7 +1672,7 @@ subject number =
         Affected.Matching f -> (if Foldable.elem (Filter.HasAttached Filter.IsSource) (Noun.conjuncts f) then \s -> s {Scope.housed = True, Scope.antecedent = [], Scope.kinds = Set.delete (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)} else id) . Reference.bearing (Noun.conjuncts f)
         _ -> id
    in Reference.noting described . matching . Grammar.choice $ case number of
-        Oracle.Filter.Singular -> [itself Reference.source, itself (Reference.pronoun "it"), host, each (Reference.every "each " number), exactlyOne]
+        Oracle.Filter.Singular -> [itself Reference.source, itself (Reference.pronoun "it"), host, each (Reference.every "each " number), exactlyOne, Noun.chosenObject]
         Oracle.Filter.Plural -> [each (Reference.every "" number), each (Reference.every "all " number), besides, withHost]
 
 -- | "Enchanted creature": what the source is attached to, while it is that (CR
@@ -1788,9 +1800,14 @@ entering quotation =
       -- one effect.
       ordered :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
       ordered = Reference.laxly (Grammar.embed (\r -> EntryRewrite.InOrder False (tapped NonEmpty.:| [r])) (\r -> case r of EntryRewrite.InOrder False (a NonEmpty.:| [b]) | a == tapped -> Just b; _ -> Nothing) (Grammar.before "tapped " with))
-   in Grammar.choice . (: [fromHand, fromAnywhere]) . Grammar.embed make match $
+      elsewhere = Filter.And [Filter.IsSource, Filter.Not (Filter.And (drop 1 (Noun.conjuncts handCast)))]
+      notFromHand :: Grammar Replacement
+      notFromHand = Grammar.embed (\r -> making elsewhere (r, Nothing)) (fmap fst . matching elsewhere) (Grammar.before (Reference.self <> " enters ") (Grammar.after with " if you didn't cast it from your hand"))
+      copying = Grammar.embed EntryRewrite.AsCopy (\r -> case r of EntryRewrite.AsCopy c -> Just c; _ -> Nothing) (Grammar.choice [Copying.entry quotation, ladenCopy quotation])
+   in Grammar.choice . (: [fromHand, fromAnywhere, notFromHand]) . Grammar.embed make match $
         Grammar.choice
-          [ always (Grammar.embed EntryRewrite.AsCopy (\r -> case r of EntryRewrite.AsCopy c -> Just c; _ -> Nothing) (Grammar.choice [Copying.entry quotation, ladenCopy quotation])),
+          [ always copying,
+            foremostly ", " copying,
             named . Grammar.before (Reference.self <> " enters ") $
               Grammar.choice
                 [ always (Grammar.exactly "tapped" tapped),
@@ -1801,6 +1818,7 @@ entering quotation =
                   always with,
                   provided with,
                   spared with,
+                  always (Grammar.exactly "under the control of an opponent of your choice" (EntryRewrite.UnderControlOf PlayerRelation.Opponent)),
                   always (Grammar.before "with your choice of " (Grammar.choice [chosenCounters, variousCounters]))
                 ],
             failing (Grammar.before "If " (Grammar.after Condition.condition (", " <> Reference.self <> " enters tapped"))),
@@ -1817,6 +1835,7 @@ entering quotation =
               (Grammar.before "If " (Grammar.both (Grammar.after Condition.condition ", it becomes ") (Grammar.after (Grammar.choice [Grammar.exactly "day" Daytime.Day, Grammar.exactly "night" Daytime.Night]) (" as " <> Reference.self <> " enters")))),
             always (Grammar.partial (Just . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton) (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> Just e; _ -> Nothing) (Grammar.before ("As " <> Reference.self <> " enters, ") (Conjuring.drafts (\verb _ -> verb <> " ") Reference.you))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),
+            always (Grammar.before ("As " <> Reference.self <> " enters, ") (Grammar.choice [devouring, Grammar.before "you may " (rewarded with)])),
             always (secretly (Grammar.before ("As " <> Reference.self <> " enters, secretly choose a number between ") (Grammar.both (Grammar.after Grammar.digits " and ") Grammar.digits))),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
             always (Grammar.before ("As " <> Reference.self <> " enters, it becomes your choice of ") shaped),
@@ -1824,6 +1843,38 @@ entering quotation =
             always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price (". if you don't, " <> Reference.self <> " enters tapped")))),
             always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price ". if you don't, it enters tapped")))
           ]
+
+-- | "Sacrifice any number of permanents. ~ enters with that many +1/+1 counters on
+-- it" (CR 614.1c), which some say you may do.
+devouring :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+devouring =
+  let make (f, (n, kind)) = EntryRewrite.ActOnPermanents ActOnPermanents.MkActOnPermanents {ActOnPermanents.filter = f, ActOnPermanents.kind = Just kind, ActOnPermanents.each = Quantity.Literal n, ActOnPermanents.act = EntryAct.Sacrifice SacrificeCause.Ordinary, ActOnPermanents.extent = EntryExtent.AnyNumber, ActOnPermanents.size = Nothing}
+      match r = case r of
+        EntryRewrite.ActOnPermanents a | Quantity.Literal n <- ActOnPermanents.each a -> fmap (\kind -> (ActOnPermanents.filter a, (n, kind))) (ActOnPermanents.kind a)
+        _ -> Nothing
+      many = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+      each :: Grammar (Integer, CounterKind.CounterKind Keyword.Keyword)
+      each = Grammar.both (Grammar.choice [Grammar.exactly "that many " 1, Grammar.exactly "twice that many " 2]) (Grammar.after CounterWord.counterKind " counters on it")
+      -- None may be sacrificed either way.
+      way verb joint = Grammar.embed make match (Grammar.before verb (Grammar.both many (Grammar.before joint each)))
+   in Grammar.choice [way "sacrifice any number of " (". " <> Reference.self <> " enters with "), way "you may sacrifice any number of " ". If you do, it enters with "]
+
+-- | "Return a nonland permanent you control to its owner's hand. If you do, ~
+-- enters with a +1/+1 counter on it" (CR 614.1c), given the words for what it
+-- enters with.
+rewarded :: Grammar (EntryRewrite.EntryRewrite Ability Effect) -> Grammar (EntryRewrite.EntryRewrite Ability Effect)
+rewarded with =
+  let make (p, r) = case r of
+        EntryRewrite.WithCounters c -> Just (EntryRewrite.OrTapped OrTapped.MkOrTapped {OrTapped.price = p, OrTapped.unless = Nothing, OrTapped.counters = Just c})
+        _ -> Nothing
+      match r = case r of
+        EntryRewrite.OrTapped o | Maybe.isNothing (OrTapped.unless o) -> fmap ((,) (OrTapped.price o) . EntryRewrite.WithCounters) (OrTapped.counters o)
+        _ -> Nothing
+      -- What is returned is yours whatever the data says (CR 614.13a).
+      returned = Grammar.embed EntryPrice.ReturnToHand (\p -> case p of EntryPrice.ReturnToHand f -> Just f; _ -> Nothing) (Grammar.before "return " (Grammar.after (Syntax.Cost.articled Noun.Permanent) " you control to its owner's hand"))
+      theirs n = EntryPrice.PutExiledIntoGraveyard ExiledToGraveyard.MkExiledToGraveyard {ExiledToGraveyard.count = Integer.toNaturalSaturating n, ExiledToGraveyard.filter = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent)}
+      processed = Grammar.embed theirs (\p -> case p of EntryPrice.PutExiledIntoGraveyard e -> Just (toInteger (ExiledToGraveyard.count e)); _ -> Nothing) (Grammar.before "put " (Grammar.after Number.several " cards your opponents own from exile into their owners' graveyards"))
+   in Grammar.partial make match (Grammar.both (Grammar.choice [returned, processed]) (Grammar.before (". If you do, " <> Reference.self <> " enters ") with))
 
 -- | "A 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature
 -- with defender", one of which it is (CR 208.2b).
@@ -2095,7 +2146,7 @@ arrival =
         EntryRewrite.WithCounters c -> fmap EntryRewrite.WithCounters (counting change c)
         EntryRewrite.EntersWith e -> fmap (\c -> EntryRewrite.EntersWith e {EntersWith.counters = c}) (traverse (counting change) (EntersWith.counters e))
         _ -> Nothing
-      copying = Grammar.exactly ("as a copy of " <> Reference.self) (EntryRewrite.AsCopy Copying.alike)
+      copying = Grammar.choice [Grammar.exactly ("as a copy of " <> Reference.self) (EntryRewrite.AsCopy Copying.alike), Grammar.exactly "as a copy of enchanted creature" (EntryRewrite.AsCopy Copying.alike {AsCopy.eligible = Filter.IsHostOfSource})]
       make (r, rewrite) = case r of
         ObjectRef.EachMatching f -> Just (arriving f rewrite)
         _ -> Nothing
@@ -2115,7 +2166,7 @@ arrival =
         ]
 
 -- | "Whenever you cast a creature spell, that creature enters with an additional
--- +1/+1 counter on it" (CR 614.1c), of the permanent the spell becomes.
+-- +1/+1 counter on it" (CR 614.1c), of the permanent the spell becomes, or "it".
 entrant :: Grammar Effect
 entrant =
   let make rewrite =
@@ -2130,7 +2181,7 @@ entrant =
       match e = case e of
         Effect.Replace r | ReplacementEffect.EntryR x <- Replace.effect r -> Just (EntryR.rewrite x)
         _ -> Nothing
-      cast = Grammar.admitting (\s _ -> Scope.befallen s == [Trigger.castSpell]) (Grammar.word "that creature enters with ")
+      cast = Grammar.admitting (\s _ -> Scope.befallen s == [Trigger.castSpell]) (Grammar.choice (Grammar.word "that creature enters with " : fmap (Scope.rarely . Grammar.word) ["that planeswalker enters with ", "it enters with "]))
       -- "An additional +1/+1 counter, trample counter, and vigilance counter".
       various =
         Grammar.partial
@@ -2138,7 +2189,7 @@ entrant =
           (\r -> case r of EntryRewrite.WithCounters c | held <- WithCounters.counters c, Map.size held > 1, Foldable.all (== Quantity.Literal 1) held -> Just (Map.keys held); _ -> Nothing)
           (Grammar.before "an additional " (Grammar.after (Grammar.listed "and" (Grammar.after CounterWord.counterKind " counter")) " on it"))
    in Grammar.partial (Just . make . snd) (\e -> Monad.mfilter ((== e) . make) (match e) >>= \r -> Just ((), r)) $
-        Grammar.both cast (Count.defining (const id) (const Nothing) (Grammar.choice [ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied]), various]))
+        Grammar.both cast (Grammar.choice [Count.defining (const id) (const Nothing) (Grammar.choice [ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied]), various]), Grammar.before "your choice of " chosenCounters])
 
 -- | The counters something enters with (CR 614.1c): "two +1/+1 counters on it",
 -- "a +1/+1 counter on it for each creature you control", "a number of +1/+1
@@ -2183,14 +2234,27 @@ choices r =
           ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Set.singleton Scope.CardType
           ChosenQuality.CardName _ -> Set.singleton Scope.CardName
           ChosenQuality.Parity -> Set.singleton Scope.Parity
+          ChosenQuality.Number ChoiceOrdinal.First _ _ _ _ -> Set.singleton Scope.Number
           ChosenQuality.Word ws -> Set.singleton (Scope.Word (NonEmpty.toList ws))
           _ -> Set.empty
         EntryRewrite.ChoosePlayer {} -> Set.singleton Scope.Player
+        EntryRewrite.RunEffects _ es | Foldable.any (Maybe.isJust . linkedChoice) es -> Set.singleton Scope.Object
+        -- One chosen in secret.
+        EntryRewrite.RunEffects _ (Effect.ChooseQuality c Seq.:<| Seq.Empty) | ChooseQuality.linked c -> made (EntryRewrite.ChooseQuality PlayerRelation.You (ChooseQuality.quality c))
         EntryRewrite.InOrder _ rs -> foldMap made rs
         _ -> Set.empty
    in case PrintedReplacement.effect r of
         ReplacementEffect.EntryR e -> made (EntryR.rewrite e)
         _ -> Set.empty
+
+-- | "Each player may attack only the nearest opponent in the chosen direction and
+-- planeswalkers controlled by that opponent" (CR 508.1c), a rule for each way
+-- chosen of left and right.
+facing :: Grammar [PlayerStaticAbility.PlayerStaticAbility]
+facing =
+  let one (n, side) = (binding PlayerRelation.AnyPlayer (PlayerEffect.CantAttackWithCreatures (Just Neighbor.MkNeighbor {Neighbor.side = Just side, Neighbor.relation = PlayerRelation.Opponent}))) {PlayerStaticAbility.condition = Just (Comparing.compares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly n)}
+      said literal = Grammar.exactly ("each player may attack only the nearest opponent in the " <> literal <> " direction and planeswalkers controlled by that opponent") (fmap one [(1, SeatSide.Leftward), (2, SeatSide.Rightward)])
+   in Grammar.choice [said "chosen", Scope.rarely (said "last chosen")]
 
 -- | What is chosen as something enters: one thing, or two in the order given (CR
 -- 614.1c, CR 607.2d).
@@ -2203,6 +2267,31 @@ chosen =
         (\r -> case r of EntryRewrite.InOrder _ (a NonEmpty.:| [b]) -> Just (a, b); _ -> Nothing)
         (Grammar.both (Grammar.after choosable " and ") choosable)
     ]
+
+-- | "A number", "a number between 1 and 10", "2, 3, or 4 at random" (CR 607.2d).
+quantified :: Grammar (ChosenQuality.ChosenQuality Keyword.Keyword)
+quantified =
+  let make (low, high) selection = ChosenQuality.Number ChoiceOrdinal.First (Integer.toNaturalSaturating low) (fmap Integer.toNaturalSaturating high) selection ChoiceDistinct.MayRepeat
+      match q = case q of
+        ChosenQuality.Number _ low high _ _ -> Just (toInteger low, fmap toInteger high)
+        _ -> Nothing
+      bounded :: Grammar (Integer, Integer) -> Grammar (ChosenQuality.ChosenQuality Keyword.Keyword)
+      bounded = Grammar.embed (\(low, high) -> make (low, Just high) CardSelection.ByChoice) (\q -> case match q of Just (low, Just high) -> Just (low, high); _ -> Nothing)
+      run ns = case ns of
+        low : _ : _ | high <- low + List.genericLength ns - 1, ns == [low .. high] -> Just (make (low, Just high) CardSelection.AtRandom)
+        _ -> Nothing
+   in Grammar.choice
+        [ bounded (Grammar.before "a number between " (Grammar.both Grammar.digits (Grammar.before " and " Grammar.digits))),
+          Grammar.exactly "a number greater than 0" (make (1, Nothing) CardSelection.ByChoice),
+          Grammar.exactly "a number" (make (0, Nothing) CardSelection.ByChoice),
+          Grammar.partial run (\q -> match q >>= \(low, high) -> high >>= \h -> let ns = [low .. h] in Monad.guard (run ns == Just q) *> Just ns) (Grammar.after (Grammar.listed "or" Grammar.digits) " at random")
+        ]
+
+-- | A permanent chosen for the source's other abilities to name (CR 607.2d).
+linkedChoice :: Effect -> Maybe Noun.Conjunct
+linkedChoice e = case e of
+  Effect.ChoosePermanents c | ChoosePermanents.linked c -> Just (ChosenPermanents.filter (ChoosePermanents.permanents c))
+  _ -> Nothing
 
 choosable :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
 choosable =
@@ -2259,6 +2348,11 @@ choosable =
           quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
           quality "odd or even" ChosenQuality.Parity,
           asked (Grammar.embed ChosenQuality.Word (\q -> case q of ChosenQuality.Word ws -> Just ws; _ -> Nothing) (oneOf (fmap (\w -> (w, w)) Normalise.anchors))),
+          asked quantified,
+          -- Whose ability words the two by where they stand: left is the first.
+          asked (Grammar.exactly "left or right" (ChosenQuality.Word (fmap Text.pack ("left" NonEmpty.:| ["right"])))),
+          Grammar.exactly "two players" (EntryRewrite.InOrder False (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.AnyPlayer False NonEmpty.:| [EntryRewrite.ChoosePlayer ChoiceOrdinal.Second PlayerRelation.AnyPlayer False])),
+          Grammar.exactly "two basic land types" (EntryRewrite.InOrder False (fmap (EntryRewrite.ChooseQuality PlayerRelation.You . ChosenQuality.Subtype) (SubtypeChoice.plain SubtypeFamily.BasicLandType NonEmpty.:| [(SubtypeChoice.plain SubtypeFamily.BasicLandType) {SubtypeChoice.ordinal = ChoiceOrdinal.Second, SubtypeChoice.distinct = ChoiceDistinct.Distinct}]))),
           object,
           Grammar.exactly "an opponent" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent False),
           Grammar.exactly "a player" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.AnyPlayer False)
@@ -2407,7 +2501,7 @@ jointly =
 unchanging :: Grammar [PlayerStaticAbility.PlayerStaticAbility]
 unchanging =
   let twofold_ = [PlayerEffect.NoMaximumHandSize, PlayerEffect.Precluded GameOutcome.LoseForZeroLife]
-   in Grammar.embed (fmap (binding PlayerRelation.You)) (Just . fmap PlayerStaticAbility.effect) $
+   in Grammar.choice . (: [facing]) . Grammar.embed (fmap (binding PlayerRelation.You)) (Just . fmap PlayerStaticAbility.effect) $
         Grammar.choice
           [ Forbidding.unchanging,
             Grammar.exactly "you have no maximum hand size and don't lose the game for having 0 or less life" twofold_

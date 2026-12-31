@@ -117,6 +117,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PastActivation as PastActivation
+import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Player as Player
@@ -1063,7 +1064,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
+    EventShape.PermanentActed _ -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
@@ -1110,7 +1111,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
+    EventShape.PermanentActed _ -> Nothing
     EventShape.Countered {} -> Nothing
     EventShape.Destroyed _ -> Nothing
   -- CR 615.13's record snapshots no characteristics for a Filter to look at.
@@ -1155,7 +1156,7 @@ snapshotView viewOf context gs shape event = case event of
           EventShape.CountersMoved -> Nothing
           EventShape.Sacrificed -> Nothing
           EventShape.TappedToPay -> Nothing
-          EventShape.TurnedFaceUp -> Nothing
+          EventShape.PermanentActed _ -> Nothing
           EventShape.SourceDealtDamage {} -> Nothing
           EventShape.PermanentDealtDamage -> Nothing
           EventShape.Countered {} -> Nothing
@@ -1212,7 +1213,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
+    EventShape.PermanentActed _ -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
@@ -1235,10 +1236,11 @@ snapshotView viewOf context gs shape event = case event of
   -- player who turned it, who need not control it. The event snapshots no
   -- characteristics.
   GameEvent.TurnedFaceUp turned -> case shape of
-    EventShape.TurnedFaceUp ->
+    EventShape.PermanentActed PermanentAction.TurnFaceUp ->
       fmap
         (\view -> view {Filter.controller = Just (TurnedFaceUp.player turned)})
         (orLastKnown viewOf gs (TurnedFaceUp.object turned))
+    EventShape.PermanentActed _ -> Nothing
     EventShape.MovedBetween {} -> Nothing
     EventShape.MovedFrom {} -> Nothing
     EventShape.CardArrivedIn {} -> Nothing
@@ -1251,7 +1253,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
     EventShape.Destroyed _ -> Nothing
-  GameEvent.PermanentActed _ -> Nothing
+  GameEvent.PermanentActed acted -> actedView viewOf gs shape acted
   GameEvent.Transformed {} -> Nothing
   GameEvent.BecameDesignated {} -> Nothing
   GameEvent.Mentored {} -> Nothing
@@ -1272,7 +1274,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.TappedToPay -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
+    EventShape.PermanentActed _ -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
@@ -1305,7 +1307,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
+    EventShape.PermanentActed _ -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
@@ -1333,7 +1335,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
+    EventShape.PermanentActed _ -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
@@ -1389,7 +1391,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
+    EventShape.PermanentActed _ -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
@@ -1436,7 +1438,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
+    EventShape.PermanentActed _ -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
@@ -1454,9 +1456,35 @@ counteredView viewOf context gs shape event = case shape of
   EventShape.CountersMoved -> Nothing
   EventShape.Sacrificed -> Nothing
   EventShape.TappedToPay -> Nothing
-  EventShape.TurnedFaceUp -> Nothing
+  EventShape.PermanentActed _ -> Nothing
   EventShape.SourceDealtDamage {} -> Nothing
   EventShape.PermanentDealtDamage -> Nothing
+  EventShape.Destroyed _ -> Nothing
+
+-- CR 603.2 / 608.2i: snapshotView's arm for a permanent that acted: as it is or
+-- last was, under the player the act names (CR 701.44a's controller).
+--
+-- Unprinted: a look-back over an act that names no player reads who controls
+-- the permanent now, or last did (Herald's Reveille's explore names one).
+actedView :: ViewOf -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> PermanentActed.PermanentActed revealed spent [PlayerId.PlayerId] linked ObjectId.ObjectId -> Maybe Filter.View
+actedView viewOf gs shape acted = case shape of
+  EventShape.PermanentActed action
+    | action == PermanentActed.action acted ->
+        fmap
+          (\view -> view {Filter.controller = Foldable.asum [Maybe.listToMaybe (PermanentActed.payer acted), Filter.controller view]})
+          (orLastKnown viewOf gs (PermanentActed.permanent acted))
+    | otherwise -> Nothing
+  EventShape.MovedBetween {} -> Nothing
+  EventShape.MovedFrom {} -> Nothing
+  EventShape.CardArrivedIn {} -> Nothing
+  EventShape.SpellCast _ -> Nothing
+  EventShape.AttackerDeclared _ -> Nothing
+  EventShape.CountersMoved -> Nothing
+  EventShape.Sacrificed -> Nothing
+  EventShape.TappedToPay -> Nothing
+  EventShape.SourceDealtDamage {} -> Nothing
+  EventShape.PermanentDealtDamage -> Nothing
+  EventShape.Countered {} -> Nothing
   EventShape.Destroyed _ -> Nothing
 
 -- | CR 701.6a: the countering this event records, where it is of the kind
@@ -1514,7 +1542,7 @@ oncePerObject shape = case shape of
   EventShape.CountersMoved -> False
   EventShape.Sacrificed -> False
   EventShape.TappedToPay -> True
-  EventShape.TurnedFaceUp -> False
+  EventShape.PermanentActed _ -> False
   EventShape.Countered {} -> False
   EventShape.Destroyed _ -> False
 

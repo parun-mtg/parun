@@ -1,0 +1,168 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Scalespeaker Shepherd",
+      "oracleText": "When this creature enters, draft a card from Scalespeaker Shepherd's spellbook.\nDinosaur spells you cast cost {1} less to cast.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "ModifyCost",
+            "value": {
+              "change": {
+                "type": "Reduce",
+                "value": {
+                  "amount": [
+                    {
+                      "type": "Generic",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              "matching": {
+                "type": "HasSubtype",
+                "value": "Dinosaur"
+              },
+              "subject": {
+                "type": "Spells"
+              }
+            }
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ancient Imperiosaur"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Burning Sun's Avatar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Carnage Tyrant"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Charging Monstrosaur"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Etali, Primal Conqueror"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ghalta, Primal Hunger"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Gishath, Sun's Avatar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Quartzwood Crasher"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Regisaur Alpha"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ripjaw Raptor"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Shifting Ceratops"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Territorial Allosaurus"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Tranquil Frillback"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Verdant Sun's Avatar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Zacama, Primal Calamity"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Druid"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
