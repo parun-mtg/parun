@@ -79,6 +79,7 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
@@ -138,6 +139,45 @@ conjures verb who =
         paired who,
         oneOfEach who
       ]
+
+-- | "Conjure a duplicate of a random creature card from an opponent's library into
+-- your hand", the card picked first
+-- (docs/decisions/which-opponents-library-clone-crafter-picks-from.md).
+fetches :: Grammar [Effect]
+fetches =
+  let random = SlotName.MkSlotName (Text.pack "random")
+      libraries f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.Opponent), EachCardInHiddenZone.filter = Just f}
+      make f =
+        [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.OneAmong CardSelection.AtRandom (libraries f), BindObjects.slot = random, BindObjects.act = Nothing},
+          conjuring Reference.you False ((Quantity.Literal 1, (ConjureCards.Duplicate (ObjectRef.InSlot random), Conjure.defaultSelection)), ConjureDestination.Hand)
+        ]
+      match es = case es of
+        [Effect.BindObjects b, _] | ObjectRef.OneAmong _ (ObjectRef.EachCardInHiddenZone c) <- BindObjects.objects b -> EachCardInHiddenZone.filter c
+        _ -> Nothing
+      get es = case es of
+        [_, Effect.Conjure c] -> Conjure.slot c
+        _ -> Nothing
+      set slot es = case es of
+        [b, Effect.Conjure c] -> [b, Effect.Conjure c {Conjure.slot = slot}]
+        _ -> es
+   in Reference.filling "conjured" get set (\slot _ -> held slot True [Text.pack "duplicate", Text.pack "card"] False) . Reference.forgetting $
+        Grammar.embed make match (Grammar.before "conjure a duplicate of a random " (Grammar.closed (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " from an opponent's library into your hand"))
+
+-- | "That player drafts a card from ~'s spellbook and reveals it" (CR 701.20a).
+unveils :: Grammar [Effect]
+unveils =
+  let slot = SlotName.MkSlotName (Text.pack "drafted")
+      make (who, cards) =
+        [ case conjuring (PlayerRef.InSlot who) True ((Quantity.Literal 1, (cards, CardSelection.ByChoice)), ConjureDestination.Hand) of
+            Effect.Conjure c -> Effect.Conjure c {Conjure.slot = Just slot}
+            e -> e,
+          Effect.Reveal Reveal.MkReveal {Reveal.ref = ObjectRef.InSlot slot, Reveal.slot = Nothing, Reveal.revealer = Nothing}
+        ]
+      match es = case es of
+        [Effect.Conjure c, _] | PlayerRef.InSlot who <- Conjure.conjurer c -> Just (who, Conjure.cards c)
+        _ -> Nothing
+   in Reference.forgetting . Grammar.embed make match $
+        Grammar.both (Grammar.after Reference.thatPlayer " drafts a card from ") (Grammar.after spellbook " and reveals it")
 
 -- | "Conjure a card named Darksteel Ingot and a card named Darksteel Plate into
 -- your hand", as one action (CR 608.2f).

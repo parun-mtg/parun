@@ -324,6 +324,12 @@ unqualified =
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering (Static.entering Effect.quotation),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.arrivals,
+      -- "As ~ enters, choose a permanent. When the chosen permanent ..." (CR 607.2d).
+      Grammar.mentioning ". when the chosen " $
+        Grammar.embed
+          (\(r, t) -> Joined [Entering r, Triggered t])
+          (\a -> case a of Joined [Entering r, Triggered t] -> Just (r, t); _ -> Nothing)
+          (Grammar.both (Trigger.speaking (Grammar.after (Static.entering Effect.quotation) ". ")) (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering emblazoned,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.escaping, Static.graded]),
       -- "When it enters this way", which was so as it entered.

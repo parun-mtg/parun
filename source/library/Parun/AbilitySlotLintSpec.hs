@@ -2291,12 +2291,12 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           pure (slot, Referent.slotReferredTo (Face.delayedAbilities face) arm ability slot)
         reads_ = Foldable.concatMap (\(p, faces) -> fmap ((,) (S.nameOf (Printing.card p))) (Foldable.concatMap (Foldable.concatMap (armedBy . CardSpec.surveyedFace) . CardSpec.withMinted) faces)) pool
     Spec.assertBool s (Foldable.any (snd . snd) reads_) "the pool has a delayed ability reading a slot"
-    -- Three that only quote "that many" (Aurora Shifter), "it" (Cherished
-    -- Hatchling) or "this creature" (Merry Bards' Young Hero), in an ability
-    -- they give, and one that conjures a card with abilities of its own
+    -- Those that only quote "that many" (Aurora Shifter), "it" (Bloodrage Alpha,
+    -- Cherished Hatchling) or "this creature" (Merry Bards' Young Hero), in an
+    -- ability they give, and one that conjures a card with abilities of its own
     -- (Euru's Chitterspitter): another object's words.
     let quoting name slot = (CardName.MkCardName (Text.pack name), slot)
-    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) [quoting "Aurora Shifter" Binding.eventAmount, quoting "Cherished Hatchling" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.you, quoting "Merry Bards" Binding.triggerSource]
+    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) [quoting "Aurora Shifter" Binding.eventAmount, quoting "Bloodrage Alpha" Binding.triggerSource, quoting "Cherished Hatchling" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.you, quoting "Merry Bards" Binding.triggerSource]
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []
