@@ -42,6 +42,7 @@ import qualified Parun.Codec.AimedAtSpec
 import qualified Parun.Codec.AimedPlayersSpec
 import qualified Parun.Codec.AloneAmongSpec
 import qualified Parun.Codec.AloneUnlessSpec
+import qualified Parun.Codec.AlsoCommanderSpec
 import qualified Parun.Codec.AlternativeCostSpec
 import qualified Parun.Codec.AlternativeKeywordCostSpec
 import qualified Parun.Codec.AmassKindSpec
@@ -162,6 +163,7 @@ spec s = do
   Parun.Codec.AggregationSpec.spec s
   Parun.Codec.AimedAtSpec.spec s
   Parun.Codec.AimedPlayersSpec.spec s
+  Parun.Codec.AlsoCommanderSpec.spec s
   Parun.Codec.AlternativeKeywordCostSpec.spec s
   Parun.Codec.AlternativeCostSpec.spec s
   Parun.Codec.AmassKindSpec.spec s

@@ -28,6 +28,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AlsoCommander as AlsoCommander
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
@@ -35,6 +36,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
@@ -101,6 +103,7 @@ designations settings deck =
         [a, b] | choosesBackground b && isBackground a -> named
         [a, b] | isDoctorsCompanion a && isTheDoctor b -> named
         [a, b] | isDoctorsCompanion b && isTheDoctor a -> named
+        [a, b] | admitsBeside settings a b || admitsBeside settings b a -> named
         _ -> Map.empty
 
 -- | Each designation of a commander multiset, in printing order.
@@ -190,6 +193,16 @@ hasType cardType subtype printing =
 
 printedTypes :: Printing.Printing -> Set.Set CardType.CardType
 printedTypes printing = TypeLine.types (Face.typeLine (Card.frontFace (Printing.card printing)))
+
+-- | CR 101.1 / 903.3: `a`, itself a commander, says `b` can also be one. Asked
+-- of either card alone: the permission is `a`'s, whatever `b` says or is.
+admitsBeside :: GameSettings.GameSettings -> Printing.Printing -> Printing.Printing -> Bool
+admitsBeside settings a b =
+  let front = Card.frontFace (Printing.card b)
+      admits rule = case rule of
+        DeckRule.AlsoCommander also -> Foldable.any (\subtype -> Set.member subtype (AlsoCommander.subtypes also)) (TypeLine.subtypes (Face.typeLine front)) || Set.member (Face.name front) (AlsoCommander.names also)
+        _ -> False
+   in soleCommander settings a && Foldable.any admits (Face.deckRules (Card.frontFace (Printing.card a)))
 
 -- | CR 702.124h.
 hasPartner :: Printing.Printing -> Bool

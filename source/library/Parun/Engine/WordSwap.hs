@@ -49,7 +49,8 @@ rewrite pairs predicate = case predicate of
       Children.filterChildren
         (Children.descending (Identity.Identity . rewrite pairs))
           { Children.keyword = Identity.Identity . rewriteKeyword pairs,
-            Children.colorWord = Identity.Identity . TextWord.colorAfter pairs
+            Children.colorWord = Identity.Identity . TextWord.colorAfter pairs,
+            Children.subtypeWord = Identity.Identity . TextWord.subtypeAfter pairs
           }
         predicate
 
