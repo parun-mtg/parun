@@ -161,6 +161,7 @@ import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryAct as EntryAct
+import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryExtent as EntryExtent
@@ -172,6 +173,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.ExcessDestination as ExcessDestination
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangedValue as ExchangedValue
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -317,6 +319,7 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
+import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -377,6 +380,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -1953,8 +1957,33 @@ entries =
        in Instructed
             [ Effect.BindPlayers (BindPlayers.MkBindPlayers (PlayerRef.PlayerHostOfBound Target.selfSlot) player),
               Effect.Search searching {Search.filter = Filter.And [curse, Filter.Not (Filter.Shares Trait.Name worn)], Search.destination = SearchDestination.BattlefieldAttached, Search.subject = Just player}
-            ]
+            ],
+    entry "for each creature attacking you or a planeswalker you control, create a token that's a copy of that creature and that's blocking that creature" $
+      let attacker = slot "attacker"
+          assailants = Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingPlaneswalker PlayerRelation.You]]
+          facing = EntryRiders.defaultValue {EntryRiders.blocking = Just (EntryBlock.Specified attacker)}
+       in Instructed [loop (ObjectRef.EachMatching assailants) attacker False [Effect.CreateCopy (copied (CopyOriginal.OfObject (ObjectRef.InSlot attacker)) you) {CreateCopy.riders = facing, CreateCopy.slot = Just (slot "token")}]],
+    -- CR 509.1h.
+    entry "remove ~ from combat and it can't block this turn. creatures it was blocking that had become blocked by only ~ this combat become unblocked" $
+      Instructed
+        [ Effect.RemoveFromCombat RemoveFromCombat.MkRemoveFromCombat {RemoveFromCombat.removed = ObjectRef.InSlot Target.selfSlot, RemoveFromCombat.unblocking = Unblocking.SoleBlockedUnblocked},
+          Effect.Prohibit Prohibit.MkProhibit {Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Matching Filter.IsSource, Prohibit.what = Prohibition.Block}
+        ],
+    -- CR 120.4a.
+    (after [Target.sacrificedSlot] "~ deals damage equal to the sacrificed artifact's mana value to target creature. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature's controller and you convert ~" (excessive (slot "target"))) {aims = [(slot "target", TargetSlot.required Pool.Creatures Nothing)]}
   ]
+
+-- | Damage by the source to that creature, of the mana value of what was
+-- sacrificed, its excess dealt to the creature's controller; and if there was
+-- any, the source converted.
+excessive :: SlotName.SlotName -> Meaning
+excessive victim =
+  let excess = slot "excess"
+      worth = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.sacrificedSlot (Quantity.Measure Measure.ManaValue))
+      harm = case dealing (ObjectRef.InSlot victim) worth of
+        Effect.DealDamage d -> Effect.DealDamage d {DealDamage.excess = Just ExcessDestination.ToRecipientController, DealDamage.excessTally = Just excess}
+        e -> e
+   in Told [clause [harm], (clause [Effect.Convert (ObjectRef.InSlot Target.selfSlot)]) {Clause.condition = Just (least 1 (Quantity.InSlot excess))}]
 
 -- | A creature that player controls.
 creatureOf :: SlotName.SlotName -> Filter.Filter Keyword.Keyword
@@ -2262,9 +2291,11 @@ events = offered (\m -> case m of Happens c -> Just c; _ -> Nothing)
 
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions =
-  let -- What the last of them puts onto the battlefield is "that creature" after.
+  let -- What the last of them puts onto the battlefield is "that creature" after,
+      -- and what it creates one after another "those tokens".
       entered es s = case reverse es of
         Effect.MoveToZone m : _ | MoveToZone.zone m == Zone.Battlefield, Just to <- MoveToZone.slot m -> s {Scope.antecedent = [to], Scope.arrived = Just to, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert to (Scope.filled s)}
+        Effect.ForEach f : _ | [Effect.CreateCopy c] <- Foldable.toList (ForEach.body f), Just made <- CreateCopy.slot c -> s {Scope.antecedent = [made], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = True, Scope.minted = True, Scope.filled = Set.insert made (Scope.filled s)}
         _ -> s
    in noting entered (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
 
