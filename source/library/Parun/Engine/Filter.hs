@@ -89,6 +89,7 @@ import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Lookback as Lookback
@@ -1779,7 +1780,7 @@ readsUndefinedChoice context predicate = case predicate of
   Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading (const True)) (sourceChosenSubtype context))
   Filter.HasChosenCardType ordinal -> Maybe.isNothing (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
-  Filter.NameBeginsWithChosenLetter -> Maybe.isNothing (sourceChosenNumber context)
+  Filter.NameHasChosenLetter _ -> Maybe.isNothing (sourceChosenNumbers context)
   Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
   Filter.HeldBy _ (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> Map.notMember SourcePlayer.Chosen (sourcePlayers context)
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsUndefinedChoice context)) predicate))
@@ -1813,6 +1814,7 @@ measureOf measure = case measure of
   Measure.PrintedToughness -> printedToughness
   Measure.ManaValue -> manaValue
   Measure.ColorCount -> Just . toInteger . Set.size . colors
+  Measure.NameCount -> Just . toInteger . Set.size . names
   Measure.CreatureTypeCount -> Just . toInteger . Set.size . Set.filter Subtype.Engine.isCreatureType . subtypes
   Measure.CardTypeCount -> Just . toInteger . Set.size . cardTypes
   -- CR 306.5: only a planeswalker has loyalty. Off the battlefield it is the
@@ -2455,7 +2457,14 @@ matches context view predicate = case predicate of
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
   Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
-  Filter.NameBeginsWithChosenLetter -> maybe False (\n -> Foldable.any (NameWords.beginsWithLetterAt n . CardName.unwrap) (names view)) (sourceChosenNumber context)
+  -- Any of the letters chosen, for a card choosing two (Leading Performance).
+  Filter.NameHasChosenLetter place ->
+    let holds n name = case place of
+          LetterPlace.AtStart -> NameWords.beginsWithLetterAt n (CardName.unwrap name)
+          LetterPlace.InFirstWord -> NameWords.firstWordHasLetterAt n name
+          LetterPlace.Anywhere -> Foldable.any ((== Just n) . NameWords.letterPosition) (Text.unpack (CardName.unwrap name))
+     in Foldable.any (\n -> Foldable.any (holds n) (names view)) (foldMap NonEmpty.toList (sourceChosenNumbers context))
+  Filter.NameBeginsWithAny letters -> Foldable.any (maybe False (\c -> Text.elem c (Text.toUpper letters)) . NameWords.initial . CardName.unwrap) (names view)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
   -- Parun.FilterSpec's "an object showing a listed name among others"). False
   -- for a code the rule does not name, which Parun.Codec.Expansion.make keeps
@@ -2775,6 +2784,7 @@ matches context view predicate = case predicate of
   -- CR 119.1: False wherever it is reached, likewise: no View carries a life
   -- total.
   Filter.HasLife _ -> False
+  Filter.HasPlayerCounters {} -> False
   -- False wherever it is reached, likewise: bakePerspective reframes it.
   Filter.FromPerspective (FilterPerspective.OfBound _) _ -> False
   -- CR 109.5 reframed to the candidate's own holder.
@@ -3370,6 +3380,7 @@ manaValueThresholds predicate = case predicate of
     Operand.Literal n -> case Measures.measure m of
       Measure.ManaValue -> [n]
       Measure.ColorCount -> []
+      Measure.NameCount -> []
       Measure.CreatureTypeCount -> []
       Measure.CardTypeCount -> []
       Measure.Loyalty -> []
@@ -3427,7 +3438,8 @@ manaValueThresholds predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
   Filter.NameContains _ -> []
-  Filter.NameBeginsWithChosenLetter -> []
+  Filter.NameHasChosenLetter _ -> []
+  Filter.NameBeginsWithAny _ -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
@@ -3474,6 +3486,7 @@ manaValueThresholds predicate = case predicate of
   -- The margin bounds a COUNT OF CARDS in a zone, not a mana value.
   Filter.CardsInZone _ _ f -> manaValueThresholds f
   Filter.HasLife _ -> []
+  Filter.HasPlayerCounters {} -> []
   Filter.FromPerspective _ f -> manaValueThresholds f
   Filter.HoldsBoundAtLeast held -> manaValueThresholds (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
@@ -3595,7 +3608,8 @@ statesAQuality predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
   Filter.NameContains _ -> True
-  Filter.NameBeginsWithChosenLetter -> True
+  Filter.NameHasChosenLetter _ -> True
+  Filter.NameBeginsWithAny _ -> True
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
   Filter.HasKeywordFamily _ -> True
@@ -3643,6 +3657,7 @@ statesAQuality predicate = case predicate of
   Filter.IsControllerOfBound _ -> True
   Filter.CardsInZone {} -> True
   Filter.HasLife _ -> True
+  Filter.HasPlayerCounters {} -> True
   Filter.FromPerspective {} -> True
   Filter.HoldsBoundAtLeast {} -> True
   Filter.TappedForManaThisTurn _ -> True
@@ -3792,7 +3807,8 @@ readsSourceValues predicate = case predicate of
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
   Filter.NameContains _ -> False
-  Filter.NameBeginsWithChosenLetter -> True
+  Filter.NameHasChosenLetter _ -> True
+  Filter.NameBeginsWithAny _ -> False
   Filter.HasNameOriginallyPrintedIn _ -> False
   -- A keyword's own Filter is compared, never matched, so nothing inside it
   -- reads the context.
@@ -3841,6 +3857,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsControllerOfBound _ -> False
   Filter.CardsInZone _ _ f -> readsSourceValues f
   Filter.HasLife _ -> False
+  Filter.HasPlayerCounters {} -> False
   Filter.FromPerspective _ f -> readsSourceValues f
   Filter.HoldsBoundAtLeast held -> readsSourceValues (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> readsSourceValues f
@@ -3951,7 +3968,8 @@ talliesWhatHappened predicate = case predicate of
   Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
   Filter.NameContains {} -> False
-  Filter.NameBeginsWithChosenLetter {} -> False
+  Filter.NameHasChosenLetter {} -> False
+  Filter.NameBeginsWithAny {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False
@@ -3996,6 +4014,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsControllerOfBound {} -> False
   Filter.CardsInZone {} -> False
   Filter.HasLife {} -> False
+  Filter.HasPlayerCounters {} -> False
   Filter.FromPerspective {} -> False
   Filter.HoldsBoundAtLeast {} -> False
   Filter.TappedForManaThisTurn {} -> False

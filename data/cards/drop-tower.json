@@ -1,0 +1,70 @@
+{
+  "faces": [
+    {
+      "name": "Drop Tower",
+      "oracleText": "Visit — Target creature gains flying until end of turn, or until any player rolls a 1, whichever comes first.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Visit"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurnOrEvent",
+                            "value": {
+                              "type": "DieRolled",
+                              "value": {
+                                "result": {
+                                  "type": "Stated",
+                                  "value": 1
+                                },
+                                "roller": "AnyPlayer"
+                              }
+                            }
+                          },
+                          "modification": {
+                            "type": "GainKeyword",
+                            "value": {
+                              "type": "Flying"
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Attraction"
+        ],
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

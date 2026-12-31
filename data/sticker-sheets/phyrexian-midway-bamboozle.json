@@ -1,0 +1,76 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Attacks",
+              "value": {
+                "type": "Attacker",
+                "value": {}
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "GainPlayerCounters",
+                          "value": {
+                            "kind": "Ticket",
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "keywords": [
+        {
+          "type": "Undying"
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Phyrexian Midway Bamboozle",
+  "names": [
+    "Phyrexian",
+    "Midway",
+    "Bamboozle"
+  ],
+  "number": 18,
+  "oracleText": "{TK}{TK} — Whenever this creature attacks, you get {TK}.\n{TK}{TK}{TK} — Undying (When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)\n{TK}{TK} — 4/2\n{TK}{TK}{TK}{TK}{TK} — 6/9",
+  "powerToughness": [
+    {
+      "power": 4,
+      "tickets": 2,
+      "toughness": 2
+    },
+    {
+      "power": 6,
+      "tickets": 5,
+      "toughness": 9
+    }
+  ]
+}

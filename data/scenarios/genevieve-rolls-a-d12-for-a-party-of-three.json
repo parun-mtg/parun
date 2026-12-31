@@ -1,0 +1,142 @@
+{
+  "description": "Genevieve, Conniving Dragon: a party of three rolls a d12 and makes that many Treasures",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Genevieve, Conniving Dragon",
+            "label": "gen",
+            "ready": true
+          },
+          {
+            "card": "Merfolk Looter",
+            "label": "l",
+            "ready": true
+          },
+          {
+            "card": "Soul Warden",
+            "label": "c",
+            "ready": true
+          },
+          {
+            "card": "Elvish Warrior",
+            "label": "w",
+            "ready": true
+          },
+          {
+            "card": "Elvish Warrior",
+            "label": "w2",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "BeginningOfCombat",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "BeginningOfCombat",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "RollDie",
+            "offer": {
+              "sides": 12
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "BeginningOfCombat",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "RollDie",
+          "with": 5
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "BeginningOfCombat",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Treasure Token",
+          "count": 5,
+          "zone": "Battlefield",
+          "player": "alice"
+        }
+      }
+    }
+  ]
+}

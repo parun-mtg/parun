@@ -66,6 +66,7 @@ import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.AttackedBy as AttackedBy
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BecomesBlocked as BecomesBlocked
@@ -261,6 +262,7 @@ import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -625,7 +627,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.OneAmong _ inner -> objectRefSlots inner
   ObjectRef.ChosenPermanents choice -> joinSlots (filterSlotsOf (ChosenPermanents.filter choice) : fmap quantitySlots (chosenPermanentsQuantities choice))
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
-  ObjectRef.AttackedBy slot -> Map.singleton slot SlotArity.Many
+  ObjectRef.AttackedBy (AttackedBy.MkAttackedBy slot _) -> Map.singleton slot SlotArity.Many
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
   ObjectRef.LastDamagerController filter_ -> filterSlotsOf filter_
   ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by _) ->
@@ -843,7 +845,7 @@ effectPlayerRefs effect = case effect of
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease ref _ _) -> [ref]
   Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _) -> [creator]
-  Effect.Conjure x -> [Conjure.conjurer x]
+  Effect.Conjure x -> Conjure.conjurer x : Foldable.toList (Conjure.owner x)
   Effect.CreateCopy x -> [CreateCopy.creator x]
   Effect.BecomeCopy x -> foldMap durationPlayerRefs (BecomeCopy.duration x)
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ copier _ _ _) -> [copier]
@@ -954,7 +956,7 @@ effectPlayerRefs effect = case effect of
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _) -> [ref]
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _ likeness) -> ref : foldMap (objectRefPlayerRefs . NameLikeness.objectOf) likeness
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
     QualityChooser.EachPlayer ref _ -> [ref]
@@ -1149,8 +1151,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.RerollStoredResults slot -> oneSlot slot
   -- CR 201.4's name is not an object, so the choice binds no slot. No card's
   -- restriction Filter reads one, so it is not reported. The group is the
-  -- names' source.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
+  -- names' source, and the likeness's object is what a name is measured by.
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _ likeness) -> joinTwo (foldMap (\y -> Map.singleton y SlotArity.Many) among) (maybe Map.empty (objectRefSlots . NameLikeness.objectOf) likeness)
   Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton y SlotArity.Many) (ChooseQuality.among choice)
   -- No slot: the card comes from outside the game, where CR 400.11c lets
   -- nothing target.
@@ -1225,6 +1227,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Guess guess -> case Guess.subject guess of
     GuessSubject.Cards cards -> filterSlotsOf (CardGuess.proposition cards)
     GuessSubject.SecretNumber _ -> Map.empty
+    GuessSubject.Permanent among secret _ -> insertOne secret (filterSlotsOf among)
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> quantitySlots quantity
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -1471,7 +1474,7 @@ durationPlayerRefs duration = case duration of
   Duration.UntilEndOfCombat -> []
   Duration.UntilEndOfCombatOnYourNextTurn -> []
   Duration.UntilUsed _ _ -> []
-  Duration.UntilEvent _ -> []
+  Duration.UntilEvent _ _ -> []
 
 -- CR 610.3: the one object whose leaving ends the move.
 moveDurationSlots :: MoveDuration.MoveDuration -> Map.Map SlotName.SlotName SlotArity.SlotArity
@@ -1506,14 +1509,15 @@ durationSlots duration = case duration of
   Duration.UntilUsed _ _ -> Map.empty
   -- CR 611.2a: a criterion may name a seat by slot, which
   -- Parun.Engine.Expiry.arm bakes.
-  Duration.UntilEvent DurationEvent.SourceTurnedFaceDown -> Map.empty
-  Duration.UntilEvent DurationEvent.Planeswalked {} -> Map.empty
-  Duration.UntilEvent DurationEvent.SourceExiledCard -> Map.empty
-  Duration.UntilEvent DurationEvent.SourceLeftBattlefield -> Map.empty
-  Duration.UntilEvent (DurationEvent.SpellCast criterion) -> filterSlotsOf criterion
+  Duration.UntilEvent DurationEvent.SourceTurnedFaceDown _ -> Map.empty
+  Duration.UntilEvent (DurationEvent.Planeswalked _) _ -> Map.empty
+  Duration.UntilEvent DurationEvent.SourceExiledCard _ -> Map.empty
+  Duration.UntilEvent DurationEvent.SourceLeftBattlefield _ -> Map.empty
+  Duration.UntilEvent (DurationEvent.SpellCast criterion) _ -> filterSlotsOf criterion
   -- CR 601.2i / 400.7: baked the same way.
-  Duration.UntilEvent (DurationEvent.BoundCardCast slot) -> oneSlot slot
-  Duration.UntilEvent (DurationEvent.CardCast _) -> Map.empty
+  Duration.UntilEvent (DurationEvent.BoundCardCast slot) _ -> oneSlot slot
+  Duration.UntilEvent (DurationEvent.CardCast _) _ -> Map.empty
+  Duration.UntilEvent (DurationEvent.DieRolled _) _ -> Map.empty
 
 conditionSlots :: Condition.Type.Condition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 conditionSlots condition = case condition of
@@ -2260,7 +2264,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.UntilEndOfCombat -> True
   Duration.UntilEndOfCombatOnYourNextTurn -> True
   Duration.UntilUsed _ _ -> True
-  Duration.UntilEvent _ -> True
+  Duration.UntilEvent _ _ -> True
 
 conditionSlotsAreExhaustive :: Condition.Type.Condition -> Bool
 conditionSlotsAreExhaustive condition = case condition of
@@ -2540,7 +2544,7 @@ boundSlots effect = case effect of
   -- The tokens this Create minted (CR 603.7c).
   Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
   -- The conjured cards.
-  Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _ _) -> foldMap Set.singleton mSlot
+  Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _ _ _) -> foldMap Set.singleton mSlot
   -- The copy tokens minted.
   Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _) -> foldMap Set.singleton mSlot
   -- CR 400.7h: the spell the offered cast put on the stack.
@@ -2579,6 +2583,7 @@ boundSlots effect = case effect of
   Effect.Guess guess -> Set.insert (Guess.right guess) $ case Guess.subject guess of
     GuessSubject.Cards cards -> Set.singleton (CardGuess.slot cards)
     GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
+    GuessSubject.Permanent _ _ slot -> Set.singleton slot
   Effect.Scry {} -> Set.empty
   -- CR 400.7: the incarnations the graveyard moves minted.
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot
@@ -2921,16 +2926,20 @@ battlefieldMatching resolution gs filter_ =
 
 -- CR 508.1b / 608.2h: the player or planeswalker each creature the slot holds
 -- is attacking, live or as last known. A creature attacking a battle, or
--- nothing (CR 506.4c), names nothing: Raid Bombardment's ruling (2023-09-01). A
+-- nothing (CR 506.4c), names nothing: Raid Bombardment's ruling (2023-09-01),
+-- save where the reference counts battles (Battle Myrsphere). A
 -- permanent answers by its card types now, not by the announcement (CR 506.4e;
 -- planeswalker-combat/cr-506-4e-raid-bombardment-damages-a-planeswalker-attacked-as-a-battle).
-attackedBy :: Resolution.Resolution -> GameState.GameState -> SlotName.SlotName -> [Recipient.Recipient]
-attackedBy resolution gs slot =
-  let planeswalker oid = if Projection.isPlaneswalkerOf oid gs then Just (Recipient.ToPlaneswalker oid) else Nothing
+attackedBy :: Resolution.Resolution -> GameState.GameState -> AttackedBy.AttackedBy -> [Recipient.Recipient]
+attackedBy resolution gs (AttackedBy.MkAttackedBy slot battles) =
+  let permanent oid
+        | Projection.isPlaneswalkerOf oid gs = Just (Recipient.ToPlaneswalker oid)
+        | battles && Projection.isBattleOf oid gs = Just (Recipient.ToBattle oid)
+        | otherwise = Nothing
       attacked target = case target of
         AttackTarget.OfPlayer pid -> Just (Recipient.ToPlayer pid)
-        AttackTarget.OfPlaneswalker oid -> planeswalker oid
-        AttackTarget.OfBattle oid -> planeswalker oid
+        AttackTarget.OfPlaneswalker oid -> permanent oid
+        AttackTarget.OfBattle oid -> permanent oid
    in ListUtils.nubOrd (Maybe.mapMaybe (\x -> attacked =<< Game.attackTargetWithLastKnown x gs) (objectRefObjects resolution gs (ObjectRef.InSlot slot)))
 
 -- The objects an ObjectRef names during a resolution, for every arm whose
@@ -3630,6 +3639,7 @@ originalQuantities :: CopyOriginal.CopyOriginal card -> [Quantity.Type.Quantity]
 originalQuantities original = case original of
   CopyOriginal.OfObject {} -> []
   CopyOriginal.Named {} -> []
+  CopyOriginal.ChosenName -> []
   CopyOriginal.Defined {} -> []
   CopyOriginal.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
 

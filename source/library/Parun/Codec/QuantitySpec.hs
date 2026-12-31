@@ -127,6 +127,18 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied TurnTally.PlanarDieRolls (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"PlanarDieRollsThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "DiceRolledThisTurn" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.DiceRolled Comparison.AtLeast 6) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"DiceRolledThisTurn\",\"value\":{\"comparison\":\"AtLeast\",\"result\":6,\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+  Spec.it s "AttractionsVisitedThisTurn" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied TurnTally.AttractionsVisited (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"AttractionsVisitedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "LettersInName counts one letter" $
     CommonSpec.assertCodec
       s
@@ -176,6 +188,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.ManaSymbolCount (ManaSymbolKind.ColoredSymbol (Just Color.Blue)))
       " {\"type\":\"ManaSymbolCount\",\"value\":{\"type\":\"ColoredSymbol\",\"value\":\"Blue\"}} "
+  Spec.it s "GenericMana" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      Quantity.GenericMana
+      " {\"type\":\"GenericMana\"} "
   -- A number an earlier effect of the same resolution bound into a slot. Unlike
   -- X it carries the slot name on the wire, nested under Plus here since
   -- composition is where a recursive decoder loses a payload.

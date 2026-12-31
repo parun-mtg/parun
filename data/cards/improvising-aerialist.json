@@ -74,73 +74,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindObjects",
-                        "value": {
-                          "objects": {
-                            "type": "TopOfLibraryUntil",
-                            "value": {
-                              "count": {
-                                "type": "Literal",
-                                "value": 1
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "HasKeyword",
-                                      "value": {
-                                        "type": "Flying"
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
-                            }
-                          },
-                          "slot": "walked"
-                        }
-                      },
-                      {
-                        "type": "BindObjects",
-                        "value": {
-                          "objects": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "HasKeyword",
-                                      "value": {
-                                        "type": "Flying"
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              "slot": "walked"
-                            }
-                          },
-                          "slot": "topmost"
-                        }
-                      },
-                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -171,8 +104,35 @@
                             }
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "topmost"
+                            "type": "TopOfLibrary",
+                            "value": {
+                              "count": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasKeyword",
+                                      "value": {
+                                        "type": "Flying"
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            }
                           }
                         }
                       }

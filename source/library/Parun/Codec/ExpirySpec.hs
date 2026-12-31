@@ -237,5 +237,5 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
     CommonSpec.assertCodec
       s
       Expiry.codec
-      (Expiry.OnEvent (EventExpiry.MkEventExpiry (PlayerId.MkPlayerId 0) DurationEvent.SourceTurnedFaceDown))
+      (Expiry.OnEvent (EventExpiry.MkEventExpiry (PlayerId.MkPlayerId 0) DurationEvent.SourceTurnedFaceDown WhileLimit.Unlimited))
       " {\"type\":\"OnEvent\",\"value\":{\"controller\":0,\"event\":{\"type\":\"SourceTurnedFaceDown\"}}} "

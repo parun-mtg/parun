@@ -13,8 +13,11 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -34,6 +37,12 @@ isEngaged f = case f of
   Filter.Or fs -> not (Foldable.null fs) && Foldable.all isEngaged fs
   _ -> False
 
+-- | What blocked its creatures earlier, where that is all it says.
+fighting :: Conjunct -> Maybe Conjunct
+fighting f = case f of
+  Filter.DeclaredThisTurn _ (DeclaredRole.BlockedBy (Just (_, g))) -> Just g
+  _ -> Nothing
+
 -- | Whether it says whom its creatures are attacking, or what blocks them.
 isAttacking :: Conjunct -> Bool
 isAttacking f = case f of
@@ -43,13 +52,26 @@ isAttacking f = case f of
   Filter.Or fs -> not (Foldable.null fs) && Foldable.all isAttacking fs
   _ -> False
 
--- | " blocking it", " that's attacking you": "it" is the source or the object
--- named last.
+-- | " blocking it", " that's attacking you", " it blocked this turn": "it" is the
+-- source or the object named last.
 clause :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
 clause number =
   let being = case number of
         Oracle.Filter.Singular -> " that's "
         Oracle.Filter.Plural -> " that are "
+      were = case number of
+        Oracle.Filter.Singular -> "was"
+        Oracle.Filter.Plural -> "were"
+      -- What was put onto the battlefield blocking never blocked (CR 509.4).
+      before slot word = do
+        (window, lately) <- [(AttackWindow.ThisTurn, " this turn"), (AttackWindow.ThisCombat, " this combat")]
+        let itself = if slot == Target.selfSlot then Filter.IsSource else Filter.IsBound slot
+            declared = Filter.DeclaredThisTurn window
+            by = declared (DeclaredRole.BlockedBy (Just (BlockRoads.ExceptEntering, itself)))
+        [ Grammar.exactly (" " <> word <> " blocked" <> lately) by,
+          Grammar.exactly (" that " <> were <> " blocked by " <> word <> lately) by,
+          Grammar.exactly (" that blocked or " <> were <> " blocked by " <> word <> lately) (Filter.Or [declared (DeclaredRole.Blocked (Just itself)), by])
+          ]
       fought :: [(String, Conjunct)]
       fought = foldMap (named Target.selfSlot) ["~"] <> fmap (\host -> ("blocking " <> host, Filter.IsBlocking (Just Filter.IsHostOfSource))) ["enchanted creature", "equipped creature"]
       named slot word =
@@ -74,7 +96,8 @@ clause number =
       said s =
         Grammar.choice $
           foldMap (\(w, f) -> [Grammar.exactly (" " <> w) f, Grammar.exactly (being <> w) f]) (fought <> aimed <> pressed s <> foldMap (\slot -> named slot "it") (last_ s) <> foldMap (\slot -> named slot "that creature") (others s))
-            <> foldMap (\slot -> [Grammar.exactly " it's blocking" (attackers slot)]) (last_ s)
+            <> foldMap (\slot -> Grammar.exactly " it's blocking" (attackers slot) : before slot "it") (last_ s)
+            <> foldMap (\slot -> before slot "that creature") (others s)
             <> [Grammar.exactly " ~ is blocking" (attackers Target.selfSlot), Grammar.exactly (being <> "attacking alone") (Filter.IsAttacking (Just AloneAmong.EveryAttacker))]
       holding = Grammar.expecting (Grammar.anyOf (fmap Grammar.verbatim ["attacking", "block"]))
    in holding Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (said s) s t, Grammar.render = \s f -> Grammar.render (said s) s f}

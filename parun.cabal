@@ -266,6 +266,8 @@ library
     Parun.Codec.AttackCostSpec
     Parun.Codec.AttackCount
     Parun.Codec.AttackCountSpec
+    Parun.Codec.AttackedBy
+    Parun.Codec.AttackedBySpec
     Parun.Codec.AttackedDuring
     Parun.Codec.AttackedDuringSpec
     Parun.Codec.AttackedSubject
@@ -1267,6 +1269,8 @@ library
     Parun.Codec.LethalDamage
     Parun.Codec.LethalDamageSpec
     Parun.Codec.LetterCount
+    Parun.Codec.LetterPlace
+    Parun.Codec.LetterPlaceSpec
     Parun.Codec.LibraryDeparture
     Parun.Codec.LibraryDepartureSpec
     Parun.Codec.LibraryDepth
@@ -1465,6 +1469,7 @@ library
     Parun.Codec.NamedCopySource
     Parun.Codec.NamedCopySourceSpec
     Parun.Codec.NameInsertion
+    Parun.Codec.NameLikeness
     Parun.Codec.NamesAre
     Parun.Codec.NamesAreSpec
     Parun.Codec.NameSource
@@ -2238,6 +2243,8 @@ library
     Parun.Codec.ViewIsSpec
     Parun.Codec.Viewpoint
     Parun.Codec.ViewpointSpec
+    Parun.Codec.VisitRoll
+    Parun.Codec.VisitRollSpec
     Parun.Codec.Vote
     Parun.Codec.VoteChoices
     Parun.Codec.Voted
@@ -2410,6 +2417,7 @@ library
     Parun.Engine.Detain
     Parun.Engine.Devotion
     Parun.Engine.Dice
+    Parun.Engine.DieResult
     Parun.Engine.Discover
     Parun.Engine.DraftNote
     Parun.Engine.Driver
@@ -3085,6 +3093,7 @@ library
     Parun.Types.AttackCost
     Parun.Types.AttackCostScope
     Parun.Types.AttackCount
+    Parun.Types.AttackedBy
     Parun.Types.AttackedDuring
     Parun.Types.AttackedSubject
     Parun.Types.AttackedTrigger
@@ -3701,6 +3710,7 @@ library
     Parun.Types.LentKeyword
     Parun.Types.LethalDamage
     Parun.Types.LetterCount
+    Parun.Types.LetterPlace
     Parun.Types.LibraryDeparture
     Parun.Types.LibraryDepth
     Parun.Types.LibraryPlacement
@@ -3830,6 +3840,7 @@ library
     Parun.Types.NameChooser
     Parun.Types.NamedCopySource
     Parun.Types.NameInsertion
+    Parun.Types.NameLikeness
     Parun.Types.NameReading
     Parun.Types.NamesAre
     Parun.Types.NameSource
@@ -4362,6 +4373,7 @@ library
     Parun.Types.Viewpoint
     Parun.Types.Violation
     Parun.Types.Visibility
+    Parun.Types.VisitRoll
     Parun.Types.Vote
     Parun.Types.VoteChoices
     Parun.Types.Voted

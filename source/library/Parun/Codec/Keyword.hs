@@ -53,6 +53,7 @@ codec =
       Arm.nullary "FirstStrike" Keyword.FirstStrike,
       Arm.nullary "LastStrike" Keyword.LastStrike,
       Arm.nullary "TripleStrike" Keyword.TripleStrike,
+      Arm.nullary "AlphaStrike" Keyword.AlphaStrike,
       Arm.nullary "Flash" Keyword.Flash,
       Arm.nullary "Flying" Keyword.Flying,
       Arm.nullary "Haste" Keyword.Haste,
@@ -282,6 +283,7 @@ tagOf x = case x of
   Keyword.FirstStrike {} -> "FirstStrike"
   Keyword.LastStrike {} -> "LastStrike"
   Keyword.TripleStrike {} -> "TripleStrike"
+  Keyword.AlphaStrike {} -> "AlphaStrike"
   Keyword.Flash {} -> "Flash"
   Keyword.Flying {} -> "Flying"
   Keyword.Haste {} -> "Haste"

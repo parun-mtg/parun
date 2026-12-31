@@ -1,0 +1,173 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Leaves",
+              "value": {}
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Draw",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Enters",
+              "value": {
+                "permanent": {
+                  "type": "Matching",
+                  "value": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "Controller",
+                          "relation": "You"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "CardType",
+                              "value": {
+                                "cardType": "Creature",
+                                "mode": "InAddition"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "self"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "CreatureSubtype",
+                              "value": {
+                                "mode": "InAddition",
+                                "subtype": "Eldrazi"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "self"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "SetBasePowerToughness",
+                              "value": {
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 13
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 13
+                                }
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "self"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 5
+    }
+  ],
+  "art": 3,
+  "name": "Cool Fluffy Loxodon",
+  "names": [
+    "Cool",
+    "Fluffy",
+    "Loxodon"
+  ],
+  "number": 28,
+  "oracleText": "{TK}{TK} — When this permanent leaves the battlefield, draw a card.\n{TK}{TK}{TK}{TK}{TK} — Whenever a creature enters under your control, this permanent becomes a 13/13 Eldrazi creature in addition to its other types until end of turn.\n{TK}{TK} — 4/2\n{TK}{TK}{TK}{TK} — 5/6",
+  "powerToughness": [
+    {
+      "power": 4,
+      "tickets": 2,
+      "toughness": 2
+    },
+    {
+      "power": 5,
+      "tickets": 4,
+      "toughness": 6
+    }
+  ]
+}

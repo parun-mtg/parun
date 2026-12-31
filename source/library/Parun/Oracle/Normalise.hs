@@ -50,9 +50,9 @@ normalise line name =
 --
 -- A named character's "he", "she" or "him" is written "it", as the renderer
 -- writes the source, and "his owner" and "her owner" "its owner", as with its
--- sneak or additional cost. "Her" is also a possessive, so it is written "it"
--- only after "counter on" or "counters on" (Mockingbird, Bobbi Morse) and in
--- "put her into" (God-Eternal Bontu).
+-- sneak or additional cost or its combat damage. "Her" is also a possessive, so
+-- it is written "it" only after "counter on" or "counters on" (Mockingbird, Bobbi
+-- Morse) and in "put her into" (God-Eternal Bontu).
 --
 -- A legendary card or a planeswalker goes by its 'givenNames' too.
 selfReferences :: TypeLine.TypeLine -> CardName.CardName -> Text.Text -> Text.Text
@@ -130,7 +130,7 @@ referring names given text =
       -- A quotation never runs over a line break.
       marked = Text.intercalate (Text.pack "\"") . List.zipWith id (cycle [unquoted, quoted]) . Text.Extra.splitOn (pure '"')
       named = Text.intercalate (Text.pack "\n") (fmap marked (Text.Extra.splitOn (pure '\n') text))
-      pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("counter on her", "counter on it"), ("counters on her", "counters on it"), ("put her into", "put it into")] <> (do whose <- ["his", "her"]; what <- [" owner", " sneak cost", " additional cost", " other types"]; pure (whose <> what, "its" <> what))
+      pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("counter on her", "counter on it"), ("counters on her", "counters on it"), ("put her into", "put it into")] <> (do whose <- ["his", "her"]; what <- [" owner", " sneak cost", " additional cost", " other types", " combat damage"]; pure (whose <> what, "its" <> what))
    in Foldable.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 
 -- | Every occurrence of the needle standing as whole words replaced, so a card

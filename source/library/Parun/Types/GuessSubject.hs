@@ -3,7 +3,10 @@
 module Parun.Types.GuessSubject where
 
 import qualified Parun.Types.CardGuess as CardGuess
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.NumberGuess as NumberGuess
+import qualified Parun.Types.SlotName as SlotName
 
 -- | What a Parun.Types.Guess is about.
 data GuessSubject
@@ -11,4 +14,6 @@ data GuessSubject
     Cards CardGuess.CardGuess
   | -- | CR 608.2d: which number was secretly chosen for the source, revealed once guessed.
     SecretNumber NumberGuess.NumberGuess
+  | -- | CR 608.2d: which of the matching permanents the first slot secretly holds; the second binds the guess.
+    Permanent (Filter.Filter Keyword.Keyword) SlotName.SlotName SlotName.SlotName
   deriving (Eq, Ord, Show)

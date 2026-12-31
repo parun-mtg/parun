@@ -65,6 +65,6 @@ data Duration
     UntilPaid UntilPaid.UntilPaid
   | -- | CR 611.2a: "the next ...", until used or as limited; the slot binds the spell using it up.
     UntilUsed (Maybe SlotName.SlotName) WhileLimit.WhileLimit
-  | -- | CR 611.2a: "until" this event happens.
-    UntilEvent DurationEvent.DurationEvent
+  | -- | CR 611.2a: "until" this event happens, or as limited.
+    UntilEvent DurationEvent.DurationEvent WhileLimit.WhileLimit
   deriving (Eq, Ord, Show)

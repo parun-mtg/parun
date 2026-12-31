@@ -14,6 +14,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AttachedToBound as AttachedToBound
+import qualified Parun.Types.AttackedBy as AttackedBy
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chooser as Chooser
@@ -462,7 +463,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.Specific (Set.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 5])) " {\"type\":\"Specific\",\"value\":[3,5]} "
   -- CR 508.1b: the attacker's slot, a bare string.
   Spec.it s "AttackedBy" $
-    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.AttackedBy (SlotName.MkSlotName (Text.pack "self"))) " {\"type\":\"AttackedBy\",\"value\":\"self\"} "
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.AttackedBy (AttackedBy.MkAttackedBy (SlotName.MkSlotName (Text.pack "self")) False)) " {\"type\":\"AttackedBy\",\"value\":{\"slot\":\"self\"}} "
   -- CR 303.4b: a record of the attached object's slot and an optional filter.
   Spec.it s "HostOfBound" $
     CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound (SlotName.MkSlotName (Text.pack "self")) Nothing False)) " {\"type\":\"HostOfBound\",\"value\":{\"slot\":\"self\"}} "

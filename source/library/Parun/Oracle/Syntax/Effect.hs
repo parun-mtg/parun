@@ -195,6 +195,8 @@ stated =
     Grammar.only Dealing.shieldless,
     Grammar.only Restricting.prohibited,
     Restricting.peaceful,
+    Grammar.only Restricting.detained,
+    Grammar.only Restricting.taxed,
     Grammar.only Restricting.dormant,
     Grammar.only Restricting.asleep,
     Grammar.only Restricting.barred,
@@ -214,6 +216,9 @@ stated =
     Combat.required,
     Combat.elided,
     Grammar.only Combat.obstructed,
+    Grammar.only Combat.reselected,
+    Grammar.only (Combat.diverted Mood.Stated),
+    Grammar.only (Restricting.unimpeded False),
     Grammar.only (Combat.dispatched quotation),
     Grammar.only assailing,
     Grammar.only Combat.homing,
@@ -275,7 +280,7 @@ statements mood =
     KeywordAction.kept mood
   ]
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
-    <> (Monad.guard (mood == Mood.Had) *> [Combat.compelled])
+    <> (Monad.guard (mood == Mood.Had) *> [Combat.compelled, Grammar.only (Combat.diverted mood), Grammar.only (Restricting.unimpeded True)])
     <> (Monad.guard (mood == Mood.Stated) *> [Changing.shielded quotation])
     <> [ Changing.change quotation mood,
          Perpetual.change quotation mood,
@@ -360,6 +365,8 @@ commands mood =
     Grammar.only Hand.plucked,
     Grammar.only (Scope.rarely Offer.wholesale),
     Grammar.only Choosing.choose,
+    Grammar.only Choosing.letter,
+    Grammar.only Choosing.randomly,
     Grammar.only (Chance.taken Count.amount),
     Hand.purge,
     Grammar.only Hand.weed,
@@ -375,6 +382,7 @@ commands mood =
     Conjuring.heists,
     Grammar.only severally,
     Grammar.only Conjuring.conjuresBoth,
+    Grammar.only Conjuring.strews,
     Prevention.prevention rider
   ]
 
@@ -951,7 +959,8 @@ chosen =
           (dash "choose one that hasn't been chosen", ModeMemory.ObjectLifetime, exactly 1),
           (dash "choose one that hasn't been chosen this turn", ModeMemory.ThisTurn, exactly 1),
           (dash "choose one that wasn't chosen during your last combat", ModeMemory.YourLastCombat, exactly 1),
-          (Text.pack "choose one that hasn't been chosen this turn. ", ModeMemory.ThisTurn, exactly 1)
+          (Text.pack "choose one that hasn't been chosen this turn. ", ModeMemory.ThisTurn, exactly 1),
+          (Text.pack "choose one. ", ModeMemory.NoMemory, exactly 1)
         ]
       -- "Choose one. If ~ was kicked, choose both instead." (CR 700.2), which
       -- number is asked as the spell is cast.

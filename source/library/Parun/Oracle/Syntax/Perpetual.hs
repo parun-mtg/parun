@@ -6,7 +6,6 @@
 module Parun.Oracle.Syntax.Perpetual where
 
 import qualified Control.Monad as Monad
-import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -61,6 +60,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -79,7 +79,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
-import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
+import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
@@ -94,72 +94,44 @@ type Modification = Modification.Modification Changing.Ability
 modify :: ObjectRef.ObjectRef -> Modification -> Effect
 modify r m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = m, ModifyTarget.ref = r, ModifyTarget.each = Nothing}
 
--- | What a change is said of: one description or several, or one picked of what
--- another takes in.
+-- | What a change is said of: one description or several, or one at random of
+-- what another takes in.
 data Subject
   = These [ObjectRef.ObjectRef]
-  | OneOf Pick ObjectRef.ObjectRef
+  | OneOf ObjectRef.ObjectRef
   | -- | "That creature and a random creature card in your hand".
-    Beside Pick ObjectRef.ObjectRef ObjectRef.ObjectRef
+    Beside ObjectRef.ObjectRef ObjectRef.ObjectRef
   deriving (Eq, Show)
-
--- | How one is picked: at random, or the one of a library nearest its top.
-data Pick = Random | Topmost
-  deriving (Eq, Show)
-
--- | One of those, put in a slot. The topmost ends a walk down from the top, which
--- shows no one anything.
-drawing :: Pick -> ObjectRef.ObjectRef -> [Effect]
-drawing pick r =
-  let binding slot ref = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ref, BindObjects.slot = slot, BindObjects.act = Nothing}
-      walk f = ObjectRef.TopOfLibraryUntil TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = Reference.you, TopOfLibraryUntil.filter = f, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing}
-      walked = SlotName.MkSlotName (Text.pack "walked")
-   in case (pick, r) of
-        (Topmost, ObjectRef.EachCardInHiddenZone c) | Just f <- EachCardInHiddenZone.filter c -> [binding walked (walk f), binding (pickedSlot pick) (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong walked f))]
-        _ -> [binding (pickedSlot pick) (ObjectRef.OneAmong CardSelection.AtRandom r)]
-
-pickedSlot :: Pick -> SlotName.SlotName
-pickedSlot pick = SlotName.MkSlotName . Text.pack $ case pick of
-  Random -> "random"
-  Topmost -> "topmost"
-
--- | 'drawing' undone, and what is done after.
-drawn :: [Effect] -> Maybe ((Pick, ObjectRef.ObjectRef), [Effect])
-drawn es =
-  let yours_ f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = Return.related PlayerRelation.You, EachCardInHiddenZone.filter = Just f}
-      checked found n = Monad.guard (uncurry drawing found == take n es) *> Just (found, drop n es)
-   in case es of
-        Effect.BindObjects b : _
-          | ObjectRef.OneAmong CardSelection.AtRandom r <- BindObjects.objects b -> checked (Random, r) 1
-          | ObjectRef.TopOfLibraryUntil t <- BindObjects.objects b -> checked (Topmost, yours_ (TopOfLibraryUntil.filter t)) 2
-        _ -> Nothing
 
 -- | "It perpetually gets +1/+1 and gains haste", "creature cards in your hand
 -- perpetually get +1/+1".
 change :: Grammar [Modification] -> Mood.Mood -> Grammar [Effect]
 change quotation mood =
-  let picked pick = ObjectRef.InSlot (pickedSlot pick)
+  let slot = SlotName.MkSlotName (Text.pack "random")
       make (who, ms) = case who of
         These rs -> modify <$> rs <*> ms
-        OneOf pick r -> drawing pick r <> fmap (modify (picked pick)) ms
-        Beside pick one r -> drawing pick r <> (modify <$> [one, picked pick] <*> ms)
+        OneOf r -> drawing r : fmap (modify (ObjectRef.InSlot slot)) ms
+        Beside one r -> drawing r : (modify <$> [one, ObjectRef.InSlot slot] <*> ms)
+      drawing r = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.OneAmong CardSelection.AtRandom r, BindObjects.slot = slot, BindObjects.act = Nothing}
       match es = do
-        let (random, changes) = maybe (Nothing, es) (Bifunctor.first Just) (drawn es)
+        let (random, changes) = case es of
+              Effect.BindObjects b : rest | ObjectRef.OneAmong CardSelection.AtRandom r <- BindObjects.objects b -> (Just r, rest)
+              _ -> (Nothing, es)
         each <- traverse (\e -> case e of Effect.ModifyTarget m -> Just (ModifyTarget.ref m, ModifyTarget.modification m); _ -> Nothing) changes
         first <- fmap fst (Maybe.listToMaybe each)
         let ms = fmap snd (takeWhile ((== first) . fst) each)
             whom = ListUtils.nubOrd (fmap fst each)
         who <- case (random, whom) of
           (Nothing, _) -> Just (These whom)
-          (Just (pick, r), [_]) -> Just (OneOf pick r)
-          (Just (pick, r), [one, _]) -> Just (Beside pick one r)
+          (Just r, [_]) -> Just (OneOf r)
+          (Just r, [one, _]) -> Just (Beside one r)
           _ -> Nothing
         Just (who, ms)
       -- A change to what a description takes in would turn on itself (CR 611.2c).
       steady (who, ms) = case who of
-        These rs -> not (Foldable.any (\r -> case r of ObjectRef.EachMatching f -> Becoming.disturbed f ms; _ -> False) rs)
-        OneOf _ _ -> True
-        Beside {} -> True
+        These rs -> not (Foldable.any (\r -> case r of ObjectRef.EachMatching f -> Becoming.disturbed f ms; ObjectRef.TopOfLibrary t -> Foldable.length ms > 1 && Becoming.disturbed (TopOfLibrary.filter t) ms; _ -> False) rs)
+        OneOf _ -> True
+        Beside _ _ -> True
       verb number =
         let says one many = if mood == Mood.Had || number == Oracle.Filter.Plural then many else one
          in Grammar.choice
@@ -173,10 +145,14 @@ change quotation mood =
       -- What was moved since it was named is another object (CR 400.7).
       still s who = case who of
         These rs -> not (Foldable.any (\r -> case r of ObjectRef.InSlot x -> Set.member x (Scope.moved s); ObjectRef.EachMatching f -> Scope.gathered s == Just f && Maybe.isJust (Scope.exiled s); _ -> False) rs)
-        OneOf _ _ -> True
-        Beside _ one _ -> still s (These [one])
+        OneOf _ -> True
+        Beside one _ -> still s (These [one])
       said number = Grammar.both (Grammar.after (Grammar.admitting still (subject number)) " perpetually ") (Becoming.joined Becoming.separate (verb number))
-   in Grammar.mentioning " perpetually " . Grammar.embed make match . Grammar.admitting (const steady) $ Grammar.choice (rebased : whichever (said Oracle.Filter.Singular) : fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
+      -- What was picked at random is held where later words speak of it.
+      picking es s = case es of
+        Effect.BindObjects _ : _ -> s {Scope.filled = Set.insert slot (Scope.filled s)}
+        _ -> s
+   in Grammar.mentioning " perpetually " . Reference.noting picking . Grammar.embed make match . Grammar.admitting (const steady) $ Grammar.choice (rebased : whichever (said Oracle.Filter.Singular) : fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
 
 -- | "If it's a creature card, it perpetually gets +1/+1", of a card put into a
 -- hand, where no later instruction finds it to ask about (CR 400.7j): the change
@@ -236,18 +212,9 @@ subject number =
       subtypes = Foldable.concatMap (\f -> case f of Filter.HasSubtype _ -> Noun.callings f; _ -> []) . Noun.conjuncts
       beside =
         Grammar.partial
-          (\(r, (pick, c)) -> Just (Beside pick r c))
-          (\w -> case w of Beside pick r c -> Just (r, (pick, c)); _ -> Nothing)
-          (Grammar.whereSaid [" and a random ", " and the topmost "] (Grammar.both (Grammar.after (Grammar.choice [kindly, Reference.inSlot Reference.that, Reference.inSlot Reference.source]) " and ") picks))
-      picks = Grammar.choice [picking Random (Grammar.before "a random " (cards Oracle.Filter.Singular)), topmost]
-      -- "The topmost creature card in your library", which no one is shown.
-      topmost = Grammar.admitting (const shelved) (picking Topmost (Grammar.before "the topmost " (cards Oracle.Filter.Singular)))
-      shelved (_, r) = case r of
-        ObjectRef.EachCardInHiddenZone c -> EachCardInHiddenZone.zone c == HiddenZone.Library
-        _ -> False
-      picking pick = Grammar.partial (\rs -> case rs of [r] -> Just (pick, r); _ -> Nothing) (\(p, r) -> Monad.guard (p == pick) *> Just [r])
-      -- "The exiled card", of a permanent just exiled.
-      exiled = Reference.noting (\slot x -> x {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing}) (Reference.banished False ["the exiled card"])
+          (\(r, rs) -> case rs of [c] -> Just (Beside r c); _ -> Nothing)
+          (\w -> case w of Beside r c -> Just (r, [c]); _ -> Nothing)
+          (Grammar.mentioning " and a random " (Grammar.both (Grammar.after (Grammar.choice [kindly, Reference.inSlot Reference.that]) " and ") (Grammar.before "a random " (cards Oracle.Filter.Singular))))
       ofYours = Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard"
    in case number of
         Oracle.Filter.Singular ->
@@ -257,9 +224,11 @@ subject number =
               one (Reference.subject number),
               one (Reference.inSlot (ofYours number)),
               these (Grammar.before "each " (cards number)),
+              one (Grammar.before "each " theirs),
               one (Reference.inSlot exiled),
-              Grammar.embed (uncurry OneOf) (\w -> case w of OneOf pick r -> Just (pick, r); _ -> Nothing) picks,
-              Grammar.embed (OneOf Random) (\w -> case w of OneOf Random r -> Just r; _ -> Nothing) (Grammar.before "a random " theirs)
+              one topmost,
+              Grammar.partial (\rs -> case rs of [r] -> Just (OneOf r); _ -> Nothing) (\w -> case w of OneOf r -> Just [r]; _ -> Nothing) (Grammar.before "a random " (cards number)),
+              Grammar.embed OneOf (\w -> case w of OneOf r -> Just r; _ -> Nothing) (Grammar.before "a random " theirs)
             ]
         Oracle.Filter.Plural ->
           Grammar.choice
@@ -268,6 +237,8 @@ subject number =
               one (Reference.subject number),
               one (Reference.inSlot (ofYours number)),
               beside,
+              alongside,
+              crowning,
               these (cards number),
               one banished,
               one owned,
@@ -281,15 +252,47 @@ banished =
   let g = Reference.inSlot . Grammar.admitting (\s slot -> Scope.exiled s == Just (slot, True)) $ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["they"], Grammar.parse = \s t -> foldMap (\(slot, _) -> Grammar.parse (Grammar.exactly "they" slot) s t) (Scope.exiled s), Grammar.render = \s slot -> Grammar.render (Grammar.exactly "they" slot) s slot}
    in Grammar.admitting (\s _ -> Maybe.isJust (Scope.gathered s)) g
 
--- | "Nonland card in that player's hand".
+-- | "~ and that creature", which the event befell.
+alongside :: Grammar Subject
+alongside =
+  Grammar.partial
+    (\(a, b) -> Monad.guard (a /= b) *> Just (These [ObjectRef.InSlot a, ObjectRef.InSlot b]))
+    (\w -> case w of These [ObjectRef.InSlot a, ObjectRef.InSlot b] | a == Target.selfSlot -> Just (a, b); _ -> Nothing)
+    (Grammar.both (Grammar.after Reference.source " and ") Reference.that)
+
+-- | "~ and the topmost creature card in your library without flying".
+crowning :: Grammar Subject
+crowning =
+  Grammar.mentioning " and the topmost " $
+    Grammar.partial
+      (\(slot, r) -> Just (These [ObjectRef.InSlot slot, r]))
+      (\w -> case w of These [ObjectRef.InSlot slot, r@(ObjectRef.TopOfLibrary _)] | slot == Target.selfSlot -> Just (slot, r); _ -> Nothing)
+      (Grammar.both (Grammar.after Reference.source " and ") topmost)
+
+-- | "The exiled card", of a permanent just exiled.
+exiled :: Grammar SlotName.SlotName
+exiled = Reference.noting (\slot s -> s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing}) (Reference.banished False ["the exiled card"])
+
+-- | "The topmost land card in your library", wherever in it that is.
+topmost :: Grammar ObjectRef.ObjectRef
+topmost =
+  let plain = Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " in your library"
+      alone = Grammar.partial (Just . flip (,) ()) (Just . fst)
+      qualified = Grammar.partial (Just . fst) (Just . flip (,) ()) (later Oracle.Filter.Singular (alone plain))
+   in Grammar.embed
+        (\f -> ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = Reference.you, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top, TopOfLibrary.filter = f})
+        (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.filter t); _ -> Nothing)
+        (Grammar.before "the topmost " (Grammar.choice [plain, qualified]))
+
+-- | "Nonland card in that player's hand", "in defending player's hand".
 theirs :: Grammar ObjectRef.ObjectRef
 theirs =
   let held (f, slot) = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Just f}
       match r = case r of
         ObjectRef.EachCardInHiddenZone c | HiddenZone.Hand <- EachCardInHiddenZone.zone c, ZoneScope.InSlot slot <- EachCardInHiddenZone.scope c -> fmap (flip (,) slot) (EachCardInHiddenZone.filter c)
         _ -> Nothing
-   in Grammar.mentioning " in that player's hand" . Grammar.embed held match $
-        Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) (Grammar.before " in " (Grammar.after (Reference.possessed Reference.thatPlayer) " hand"))
+   in Grammar.mentioning " player's hand" . Grammar.embed held match $
+        Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) (Grammar.before " in " (Grammar.after (Reference.possessed (Grammar.choice [Reference.thatPlayer, Reference.defender])) " hand"))
 
 -- | "Creatures you control and creature cards in your hand".
 mixed :: Grammar [ObjectRef.ObjectRef]
@@ -395,6 +398,7 @@ doubleTeam =
               Conjure.destination = ConjureDestination.Hand,
               Conjure.slot = Just slot,
               Conjure.conjurer = Reference.you,
+              Conjure.owner = Nothing,
               Conjure.also = []
             }
       losing = fmap (\x -> modify (ObjectRef.InSlot x) (Modification.LoseNamedAbility name)) [Target.selfSlot, slot]

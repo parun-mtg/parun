@@ -1,0 +1,196 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Recruit Instructor",
+      "oracleText": "Whenever this creature attacks, draft a card from Recruit Instructor's spellbook.\nValiant — Whenever this creature becomes the target of a spell or ability you control for the first time each turn, create a 1/1 white Mouse creature token.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Attacks",
+            "value": {
+              "type": "Attacker",
+              "value": {}
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Angelfire Ignition"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Barge In"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Become Brutes"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Boon of Safety"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cheeky House-Mouse"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Crumb and Get It"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Defiant Strike"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Embercleave"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Feather of Flight"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mabel's Mettle"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Might of the Meek"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Moment of Heroism"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Unleash Fury"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "War Squeak"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "BecomesTargeted",
+            "value": {
+              "frequency": "FirstTimeEachTurn",
+              "relation": "You"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "White"
+                                ],
+                                "name": "Mouse Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Mouse"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Mouse",
+          "Warrior"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

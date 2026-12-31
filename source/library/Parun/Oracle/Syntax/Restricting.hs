@@ -20,8 +20,15 @@ import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.AimedAt as AimedAt
+import qualified Parun.Types.AimedPlayers as AimedPlayers
+import qualified Parun.Types.AttackCost as AttackCost
+import qualified Parun.Types.AttackCostScope as AttackCostScope
+import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
+import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
+import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Duration as Duration
@@ -37,12 +44,15 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.NextWindow as NextWindow
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.SlotName as SlotName
@@ -117,10 +127,15 @@ filtered = Grammar.partial (\r -> case r of ObjectRef.EachMatching f -> Just f; 
 bounded :: Grammar Duration.Duration
 bounded = Grammar.choice [Grammar.exactly " this turn" Duration.UntilEndOfTurn, Grammar.exactly " this combat" Duration.UntilEndOfCombat, Grammar.admitting (const (/= Duration.UntilEndOfTurn)) Time.trailing]
 
--- | "Target creature can't attack this turn" (CR 508.1c), or block either.
+-- | "Target creature can't attack this turn" (CR 508.1c), or block either, and
+-- "until your next turn, creatures can't attack you".
 peaceful :: Grammar [Effect]
 peaceful =
   let attack (r, d) = Effect.ForbidAttack ForbidAttack.MkForbidAttack {ForbidAttack.duration = d, ForbidAttack.affected = r, ForbidAttack.aimedAt = Nothing}
+      sparing (d, (r, kinds)) = Effect.ForbidAttack ForbidAttack.MkForbidAttack {ForbidAttack.duration = d, ForbidAttack.affected = r, ForbidAttack.aimedAt = Just AimedAt.MkAimedAt {AimedAt.defenders = AimedPlayers.Scoped (PlayerScope.Related PlayerRelation.You), AimedAt.kinds = kinds, AimedAt.permanents = Nothing}}
+      spared es = case es of
+        [Effect.ForbidAttack f] -> fmap (\aimed -> (ForbidAttack.duration f, (ForbidAttack.affected f, AimedAt.kinds aimed))) (ForbidAttack.aimedAt f)
+        _ -> Nothing
       block (r, d) = Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = Prohibition.Block, Prohibit.duration = d, Prohibit.affected = r}
       match es = case es of
         Effect.ForbidAttack f : _ -> Just (ForbidAttack.affected f, ForbidAttack.duration f)
@@ -128,8 +143,52 @@ peaceful =
       who = Grammar.choice [one, many, alike]
    in Grammar.choice
         [ Grammar.embed (pure . attack) match (Grammar.both who (Grammar.before " can't attack" bounded)),
-          Grammar.embed (\x -> [attack x, block x]) match (Grammar.both who (Grammar.before " can't attack or block" bounded))
+          Grammar.embed (\x -> [attack x, block x]) match (Grammar.both who (Grammar.before " can't attack or block" bounded)),
+          Grammar.embed (pure . sparing) spared (Grammar.both Time.leading (Grammar.both who Static.besetting))
         ]
+
+-- | "Until your next turn, target creature can't attack or block and its activated
+-- abilities can't be activated", which is to detain it (CR 701.35a).
+detained :: Grammar Effect
+detained =
+  let who = Reference.inSlot (Grammar.choice [Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
+      said joint = Grammar.after who (" can't attack or block" <> joint <> "its activated abilities can't be activated")
+   in Scope.rarely (Grammar.embed Effect.Detain (\e -> case e of Effect.Detain r -> Just r; _ -> Nothing) (Grammar.before "until your next turn, " (Grammar.choice (fmap said [" and ", ", and "]))))
+
+-- | "Until your next turn, creatures can't attack you unless their controller pays
+-- {2} for each of those creatures" (CR 508.1h), "this turn, creatures can't block
+-- unless their controller pays {X} for each blocking creature they control" (CR
+-- 509.1d).
+taxed :: Grammar Effect
+taxed =
+  let ruling relation d e = Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = d, AffectPlayers.players = AffectedPlayers.Scoped (PlayerScope.Related relation), AffectPlayers.effect = e}
+      attack scope who p = PlayerEffect.CostToAttack AttackCost.MkAttackCost {AttackCost.subject = who, AttackCost.perAttacker = p, AttackCost.scope = scope, AttackCost.while = Nothing}
+      block who p = PlayerEffect.CostToBlock BlockCost.MkBlockCost {BlockCost.subject = who, BlockCost.perBlocker = p, BlockCost.attackers = Nothing, BlockCost.frame = PairwiseFrame.Counterpart, BlockCost.while = Nothing}
+      creatures = Static.subject Oracle.Filter.Plural
+      lasting = Grammar.choice [Time.leading, Grammar.exactly "this turn, " Duration.UntilEndOfTurn]
+      yours :: Grammar Effect
+      yours =
+        Grammar.embed
+          (\(d, ((who, kinds), p)) -> ruling PlayerRelation.You d (attack (AttackCostScope.Protecting kinds) who p))
+          (\e -> case e of Effect.AffectPlayers a | PlayerEffect.CostToAttack c <- AffectPlayers.effect a, AttackCostScope.Protecting kinds <- AttackCost.scope c -> Just (AffectPlayers.duration a, ((AttackCost.subject c, kinds), AttackCost.perAttacker c)); _ -> Nothing)
+          (Grammar.both lasting (Grammar.both (Grammar.both creatures Static.besetting) (Grammar.before " unless their controller pays " (Grammar.after Static.toll " for each of those creatures"))))
+      -- The X announced for the ability.
+      price = Grammar.choice [Static.toll, Grammar.admitting (\s _ -> Scope.known s == Scope.Announced) (Grammar.exactly "{X}" (PerCreature.Counted (Quantity.InSlot Target.xSlot)))]
+      anyones :: Grammar Effect
+      anyones =
+        Grammar.embed
+          (\(d, ((who, blocks), p)) -> ruling PlayerRelation.AnyPlayer d (if blocks then block who p else attack AttackCostScope.EveryAttack who p))
+          ( \e -> case e of
+              Effect.AffectPlayers a -> case AffectPlayers.effect a of
+                PlayerEffect.CostToAttack c -> Just (AffectPlayers.duration a, ((AttackCost.subject c, False), AttackCost.perAttacker c))
+                PlayerEffect.CostToBlock c -> Just (AffectPlayers.duration a, ((BlockCost.subject c, True), BlockCost.perBlocker c))
+                _ -> Nothing
+              _ -> Nothing
+          )
+          ( Grammar.both lasting . Grammar.partial (\(who, (blocks, p)) -> Just ((who, blocks), p)) (\((who, blocks), p) -> Just (who, (blocks, p))) . Grammar.both creatures $
+              Grammar.choice (fmap (\(verb, blocks, noun) -> Grammar.partial (Just . (,) blocks) (\(b, p) -> Monad.guard (b == blocks) *> Just p) (Grammar.before (" can't " <> verb) (Grammar.before " unless their controller pays " (Grammar.after price (" for each " <> noun <> " creature they control"))))) [("attack", False, "attacking"), ("block", True, "blocking")])
+          )
+   in Grammar.mentioning " unless their controller pays " (Grammar.choice [yours, anyones])
 
 -- | "It doesn't untap during its controller's next untap step" (CR 502.3).
 dormant :: Grammar Effect
@@ -248,6 +307,19 @@ harmless =
         Effect.ModifyTarget m | ObjectRef.InSlot slot <- ModifyTarget.ref m -> Just slot
         _ -> Nothing
    in Grammar.embed make match (Grammar.after (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that]) " assigns no combat damage this turn")
+
+-- | "X target blocked creatures assign their combat damage this turn as though
+-- they weren't blocked", or after "you may have" "~ assign its" (CR 510.1c), which
+-- is settled by then.
+unimpeded :: Bool -> Grammar Effect
+unimpeded had =
+  let make ref = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.AssignCombatDamageAs CombatDamageObligation.Mandatory CombatDamageOption.AsThoughUnblocked, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}
+      match e = case e of
+        Effect.ModifyTarget m -> Just (ModifyTarget.ref m)
+        _ -> Nothing
+      said number (assign, whose, weren't) = Grammar.after (Reference.subject number) (" " <> assign <> " " <> whose <> " combat damage this turn as though " <> weren't <> " blocked")
+   in Grammar.mentioning " combat damage this turn as though " $
+        Grammar.embed make match (Grammar.choice [said Oracle.Filter.Singular (if had then "assign" else "assigns", "its", "it weren't"), said Oracle.Filter.Plural ("assign", "their", "they weren't")])
 
 -- | "~ can attack this turn as though it didn't have defender" (CR 702.3b), "it
 -- can block an additional creature this turn".

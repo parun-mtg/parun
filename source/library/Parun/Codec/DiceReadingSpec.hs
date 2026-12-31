@@ -30,6 +30,12 @@ spec s = Spec.describe s "Parun.Codec.DiceReading" $ do
       DiceReading.codec
       DiceReading.Both
       " {\"type\":\"Both\"} "
+  Spec.it s "Different" $
+    CommonSpec.assertCodec
+      s
+      DiceReading.codec
+      DiceReading.Different
+      " {\"type\":\"Different\"} "
   Spec.it s "Matching one class" $
     CommonSpec.assertCodec
       s

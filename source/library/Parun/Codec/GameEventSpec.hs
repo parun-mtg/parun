@@ -144,6 +144,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
@@ -786,8 +787,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 2, DieResult.sides = 8, DieResult.result = 5, DieResult.reading = RollReading.FinalResult})
-      " {\"type\":\"RolledToVisit\",\"value\":{\"roller\":2,\"sides\":8,\"result\":5}} "
+      (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 2, DieResult.sides = 8, DieResult.result = 5, DieResult.reading = RollReading.FinalResult}, VisitRoll.visited = Set.singleton (ObjectId.MkObjectId 7)})
+      " {\"type\":\"RolledToVisit\",\"value\":{\"rolled\":{\"roller\":2,\"sides\":8,\"result\":5},\"visited\":[7]}} "
   -- CR 701.32.
   Spec.it s "TurnedUpOffDeck" $
     CommonSpec.assertCodec

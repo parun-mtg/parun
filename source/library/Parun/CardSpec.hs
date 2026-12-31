@@ -459,6 +459,7 @@ import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -1017,6 +1018,7 @@ objectRefPositions =
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And [])), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
+        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaCost (plantedRef "cl")))), [plantedRef "cl"]),
         ("promote-to-commander", Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (plantedRef "pc") False), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
@@ -1077,7 +1079,7 @@ playerRefPositions =
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False []), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing), [plantedPlayer "ccp"]),
-        ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") []), [plantedPlayer "cj"]),
+        ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") (Just (plantedPlayer "co")) []), [plantedPlayer "cj", plantedPlayer "co"]),
         ("create-emblem", Effect.CreateEmblem (CreateEmblem.MkCreateEmblem () (plantedPlayer "ce")), [plantedPlayer "ce"]),
         ("skip-phase", Effect.SkipPhase SkipPhase.MkSkipPhase {SkipPhase.player = plantedPlayer "sn", SkipPhase.selector = SkipWindow.PartOfTurn PhaseSelector.CombatPhase, SkipPhase.uses = Uses.Once, SkipPhase.duration = Duration.Indefinite, SkipPhase.count = SkipPhase.defaultCount}, [plantedPlayer "sn"]),
         ("gain-player-counters", Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters (plantedPlayer "gp") PlayerCounterKind.Rad one []), [plantedPlayer "gp"]),
@@ -1106,7 +1108,7 @@ playerRefPositions =
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) [] one Nothing Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
         ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
-        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten), [plantedPlayer "cn"]),
+        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq")) Nothing), [plantedPlayer "cq"]),
         ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat) Nothing), [plantedPlayer "cqe"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (LoopOrder.StartingWith (plantedPlayer "fe-start") Nothing)), [plantedPlayer "fe-start"]),
@@ -3193,7 +3195,17 @@ namedTokens =
       -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.
       CardName.MkCardName (Text.pack "Spawn of Azar"),
       -- Waste Land's "a Wastes token", a land.
-      CardName.MkCardName (Text.pack "Wastes")
+      CardName.MkCardName (Text.pack "Wastes"),
+      -- Critter, Behind the Camera's "Equipment token named Camera".
+      CardName.MkCardName (Text.pack "Camera"),
+      -- Garruk's Lost Wolf's "a Huntsman Role token".
+      CardName.MkCardName (Text.pack "Huntsman"),
+      -- Incubob's "an Incubator Dark Confidant token", which transforms into
+      -- Dark Confidant.
+      CardName.MkCardName (Text.pack "Incubator Dark Confidant Token"),
+      CardName.MkCardName (Text.pack "Dark Confidant"),
+      -- Koma and Toski's "token named Toski's Coil".
+      CardName.MkCardName (Text.pack "Toski's Coil")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3387,6 +3399,7 @@ keywordCountFilters n = case n of
   KeywordCount.Power -> []
   KeywordCount.PlayerCounters _ -> []
   KeywordCount.LifeTotal _ -> []
+  KeywordCount.Devotion _ -> []
   KeywordCount.ObjectCounters kind -> fmap snd (counterKindFilters kind)
 
 -- Every Filter a keyword carries, its costs' components included. Exhaustive,
@@ -3468,7 +3481,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Foretell (KeywordCost.ManaCostReducedBy _) -> []
   -- CR 702.62a: the suspend cost, reached the same way; its N is a number. A
   -- granted suspend has no cost.
-  Keyword.Suspend (Just (Suspend.MkSuspend _ cost)) -> costFilters cost
+  Keyword.Suspend (Just (Suspend.MkSuspend _ cost _)) -> costFilters cost
   Keyword.Suspend Nothing -> []
   -- CR 702.139a's condition, which is a Filter rather than a Cost. KeywordFramed
   -- like the rest: Parun.Engine.Companion.fulfilled matches it against a printed
@@ -3556,6 +3569,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.FirstStrike -> []
   Keyword.LastStrike -> []
   Keyword.TripleStrike -> []
+  Keyword.AlphaStrike -> []
   -- CR 702.8a: flash is a static ability with no payload -- it changes WHEN the
   -- card may be cast, and names nothing to filter.
   Keyword.Flash -> []
@@ -3784,7 +3798,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Prototype _ -> []
   Keyword.Toxic _ -> []
   -- The keywords printed above the backup line are card text like any other.
-  Keyword.Backup b -> Foldable.concatMap keywordPayloadFilters (Set.toList (Backup.printedAbove b))
+  Keyword.Backup b -> fmap snd (counterKindFilters (Backup.kind b)) <> Foldable.concatMap keywordPayloadFilters (Set.toList (Backup.printedAbove b))
   -- CR 702.184a is payload-free: the "another untapped creature you control" the
   -- cost taps is written into the ability Parun.Engine.Keyword.station mints, not
   -- into the keyword.
@@ -4058,6 +4072,7 @@ copyOriginalFilters :: CopyOriginal.CopyOriginal card -> [(Framing, Filter.Type.
 copyOriginalFilters original = case original of
   CopyOriginal.OfObject ref -> objectRefFilters ref
   CopyOriginal.Named _ -> []
+  CopyOriginal.ChosenName -> []
   CopyOriginal.Defined _ -> []
   CopyOriginal.AtRandom _ -> []
 
@@ -4067,6 +4082,7 @@ copyOriginalReferenceFilters original = case original of
   CopyOriginal.AtRandom from -> (Unframed, FromReference.filter from) : foldMap quantityFilters (FromReference.amount from)
   CopyOriginal.OfObject _ -> []
   CopyOriginal.Named _ -> []
+  CopyOriginal.ChosenName -> []
   CopyOriginal.Defined _ -> []
 
 -- TAGGED pairs, PR #2739's reader's test: a path from here reaches
@@ -4220,6 +4236,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.Measure _ -> []
   Quantity.Type.Intensity -> []
   Quantity.Type.ManaSymbolCount _ -> []
+  Quantity.Type.GenericMana -> []
   Quantity.Type.InSlot _ -> []
   Quantity.Type.Share _ -> []
   Quantity.Type.WasBound _ -> []
@@ -4407,11 +4424,11 @@ durationFilters duration =
           Duration.UntilEndOfCombat -> []
           Duration.UntilEndOfCombatOnYourNextTurn -> []
           Duration.UntilUsed _ _ -> []
-          Duration.UntilEvent _ -> []
+          Duration.UntilEvent _ _ -> []
       )
     <> case duration of
       -- CR 601.2i: a cast's criterion, read as TriggerCondition.SpellCast's is.
-      Duration.UntilEvent (DurationEvent.SpellCast f) -> unframed [f]
+      Duration.UntilEvent (DurationEvent.SpellCast f) _ -> unframed [f]
       _ -> []
 
 -- A Modification reaches a Filter two ways: through its layer-7 quantities (a
@@ -4433,6 +4450,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Disguise -> []
     CostKeyword.Blitz -> []
     CostKeyword.Evoke _ -> []
+    CostKeyword.Spectacle _ -> []
     CostKeyword.Harmonize -> []
     CostKeyword.Mayhem -> []
     CostKeyword.Replicate -> []
@@ -4491,6 +4509,7 @@ modificationFilters amounts modification = case modification of
   Modification.Colors {} -> []
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
+  Modification.FixPowerToughness {} -> []
   Modification.ExchangeTextBoxes -> []
   -- CR 612.7's filter is card text like GainEnchant's slot, and is swept.
   Modification.AddNamesMatching f -> unframed [f]
@@ -4840,6 +4859,8 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.SetMaximumHandSize limit -> fmap snd (quantityFilters limit)
   PlayerEffect.IncreaseMaximumHandSize _ -> []
   PlayerEffect.IncreaseDevotion _ -> []
+  PlayerEffect.PoisonTolerance _ -> []
+  PlayerEffect.BargainsAnyPermanent -> []
   PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
   -- CR 500.5 carries a ManaFilter, not a Filter: the set it names is MANA, and
@@ -5754,7 +5775,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Number {} -> []
   ChosenQuality.Parity -> []
   ChosenQuality.Word _ -> []
-  ChosenQuality.Letter _ -> []
+  ChosenQuality.Letter {} -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
 
@@ -5905,7 +5926,7 @@ effectFilters effect = case effect of
   -- Parun.Interpreter.legalCardName matches it against a printed FACE. An
   -- `among` slot also matches it against cards in the game, but a filter a
   -- printed face can answer those can too, so this frame is the stricter.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ restriction _ _ _) -> outsideTheGameFramed [restriction]
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ restriction _ _ _ likeness) -> outsideTheGameFramed [restriction] <> frame SourceHostFramed (foldMap (objectRefFilters . NameLikeness.objectOf) likeness)
   Effect.ChooseQuality choice -> chosenQualityFilters (ChooseQuality.quality choice)
   -- THE one wish-framed position. CR 400.11c's filter is matched against a
   -- PRINTED FACE (Parun.Engine.Projection.View.viewOfCard) rather than against an
@@ -6001,6 +6022,7 @@ effectFilters effect = case effect of
   Effect.Guess guess -> case Guess.subject guess of
     GuessSubject.Cards cards -> frame SourceHostFramed (objectRefFilters (CardGuess.cards cards)) <> resolvedMatchFramed [CardGuess.proposition cards]
     GuessSubject.SecretNumber _ -> []
+    GuessSubject.Permanent among _ _ -> [(SlotPoolFramed, among)]
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
@@ -7017,7 +7039,7 @@ createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (one
 
 -- "Conjure a card named ... into your hand", the card being `face`.
 conjureCard :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (NonEmpty.singleton (oneFaced face))) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You) [])
+conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (NonEmpty.singleton (oneFaced face))) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You) Nothing [])
 
 -- The same fanout for a lint that GATHERS rather than decides.
 overFaces :: (Face.Face Card.Type.Card -> [a]) -> Card.Type.Card -> [a]
@@ -7227,6 +7249,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in case RollDie.reading rollDie of
                   DiceReading.ChooseOne -> hasOther && notAPair
                   DiceReading.Total -> hasOther
+                  DiceReading.Different -> hasOther
                   DiceReading.Both -> not hasOther || notAPair
                   DiceReading.Matching _ second -> hasOther /= Maybe.isJust second || several
           _ -> False
@@ -8621,11 +8644,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
-  -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
-  -- the Compleat); Parun.Legality reads the field and never the text.
+  -- have", Can't Quite Recall's "Forbidden", megalegendary's reminder (Vazal,
+  -- the Compleat) or Chandra's Dragonmech's bar on an event team; Parun.Legality
+  -- reads the field and never the text.
   Spec.it s "CR 100.2a a card carries a deck limit exactly when it prints one" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let phrases = fmap Text.pack ["A deck can have", "Forbidden (", "Your deck can have only"]
+    let phrases = fmap Text.pack ["A deck can have", "Forbidden (", "Your deck can have only", "You can't include this card in your deck if"]
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->

@@ -205,6 +205,7 @@ import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
@@ -782,7 +783,7 @@ participants event =
         GameEvent.CommittedCrime c -> ([CommittedCrime.object c], [CommittedCrime.player c])
         GameEvent.Expended e -> player (Expended.player e)
         GameEvent.DieResultSettled r -> player (DieResult.roller r)
-        GameEvent.RolledToVisit r -> player (DieResult.roller r)
+        GameEvent.RolledToVisit r -> (Foldable.toList (VisitRoll.visited r), [DieResult.roller (VisitRoll.rolled r)])
         GameEvent.PlanarDieRolled r -> player (PlanarDieRolled.roller r)
         GameEvent.TurnedUpOffDeck e -> ([TurnedUpOffDeck.card e], [TurnedUpOffDeck.player e])
         GameEvent.ChaosEnsued on -> (Maybe.maybeToList on, [])

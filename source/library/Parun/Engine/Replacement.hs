@@ -1118,6 +1118,7 @@ matchesPrinted viewOf gs event candidate =
               && case rewrite of
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.One -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> False
                 DieRollRewrite.EachTwice -> True
                 DieRollRewrite.FlipCoinInstead -> False
@@ -1127,6 +1128,7 @@ matchesPrinted viewOf gs event candidate =
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> False
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.One -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController -> True
                 DieRollRewrite.EachTwice -> True
                 DieRollRewrite.FlipCoinInstead -> sides == 20
         -- CR 614.1a, read through last known information (CR 608.2h, 701.50b): a
@@ -2298,8 +2300,10 @@ readsApplier re = case re of
   -- under different controllers are told apart, and the drawer chooses").
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR _ _ DrawCountRewrite.EachDrawOne) -> True
   ReplacementEffect.InstructionR row -> instructionRewriteReadsApplier (InstructionR.rewrite row)
-  -- The dice are thrown by the seat the EVENT named.
-  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ (DieRollRewrite.ExtraIgnoring _)) -> False
+  -- The dice are thrown by the seat the EVENT named; whose pick the ignored one
+  -- is can be the row's "you"
+  -- (cr-616-1-two-squid-fire-knight-activators-pick-in-the-order-the-roller-applies-them).
+  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ (DieRollRewrite.ExtraIgnoring which)) -> which == IgnoredRoll.OneByController
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.EachTwice) -> False
   -- InstructionR's RollD20Instead answer, and for its reason.
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False

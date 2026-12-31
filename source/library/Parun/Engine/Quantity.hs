@@ -51,7 +51,6 @@ import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
@@ -282,6 +281,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- countered spell its last known one (CR 608.2h); CR 709.4b's combined
         -- cost included, and no mana cost holds none.
         Quantity.ManaSymbolCount kind -> fmap (toInteger . Foldable.length . filter (ManaSymbolText.isOfKind kind) . foldMap ManaCost.unwrap . Filter.manaCost) mView
+        -- CR 107.4b: the mana value less what every symbol but the numerical ones
+        -- adds to it, so an {X} counts as announced (CR 202.3e), which the view
+        -- carries in the value alone. {2/W} is not generic:
+        -- docs/decisions/whether-a-monocolored-hybrid-symbol-is-generic-mana.md.
+        -- None without a mana cost (CR 202.1b).
+        Quantity.GenericMana ->
+          let isNumerical symbol = case symbol of
+                ManaSymbol.Generic _ -> True
+                _ -> False
+              besides = manaCostValue . ManaCost.MkManaCost . filter (not . isNumerical) . ManaCost.unwrap
+           in mView >>= \view -> maybe (Just 0) (\cost -> fmap (subtract (besides cost)) (Filter.manaValue view)) (Filter.manaCost view)
         -- Nothing when none of the four holders below has an amount: the
         -- producing effect has not run, or bound nothing.
         --
@@ -596,12 +606,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- from reading its own output.
         Quantity.Devotion (Devotion.MkDevotion ref counted) -> case yoursOf playersOf ref of
           Just pids ->
-            let colors = case counted of
-                  DevotionColors.Listed listed -> listed
+            let ofColors colors symbol = Foldable.any (\x -> Set.member x colors) (ManaSymbolText.symbolColors symbol)
+                (counts, raisable) = case counted of
+                  DevotionColors.Listed listed -> (ofColors listed, True)
                   -- CR 608.2d: a ChooseQuality earlier in the same resolution
                   -- wrote the source's choice (Nyx, Hotel of Fears).
-                  DevotionColors.SourceChosen -> Filter.sourceChosenColors context
-             in Just (Foldable.sum (fmap (\pid -> devotionOf viewOf colors pid gs) pids))
+                  DevotionColors.SourceChosen -> (ofColors (Filter.sourceChosenColors context), True)
+                  -- Neither a colour nor a combination of them, so CR 700.5a's
+                  -- increase passes it by
+                  -- (blended-twistling-gets-nothing-from-altar-of-the-pantheon).
+                  DevotionColors.Hybrid -> (isHybrid, False)
+             in Just (Foldable.sum (fmap (\pid -> devotionOf viewOf counts raisable pid gs) pids))
           _ -> Nothing
         -- CR 700.8a: of exactly one player, control off the view for Devotion's
         -- reason.
@@ -1583,6 +1598,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.Measure _ -> False
   Quantity.Intensity -> False
   Quantity.ManaSymbolCount _ -> False
+  Quantity.GenericMana -> False
   Quantity.Star -> False
   Quantity.ManaCount _ -> False
   Quantity.LifeTotal _ -> False
@@ -1711,6 +1727,15 @@ symbolValue symbol = case symbol of
 variablesOf :: ManaCost.ManaCost -> Integer
 variablesOf = toInteger . Foldable.length . filter (== ManaSymbol.Variable) . ManaCost.unwrap
 
+-- CR 107.4e / 107.4f: a symbol of two halves, a hybrid Phyrexian one included
+-- ("devotion to hybrid", Blended Twistling).
+isHybrid :: ManaSymbol.ManaSymbol -> Bool
+isHybrid symbol = case symbol of
+  ManaSymbol.Hybrid _ -> True
+  ManaSymbol.MonocoloredHybrid _ -> True
+  ManaSymbol.HybridPhyrexian {} -> True
+  _ -> False
+
 -- CR 700.5: ONE QUESTION PER SYMBOL: a {B/G} counts once toward devotion to
 -- black and green, so two single-colour readings must not be summed. A
 -- permanent with no mana cost (CR 202.1b), or one the injected view cannot
@@ -1718,12 +1743,11 @@ variablesOf = toInteger . Foldable.length . filter (== ManaSymbol.Variable) . Ma
 --
 -- CR 700.5a's "effects that modify devotion" are added ONCE per question,
 -- however many colours it names (Altar of the Pantheon's ruling 2020-01-24).
-devotionOf :: Count.ViewOf -> Set.Set Color.Color -> PlayerId.PlayerId -> GameState.GameState -> Integer
-devotionOf viewOf colors pid gs =
+devotionOf :: Count.ViewOf -> (ManaSymbol.ManaSymbol -> Bool) -> Bool -> PlayerId.PlayerId -> GameState.GameState -> Integer
+devotionOf viewOf counts raisable pid gs =
   let controlled = filter (\view -> Filter.controller view == Just pid) (Maybe.mapMaybe viewOf (Set.toList (GameState.battlefield gs)))
-      counts symbol = Foldable.any (\x -> Set.member x colors) (ManaSymbolText.symbolColors symbol)
       symbols = Foldable.concatMap (filter counts . foldMap ManaCost.unwrap . Filter.manaCost) controlled
-   in toInteger (Foldable.length symbols) + toInteger (Foldable.sum (fmap Filter.devotionBonus controlled))
+   in toInteger (Foldable.length symbols) + (if raisable then toInteger (Foldable.sum (fmap Filter.devotionBonus controlled)) else 0)
 
 -- CR 700.8a / 700.8b: a maximum bipartite matching (Count.oneOfEach), not a
 -- per-type sum: a changeling fills one slot, not four
@@ -1784,6 +1808,8 @@ tallied viewOf context tally pid gs =
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
         TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
         TurnTally.PlanarDieRolls -> toInteger (Game.doneThisTurn Game.planarRoller gs pid)
+        TurnTally.DiceRolled comparison number -> toInteger (Game.doneThisTurn (Game.rollerOf (\n -> Filter.compares comparison (toInteger n) (toInteger number))) gs pid)
+        TurnTally.AttractionsVisited -> toInteger (Set.size (Game.visitedThisTurn gs pid))
         -- CR 702.15e: simultaneous lifelink gains are events of their own.
         TurnTally.LifeGains -> toInteger (Game.doneThisTurn (fmap fst . Game.lifeChangeOf LifeDirection.Gained) gs pid)
         TurnTally.CountersLost kind -> toInteger (Foldable.sum (Maybe.mapMaybe (countersLostBy kind pid . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))

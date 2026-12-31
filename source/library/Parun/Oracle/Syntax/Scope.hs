@@ -45,6 +45,8 @@ data Choice
     Object
   | -- | Odd or even, "the chosen quality" of a number.
     Parity
+  | -- | A letter, which a name may begin with.
+    Letter
   | -- | One of these by each player, "a type chosen this way" (CR 608.2d).
     Every SubtypeFamily.SubtypeFamily
   | -- | One of the words given, in order, each naming abilities (CR 614.12c).
@@ -172,6 +174,8 @@ data Chance
     Dice SlotName.SlotName SlotName.SlotName
   | -- | Two dice, each result on its own (CR 706.4).
     Pair SlotName.SlotName SlotName.SlotName
+  | -- | Several dice, how many different results came up (CR 706.4).
+    Different SlotName.SlotName
   deriving (Eq, Ord, Show)
 
 -- | What was voted on last (CR 701.38b), whose votes the words after ask for.

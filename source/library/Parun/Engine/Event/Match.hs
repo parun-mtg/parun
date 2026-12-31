@@ -15,6 +15,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Defender as Defender
+import qualified Parun.Engine.DieResult as Rolled
 import qualified Parun.Engine.Event.Binding as Event.Binding
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -192,7 +193,6 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollTrigger as RollTrigger
-import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SlotName as SlotName
@@ -205,7 +205,6 @@ import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.StickerPut as StickerPut
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
@@ -225,6 +224,7 @@ import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
@@ -2242,27 +2242,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- visit is a die roll (CR 701.52a), so any roll reads its die too; only
         -- a roll to visit reads RolledToVisit (CR 706.6).
         TriggerCondition.PlayerRollsResult watched ->
-          let statedFor settled number = case number of
-                RolledNumber.Stated n -> n
-                -- CR 706.1a: a dN's outcomes run from 1 to N.
-                RolledNumber.Highest -> DieResult.sides settled
-              rolledBy settled =
-                DieResult.reading settled == RollTrigger.reading watched
-                  && Foldable.all (== DieResult.sides settled) (RollTrigger.sides watched)
-                  && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (statedFor settled (RollTrigger.result watched)))
-                  && PlayerRelation.holds (Game.teams gs) (RollTrigger.roller watched) you (DieResult.roller settled)
+          let rolledBy = Rolled.answers (Game.teams gs) you watched
            in case (RollTrigger.roll watched, event) of
                 (RollKind.AnyRoll, GameEvent.DieResultSettled settled) -> rolledBy settled
-                (RollKind.ToVisit, GameEvent.RolledToVisit rolled) -> rolledBy rolled
+                (RollKind.ToVisit, GameEvent.RolledToVisit rolled) -> rolledBy (VisitRoll.rolled rolled)
                 _ -> False
-        -- CR 702.159a / 701.52a. The lights are the printing's; being an
-        -- Attraction is read off CR 603.10's board (data/scenarios/attraction's
-        -- cr-701-52a-an-attraction-that-is-no-longer-an-artifact-is-not-visited).
+        -- CR 702.159a / 701.52a: the event names the Attractions visited.
         TriggerCondition.Visit -> case event of
           GameEvent.RolledToVisit rolled ->
-            DieResult.roller rolled == you
-              && Set.member (DieResult.result rolled) (Game.lightsOf bearer gs)
-              && maybe False (Set.member Subtype.Attraction . PC.subtypes . BattlefieldCandidate.characteristics) (Map.lookup bearer board)
+            DieResult.roller (VisitRoll.rolled rolled) == you && Set.member bearer (VisitRoll.visited rolled)
           _ -> False
         -- CR 311.7 / 901.9b: chaos ensuing for one particular object reaches
         -- that object's chaos ability alone (The Fertile Lands of Saulvinia's

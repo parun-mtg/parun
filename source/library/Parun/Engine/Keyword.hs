@@ -83,6 +83,10 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyException as CopyException
@@ -160,6 +164,7 @@ import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
@@ -348,6 +353,7 @@ expansionOf keyword = case keyword of
   Keyword.FirstStrike -> mempty
   Keyword.LastStrike -> mempty
   Keyword.TripleStrike -> mempty
+  Keyword.AlphaStrike -> mempty
   Keyword.Flash ->
     mempty
       { -- CR 702.8a grants no permission: its SECOND sentence widens the TIME a
@@ -2252,6 +2258,7 @@ numberOf keyword = case keyword of
   Keyword.FirstStrike -> Nothing
   Keyword.LastStrike -> Nothing
   Keyword.TripleStrike -> Nothing
+  Keyword.AlphaStrike -> Nothing
   Keyword.Flash -> Nothing
   Keyword.Flying -> Nothing
   Keyword.Haste -> Nothing
@@ -2957,6 +2964,7 @@ withCost keyword receiver =
         CostKeyword.Disguise -> Keyword.Disguise cost
         CostKeyword.Blitz -> Keyword.Blitz cost
         CostKeyword.Evoke amount -> Keyword.Evoke (stating (fmap (CostAdjustments.Engine.reducedManaCost amount) (PC.manaCost =<< receiver)))
+        CostKeyword.Spectacle amount -> Keyword.Spectacle (stating (fmap (CostAdjustments.Engine.reducedManaCost amount) (PC.manaCost =<< receiver)))
         CostKeyword.Harmonize -> Keyword.Harmonize cost
         CostKeyword.Mayhem -> Keyword.Mayhem (Just cost)
         CostKeyword.Replicate -> Keyword.Replicate cost
@@ -3353,7 +3361,7 @@ optionalCost keyword = case keyword of
   Keyword.Gift something -> Just (OptionalCost.MkOptionalCost (giftCost something) (Just 1))
   Keyword.Replicate cost -> Just (OptionalCost.MkOptionalCost cost Nothing)
   Keyword.Casualty casualty -> Just (OptionalCost.MkOptionalCost (casualtyCost (Casualty.amount casualty)) (Just 1))
-  Keyword.Bargain -> Just (OptionalCost.MkOptionalCost bargainCost (Just 1))
+  Keyword.Bargain -> Just (OptionalCost.MkOptionalCost (bargainCost bargained) (Just 1))
   Keyword.Teamwork n -> Just (OptionalCost.MkOptionalCost (teamworkCost n) (Just 1))
   Keyword.Conspire -> Just (OptionalCost.MkOptionalCost conspireCost (Just 1))
   _ -> Nothing
@@ -3415,13 +3423,17 @@ casualtyCost amount =
     }
 
 -- CR 702.166a's additional cost, with casualtyCost's control and EMPTY mana
--- part.
-bargainCost :: Cost.Cost Keyword.Keyword
-bargainCost =
+-- part. The Filter is what may be sacrificed.
+bargainCost :: Filter.Filter Keyword.Keyword -> Cost.Cost Keyword.Keyword
+bargainCost what =
   Cost.MkCost
     { Cost.mana = Just (ManaCost.MkManaCost []),
-      Cost.components = [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Enchantment, Filter.IsToken]) Set.empty)]
+      Cost.components = [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) what Set.empty)]
     }
+
+-- CR 702.166a: an artifact, enchantment or token.
+bargained :: Filter.Filter Keyword.Keyword
+bargained = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Enchantment, Filter.IsToken]
 
 -- CR 702.174a's additional cost: "you may choose an opponent". An EMPTY mana
 -- part, casualtyCost's reason.
@@ -3764,6 +3776,7 @@ mintedStaticAbilitiesOf = Maybe.mapMaybe mintedStaticAbilityOf . Set.toAscList
 mintedStaticAbilityOf :: Keyword.Keyword -> Maybe (StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card))
 mintedStaticAbilityOf keyword = case keyword of
   Keyword.LivingMetal -> Just livingMetal
+  Keyword.AlphaStrike -> Just alphaStrike
   Keyword.Dash _ -> Just (whilePaid (KeywordDesignator.OfFamily KeywordFamily.Dash) (NonEmpty.singleton (Modification.GainKeyword Keyword.Haste)))
   Keyword.Blitz _ -> Just (whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste :| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)]))
   Keyword.Reconfigure _ -> Just reconfigured
@@ -3828,6 +3841,30 @@ livingMetal =
         Modification.CardType ChangeMode.InAddition CardType.Artifact
           :| [Modification.CardType ChangeMode.InAddition CardType.Creature]
     }
+
+-- Unfinity's alpha strike, by its reminder text (CR 701.45a leaves it out), its
+-- order docs/decisions/how-names-are-put-in-alphabetical-order.md's.
+alphaStrike :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
+alphaStrike =
+  let opposed = Filter.Or (fmap (Filter.IsBlockPartnerOf Anchor.Source) [minBound .. maxBound])
+      after = Filter.Measures Measures.MkMeasures {Measures.measure = Measure.AlphabeticalPlace, Measures.comparison = Comparison.GreaterThan, Measures.operand = Operand.OfSource Measure.AlphabeticalPlace}
+   in StaticAbility.MkStaticAbility
+        { StaticAbility.affected = Affected.Matching Filter.IsSource,
+          StaticAbility.condition =
+            Just
+              ( Condition.Compares
+                  ( Compares.MkCompares
+                      (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [opposed, after]) Aggregation.Members))
+                      Comparison.AtLeast
+                      (Quantity.Literal 1)
+                  )
+              ),
+          StaticAbility.functionsFrom = Set.empty,
+          StaticAbility.lingers = Nothing,
+          StaticAbility.name = Nothing,
+          StaticAbility.characteristicDefining = False,
+          StaticAbility.modifications = NonEmpty.singleton (Modification.GainKeyword Keyword.FirstStrike)
+        }
 
 -- CR 702.151b: a layer-4 card-type REMOVAL (CR 613.1d) while an Equipment with
 -- reconfigure is attached to another creature.
@@ -4334,6 +4371,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.FirstStrike -> True
   Keyword.LastStrike -> True
   Keyword.TripleStrike -> True
+  Keyword.AlphaStrike -> True
   Keyword.Flanking -> True
   Keyword.Flying -> True
   Keyword.ForMirrodin -> True
@@ -4786,6 +4824,7 @@ familyOf keyword = case keyword of
   Keyword.FirstStrike -> Nothing
   Keyword.LastStrike -> Nothing
   Keyword.TripleStrike -> Nothing
+  Keyword.AlphaStrike -> Nothing
   Keyword.Flash -> Nothing
   Keyword.Flying -> Nothing
   Keyword.Haste -> Nothing
@@ -5142,6 +5181,7 @@ keywordCount n = case n of
   KeywordCount.Tally tally -> Quantity.Count Count.MkCount {Count.scope = KeywordTally.scope tally, Count.filter = KeywordTally.filter tally, Count.aggregation = Aggregation.Members}
   KeywordCount.PlayerCounters tally -> Quantity.PlayerCounters tally
   KeywordCount.LifeTotal whose -> Quantity.LifeTotal whose
+  KeywordCount.Devotion devotion -> Quantity.Devotion devotion
   KeywordCount.ObjectCounters kind -> Quantity.ObjectCounters kind
 
 -- | CR 702.181a's token: 1\/1 red Warrior creature, named by CR 111.4.
@@ -6021,6 +6061,20 @@ giftEffect something instance_ =
         Gift.Food -> giftToken chosen TapState.Untapped foodToken
         Gift.Treasure -> giftToken chosen TapState.Untapped treasureToken
         Gift.ExtraTurn -> Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = chosen, TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = TakeExtraTurn.defaultCount, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn}
+        -- docs/decisions/where-a-gifted-card-goes.md.
+        Gift.Conjured name ->
+          Effect.Conjure
+            Conjure.MkConjure
+              { Conjure.quantity = Conjure.defaultQuantity,
+                Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName name, FromReference.amount = Nothing, FromReference.set = Nothing},
+                Conjure.selection = Conjure.defaultSelection,
+                Conjure.drafted = False,
+                Conjure.destination = ConjureDestination.Battlefield ConjureEntry.defaultValue,
+                Conjure.slot = Nothing,
+                Conjure.conjurer = chosen,
+                Conjure.owner = Nothing,
+                Conjure.also = []
+              }
 
 -- CR 702.174d's, 702.174f's, 702.174h's and 702.174i's effect. The chosen
 -- player creates the token, so they own and control it (CR 111.2), rather than
@@ -6064,6 +6118,7 @@ printedGift something = case something of
   Gift.Food -> something
   Gift.Treasure -> something
   Gift.ExtraTurn -> something
+  Gift.Conjured _ -> something
 
 -- | The key a keyword's CR 601.2b payment is filed under in Object.paidCosts:
 -- the keyword with any word a CR 612 text change can swap put back as printed,
@@ -6218,12 +6273,12 @@ fabricate n =
 -- printedAbove, the keywords rule 702.165a's "printed below this one" keeps
 -- out.
 backup :: Backup.Backup Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-backup (Backup.MkBackup n above) =
+backup (Backup.MkBackup n kind above) =
   let slot = TargetSlot.required Pool.Creatures Nothing
       counters =
         Effect.PutCounters
           ( PutCounters.MkPutCounters
-              CounterKind.PlusOnePlusOne
+              kind
               []
               (Quantity.Literal (toInteger n))
               (ObjectRef.InSlot backupTarget)

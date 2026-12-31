@@ -102,9 +102,11 @@ printedOnly =
       Subtype.Clamfolk, -- Clam-I-Am
       Subtype.Cloud, -- Barry's Land
       Subtype.Cow, -- Krazy Kow
+      Subtype.Critter, -- Critter, Behind the Camera
       Subtype.Cyborg, -- Rules Lawyer
       Subtype.Deb, -- Deb Thomas
       Subtype.Die, -- Pippa, Duchess of Dice's token
+      Subtype.Donkey, -- Grek the Ogre's token
       Subtype.DungeonType, -- Dungeon Master
       Subtype.Duck, -- Personal Decoy
       Subtype.Elves, -- Elvish Impersonators
@@ -115,6 +117,7 @@ printedOnly =
       Subtype.Inzerva, -- Inzerva, Master of Insights
       Subtype.Key, -- Corrupted Key
       Subtype.Killbot, -- Curious Killbot
+      Subtype.Koala, -- Drop Bear
       Subtype.Luxior, -- Luxior, Ignited
       Subtype.Master, -- Dungeon Master
       Subtype.Monopoly, -- Mr. Monopoly, On the Go

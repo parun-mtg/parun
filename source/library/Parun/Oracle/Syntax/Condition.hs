@@ -11,6 +11,7 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Prose as Prose
@@ -538,6 +539,11 @@ happened =
           Grammar.exactly "no creatures attacked this turn" (never (Quantity.Count (Record.attacked (Filter.And [])))),
           Comparing.tallying Record.sacrificed [yours] (Grammar.before "you sacrificed " (Grammar.closed (Comparing.anySome Noun.Permanent) " this turn")),
           Grammar.exactly "you created a token this turn" (ever (Quantity.Count Record.created)),
+          -- CR 706.2.
+          Grammar.embed
+            (\n -> ever (Quantity.Tallied (TurnTally.DiceRolled Comparison.Exactly (Integer.toNaturalSaturating n)) Reference.you))
+            (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Tallied (TurnTally.DiceRolled _ n) _) _ _) -> Just (toInteger n); _ -> Nothing)
+            (Grammar.before "you've rolled a " (Grammar.after Grammar.digits " this turn")),
           Grammar.exactly "you've surveilled this turn" (ever (acted [PlayerAction.Surveil])),
           Grammar.exactly "you've scried or surveilled this turn" (ever (acted [PlayerAction.Scry, PlayerAction.Surveil])),
           -- CR 122.6.
@@ -614,6 +620,14 @@ standing ofSource sourceStatus =
           sourced
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> sourceStatus n; _ -> Nothing)
           (Grammar.admitting (const (\f -> case f of Filter.HasCardType _ -> True; Filter.HasSubtype _ -> True; _ -> False)) (Cost.articled Noun.Permanent))
+      -- "~ is named ~", which a change of name may have made untrue.
+      titled =
+        Grammar.embed
+          (sourced . Filter.HasName)
+          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Just (Filter.HasName name) <- sourceStatus n -> Just name; _ -> Nothing)
+          (Grammar.before (Reference.self <> " is named ") Reference.cardName)
+      -- "It" is the source after this.
+      intense = Reference.noting (\_ s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.befallen = [], Syntax.Scope.gathered = Nothing, Syntax.Scope.plural = False})
       typedOf = Grammar.choice (fmap (\subject -> about subject typed) [named " is ", itself "it's "])
       entered = Comparing.least 1 Quantity.EnteredThisTurn
       before = Comparing.least 1 (Quantity.DeclaredDuring AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) Reference.you)
@@ -632,7 +646,7 @@ standing ofSource sourceStatus =
                   _ -> Nothing
               _ -> Nothing
           )
-          (Grammar.admitting (const (not . arrival)) (Past.did Oracle.Filter.Singular))
+          (Grammar.admitting (const (not . arrival)) (Grammar.choice [Past.did Oracle.Filter.Singular, Noun.fought Oracle.Filter.Singular]))
       arrival f = case f of
         Filter.Not g -> arrival g
         Filter.EnteredThisTurn _ -> True
@@ -699,7 +713,9 @@ standing ofSource sourceStatus =
           Grammar.exactly (Reference.self <> " is on the battlefield") there,
           Grammar.partial (const (Just there)) (\c -> Monad.guard (c == there) *> Just ()) (itself "it's on the battlefield"),
           Grammar.exactly (Reference.self <> " is in the command zone or on the battlefield") eminent,
-          Comparing.threshold (Comparing.compares Quantity.Intensity Comparison.Exactly) (Grammar.before (Reference.self <> "'s intensity is ") Grammar.digits),
+          intense (Comparing.threshold (Comparing.compares Quantity.Intensity Comparison.Exactly) (Grammar.before (Reference.self <> "'s intensity is ") Grammar.digits)),
+          intense (Comparing.reached Quantity.Intensity (Grammar.before (Reference.self <> "'s intensity is ") (Grammar.closed Grammar.digits " or more"))),
+          titled,
           Grammar.exactly "it's neither day nor night" (Comparing.compares facing Comparison.AtMost 0),
           -- CR 509.1h.
           Grammar.partial (Just . fst) (\c -> Just (c, ())) (Grammar.both (Comparing.tallying permanents [Filter.IsBlocking (Just Filter.IsSource)] (Grammar.closed (Comparing.anySome Noun.Permanent) " are blocking ")) (itself "it")),

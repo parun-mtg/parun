@@ -41,8 +41,17 @@
                       "value": {
                         "type": "Blocked",
                         "value": {
-                          "type": "HasSupertype",
-                          "value": "Legendary"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSupertype",
+                              "value": "Legendary"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
+                          ]
                         }
                       }
                     },
@@ -51,8 +60,17 @@
                       "value": {
                         "type": "BlockedBy",
                         "value": {
-                          "type": "HasSupertype",
-                          "value": "Legendary"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSupertype",
+                              "value": "Legendary"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
+                          ]
                         }
                       }
                     }

@@ -29,6 +29,7 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clause as Clause
@@ -52,9 +53,11 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -66,7 +69,7 @@ type Quality = ChosenQuality.ChosenQuality Keyword.Keyword
 -- | The choice of a quality by you. A card's name is a choice of its own.
 choosing :: Quality -> Effect.Effect card ability
 choosing q = case q of
-  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}
+  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten, ChooseCardName.likeness = Nothing}
   _ -> electing (QualityChooser.Player Reference.you) q
 
 -- | The choice of a quality by one player or each.
@@ -104,6 +107,14 @@ choose =
 sided :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
 sided = Grammar.exactly "choose left or right" (Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word (Text.pack "left" :| [Text.pack "right"]), ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing})
 
+-- | "Choose an opponent at random", whom "that player" then is (CR 608.2d).
+randomly :: Grammar (Effect.Effect card ability)
+randomly =
+  let slot = SlotName.MkSlotName (Text.pack "opponent")
+      pick = ChoosePlayerAtRandom.MkChoosePlayerAtRandom {ChoosePlayerAtRandom.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayerAtRandom.slot = slot, ChoosePlayerAtRandom.excluding = Nothing, ChoosePlayerAtRandom.whose = Nothing}
+   in Reference.noting (\_ s -> s {Scope.person = Just slot, Scope.whom = Nothing}) $
+        Grammar.partial (const (Just (Effect.ChoosePlayerAtRandom pick))) (\e -> case e of Effect.ChoosePlayerAtRandom p -> Monad.guard (p == pick); _ -> Nothing) (Grammar.word "choose an opponent at random")
+
 -- | "Each player chooses a creature type", any of which is one "chosen this way".
 everyone :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
 everyone =
@@ -126,6 +137,17 @@ demanded g =
               Monad.guard (e == choosing q)
               filter (Maybe.isNothing . Scope.demanded . snd) (Grammar.render g s {Scope.demanded = Just k} rest)
         }
+
+-- | "Choose a letter", "choose a consonant" (CR 123.6d): kept for another
+-- ability where the ability says no more (CR 607.2d).
+letter :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
+letter =
+  let make linked among = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Letter ChoiceOrdinal.First among, ChooseQuality.linked = linked, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
+      ending wanted g = g {Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> wanted == Text.null (Text.dropWhile (== '.') rest)) (Grammar.parse g s t)}
+   in Grammar.choice $ do
+        linked <- [True, False]
+        (literal, among) <- [("a letter", Nothing), ("a consonant", Just (Text.pack "BCDFGHJKLMNPQRSTVWXYZ"))]
+        [ending linked (Grammar.exactly ("choose " <> literal) (make linked among))]
 
 quality :: Grammar Quality
 quality =

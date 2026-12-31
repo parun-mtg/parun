@@ -32,6 +32,8 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
+import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
@@ -45,6 +47,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryWindow as EntryWindow
@@ -58,6 +61,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
@@ -379,7 +383,9 @@ adjectiveWords =
         (Text.pack "historic", Oracle.Filter.historicFilter),
         (Text.pack "party", Oracle.Filter.partyFilter),
         -- CR 708.2.
-        (Text.pack "face-down", Filter.IsFaceDown)
+        (Text.pack "face-down", Filter.IsFaceDown),
+        -- CR 123.4.
+        (Text.pack "stickered", Filter.Stickered)
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
@@ -462,6 +468,29 @@ subtyped number =
         _ -> False
    in Grammar.admitting (const named) (nounWord number)
 
+-- | The words after an article: "a Wolf", "an artifact".
+articled :: Grammar.Grammar s a -> Grammar.Grammar s a
+articled g =
+  Grammar.MkGrammar
+    { Grammar.opens = Grammar.starting ["a "],
+      Grammar.parse = \s t -> foldMap (\a -> Attempt.strip (Text.pack a) t >>= Grammar.parse g s) ["a ", "an "],
+      Grammar.render = \s f -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render g s f)
+    }
+
+-- | "Blocked or was blocked by a Zombie this turn", a creature put onto the
+-- battlefield blocking being what one was blocked by (CR 509.3d).
+fought :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
+fought number =
+  let was = case number of
+        Oracle.Filter.Singular -> "was"
+        Oracle.Filter.Plural -> "were"
+      declared = Filter.DeclaredThisTurn AttackWindow.ThisTurn
+      make f = Filter.Or [declared (DeclaredRole.Blocked (Just f)), declared (DeclaredRole.BlockedBy (Just (BlockRoads.AnyRoad, f)))]
+      match g = case g of
+        Filter.Or (Filter.DeclaredThisTurn _ (DeclaredRole.Blocked (Just f)) : _) -> Just f
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before ("blocked or " <> was <> " blocked by ") (Grammar.after (articled (filtered (phrase Permanent Oracle.Filter.Singular))) " this turn"))
+
 -- | "A Wolf or a Werewolf", "an artifact, creature, or enchantment", "attacking
 -- or blocking": one of several, after "that's".
 eitherOf :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
@@ -475,13 +504,6 @@ eitherOf number =
         _ -> False
       -- Five card types or more are "permanent" said at length (CR 110.4a).
       isPermanent fs = Foldable.length (filter (\f -> case f of Filter.HasCardType _ -> True; _ -> False) fs) > 4
-      articled :: Grammar.Grammar s Conjunct -> Grammar.Grammar s Conjunct
-      articled g =
-        Grammar.MkGrammar
-          { Grammar.opens = Grammar.starting ["a "],
-            Grammar.parse = \s t -> foldMap (\a -> Attempt.strip (Text.pack a) t >>= Grammar.parse g s) ["a ", "an "],
-            Grammar.render = \s f -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render g s f)
-          }
       word = nounWord number
       fighting :: Grammar.Grammar s Conjunct
       fighting = Grammar.exactly "attacking or blocking" (Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
@@ -601,6 +623,7 @@ isQualifier f = case f of
   _ | f == uncast -> True
   _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True
   Filter.HasName _ -> True
+  Filter.NameHasChosenLetter _ -> True
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
@@ -677,6 +700,7 @@ qualifiers kind number =
           Grammar.before " with " (outgrown " " (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their")),
           Scope.rarely (Grammar.before " that each have " (outgrown " " "their")),
           Grammar.before " with an " parity,
+          having (Set.member Scope.Letter) (Grammar.exactly (case number of Oracle.Filter.Singular -> " whose name begins with the chosen letter"; Oracle.Filter.Plural -> " whose names begin with the chosen letter") (Filter.NameHasChosenLetter LetterPlace.AtStart)),
           Grammar.before " with " alike_,
           Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) alike_),
           -- CR 702.33a, CR 702.37a, CR 702.29a.
@@ -741,7 +765,7 @@ qualifiers kind number =
       -- CR 106.3.
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
       produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource, Grammar.exactly " cast from a graveyard" (Filter.WasCastFrom (Just Zone.Graveyard))]
-      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, equalled, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
+      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, equalled, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Grammar.before " that " (fought number), Engaged.clause number, titled number, excepting] <> native)))
       -- "With the same mana value as that spell", as it last was on the stack (CR
       -- 202.3e, CR 608.2h).
       equalled =
@@ -843,9 +867,8 @@ wearing =
   let plain :: [Conjunct] -> Bool
       plain = Foldable.all (\f -> Maybe.isJust (rank f) || (not (isQualifier f) && not (Oracle.Filter.isDisjunction f)))
       worn = Grammar.admitting (const (\fs -> not (Foldable.null fs) && plain fs)) (Grammar.partial (\(as, ns) -> Just (as <> ns)) (Just . List.partition (Maybe.isJust . rank)) (Grammar.both adjectives (nouns Permanent Oracle.Filter.Singular)))
-      articled = Grammar.MkGrammar {Grammar.opens = Grammar.starting ["a "], Grammar.parse = \s t -> foldMap (\a -> Attempt.strip (Text.pack a) t >>= Grammar.parse worn s) ["a ", "an "], Grammar.render = \s fs -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render worn s fs)}
       host = " attached to it"
-   in Grammar.mentioning host (Grammar.before " with " (Grammar.embed (Filter.HasAttached . conjunction) (\f -> case f of Filter.HasAttached g -> Just (conjuncts g); _ -> Nothing) (Grammar.after articled host)))
+   in Grammar.mentioning host (Grammar.before " with " (Grammar.embed (Filter.HasAttached . conjunction) (\f -> case f of Filter.HasAttached g -> Just (conjuncts g); _ -> Nothing) (Grammar.after (articled worn) host)))
 
 -- | " except for artifacts and lands", " except for tokens you control".
 excepting :: Grammar.Grammar Scope.Scope Conjunct
@@ -1452,12 +1475,19 @@ foremost kind plain =
       theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
       nouns_ = filter (\f -> not (isHeld f) && Maybe.isNothing (rank f))
       -- Whether it says who else is measured, and of whom.
-      among scope beside literal =
+      among = ranked chosen_ most mostOf
+      ranked said_ top topOf scope beside literal =
         Grammar.partial
-          (\((fs, m), gs) -> Monad.guard (List.sort (nouns_ fs) == List.sort gs) *> Just (fs <> beside <> [most scope m]))
-          (\fs -> case List.partition (Maybe.isJust . mostOf) fs of ([f], others) | Just (held, m) <- mostOf f, held == scope, Foldable.all (\b -> Foldable.elem b others) beside -> let rest = filter (\g -> Foldable.notElem g beside) others in Just ((rest, m), nouns_ rest); _ -> Nothing)
-          (Grammar.both chosen_ (Grammar.before " among " (Grammar.after (nouns kind Oracle.Filter.Plural) literal)))
+          (\((fs, m), gs) -> Monad.guard (List.sort (nouns_ fs) == List.sort gs) *> Just (fs <> beside <> [top scope m]))
+          (\fs -> case List.partition (Maybe.isJust . topOf) fs of ([f], others) | Just (held, m) <- topOf f, held == scope, Foldable.all (\b -> Foldable.elem b others) beside -> let rest = filter (\g -> Foldable.notElem g beside) others in Just ((rest, m), nouns_ rest); _ -> Nothing)
+          (Grammar.both said_ (Grammar.before " among " (Grammar.after (nouns kind Oracle.Filter.Plural) literal)))
       chosen_ = Grammar.both plain (Grammar.before " with the greatest " characteristic)
+      -- The least of them, of permanents you don't control.
+      fewest scope m = Filter.Measures (Measures.MkMeasures m Comparison.AtMost (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates m scope)))
+      fewestOf f = case f of
+        Filter.Measures (Measures.MkMeasures m Comparison.AtMost (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates _ scope))) | f == fewest scope m -> Just (scope, m)
+        _ -> Nothing
+      unheldLeast = ranked (Grammar.both plain (Grammar.before " with the lowest " characteristic)) fewest fewestOf CandidateScope.EveryCandidate [] " you don't control"
       alone =
         Grammar.partial
           (\(fs, m) -> Monad.guard (Foldable.any isHeld fs) *> Just (fs <> [most CandidateScope.SameController m]))
@@ -1487,13 +1517,14 @@ foremost kind plain =
                     let rest = filter (\g -> Foldable.notElem g (whose s)) others in [((rest, m), Just (nouns_ rest)), ((rest, m), Nothing)]
               _ -> []
          in Grammar.MkGrammar {Grammar.opens = Grammar.opens said, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s fs -> foldMap (Grammar.render (Grammar.both said compared_) s) (worded s fs)}
-   in Grammar.whereSaid [" with the greatest "] $
+   in Grammar.whereSaid [" with the greatest ", " with the lowest "] $
         Grammar.choice
           [ among CandidateScope.EveryCandidate [] " on the battlefield",
             theirOwn,
             among CandidateScope.SameController [] " that player controls",
             among CandidateScope.EveryCandidate [theirs] " your opponents control",
             alone,
+            unheldLeast,
             Scope.rarely heldFirst
           ]
 

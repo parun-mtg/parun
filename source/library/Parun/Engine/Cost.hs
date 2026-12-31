@@ -1048,6 +1048,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         Nothing
                         []
                         []
+                        False
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1259,6 +1260,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 Nothing
                                 []
                                 []
+                                False
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)
@@ -1275,7 +1277,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       usingPermitted candidate = Foldable.any (\family -> (CandidateCost.keyword candidate >>= Keyword.familyOf) == Just family) usingFamilies
                       -- CR 118.9b: the price the first open held permission states.
                       heldCost = case openHeld of
-                        permission : _ | Just alternative <- ExilePlayPermission.alternativeCost permission -> [untagged (permissionCost alternative face)]
+                        permission : _ | Just alternative <- ExilePlayPermission.alternativeCost permission -> [(untagged (permissionCost alternative face)) {CandidateCost.alternative = True}]
                         _ -> []
                       ifYours candidates = if yours then candidates else []
                    in ifYours (fmap flashback (filter (stated Keyword.Type.Flashback) (Keyword.flashbackCosts keywords)))
@@ -1316,7 +1318,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- or on an adventure, never both.
                 Just Zone.Exile
                   | permitsCastPlotted pid oid gs ->
-                      untagged (withoutPayingManaCost face) : (if opensAnyCost face then ordinary else [])
+                      (untagged (withoutPayingManaCost face)) {CandidateCost.alternative = True} : (if opensAnyCost face then ordinary else [])
                 -- CR 702.143a: a FORETOLD card is cast for its foretell cost
                 -- INSTEAD of the printed cost, and only while CR 702.143a
                 -- permits the cast. That gate is a regression fence: every
@@ -1364,7 +1366,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 Just Zone.Exile
                   | permission : _ <- openHeld,
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
-                      [untagged (permissionCost alternative face)]
+                      [(untagged (permissionCost alternative face)) {CandidateCost.alternative = True}]
                 -- CR 702.185a: warp names "your hand" (the scenario
                 -- sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand).
                 Just Zone.Hand | Game.pileHolderOf oid gs == Just pid -> ordinary <> warped
@@ -8380,12 +8382,21 @@ lentAt lent components =
 addedPast :: Cost.Cost Keyword.Type.Keyword -> [Bool]
 addedPast own = fmap (const False) (Cost.components own) <> repeat True
 
+-- | CR 601.2b: Keyword.optionalCost as `pid` may pay it: a bargain with any
+-- permanent under Dan, Shrewd Trader.
+optionalCostFor :: PlayerId.PlayerId -> GameState.GameState -> Keyword.Type.Keyword -> Maybe OptionalCost.OptionalCost
+optionalCostFor pid gs keyword =
+  let widened optional
+        | keyword == Keyword.Type.Bargain && PlayerEffect.bargainsAnyPermanent pid gs = optional {OptionalCost.cost = Keyword.bargainCost (Filter.Type.And [])}
+        | otherwise = optional
+   in fmap widened (Keyword.optionalCost keyword)
+
 -- CR 118.8 / 118.9: the components another effect lends the spell `sid` as it
 -- is cast for `candidate`: the cost a grant applies or the effect offering the
 -- cast states, what a keyword ability its face doesn't print asks (an escape
 -- Underworld Breach gives), and the optional costs `paid` for such a keyword.
-lentBy :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> [CostComponent.CostComponent Keyword.Type.Keyword]
-lentBy sid gs candidate paid =
+lentBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> [CostComponent.CostComponent Keyword.Type.Keyword]
+lentBy pid sid gs candidate paid =
   let applied = grantedComponents (CandidateCost.granted candidate) <> CandidateCost.stated candidate
       whole = Cost.components (CandidateCost.cost candidate)
       own face =
@@ -8401,7 +8412,7 @@ lentBy sid gs candidate paid =
       optional = do
         (keyword, instances) <- Map.toList paid
         Monad.guard (not (printed keyword))
-        cost <- Maybe.maybeToList (Keyword.optionalCost keyword)
+        cost <- Maybe.maybeToList (optionalCostFor pid gs keyword)
         Foldable.concat (List.genericReplicate (Foldable.sum instances) (Cost.components (OptionalCost.cost cost)))
    in applied <> offered <> optional
 

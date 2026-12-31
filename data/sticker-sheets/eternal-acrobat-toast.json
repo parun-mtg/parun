@@ -1,0 +1,155 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "DealsDamage",
+              "value": {
+                "actor": {
+                  "type": "Self"
+                },
+                "kind": "Combat",
+                "recipients": [
+                  {
+                    "type": "Player",
+                    "value": {
+                      "type": "Relative",
+                      "value": "AnyPlayer"
+                    }
+                  }
+                ]
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "MoveToZone",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            },
+                            "slot": "exiled",
+                            "zone": "Exile"
+                          }
+                        },
+                        {
+                          "type": "MoveToZone",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "exiled"
+                            },
+                            "riders": {
+                              "under": {
+                                "type": "Owner"
+                              }
+                            },
+                            "zone": "Battlefield"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "filter": {
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "Controller",
+                          "relation": "You"
+                        }
+                      },
+                      "pool": {
+                        "type": "Creatures"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "TapThis"
+                }
+              ],
+              "mana": []
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Untap",
+                          "value": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "filter": {
+                        "type": "Not",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      },
+                      "pool": {
+                        "type": "Permanents"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Eternal Acrobat Toast",
+  "names": [
+    "Eternal",
+    "Acrobat",
+    "Toast"
+  ],
+  "number": 19,
+  "oracleText": "{TK}{TK} — Whenever this creature deals combat damage to a player, exile target creature you control, then return it to the battlefield under its owner's control.\n{TK}{TK}{TK} — {T}: Untap another target permanent.\n{TK}{TK}{TK} — 4/4\n{TK}{TK}{TK}{TK}{TK} — 7/8",
+  "powerToughness": [
+    {
+      "power": 4,
+      "tickets": 3,
+      "toughness": 4
+    },
+    {
+      "power": 7,
+      "tickets": 5,
+      "toughness": 8
+    }
+  ]
+}
