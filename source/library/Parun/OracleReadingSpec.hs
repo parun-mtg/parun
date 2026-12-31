@@ -3384,6 +3384,8 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "who pays" (Maybe.mapMaybe (fmap PayGate.payer . Clause.payGate) (clauses "when ~ enters, each opponent loses 3 life unless that player discards a card.")) [PlayerRef.Relative PlayerRelation.Opponent]
     -- Once for every two put there.
     Spec.assertEqWith s "when you do" (Maybe.mapMaybe (\e -> case e of Effect.ForEachNumber f -> Just (ForEachNumber.upTo f); _ -> Nothing) (effects "when ~ enters, put two +1/+1 counters on target creature. when you do, destroy up to one target artifact.")) [Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.InSlot (slot "placed")) (Quantity.Literal 2)))]
+    -- CR 702.62b: yours alone, of those suspended.
+    Spec.assertEqWith s "yours, suspended" (Maybe.mapMaybe (\e -> case e of Effect.RemoveCounters r | ObjectRef.EachCard f <- RemoveCounters.ref r -> Just f; _ -> Nothing) (effects "{t}: remove two time counters from each suspended card you own.")) [Filter.And [Filter.IsInZone Zone.Exile, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), Filter.HasKeywordFamily KeywordFamily.Suspend, bearing CounterKind.Time]]
     -- Of no event, there is no number or kind.
     Spec.assertEqWith s "no counters put" (Foldable.length (Ability.parse permanent (Text.pack "when ~ enters, put the same number and kind of counters on ~."))) 0
 
