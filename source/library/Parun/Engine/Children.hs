@@ -1838,6 +1838,7 @@ copyOriginalChildren c original = case original of
 namedCopySourceChildren :: (Applicative f) => EffectChildren card ability f -> NamedCopySource.NamedCopySource -> f NamedCopySource.NamedCopySource
 namedCopySourceChildren c names = case names of
   NamedCopySource.Unchosen _ -> pure names
+  NamedCopySource.Choosing from -> fmap NamedCopySource.Choosing (fromReferenceChildren c from)
   NamedCopySource.AtRandom from -> fmap NamedCopySource.AtRandom (fromReferenceChildren c from)
   NamedCopySource.SameManaCostAs ref from -> NamedCopySource.SameManaCostAs <$> onObjectRef c ref <*> fromReferenceChildren c from
 
@@ -4536,6 +4537,7 @@ manaRiderEffectChildren :: (Applicative f) => ManaChildren f -> ManaRiderEffect.
 manaRiderEffectChildren c effect = case effect of
   ManaRiderEffect.CantBeCountered -> pure effect
   ManaRiderEffect.GainsKeyword granted lasting -> ManaRiderEffect.GainsKeyword <$> manaKeyword c granted <*> manaDuration c lasting
+  ManaRiderEffect.SetsBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness power toughness) lasting -> (\p t -> ManaRiderEffect.SetsBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t)) <$> traverse (manaQuantity c) power <*> traverse (manaQuantity c) toughness <*> manaDuration c lasting
   ManaRiderEffect.EntersWithCounters (WithCounters.MkWithCounters counters) -> ManaRiderEffect.EntersWithCounters . WithCounters.MkWithCounters <$> traverse (manaQuantity c) counters
 
 -- | A spend-as-though clause's children (CR 609.4b). Whether it is the only

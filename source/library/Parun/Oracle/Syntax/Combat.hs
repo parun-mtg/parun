@@ -14,6 +14,7 @@ import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Minting as Minting
+import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Restricting as Restricting
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -24,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -54,6 +56,8 @@ import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RequirementArity as RequirementArity
+import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Unblocking as Unblocking
@@ -259,14 +263,49 @@ marshalled =
             Grammar.both (Grammar.exactly "block" CombatDeclaration.Blockers) (Grammar.after bounded " and how those creatures block")
           ]
 
--- | "Remove it from combat" (CR 506.4).
+-- | "Remove it from combat" (CR 506.4), and what it alone had blocked becomes
+-- unblocked where the words say so (CR 509.1h).
 removed :: Grammar Effect
 removed =
-  Grammar.partial
-    (\r -> Just (Effect.RemoveFromCombat RemoveFromCombat.MkRemoveFromCombat {RemoveFromCombat.removed = r, RemoveFromCombat.unblocking = Unblocking.StayBlocked}))
-    (\e -> case e of Effect.RemoveFromCombat r | RemoveFromCombat.unblocking r == Unblocking.StayBlocked -> Just (RemoveFromCombat.removed r); _ -> Nothing)
-    (Grammar.before "remove " (Grammar.after Reference.object " from combat"))
+  let alone = [" that had become blocked by only that creature this combat", " that hadn't become blocked by another creature this combat"]
+      unblocking = Grammar.choice (Grammar.exactly "" Unblocking.StayBlocked : fmap (\only_ -> Grammar.exactly (". Creatures it was blocking" <> only_ <> " become unblocked") Unblocking.SoleBlockedUnblocked) alone)
+   in Grammar.embed
+        (Effect.RemoveFromCombat . uncurry RemoveFromCombat.MkRemoveFromCombat)
+        (\e -> case e of Effect.RemoveFromCombat r -> Just (RemoveFromCombat.removed r, RemoveFromCombat.unblocking r); _ -> Nothing)
+        (Grammar.both (Grammar.before "remove " (Grammar.after Reference.object " from combat")) unblocking)
 
--- | "Target unblocked attacking creature becomes blocked" (CR 509.1h).
+-- | "It blocks an attacking creature of your choice", or after "you may have" "it
+-- block" one (CR 509.1a).
+diverted :: Mood.Mood -> Grammar Effect
+diverted mood =
+  let blocks = if mood == Mood.Had then " block" else " blocks"
+      match e = case e of
+        Effect.BlockAttacker (ObjectRef.InSlot slot) -> Just slot
+        _ -> Nothing
+   in Grammar.embed (Effect.BlockAttacker . ObjectRef.InSlot) match (Grammar.after (Grammar.choice [Reference.pronoun "it", Reference.that]) (blocks <> " an attacking creature of your choice"))
+
+-- | "Target unblocked attacking creature becomes blocked" (CR 509.1h), or several
+-- become so.
 obstructed :: Grammar Effect
-obstructed = Grammar.embed (\slot -> Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked (ObjectRef.InSlot slot) Nothing)) (\e -> case e of Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked (ObjectRef.InSlot slot) Nothing) -> Just slot; _ -> Nothing) (Grammar.after (Reference.targetPermanent Oracle.Filter.Singular) " becomes blocked")
+obstructed =
+  let make ref = Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked ref Nothing)
+      match e = case e of
+        Effect.BecomesBlocked b -> Just (BecomesBlocked.attackers b)
+        _ -> Nothing
+   in Grammar.embed make match $
+        Grammar.choice
+          [ Grammar.after (Reference.inSlot (Reference.targetPermanent Oracle.Filter.Singular)) " becomes blocked",
+            Grammar.after (Grammar.choice [Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural), Reference.every "" Oracle.Filter.Plural]) " become blocked"
+          ]
+
+-- | "You may reselect which player or permanent target attacking creature is
+-- attacking" (CR 508.7): the one it is attacking may be selected again.
+reselected :: Grammar Effect
+reselected =
+  let make (kinds, slot) = Effect.ReselectAttack ReselectAttack.MkReselectAttack {ReselectAttack.creature = ObjectRef.InSlot slot, ReselectAttack.attacked = ReselectedAttack.Among kinds}
+      match e = case e of
+        Effect.ReselectAttack r | ObjectRef.InSlot slot <- ReselectAttack.creature r, ReselectedAttack.Among kinds <- ReselectAttack.attacked r -> Just (kinds, slot)
+        _ -> Nothing
+      whom = Grammar.choice [Grammar.exactly "player " (Set.singleton AttackTargetKind.OfPlayer), Grammar.exactly "player or permanent " (Set.fromList [minBound .. maxBound])]
+      who = Grammar.choice [Reference.source, Reference.that, Reference.targetPermanent Oracle.Filter.Singular]
+   in Grammar.embed make match (Grammar.before "you may reselect which " (Grammar.both whom (Grammar.after who " is attacking")))

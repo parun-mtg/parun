@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Engaged as Engaged
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -1110,6 +1111,18 @@ every determiner number =
             (\(fs, slot) -> Just (fs <> [Filter.IsAttachedTo (Anchor.Bound Nothing slot)]))
             (\fs -> case List.unsnoc fs of Just (rest, Filter.IsAttachedTo (Anchor.Bound Nothing slot)) -> Just (rest, slot); _ -> Nothing)
             (Grammar.mentioning " attached to " (Grammar.both g (Grammar.before " attached to " (targetPermanent Oracle.Filter.Singular))))
+        -- "Tap all creatures blocking target attacking creature".
+        engaged g =
+          let near (words_, of_) =
+                Grammar.partial
+                  (\(fs, slot) -> Just (fs <> [of_ slot]))
+                  (\fs -> do (rest, f) <- List.unsnoc fs; slot <- Foldable.find ((== f) . of_) (slotsOf f); Just (rest, slot))
+                  (Grammar.mentioning (words_ <> "target ") (Grammar.both g (Grammar.before words_ (targetPermanent Oracle.Filter.Singular))))
+              slotsOf f = case f of
+                Filter.IsBlocking (Just (Filter.IsBound slot)) -> [slot]
+                Filter.Or fs -> foldMap slotsOf fs
+                _ -> []
+           in Grammar.choice (fmap near [(" blocking ", Engaged.blockers), (" blocking or blocked by ", \slot -> Filter.Or [Engaged.blockers slot, Engaged.attackers slot])])
         -- What is attached to an object that may have left by then (CR 608.2h), as
         -- you have not.
         make f = case List.partition (Maybe.isJust . hostOf) (Noun.conjuncts f) of
@@ -1127,7 +1140,8 @@ every determiner number =
                     Grammar.before determiner phrase,
                     Grammar.before determiner (held phrase),
                     Grammar.before determiner (targetedPlayers phrase),
-                    Grammar.before determiner (borne phrase)
+                    Grammar.before determiner (borne phrase),
+                    Grammar.before determiner (engaged phrase)
                   ]
                     <> together
               )
@@ -1191,8 +1205,13 @@ object =
     [ inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "them", pronouns "those creatures", thoseTokens, targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
       jointly,
       hosting,
-      tenant (ObjectRef.EachMatching Filter.IsHostOfSource)
+      tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
+      designated
     ]
+
+-- | "The chosen creature", which the source chose as it entered (CR 607.2d).
+designated :: Grammar ObjectRef.ObjectRef
+designated = Grammar.partial (Just . ObjectRef.EachMatching) (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) Noun.chosenObject
 
 -- | What each counter an instruction puts goes on: each of several is said so.
 bearer :: Grammar ObjectRef.ObjectRef
@@ -1251,7 +1270,7 @@ laden =
 
 -- | The permanents an instruction to all of them names.
 objects :: Grammar ObjectRef.ObjectRef
-objects = Grammar.choice [object, elected, inSlot laden, polled, targetsJoined, namesakes, burdened, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
+objects = Grammar.choice [object, elected, inSlot laden, polled, targetsJoined, namesakes, burdened, entangled, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
 
 -- | "Target creature and all Auras attached to it", which go together (CR
 -- 608.2f).
@@ -1267,6 +1286,20 @@ burdened =
           (\r -> case r of ObjectRef.AllOf (ObjectRef.InSlot slot :| [a]) | on a == Just slot -> Just (slot, a); _ -> Nothing)
           (Grammar.both targets (Grammar.before " and " (every "all " Oracle.Filter.Plural)))
 
+-- | "It and all creatures it blocked this turn", which go together (CR 608.2f).
+entangled :: Grammar ObjectRef.ObjectRef
+entangled =
+  let -- Whether they are described by what the first of them fought.
+      by slot f = Engaged.fighting f == Just (if slot == Target.selfSlot then Filter.IsSource else Filter.IsBound slot)
+      foes slot r = case r of
+        ObjectRef.EachMatching f -> Foldable.any (by slot) (Noun.conjuncts f)
+        _ -> False
+   in forgetting . Grammar.mentioning " it blocked this " $
+        Grammar.partial
+          (\(slot, r) -> Monad.guard (foes slot r) *> Just (ObjectRef.AllOf (ObjectRef.InSlot slot :| [r])))
+          (\r -> case r of ObjectRef.AllOf (ObjectRef.InSlot slot :| [a]) | foes slot a -> Just (slot, a); _ -> Nothing)
+          (Grammar.both (again source (pronoun "it")) (Grammar.before " and " (every "all " Oracle.Filter.Plural)))
+
 -- | What a sentence says something of, with its number, which its verb agrees
 -- with: "target creature" gets, "creatures you control" get.
 subject :: Oracle.Filter.Number -> Grammar ObjectRef.ObjectRef
@@ -1277,6 +1310,7 @@ subject number = case number of
         jointly,
         hosting,
         tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
+        designated,
         every "each " number,
         inSlot (pronouns "each of them")
       ]
@@ -1320,6 +1354,7 @@ damaged =
           tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
           Grammar.embed (\p -> ObjectRef.Players (PlayersWho.MkPlayersWho p Nothing Nothing)) (\r -> case r of ObjectRef.Players who -> Just (PlayersWho.players who); _ -> Nothing) (Grammar.choice [choosing, whomever, noting (\p t -> t {Scope.whom = Just p}) holder]),
           inSlot (Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)),
+          inSlot (pronouns "each of those creatures"),
           eachOf,
           eachAlso,
           pursued,
@@ -1487,6 +1522,11 @@ holder =
             (\(slot, role) -> Monad.guard (slot /= Target.selfSlot) *> Just (PlayerRef.HolderOfBound role Hop.Itself slot))
             (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot -> Just (slot, role); _ -> Nothing)
             (Grammar.both (Grammar.after whose " ") roles),
+          -- Of a permanent someone else controls or may activate: "~'s owner".
+          Grammar.partial
+            (Just . (\role -> PlayerRef.HolderOfBound role Hop.Itself Target.selfSlot))
+            (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot | slot == Target.selfSlot -> Just role; _ -> Nothing)
+            (Grammar.before (self <> "'s ") roles),
           -- Of the source's host, while the source is on it. What an instruction
           -- says of that player the data asks of the host it has named
           -- (docs/decisions/whether-an-aura-whose-host-left-first-still-reads-that-hosts-controller.md).

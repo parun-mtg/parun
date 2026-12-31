@@ -31,6 +31,43 @@
                 "condition": {
                   "type": "Compares",
                   "value": {
+                    "comparison": "Exactly",
+                    "measured": {
+                      "type": "ManaSpent",
+                      "value": {
+                        "type": "OfType",
+                        "value": {
+                          "manaType": {
+                            "type": "Colored",
+                            "value": "Green"
+                          },
+                          "portion": "TotalCost"
+                        }
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 0
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
                     "comparison": "AtLeast",
                     "measured": {
                       "type": "ManaSpent",
@@ -71,43 +108,6 @@
                             }
                           }
                         ]
-                      },
-                      "zone": "Battlefield"
-                    }
-                  }
-                ]
-              },
-              {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "Exactly",
-                    "measured": {
-                      "type": "ManaSpent",
-                      "value": {
-                        "type": "OfType",
-                        "value": {
-                          "manaType": {
-                            "type": "Colored",
-                            "value": "Green"
-                          },
-                          "portion": "TotalCost"
-                        }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 0
-                    }
-                  }
-                },
-                "effects": [
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target"
                       },
                       "zone": "Battlefield"
                     }

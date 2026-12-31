@@ -32,7 +32,9 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Searching as Searching
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AtMost as AtMost
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.Card as Card
@@ -48,6 +50,7 @@ import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ConjurePart as ConjurePart
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
@@ -61,6 +64,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
@@ -81,6 +85,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
@@ -548,6 +553,23 @@ seeks verb who =
    in -- "It" is no longer what was exiled before.
       Reference.noting (\_ s -> s {Scope.exiled = Nothing}) . Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap (fmap fst) (found e) /= Just (pure (Quantity.Literal 1)))) . Reference.forgetting $
         Grammar.embed make found (Grammar.before (verb "seek" "seeks") described)
+
+-- | "Seek a card with the highest mana value among cards in your library with
+-- mana value less than or equal to the amount of life you gained this turn", the
+-- bound worked out first and then the highest there is within it (CR 608.2h).
+crests :: Grammar [Effect]
+crests =
+  let (most, highest) = (SlotName.MkSlotName (Text.pack "most"), SlotName.MkSlotName (Text.pack "highest"))
+      valued comparison slot = Filter.Measures (Measures.MkMeasures Measure.ManaValue comparison (Operand.AmountInSlot slot))
+      top = Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.InZone (InZone.MkInZone Zone.Library Reference.you), Count.Type.filter = valued Comparison.AtMost most, Count.Type.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}
+      found = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = Reference.you, RandomCard.filter = valued Comparison.Exactly highest, RandomCard.count = Quantity.Literal 1}
+      make q = [Effect.BindAmount (BindAmount.MkBindAmount q most), Effect.BindAmount (BindAmount.MkBindAmount top highest), Pile.putting found (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))]
+      match es = case es of
+        Effect.BindAmount b : _ | let q = BindAmount.quantity b, make q == es -> Just q
+        _ -> Nothing
+      within = Grammar.choice [Grammar.before "less than or equal to " Count.amount, Scope.rarely (Grammar.before "X or less, where X is " Count.amount)]
+   in Reference.forgetting . Grammar.embed make match $
+        Grammar.before "seek a card with the highest mana value among cards in your library with mana value " within
 
 -- | "Exile a random artifact card with lesser mana value from your library", "put a
 -- random land card from your library into your graveyard": one card nothing but

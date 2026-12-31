@@ -748,6 +748,8 @@ once =
       said wanted g = g {Grammar.render = \s a -> Monad.guard (Foldable.any (\f -> Set.member f (Scope.kinds s)) [Filter.HasCardType CardType.Creature, Filter.HasSubtype Subtype.Vehicle] == wanted) *> Grammar.render g s a}
    in Grammar.choice
         [ Befalling.own "enters" enters,
+          -- What an Aura enters attached to is one anyway (CR 303.4g).
+          Grammar.admitting (\scope _ -> Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds scope)) (Befalling.about [Target.hostSlot] (Befalling.own "enters attached to a creature" enters)),
           Scope.rarely (Befalling.own "enter" enters),
           said True (left "dies" dying),
           said False (left "is put into a graveyard from the battlefield" dying),
@@ -2028,6 +2030,8 @@ doing =
   let you = ControllerRelation.Related PlayerRelation.You
       everyTurn = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)
       nothing = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
+      -- "It" is the land or the spell, which one slot holds.
+      played_ = Befalling.noting (\s -> s {Scope.called = [Text.pack "card"]}) . Befalling.about [Trigger.castSpell]
       land = Filter.HasCardType CardType.Land
       -- "An Island" is a land (CR 205.3i).
       landed = Foldable.any (\g -> case g of Filter.HasSubtype t -> Foldable.elem t [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest, Subtype.Desert]; _ -> False) . Noun.conjuncts
@@ -2108,8 +2112,8 @@ doing =
         targeted
           <> fmap stuck stickers
           <> [ lands,
-               nothing (Grammar.exactly "you play a card" (card Nothing)),
-               nothing (Grammar.exactly "you play a card from exile" (card (Just Zone.Exile))),
+               played_ (Grammar.exactly "you play a card" (card Nothing)),
+               played_ (Grammar.exactly "you play a card from exile" (card (Just Zone.Exile))),
                nothing (Grammar.exactly "you play a legendary land or cast a legendary spell" (TriggerCondition.AnyOf [played Nothing legendary, cast Nothing (Filter.And [yours, legendary])])),
                Befalling.about [Target.becameSlot] (creating Batching.EachOccurrence (Cost.articled Noun.Permanent)),
                nothing (creating Batching.OneOrMore (Grammar.before "one or more " plural)),

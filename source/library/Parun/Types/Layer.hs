@@ -5,10 +5,13 @@ module Parun.Types.Layer where
 -- | CR 613.1: the layers a continuous effect can apply in. The DERIVED Ord IS
 -- the application order, the sole thing the projection sorts on. Rules is not a
 -- layer: CR 613.11's rules-modifying effects apply after every layer, so it
--- sorts last. Copy and CharacteristicPT have no Modification producer
--- (Projection.copiableCharacteristics, Projection.applyCharacteristicPT).
+-- sorts last. Nor is Intensity, no characteristic (CR 109.3) but one a layer may
+-- read, so it sorts first. Copy and CharacteristicPT have no Modification
+-- producer (Projection.copiableCharacteristics,
+-- Projection.applyCharacteristicPT).
 data Layer
-  = Copy -- 613.1a, layer 1
+  = Intensity -- Alchemy's, before every layer
+  | Copy -- 613.1a, layer 1
   | Control -- 613.1b, layer 2
   | Text -- 613.1c, layer 3
   | Type -- 613.1d, layer 4

@@ -1555,6 +1555,10 @@
     "name": "Alchemy: Dominaria",
     "releaseDate": "2022-10-05"
   },
+  "YLCI": {
+    "name": "Alchemy: Ixalan",
+    "releaseDate": "2023-12-05"
+  },
   "YMID": {
     "name": "Alchemy: Innistrad",
     "releaseDate": "2021-12-09"
@@ -1570,6 +1574,10 @@
   "YONE": {
     "name": "Alchemy: Phyrexia",
     "releaseDate": "2023-02-28"
+  },
+  "YOTJ": {
+    "name": "Alchemy: Outlaws of Thunder Junction",
+    "releaseDate": "2024-05-07"
   },
   "YSNC": {
     "name": "Alchemy: New Capenna",

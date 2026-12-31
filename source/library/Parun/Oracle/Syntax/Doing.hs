@@ -292,7 +292,8 @@ kept g =
 
 -- | "Put one of them into your hand and the rest into your graveyard", what went
 -- to either of which later words may ask: "each card put into your graveyard this
--- way", "if you put a land card into your hand this way".
+-- way", "if you put a land card into your hand this way". Of a pile's cards, and
+-- of one sought or conjured.
 housed :: Grammar [Effect] -> Grammar [Effect]
 housed g =
   let zones = [(Zone.Hand, "put into your hand"), (Zone.Graveyard, "put into your graveyard"), (Zone.Battlefield, "put onto the battlefield")]
@@ -309,7 +310,11 @@ housed g =
         ObjectRef.EachCardFromAmong _ -> True
         _ -> False
       -- A hand hides what it holds, which is asked of as it was before.
-      named name zone verb s = s {Scope.deeds = (doing [verb] (if zone == Zone.Hand then BoundReading.BeforeMove else BoundReading.AsBound) (if zone == Zone.Battlefield then Noun.Permanent else Noun.Card) []) {Scope.done = name, Scope.besides = Monad.guard (zone /= Zone.Hand) *> [Filter.IsInZone zone], Scope.by = Just Reference.you} : Scope.deeds s, Scope.filled = Set.insert name (Scope.filled s)}
+      named name zone verb s =
+        let did kind = (doing [verb] (if zone == Zone.Hand then BoundReading.BeforeMove else BoundReading.AsBound) kind []) {Scope.done = name, Scope.besides = Monad.guard (zone /= Zone.Hand) *> [Filter.IsInZone zone], Scope.by = Just Reference.you}
+            -- A permanent, or the card it is.
+            kinds = (Monad.guard (zone == Zone.Battlefield) *> [Noun.Permanent]) <> [Noun.Card]
+         in s {Scope.deeds = fmap did kinds <> Scope.deeds s, Scope.filled = Set.insert name (Scope.filled s)}
       asked rest verb = Text.isInfixOf (Text.pack (verb <> " this way")) rest || Foldable.any (\part -> Text.isInfixOf (Text.pack "you put ") part && Text.isSuffixOf (Text.pack (drop 4 verb <> " this way")) part) (Text.split (\c -> c == ',' || c == '.') rest)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
@@ -317,7 +322,7 @@ housed g =
             (es, after, rest) <- Grammar.parse g s t
             let found = do
                   (verb, (zone, name), with) <- places es
-                  Monad.guard (asked rest verb && Maybe.isJust (Scope.pile s))
+                  Monad.guard (asked rest verb && (Maybe.isJust (Scope.pile s) || Maybe.isJust (Scope.loosed s)))
                   case name of
                     Just already -> [(es, named already zone verb after, rest)]
                     Nothing -> do

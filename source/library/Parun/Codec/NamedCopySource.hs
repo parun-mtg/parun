@@ -18,6 +18,7 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Unchosen" (Common.nonEmpty CardName.codec) NamedCopySource.Unchosen (\x -> case x of NamedCopySource.Unchosen y -> Just y; _ -> Nothing),
+      Arm.payload "Choosing" FromReference.codec NamedCopySource.Choosing (\x -> case x of NamedCopySource.Choosing y -> Just y; _ -> Nothing),
       Arm.payload "AtRandom" FromReference.codec NamedCopySource.AtRandom (\x -> case x of NamedCopySource.AtRandom y -> Just y; _ -> Nothing),
       Arm.payload "SameManaCostAs" sameManaCostAs (uncurry NamedCopySource.SameManaCostAs) (\x -> case x of NamedCopySource.SameManaCostAs y z -> Just (y, z); _ -> Nothing)
     ]
@@ -33,5 +34,6 @@ sameManaCostAs =
 tagOf :: NamedCopySource.NamedCopySource -> String
 tagOf x = case x of
   NamedCopySource.Unchosen {} -> "Unchosen"
+  NamedCopySource.Choosing {} -> "Choosing"
   NamedCopySource.AtRandom {} -> "AtRandom"
   NamedCopySource.SameManaCostAs {} -> "SameManaCostAs"

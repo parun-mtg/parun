@@ -24,6 +24,12 @@ spec s = Spec.describe s "Parun.Codec.NamedCopySource" $ do
       NamedCopySource.codec
       (NamedCopySource.Unchosen (CardName.MkCardName (Text.pack "Disenchant") :| [CardName.MkCardName (Text.pack "Terror")]))
       " {\"type\":\"Unchosen\",\"value\":[\"Disenchant\",\"Terror\"]} "
+  Spec.it s "Choosing" $
+    CommonSpec.assertCodec
+      s
+      NamedCopySource.codec
+      (NamedCopySource.Choosing (FromReference.MkFromReference (Filter.HasCardType CardType.Planeswalker) Nothing Nothing))
+      " {\"type\":\"Choosing\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Planeswalker\"}}} "
   Spec.it s "AtRandom" $
     CommonSpec.assertCodec
       s

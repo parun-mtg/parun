@@ -324,6 +324,7 @@ unqualified =
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering (Static.entering Effect.quotation),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.arrivals,
+      own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering PhraseBook.replacements,
       -- "As ~ enters, choose a permanent. When the chosen permanent ..." (CR 607.2d).
       Grammar.mentioning ". when the chosen " $
         Grammar.embed
@@ -350,6 +351,7 @@ unqualified =
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),
       own (\a -> case a of Joined as | Just (rs, Static x) <- List.unsnoc as -> fmap (\ys -> (ys, x)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (\(rs, x) -> Joined (fmap Rule rs <> [Static x])) Static.jointly,
       own ruled ruling Static.unchanging,
+      own ruled ruling Static.truce,
       own ruled ruling Casting.rules,
       own ruled ruling Causing.rules,
       own (\a -> case a of Joined as | Just (rs, Static x) <- List.unsnoc as -> fmap (\ys -> (ys, x)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (\(rs, x) -> Joined (fmap Rule rs <> [Static x])) (Licensing.changing Effect.quotation),
