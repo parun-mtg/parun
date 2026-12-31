@@ -69,7 +69,7 @@ data Icon
     MkDungeon
   | -- | Phased out (CR 702.26b): a card's dashed outline.
     MkPhasedOut
-  | -- | The cards seen in a hidden zone (CR 400.2): an eye.
+  | -- | The cards seen in a hidden zone (CR 400.2), and reading a card: an eye.
     MkSeen
   deriving (Bounded, Enum, Eq, Ord, Show)
 

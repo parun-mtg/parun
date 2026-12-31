@@ -426,6 +426,15 @@ recipientObject reply = case reply of
   R.Array [R.Text tag, x] | tag /= Text.pack "Player" -> objectOf x
   _ -> Nothing
 
+-- | The object an option names, bare or as a recipient.
+objectNamed :: R.Reply -> Maybe ObjectId.ObjectId
+objectNamed option = Monad.mplus (objectOf option) (recipientObject option)
+
+-- | The object an entry stands for (entryName): the one stating it (CR 616.1),
+-- or the one its action is of.
+entryObject :: R.Reply -> Maybe ObjectId.ObjectId
+entryObject entry = Foldable.asum (fmap (\key -> Protocol.field key entry >>= objectOf) ["source", "object"])
+
 -- | A mana source a payment offers, and the mana each of its abilities makes.
 manaSource :: R.Reply -> Maybe (R.Reply, [[ManaType.ManaType]])
 manaSource reply = do
