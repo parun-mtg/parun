@@ -12,6 +12,10 @@ data Trait
     Color
   | -- | CR 709.4a: a name.
     Name
+  | -- | CR 201.1: a complete word of a name.
+    NameWord
+  | -- | CR 201.1: the letter a name begins with, spaces and punctuation ignored (CR 123.6d).
+    NameInitial
   | -- | CR 108.3: the owner, never the controller (data/scenarios/mutate).
     Owner
   | -- | CR 108.4: the controller.
