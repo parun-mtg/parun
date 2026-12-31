@@ -326,7 +326,7 @@ assembling mood =
           ("a creature you control has ", [creature]),
           ("a creature you control or a card in your hand has ", [creature, inHand])
         ]
-      make (r, (holders, ks)) = [gaining r k holder | k <- ks, holder <- holders]
+      make (r, (holders, ks)) = gaining r <$> ks <*> holders
       match holders es = do
         let parts = Maybe.mapMaybe (\e -> case e of Effect.ModifyTarget m | Modification.GainKeywordsAmong k _ _ <- ModifyTarget.modification m -> Just (ModifyTarget.ref m, k); _ -> Nothing) es
         (r, _) <- Maybe.listToMaybe parts
