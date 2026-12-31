@@ -15,6 +15,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TriggerAudience as TriggerAudience
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
@@ -60,6 +61,8 @@ data PendingTrigger = MkPendingTrigger
     -- must not change what the ability's arms create.
     delayed :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     -- | CR 603.3: the stack object's id, reserved by Engine.reactions before CR 603.3b places it.
-    stackId :: Maybe ObjectId.ObjectId
+    stackId :: Maybe ObjectId.ObjectId,
+    -- | Who is shown the ability, as TriggeredAbilitySource.audience; Nothing for every seat.
+    audience :: Maybe TriggerAudience.TriggerAudience
   }
   deriving (Eq, Ord, Show)

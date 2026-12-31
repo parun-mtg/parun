@@ -84,7 +84,8 @@ instructionRecord controller src =
                   AbilityTriggered.stackObject = Nothing,
                   AbilityTriggered.causers = Map.empty,
                   AbilityTriggered.printed = TriggeredAbilitySource.printed src,
-                  AbilityTriggered.acquisition = TriggeredAbilitySource.acquisition src
+                  AbilityTriggered.acquisition = TriggeredAbilitySource.acquisition src,
+                  AbilityTriggered.audience = TriggeredAbilitySource.audience src
                 }
             )
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing

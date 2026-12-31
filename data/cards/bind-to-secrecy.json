@@ -1,0 +1,270 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Bind to Secrecy",
+      "oracleText": "Choose one —\n• Counter target noncreature spell.\n• Conjure a duplicate of target creature card in an opponent's graveyard into your hand. It perpetually gains prismatic.\nIf there are five or more mana values among cards in your graveyard, draft a card from Bind to Secrecy's spellbook.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Counter",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "Not",
+                  "value": {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  }
+                },
+                "pool": {
+                  "type": "Spells"
+                }
+              }
+            }
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Conjure",
+                    "value": {
+                      "cards": {
+                        "type": "Duplicate",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "target2"
+                        }
+                      },
+                      "destination": {
+                        "type": "Hand"
+                      },
+                      "slot": "conjured"
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "Perpetual"
+                      },
+                      "modification": {
+                        "type": "GainAbility",
+                        "value": {
+                          "type": "SelfSpendManaAsThough",
+                          "value": {
+                            "asThough": [
+                              {
+                                "type": "Colored",
+                                "value": "White"
+                              },
+                              {
+                                "type": "Colored",
+                                "value": "Blue"
+                              },
+                              {
+                                "type": "Colored",
+                                "value": "Black"
+                              },
+                              {
+                                "type": "Colored",
+                                "value": "Red"
+                              },
+                              {
+                                "type": "Colored",
+                                "value": "Green"
+                              }
+                            ],
+                            "only": false,
+                            "which": {
+                              "type": "Any"
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "conjured"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target2": {
+                "filter": {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "pool": {
+                  "type": "CardsInGraveyard",
+                  "value": {
+                    "type": "Scoped",
+                    "value": {
+                      "type": "Opponent"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "shared": [
+          {
+            "condition": {
+              "type": "Compares",
+              "value": {
+                "comparison": "AtLeast",
+                "measured": {
+                  "type": "Count",
+                  "value": {
+                    "aggregation": {
+                      "type": "Distinct",
+                      "value": "ManaValues"
+                    },
+                    "filter": {
+                      "type": "And",
+                      "value": []
+                    },
+                    "scope": {
+                      "type": "InZone",
+                      "value": {
+                        "player": {
+                          "type": "Relative",
+                          "value": "You"
+                        },
+                        "zone": "Graveyard"
+                      }
+                    }
+                  }
+                },
+                "threshold": {
+                  "type": "Literal",
+                  "value": 5
+                }
+              }
+            },
+            "effects": [
+              {
+                "type": "Conjure",
+                "value": {
+                  "cards": {
+                    "type": "Reference",
+                    "value": {
+                      "filter": {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasName",
+                            "value": "Corpse Churn"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Corpse Hauler"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Courier Bat"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Durable Coilbug"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Fear of Death"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Gorging Vulture"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Liliana's Elite"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Locked in the Cemetery"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Naga Oracle"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Necrotic Wound"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Obsessive Stitcher"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Reassembling Skeleton"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Strategic Planning"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Unmarked Grave"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Wonder"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "destination": {
+                    "type": "Hand"
+                  },
+                  "drafted": true,
+                  "selection": "ByChoice"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

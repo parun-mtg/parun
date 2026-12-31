@@ -15,7 +15,7 @@ data Resolving = MkResolving
     -- | CR 405.1: the spell or ability, by its id on the stack.
     object :: !ObjectId.ObjectId,
     kind :: !StackObjectKind.StackObjectKind,
-    -- | CR 113.7: an ability's source; Nothing for a spell or a sourceless ability (CR 726.2).
+    -- | CR 113.7: an ability's source; Nothing for a spell, or one sourceless (CR 726.2) or hidden.
     source :: !(Maybe ObjectId.ObjectId),
     -- | CR 405.4 / 113.8: who controlled it.
     controller :: !PlayerId.PlayerId

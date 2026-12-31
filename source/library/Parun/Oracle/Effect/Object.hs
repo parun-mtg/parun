@@ -545,7 +545,7 @@ putFromHand context bound m = case MoveToZone.ref m of
 -- spelled out here.
 revealedTop :: Reveal.Reveal -> [Predicate.Predicate]
 revealedTop r = case r of
-  Reveal.MkReveal (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal n) Nothing LibraryPosition.Top)) _ Nothing
+  Reveal.MkReveal (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal n) Nothing LibraryPosition.Top (Filter.Type.And []))) _ Nothing
     | n > 1 -> [Predicate.MkPredicate Nothing (Text.pack "reveal the top " <> Prose.cardinal n <> Text.pack " cards of your library") [] [] Nothing False]
   _ -> []
 

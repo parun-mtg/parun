@@ -28,6 +28,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Library as Event
@@ -37,6 +38,7 @@ import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
@@ -59,6 +61,8 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -75,6 +79,8 @@ import qualified Parun.Types.SearchMethod as SearchMethod
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Zone as Zone
@@ -90,6 +96,22 @@ spec s registry =
             Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat viewer) world) (PlayerView.viewFor (Viewpoint.Seat viewer) gs)
             Spec.assertEqWith s "the opponent's unseen cards, as a whole" (List.sort (sources world (Sample.unseen Sample.blank viewer gs S.bob))) (List.sort (sources gs (Sample.unseen Sample.blank viewer gs S.bob)))
           Spec.assertBool s (Foldable.any (\world -> handOf world S.bob /= handOf gs S.bob) worlds) "some world deals the opponent another hand"
+
+        Spec.it s "CR 400.2 a sampled world has a trigger its viewer is not shown do nothing" $ do
+          mountain <- S.printingOf s registry "Mountain"
+          axe <- S.printingOf s registry "Lava Axe"
+          ceremony <- S.printingOf s registry "Summitfest Closing Ceremony"
+          let (_, holding) = S.addHandCard ceremony S.bob (S.landsFor mountain S.bob 5 (Setup.emptyGame S.bothPlayers))
+              (spell, staged) = S.addHandCard axe S.bob holding
+              gs = S.runPure S.identityAnswer staged (S.cast S.bob spell >> Engine.settleForPriority)
+              instructions world = do
+                oid <- TurnRegisters.stack (GameState.turn world)
+                Just (Source.OfTrigger triggered) <- [fmap Object.source (Engine.Game.lookupObject oid world)]
+                pure (Foldable.length (foldMap Mode.allEffects (Modal.modes (TriggeredAbility.modal (TriggeredAbilitySource.ability triggered)))))
+          Foldable.for_ [(viewer, 0), (S.bob, 1)] $ \(pid, n) -> do
+            world <- either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Sample.sample Sample.known Sample.blank pid gs) (S.seeded 1))
+            Spec.assertEqWith s "its instructions" (instructions world) [n]
+            Spec.assertEqWith s "the view" (PlayerView.viewFor (Viewpoint.Seat pid) world) (PlayerView.viewFor (Viewpoint.Seat pid) gs)
 
         Spec.it s "a meta's posterior moves to the deck playing a card the opponent showed, once they show it" $ do
           (bear, meta) <- bearsOrCoursers s registry

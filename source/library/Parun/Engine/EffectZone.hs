@@ -110,7 +110,7 @@ zonesFunctionedAgainst itself delayed effect =
           ObjectRef.AttackedBy _ -> Set.empty
           ObjectRef.HostOfBound _ -> Set.empty
           ObjectRef.LastDamagerController _ -> Set.empty
-          ObjectRef.DamageSourcesThisTurn _ -> Set.empty
+          ObjectRef.DamageSources _ -> Set.empty
           ObjectRef.FromAnywhere _ -> Set.empty
           -- Objects the granting resolution named, never the holder itself.
           ObjectRef.AtGrant _ -> Set.empty

@@ -131,6 +131,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TriggerAudience as TriggerAudience
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -404,7 +405,8 @@ asLastSeen owner oid c =
 -- that sees it face up (CR 707.2).
 --
 -- What a stack object targets, its modes, X and division are announced to every
--- seat (CR 601.2b-d / 602.2b / 603.3c-d). What the object has chosen (CR
+-- seat (CR 601.2b-d / 602.2b / 603.3c-d), but of an ability it is not shown
+-- (concealedFrom) a seat is told only the targets. What the object has chosen (CR
 -- 607.2d) is for a seat that sees it, less a secret choice to all but its
 -- chooser and whoever controls them (CR 724.4). The event it waits for
 -- (awaitedEvent), what it was exiled with before the game (CR 607.2n), a
@@ -414,6 +416,7 @@ objectView :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId ->
 objectView viewpoint gs oid = do
   object <- Game.lookupObject oid gs
   let seen = Visibility.sees viewpoint oid gs == Visibility.Type.Visible
+      concealed = concealedFrom viewpoint gs oid
       public = publiclyFaceDown gs oid object
       faceDown = Facing.isFaceDown (Object.facing object) || Object.exiledFaceDown object
       -- A Killer Among Us's ruling: the acquisitions whose choice was made in
@@ -505,9 +508,9 @@ objectView viewpoint gs oid = do
             else Nothing,
         ObjectView.ability = abilityView viewpoint gs oid,
         ObjectView.targets = Set.toList (Projection.View.targetsOfStackObject gs oid),
-        ObjectView.modes = Projection.View.modesOfStackObject gs oid,
-        ObjectView.announcedX = Projection.View.announcedXOfStackObject gs oid,
-        ObjectView.divisions = Projection.View.divisionsOfStackObject gs oid,
+        ObjectView.modes = if concealed then Seq.empty else Projection.View.modesOfStackObject gs oid,
+        ObjectView.announcedX = Monad.guard (not concealed) *> Projection.View.announcedXOfStackObject gs oid,
+        ObjectView.divisions = if concealed then Seq.empty else Projection.View.divisionsOfStackObject gs oid,
         ObjectView.summoningSick =
           Game.zoneOf oid gs == Just Zone.Battlefield
             && Set.member CardType.Creature (Projection.cardTypesOf oid gs)
@@ -857,23 +860,35 @@ knownSource viewpoint gs source = case Game.zoneOf source gs of
 -- | CR 113.7a / 602.2a: an ability on the stack by its source, where `viewpoint`
 -- may know that object: one in a public zone, one it sees in a hidden zone, or
 -- one that has left, which a seat can name only by what it witnessed; and
--- which ability it is, which the stack shows every seat (CR 400.2).
+-- which ability it is. One `viewpoint` is not shown (Visibility.triggerAudience)
+-- is an ability and no more.
 abilityView :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Maybe AbilityView.AbilityView
 abilityView viewpoint gs oid =
-  do
-    object <- Game.lookupObject oid gs
-    stacked <-
-      if Object.zone object /= Zone.Stack
-        then Nothing
-        else case Object.source object of
-          Source.OfAbility a -> Just (StackedAbility.Activated (ActivatedAbilitySource.ability a))
-          Source.OfTrigger t -> Just (StackedAbility.Triggered (TriggeredAbilitySource.ability t))
-          Source.OfInherentTrigger t -> Just (StackedAbility.Triggered (InherentTriggerSource.ability t))
-          Source.OfCard _ -> Nothing
-          Source.OfMeld _ -> Nothing
-          Source.OfMerge _ -> Nothing
-          Source.OfToken _ -> Nothing
-          Source.OfEmblem _ -> Nothing
-          Source.OfSpellCopy _ -> Nothing
-          Source.OfCardCopy _ -> Nothing
-    pure (AbilityView.MkAbilityView (Game.abilitySourceOf oid gs >>= knownSource viewpoint gs) stacked)
+  let hiddenSource object = case Object.source object of
+        Source.OfTrigger triggered -> TriggeredAbilitySource.audience triggered >>= TriggerAudience.name
+        _ -> Nothing
+   in do
+        object <- Game.lookupObject oid gs
+        stacked <-
+          if Object.zone object /= Zone.Stack
+            then Nothing
+            else case Object.source object of
+              Source.OfAbility a -> Just (StackedAbility.Activated (ActivatedAbilitySource.ability a))
+              Source.OfTrigger t -> Just (StackedAbility.Triggered (TriggeredAbilitySource.ability t))
+              Source.OfInherentTrigger t -> Just (StackedAbility.Triggered (InherentTriggerSource.ability t))
+              Source.OfCard _ -> Nothing
+              Source.OfMeld _ -> Nothing
+              Source.OfMerge _ -> Nothing
+              Source.OfToken _ -> Nothing
+              Source.OfEmblem _ -> Nothing
+              Source.OfSpellCopy _ -> Nothing
+              Source.OfCardCopy _ -> Nothing
+        pure $
+          if concealedFrom viewpoint gs oid
+            then AbilityView.MkAbilityView Nothing Nothing Nothing
+            else AbilityView.MkAbilityView (Game.abilitySourceOf oid gs >>= knownSource viewpoint gs) (hiddenSource object) (Just stacked)
+
+-- | Whether an object on the stack is an ability `viewpoint` is not shown
+-- (Visibility.triggerAudience).
+concealedFrom :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Bool
+concealedFrom viewpoint gs oid = Game.isAbility oid gs && Visibility.sees viewpoint oid gs /= Visibility.Type.Visible
