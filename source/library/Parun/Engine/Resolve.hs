@@ -116,6 +116,8 @@ import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Resolution as Resolution
+import qualified Parun.Types.ResolutionMoment as ResolutionMoment
+import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Settle as Settle
@@ -258,6 +260,37 @@ resolvingMode oid idx gs =
 spellController :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId
 spellController obj oid gs = Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf oid gs)
 
+-- CR 608.1: the resolution of the spell or ability `oid` as the log marks it,
+-- beginning on this board; Nothing for what never is on the stack.
+resolutionOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Resolving.Resolving
+resolutionOf oid gs = do
+  obj <- Game.lookupObject oid gs
+  let spell = Just (StackObjectKind.Spell, Nothing, spellController obj oid gs)
+  (kind, source, controller) <- case Object.source obj of
+    Source.OfCard _ -> spell
+    Source.OfSpellCopy _ -> spell
+    Source.OfCardCopy _ -> spell
+    Source.OfAbility src -> Just (StackObjectKind.ActivatedAbility, Just (ActivatedAbilitySource.source src), Object.owner obj)
+    Source.OfTrigger src -> Just (StackObjectKind.TriggeredAbility, Just (TriggeredAbilitySource.source src), Object.owner obj)
+    Source.OfInherentTrigger _ -> Just (StackObjectKind.TriggeredAbility, Nothing, Object.owner obj)
+    Source.OfMeld _ -> Nothing
+    Source.OfMerge _ -> Nothing
+    Source.OfToken _ -> Nothing
+    Source.OfEmblem _ -> Nothing
+  pure Resolving.MkResolving {Resolving.moment = ResolutionMoment.Begins, Resolving.object = oid, Resolving.kind = kind, Resolving.source = source, Resolving.controller = controller}
+
+-- CR 608.2a / 608.2b: log why `oid`, still on the stack, does not resolve.
+noteUnresolved :: ResolutionMoment.ResolutionMoment -> ObjectId.ObjectId -> Game.Type.Game ()
+noteUnresolved moment oid =
+  State.gets (resolutionOf oid) >>= Foldable.traverse_ (noteResolving moment)
+
+-- CR 608: log this moment of a resolution. The record is forced, since the log
+-- keeps it and it is read off a board.
+noteResolving :: ResolutionMoment.ResolutionMoment -> Resolving.Resolving -> Game.Type.Game ()
+noteResolving moment record =
+  let marked = record {Resolving.moment = moment}
+   in seq marked (State.modify' (Event.recordEvent (GameEvent.Resolving marked)))
+
 -- CR 608.2b: are ALL of this spell's targets illegal? Reserved slots are not
 -- targets and are vacuously legal.
 --
@@ -326,7 +359,9 @@ resolveSpellWith runSubgame oid = do
               -- Per RECIPIENT and not per slot (CR 608.2b).
               Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Slots.resolvingRequirements oid gs) (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
          in if targetsAllIllegal oid gs
-              then Event.changeZone (Resolve.Effect.settleWith runSubgame) oid Zone.Graveyard
+              then do
+                noteUnresolved ResolutionMoment.NoLegalTarget oid
+                Event.changeZone (Resolve.Effect.settleWith runSubgame) oid Zone.Graveyard
               else do
                 let effectController = spellController obj oid gs
                 -- CR 702.174j: the gift comes before the card's other text. No
@@ -838,6 +873,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
             _ -> Nothing
           spent = maybe False (InstructionLimit.instructionSpent gs . snd) instruction
        in do
+            Monad.when removed (noteUnresolved ResolutionMoment.NoLegalTarget stackId)
             Monad.unless removed $ do
               recordAbilityResolution obj
               Monad.unless spent $ do

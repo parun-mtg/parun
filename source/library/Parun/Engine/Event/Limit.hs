@@ -267,4 +267,5 @@ abilityTriggeredOf event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing

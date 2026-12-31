@@ -170,6 +170,7 @@ import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
+import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
@@ -635,6 +636,7 @@ movedOf event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
 
 -- CR 801.7: does this event happen entirely within @you@'s range of influence?
 -- Always, under an unlimited range, and for no perspective at all: CR 801.18's
@@ -761,6 +763,7 @@ participants event =
         GameEvent.PermanentSacrificed p -> ([PermanentWasSacrificed.permanent p], [PermanentWasSacrificed.player p])
         GameEvent.AbilityTriggered t -> abilityParticipants t
         GameEvent.TriggeredAbilityFinished t -> abilityParticipants t
+        GameEvent.Resolving r -> (Resolving.object r : Maybe.maybeToList (Resolving.source r), [Resolving.controller r])
         -- CR 801.7a: the controller before the change, whom
         -- TriggerCondition.ControlChanges asks about: the loser, or under Gains
         -- the player it was gained from.
@@ -1408,6 +1411,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.ActivatedAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityFinished _ -> Map.empty
+        GameEvent.Resolving _ -> Map.empty
         GameEvent.CardArrived _ -> Map.empty
         GameEvent.Moved {} -> Map.empty
         GameEvent.DamageDealt _ -> Map.empty
@@ -1836,6 +1840,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.ActivatedAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityFinished _ -> Map.empty
+        GameEvent.Resolving _ -> Map.empty
         GameEvent.CardArrived _ -> Map.empty
       -- CR 113.6k: the card just revealed from a HAND as it was drawn (CR
       -- 702.94a, CR 121.9). An ability stating the hand (CR 113.6b) is
@@ -1948,6 +1953,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.ActivatedAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityFinished _ -> Map.empty
+        GameEvent.Resolving _ -> Map.empty
         GameEvent.CardArrived _ -> Map.empty
       forOne prior board arrived logged (oid, (sampled, abilities)) =
         let event = LoggedEvent.event logged
@@ -3242,3 +3248,4 @@ resnapshot gs without event =
         GameEvent.ActivatedAbilityResolved {} -> Just event
         GameEvent.TriggeredAbilityResolved {} -> Just event
         GameEvent.TriggeredAbilityFinished _ -> Just event
+        GameEvent.Resolving _ -> Just event

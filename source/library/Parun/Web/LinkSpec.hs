@@ -17,8 +17,10 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Key as Key.Type
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Question as Question
@@ -71,7 +73,7 @@ spec s =
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [] 1 Nothing),
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [(PlayerId.MkPlayerId 0, Text.pack "activate Grizzly Bears"), (PlayerId.MkPlayerId 1, Text.pack "activate Llanowar Elves")] 50 (Just (PlayerId.MkPlayerId 1, 2))),
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note Wording.unnamed (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen) Nothing,
-                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]) Nothing,
+                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters."), Log.MkDeed (Log.MkResolution (ObjectId.MkObjectId 7)) (Text.pack "Player 1's Shock") [Log.MkEvent Log.MkMajor (Text.pack "Shock deals 2 damage to you.")], Log.MkDeed (Log.MkCombatDamage (EventGroup.MkEventGroup 9)) (Text.pack "Combat damage") []]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]) Nothing,
                     Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []) Nothing,
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))) [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 0)) True []) Nothing,
                     Link.MkEnd (Ending.MkEnding Ending.MkDrawn [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False []) Nothing,

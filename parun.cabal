@@ -1845,6 +1845,9 @@ library
     Parun.Codec.ReselectAttackSpec
     Parun.Codec.ReselectedAttack
     Parun.Codec.ReselectedAttackSpec
+    Parun.Codec.ResolutionMoment
+    Parun.Codec.Resolving
+    Parun.Codec.ResolvingSpec
     Parun.Codec.RestrictedAction
     Parun.Codec.RestrictedActionSpec
     Parun.Codec.RestrictedCreatures
@@ -4063,6 +4066,8 @@ library
     Parun.Types.ReselectAttack
     Parun.Types.ReselectedAttack
     Parun.Types.Resolution
+    Parun.Types.ResolutionMoment
+    Parun.Types.Resolving
     Parun.Types.Response
     Parun.Types.RestartSignal
     Parun.Types.RestrictedAction
