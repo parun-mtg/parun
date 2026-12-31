@@ -199,7 +199,23 @@ sacrificing g =
 
 -- | "You may pay {2}. If you do, draw a card".
 gated :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
-gated = Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) . whenPaid . Grammar.before ". if you do, "
+gated = Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) . (\g -> Grammar.choice [g, capped g]) . whenPaid . Grammar.before ". if you do, "
+
+-- | "X can't be greater than the amount of life you gained this turn", after what
+-- its payer chose it for (CR 107.3f).
+capped :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+capped g =
+  let chosen most c = c {Clause.payGate = fmap (\p -> p {PayGate.x = Just (GateX.Chosen Target.xSlot most)}) (Clause.payGate c)}
+      limit c =
+        Clause.payGate c >>= PayGate.x >>= \x -> case x of
+          GateX.Chosen _ most -> most
+          GateX.Defined _ -> Nothing
+      open c = c == chosen Nothing c && Maybe.isJust (Clause.payGate c)
+   in Grammar.mentioning ". x can't be greater than " $
+        Grammar.embed
+          (\(c, most) -> chosen (Just most) c)
+          (\c -> fmap ((,) (chosen Nothing c)) (limit c))
+          (Grammar.both (Grammar.admitting (const open) g) (Grammar.before ". X can't be greater than " Count.amount))
 
 -- | What a permanent does with itself first, as a cost it must pay.
 compelled :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)

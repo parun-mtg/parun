@@ -237,7 +237,9 @@ returning =
         _ -> Nothing
       returned number g = Grammar.choice [Grammar.both (Grammar.before "return " (Grammar.after g " to the battlefield")) (Return.riding False number), Scope.rarely (Grammar.both (Grammar.before "put " (Grammar.after g " onto the battlefield")) (Return.riding False number))]
       -- What left the battlefield is the card it became.
-      gone = Grammar.admitting (\s slot -> Foldable.elem slot Reference.arrivals && Maybe.isJust (Scope.departed s)) (Grammar.choice [Reference.pronoun "it", Reference.pronoun "that card"])
+      gone = Grammar.admitting (\s slot -> Foldable.elem slot Reference.arrivals && Maybe.isJust (Scope.departed s)) (Grammar.choice [Reference.pronoun "it", carded])
+      -- No card but what left is "that card", though its killer was named after it.
+      carded = Reference.supposing (\s -> s {Scope.antecedent = filter (\slot -> Foldable.elem slot Reference.arrivals) (Scope.antecedent s)}) (Reference.pronoun "that card")
    in Reference.forgetting . Grammar.embed make match $
         Grammar.choice
           [ returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["it", "that card"])),
@@ -247,7 +249,9 @@ returning =
             Scope.rarely (returned Oracle.Filter.Plural (Reference.inSlot (Reference.banished True ["the exiled cards"]))),
             -- The source by name, which it exiled.
             Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Reference.banished False [Reference.self])))),
-            returned Oracle.Filter.Singular (Reference.inSlot gone),
+            -- What died is on the battlefield again, "that creature" being that one, and
+            -- not the source's host, which an Aura returned after it names yet.
+            Reference.noting (\(ref, _) s -> if ref == ObjectRef.InSlot Target.becameSlot then s {Scope.befallen = []} else s) (returned Oracle.Filter.Singular (Reference.inSlot gone)),
             -- The card the source became, by its name.
             returned Oracle.Filter.Singular (Reference.inSlot (Grammar.choice [Reference.remains, Grammar.admitting (\s _ -> Scope.departed s == Just Target.selfSlot) (Grammar.exactly Reference.self Target.becameSlot)])),
             returned Oracle.Filter.Singular (apiece "the exiled card"),

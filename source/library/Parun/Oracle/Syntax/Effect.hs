@@ -119,9 +119,14 @@ type Effect = Effect.Effect Card.Card Ability
 
 type Grammar = Grammar.Grammar Scope.Scope
 
--- | An ability in quotation marks, which an instruction or a static ability gives.
+-- | An ability in quotation marks, which an instruction or a static ability gives,
+-- or one Arena gives a name.
 quotation :: Grammar [Modification.Modification Ability]
-quotation = Quotation.quotation activated modal
+quotation =
+  Grammar.choice
+    [ Quotation.quotation activated modal,
+      Grammar.exactly "double team" [Modification.GainAbility (GrantedAbility.Triggered Perpetual.doubleTeam)]
+    ]
 
 -- | A static ability's sentence, without its period.
 statics :: Grammar Static.Statics

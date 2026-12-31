@@ -88,7 +88,7 @@ spec s =
                     Link.MkRefused [Text.pack "3 Shock, and the match started with 4"],
                     Link.MkLeaves
                   ]
-            Spec.assertEq s (fmap (Link.decode build . Link.encode build) (messages <> between)) (fmap Right (messages <> between))
+            Spec.assertEq s (fmap (Link.decode . Link.encode build) (messages <> between)) (fmap Right (messages <> between))
 
           Spec.it s "tells a guest the match's score and their own list, and neither the host's list nor a deck's name" $ do
             let build = Text.pack "b"
@@ -97,13 +97,13 @@ spec s =
                 sent = fmap (Link.encode build) [Link.MkStart Viewpoint.Public Ending.unseen (Just match), Link.MkSideboards match (Just (named "20 Forest\n", named "19 Forest\n")), Link.MkSideboarded (named "20 Forest\n")]
                 doctored = Text.pack "{\"type\":\"sideboarded\",\"build\":\"b\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
             Spec.assertEqWith s "no name and no list of the host's" (filter (\line -> Foldable.any (\word -> Text.isInfixOf (Text.pack word) line) ["Secret", "Island"]) sent) []
-            Spec.assertEqWith s "none read" (Link.decode build doctored) (Right (Link.MkSideboarded (Text.pack "20 Forest\n")))
+            Spec.assertEqWith s "none read" (Link.decode doctored) (Right (Link.MkSideboarded (Text.pack "20 Forest\n")))
 
           Spec.it s "sends and reads a guest's list without its name" $ do
             let sent = Link.encode (Text.pack "b") (Link.MkHello Nothing (Just (Text.pack "Name: Secret Brew\n20 Forest\n")))
                 doctored = Text.pack "{\"type\":\"hello\",\"build\":\"b\",\"name\":\"Secret Brew\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
             Spec.assertBool s (not (Text.isInfixOf (Text.pack "Secret") sent)) "none sent"
-            Spec.assertEqWith s "none read" (Link.decode (Text.pack "b") doctored) (Right (Link.MkHello Nothing (Just (Text.pack "20 Forest\n"))))
+            Spec.assertEqWith s "none read" (Link.decode doctored) (Right (Link.MkHello Nothing (Just (Text.pack "20 Forest\n"))))
 
           Spec.it s "carries a seat's name only if it is on the list, sending or reading, from either side" $ do
             let build = Text.pack "b"
@@ -112,13 +112,13 @@ spec s =
                 guestNamed, hostNamed :: [Text.Text] -> [Maybe Text.Text]
                 guestNamed =
                   fmap
-                    ( \line -> case Link.decode build line of
+                    ( \line -> case Link.decode line of
                         Right (Link.MkHello name _) -> name
                         _ -> Just (Text.pack "unread")
                     )
                 hostNamed =
                   fmap
-                    ( \line -> case Link.decode build line of
+                    ( \line -> case Link.decode line of
                         Right (Link.MkMatchup [p] _) -> Link.who p
                         _ -> Just (Text.pack "unread")
                     )
@@ -141,12 +141,25 @@ spec s =
             Spec.assertEqWith s "asked" (Identity.runIdentity (Link.guest local (Link.MkAsk request banks))) (Link.MkReply (Link.MkAnswer (R.Number 300)))
             Spec.assertEqWith s "deciding" (Identity.runIdentity (Link.guest local (Link.MkDeciding (PlayerId.MkPlayerId 0) PlayerViewSpec.testView 1 banks))) (Link.MkWaitingOn (PlayerId.MkPlayerId 0) PlayerViewSpec.testView 1 banks)
 
+        Spec.describe s "drift" $ do
+          Spec.it s "names the page running the older version, by its numbers and not its digits" $ do
+            let said ours theirs = Link.drift (Text.pack ours) (Link.encode (Text.pack theirs) Link.MkConcede)
+                older whose ours theirs = Just (Text.pack (whose <> " runs an older version of Parun (this page " <> ours <> ", the other " <> theirs <> "), so the game may go wrong. Reload that page to update it."))
+            Spec.assertEqWith s "theirs" (said "0.2026.12.10/a.wasm" "0.2026.12.9/b.wasm") (older "The other player's page" "0.2026.12.10" "0.2026.12.9")
+            Spec.assertEqWith s "this one" (said "0.2026.12.9/b.wasm" "0.2026.12.10/a.wasm") (older "This page" "0.2026.12.9" "0.2026.12.10")
+            Spec.assertEqWith s "a build from before they named a version" (said "0.2026.12.9/b.wasm" "parun-0123456789abcdef.wasm") (older "The other player's page" "0.2026.12.9" "unknown")
+            Spec.assertEqWith s "the same version" (said "0.2026.12.9/b.wasm" "0.2026.12.9/a.wasm") (Just (Text.pack "The other player's page runs another build of this version of Parun, so the game may go wrong."))
+
+          Spec.it s "says nothing of this build, or of a line that names none" $ do
+            Spec.assertEqWith s "this build" (Link.drift (Text.pack "0.1/a.wasm") (Link.encode (Text.pack "0.1/a.wasm") Link.MkConcede)) Nothing
+            Spec.assertEqWith s "no build" (Link.drift (Text.pack "0.1/a.wasm") (Text.pack "{}")) Nothing
+
         Spec.describe s "decode" $ do
-          Spec.it s "refuses a message from another build" $ do
-            Spec.assertBool s (either (Text.isInfixOf (Text.pack "another build")) (const False) (Link.decode (Text.pack "new") (Link.encode (Text.pack "old") (Link.MkReady True [])))) "refused"
+          Spec.it s "reads a message from another build" $ do
+            Spec.assertEq s (Link.decode (Link.encode (Text.pack "0.2026.12.30/old.wasm") (Link.MkReady True []))) (Right (Link.MkReady True []))
 
           Spec.it s "refuses a type it does not know" $ do
-            Spec.assertEq s (Link.decode (Text.pack "b") (Text.pack "{\"type\":\"shout\",\"build\":\"b\"}")) (Left (Text.pack "not a message: shout"))
+            Spec.assertEq s (Link.decode (Text.pack "{\"type\":\"shout\",\"build\":\"b\"}")) (Left (Text.pack "not a message: shout"))
 
         Spec.describe s "saved" $ do
           Spec.it s "reads back a kept game, each bot's level and style by its slot, its options, its clock, a reply added as a line with the time banks then" $ do
@@ -229,15 +242,14 @@ spec s =
                 named name = Link.MkChanged (Change.MkSpectator 1 name Change.MkLeft)
                 sent = Link.encode build (named (Just (Text.pack "Zoe")))
             Spec.assertEqWith s "as sent" (Link.encode build (named (Just (Text.pack "Mallory")))) (Link.encode build (named Nothing))
-            Spec.assertEqWith s "as read" (Link.decode build (Text.replace (Text.pack "Zoe") (Text.pack "Mallory") sent)) (Right (named Nothing))
+            Spec.assertEqWith s "as read" (Link.decode (Text.replace (Text.pack "Zoe") (Text.pack "Mallory") sent)) (Right (named Nothing))
 
           Spec.it s "reads a change off its line as news, and no other line, a guest's question given up for each of those" $ do
             let build = Text.pack "b"
                 change = Change.MkHostSees Viewpoint.EverySeat
                 others = [Link.MkMatchup [] [], Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) Ending.unseen Nothing, Link.MkConcede]
-            Spec.assertEqWith s "the change" (Link.newsIn build (Link.encode build (Link.MkChanged change))) (Just change)
-            Spec.assertEqWith s "no other" (fmap (Link.newsIn build . Link.encode build) others) [Nothing, Nothing, Nothing]
-            Spec.assertEqWith s "nor another build's" (Link.newsIn (Text.pack "new") (Link.encode build (Link.MkChanged change))) Nothing
+            Spec.assertEqWith s "the change" (Link.newsIn (Link.encode build (Link.MkChanged change))) (Just change)
+            Spec.assertEqWith s "no other" (fmap (Link.newsIn . Link.encode build) others) [Nothing, Nothing, Nothing]
 
           Spec.it s "fills each seat invited by the default bot once uninvited, keeping every other" $ do
             let game = Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (Link.MkPlaying (PlayerId.MkPlayerId 0)) (Map.fromList [(PlayerId.MkPlayerId 1, Link.MkFilledByInvite), (PlayerId.MkPlayerId 2, Link.MkFilledByGoldfish)]) [] Nothing
