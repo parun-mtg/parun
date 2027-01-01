@@ -624,7 +624,7 @@ section 6 says what is out of scope and why.
 | Splendid Genesis | PCEL | Impossible | People outside the game |  |
 | Split into Three Parts | UNK | Not yet | Token copies made in exile, suspended | #16731 |
 | Split Screen | ULST, UST | Impossible | Four libraries |  |
-| Spuzzem Strategist | MB2 | Not yet | An ability saying only what the rules already do, its ruling says, but for a game with R&D's Secret Lair | #16691 |
+| Spuzzem Strategist | MB2 | Not yet | An ability saying only what the rules already do, its ruling says, but for a game with R&D's Secret Lair. Written with no ability, it renders as an empty text, and `Parun.IngestSpec`'s "each card that renders says what its Oracle text says" exempts no card | #16691 |
 | Spy Eye | UST | Not yet | A card in a hand that isn't its owner's | #16689 |
 | Squidnapper | CMB1, CMB2 | Not yet | Control until the source leaves or that player pays a ransom, an ability the source can lose | #16678 |
 | Squirrel Dealer | UST | Impossible | People outside the game |  |
@@ -658,7 +658,6 @@ section 6 says what is out of scope and why.
 | Surprise, Nerd! | UNK | Not yet | A bonus until end of turn turned into a penalty as it would apply | #16731 |
 | Surprise Party | UNF | Impossible | A physical act or object |  |
 | Swallow the Hero Whole | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Swarm of Locus | CMB1, CMB2 | Not yet | A creature type Locus apart from the land type, which its ruling keeps out of what the other counts (Cloudpost) | #16678 |
 | Sword of Dungeons & Dragons | H17, ULST, UND, UST | Not yet | A gold token | #16628 |
 | Symbol Status | UNH | Not yet | The different expansion symbols among your permanents | #16682 |
 | Syr Cadian, Knight Owl | ULST, UND | Impossible | The players' surroundings or belongings (sunrise and sunset) |  |
@@ -747,7 +746,6 @@ section 6 says what is out of scope and why.
 | The Meld Hound | UNK | Not yet | A spell melded with an exiled card, whatever the two are | #16731 |
 | The Miniaturizer | UNK | Not yet | Soospected, a mark of its own, and a copy of a creature as an Equipment whose equip cost is its mana cost | #16731 |
 | The Mox Painter | UNK | Not yet | A Mox Lotus token once you control all ten Moxen, and a random one of those you do not control | #16627 |
-| The Multifaceted Phyrexian | UNK | Not yet | Commander ninjutsu taxed, with a card discarded | #16731 |
 | The Multiplayer Nitpickers | UNK | Not yet | One more player or opponent wherever an effect counts them | #16731 |
 | The Mysterious Sphere | UNK | Not yet | Copies of every nonland card of a pile offered, with haste and a sacrifice for a creature spell | #16731 |
 | The Mystery Booster | UNK | Not yet | A deck rule and an offered cast, both by set | #16727 |
@@ -785,7 +783,6 @@ section 6 says what is out of scope and why.
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Ultimate Nightmare of Wizards of the Coast® Customer Service | UGL | Not yet | {X}{Y}{Z}. CR 107.3p has Y follow X's rules | #16669 |
-| The Underworld Fantasy Queen | UNK | Not yet | Seasons that follow one another, each with an ability | #16731 |
 | The Unknown Wizard | UNK | Not yet | Whether a card is a playtest card | #16727 |
 | The Urza Finder | UNK | Not yet | A random card legal in a format | #16731 |
 | The Vanquisher | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
