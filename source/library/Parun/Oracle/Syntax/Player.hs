@@ -207,7 +207,7 @@ action person who =
           (\(kind, n) -> Effect.Amass Amass.MkAmass {Amass.player = who, Amass.quantity = n, Amass.kind = AmassKind.Army kind Color.Black, Amass.slot = Nothing})
           (\e -> case e of Effect.Amass a | AmassKind.Army kind Color.Black <- Amass.kind a -> Just (kind, Amass.quantity a); _ -> Nothing)
           (Grammar.before (verb "amass" "amasses") (Grammar.both (Grammar.after armies " ") Number.amount))
-      armies = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\word -> (Oracle.Filter.pluralOf word, kind)) (Subtype.creatureTypeWord kind)) Subtype.every)
+      armies = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\word -> (Oracle.Filter.pluralOf word, kind)) (Subtype.creatureTypeWord kind)) Subtype.everyWorded)
       -- CR 500.7.
       extra = Grammar.exactly (verb "take" "takes" <> "an extra turn after this one") (Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = who, TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = TakeExtraTurn.defaultCount, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn})
       -- CR 701.24a.
@@ -490,6 +490,7 @@ actor e = case e of
     MonarchTarget.InSlot slot -> [PlayerRef.InSlot slot]
     MonarchTarget.TheController -> [Reference.you]
     MonarchTarget.ControllerOfSource -> []
+    MonarchTarget.Nobody -> []
   Effect.ManifestDread m -> [ManifestDread.player m]
   Effect.Discover d -> [Discover.player d]
   Effect.Amass a -> [Amass.player a]

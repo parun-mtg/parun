@@ -159,7 +159,7 @@ quality =
         Grammar.embed
           (\t -> ChosenQuality.Subtype creature {SubtypeChoice.except = [t]})
           (\q -> case q of ChosenQuality.Subtype s | [t] <- SubtypeChoice.except s, SubtypeChoice.selection s == CardSelection.ByChoice -> Just t; _ -> Nothing)
-          (Grammar.before "a creature type other than " (Grammar.spelled (fmap (\t -> (Subtype.subtypeWord t, t)) (filter (Maybe.isJust . Subtype.creatureTypeWord) Subtype.every))))
+          (Grammar.before "a creature type other than " (Grammar.spelled (fmap (\t -> (Subtype.subtypeWord t, t)) (filter (Maybe.isJust . Subtype.creatureTypeWord) Subtype.everyWorded))))
       entering =
         Grammar.partial
           (\r -> case r of EntryRewrite.ChooseQuality PlayerRelation.You q -> Monad.mfilter (Maybe.isJust . kind) (Just q); _ -> Nothing)

@@ -2633,12 +2633,26 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Firebend (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.OfType (ManaType.Colored Color.Red)) (Quantity.Literal 2) ManaRetention.UntilEndOfCombat Nothing Nothing Nothing False))
       " {\"type\":\"Firebend\",\"value\":{\"count\":{\"type\":\"Literal\",\"value\":2},\"production\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}},\"retention\":\"UntilEndOfCombat\"}} "
+  Spec.it s "ItBecomes, neither" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Effect.ItBecomes Nothing)
+      " {\"type\":\"ItBecomes\",\"value\":null} "
+
+  Spec.it s "LoseEmblem" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Effect.LoseEmblem (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"LoseEmblem\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+
   Spec.it s "ItBecomes" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ItBecomes Daytime.Night)
+      (Effect.ItBecomes (Just Daytime.Night))
       " {\"type\":\"ItBecomes\",\"value\":\"Night\"} "
   -- CR 702.55a's two ids: the card that is exiled, and the slot naming the
   -- creature it haunts.
@@ -3082,6 +3096,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.Abandon
       " {\"type\":\"Abandon\"} "
+  Spec.it s "ResetModes" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      Effect.ResetModes
+      " {\"type\":\"ResetModes\"} "
   -- CR 701.32b: My Laughter Echoes' "set that scheme in motion again".
   Spec.it s "SetInMotion" $
     CommonSpec.assertJsonCodec

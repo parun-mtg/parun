@@ -45,3 +45,10 @@ spec s = Spec.describe s "Parun.Codec.TriggerLimit" $ do
       TriggerLimit.codec
       TriggerLimit.OncePerGame
       " {\"type\":\"OncePerGame\"} "
+
+  Spec.it s "SharedByBearers" $
+    CommonSpec.assertCodec
+      s
+      TriggerLimit.codec
+      TriggerLimit.SharedByBearers
+      " {\"type\":\"SharedByBearers\"} "

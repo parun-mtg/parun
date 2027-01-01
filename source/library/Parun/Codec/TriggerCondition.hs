@@ -20,6 +20,7 @@ import qualified Parun.Codec.CounteringTrigger as CounteringTrigger
 import qualified Parun.Codec.CrewRole as CrewRole
 import qualified Parun.Codec.Crown as Crown
 import qualified Parun.Codec.DamageTrigger as DamageTrigger
+import qualified Parun.Codec.Daytime as Daytime
 import qualified Parun.Codec.DiscardTrigger as DiscardTrigger
 import qualified Parun.Codec.EntersTrigger as EntersTrigger
 import qualified Parun.Codec.ExploitTrigger as ExploitTrigger
@@ -129,7 +130,7 @@ codec =
           Arm.payload "PlayerRollsResult" RollTrigger.codec TriggerCondition.PlayerRollsResult (\x -> case x of TriggerCondition.PlayerRollsResult y -> Just y; _ -> Nothing),
           Arm.nullary "Visit" TriggerCondition.Visit,
           Arm.nullary "ChaosEnsues" TriggerCondition.ChaosEnsues,
-          Arm.nullary "DaytimeChanges" TriggerCondition.DaytimeChanges,
+          Arm.optionalPayload "DaytimeChanges" Daytime.codec TriggerCondition.DaytimeChanges (\x -> case x of TriggerCondition.DaytimeChanges y -> Just y; _ -> Nothing),
           Arm.nullary "PlayersFinishVoting" TriggerCondition.PlayersFinishVoting,
           Arm.nullary "GameBegins" TriggerCondition.GameBegins,
           Arm.payload "PlayerRollsPlanarDie" PlanarDieTrigger.codec TriggerCondition.PlayerRollsPlanarDie (\x -> case x of TriggerCondition.PlayerRollsPlanarDie y -> Just y; _ -> Nothing),

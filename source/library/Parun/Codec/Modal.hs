@@ -43,6 +43,6 @@ codec cardCodec abilityCodec =
 -- | CR 700.2i: a pawprint selection lists one weight per printed mode.
 pawprintsFit :: Int -> ModeSelection.ModeSelection -> Bool
 pawprintsFit count selection = case selection of
-  ModeSelection.ChoosePawprintsWithRepeats cp -> Seq.length (ChoosePawprints.pawprints cp) == count
+  ModeSelection.ChoosePawprints cp -> Seq.length (ChoosePawprints.pawprints cp) == count
   ModeSelection.ChooseInstead ci -> pawprintsFit count (ChooseInstead.ordinary ci) && pawprintsFit count (ChooseInstead.instead ci)
   _ -> True

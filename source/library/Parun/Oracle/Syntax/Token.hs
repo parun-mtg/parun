@@ -229,7 +229,7 @@ endowments card =
         else (card {Card.faces = left :| []}, fmap Modification.GainKeyword (Map.keys (Face.Type.keywords f)) <> fmap Modification.GainAbility abilities)
 
 subtype :: Grammar Subtype.Subtype
-subtype = Grammar.spelled (fmap (\s -> (Subtype.subtypeWord s, s)) Subtype.every)
+subtype = Grammar.spelled (fmap (\s -> (Subtype.subtypeWord s, s)) Subtype.everyWorded)
 
 -- | A token of these characteristics, named for its subtypes (CR 111.4).
 created :: (Quantity.Quantity, Quantity.Quantity) -> [Color.Color] -> [Subtype.Subtype] -> [CardType.CardType] -> [Keyword.Keyword] -> Card.Card

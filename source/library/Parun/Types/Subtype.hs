@@ -2,6 +2,7 @@
 
 module Parun.Types.Subtype where
 
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Types.CardType as CardType
@@ -17,9 +18,14 @@ data Subtype
     Unlisted UnlistedSubtype.UnlistedSubtype
   deriving (Eq, Ord, Show)
 
--- | Every subtype a card can print, which is what reading its text ranges over.
+-- | Every subtype a card can print.
 every :: [Subtype]
 every = everyListed <> fmap Unlisted [minBound ..]
+
+-- | What reading a card's text ranges over: 'every', a word two subtypes share
+-- ("Locus") being the one a CR 205.3 list names.
+everyWorded :: [Subtype]
+everyWorded = ListUtils.nubOrdOn subtypeWord every
 
 -- | CR 205.3: every subtype its lists name, which is what a choice or "every
 -- creature type" ranges over.

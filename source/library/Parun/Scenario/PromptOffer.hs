@@ -1039,10 +1039,10 @@ replacementEntry namer gs entry =
 
 -- | CR 700.2a: a mode as its Oracle text (Resolve.offeredMode); where that does
 -- not render, its bullet in the Oracle text of the card printing its modal
--- ('printedBullet'); else null.
+-- ('printedBullet'); else null. An ability's own name is its source's (CR 201.5).
 modeName :: GameState.GameState -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> R.Reply
 modeName gs source idx =
-  let self = snapshotName (Projection.project source gs)
+  let self = snapshotName (Projection.project (Maybe.fromMaybe source (Game.abilitySourceOf source gs)) gs)
       texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Resolve.offeredMode source idx gs) <> Foldable.toList (printedBullet gs idx =<< Projection.View.stackModal gs source)
    in maybe R.Null R.Text (Foldable.find (not . Text.null) texts)
 

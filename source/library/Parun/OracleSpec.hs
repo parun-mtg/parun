@@ -267,6 +267,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Text.pack "II, III \8212 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "II, III \8212 Gestalt Mode \8212 Draw a card."))
     Spec.assertEq s (Text.pack "8+ | Draw a card.") (Normalise.withoutFlavorWords (Text.pack "8+ | Multivector Assault Mode \8212 Draw a card."))
     Spec.assertEq s (Text.pack "Suspend 17\8212{0}") (Normalise.withoutFlavorWords (Text.pack "Suspend 17 \8212 {0}"))
+    Spec.assertEq s (Text.pack "Fixed commander ninjutsu\8212{B}{B}, Discard a card. (Reminder.)") (Normalise.withoutFlavorWords (Text.pack "Fixed commander ninjutsu \8212 {B}{B}, Discard a card (Reminder.)"))
     Spec.assertEq s choice (Normalise.withoutFlavorWords choice)
 
   -- CR 201.5 / 201.5c / 700.7: a card names itself by its name, a legendary one by
@@ -1199,7 +1200,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Choose X. You may choose the same mode more than once.\n\8226 Destroy target land.\n\8226 Draw a card.")) (Oracle.render (chosen (ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")))) [destroying CardType.Land, drawing]))
     Spec.assertEq s (Just (Text.pack "Choose up to four. You may choose the same mode more than once.\n\8226 Destroy target land.\n\8226 Draw a card.")) (Oracle.render (chosen (ModeSelection.ChooseBetweenWithRepeats (ChooseBetween.MkChooseBetween 0 4)) [destroying CardType.Land, drawing]))
     -- CR 700.2i: each mode headed by its pawprints (CR 107.18), not a bullet.
-    Spec.assertEq s (Just (Text.pack "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n{P} \8212 Draw a card.\n{P}{P} \8212 Destroy target land.")) (Oracle.render (chosen (ModeSelection.ChoosePawprintsWithRepeats (ChoosePawprints.MkChoosePawprints 5 (Seq.fromList [1, 2]))) [drawing, destroying CardType.Land]))
+    Spec.assertEq s (Just (Text.pack "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n{P} \8212 Draw a card.\n{P}{P} \8212 Destroy target land.")) (Oracle.render (chosen (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2]) True)) [drawing, destroying CardType.Land]))
     let remembering memory = withFace (\f -> f {Face.spell = Modal.MkModal (Seq.fromList [destroying CardType.Artifact, drawing]) (ModeSelection.ChooseExactly 1) memory Seq.empty, Face.typeLine = TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Instant) []})
     Spec.assertEq s (Just (Text.pack "Choose one that hasn't been chosen this turn \8212\n\8226 Destroy target artifact.\n\8226 Draw a card.")) (Oracle.render (remembering ModeMemory.ThisTurn))
     let three = [destroying CardType.Artifact, destroying CardType.Land, drawing]

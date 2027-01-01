@@ -14,8 +14,9 @@ import qualified Parun.Types.TextWord as TextWord
 -- Parun.Codec.CardType would tag it: CR 105.1's colour words, CR 205.3's subtypes
 -- and CR 205.2a's card types share no spelling, so the tag says which family
 -- without a wrapper, and a land type written before colour words were swappable
--- decodes unchanged. Dungeon Master's planeswalker type Dungeon, in no
--- such list, is UnlistedSubtype.DungeonType for that reason.
+-- decodes unchanged. Two subtypes in no such list are spelled apart from the
+-- word they share for that reason: UnlistedSubtype.DungeonType (Dungeon Master)
+-- and LocusCreature (Swarm of Locus).
 codec :: Codec.Codec TextWord.TextWord
 codec =
   Arm.taggedWith

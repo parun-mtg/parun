@@ -1,0 +1,1 @@
+Counts the creature type Locus with the land type, as its ruling of 2019-11-12 says, where the text is read as the land type alone.

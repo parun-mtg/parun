@@ -89,12 +89,12 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
       " {\"type\":\"ChooseExactlyAtRandom\",\"value\":1} "
 
   -- CR 700.2i (data/cards/season-of-loss.json).
-  Spec.it s "ChoosePawprintsWithRepeats" $
+  Spec.it s "ChoosePawprints" $
     CommonSpec.assertCodec
       s
       ModeSelection.codec
-      (ModeSelection.ChoosePawprintsWithRepeats (ChoosePawprints.MkChoosePawprints 5 (Seq.fromList [1, 2, 3])))
-      " {\"type\":\"ChoosePawprintsWithRepeats\",\"value\":{\"most\":5,\"pawprints\":[1,2,3]}} "
+      (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True))
+      " {\"type\":\"ChoosePawprints\",\"value\":{\"most\":{\"type\":\"Literal\",\"value\":5},\"pawprints\":[1,2,3],\"repeats\":true}} "
 
   -- The one invariant Parun.Types.ModeSelection states, enforced by
   -- Parun.Codec.ChooseBetween and reached through this tag.

@@ -51,7 +51,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 -- CR 702.37e: "what the permanent's morph cost WOULD BE if it were face up",
@@ -147,7 +146,7 @@ canTurnFaceUp pid procedure oid gs =
         && Projection.controllerOf oid gs == Just pid
         && eligible
         && Foldable.any (payable procedure pid oid gs) (costsOf procedure oid gs)
-        && not (ObjectRestriction.prohibited RestrictedAction.TurnFaceUp oid gs)
+        && not (ObjectRestriction.cantBeTurnedFaceUp oid gs)
 
 -- Payable under some resolution of the printed cost's changes (turnUpCost). A
 -- cost with an X in it is payable when it is payable with X chosen as zero (CR

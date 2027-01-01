@@ -484,7 +484,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "range" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2)))) (selections [[0], [1], [0, 1]])
     Spec.assertEqWith s "repeats" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 2)))) (selections [[0, 0], [0, 1], [1, 1]])
     -- CR 700.2i: up to three pawprints over modes worth one and two.
-    Spec.assertEqWith s "pawprints" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChoosePawprintsWithRepeats (ChoosePawprints.MkChoosePawprints 3 (Seq.fromList [1, 2]))))) (selections [[], [0], [1], [0, 0], [0, 1], [0, 0, 0]])
+    Spec.assertEqWith s "pawprints" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 3) (Seq.fromList [1, 2]) True)))) (selections [[], [0], [1], [0, 0], [0, 1], [0, 0, 0]])
 
   -- CR 601.2c: "up to three targets" with two legal is zero to two.
   Spec.it s "announces any target count the board can supply" $ do

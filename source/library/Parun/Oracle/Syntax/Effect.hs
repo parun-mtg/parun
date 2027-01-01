@@ -225,8 +225,9 @@ stated =
     Grammar.only Combat.homing,
     Grammar.exactly "the Ring tempts you" [Effect.TemptWithTheRing],
     -- CR 732.1.
-    Grammar.exactly "it becomes day" [Effect.ItBecomes Daytime.Day],
-    Grammar.exactly "it becomes night" [Effect.ItBecomes Daytime.Night],
+    Grammar.exactly "it becomes day" [Effect.ItBecomes (Just Daytime.Day)],
+    Grammar.exactly "it becomes night" [Effect.ItBecomes (Just Daytime.Night)],
+    Grammar.exactly "it stops being day or night" [Effect.ItBecomes Nothing],
     Grammar.only Voting.vote,
     Grammar.only Choosing.everyone,
     Return.regained,
