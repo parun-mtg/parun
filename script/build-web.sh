@@ -2,7 +2,7 @@
 # Builds the web client into a directory ready to serve (default dist-web/):
 # the page, its style sheet, manifest, icons and version, the service worker,
 # the engine's Web Worker, the wasm module and its JavaScript FFI glue, the WASI
-# shim, and the data directory the engine mounts, in chunks it fetches one at
+# shim, and the data directory the engine mounts, in chunks it fetches two at
 # a time (decks, four slices of the cards, rules, and the scenarios' list, each
 # shard of the scenarios, printed texts and boosters on demand). Every file but
 # the page, its manifest, icons and version and the service worker is named by a hash of
@@ -53,7 +53,7 @@ shim="browser_wasi_shim-$(cat "$out"/browser_wasi_shim/* | sha256sum | cut -c1-1
 mv "$out/browser_wasi_shim" "$out/$shim"
 sed -i "s|\"\\./browser_wasi_shim/|\"./$shim/|g" "$out/engine.js" "$out/data.js"
 address data.js engine.js
-address parun.wasm engine.js
+address parun.wasm index.html
 for chunk in decks cards-0 cards-1 cards-2 cards-3 rules scenarios "${shards[@]}" printed boosters; do
   address "$chunk.tar.gz" engine.js
 done
