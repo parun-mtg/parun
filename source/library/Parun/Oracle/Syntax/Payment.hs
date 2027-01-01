@@ -31,6 +31,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -578,6 +579,11 @@ spending costs before =
                in if Foldable.elem (Text.pack "creature") nouns
                     then sacrificed {Scope.antecedent = filter (== Target.selfSlot) (Scope.antecedent s), Scope.befallen = [Target.sacrificedSlot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.joint = []}
                     else sacrificed
+          -- "It" is what was beheld (CR 701.4a), unless another object was named before
+          -- it: "that land".
+          | [CostComponent.Behold b] <- Foldable.toList (Cost.Type.components cost),
+            Behold.count b == 1 && Foldable.all (\slot -> Foldable.elem slot [Target.selfSlot, Target.becameSlot]) (Scope.antecedent s) ->
+              s {Scope.antecedent = [SlotName.MkSlotName (Text.pack "thatBeheldObject")], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.joint = []}
           | Syntax.Cost.banishes (Cost.Type.components cost) -> s {Scope.banishing = True}
           | Syntax.Cost.discards (Cost.Type.components cost) -> s {Scope.discarding = True}
         _ -> s

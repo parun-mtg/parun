@@ -6,6 +6,9 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.InstructionRewrite as InstructionRewrite
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CountersInstead as CountersInstead
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.Scaling as Scaling
@@ -54,3 +57,10 @@ spec s = Spec.describe s "Parun.Codec.InstructionRewrite" $ do
       InstructionRewrite.codec
       InstructionRewrite.ReturnSourceInstead
       " {\"type\":\"ReturnSourceInstead\"} "
+  -- Remnants of Beleren's "put that many loyalty counters on a Jace you control".
+  Spec.it s "PutCountersInstead" $
+    CommonSpec.assertCodec
+      s
+      InstructionRewrite.codec
+      (InstructionRewrite.PutCountersInstead (CountersInstead.MkCountersInstead CounterKind.Loyalty Filter.IsSource))
+      " {\"type\":\"PutCountersInstead\",\"value\":{\"kind\":{\"type\":\"Loyalty\"},\"filter\":{\"type\":\"IsSource\"}}} "

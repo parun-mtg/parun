@@ -394,6 +394,11 @@ unqualified =
       -- "At end of combat, ..." on a permanent is a trigger of its own, not a
       -- spell's delayed one (CR 113.3a).
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) (Overload.overloading Effect.modal)),
+      -- "For each number between 1 and X, ... . X can't be 0."
+      Grammar.embed
+        (\m -> Joined [Spell m, Least 1])
+        (\a -> case a of Joined [Spell m, Least 1] -> Just m; _ -> Nothing)
+        (Grammar.closed (Grammar.admitting (\s _ -> Set.disjoint permanents (Scope.kinds s)) Effect.modal) " X can't be 0."),
       Grammar.embed Conceded (\a -> case a of Conceded m -> Just m; _ -> Nothing) Effect.conceded,
       Grammar.embed (uncurry Priced) (\a -> case a of Priced costs m -> Just (costs, m); _ -> Nothing) Effect.priced
     ]

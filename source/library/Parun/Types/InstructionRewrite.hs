@@ -3,6 +3,7 @@
 module Parun.Types.InstructionRewrite where
 
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.Scaling as Scaling
 
@@ -21,4 +22,6 @@ data InstructionRewrite
     SetTo Natural.Natural
   | -- | CR 614.1a / 614.6: the row's own source moves to the battlefield instead.
     ReturnSourceInstead
+  | -- | CR 614.1a / 614.6: its performer may put that many counters on a permanent instead.
+    PutCountersInstead CountersInstead.CountersInstead
   deriving (Eq, Ord, Show)

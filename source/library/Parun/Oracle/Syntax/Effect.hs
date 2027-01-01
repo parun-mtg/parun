@@ -390,6 +390,7 @@ commands mood =
     Grammar.only severally,
     Grammar.only Conjuring.conjuresBoth,
     Grammar.only Conjuring.strews,
+    Grammar.only Conjuring.tiers,
     Prevention.prevention rider
   ]
 

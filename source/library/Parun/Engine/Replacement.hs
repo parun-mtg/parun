@@ -95,6 +95,7 @@ import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.CounterSubject as CounterSubject
 import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CounteringR as CounteringR
+import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -1097,6 +1098,8 @@ matchesPrinted viewOf gs event candidate =
               InstructionRewrite.RollD20Instead -> True
               InstructionRewrite.PerformFirst _ -> True
               InstructionRewrite.ReturnSourceInstead -> True
+              -- CR 608.2d: an impossible option can't be chosen.
+              InstructionRewrite.PutCountersInstead row_ -> not (Foldable.null (counterRecipients gs candidate row_))
         -- The same, for the one instruction no WouldPerform carries: a flip is
         -- a WouldThrow of coins, and a row naming FlipCoin watches its flipper.
         --
@@ -1481,6 +1484,13 @@ relationHolds gs candidate rel theirs = case rel of
   -- Unprinted: a pattern watching someone's neighbor, which
   -- Parun.EffectLintSpec's engineOnlyOffends rejects.
   ControllerRelation.Neighbor _ _ -> False
+
+-- CR 614.1a: the permanents such a replacement may put its counters on, judged
+-- from the row's own source.
+counterRecipients :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CountersInstead.CountersInstead -> [ObjectId.ObjectId]
+counterRecipients gs candidate row =
+  let viewOf = Projection.viewsOf gs
+   in filter (\oid -> Filter.matches (candidateContext gs candidate) (viewOf oid) (CountersInstead.filter row)) (Set.toAscList (GameState.battlefield gs))
 
 -- CR 109.5 / 614.1: does this PLAYER satisfy a pattern's relation?
 matchesPlayer :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> PlayerId.PlayerId -> Bool
@@ -2339,6 +2349,8 @@ instructionRewriteReadsApplier rewrite = case rewrite of
   -- "You may" is asked of the row's controller, who is the learner its "you"
   -- names: the seat the EVENT named.
   InstructionRewrite.ReturnSourceInstead -> False
+  -- CR 109.5: whose permanents "you control" names is the row's controller's.
+  InstructionRewrite.PutCountersInstead _ -> True
 
 -- CR 614.6: does applying this effect replace a coin flip with a die roll or a
 -- roll with a flip, so the funnel that proposed one has to carry out the other?
@@ -2383,6 +2395,7 @@ instructionRewriteSubstitutes rewrite = case rewrite of
   InstructionRewrite.PerformFirst _ -> False
   InstructionRewrite.SetTo _ -> False
   InstructionRewrite.ReturnSourceInstead -> False
+  InstructionRewrite.PutCountersInstead _ -> False
 
 -- Is this rewrite's amount not a literal, so that Event.apply evaluates it
 -- against the applying candidate's Context? No wildcard, readsApplier's
@@ -2560,6 +2573,7 @@ instructionRewriteReadsSource rewrite = case rewrite of
   InstructionRewrite.SetTo _ -> False
   -- "Return this card" names the row's own source, dredge's answer.
   InstructionRewrite.ReturnSourceInstead -> True
+  InstructionRewrite.PutCountersInstead _ -> False
 
 -- CR 616.1: the affected object's controller (or its owner if it has none), or
 -- the affected player, chooses one to apply.

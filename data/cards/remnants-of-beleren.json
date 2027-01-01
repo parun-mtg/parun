@@ -1,0 +1,213 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Amass",
+                        "value": {
+                          "kind": {
+                            "type": "EmpowerJace"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 1
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Blue"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Arcane Strategist"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Architect of Thought"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace Beleren"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Ingenious Mind-Mage"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Memory Adept"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Mirror Mage"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Reality Sculptor"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace Reawakened"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, the Living Guildpact"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, the Mind Sculptor"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, the Perfected Mind"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Unraveler of Secrets"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Vryn's Prodigy"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Jace, Wielder of Mysteries"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "The Theorist, Jace Beleren"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Remnants of Beleren",
+      "oracleText": "If you would empower Jace, you may instead put that many loyalty counters on a Jace you control.\n{T}: Empower Jace 1.\n{1}{U}, {T}: Draft a card from the Beleren Spellbook.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "InstructionR",
+            "value": {
+              "instruction": "EmpowerJace",
+              "rewrite": {
+                "type": "PutCountersInstead",
+                "value": {
+                  "filter": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Jace"
+                      },
+                      {
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "Controller",
+                          "relation": "You"
+                        }
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "type": "Loyalty"
+                  }
+                }
+              },
+              "whose": {
+                "type": "You"
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

@@ -142,6 +142,7 @@ import qualified Parun.Types.CounterPattern as CounterPattern
 import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.CounterSubject as CounterSubject
 import qualified Parun.Types.CounteringR as CounteringR
+import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
@@ -225,6 +226,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.InstructionR as InstructionR
+import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -1565,7 +1567,9 @@ replacementRowReads re = case re of
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   ReplacementEffect.DrawCountR {} -> ([], [])
-  ReplacementEffect.InstructionR {} -> ([], [])
+  ReplacementEffect.InstructionR row -> case InstructionR.rewrite row of
+    InstructionRewrite.PutCountersInstead instead -> ([CountersInstead.filter instead], [])
+    _ -> ([], [])
   ReplacementEffect.DieRollR {} -> ([], [])
   ReplacementEffect.PerformerR row -> ([PerformerR.performer row], [])
   ReplacementEffect.ManaR r -> ([ManaR.matching r], [])

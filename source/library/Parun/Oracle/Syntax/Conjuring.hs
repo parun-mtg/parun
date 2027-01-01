@@ -14,6 +14,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Tuple as Tuple
@@ -37,6 +38,7 @@ import qualified Parun.Oracle.Syntax.Searching as Searching
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindObjects as BindObjects
@@ -66,6 +68,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.HowMany as HowMany
@@ -85,6 +88,7 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
@@ -474,11 +478,20 @@ picked =
               pure ((f, amount), inner {Scope.limit = Scope.limit s, Scope.known = Scope.known s}, rest),
             Grammar.render = \s (f, amount) -> fmap (fmap (\after -> after {Scope.limit = Scope.limit s})) (Grammar.render phrase s {Scope.limit = Just amount} f)
           }
+      -- "With mana value X plus 1".
+      raised =
+        let over n = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.InSlot Target.xSlot) (Quantity.Literal n)))
+            equal = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)
+         in Grammar.mentioning " with mana value X plus " $
+              Grammar.embed
+                (\(f, n) -> (Noun.conjunction (Noun.conjuncts f <> [equal]), Just (over n)))
+                (\(f, amount) -> case amount of Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus _ (Quantity.Literal n)))) -> Just (Noun.conjunction (filter (/= equal) (Noun.conjuncts f)), n); _ -> Nothing)
+                (Grammar.both phrase (Grammar.before " with mana value X plus " Grammar.digits))
       within = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " " PhraseBook.sets)]
    in Grammar.embed
         (\((f, n), set) -> (Quantity.Literal 1, (ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = set}, CardSelection.AtRandom)))
         (\(_, (cards, _)) -> case cards of ConjureCards.Reference r | not (titles (FromReference.filter r)) -> Just ((FromReference.filter r, FromReference.amount r), FromReference.set r); _ -> Nothing)
-        (Grammar.before "a random " (Grammar.both described within))
+        (Grammar.before "a random " (Grammar.both (Grammar.choice [described, raised]) within))
 
 -- | Whether it is nothing but names.
 titles :: Filter.Filter Keyword.Keyword -> Bool
@@ -506,6 +519,25 @@ spellbound =
       -- "X random cards".
       scattered = Grammar.partial (\(n, cards) -> Just (n, (cards, CardSelection.AtRandom))) (\(n, (cards, how)) -> Monad.guard (how == CardSelection.AtRandom) *> Just (n, cards)) (Grammar.both (Grammar.after Number.manifold " random cards from ") spellbook)
    in Grammar.choice [valued, scattered, from 1 CardSelection.AtRandom "a random card from ", from 1 CardSelection.ByChoice "a card of your choice from ", every, several]
+
+-- | "For each number between 1 and X, conjure a random creature card with that mana
+-- value onto the battlefield".
+tiers :: Grammar Effect
+tiers =
+  let number = SlotName.MkSlotName (Text.pack "number")
+      equal = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)
+      make f =
+        let cards = reference (Noun.conjunction (Noun.conjuncts f <> [equal])) (Just (Quantity.InSlot number))
+            one = conjuring Reference.you False ((Conjure.defaultQuantity, (cards, CardSelection.AtRandom)), ConjureDestination.Battlefield ConjureEntry.defaultValue)
+         in Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.upTo = Quantity.InSlot Target.xSlot, ForEachNumber.slot = number, ForEachNumber.body = Seq.singleton one, ForEachNumber.payGate = Nothing, ForEachNumber.individually = False}
+      match e = case e of
+        Effect.ForEachNumber n
+          | [one] <- Foldable.toList (ForEachNumber.body n),
+            Just ((_, (ConjureCards.Reference r, _)), _) <- conjured one ->
+              Just (Noun.conjunction (filter (/= equal) (Noun.conjuncts (FromReference.filter r))))
+        _ -> Nothing
+   in Reference.forgetting . Grammar.embed make match . Grammar.before "for each number between 1 and X, conjure a random " $
+        Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " with that mana value onto the battlefield"
 
 -- | How many cards a spellbook names.
 titled :: ConjureCards.ConjureCards Card.Card -> Integer

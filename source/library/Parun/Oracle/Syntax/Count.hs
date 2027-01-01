@@ -865,6 +865,9 @@ term =
           Grammar.before "the amount of " (brought Scope.Whole),
           Scope.rarely (Grammar.before "the " (brought Scope.Whole)),
           Scope.rarely (Grammar.admitting (\s _ -> Foldable.elem (Scope.Whole, Text.pack "damage") (Scope.brought s)) (Grammar.exactly "that damage" (Quantity.InSlot Target.thatMuchSlot))),
+          Scope.rarely (Grammar.admitting (\s _ -> Scope.much s == Just (Quantity.InSlot Target.thatMuchSlot)) (Grammar.exactly "the damage dealt" (Quantity.InSlot Target.thatMuchSlot))),
+          -- The cards that left your graveyard, where no instruction has named others.
+          Grammar.admitting (\s _ -> Scope.permanent s && Maybe.isNothing (Scope.pile s) && Maybe.isNothing (Scope.loosed s)) (Grammar.exactly "the greatest mana value among those cards" (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound Trigger.departedPermanent, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)})),
           Grammar.before "the total number of " owning,
           Scope.rarely (Grammar.before "the number of " owning),
           Grammar.choice (fmap (\kind -> Grammar.exactly ("the total number of " <> Text.unpack (Oracle.Cost.playerCounterWord kind) <> " counters among players") (countersAmong (Just kind))) [minBound .. maxBound]),

@@ -386,7 +386,7 @@ choose offered =
 -- | "Exile a nonland card from it", of a hand looked at, after "you may".
 plucked :: Grammar Effect
 plucked =
-  let lone h = Scope.entire h && Scope.lookedAt h && Scope.holder h /= Reference.you
+  let lone h = Scope.lookedAt h && Scope.holder h /= Reference.you
       taking h = Grammar.embed (moving Zone.Exile Nothing . among (Scope.shownIn h)) (moved Monad.>=> found (Scope.shownIn h)) (Grammar.admitting (\_ _ -> lone h) (Grammar.before "exile " (oneOf h)))
    in Reference.noting (\_ s -> s {Scope.hand = Nothing}) (Reference.forgetting (Move.exiling (over ["exile "] taking)))
 

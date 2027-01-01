@@ -25,8 +25,9 @@ data WhichTurn
     TheirLastTurn
   | -- | CR 608.2i: every turn of this game, the live one included.
     --
-    -- Unprinted: any tally but a discard tally or an Attacked, Mutated or
-    -- CastFromCommandZone times-happened tally reading this window;
+    -- Unprinted: any tally but a discard tally, one of life gained, or an
+    -- Attacked, Mutated or CastFromCommandZone times-happened tally reading this
+    -- window;
     -- Parun.EffectLintSpec's "no card writes a tally window nothing prints"
     -- keeps it out of card data.
     ThisGame

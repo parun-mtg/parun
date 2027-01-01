@@ -738,6 +738,7 @@ library
     Parun.Codec.CountersAreSpec
     Parun.Codec.CountersFromPermanents
     Parun.Codec.CountersFromPermanentsSpec
+    Parun.Codec.CountersInstead
     Parun.Codec.CountersOnPayer
     Parun.Codec.CountersOnPayerSpec
     Parun.Codec.CountersOnThis
@@ -3395,6 +3396,7 @@ library
     Parun.Types.CounterRestriction
     Parun.Types.CountersAre
     Parun.Types.CountersFromPermanents
+    Parun.Types.CountersInstead
     Parun.Types.CountersOnPayer
     Parun.Types.CountersOnThis
     Parun.Types.CountersPlaced

@@ -148,6 +148,8 @@ import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
+import qualified Parun.Types.LoyaltyClause as LoyaltyClause
+import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -1704,7 +1706,10 @@ sturdy number =
         Oracle.Filter.Singular -> ("assigns", "its")
         Oracle.Filter.Plural -> ("assign", "their")
       equal (word, measure) = Grammar.exactly (assigns <> " combat damage equal to " <> whose <> " " <> word <> " rather than " <> whose <> " power") (Modification.AssignCombatDamage (CombatDamageAmount.EqualTo measure))
-   in Grammar.choice (fmap equal [("toughness", Measure.Toughness), ("mana value", Measure.ManaValue)])
+      -- CR 107.1b.
+      positive :: [Grammar Modification]
+      positive = fmap (\theirs -> Grammar.exactly (assigns <> " combat damage as though " <> theirs <> " power were positive") (Modification.AssignCombatDamage CombatDamageAmount.PowerAsPositive)) (whose : (Monad.guard (number == Oracle.Filter.Singular) *> ["her", "his", "their"]))
+   in Grammar.choice (fmap equal [("toughness", Measure.Toughness), ("mana value", Measure.ManaValue)] <> take 1 positive <> fmap Scope.rarely (drop 1 positive))
 
 -- | "The chosen color", "the chosen type in addition to its other types": what
 -- the source chose as it entered (CR 105.3, CR 205.1b).
@@ -2583,6 +2588,7 @@ governing =
       lands = PlayerEffect.PlayAdditionalLands . LandAllowance.Additional . Quantity.Literal
       hands = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.Hand, Shows.to = Audience.Everyone, Shows.matching = Nothing}
       top audience = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = audience, Shows.matching = Nothing}
+      twice = PlayerEffect.LoyaltyGrant LoyaltyGrant.MkLoyaltyGrant {LoyaltyGrant.relaxes = LoyaltyClause.TimesEachTurn 2, LoyaltyGrant.permanents = Filter.And [Filter.HasCardType CardType.Planeswalker, Filter.IsInZone Zone.Battlefield, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)], LoyaltyGrant.ability = Nothing}
    in Grammar.choice
         [ own "you have no maximum hand size" PlayerEffect.NoMaximumHandSize,
           own "you draw cards from the bottom of your library rather than the top" PlayerEffect.DrawsFromBottom,
@@ -2595,6 +2601,11 @@ governing =
           -- CR 701.38d.
           own "while voting, you may vote an additional time" (PlayerEffect.AdditionalVotes (ExtraVotes.Optional 1)),
           own "while voting, you get an additional vote" (PlayerEffect.AdditionalVotes (ExtraVotes.Mandatory 1)),
+          -- CR 606.3.
+          Grammar.partial
+            (\(c, often) -> Just (binding PlayerRelation.You twice) {PlayerStaticAbility.condition = c} <* Monad.guard (often == Maybe.isJust c))
+            (\a -> Just (PlayerStaticAbility.condition a, Maybe.isJust (PlayerStaticAbility.condition a)) <* Monad.guard (PlayerStaticAbility.effect a == twice))
+            (Grammar.both (Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "as long as " (Grammar.after Condition.condition ", "))]) (Grammar.before "you may activate the loyalty abilities of planeswalkers you control twice " (Grammar.choice [Grammar.exactly "this turn rather than only once" True, Grammar.exactly "each turn rather than only once" False]))),
           Grammar.exactly "your opponents play with their hands revealed" (binding PlayerRelation.Opponent hands),
           Grammar.exactly "players play with their hands revealed" (binding PlayerRelation.AnyPlayer hands),
           Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),

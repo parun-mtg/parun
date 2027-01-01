@@ -250,6 +250,7 @@ import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
+import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
@@ -1540,6 +1541,8 @@ payGateBound modal =
         <> (Monad.guard (Foldable.any discardsAsCost (payGateCostsOf modal)) *> [Binding.discardedCard])
         <> (Monad.guard (Foldable.any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
         <> (Monad.guard (Foldable.any exilesTotallingAsCost (payGateCostsOf modal)) *> [Binding.totalledExiles])
+        -- Prophet of the Planeswalker's "it".
+        <> (Monad.guard (Foldable.any (Foldable.any (\component -> case component of CostComponent.Behold {} -> True; _ -> False) . Cost.Type.components) (payGateCostsOf modal)) *> [Binding.beheldObject])
         <> ( do
                gate <- payGatesOf modal
                Just (GateX.Chosen slot _) <- [PayGate.x gate]
@@ -5293,6 +5296,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
       DrawRewrite.RunEffects _ _ -> []
   ReplacementEffect.DrawCountR {} -> []
   ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
+  ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.PutCountersInstead row)) -> unframed [CountersInstead.filter row]
   ReplacementEffect.InstructionR {} -> []
   ReplacementEffect.DieRollR {} -> []
   ReplacementEffect.PerformerR (PerformerR.MkPerformerR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling

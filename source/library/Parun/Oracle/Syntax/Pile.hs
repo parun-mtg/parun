@@ -125,6 +125,7 @@ look =
   let hand slot = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Nothing}
       -- "The creature cards in target opponent's hand".
       partly slot f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Just f}
+      some = Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) (Grammar.before " in " (Grammar.after Reference.targetPlayer "'s hand"))
       seen ref s = case ref of
         ObjectRef.TopOfLibrary _ -> piling Scope.Looked ref s
         ObjectRef.EachCardInHiddenZone _ -> piling Scope.Looked ref s
@@ -136,7 +137,7 @@ look =
             Grammar.embed
               (\(f, slot) -> partly slot f)
               (\r -> case r of ObjectRef.EachCardInHiddenZone c | ZoneScope.InSlot slot <- EachCardInHiddenZone.scope c -> fmap (flip (,) slot) (EachCardInHiddenZone.filter c); _ -> Nothing)
-              (Grammar.before "the " (Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) (Grammar.before " in " (Grammar.after Reference.targetPlayer "'s hand"))))
+              (Grammar.choice [Grammar.before "the " some, Scope.rarely (Grammar.before "all " some)])
           ]
 
 -- | Whose library an instruction to you names.
@@ -228,7 +229,7 @@ piling act ref s =
           forgotten {Scope.pile = Just (pile (TopOfLibraryUntil.player t)) {Scope.sought = Just (TopOfLibraryUntil.filter t), Scope.several = TopOfLibraryUntil.count t /= Quantity.Literal 1}}
         ObjectRef.EachCardInHiddenZone c
           | ZoneScope.InSlot holder <- EachCardInHiddenZone.scope c ->
-              s {Scope.pile = Nothing, Scope.hand = Just Scope.MkHand {Scope.shownIn = lookedSlot, Scope.holder = PlayerRef.InSlot holder, Scope.entire = True, Scope.lookedAt = True}}
+              s {Scope.pile = Nothing, Scope.hand = Just Scope.MkHand {Scope.shownIn = lookedSlot, Scope.holder = PlayerRef.InSlot holder, Scope.entire = Maybe.isNothing (EachCardInHiddenZone.filter c), Scope.lookedAt = True}}
         _ -> s
 
 slotFor :: Scope.Act -> SlotName.SlotName

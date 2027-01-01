@@ -25,6 +25,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
@@ -57,10 +58,12 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -245,6 +248,17 @@ armiesOf pid gs =
         (Projection.controls pid gs)
     )
 
+-- | CR 701.47a, or CR 701.71a once CR 614.1a's replacements of the instruction
+-- have settled it. A replaced one does not happen (CR 614.6).
+amass :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> AmassKind.AmassKind -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
+amass settle pid source resolving kind n = case kind of
+  AmassKind.Army _ _ -> amassOnce settle pid source resolving kind n
+  AmassKind.EmpowerJace -> do
+    outcome <- Event.applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPerform PlayerInstruction.EmpowerJace Nothing pid n)
+    case outcome >>= Replacement.asPerformed PlayerInstruction.EmpowerJace of
+      Nothing -> pure Nothing
+      Just (performer, count) -> amassOnce settle performer source resolving kind count
+
 -- | CR 701.47a or 701.71a, in the order both rules fix: the token BEFORE the
 -- choice, so a player who controlled none is choosing among the one they now do.
 --
@@ -255,8 +269,8 @@ armiesOf pid gs =
 --
 -- ANSWERS the object chosen, CR 701.47c's "the amassed Army". Nothing is the
 -- empty pool.
-amass :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> AmassKind.AmassKind -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
-amass settle pid source resolving kind n = do
+amassOnce :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> AmassKind.AmassKind -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
+amassOnce settle pid source resolving kind n = do
   gs0 <- State.get
   Monad.when (Foldable.null (candidatesOf kind pid gs0)) $ do
     Monad.void
