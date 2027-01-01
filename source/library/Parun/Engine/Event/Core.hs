@@ -216,7 +216,6 @@ import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
-import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealTiming as RevealTiming
@@ -331,7 +330,7 @@ turnFaceUpByEffect pid oid = do
   Monad.when
     ( Set.member oid (GameState.battlefield gs)
         && maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs)
-        && not (ObjectRestriction.prohibited RestrictedAction.TurnFaceUp oid gs)
+        && not (ObjectRestriction.cantBeTurnedFaceUp oid gs)
     )
     (performTurnFaceUp pid Nothing Nothing oid)
 
