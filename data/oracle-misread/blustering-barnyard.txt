@@ -1,0 +1,1 @@
+Writes "storm" as a trigger on playing the land that makes token copies of it; the reading is the keyword, which copies a spell (CR 702.40a).

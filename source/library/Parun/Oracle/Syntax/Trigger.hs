@@ -99,6 +99,7 @@ import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DamagedParty as DamagedParty
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
@@ -2293,7 +2294,8 @@ happening =
                Grammar.exactly "you fully unlock a Room" (TriggerCondition.RoomFullyUnlocked PlayerRelation.You),
                Grammar.exactly "you win a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Won)),
                Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
-               Grammar.exactly "day becomes night or night becomes day" TriggerCondition.DaytimeChanges,
+               Grammar.exactly "day becomes night or night becomes day" (TriggerCondition.DaytimeChanges Nothing),
+               Grammar.exactly "night becomes day" (TriggerCondition.DaytimeChanges (Just Daytime.Day)),
                Befalling.noting (\s -> s {Scope.poll = Just Scope.Finished}) (Grammar.exactly "players finish voting" TriggerCondition.PlayersFinishVoting),
                Grammar.exactly "you activate an exhaust ability" (exhausting Nothing),
                Befalling.noting (\s -> s {Scope.called = [Text.pack "ability"]}) (Befalling.about [Trigger.thatAbility] (Grammar.exactly "you activate an exhaust ability that isn't a mana ability" (exhausting (Just AbilityKind.NonManaAbility)))),

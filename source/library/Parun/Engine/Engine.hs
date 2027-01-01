@@ -890,6 +890,7 @@ perGameRecord :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe A
 perGameRecord gs pending = case TriggeredAbility.limit (PendingTrigger.ability pending) of
   TriggerLimit.Unlimited -> Nothing
   TriggerLimit.PerTurn _ -> Nothing
+  TriggerLimit.SharedByBearers -> Nothing
   TriggerLimit.OncePerGame ->
     Just
       AbilityTriggered.MkAbilityTriggered

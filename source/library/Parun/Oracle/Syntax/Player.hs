@@ -490,6 +490,7 @@ actor e = case e of
     MonarchTarget.InSlot slot -> [PlayerRef.InSlot slot]
     MonarchTarget.TheController -> [Reference.you]
     MonarchTarget.ControllerOfSource -> []
+    MonarchTarget.Nobody -> []
   Effect.ManifestDread m -> [ManifestDread.player m]
   Effect.Discover d -> [Discover.player d]
   Effect.Amass a -> [Amass.player a]

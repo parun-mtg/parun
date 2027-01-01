@@ -29,6 +29,7 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -151,7 +152,13 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- three-bowls-of-porridge-offers-only-modes-it-hasnt-chosen).
       legalUnder announced = Set.difference (Target.fillableModes StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) announced srcId Map.empty (ActivatedAbility.modal ability) gs) (Target.rememberedModes memoryKey (ActivatedAbility.modal ability) pid srcId gs)
       memoryKey = fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)
-      selection = Modal.Type.selection (ActivatedAbility.modal ability)
+      -- CR 601.2b through CR 602.2b: a number of modes reading nothing announced
+      -- is known as they are chosen; the rest wait for settledGiven below
+      -- (data/scenarios/blustering-barnyard-channels-*.json).
+      selection =
+        Modal.settleCounts
+          (\quantity -> Target.countingBy (ActivatedAbility.name ability) (Just pid) Map.empty srcId gs quantity <$ Monad.guard (Set.null (QuantitySlot.slots quantity)))
+          (Modal.Type.selection (ActivatedAbility.modal ability))
       -- CR 601.2e via CR 602.2b: an illegal proposal returns to `before`.
       reject = Nothing <$ (State.put before >> Game.noteUndoing pid Undoing.IllegalProposal)
       stamp = ActivatedAbility.keyword ability

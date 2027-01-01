@@ -129,6 +129,23 @@ withinTriggerLimit gs =
                 <> fmap InstructionLimit.spentKey (Foldable.toList (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs))
             )
         )
+        . sharedOnce
+
+-- TriggerLimit.SharedByBearers over one gathered batch: the first entry stands
+-- for every other whose ability, trigger event and bindings are the same,
+-- whichever object bears it
+-- (docs/decisions/whether-two-fioran-reformists-make-two-democracies.md). The
+-- name goes unread: Projection gives a granted ability one naming its granter.
+sharedOnce :: [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
+sharedOnce =
+  let occurrence pending = ((PendingTrigger.ability pending) {TriggeredAbility.name = Nothing}, PendingTrigger.firedBy pending, PendingTrigger.bindings pending)
+      go seen pendings = case pendings of
+        [] -> []
+        pending : rest
+          | TriggeredAbility.limit (PendingTrigger.ability pending) /= TriggerLimit.SharedByBearers -> pending : go seen rest
+          | Foldable.elem (occurrence pending) seen -> go seen rest
+          | otherwise -> pending : go (occurrence pending : seen) rest
+   in go []
 
 -- Whether triggering spends an ability's rider. CR 603.2h's is spent only as its
 -- instruction is taken, so every occurrence in one batch triggers (CR 603.2c)
@@ -138,6 +155,7 @@ spentByTriggering ability = case TriggeredAbility.limit ability of
   TriggerLimit.PerTurn (SpentOn.Triggering _) -> True
   TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> False
   TriggerLimit.OncePerGame -> True
+  TriggerLimit.SharedByBearers -> False
   TriggerLimit.Unlimited -> False
 
 -- How often one instance may spend its rider inside the rider's window. An
@@ -148,6 +166,7 @@ allowance ability = case TriggeredAbility.limit ability of
   TriggerLimit.PerTurn (SpentOn.Triggering times) -> times
   TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> 1
   TriggerLimit.OncePerGame -> 1
+  TriggerLimit.SharedByBearers -> 1
   TriggerLimit.Unlimited -> 1
 
 -- CR 612.1: a pending trigger's ability as printed where a text change rewrote
@@ -174,6 +193,7 @@ limitedKey gs pending =
         TriggerLimit.Unlimited -> Nothing
         TriggerLimit.PerTurn _ -> Just key
         TriggerLimit.OncePerGame -> Just key
+        TriggerLimit.SharedByBearers -> Nothing
 
 -- The record an event carries if it is one ability triggering (CR 603.3b).
 abilityTriggeredOf :: GameEvent.GameEvent -> Maybe AbilityTriggered.AbilityTriggered

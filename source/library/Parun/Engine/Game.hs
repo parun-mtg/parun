@@ -107,6 +107,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.KnownPrintings as KnownPrintings
+import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -3468,10 +3469,20 @@ castOf event = case event of
 -- trigger, or later in one CR 117.5 window -- is not counted. Nothing where the
 -- log holds no cast of `spell`, a spell that was never cast (CR 707.10's copy).
 castsBefore :: ObjectId.ObjectId -> GameState.GameState -> Maybe [SpellWasCast.SpellWasCast]
-castsBefore spell gs =
-  case break ((== spell) . SpellWasCast.spell) (Maybe.mapMaybe (castOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))) of
-    (_, []) -> Nothing
-    (before, _) -> Just before
+castsBefore spell = castsBeforeEvent (maybe False ((== spell) . SpellWasCast.spell) . castOf)
+
+-- CR 305.1: castsBefore for a land, which is no spell, by its play
+-- (docs/decisions/how-storm-works-on-a-land.md).
+castsBeforeLandPlay :: ObjectId.ObjectId -> GameState.GameState -> Maybe [SpellWasCast.SpellWasCast]
+castsBeforeLandPlay land =
+  castsBeforeEvent $ \event -> case event of
+    GameEvent.LandPlayed played -> LandPlayed.land played == land
+    _ -> False
+
+castsBeforeEvent :: (GameEvent.GameEvent -> Bool) -> GameState.GameState -> Maybe [SpellWasCast.SpellWasCast]
+castsBeforeEvent isIt gs = case break isIt (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))) of
+  (_, []) -> Nothing
+  (before, _) -> Just (Maybe.mapMaybe castOf before)
 
 -- CR 601.2i: `spell`'s place among every spell cast this turn, itself
 -- included; Nothing where castsBefore is.
@@ -3625,7 +3636,7 @@ damageBeforeThisTurn gs = foldMap (damageInLog . PastTurn.events) (History.pastT
 -- on an object lent abilities. The ability's name keeps two granters' grants
 -- apart (Binding.acquiredFrom, CR 113.2c;
 -- necrotic-ooze-counts-ashling-s-third-resolution-after-an-unrelated-creature-dies).
--- False where either is no ability.
+-- False where either is no ability (stackedAbilityOf).
 --
 -- Unprinted: an activated ability reading its own history whose text a text
 -- change could rewrite, which would need its printed form frozen here and in
@@ -3633,13 +3644,24 @@ damageBeforeThisTurn gs = foldMap (damageInLog . PastTurn.events) (History.pastT
 -- history holds a changeable word" keeps it out of card data.
 sameAbility :: Source.Source -> Source.Source -> Bool
 sameAbility x y =
-  let key source = case source of
-        Source.OfAbility activated ->
-          Just (ActivatedAbilitySource.source activated, rememberedUnder (ActivatedAbility.name (ActivatedAbilitySource.ability activated)) (ActivatedAbilitySource.acquisition activated), StackedAbility.Activated (ActivatedAbilitySource.ability activated), Nothing)
-        Source.OfTrigger triggered ->
-          Just (TriggeredAbilitySource.source triggered, rememberedUnder (TriggeredAbility.name (TriggeredAbilitySource.ability triggered)) (TriggeredAbilitySource.acquisition triggered), StackedAbility.Triggered (Maybe.fromMaybe (TriggeredAbilitySource.ability triggered) (TriggeredAbilitySource.printed triggered)), TriggeredAbilitySource.createdAt triggered)
+  let key source = (,) (createdAt source) <$> stackedAbilityOf source
+      createdAt source = case source of
+        Source.OfTrigger triggered -> TriggeredAbilitySource.createdAt triggered
         _ -> Nothing
    in Maybe.isJust (key x) && key x == key y
+
+-- CR 113.2c: the object an ability on the stack came from, and the key a memory
+-- of the ability is kept under there (Object.chosenModes), as frozen when it
+-- went on the stack; Nothing for what is no ability.
+stackedAbilityOf :: Source.Source -> Maybe (ObjectId.ObjectId, (Acquisition.Acquisition, StackedAbility.StackedAbility))
+stackedAbilityOf source = case source of
+  Source.OfAbility activated ->
+    let ability = ActivatedAbilitySource.ability activated
+     in Just (ActivatedAbilitySource.source activated, (rememberedUnder (ActivatedAbility.name ability) (ActivatedAbilitySource.acquisition activated), StackedAbility.Activated ability))
+  Source.OfTrigger triggered ->
+    let ability = TriggeredAbilitySource.ability triggered
+     in Just (TriggeredAbilitySource.source triggered, (rememberedUnder (TriggeredAbility.name ability) (TriggeredAbilitySource.acquisition triggered), StackedAbility.Triggered (Maybe.fromMaybe ability (TriggeredAbilitySource.printed triggered))))
+  _ -> Nothing
 
 -- CR 608.2n: the ABILITY an event describes RESOLVING, if it describes one, as
 -- the Source its object on the stack carried, which `sameAbility` above compares.

@@ -407,7 +407,9 @@ data Effect card ability
     WaiveRule WaiveRule.WaiveRule
   | -- | CR 114.2: the players named each get an emblem with the abilities the Card carries.
     CreateEmblem (CreateEmblem.CreateEmblem card)
-  | -- | CR 726: a player the MonarchTarget names takes the crown.
+  | -- | CR 114.1: the emblems named cease to exist (Puresteel Angel).
+    LoseEmblem ObjectRef.ObjectRef
+  | -- | CR 726: a player the MonarchTarget names takes the crown, or nobody has it.
     BecomeMonarch (Crowned.Crowned Crown.Crown MonarchTarget.MonarchTarget)
   | -- | CR 727.1: a player the InitiativeTarget names takes the initiative.
     TakeTheInitiative InitiativeTarget.InitiativeTarget
@@ -435,8 +437,8 @@ data Effect card ability
     Exploit
   | -- | CR 702.174c: this effect's controller gives a gift; last, after the gift's own effect.
     GiveGift
-  | -- | CR 732.1: it becomes day, or it becomes night.
-    ItBecomes Daytime.Daytime
+  | -- | CR 732.1: it becomes day or night, or for Nothing stops being either (The Weekly Princess).
+    ItBecomes (Maybe Daytime.Daytime)
   | -- | CR 702.55a: exile the object named, haunting the creature the slot names.
     ExileHaunting ExileHaunting.ExileHaunting
   | -- | CR 730.1 / 730.1b: play a subgame and bind its winner.
@@ -516,6 +518,8 @@ data Effect card ability
     RollPlanarDie
   | -- | CR 701.33: abandon this scheme, the effect's source (CR 314.7).
     Abandon
+  | -- | CR 700.2b: the resolving ability's modes already chosen may all be chosen again.
+    ResetModes
   | -- | CR 701.32b: the resolving controller sets the scheme named in motion.
     SetInMotion ObjectRef.ObjectRef
   | -- | CR 702.159b: claim the prize; its actions are the effects that follow this one.

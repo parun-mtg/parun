@@ -21,6 +21,7 @@ codec =
       Arm.nullary "Regenerate" Prohibition.Regenerate,
       Arm.nullary "Sacrifice" Prohibition.Sacrifice,
       Arm.nullary "TapExceptAttacking" Prohibition.TapExceptAttacking,
+      Arm.nullary "TurnFaceUp" Prohibition.TurnFaceUp,
       Arm.payload "Untap" UntapScope.codec Prohibition.Untap (\x -> case x of Prohibition.Untap y -> Just y; _ -> Nothing)
     ]
 
@@ -34,4 +35,5 @@ tagOf x = case x of
   Prohibition.Regenerate -> "Regenerate"
   Prohibition.Sacrifice -> "Sacrifice"
   Prohibition.TapExceptAttacking -> "TapExceptAttacking"
+  Prohibition.TurnFaceUp -> "TurnFaceUp"
   Prohibition.Untap {} -> "Untap"

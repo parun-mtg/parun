@@ -25,7 +25,8 @@ codec =
             TriggerLimit.PerTurn spender -> Just (if spender == SpentOn.Type.Triggering 1 then Nothing else Just spender)
             _ -> Nothing
         ),
-      Arm.nullary "OncePerGame" TriggerLimit.OncePerGame
+      Arm.nullary "OncePerGame" TriggerLimit.OncePerGame,
+      Arm.nullary "SharedByBearers" TriggerLimit.SharedByBearers
     ]
 
 tagOf :: TriggerLimit.TriggerLimit -> String
@@ -33,3 +34,4 @@ tagOf x = case x of
   TriggerLimit.Unlimited -> "Unlimited"
   TriggerLimit.PerTurn {} -> "PerTurn"
   TriggerLimit.OncePerGame -> "OncePerGame"
+  TriggerLimit.SharedByBearers -> "SharedByBearers"

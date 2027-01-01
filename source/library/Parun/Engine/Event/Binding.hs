@@ -1384,7 +1384,7 @@ eventBindingSlots cond = case cond of
   TriggerCondition.PlayerRollsResult _ -> Set.singleton Binding.eventAmount
   TriggerCondition.Visit -> Set.empty
   TriggerCondition.ChaosEnsues -> Set.empty
-  TriggerCondition.DaytimeChanges -> Set.empty
+  TriggerCondition.DaytimeChanges _ -> Set.empty
   -- Both bound given a match, either one possibly to nobody.
   TriggerCondition.PlayersFinishVoting -> Set.fromList [Binding.votedWithYou, Binding.votedOtherwise]
   TriggerCondition.GameBegins -> Set.empty

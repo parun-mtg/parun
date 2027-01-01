@@ -51,7 +51,7 @@ section 6 says what is out of scope and why.
 | Ashnod's Coupon | PAL04, UGL | Impossible | A physical act or object (a drink) |  |
 | Ass Whuppin' | PUNH, UNH | Impossible | People outside the game |  |
 | Assembled Ensemble | UNF | Impossible | Its art |  |
-| Assquatch | UNH | Not yet | ½ power or toughness | #16682 |
+| Assquatch | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Astroquarium | UNF | Impossible | Its art |  |
 | At Least It's a Dry Heat | UNK | Impossible | Damage that can't be compared to the east coast's, a clause no game can read |  |
 | Atinlay Igpay | UNH | Impossible | What a player says, does, knows or is |  |
@@ -74,7 +74,6 @@ section 6 says what is out of scope and why.
 | Better Than One | ULST, UST | Impossible | People outside the game |  |
 | B.F.M. (Big Furry Monster) | UGL | Not yet | Two cards cast together as one spell and one 99/99 permanent | #16669 |
 | Bicycle Elemental | PF26 | Impossible | Whether letters spell a word, which the players settle |  |
-| Bin Chicken | UNK | Not yet | Food tokens treated as though they were Junk, and the reverse, at their controller's choice | #16705 |
 | Bind // Liberate | CMB1, CMB2 | Not yet | A name another card has, which `Parun.Registry` refuses | #16663 |
 | B-I-N-G-O | ULST, UND, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Biting Remark | CMB1, CMB2 | Not yet | Scrycast, a cast in the middle of a scry | #16663 |
@@ -86,7 +85,6 @@ section 6 says what is out of scope and why.
 | Blufferfish | UNF | Impossible | What a player says, does, knows or is |  |
 | Blurry Beeble | UST | Impossible | What a player says, does, knows or is |  |
 | Blurry Visionary | MB2 | Impossible | A physical act or object (two cards in one sleeve) |  |
-| Blustering Barnyard | UNK | Not yet | Storm on a land that is played, and pawprint modes counted by the spells cast this turn on an activated ability | #16705 |
 | B.O.B. (Bevy of Beebles) | ULST, UND | Not yet | A planeswalker whose loyalty is a count of tokens | #16634 |
 | Bog Humbugs | HHO | Impossible | What a player says, does, knows or is |  |
 | Boltfire | MB2 | Not yet | Flashforward, an alternative cost from exile alone, the spell put on the bottom of the library whenever it leaves the stack | #16673 |
@@ -94,7 +92,7 @@ section 6 says what is out of scope and why.
 | Boomstacker | UND | Impossible | A physical act or object |  |
 | Booster Tutor | PAL04, UND, UNH | Impossible | Opening a booster pack |  |
 | Border Guardian | UST | Not yet | The border of a spell's card | #16689 |
-| Bosom Buddy | UNH | Not yet | ½ damage or life | #16682 |
+| Bosom Buddy | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Boulder Jockey | MB2 | Not yet | {D}, paid by giving up a land play, on casting and in a trigger | #16673 |
 | Bow of the Hunter | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Brigid, Who's Seen Some Stuff | MB2 | Not yet | Thoughtweft, all printed keywords of other creatures you control with thoughtweft | #16673 |
@@ -126,7 +124,7 @@ section 6 says what is out of scope and why.
 | Chaos Wrap | HHO | Impossible | A physical act or object |  |
 | Charm School | UGL | Impossible | A physical act or object |  |
 | Chatzuk, Mighty Guitarist | MB2 | Not yet | A trigger on creatures attacking in a band, reading the band | #16673 |
-| Cheap Ass | UNH | Not yet | ½ generic mana in a cost, and ½ toughness | #16682 |
+| Cheap Ass | UNH | Impossible | ½ generic mana in a cost, and ½ toughness; every amount is a finite whole number |  |
 | Cheatyface | UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Cheer | HHO | Impossible | What a player says, does, knows or is |  |
 | Chicago Loop | UNK | Not yet | Paying X speed as a cost, and an orange Bear | #16705 |
@@ -135,7 +133,7 @@ section 6 says what is out of scope and why.
 | Chivalrous Chevalier | UST | Impossible | What a player says, does, knows or is |  |
 | Chronobot | CMB1, CMB2 | Not yet | Two players switch upkeep steps | #16663 |
 | Circle of Protection: Art | PAL04, UNH | Not yet | A card's artist | #16625 |
-| City of Ass | UNH | Not yet | One and one-half mana of any one color | #16682 |
+| City of Ass | UNH | Impossible | One and one-half mana of any one color; every amount is a finite whole number |  |
 | Claire D'Loon, Joy Sculptor | UNF | Impossible | Tokens you own become cards that are still tokens, and go on existing in any zone |  |
 | Clam Session | UGL | Impossible | What a player says, does, knows or is |  |
 | Clamilton Estate | OUNK | Impossible | Printed lines of text |  |
@@ -194,7 +192,7 @@ section 6 says what is out of scope and why.
 | Druid of the Sacred Beaker | UST | Not yet | Watermarks | #16689 |
 | Duelists' Convocation International | MB2 | Not yet | A written-down number whose digits are crossed out one by one | #16673 |
 | Duh | UND, UNH | Not yet | Whether a creature's own printing has reminder text | #16626 |
-| Dumb Ass | UNH | Not yet | ½ power or toughness | #16682 |
+| Dumb Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Earl of Squirrel | PUST, ULST, UST | Not yet | Squirrellink, by its ruling tokens made at the same time as the damage is dealt, so not a trigger | #16646 |
 | Educated Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | Eggnogger's 'Stache | HHO | Impossible | What a player says, does, knows or is |  |
@@ -227,12 +225,11 @@ section 6 says what is out of scope and why.
 | Feldon's Candy Cane | HHO | Impossible | What a player says, does, knows or is |  |
 | Ferris Wheel | UNF | Not yet | A creature phases out "until you roll a 3 or less while rolling to visit your Attractions", a new `MoveDuration` and `ReturnEnding` (CR 610.4) | #16708 |
 | Fifth Stage of Magic Design | UNK | Impossible | People outside the game |  |
-| Fioran Reformist | UNK | Not yet | A monarchy removed, so that nobody is the monarch, and a democracy in effect until it leaves, one however many Reformists there are | #16714 |
 | First Come, First Served | UNH | Not yet | The lowest collector number in combat | #16682 |
 | First Officer (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Five Kids in a Trenchcoat | CMB1, CMB2 | Not yet | One creature that counts as five where creatures you control are counted, and as one where they are acted on | #16663 |
 | Five-Finger Discount | UST | Not yet | A card in a hand that isn't its owner's | #16689 |
-| Flaccify | UNH | Not yet | ½ generic mana in a cost | #16682 |
+| Flaccify | UNH | Impossible | ½ generic mana in a cost; every amount is a finite whole number |  |
 | Flavor Judge | ULST, UND | Impossible | People outside the game |  |
 | Fleem-for-All | OUNK | Impossible | A token whose characteristics were never published |  |
 | Fluttershy | SLD | Impossible | Its art |  |
@@ -240,7 +237,7 @@ section 6 says what is out of scope and why.
 | Form of the Approach of the Second Sun | UNF | Impossible | A physical act or object |  |
 | Form of the Mulldrifter | CMB1, CMB2 | Not yet | Casting creature cards as the card Mulldrifter, evoke included | #16663 |
 | Fourth Stage of Magic Design | UNK | Not yet | Any nonland card cast as another of the same mana cost, as Form of the Mulldrifter casts creatures; the name is the player's choice, never one twice | #16663 |
-| Fraction Jackson | UNH | Not yet | ½ power or toughness, and a card with a ½ on it | #16682 |
+| Fraction Jackson | UNH | Impossible | ½ power or toughness, and a card with a ½ on it; every amount is a finite whole number |  |
 | Framed! | UNH | Not yet | A card's artist | #16625 |
 | Frankie Peanuts | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Fraternal Exaltation | PCEL | Impossible | What a player says, does, knows or is |  |
@@ -337,7 +334,7 @@ section 6 says what is out of scope and why.
 | Infernal Spawn of Evil | OLEP, UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Infernal Spawn of Infernal Spawn of Evil | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Infernius Spawnington III, Esq. | ULST, UND | Impossible | What a player says, does, knows or is |  |
-| Infinity Elemental | ULST, UND, UST | Not yet | Infinite power | #16627 |
+| Infinity Elemental | ULST, UND, UST | Impossible | Infinite power; every amount is a finite whole number |  |
 | Inspirational Antelope | CMB1, CMB2 | Not yet | Legacy, a keyword or ability word chosen before the game and written on the card | #16663 |
 | Intangible Vibes | MB2 | Impossible | Nontoken creatures that are tokens, and cease to exist as one does |  |
 | Interplanar Brushwagg | CMB1, CMB2 | Impossible | A permanent nobody controls |  |
@@ -353,7 +350,7 @@ section 6 says what is out of scope and why.
 | Jiffy, Vehicle Repairer | UNK | Not yet | Spells cast with jump-start that aren't exiled | #16714 |
 | Joven and Chandler (Unknown Event) | UNK | Not yet | A name another card has, which `Parun.Registry` refuses | #16663 |
 | Juggletron | UNF | Impossible | Its art |  |
-| Just Desserts | UST | Not yet | Π damage; damage is a whole number | #16689 |
+| Just Desserts | UST | Impossible | π damage; every amount is a finite whole number |  |
 | Kallist Rhoka | UNK | Not yet | A spell and a permanent that become copies of each other at once | #16714 |
 | Kaya, Ghost Haunter | CMB1, CMB2 | Not yet | Exiled haunting a creature until it leaves, and a filter for a haunted creature | #16663 |
 | Keeper of the Crown // Coronation of the Wilds | MB2 | Not yet | {L}, one mana from a legendary source | #16673 |
@@ -386,7 +383,7 @@ section 6 says what is out of scope and why.
 | Lich's Duel Mastery | MB2 | Not yet | Effects run in place of a life loss | #16673 |
 | Lifening Elemental | MB2 | Not yet | Splice from a creature card, adding its keyword to the spell | #16673 |
 | Lila, Hospitality Hostess | UNF | Not yet | Rarity | #16682 |
-| Little Girl | UNH | Not yet | ½ power or toughness | #16682 |
+| Little Girl | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | LobbyCon | OUNK | Impossible | What a player says, does, knows or is |  |
 | Log Flume | UNF | Not yet | Creatures "in a log" until end of turn | #16718 |
 | Lona, Tracker of the Known | UNK | Not yet | How many different English-language releases a card was printed in | #16727 |
@@ -428,12 +425,12 @@ section 6 says what is out of scope and why.
 | Mobile Clone | UNF | Impossible | A physical act or object |  |
 | Modular Monstrosity | ULST, UST | Impossible | What a player says, does, knows or is |  |
 | Moniker Mage | UNH | Impossible | What a player says, does, knows or is |  |
-| Mons's Goblin Waiters | UNH | Not yet | Half a red mana | #16682 |
+| Mons's Goblin Waiters | UNH | Impossible | Half a red mana; every amount is a finite whole number |  |
 | Monster Mash-Up | UNK | Not yet | Two creature cards put onto the battlefield combined into one creature, with the text, types and summed size of both | #8550 |
 | More or Less | UST | Not yet | A number changed in a text | #16631 |
 | Mother of Goons | UNH | Impossible | What a player says, does, knows or is |  |
 | Mouth to Mouth | UNH | Impossible | What a player says, does, knows or is |  |
-| Mox Lotus | UNH | Not yet | Infinite mana | #16627 |
+| Mox Lotus | UNH | Impossible | Infinite mana; every amount is a finite whole number |  |
 | Multi-Headed | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Multiversal Field Trip | OUNK | Impossible | What a player says, does, knows or is |  |
 | Multiversal High Council | OUNK | Impossible | Which universe a card is from |  |
@@ -448,7 +445,7 @@ section 6 says what is out of scope and why.
 | Naturalize 2 | MB2 | Not yet | Destroying an emblem, a dungeon, the monarchy, the city's blessing, day and night, or the initiative | #16691 |
 | Navigator (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Neck Tangle | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Necro-Impotence | UNH | Not yet | ½ damage or life | #16682 |
+| Necro-Impotence | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Need for Speed (Not the Odyssey One) | UNK | Not yet | Super haste, a creature put onto the battlefield attacking whose mana cost is owed by the end of your next turn | #16727 |
 | Nerf War | H17 | Impossible | A physical act or object |  |
 | Neural Network | UST | Not yet | A target's power compared with its own controller's graveyard; an `Operand` reads only "yours" (`Operand.Yours`) | #16689 |
@@ -472,7 +469,7 @@ section 6 says what is out of scope and why.
 | Old Guard | UND, UST | Not yet | Whether a creature's own printing has reminder text | #16626 |
 | Old-Fashioned Vampire | UST | Impossible | The players' surroundings or belongings (whether it is dark outdoors) |  |
 | Omega-Level Threat | OUNK | Impossible | What a player says, does, knows or is |  |
-| Omniclown Colossus // Pie-roclasm | UNF | Not yet | Π damage | #16689 |
+| Omniclown Colossus // Pie-roclasm | UNF | Impossible | π damage; every amount is a finite whole number |  |
 | Omnipresent Impostor | MB2 | Not yet | Found in place of any card a search looks for | #16691 |
 | Oozeavite | UNK | Not yet | Keyword counters that are also +1/+1 counters | #16727 |
 | Opening Ceremony | UNF | Impossible | Opening a booster pack |  |
@@ -518,7 +515,6 @@ section 6 says what is out of scope and why.
 | Proper Laboratory Attire | UST | Not yet | Protection from what lets a player roll a die, a classification of abilities | #16689 |
 | Proposal | PCEL | Impossible | What a player says, does, knows or is |  |
 | Punctuate | UNH | Not yet | The punctuation marks in a text box | #16682 |
-| Puresteel Angel | CMB1, CMB2 | Not yet | An emblem that its own replacement effect takes away | #16678 |
 | Push Your Luck | UNF | Not yet | A pink token | #16628 |
 | Pygmy Giant | UNH | Not yet | A number in a text box | #16682 |
 | Question Elemental? | UNH | Impossible | What a player says, does, knows or is |  |
@@ -560,7 +556,7 @@ section 6 says what is out of scope and why.
 | Sacrifice Play | UST | Impossible | People outside the game |  |
 | Saga of Krark Losing His Thumb | UNK | Not yet | Flip ahead, a coin flipped in place of a lore counter, the chapter repeated on a loss | #16731 |
 | Salinae, the Ocean Mother | NAU | Not yet | Its release: the set is not out yet |  |
-| Sauté | UNH | Not yet | ½ damage or life | #16682 |
+| Sauté | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Save Life | UNH | Impossible | What a player says, does, knows or is |  |
 | Scavenger Hunt | UNF | Impossible | Its art |  |
 | Scooch | UNF | Not yet | A spell cast in the middle of a die roll, targeting its result, by its ruling with priority inside whatever is resolving | #16726 |
@@ -591,7 +587,7 @@ section 6 says what is out of scope and why.
 | Slaying Mantis | UND, UST | Impossible | A physical act or object |  |
 | Slobad, Actually Just Fine | UNK | Not yet | A creature sacrificed where an artifact is asked for, and the reverse | #16731 |
 | Sly Spy | UST | Not yet | A way to tell the variants apart (a collector number, say); two variants read which way a creature faces in its art, and one takes a player's finger out of the game | #16689 |
-| Smart Ass | UNH | Not yet | ½ power or toughness | #16682 |
+| Smart Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Smelt // Herd // Saw | CMB1, CMB2 | Not yet | A name another card has, which `Parun.Registry` refuses |  |
 | Snap Judgment | MB2 | Not yet | The winner of the game wins the match | #16691 |
 | Snapsail Rider | UNK | Impossible | A match's tournament points |  |
@@ -649,7 +645,7 @@ section 6 says what is out of scope and why.
 | Sunimret | CMB1, CMB2 | Not yet | Reverse miracle, a cast from the bottom of the library as you begin to search it, for its own cost | #16678 |
 | Super Secret Tech | UNH | Impossible | Foils |  |
 | Super-Duper Lost | UNF | Impossible | The players' surroundings or belongings |  |
-| Supersize | UNH | Not yet | ½ power or toughness | #16682 |
+| Supersize | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Surgeon General Commander | ULST, UND | Not yet | Augment: a card combined with a host | #16624 |
 | Surprise, Nerd! | UNK | Not yet | A bonus until end of turn turned into a penalty as it would apply | #16731 |
 | Surprise Party | UNF | Impossible | A physical act or object |  |
@@ -737,12 +733,11 @@ section 6 says what is out of scope and why.
 | The Kinnan Hirer | UNK | Not yet | An ability of another permanent activated by an effect | #16731 |
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |
 | The Local Guides | UNK | Impossible | The players' surroundings or belongings (the city) |  |
-| The Lorwyn Lizard | UNK | Not yet | Whether a spell has one of eight creature types that no creature of yours has, one at a time | #16731 |
 | The Majestic Duo | UNK | Impossible | What a player says, does, knows or is (good luck wished, and a high-five) |  |
 | The Many Deeds of Belzenlok | MB2 | Not yet | A copy of one chapter ability of a card in exile, put onto the stack | #16691 |
 | The Meld Hound | UNK | Not yet | A spell melded with an exiled card, whatever the two are | #16731 |
 | The Miniaturizer | UNK | Not yet | Soospected, a mark of its own, and a copy of a creature as an Equipment whose equip cost is its mana cost | #16731 |
-| The Mox Painter | UNK | Not yet | A Mox Lotus token once you control all ten Moxen, and a random one of those you do not control | #16627 |
+| The Mox Painter | UNK | Impossible | A Mox Lotus token, whose mana is infinite; every amount is a finite whole number |  |
 | The Multifaceted Phyrexian | UNK | Not yet | Commander ninjutsu taxed, with a card discarded | #16731 |
 | The Multiplayer Nitpickers | UNK | Not yet | One more player or opponent wherever an effect counts them | #16731 |
 | The Mysterious Sphere | UNK | Not yet | Copies of every nonland card of a pile offered, with haste and a sacrifice for a creature spell | #16731 |
@@ -761,7 +756,6 @@ section 6 says what is out of scope and why.
 | The Rebellious Intelligence | UNK | Not yet | A random card from outside the game | #16731 |
 | The Rhystic Friends | UNK | Not yet | A trigger on any optional cost of {1} not paid, the reverse of Tax Taker | #16691 |
 | The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
-| The River Warlock | UNK | Not yet | The mana values of the two cards that two players discarded, compared | #16731 |
 | The Roaming Guild Pack | UNK | Not yet | A guild joined, and left for another | #16714 |
 | The Sabertooth Wizard | UNK | Not yet | A name beginning with a word | #16731 |
 | The Sad Creaturez | UNK | Not yet | A mark that a creature shared its feelings | #16731 |
@@ -790,7 +784,6 @@ section 6 says what is out of scope and why.
 | The Waffle Restaurant | UNK | Not yet | A deck rule for cards that can create Food tokens | #16731 |
 | The Warmonger | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warrior | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Weekly Princess | UNK | Not yet | It stops being day or night | #16731 |
 | The Wheeling Runner | UNK | Not yet | Four random cards legal in Vintage, and mana of any type for cards not from your deck | #16731 |
 | The Whiteboarder | UNK | Not yet | A permanent's border color, and abilities noted to be given to a token | #16731 |
 | The Wizardly Barge | UNK | Not yet | A random tournament-legal card, as The Urza Finder wants | #16731 |
@@ -857,7 +850,7 @@ section 6 says what is out of scope and why.
 | Welcome to Australia | UNK | Not yet | Libraries flipped over, and every power and toughness switched by a static ability | #16731 |
 | Well Done | UNF | Not yet | Rarity | #16682 |
 | Werewhat | MB2 | Not yet | A card exiled as it enters becomes its back face, and the two are one double-faced permanent until it leaves | #16691 |
-| Wet Willie of the Damned | UNH | Not yet | ½ damage or life | #16682 |
+| Wet Willie of the Damned | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Whammy Burn | CMB1, CMB2 | Not yet | A whammy deck, and revealing cards one at a time until its owner stops | #16678 |
 | Wheel of Not Ideal | UNK | Not yet | A library passed to the next player, who draws from it | #16731 |
 | Whimsy | PAST | Impossible | Random effects no published list names |  |
@@ -880,13 +873,11 @@ section 6 says what is out of scope and why.
 | Yawgmoth's Day Planner | MB2 | Not yet | Mana that only an ability which cost you life may have made | #16691 |
 | Yeah Nah // Nah Yeah | UNK | Not yet | A spell that resolves at once, out of turn, and a copy for each player by a vote | #16731 |
 | Yet Another Aether Vortex | ULST, UND, UNH | Impossible | The top cards of libraries, also on the battlefield |  |
-| Yet Another Night in Vegas | UNK | Not yet | Modes already chosen that can be chosen again | #16731 |
 | You, Iterative Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | You, Magic Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |
 | Your Favorite Missing Character | UNK | Not yet | Colors, creature types, a name and an ability chosen in deck building | #16705 |
 | Your Wish Is My Command | MB2 | Not yet | An additional mode for a modal spell cast this way | #16691 |
-| You're Toast! | UNK | Not yet | Manifesting bread, a face-down Food that is no creature | #16731 |
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
 | Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zombified | UST | Not yet | Augment: a card combined with a host | #16624 |

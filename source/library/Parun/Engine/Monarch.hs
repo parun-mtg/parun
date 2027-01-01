@@ -110,6 +110,11 @@ crown crown_ pid gs =
                 GameState.links = (GameState.links gs) {Links.movedUntil = fmap mark (Links.movedUntil (GameState.links gs))}
               }
 
+-- Nobody has the crown any more. Nobody was crowned, so this records no event
+-- and marks no watch.
+uncrown :: Crown.Crown -> GameState.GameState -> GameState.GameState
+uncrown crown_ gs = gs {GameState.crowns = Map.delete crown_ (GameState.crowns gs)}
+
 -- CR 726.4. Who takes the crown is Game.heirOnDeparture's question, shared with
 -- CR 727.4. Called with `leaving` ALREADY marked departed.
 --
@@ -117,8 +122,7 @@ crown crown_ pid gs =
 -- to the ACTIVE player too, though the rule's first sentence states no gate:
 -- docs/decisions/whether-an-ineligible-active-player-takes-the-crown.md.
 --
--- CR 726.4's third sentence is the ONE arm that writes GameState.crowns
--- directly: it crowns nobody, so it records no event and marks no watch.
+-- CR 726.4's third sentence crowns nobody: `uncrown`.
 --
 -- Each crown the leaver holds passes on alone, in Crown's order; only the
 -- monarch's is gated by "can't become the monarch".
@@ -131,5 +135,5 @@ reassignOnDeparture leaving = Foldable.for_ [minBound .. maxBound] $ \crown_ -> 
         eligible pid = Foldable.elem pid (Game.stillPlaying gs) && not (barred pid)
     crowned <- Game.heirOnDeparture eligible
     State.modify' $ \g -> case crowned of
-      Nothing -> g {GameState.crowns = Map.delete crown_ (GameState.crowns g)}
+      Nothing -> uncrown crown_ g
       Just pid -> crown crown_ pid g
