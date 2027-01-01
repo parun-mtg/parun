@@ -1,0 +1,210 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flying"
+        },
+        {
+          "type": "Indestructible"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 8
+        }
+      ],
+      "name": "Puresteel Angel",
+      "oracleText": "Flying, indestructible\nWhen Puresteel Angel enters, exile all artifacts that aren't colorless.\nWhenever Puresteel Angel deals combat damage to a player, you get an emblem with \"If you would lose the game, instead your life total becomes 20, shuffle your graveyard into your library, you lose all poison counters, and you lose this emblem.\"",
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
+                                },
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "AtLeast",
+                                    "measure": "ColorCount",
+                                    "operand": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "zone": "Exile"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "DealsDamage",
+            "value": {
+              "actor": {
+                "type": "Self"
+              },
+              "kind": "Combat",
+              "recipients": [
+                {
+                  "type": "Player",
+                  "value": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
+                }
+              ]
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "CreateEmblem",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "name": "Puresteel Angel Emblem",
+                                "replacementEffects": [
+                                  {
+                                    "effect": {
+                                      "type": "GameLossR",
+                                      "value": {
+                                        "instead": [
+                                          {
+                                            "type": "SetLifeTotal",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "You"
+                                              },
+                                              "quantity": {
+                                                "type": "Literal",
+                                                "value": 20
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "type": "ShuffleIntoLibrary",
+                                            "value": {
+                                              "library": {
+                                                "type": "Relative",
+                                                "value": "You"
+                                              },
+                                              "ref": {
+                                                "type": "EachCardInGraveyard",
+                                                "value": {
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": []
+                                                  },
+                                                  "graveyards": {
+                                                    "type": "Scoped",
+                                                    "value": {
+                                                      "type": "You"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "type": "RemovePlayerCounters",
+                                            "value": {
+                                              "kind": "Poison",
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "You"
+                                              },
+                                              "quantity": {
+                                                "type": "PlayerCounters",
+                                                "value": {
+                                                  "kind": "Poison",
+                                                  "player": {
+                                                    "type": "Relative",
+                                                    "value": "You"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "type": "LoseEmblem",
+                                            "value": {
+                                              "type": "InSlot",
+                                              "value": "self"
+                                            }
+                                          }
+                                        ],
+                                        "whose": {
+                                          "type": "You"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Angel"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

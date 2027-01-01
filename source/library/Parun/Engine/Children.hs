@@ -1599,6 +1599,7 @@ effectChildren c effect = case effect of
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration affected waives while) ->
     fmap Effect.WaiveRule (WaiveRule.MkWaiveRule <$> onDuration c duration <*> onFilter c affected <*> pure waives <*> traverse (onCondition c) while)
   Effect.CreateEmblem (CreateEmblem.MkCreateEmblem card who) -> fmap Effect.CreateEmblem (CreateEmblem.MkCreateEmblem <$> onCard c card <*> onPlayer c who)
+  Effect.LoseEmblem ref -> fmap Effect.LoseEmblem (onObjectRef c ref)
   Effect.BecomeMonarch (Crowned.MkCrowned crown target) -> fmap (Effect.BecomeMonarch . Crowned.MkCrowned crown) (monarchTargetChildren c target)
   Effect.TakeTheInitiative _ -> pure effect
   Effect.BecomeProtector named -> fmap Effect.BecomeProtector (onSlot c named)
@@ -1911,6 +1912,7 @@ monarchTargetChildren c target = case target of
   MonarchTarget.TheController -> pure target
   MonarchTarget.ControllerOfSource -> pure target
   MonarchTarget.InSlot named -> fmap MonarchTarget.InSlot (onSlot c named)
+  MonarchTarget.Nobody -> pure target
 
 -- | The groups a choice is among: the piles' slots (CR 700.3).
 groupingChildren :: (Applicative f) => EffectChildren card ability f -> Grouping.Grouping -> f Grouping.Grouping
@@ -2183,7 +2185,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerCommitsCrime _ -> pure condition
   TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends who amount) -> fmap (TriggerCondition.PlayerExpends . PlayerExpends.MkPlayerExpends who) (triggerOrdinal c HistoryRead.Expenditures amount)
   TriggerCondition.ChaosEnsues -> pure condition
-  TriggerCondition.DaytimeChanges -> pure condition
+  TriggerCondition.DaytimeChanges _ -> pure condition
   TriggerCondition.PlayersFinishVoting -> pure condition
   TriggerCondition.GameBegins -> pure condition
   TriggerCondition.PlayerRollsPlanarDie _ -> pure condition

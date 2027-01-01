@@ -1957,8 +1957,8 @@ entering quotation =
             Grammar.partial (\r -> Just (r, Just escaped)) (\(r, c) -> Monad.guard (c == Just escaped) *> Just r) (Grammar.before (Reference.self <> " escapes ") (Grammar.choice [with, Grammar.before "with your choice of " chosenCounters])),
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
             Grammar.partial
-              (\(c, d) -> Just (EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.ItBecomes d)), Just c))
-              (\(r, c) -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ItBecomes d Seq.:<| Seq.Empty) -> fmap (\x -> (x, d)) c; _ -> Nothing)
+              (\(c, d) -> Just (EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.ItBecomes (Just d))), Just c))
+              (\(r, c) -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ItBecomes (Just d) Seq.:<| Seq.Empty) -> fmap (\x -> (x, d)) c; _ -> Nothing)
               (Grammar.before "If " (Grammar.both (Grammar.after Condition.condition ", it becomes ") (Grammar.after (Grammar.choice [Grammar.exactly "day" Daytime.Day, Grammar.exactly "night" Daytime.Night]) (" as " <> Reference.self <> " enters")))),
             always (Grammar.partial (Just . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton) (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> Just e; _ -> Nothing) (Grammar.before ("As " <> Reference.self <> " enters, ") (Conjuring.drafts (\verb _ -> verb <> " ") Reference.you))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),

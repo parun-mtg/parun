@@ -1016,6 +1016,7 @@ objectRefPositions =
         ("require-attack-permanent", Effect.RequireAttack (RequireAttack.MkRequireAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "rp-attacker")) (Just (RecipientRef.Permanents (plantedRef "rp-defender")))), [plantedRef "rp-attacker", plantedRef "rp-defender"]),
         ("forbid-attack", Effect.ForbidAttack (ForbidAttack.MkForbidAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "fa")) Nothing), [plantedRef "fa"]),
         ("undesignate", Effect.Undesignate (Undesignate.MkUndesignate (LosableDesignation.Mark Designation.Suspected) (plantedRef "us")), [plantedRef "us"]),
+        ("lose-emblem", Effect.LoseEmblem (plantedRef "le"), [plantedRef "le"]),
         ("shuffle-into-library", Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing (plantedRef "sl") Nothing), [plantedRef "sl"]),
         ("ante", Effect.Ante (Ante.MkAnte (PlayerRef.Relative PlayerRelation.You) (plantedRef "an") Nothing), [plantedRef "an"]),
         ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (plantedRef "ps") (Set.singleton StickerKind.Art) Nothing False Nothing False (Just (plantedRef "ps-from"))), [plantedRef "ps", plantedRef "ps-from"]),
@@ -2213,6 +2214,7 @@ cardLimitDangles face =
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> False
         TriggerLimit.Unlimited -> False
         TriggerLimit.OncePerGame -> False
+        TriggerLimit.SharedByBearers -> False
    in Foldable.any dangles (Face.triggeredAbilities (ownFace face))
 
 -- CR 601.2d / 608.2d: does a divided slot go unread, or a Quantity.Share read
@@ -4766,7 +4768,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.PlayerRollsResult _ -> []
         TriggerCondition.Visit -> []
         TriggerCondition.ChaosEnsues -> []
-        TriggerCondition.DaytimeChanges -> []
+        TriggerCondition.DaytimeChanges _ -> []
         TriggerCondition.PlayersFinishVoting -> []
         TriggerCondition.GameBegins -> []
         TriggerCondition.PlayerRollsPlanarDie _ -> []
@@ -6285,6 +6287,7 @@ effectFilters effect = case effect of
   Effect.Designate (Designate.MkDesignate _ _ value) -> foldMap quantityFilters value
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> []
   Effect.Undesignate (Undesignate.MkUndesignate _ ref) -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.LoseEmblem ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.SetHalfLocked halves -> frame SourceHostFramed (objectRefFilters (SetHalfLocked.ref halves))
   Effect.CounterAndMark _ -> []
   Effect.Specialize into -> frame SourceHostFramed (objectRefFilters (SpecializeInto.ref into))

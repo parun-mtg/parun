@@ -1061,9 +1061,9 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
             (Map.singleton slot (Set.singleton (Recipient.ToCreature oid)))
             (jailerExile slot)
         exiled = snd (Engine.runGamePure S.identityAnswer base exile)
-        -- CR 726.4's third sentence is the only way back to no monarch, and it
-        -- crowns nobody, so this is a bare field write by construction.
-        noMonarch = snd (Engine.runGamePure S.identityAnswer exiled {GameState.crowns = Map.empty} (MoveDuration.returnDue Settle.none))
+        -- CR 726.4's third sentence crowns nobody, as "get rid of the monarchy"
+        -- does.
+        noMonarch = snd (Engine.runGamePure S.identityAnswer (Monarch.uncrown Crown.Monarch exiled) (MoveDuration.returnDue Settle.none))
     Spec.assertEqWith s "the watch is still armed" (Map.size (Links.movedUntil (GameState.links noMonarch))) 1
     Spec.assertEqWith s "and nothing returned" (Set.size (GameState.battlefield noMonarch)) 0
 

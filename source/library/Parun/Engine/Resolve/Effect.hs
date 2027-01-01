@@ -802,6 +802,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.WaiveRule payload -> Objects.waiveRule resolution payload
   Effect.RequireAttack payload -> Objects.requireAttack resolution payload
   Effect.CreateEmblem payload -> Objects.createEmblem resolution payload
+  Effect.LoseEmblem ref -> Objects.loseEmblem resolution ref
   Effect.BecomeMonarch payload -> Objects.becomeMonarch resolution payload
   Effect.TakeTheInitiative payload -> Objects.takeTheInitiative resolution payload
   Effect.Designate payload -> Objects.designate resolution payload

@@ -1566,6 +1566,7 @@ effect context e = case e of
   Effect.Designate {} -> []
   Effect.SetClassLevel {} -> []
   Effect.Undesignate {} -> []
+  Effect.LoseEmblem {} -> []
   Effect.SetHalfLocked {} -> []
   Effect.CounterAndMark {} -> []
   Effect.Specialize _ -> []

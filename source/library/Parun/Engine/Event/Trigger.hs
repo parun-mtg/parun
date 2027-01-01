@@ -828,7 +828,7 @@ looksBack condition = case condition of
   TriggerCondition.PlayerRollsResult _ -> False
   TriggerCondition.Visit -> False
   TriggerCondition.ChaosEnsues -> False
-  TriggerCondition.DaytimeChanges -> False
+  TriggerCondition.DaytimeChanges _ -> False
   TriggerCondition.PlayersFinishVoting -> False
   TriggerCondition.GameBegins -> False
   TriggerCondition.PlayerRollsPlanarDie _ -> False
@@ -997,7 +997,7 @@ batchScoped matches condition = case condition of
   TriggerCondition.PlayerRollsResult _ -> False
   TriggerCondition.Visit -> False
   TriggerCondition.ChaosEnsues -> False
-  TriggerCondition.DaytimeChanges -> False
+  TriggerCondition.DaytimeChanges _ -> False
   TriggerCondition.PlayersFinishVoting -> False
   TriggerCondition.GameBegins -> False
   TriggerCondition.PlayerRollsPlanarDie _ -> False
@@ -2346,7 +2346,7 @@ zonesTriggeredFrom cond =
         TriggerCondition.PlayerRollsResult _ -> battlefield
         -- CR 311.7 / 901.7: a chaos ability triggers from the face-up plane.
         TriggerCondition.ChaosEnsues -> Set.singleton Zone.Command
-        TriggerCondition.DaytimeChanges -> battlefield
+        TriggerCondition.DaytimeChanges _ -> battlefield
         TriggerCondition.PlayersFinishVoting -> battlefield
         -- A vanguard's reaches the command zone by CR 902.7
         -- (Vanguard.functionsFromCommandZone).
@@ -2557,7 +2557,7 @@ stateTriggersOn board =
               TriggerCondition.PlayerRollsResult _ -> []
               TriggerCondition.Visit -> []
               TriggerCondition.ChaosEnsues -> []
-              TriggerCondition.DaytimeChanges -> []
+              TriggerCondition.DaytimeChanges _ -> []
               TriggerCondition.PlayersFinishVoting -> []
               TriggerCondition.GameBegins -> []
               TriggerCondition.PlayerRollsPlanarDie _ -> []
