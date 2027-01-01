@@ -80,10 +80,17 @@ put_cards() {
   done
 }
 
-# The decks, formats and puzzles.
+# The decks, formats and puzzles, then any further arguments for tar.
 put_decks() {
   minified decks formats puzzles
-  pack decks -C "$staging/data" --exclude=README.md decks formats puzzles
+  pack decks -C "$staging/data" --exclude=README.md decks formats puzzles "$@"
+}
+
+# The decks once more, with their facts (Parun.Web.DeckFacts), which the module
+# in $out works out from the cards, rules and decks already there.
+put_deck_facts() {
+  node script/deck-facts.js "$out" "$staging/deck-facts.bundle"
+  put_decks -C "$staging" deck-facts.bundle
 }
 
 # The rules data: the printings, each card's first and the legalities as

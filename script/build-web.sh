@@ -3,11 +3,11 @@
 # the page, its style sheet, manifest, icons and version, the service worker,
 # the engine's Web Worker, the wasm module and its JavaScript FFI glue, the WASI
 # shim, and the data directory the engine mounts, in chunks it fetches two at
-# a time (decks, four bundles of the cards, rules, and the scenarios' list, each
-# shard of the scenarios, printed texts and boosters on demand). Every file but
-# the page, its manifest, icons and version and the service worker is named by a hash of
-# its contents, so a browser caches each until it changes, and the service
-# worker (sw.js) keeps them for later visits. Runs in the wasm dev shell;
+# a time (decks and their facts, four bundles of the cards, rules, and the
+# scenarios' list, each shard of the scenarios, printed texts and boosters on
+# demand). Every file but the page, its manifest, icons and version and the
+# service worker is named by a hash of its contents, so a browser caches each
+# until it changes, and the service worker (sw.js) keeps them for later visits. Runs in the wasm dev shell;
 # serve the result from localhost (a secure context) with any static server:
 #   nix develop .#wasm --command script/build-web.sh
 set -euo pipefail
@@ -25,6 +25,7 @@ trap 'rm -rf "$staging"' EXIT
 put_cards
 put_decks
 put_rules
+put_deck_facts
 put_printed
 put_boosters
 put_scenarios

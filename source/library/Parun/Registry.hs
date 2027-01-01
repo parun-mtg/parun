@@ -127,6 +127,19 @@ bundledRegistry dataRoot loaded = do
         pure (identity, entry)
   withShippedSheets dataRoot (registryOver (rootIn dataRoot) loaded) {printings = known, firstPrinted = first}
 
+-- The registry over the bundles in the web client's data directory, each name
+-- looked up as 'withCharacteristics' does, with every card file whole, and
+-- read only as far as its characteristics, each parsed when read.
+loadBundled :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> IO (Registry m, [(FilePath, Either Text.Text Card.Card)], [(FilePath, Either Text.Text Card.Card)])
+loadBundled dataRoot = do
+  bundles <- traverse ByteString.readFile (bundlePaths dataRoot)
+  let root = rootIn dataRoot
+      files = readBundles root bundles
+      loaded = fmap (fmap parseCard) files
+      read' = fmap (fmap parseCharacteristics) files
+  built <- bundledRegistry dataRoot loaded
+  pure (withCharacteristics root (loadBundles root (take 1 bundles)) loaded read' built, loaded, read')
+
 -- The registry knowing the sticker sheets the data directory holds.
 withShippedSheets :: (Stack.HasCallStack) => DataRoot.DataRoot -> Registry m -> IO (Registry m)
 withShippedSheets dataRoot registry = do

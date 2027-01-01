@@ -951,6 +951,17 @@ decks = DeckBrowser.decks . browser
 playable :: Text.Text -> Bool
 playable name = DeckBrowser.isSaved name || not (Text.isSuffixOf (Text.pack "/all") name)
 
+-- | The decks to play among these files under this deck root, by name.
+playableIn :: FilePath -> [FilePath] -> Map.Map Text.Text FilePath
+playableIn deckRoot paths =
+  Map.fromList
+    ( do
+        path <- paths
+        let name = deckName deckRoot path
+        Monad.guard (playable name)
+        pure (name, path)
+    )
+
 -- | The lobby once this deck is imported: the panel closed, the saved decks
 -- shown, and the deck the seat's being chosen for, or, where that bot may
 -- not play it, yours, if you play, your seat then chosen so the chip shows
