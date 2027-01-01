@@ -39,31 +39,28 @@ if (!WebAssembly.validate(tailCalling)) document.getElementById("outdated").hidd
 // Once fetched, the engine is kept for later visits (sw.js).
 if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("./sw.js").catch((problem) => console.warn(problem));
 
-// The engine's load phases go to the console, and the loading screen says how
-// far it has come (engine.js): the engine compiles while the cards download,
-// so the bar counts the cards' chunks, and what is said names the engine only
-// where the cards arrive first. A failure is said as it is, and stops the ring.
-const cardsFetched = new Set();
-let compiled = false;
-// How many chunks the cards come in, as engine.js says before fetching any.
-let cardChunks = Infinity;
+// The engine's load phases go to the console, and the loading screen says once
+// the engine has arrived. A failure is said as it is, and stops the ring.
 function note(line) {
   console.log(line);
-  const name = line.split(" ")[0];
-  if (name === "compiled" || name.startsWith("cards-")) {
-    if (name === "compiled") compiled = true;
-    else cardsFetched.add(name);
-    const progress = document.querySelector(".splash .load-progress");
-    if (!progress) return;
-    const cardsDone = cardsFetched.size === cardChunks;
-    progress.querySelector("progress").value = Math.round((100 * cardsFetched.size) / cardChunks);
-    progress.querySelector("label").textContent = !cardsDone ? "Loading the cards\u2026" : compiled ? "Setting the table\u2026" : "Starting the engine\u2026";
-  } else if (!["decks", "rules", "scenarios", "started"].includes(name) && !name.startsWith("scenarios-")) {
+  if (line.startsWith("compiled ")) {
+    const doing = document.querySelector(".splash .load-progress p");
+    if (doing) doing.textContent = "Starting the engine\u2026";
+  } else if (line.startsWith("engine failed: ")) {
     const phase = document.getElementById("phase");
     if (phase) phase.textContent = line;
     document.querySelector(".splash .loading-ring")?.classList.add("stopped");
   }
 }
+// The module index.html compiles goes to the engine, and then to the service
+// worker to keep, which was not yet running to do so on a first visit.
+parunModule.compiled.then(
+  (module) => {
+    engine.postMessage({ module, file: parunModule.file });
+    navigator.serviceWorker?.ready.then(({ active }) => active.postMessage({ keep: new URL(parunModule.file, location).href }));
+  },
+  (error) => note(`engine failed: ${error.message}`),
+);
 
 // A notice over the page until dismissed, with a button for what it asks, if
 // anything; one saying the same is replaced.
@@ -1684,7 +1681,6 @@ engine.onmessage = ({ data }) => {
   if ("patches" in data) apply(data.patches);
   else if ("dropped" in data) idle();
   else if ("phase" in data) note(data.phase);
-  else if ("cardChunks" in data) cardChunks = data.cardChunks;
   else if ("save" in data) localStorage.setItem(deckKey + data.save.slug, data.save.text);
   else if ("forget" in data) localStorage.removeItem(deckKey + data.forget);
   else if ("name" in data) {
