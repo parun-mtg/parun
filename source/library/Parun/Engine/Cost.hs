@@ -3138,6 +3138,9 @@ judgedOn component live =
 -- own order, narrowed by the criterion, minus `oid` itself (CR 601.2a) and the
 -- card being CAST: a mana source paying for a spell may not spend the spell.
 --
+-- A card in hand isn't discarded for its own ability either
+-- (docs/decisions/whether-a-ninja-may-be-discarded-for-its-own-ninjutsu.md).
+--
 -- `slots` is what the announcement bound (announcedSlots), which every pool
 -- below takes too: CR 601.2c chooses the targets before CR 601.2h pays, so a
 -- criterion may name one (Filter.IsBound) (Parun.CostSpec's "Synthetic Spiteful
@@ -10502,7 +10505,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.AddMana printed -> do
     State.modify' $ \g ->
       let here = Projection.project oid g
-          stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Production.productionTagsGiven here oid g, ManaUnit.producer = Production.producerOf here oid g}
+          stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Production.productionTagsGiven (Production.manaTypesFor (Just pid) oid g) here oid g, ManaUnit.producer = Production.producerOf here oid g}
           unit = Replacement.resolutionUnit g pid oid (stamped printed)
           added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton (ManaUnit.manaType unit), ManaAdded.cause = ManaAddedCause.Resolution}
        in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)

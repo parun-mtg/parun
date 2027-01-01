@@ -13,6 +13,7 @@ import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.SourceQuality as SourceQuality
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
@@ -69,13 +70,25 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
       s
       (Codec.encode ManaSymbol.codec (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Green Color.Blue)) /= Codec.encode ManaSymbol.codec (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Blue Color.Green)))
       "and the printed order survives the round trip"
-  -- CR 107.4h's {S}: nullary, unlike every other payload-carrying arm above.
+  -- CR 107.4h's {S} and its kin: nullary, unlike every other payload-carrying arm above.
   Spec.it s "Snow" $
     CommonSpec.assertCodec
       s
       ManaSymbol.codec
-      ManaSymbol.Snow
+      (ManaSymbol.FromSource SourceQuality.Snow)
       " {\"type\":\"Snow\"} "
+  Spec.it s "Legendary" $
+    CommonSpec.assertCodec
+      s
+      ManaSymbol.codec
+      (ManaSymbol.FromSource SourceQuality.Legendary)
+      " {\"type\":\"Legendary\"} "
+  Spec.it s "Rainbow" $
+    CommonSpec.assertCodec
+      s
+      ManaSymbol.codec
+      (ManaSymbol.FromSource SourceQuality.Rainbow)
+      " {\"type\":\"Rainbow\"} "
   Spec.it s "Variable" $
     CommonSpec.assertCodec
       s

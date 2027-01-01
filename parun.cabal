@@ -4253,6 +4253,7 @@ library
     Parun.Types.SourceDealtDamage
     Parun.Types.SourceLink
     Parun.Types.SourcePlayer
+    Parun.Types.SourceQuality
     Parun.Types.SpecialAction
     Parun.Types.Specialize
     Parun.Types.SpecializeCondition

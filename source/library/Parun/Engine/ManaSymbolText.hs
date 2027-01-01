@@ -18,6 +18,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Text.Read as Read
 
 -- | CR 107.4.
@@ -36,7 +37,9 @@ manaType c = case c of
 symbol :: Text.Text -> Maybe ManaSymbol.ManaSymbol
 symbol s = case Text.unpack s of
   "X" -> Just ManaSymbol.Variable
-  "S" -> Just ManaSymbol.Snow
+  "S" -> Just (ManaSymbol.FromSource SourceQuality.Snow)
+  "L" -> Just (ManaSymbol.FromSource SourceQuality.Legendary)
+  "Z" -> Just (ManaSymbol.FromSource SourceQuality.Rainbow)
   [c] | Just m <- manaType c -> Just (ManaSymbol.OfType m)
   [c, '/', 'P'] | Just (ManaType.Colored x) <- manaType c -> Just (ManaSymbol.Phyrexian x)
   [a, '/', b, '/', 'P'] | Just (ManaType.Colored l) <- manaType a, Just (ManaType.Colored r) <- manaType b -> Just (ManaSymbol.HybridPhyrexian HybridPhyrexian.MkHybridPhyrexian {HybridPhyrexian.left = l, HybridPhyrexian.right = r})
@@ -99,8 +102,8 @@ symbolColors manaSymbol = case manaSymbol of
   ManaSymbol.Phyrexian c -> [c]
   -- CR 107.4f / 202.2d: both colours, whichever way was paid.
   ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r) -> [l, r]
-  -- CR 107.4h: snow is neither a colour nor a type of mana.
-  ManaSymbol.Snow -> []
+  -- CR 107.4h: snow is neither a colour nor a type of mana, nor are its kin.
+  ManaSymbol.FromSource _ -> []
   ManaSymbol.Generic _ -> []
   -- CR 107.3 / 202.2b: {X} contributes nothing to CR 700.5's devotion whatever
   -- was announced for it.

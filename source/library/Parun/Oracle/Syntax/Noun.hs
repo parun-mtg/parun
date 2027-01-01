@@ -403,7 +403,7 @@ adjectiveWords =
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
         -- CR 301.5a, CR 303.4b, CR 700.9.
         <> [(Text.pack "enchanted", enchanted), (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment))), (Text.pack "modified", Oracle.Filter.modifiedFilter), (Text.pack "transformed", Filter.Transformed)]
-        <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) Subtype.every
+        <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) Subtype.everyWorded
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
 
 -- | Whether an Aura is attached (CR 303.4b).
@@ -463,7 +463,7 @@ nounsSpelled number =
         Oracle.Filter.Plural -> Oracle.Filter.pluralOf t
    in Grammar.spelled
         ( fmap (\t -> (Oracle.Filter.cardType number t, Filter.HasCardType t)) [minBound .. maxBound]
-            <> fmap (\s -> (inflected (Subtype.subtypeWord s), Filter.HasSubtype s)) Subtype.every
+            <> fmap (\s -> (inflected (Subtype.subtypeWord s), Filter.HasSubtype s)) Subtype.everyWorded
             <> [(inflected (Text.pack "token"), Filter.IsToken), (inflected (Text.pack "commander"), Filter.IsCommander), (inflected (Text.pack "outlaw"), Oracle.Filter.outlawFilter)]
         )
 
