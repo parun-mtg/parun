@@ -3157,6 +3157,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "named" (Question.Web.step Wording.unnamed request Set.empty Question.Web.MkTyped (Text.pack " Grizzly Bears ")) (Question.Web.MkReplied (R.Text (Text.pack "Grizzly Bears")))
     Spec.assertBool s (case Question.Web.step Wording.unnamed request Set.empty Question.Web.MkTyped Text.empty of Question.Web.MkRefused _ -> True; _ -> False) "empty"
 
+  Spec.it s "a token's name is typed, or its own type taken at a tap" $ do
+    let request letters = asking (Text.pack "NameToken") (R.Object ((Text.pack "suggested", R.Text (Text.pack "<b>Dog")) : letters))
+        free = request []
+        short = request [(Text.pack "letters", R.Number 4)]
+        typed asked = Question.Web.step Wording.unnamed asked Set.empty Question.Web.MkTyped . Text.pack
+        page = Question.Web.view Wording.unnamed free Question.Web.blank
+    Spec.assertEqWith s "typed" (typed free " Sgt. Pepper ") (Question.Web.MkReplied (R.Text (Text.pack "Sgt. Pepper")))
+    Spec.assertEqWith s "blank" (typed free " ") (Question.Web.MkRefused (Text.pack "Type a name of 1 to 60 characters."))
+    Spec.assertEqWith s "four letters" (typed short "Abe") (Question.Web.MkReplied (R.Text (Text.pack "Abe")))
+    Spec.assertEqWith s "five letters" (typed short "Gideo") (Question.Web.MkRefused (Text.pack "Type a name of 1 to 4 letters, and nothing else."))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Name it &lt;b&gt;Dog") (Html.toText page)) "its own type, escaped"
+
   Spec.it s "any other question shows its offer and reads a reply typed as JSON" $ do
     let request = bare (Text.pack "ChooseX") (R.Object [(Text.pack "least", R.Number 0)])
     Spec.assertBool s (Text.isInfixOf (Text.pack "<pre>{&quot;least&quot;:0}</pre>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "offer"

@@ -177,6 +177,7 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseManaType {} -> PromptKind.ChooseManaType
   Prompt.ChooseCardType {} -> PromptKind.ChooseCardType
   Prompt.ChooseCardName {} -> PromptKind.ChooseCardName
+  Prompt.NameToken {} -> PromptKind.NameToken
   Prompt.ChooseGuess {} -> PromptKind.ChooseGuess
   Prompt.ChooseOpponent {} -> PromptKind.ChooseOpponent
   Prompt.ChooseProtector {} -> PromptKind.ChooseProtector

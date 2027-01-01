@@ -57,7 +57,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = False,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Spirit Token\"} "
@@ -77,7 +78,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = False,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Clue Token\",\"investigate\":true} "
@@ -97,7 +99,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = False,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Spirit Token\",\"slot\":\"token\"} "
@@ -117,7 +120,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = False,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Spirit Token\",\"riders\":{\"attacking\":{\"type\":\"Chosen\"}}} "
@@ -138,7 +142,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = False,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Centaur Token\",\"creator\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"victim\"}}} "
@@ -157,7 +162,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = False,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Tetravite Token\",\"linked\":true} "
@@ -177,7 +183,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Just ShownDie.MkShownDie {ShownDie.sides = 6, ShownDie.result = Quantity.InSlot (SlotName.MkSlotName (Text.pack "result"))},
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = False,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Die Token\",\"die\":{\"sides\":6,\"result\":{\"type\":\"InSlot\",\"value\":\"result\"}}} "
@@ -198,7 +205,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
             Create.individually = False,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Vecna\",\"triggeredAbilitiesOf\":{\"type\":\"InSlot\",\"value\":\"exiled\"}} "
@@ -219,10 +227,32 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = True,
-            Create.also = []
+            Create.also = [],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Incubator Token\",\"individually\":true} "
+  -- "And name it" (A Girl and Her Dogs).
+  Spec.it s "MkCreate, a token its creator names" $
+    CommonSpec.assertCodec
+      s
+      codec
+      ( Create.MkCreate
+          { Create.quantity = Quantity.Literal 1,
+            Create.card = Text.pack "Dog Token",
+            Create.riders = plain,
+            Create.slot = Nothing,
+            Create.creator = you,
+            Create.linked = False,
+            Create.investigate = False,
+            Create.die = Nothing,
+            Create.triggeredAbilitiesOf = Nothing,
+            Create.individually = False,
+            Create.also = [],
+            Create.named = True
+          }
+      )
+      " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Dog Token\",\"named\":true} "
   -- CR 608.2f's several kinds in one action (Bestial Menace).
   Spec.it s "MkCreate, two kinds of token" $
     CommonSpec.assertCodec
@@ -239,7 +269,8 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing,
             Create.individually = False,
-            Create.also = [CreatePart.MkCreatePart (Quantity.Literal 2) (Text.pack "Wolf Token")]
+            Create.also = [CreatePart.MkCreatePart (Quantity.Literal 2) (Text.pack "Wolf Token")],
+            Create.named = False
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Snake Token\",\"also\":[{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Wolf Token\"}]} "
@@ -251,6 +282,12 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
   -- Unprinted: further kinds beside a field that speaks of one, so refused.
   Spec.it s "rejects also beside investigate" $ refuses ",\"investigate\":true"
   Spec.it s "rejects also beside individually" $ refuses ",\"individually\":true"
+  Spec.it s "rejects also beside named" $ refuses ",\"named\":true"
+  Spec.it s "rejects several tokens named" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Dog Token\",\"named\":true}")))
+      "expected a decode failure"
   Spec.it s "rejects also beside die" $ refuses ",\"die\":{\"sides\":6,\"result\":{\"type\":\"Literal\",\"value\":3}}"
   Spec.it s "rejects also beside triggeredAbilitiesOf" $ refuses ",\"triggeredAbilitiesOf\":{\"type\":\"InSlot\",\"value\":\"exiled\"}"
   Spec.it s "rejects also beside characteristics" $ refuses ",\"riders\":{\"characteristics\":[{\"type\":\"ChosenColor\",\"value\":\"Replace\"}]}"

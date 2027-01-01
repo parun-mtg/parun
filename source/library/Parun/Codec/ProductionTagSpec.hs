@@ -33,3 +33,9 @@ spec s = Spec.describe s "Parun.Codec.ProductionTag" $ do
       ProductionTag.codec
       (ProductionTag.CardType CardType.Creature)
       " {\"CardType\":\"Creature\"} "
+  Spec.it s "Rainbow" $
+    CommonSpec.assertCodec
+      s
+      ProductionTag.codec
+      ProductionTag.Rainbow
+      " \"Rainbow\" "

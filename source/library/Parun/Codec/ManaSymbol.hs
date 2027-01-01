@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.SourceQuality as SourceQuality
 
 codec :: Codec.Codec ManaSymbol.ManaSymbol
 codec =
@@ -26,9 +27,10 @@ codec =
       -- component colors" -- a PAIR of colours, which is what the Color payload
       -- above cannot carry.
       Arm.payload "HybridPhyrexian" HybridPhyrexian.codec ManaSymbol.HybridPhyrexian (\x -> case x of ManaSymbol.HybridPhyrexian y -> Just y; _ -> Nothing),
-      -- Nullary: CR 107.4h's {S} names no mana type and no colour, so there is
-      -- nothing for it to carry.
-      Arm.nullary "Snow" ManaSymbol.Snow,
+      -- CR 107.4h's {S} and its kin, each spelled by its quality alone.
+      Arm.nullary "Snow" (ManaSymbol.FromSource SourceQuality.Snow),
+      Arm.nullary "Legendary" (ManaSymbol.FromSource SourceQuality.Legendary),
+      Arm.nullary "Rainbow" (ManaSymbol.FromSource SourceQuality.Rainbow),
       Arm.nullary "Variable" ManaSymbol.Variable,
       Arm.payload "ConfinedX" (Common.set ManaType.codec) ManaSymbol.ConfinedX (\x -> case x of ManaSymbol.ConfinedX y -> Just y; _ -> Nothing),
       Arm.payload "Endless" codec ManaSymbol.Endless (\x -> case x of ManaSymbol.Endless y -> Just y; _ -> Nothing)
@@ -42,7 +44,10 @@ tagOf x = case x of
   ManaSymbol.MonocoloredHybrid {} -> "MonocoloredHybrid"
   ManaSymbol.Phyrexian {} -> "Phyrexian"
   ManaSymbol.HybridPhyrexian {} -> "HybridPhyrexian"
-  ManaSymbol.Snow {} -> "Snow"
+  ManaSymbol.FromSource quality -> case quality of
+    SourceQuality.Snow -> "Snow"
+    SourceQuality.Legendary -> "Legendary"
+    SourceQuality.Rainbow -> "Rainbow"
   ManaSymbol.Variable {} -> "Variable"
   ManaSymbol.ConfinedX {} -> "ConfinedX"
   ManaSymbol.Endless {} -> "Endless"

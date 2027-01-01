@@ -28,6 +28,7 @@ import qualified Parun.Engine.Daytime as Daytime
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
@@ -213,6 +214,7 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WaiveRule as WaiveRule
@@ -220,7 +222,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 create :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Create.Create Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator linked investigate die lenders individually _) = do
+create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator linked investigate die lenders individually _ madeUp) = do
   gs <- State.get
   -- CR 111.3: every triggered ability of each object `lenders` names is written
   -- into the token's text off the pre-effect board (CR 608.2h), so the
@@ -271,8 +273,15 @@ create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator
         n <- Maybe.maybeToList (Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) creating quantity)
         Monad.guard (n > 0)
         pure (Common.bakeTokenCharacteristics (Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution)) (EntryRiders.characteristics frozen) (written card), Integer.toNaturalSaturating n)
-      asked = fmap (\creating -> (creating, kindsFor creating)) creators
-      -- CR 701.16a / 608.2c: an instruction performed several times makes one
+      -- "And name it": each creator makes the name up before the token exists
+      -- (docs/decisions/when-a-token-its-creator-names-is-named.md).
+      christen creating (card, n)
+        | madeUp = do
+            name <- Event.makeUpName creating (Resolution.source resolution) Nothing (TypeLine.subtypes (Face.typeLine (NonEmpty.head (Card.Type.faces card))))
+            pure (card {Card.Type.faces = fmap (\face -> face {Face.name = name}) (Card.Type.faces card)}, n)
+        | otherwise = pure (card, n)
+  asked <- Traversable.for creators (\creating -> (,) creating <$> traverse (christen creating) (kindsFor creating))
+  let -- CR 701.16a / 608.2c: an instruction performed several times makes one
       -- token each time, so each round is its own creation and event, by ruling
       -- (Tamiyo Meets the Story Circle, 2024-06-07;
       -- marneus-calgar-draws-twice-as-*). Every other Create is one round.

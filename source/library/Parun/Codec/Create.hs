@@ -20,6 +20,7 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
 
 -- | The card codec is a PARAMETER: this arm is where card data nests inside
 -- card data, and Parun.Codec.Card ties the knot.
@@ -29,7 +30,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- prove.
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Create.Create card ability)
 codec cardCodec abilityCodec =
-  Fields.objectWith alsoIsPlain $
+  Fields.objectWith printable $
     Create.MkCreate
       <$> Fields.required "quantity" Quantity.codec Create.quantity
       <*> Fields.required "card" cardCodec Create.card
@@ -43,14 +44,17 @@ codec cardCodec abilityCodec =
       <*> Fields.defaulted "triggeredAbilitiesOf" Nothing (Common.maybe ObjectRef.codec) Create.triggeredAbilitiesOf
       <*> Fields.defaulted "individually" False Common.boolean Create.individually
       <*> Fields.defaulted "also" [] (Common.list (CreatePart.codec cardCodec)) Create.also
+      <*> Fields.defaulted "named" False Common.boolean Create.named
 
-alsoIsPlain :: Create.Create card ability -> Either Text.Text (Create.Create card ability)
-alsoIsPlain create =
+printable :: Create.Create card ability -> Either Text.Text (Create.Create card ability)
+printable create =
   let refused field = Left (Text.pack ("Create: also beside " <> field <> " is unprinted and not supported"))
       beside
+        | Create.named create && Create.quantity create /= Quantity.Literal 1 = Left (Text.pack "Create: named beside a quantity other than 1 is unprinted and not supported")
         | Foldable.null (Create.also create) = Right create
         | Create.investigate create = refused "investigate"
         | Create.individually create = refused "individually"
+        | Create.named create = refused "named"
         | Maybe.isJust (Create.die create) = refused "die"
         | Maybe.isJust (Create.triggeredAbilitiesOf create) = refused "triggeredAbilitiesOf"
         | not (Foldable.null (EntryRiders.characteristics (Create.riders create))) = refused "characteristics"

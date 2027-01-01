@@ -27,8 +27,8 @@ import qualified Parun.Types.WithCounters as WithCounters
 
 -- | CR 614.1c-d: how an entry replacement modifies the entry.
 --
--- AsCopy, ChoiceOf, ChoiceByCoinFlip and ActOnPermanents's size write into the
--- object's copiable snapshot (CR 707.2, CR 707.9b). A copied "as [this] enters"
+-- AsCopy, ChoiceOf, ChoiceByCoinFlip, NameIt and ActOnPermanents's size write into
+-- the object's copiable snapshot (CR 707.2, CR 707.9b). A copied "as [this] enters"
 -- ability takes effect (CR 707.5).
 --
 -- ActOnPermanents, ExileFromGraveyard, OrTapped's life price, PayAnyLife and
@@ -58,6 +58,8 @@ data EntryRewrite ability effect
     -- The Filter is only carried to the prompt;
     -- Parun.Interpreter.policingCardNames judges the answers.
     ChooseCardNames (Filter.Filter Keyword.Keyword)
+  | -- | CR 614.1c: its controller names it, in up to this many letters (Naming Screen).
+    NameIt Natural.Natural
   | -- | CR 614.1c: enters with counters, printed or minted (CR 306.5b, 310.4b, 715.3a).
     WithCounters WithCounters.WithCounters
   | -- | CR 614.1c: enters with counters of kinds its controller picks.
