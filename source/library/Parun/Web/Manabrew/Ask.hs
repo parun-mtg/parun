@@ -125,6 +125,9 @@ ask context =
         "DeclareBands" -> bands context
         "ChooseTimeTravel" -> timeTravel context
         "ChooseCardName" -> cardName context
+        -- The protocol has no free text, so the names a token may have are the
+        -- one it falls back on and the reference's.
+        "NameToken" -> cardName context
         "ChooseOptional" -> Just (boolean context (sourced context (Text.pack "use its optional effect?")) ("Exercises", "Yes") ("Declines", "No"))
         "ReverseManaAbilities" -> Just (boolean context (Text.pack "That action was reversed. Reverse the mana ability of " <> names context (Maybe.fromMaybe [] (listAt "sources" context)) <> Text.pack " too?") ("Exercises", "Yes") ("Declines", "No"))
         _

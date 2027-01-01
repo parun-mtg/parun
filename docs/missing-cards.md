@@ -17,7 +17,6 @@ section 6 says what is out of scope and why.
 | Card | Sets | Status | Why not, or what it needs | Issue |
 | --- | --- | --- | --- | --- |
 | A Container of Booster Packs | UNK | Impossible | Opening a booster pack |  |
-| A Girl and Her Dogs | MB2 | Not yet | A token its creator names | #16673 |
 | A Good Thing | CMB1, CMB2 | Not yet | Spells and abilities you control can't destroy, exile or target it, or make you sacrifice it | #16663 |
 | A Real Handful | UNF | Impossible | What a player says, does, knows or is |  |
 | Abbot of the Sacred Meeple | MB2 | Impossible | Another board game's rules |  |
@@ -440,7 +439,6 @@ section 6 says what is out of scope and why.
 | Myntasha, Honored One | PH19 | Impossible | Opens a sealed pack as an additional cost, onto a booster pile, a deck that is no player's library, which booster cascade exiles from |  |
 | Mysterious Hero | UNK | Impossible | A physical act or object (another card hidden in its sleeve) |  |
 | Name Dropping | UNH | Impossible | What a player says, does, knows or is |  |
-| Naming Screen | UNK | Not yet | A token its creator names, in up to four letters | #16673 |
 | National Museum | OUNK | Impossible | What a player says, does, knows or is (their favorite art, and a curator's voice) |  |
 | Naturalize 2 | MB2 | Not yet | Destroying an emblem, a dungeon, the monarchy, the city's blessing, day and night, or the initiative | #16691 |
 | Navigator (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
@@ -500,7 +498,7 @@ section 6 says what is out of scope and why.
 | Pin Collector's Booth | OUNK | Impossible | What a player says, does, knows or is |  |
 | Pin Trading | OUNK | Impossible | What a player says, does, knows or is |  |
 | Pinkie Pie | SLD | Impossible | Its art |  |
-| Pirk, Heroic Captain | UNK | Not yet | A token its creator names (A Girl and Her Dogs on #16673), and a trigger on a Spacecraft reaching its highest station number | #16727 |
+| Pirk, Heroic Captain | UNK | Not yet | A trigger on a Spacecraft reaching its highest station number | #16727 |
 | Pithing Spyglass | CMB1, CMB2 | Not yet | Naming a keyword or an ability word, and removing its abilities from every card in every zone | #16678 |
 | Plant a Sapling // Fully-Grown Treefolk | MB2 | Impossible | A physical act or object (a card turned over in its sleeve) |  |
 | Plate Spinning | UNF | Impossible | A physical act or object |  |

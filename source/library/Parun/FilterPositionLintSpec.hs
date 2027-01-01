@@ -3582,6 +3582,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Homing Lightning", 1), -- its damage's object, against its target
         ("Cylian Sunsinger", 1), -- its pump's object, against its source
         ("Liara of the Flaming Fist", 2), -- its pump's object, at AnyOtherPermanent and AnyGraveyardCard
+        ("Naming Screen", 1), -- its static pump's affected set, negated, at AnyOtherPermanent
         ("Unexpected Allies", 2), -- its first strike's if, two counts against its target
         ("Izzet Staticaster", 1), -- its activated damage's object, against its target
         ("Rat King, Verminister", 1), -- its return's object
@@ -6847,7 +6848,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.die = Nothing,
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
-                              Create.also = []
+                              Create.also = [],
+                              Create.named = False
                             }
                       ]
                       Map.empty
@@ -7001,7 +7003,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.die = Nothing,
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
-                              Create.also = []
+                              Create.also = [],
+                              Create.named = False
                             }
                       ]
                       Map.empty

@@ -217,6 +217,7 @@ chosen namer thing response =
         Response.ChoseCombatDamageMeasure x -> word Codec.Measure.codec x
         Response.ChoseCardType x -> word Codec.CardType.codec x
         Response.ChoseCardName x -> word Codec.CardName.codec x
+        Response.NamedToken x -> word Codec.CardName.codec x
         Response.ChoseGuess x -> shown x
         Response.ChoseOpponent x -> seat x
         Response.ChoseProtector x -> seat x

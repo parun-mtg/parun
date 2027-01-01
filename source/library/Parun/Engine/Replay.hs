@@ -235,6 +235,7 @@ encode p answer = case p of
   Prompt.ChooseManaType {} -> Response.ChoseManaType answer
   Prompt.ChooseCardType {} -> Response.ChoseCardType answer
   Prompt.ChooseCardName {} -> Response.ChoseCardName answer
+  Prompt.NameToken {} -> Response.NamedToken answer
   Prompt.ChooseGuess {} -> Response.ChoseGuess answer
   Prompt.ChooseOpponent {} -> Response.ChoseOpponent answer
   Prompt.ChooseProtector {} -> Response.ChoseProtector answer
@@ -666,6 +667,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.ChooseCardName {} -> case response of
     Response.ChoseCardName n -> Just n
+    _ -> Nothing
+  Prompt.NameToken {} -> case response of
+    Response.NamedToken n -> Just n
     _ -> Nothing
   Prompt.ChooseGuess {} -> case response of
     Response.ChoseGuess answer -> Just answer
@@ -1182,6 +1186,7 @@ defaultAnswer p = case p of
   -- Parun.Interpreter.policingCardNames must not wrap this answerer: it asks
   -- again until rule 201.4 is satisfied, and this answer never satisfies it.
   Prompt.ChooseCardName {} -> CardName.MkCardName Text.empty
+  Prompt.NameToken _ _ _ _ suggested -> suggested
   Prompt.ChooseGuess {} -> GuessAnswer.Holds
   Prompt.ChooseOpponent _ _ _ _ opponents -> NonEmpty.head opponents
   -- CR 310.9a.

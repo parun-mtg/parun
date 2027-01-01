@@ -166,6 +166,12 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ChooseCardNames (Filter.Not (Filter.And [Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic), Filter.HasCardType CardType.Land])))
       " {\"type\":\"ChooseCardNames\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSupertype\",\"value\":\"Basic\"},{\"type\":\"HasCardType\",\"value\":\"Land\"}]}}} "
+  Spec.it s "NameIt (Naming Screen)" $
+    CommonSpec.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.NameIt 4)
+      " {\"type\":\"NameIt\",\"value\":4} "
   -- CR 614.1c / 201.4a: the one-chooser twin, whose restriction Runed Halo
   -- leaves empty.
   Spec.it s "ChooseQuality of a card name (Runed Halo)" $
