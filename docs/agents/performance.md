@@ -40,6 +40,12 @@ the incidents behind them are in git history.
   samples to name what is kept. `script/build-web.sh` outside the wasm shell
   wants `BROWSER_WASI_SHIM` (`flake.nix`).
 
+- Time the web client's loading with the harness in #16783's comments: a
+  throttled server, and the page's process slowed. Tap and take times from a
+  `MutationObserver` inside the page: Playwright's waits poll up to 500 ms
+  apart. Before a warm visit, remove `parun-game` from `localStorage`, or the
+  page picks up the last game instead of showing the home screen.
+
 - A field or `IORef` updated at every prompt and read only as a game ends holds
   every state between, unless it is strict down to what it takes from the state
   (`Parun.Extra.Eq.whole`).
