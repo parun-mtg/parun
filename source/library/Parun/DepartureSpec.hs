@@ -520,8 +520,8 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     Spec.assertEqWith s "carol, two seats from alice, does not reach it, so it is exiled" (landing S.carol) (Just Zone.Exile)
 
   -- CR 104.2b: Princess Twilight Sparkle's five friends are left out of the pool
-  -- (docs/sets.md), so Grizzly Bears named for them stand in, and no scenario
-  -- can name them.
+  -- (docs/missing-cards.md), so Grizzly Bears named for them stand in, and no
+  -- scenario can name them.
   Spec.it s "CR 104.2b with all five friends Princess Twilight Sparkle wins the game for everyone, and with four for nobody" $ do
     twilight <- S.cardOf s registry "Princess Twilight Sparkle"
     bears <- S.cardOf s registry "Grizzly Bears"

@@ -305,7 +305,9 @@ Ring-2 notes that still hold:
 - **Art-content matters** — cards caring about what is *depicted*. No dataset has this, and it's arguably subjective, so even manual annotation has no ground truth.
 - **Cards that track what people are/do/have/say** — the Unglued/Unhinged social cards
 - **People from outside the game** — Kindslaver, Subcontract
-- **Dexterity** — Chaos Orb, Falling Star, and the un-set cards that are flipped, thrown, dropped or balanced. The outcome happens on the table, not in the game: the CR has no rule for it, and the engine can neither compute nor check the answer, since any subset of the battlefield is a possible landing. Alchemy and Contraptions are also outside the CR, but their state is game state derived from card text.
+- **Dexterity** — the un-set cards that are flipped, thrown, dropped or balanced. The outcome happens on the table, not in the game: the CR has no rule for it, and the engine can neither compute nor check the answer. Chaos Orb and Falling Star, the two that are no un-cards, are the exception (#250): their flip can be chance, answered by the host as a die roll is. Alchemy and Contraptions are also outside the CR, but their state is game state derived from card text. A card that only asks for an object is in scope when nothing reads the object: Animate Object's is a blank token.
+
+`docs/missing-cards.md` says of each missing card whether it is out of scope.
 
 **Draft matters** (the Conspiracy cards). A draft is not a game: no zones, no stack, no priority. It is played by `Parun.Play.Draft`, outside the rules core. Cards that *note something during the draft and use it in the game* (Aether Searcher) read a `Draft Notes` section of the deck list, the same discipline as `Printing` (§2.8). Cards that *act during the draft* (Cogwork Librarian, Agent of Acquisitions, Lore Seeker) say so in `Face.draftAbilities`, which `Parun.Play.Draft` acts on (CR 905.2), never the core; it writes the notes the deck list then carries.
 
