@@ -1891,26 +1891,26 @@ createEmblem resolution (CreateEmblem.MkCreateEmblem card player) = do
       State.modify' (\g -> Game.handChoices (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) g (Resolution.source resolution)) (Resolution.source resolution) emblem g {GameState.objects = Map.adjust (\o -> o {Object.creator = Just (Resolution.source resolution)}) emblem (GameState.objects g)})
 
 becomeMonarch :: Resolution.Resolution -> Crowned.Crowned Crown.Crown MonarchTarget.MonarchTarget -> Game.Type.Game ()
-becomeMonarch resolution (Crowned.MkCrowned crown target) = do
-  gs <- State.get
-  let newMonarch = Common.oneSeat resolution gs $ case target of
-        MonarchTarget.TheController -> PlayerRef.Relative PlayerRelation.You
+becomeMonarch resolution (Crowned.MkCrowned crown target) =
+  let -- CR 726.3's handoff, the CR 603.2 event and CR 726's exile watches are
+      -- all Monarch.crown's, so no caller can move the crown without them.
+      --
+      -- CR 101.2: a "can't become the monarch" effect outranks this
+      -- instruction. Read here rather than at the MonarchTarget arms, so every
+      -- route is stopped.
+      crowning ref = State.modify' $ \gs -> case Common.oneSeat resolution gs ref of
+        Just p | not (crown == Crown.Monarch && PlayerEffect.prohibitsBecomingMonarch p gs) -> Monarch.crown crown p gs
+        _ -> gs
+   in case target of
+        MonarchTarget.TheController -> crowning (PlayerRef.Relative PlayerRelation.You)
         -- CR 726.2: the bound source's controller, read from the reserved
         -- trigger-source slot through CR 608.2h's last known information, since
         -- the creature that connected is routinely dead by now. Must read as
         -- Event.Binding.combatDamagerOn does, which admitted the damager.
-        MonarchTarget.ControllerOfSource -> PlayerRef.HolderOfBound Holder.Controller Hop.Itself Binding.triggerSource
+        MonarchTarget.ControllerOfSource -> crowning (PlayerRef.HolderOfBound Holder.Controller Hop.Itself Binding.triggerSource)
         -- CR 601.2c's chosen player: an illegal one (CR 608.2b) crowns nobody.
-        MonarchTarget.InSlot slot -> PlayerRef.InSlot slot
-  case newMonarch of
-    Nothing -> pure ()
-    -- CR 101.2: a "can't become the monarch" effect outranks this instruction.
-    -- Read here rather than at the MonarchTarget arms, so every route is
-    -- stopped.
-    Just p | crown == Crown.Monarch && PlayerEffect.prohibitsBecomingMonarch p gs -> pure ()
-    -- CR 726.3's handoff, the CR 603.2 event and CR 726's exile watches are all
-    -- Monarch.crown's, so no caller can move the crown without them.
-    Just p -> State.modify' (Monarch.crown crown p)
+        MonarchTarget.InSlot slot -> crowning (PlayerRef.InSlot slot)
+        MonarchTarget.Nobody -> State.modify' (Monarch.uncrown crown)
 
 -- CR 727.1: the initiative moves.
 takeTheInitiative :: Resolution.Resolution -> InitiativeTarget.InitiativeTarget -> Game.Type.Game ()
@@ -1996,6 +1996,13 @@ undesignate resolution (Undesignate.MkUndesignate designation ref) =
           LosableDesignation.Mark mark -> \oid g -> g {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.delete mark (Object.designations o)}) oid (GameState.objects g)}
           LosableDesignation.Goaded -> Goad.ungoad
      in Foldable.foldr strip gs (Slots.objectRefObjects resolution gs ref)
+
+-- CR 114.1: the emblems the ref names cease to exist. No zone change (CR 400.7),
+-- and nothing but an emblem is taken.
+loseEmblem :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+loseEmblem resolution ref =
+  State.modify' $ \gs ->
+    Foldable.foldl' (flip Game.deleteObject) gs (filter (\oid -> Game.isEmblem oid gs) (Slots.objectRefObjects resolution gs ref))
 
 -- CR 709.5f / 709.5g: choose a half of each permanent the ref names that the
 -- setting admits, and give or take the unlocked designation. No candidate
@@ -2087,7 +2094,7 @@ giveGift controller = State.modify' (Event.recordAct PlayerAction.GiveGift contr
 
 -- CR 732.1: the GAME gains the designation; Parun.Engine.Daytime has what that
 -- entails.
-itBecomes :: Daytime.Daytime -> Game.Type.Game ()
+itBecomes :: Maybe Daytime.Daytime -> Game.Type.Game ()
 itBecomes designation = do
   _ <- Daytime.becomes designation
   pure ()

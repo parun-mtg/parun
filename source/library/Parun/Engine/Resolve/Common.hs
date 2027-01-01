@@ -4157,6 +4157,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Undesignate (Undesignate.MkUndesignate designation ref) -> case designation of
           LosableDesignation.Mark mark -> noneNamed (maybe False (Set.member mark . Object.designations) . flip Game.lookupObject gs) ref
           LosableDesignation.Goaded -> noneNamed (\oid -> not (Set.null (Goad.goadedBy oid gs))) ref
+        Effect.LoseEmblem ref -> noneNamed (\oid -> Game.isEmblem oid gs) ref
         -- CR 709.5f/g: locking chooses an UNLOCKED half of the Room and
         -- unlocking a locked one
         -- (data/scenarios/room/cr-709-5g-keys-to-the-house-offers-no-lock-on-a-room-with-every-door-locked.json).

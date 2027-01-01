@@ -936,6 +936,7 @@ effectPlayerRefs effect = case effect of
   Effect.Designate {} -> []
   Effect.SetClassLevel {} -> []
   Effect.Undesignate {} -> []
+  Effect.LoseEmblem {} -> []
   Effect.SetHalfLocked {} -> []
   Effect.CounterAndMark {} -> []
   Effect.Specialize _ -> []
@@ -1067,6 +1068,7 @@ monarchTargetSlots target = case target of
   MonarchTarget.TheController -> Map.empty
   MonarchTarget.ControllerOfSource -> Map.empty
   MonarchTarget.InSlot slot -> Map.singleton slot SlotArity.One
+  MonarchTarget.Nobody -> Map.empty
 
 -- BetweenTargets takes both sides out of one slot (CR 601.2c), so it must see
 -- the whole set.
@@ -1386,6 +1388,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Designate (Designate.MkDesignate _ slot value) -> joinTwo (oneSlot slot) (joinSlots (fmap quantitySlots (Foldable.toList value)))
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ slot) -> oneSlot slot
   Effect.Undesignate _ -> Map.empty
+  Effect.LoseEmblem {} -> Map.empty
   -- WHICH half is chosen at resolution and is no slot.
   Effect.SetHalfLocked _ -> Map.empty
   Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () () () ()) -> oneSlot slot
@@ -2198,12 +2201,14 @@ ownSlotsAreExhaustive effect = case effect of
   -- CR 726.2 reads Binding.triggerSource.
   Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.ControllerOfSource) -> False
   Effect.BecomeMonarch (Crowned.MkCrowned _ (MonarchTarget.InSlot _)) -> True
+  Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.Nobody) -> True
   Effect.TakeTheInitiative InitiativeTarget.TheController -> True
   -- CR 727.2 reads Binding.triggerSource.
   Effect.TakeTheInitiative InitiativeTarget.ControllerOfSource -> False
   Effect.Designate (Designate.MkDesignate _ _ value) -> Foldable.all Quantity.slotsAreExhaustive value
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> True
   Effect.Undesignate _ -> True
+  Effect.LoseEmblem {} -> True
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> True
   Effect.CounterAndMark _ -> True
   Effect.Specialize _ -> True
@@ -2480,6 +2485,7 @@ hasRead wanted =
         Effect.Designate (Designate.MkDesignate _ _ value) -> Foldable.any (Quantity.hasRead wanted) value
         Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> False
         Effect.Undesignate _ -> False
+        Effect.LoseEmblem {} -> False
         Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> False
         Effect.CounterAndMark _ -> False
         Effect.Specialize _ -> False
@@ -2792,6 +2798,7 @@ boundSlots effect = case effect of
   Effect.Designate (Designate.MkDesignate {}) -> Set.empty
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> Set.empty
   Effect.Undesignate _ -> Set.empty
+  Effect.LoseEmblem {} -> Set.empty
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
   Effect.CounterAndMark _ -> Set.empty
   Effect.Specialize _ -> Set.empty
@@ -4001,6 +4008,7 @@ foreseen effect = case effect of
   Effect.LaterPayment {} -> Nothing
   Effect.Learn {} -> Nothing
   Effect.LookAt {} -> Nothing
+  Effect.LoseEmblem {} -> Nothing
   Effect.LoseGame {} -> Nothing
   Effect.LoseLife {} -> Nothing
   Effect.MakeForetold {} -> Nothing

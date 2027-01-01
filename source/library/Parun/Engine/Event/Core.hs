@@ -2623,7 +2623,7 @@ apply settle batch applied batchPrevented candidate event =
                         |> PendingReplacementEffect.MkPendingReplacementEffect
                           { PendingReplacementEffect.effects = effects,
                             PendingReplacementEffect.ifCant = Seq.empty,
-                            PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
+                            PendingReplacementEffect.targets = Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate))) (ReplacementCandidate.slots candidate),
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                             PendingReplacementEffect.origin = PendingOrigin.Ordinary,

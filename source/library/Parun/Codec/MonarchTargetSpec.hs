@@ -30,3 +30,9 @@ spec s = Spec.describe s "Parun.Codec.MonarchTarget" $ do
       MonarchTarget.codec
       (MonarchTarget.InSlot (SlotName.MkSlotName (Text.pack "player")))
       " {\"type\":\"InSlot\",\"value\":\"player\"} "
+  Spec.it s "Nobody" $
+    CommonSpec.assertCodec
+      s
+      MonarchTarget.codec
+      MonarchTarget.Nobody
+      " {\"type\":\"Nobody\"} "

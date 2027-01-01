@@ -227,7 +227,6 @@ section 6 says what is out of scope and why.
 | Feldon's Candy Cane | HHO | Impossible | What a player says, does, knows or is |  |
 | Ferris Wheel | UNF | Not yet | A creature phases out "until you roll a 3 or less while rolling to visit your Attractions", a new `MoveDuration` and `ReturnEnding` (CR 610.4) | #16708 |
 | Fifth Stage of Magic Design | UNK | Impossible | People outside the game |  |
-| Fioran Reformist | UNK | Not yet | A monarchy removed, so that nobody is the monarch, and a democracy in effect until it leaves, one however many Reformists there are | #16714 |
 | First Come, First Served | UNH | Not yet | The lowest collector number in combat | #16682 |
 | First Officer (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Five Kids in a Trenchcoat | CMB1, CMB2 | Not yet | One creature that counts as five where creatures you control are counted, and as one where they are acted on | #16663 |
@@ -521,7 +520,6 @@ section 6 says what is out of scope and why.
 | Proper Laboratory Attire | UST | Not yet | Protection from what lets a player roll a die, a classification of abilities | #16689 |
 | Proposal | PCEL | Impossible | What a player says, does, knows or is |  |
 | Punctuate | UNH | Not yet | The punctuation marks in a text box | #16682 |
-| Puresteel Angel | CMB1, CMB2 | Not yet | An emblem that its own replacement effect takes away | #16678 |
 | Push Your Luck | UNF | Not yet | A pink token | #16628 |
 | Pygmy Giant | UNH | Not yet | A number in a text box | #16682 |
 | Question Elemental? | UNH | Impossible | What a player says, does, knows or is |  |
@@ -794,7 +792,6 @@ section 6 says what is out of scope and why.
 | The Waffle Restaurant | UNK | Not yet | A deck rule for cards that can create Food tokens | #16731 |
 | The Warmonger | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warrior | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Weekly Princess | UNK | Not yet | It stops being day or night | #16731 |
 | The Wheeling Runner | UNK | Not yet | Four random cards legal in Vintage, and mana of any type for cards not from your deck | #16731 |
 | The Whiteboarder | UNK | Not yet | A permanent's border color, and abilities noted to be given to a token | #16731 |
 | The Wizardly Barge | UNK | Not yet | A random tournament-legal card, as The Urza Finder wants | #16731 |

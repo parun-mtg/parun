@@ -2270,10 +2270,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         TriggerCondition.GameBegins -> case event of
           GameEvent.GameBegan -> True
           _ -> False
-        -- CR 732.1a: either direction, never the game's first designation, which
-        -- Parun.Engine.Daytime.becomes records no event for.
-        TriggerCondition.DaytimeChanges -> case event of
-          GameEvent.DaytimeChanged _ -> True
+        -- CR 732.1a: never the game's first designation, nor its losing one,
+        -- which Parun.Engine.Daytime.becomes records no event for.
+        TriggerCondition.DaytimeChanges gained -> case event of
+          GameEvent.DaytimeChanged designation -> Foldable.all (== designation) gained
           _ -> False
         -- CR 701.38a / 701.38c: any vote, whoever cast its ballots.
         TriggerCondition.PlayersFinishVoting -> case event of

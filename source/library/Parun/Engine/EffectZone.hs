@@ -305,6 +305,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Designate (Designate.MkDesignate {}) -> Set.empty
         Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> Set.empty
         Effect.Undesignate _ -> Set.empty
+        Effect.LoseEmblem {} -> Set.empty
         Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
         Effect.CounterAndMark _ -> Set.empty
         Effect.Specialize _ -> Set.empty

@@ -5,7 +5,8 @@ module Parun.Types.TriggerLimit where
 import qualified Parun.Types.SpentOn as SpentOn
 
 -- | The printed riders "This ability triggers only once [each turn]" and
--- CR 603.2h's "Do this only once each turn", a property of the ability.
+-- CR 603.2h's "Do this only once each turn", a property of the ability, and the
+-- sharing of docs/decisions/whether-two-fioran-reformists-make-two-democracies.md.
 --
 -- An ability gained after the turn's first matching event still triggers under
 -- this rider (Cursed Wombat's ruling), and not under
@@ -18,4 +19,6 @@ data TriggerLimit
     PerTurn SpentOn.SpentOn
   | -- | At most one triggering per game (Parun.Types.History.triggeredThisGame).
     OncePerGame
+  | -- | One triggering for each occurrence, however many objects have the ability (Fioran Reformist).
+    SharedByBearers
   deriving (Eq, Ord, Show)

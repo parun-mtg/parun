@@ -2076,6 +2076,7 @@ effectObjectRefs effect =
         Effect.Designate {} -> []
         Effect.SetClassLevel {} -> []
         Effect.Undesignate (Undesignate.MkUndesignate _ ref) -> read_ [ref]
+        Effect.LoseEmblem ref -> read_ [ref]
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
         Effect.Specialize into -> read_ [SpecializeInto.ref into]
