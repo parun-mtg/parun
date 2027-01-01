@@ -61,6 +61,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Modification as Modification
@@ -78,6 +79,8 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SpecializeInto as SpecializeInto
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Zone as Zone
 
@@ -561,6 +564,19 @@ done told after =
   -- What is only to be done later has not been done.
   let whole = Sentence.two (Grammar.admitting (const (not . Foldable.any (\e -> Sentence.isLater e || Sentence.enters e) . Sentence.effects)) told) after
    in Grammar.whereSaid [". if you do, ", ". if they do, ", " player does, "] whole {Grammar.render = \s cs -> Monad.guard (Foldable.any (Maybe.isJust . Clause.ifTaken) (drop 1 cs)) *> Grammar.render (Sentence.two told after) s cs}
+
+-- | "It unspecializes. If it unspecializes this way, return it to the
+-- battlefield tapped", of a card that has just died, the first at the place given.
+reverting :: Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
+reverting place =
+  let it = ObjectRef.InSlot Target.becameSlot
+      returned = Pile.putting it (Zone.Battlefield, (TapState.Tapped, LibraryPlacement.defaultValue))
+   in Grammar.admitting (\s _ -> Foldable.elem Target.becameSlot (Scope.antecedent s)) $
+        Grammar.exactly
+          "it unspecializes. if it unspecializes this way, return it to the battlefield tapped"
+          [ Sentence.clause Optionality.Mandatory Nothing [Effect.Specialize SpecializeInto.MkSpecializeInto {SpecializeInto.ref = it, SpecializeInto.form = Nothing}],
+            Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| []))) [returned]
+          ]
 
 -- | Two clauses read as one, where nothing stops the first, so that there is
 -- nothing to ask of it: a card revealed, a quality chosen.

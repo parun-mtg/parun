@@ -1,0 +1,179 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "DoubleStrike"
+        },
+        {
+          "type": "Specialize",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 1
+                }
+              ]
+            },
+            "forms": [
+              {
+                "key": "White",
+                "value": "Lae'zel, Blessed Warrior"
+              },
+              {
+                "key": "Blue",
+                "value": "Lae'zel, Illithid Thrall"
+              },
+              {
+                "key": "Black",
+                "value": "Lae'zel, Callous Warrior"
+              },
+              {
+                "key": "Red",
+                "value": "Lae'zel, Wrathful Warrior"
+              },
+              {
+                "key": "Green",
+                "value": "Lae'zel, Primal Warrior"
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Lae'zel, Githyanki Warrior",
+      "oracleText": "Double strike\nSpecialize {1}\nWhen you cast this spell, it gains \"When this creature becomes the target of a spell or ability an opponent controls, you may exile this creature, then return it to the battlefield under its owner's control.\"",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Self"
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Triggered",
+                              "value": {
+                                "condition": {
+                                  "type": "BecomesTargeted",
+                                  "value": {
+                                    "relation": "Opponent"
+                                  }
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "MoveToZone",
+                                              "value": {
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "self"
+                                                },
+                                                "slot": "exiled",
+                                                "zone": "Exile"
+                                              }
+                                            },
+                                            {
+                                              "type": "MoveToZone",
+                                              "value": {
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "exiled"
+                                                },
+                                                "riders": {
+                                                  "under": {
+                                                    "type": "Owner"
+                                                  }
+                                                },
+                                                "zone": "Battlefield"
+                                              }
+                                            }
+                                          ],
+                                          "optionality": {
+                                            "type": "Optional"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Gith",
+          "Warrior"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

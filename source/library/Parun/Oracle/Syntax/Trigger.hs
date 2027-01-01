@@ -371,7 +371,8 @@ header intervening =
                 Grammar.mentioning " during your turn, if " . Grammar.partial within_ apart $
                   Grammar.both (Grammar.after condition " during your turn, ") intervening
               ],
-          Grammar.after exiled ", "
+          Grammar.after exiled ", ",
+          Grammar.after specializedFrom ", "
         ]
 
 -- | Whether the event is an entering or a leaving, whose filter says what the
@@ -664,6 +665,15 @@ exiled =
           Befalling.opening "Whenever " "When " (Befalling.about [Target.selfSlot] (Grammar.exactly ("you remove a time counter from " <> Reference.self <> " while it's exiled") ((yours, Nothing), Set.singleton Zone.Exile))),
           Befalling.opening "When " "Whenever " (leaving "the last" (removed CounterGrouping.EachPermanent (Just 0)))
         ]
+
+-- | Karlach's specializing by where she is as she does: "from your graveyard",
+-- "from any zone". The zone is where the ability functions (CR 113.6b), her
+-- specializing moving nothing.
+specializedFrom :: Grammar ((TriggerCondition.TriggerCondition, Maybe Condition.Condition), Set.Set Zone.Zone)
+specializedFrom =
+  let specializes = TriggerCondition.PermanentActs (performing PermanentAction.Specialize ActingPermanent.Self)
+      from said zones = Befalling.about [Target.selfSlot] (Grammar.exactly (Reference.self <> " specializes from " <> said) ((specializes, Nothing), Set.fromList zones))
+   in Befalling.opening "When " "Whenever " (Grammar.choice [from "your graveyard" [Zone.Graveyard], from "any zone" [Zone.Battlefield, Zone.Graveyard]])
 
 -- | "You control no Islands", "your opponents control no creatures": a state (CR
 -- 603.8).

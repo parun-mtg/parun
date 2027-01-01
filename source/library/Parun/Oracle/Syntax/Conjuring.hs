@@ -59,6 +59,7 @@ import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryController as EntryController
@@ -827,6 +828,23 @@ heists =
         Monad.guard (make (who, n) == es) *> Just (who, n)
    in Grammar.partial (Just . make) match . Grammar.before "heist " $
         Grammar.both (Grammar.after Reference.player "'s library") (Grammar.choice [Grammar.exactly "" 1, Grammar.before " " Number.times])
+
+-- | "Put one of them onto the battlefield and shuffle the other into your
+-- library", of two cards sought last.
+split :: Grammar [Effect]
+split =
+  let one = SlotName.MkSlotName (Text.pack "chosen")
+      make found =
+        [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong (Pile.amongst found HowMany.one (Filter.And [])), BindObjects.slot = one, BindObjects.act = Nothing},
+          Pile.putting (ObjectRef.InSlot one) (Zone.Battlefield, (TapState.Untapped, LibraryPlacement.defaultValue)),
+          Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just Reference.you, ShuffleIntoLibrary.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong found (Filter.Not (Filter.IsBound one))), ShuffleIntoLibrary.slot = Nothing}
+        ]
+      match es = case es of
+        Effect.BindObjects b : _ | ObjectRef.ChosenCardFromAmong c <- BindObjects.objects b -> Just (ChosenCardFromAmong.slot c)
+        _ -> Nothing
+      loose s slot = Scope.loosed s == Just slot
+   in Reference.noting (\_ s -> s {Scope.loosed = Nothing}) . Reference.forgetting . Grammar.embed make match $
+        Grammar.before "put " (Grammar.after (Grammar.admitting loose (Reference.pronouns "one of them")) " onto the battlefield and shuffle the other into your library")
 
 -- | "Put it onto the battlefield tapped", "exile that card", "discard those
 -- cards", of what was sought or conjured last, which is not on the battlefield.

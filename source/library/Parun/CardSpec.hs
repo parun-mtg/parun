@@ -610,6 +610,7 @@ import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.Specialize as Specialize
+import qualified Parun.Types.SpecializeInto as SpecializeInto
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
@@ -6287,7 +6288,7 @@ effectFilters effect = case effect of
   Effect.Undesignate (Undesignate.MkUndesignate _ ref) -> frame SourceHostFramed (objectRefFilters ref)
   Effect.SetHalfLocked halves -> frame SourceHostFramed (objectRefFilters (SetHalfLocked.ref halves))
   Effect.CounterAndMark _ -> []
-  Effect.Specialize _ -> []
+  Effect.Specialize into -> frame SourceHostFramed (objectRefFilters (SpecializeInto.ref into))
   Effect.BecomeProtector _ -> []
   Effect.Mentor _ -> []
   Effect.Exploit -> []

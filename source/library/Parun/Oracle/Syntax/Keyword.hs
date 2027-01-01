@@ -62,6 +62,7 @@ import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Specialize as Specialize
+import qualified Parun.Types.SpecializeCondition as SpecializeCondition
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
@@ -332,13 +333,24 @@ backing =
           Grammar.render = \_ _ -> []
         }
 
--- | "Specialize {2}", whose cards its text does not say.
+-- | "Specialize {2}", whose cards its text does not say, and what may be printed
+-- after it: when it may be activated (CR 602.5b), or that a graveyard is another
+-- place it may be (CR 113.6b).
 specializing :: Grammar Keyword.Type.Keyword
 specializing =
-  let priced_ = Grammar.before "specialize " Cost.cost
+  let rider =
+        Grammar.choice
+          [ Grammar.exactly "" (Nothing, False),
+            Grammar.exactly (". You may also activate this ability if " <> Reference.self <> " is in your graveyard.") (Nothing, True),
+            only SpecializeCondition.LifeAtMost ". Activate only if a player has " Grammar.digits " or less life.",
+            only SpecializeCondition.LandsAtLeast ". Activate only if you control " Number.several " or more lands."
+          ]
+      only condition opening number ending = Grammar.partial (\n -> Just (Just (condition (Integer.toNaturalSaturating n)), False)) (const Nothing) (Grammar.before opening (Grammar.after number ending))
+      whole = Grammar.before "specialize " (Grammar.both Cost.cost rider)
+      make s (c, (condition, buried)) = Keyword.Type.Specialize Specialize.MkSpecialize {Specialize.cost = c, Specialize.forms = Scope.forms s, Specialize.condition = condition, Specialize.fromGraveyard = buried}
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.opens priced_,
-          Grammar.parse = \s t -> if Map.null (Scope.forms s) then Grammar.parse (Grammar.choice []) s t else fmap (\(c, after, rest) -> (Keyword.Type.Specialize Specialize.MkSpecialize {Specialize.cost = c, Specialize.forms = Scope.forms s}, after, rest)) (Grammar.parse priced_ s t),
+        { Grammar.opens = Grammar.opens whole,
+          Grammar.parse = \s t -> if Map.null (Scope.forms s) then Grammar.parse (Grammar.choice []) s t else fmap (\(x, after, rest) -> (make s x, after, rest)) (Grammar.parse whole s t),
           Grammar.render = \_ _ -> []
         }
 

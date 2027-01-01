@@ -1853,7 +1853,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Specialize (Specialize.MkSpecialize (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) (Map.singleton Color.White (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind")))))
+      (Keyword.Specialize (Specialize.MkSpecialize (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) (Map.singleton Color.White (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind"))) Nothing False))
       " {\"type\":\"Specialize\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},\"forms\":[{\"key\":\"White\",\"value\":\"Alora, Cheerful Mastermind\"}]}} "
   -- CR 702.146a's and CR 702.180a's payloads are whole Costs, and neither may
   -- share Flashback's tag: all three permit a cast from a graveyard, but rule

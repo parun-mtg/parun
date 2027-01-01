@@ -74,6 +74,7 @@ import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.Specialize as Specialize
+import qualified Parun.Types.SpecializeCondition as SpecializeCondition
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -464,7 +465,16 @@ printed self keyword = case keyword of
   Keyword.Firebending c -> counted "Firebending" c
   Keyword.Transmute c -> Cost.keyworded self (keywordWord self) (Text.pack "Transmute") c
   Keyword.Transfigure c -> Cost.keyworded self (keywordWord self) (Text.pack "Transfigure") c
-  Keyword.Specialize s -> Cost.keyworded self (keywordWord self) (Text.pack "Specialize") (Specialize.cost s)
+  -- CR 602.5b, CR 113.6b: what is printed after it, a sentence of its own.
+  Keyword.Specialize s -> do
+    text <- Cost.keyworded self (keywordWord self) (Text.pack "Specialize") (Specialize.cost s)
+    rider <- case (Specialize.condition s, Specialize.fromGraveyard s) of
+      (Nothing, False) -> [Text.empty]
+      (Nothing, True) -> [Text.pack ". You may also activate this ability if " <> self <> Text.pack " is in your graveyard."]
+      (Just (SpecializeCondition.LifeAtMost n), False) -> [Text.pack ". Activate only if a player has " <> Text.pack (show n) <> Text.pack " or less life."]
+      (Just (SpecializeCondition.LandsAtLeast n), False) -> [Text.pack ". Activate only if you control " <> Prose.cardinal (toInteger n) <> Text.pack " or more lands."]
+      (Just _, True) -> []
+    [text <> rider]
   Keyword.Warp c -> Cost.keyworded self (keywordWord self) (Text.pack "Warp") c
   Keyword.Disturb c -> Cost.keyworded self (keywordWord self) (Text.pack "Disturb") c
   Keyword.Harmonize c -> Cost.keyworded self (keywordWord self) (Text.pack "Harmonize") c

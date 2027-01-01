@@ -24,7 +24,9 @@ spec s = Spec.describe s "Parun.Codec.Specialize" $ do
       (Specialize.codec Keyword.codec)
       ( Specialize.MkSpecialize
           { Specialize.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2]), Cost.components = []},
-            Specialize.forms = Map.singleton Color.White (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind"))
+            Specialize.forms = Map.singleton Color.White (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind")),
+            Specialize.condition = Nothing,
+            Specialize.fromGraveyard = False
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},\"forms\":[{\"key\":\"White\",\"value\":\"Alora, Cheerful Mastermind\"}]} "
