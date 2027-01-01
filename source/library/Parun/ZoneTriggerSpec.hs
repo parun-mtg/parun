@@ -1656,7 +1656,7 @@ representativeEvents cond =
         -- CR 311.7's own event, chaos ensuing.
         TriggerCondition.ChaosEnsues -> one (GameEvent.ChaosEnsued Nothing)
         -- CR 732.1a's own event, day becoming night.
-        TriggerCondition.DaytimeChanges -> one (GameEvent.DaytimeChanged Daytime.Night)
+        TriggerCondition.DaytimeChanges _ -> one (GameEvent.DaytimeChanged Daytime.Night)
         -- CR 701.38a's own event, one opponent voting.
         TriggerCondition.PlayersFinishVoting -> one (GameEvent.VoteFinished (VoteFinished.MkVoteFinished (Set.singleton S.bob) (Seq.singleton (Ballot.MkBallot S.bob (BallotChoice.ForPlayer S.bob))) False))
         TriggerCondition.GameBegins -> one GameEvent.GameBegan
@@ -2084,7 +2084,7 @@ everyTriggerCondition =
     TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.ToVisit Nothing RollReading.FinalResult Nothing),
     TriggerCondition.Visit,
     TriggerCondition.ChaosEnsues,
-    TriggerCondition.DaytimeChanges,
+    TriggerCondition.DaytimeChanges Nothing,
     TriggerCondition.PlayersFinishVoting,
     TriggerCondition.GameBegins,
     TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Planeswalker)),

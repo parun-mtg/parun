@@ -408,6 +408,7 @@ manaProduced effect = case effect of
   Effect.ChaosEnsues {} -> Nothing
   Effect.RollPlanarDie -> Nothing
   Effect.Abandon -> Nothing
+  Effect.ResetModes -> Nothing
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
@@ -542,6 +543,7 @@ manaProduced effect = case effect of
   Effect.Designate (Designate.MkDesignate {}) -> Nothing
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> Nothing
   Effect.Undesignate _ -> Nothing
+  Effect.LoseEmblem {} -> Nothing
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
@@ -632,6 +634,7 @@ playerChoice effect = case effect of
   Effect.ChaosEnsues {} -> Nothing
   Effect.RollPlanarDie -> Nothing
   Effect.Abandon -> Nothing
+  Effect.ResetModes -> Nothing
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
@@ -763,6 +766,7 @@ playerChoice effect = case effect of
   Effect.Designate {} -> Nothing
   Effect.SetClassLevel {} -> Nothing
   Effect.Undesignate _ -> Nothing
+  Effect.LoseEmblem {} -> Nothing
   Effect.SetHalfLocked {} -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
@@ -863,6 +867,7 @@ settles effect = case effect of
   Effect.ChaosEnsues {} -> Nothing
   Effect.RollPlanarDie -> Nothing
   Effect.Abandon -> Nothing
+  Effect.ResetModes -> Nothing
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
@@ -999,6 +1004,7 @@ settles effect = case effect of
   Effect.Designate {} -> Nothing
   Effect.SetClassLevel {} -> Nothing
   Effect.Undesignate _ -> Nothing
+  Effect.LoseEmblem {} -> Nothing
   Effect.SetHalfLocked {} -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
@@ -1151,6 +1157,7 @@ movesLibraryCard effect = case effect of
   Effect.ChaosEnsues {} -> False
   Effect.RollPlanarDie -> False
   Effect.Abandon -> False
+  Effect.ResetModes -> False
   Effect.SetInMotion _ -> False
   Effect.ClaimPrize -> False
   Effect.Forage -> False
@@ -1301,6 +1308,7 @@ movesLibraryCard effect = case effect of
   Effect.Designate (Designate.MkDesignate {}) -> False
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> False
   Effect.Undesignate _ -> False
+  Effect.LoseEmblem {} -> False
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> False
   Effect.CounterAndMark _ -> False
   Effect.Specialize _ -> False

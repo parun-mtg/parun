@@ -56,7 +56,8 @@ limitKey src acquired ctrl ability =
         TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> Just ctrl
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
         TriggerLimit.Unlimited -> Nothing
-        TriggerLimit.OncePerGame -> Nothing,
+        TriggerLimit.OncePerGame -> Nothing
+        TriggerLimit.SharedByBearers -> Nothing,
     ability
   )
 
@@ -91,6 +92,7 @@ instructionRecord controller src =
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
         TriggerLimit.Unlimited -> Nothing
         TriggerLimit.OncePerGame -> Nothing
+        TriggerLimit.SharedByBearers -> Nothing
 
 -- CR 603.2h: has this instruction been taken this turn? An instance that
 -- triggered before it was taken does nothing as it resolves (Nykthos Paragon's

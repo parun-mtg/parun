@@ -1,0 +1,1551 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "AtMost",
+                                "value": {
+                                  "limits": [
+                                    {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  ],
+                                  "quantity": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Elemental"
+                                          },
+                                          {
+                                            "type": "Not",
+                                            "value": {
+                                              "type": "HasKeyword",
+                                              "value": {
+                                                "type": "Changeling"
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "type": "HeldBy",
+                                            "value": {
+                                              "holder": "Controller",
+                                              "relation": "You"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InZone",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "AnyPlayer"
+                                          },
+                                          "zone": "Battlefield"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "AtMost",
+                                    "value": {
+                                      "limits": [
+                                        {
+                                          "type": "Literal",
+                                          "value": 1
+                                        }
+                                      ],
+                                      "quantity": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Creature"
+                                              },
+                                              {
+                                                "type": "HasSubtype",
+                                                "value": "Elf"
+                                              },
+                                              {
+                                                "type": "Not",
+                                                "value": {
+                                                  "type": "HasKeyword",
+                                                  "value": {
+                                                    "type": "Changeling"
+                                                  }
+                                                }
+                                              },
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": "You"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "AtMost",
+                                        "value": {
+                                          "limits": [
+                                            {
+                                              "type": "Literal",
+                                              "value": 1
+                                            }
+                                          ],
+                                          "quantity": {
+                                            "type": "Count",
+                                            "value": {
+                                              "aggregation": {
+                                                "type": "Members"
+                                              },
+                                              "filter": {
+                                                "type": "And",
+                                                "value": [
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Creature"
+                                                  },
+                                                  {
+                                                    "type": "HasSubtype",
+                                                    "value": "Faerie"
+                                                  },
+                                                  {
+                                                    "type": "Not",
+                                                    "value": {
+                                                      "type": "HasKeyword",
+                                                      "value": {
+                                                        "type": "Changeling"
+                                                      }
+                                                    }
+                                                  },
+                                                  {
+                                                    "type": "HeldBy",
+                                                    "value": {
+                                                      "holder": "Controller",
+                                                      "relation": "You"
+                                                    }
+                                                  }
+                                                ]
+                                              },
+                                              "scope": {
+                                                "type": "InZone",
+                                                "value": {
+                                                  "player": {
+                                                    "type": "Relative",
+                                                    "value": "AnyPlayer"
+                                                  },
+                                                  "zone": "Battlefield"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Plus",
+                                        "value": {
+                                          "left": {
+                                            "type": "AtMost",
+                                            "value": {
+                                              "limits": [
+                                                {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                }
+                                              ],
+                                              "quantity": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HasCardType",
+                                                        "value": "Creature"
+                                                      },
+                                                      {
+                                                        "type": "HasSubtype",
+                                                        "value": "Giant"
+                                                      },
+                                                      {
+                                                        "type": "Not",
+                                                        "value": {
+                                                          "type": "HasKeyword",
+                                                          "value": {
+                                                            "type": "Changeling"
+                                                          }
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Battlefield"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "right": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "AtMost",
+                                                "value": {
+                                                  "limits": [
+                                                    {
+                                                      "type": "Literal",
+                                                      "value": 1
+                                                    }
+                                                  ],
+                                                  "quantity": {
+                                                    "type": "Count",
+                                                    "value": {
+                                                      "aggregation": {
+                                                        "type": "Members"
+                                                      },
+                                                      "filter": {
+                                                        "type": "And",
+                                                        "value": [
+                                                          {
+                                                            "type": "HasCardType",
+                                                            "value": "Creature"
+                                                          },
+                                                          {
+                                                            "type": "HasSubtype",
+                                                            "value": "Goblin"
+                                                          },
+                                                          {
+                                                            "type": "Not",
+                                                            "value": {
+                                                              "type": "HasKeyword",
+                                                              "value": {
+                                                                "type": "Changeling"
+                                                              }
+                                                            }
+                                                          },
+                                                          {
+                                                            "type": "HeldBy",
+                                                            "value": {
+                                                              "holder": "Controller",
+                                                              "relation": "You"
+                                                            }
+                                                          }
+                                                        ]
+                                                      },
+                                                      "scope": {
+                                                        "type": "InZone",
+                                                        "value": {
+                                                          "player": {
+                                                            "type": "Relative",
+                                                            "value": "AnyPlayer"
+                                                          },
+                                                          "zone": "Battlefield"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "right": {
+                                                "type": "Plus",
+                                                "value": {
+                                                  "left": {
+                                                    "type": "AtMost",
+                                                    "value": {
+                                                      "limits": [
+                                                        {
+                                                          "type": "Literal",
+                                                          "value": 1
+                                                        }
+                                                      ],
+                                                      "quantity": {
+                                                        "type": "Count",
+                                                        "value": {
+                                                          "aggregation": {
+                                                            "type": "Members"
+                                                          },
+                                                          "filter": {
+                                                            "type": "And",
+                                                            "value": [
+                                                              {
+                                                                "type": "HasCardType",
+                                                                "value": "Creature"
+                                                              },
+                                                              {
+                                                                "type": "HasSubtype",
+                                                                "value": "Kithkin"
+                                                              },
+                                                              {
+                                                                "type": "Not",
+                                                                "value": {
+                                                                  "type": "HasKeyword",
+                                                                  "value": {
+                                                                    "type": "Changeling"
+                                                                  }
+                                                                }
+                                                              },
+                                                              {
+                                                                "type": "HeldBy",
+                                                                "value": {
+                                                                  "holder": "Controller",
+                                                                  "relation": "You"
+                                                                }
+                                                              }
+                                                            ]
+                                                          },
+                                                          "scope": {
+                                                            "type": "InZone",
+                                                            "value": {
+                                                              "player": {
+                                                                "type": "Relative",
+                                                                "value": "AnyPlayer"
+                                                              },
+                                                              "zone": "Battlefield"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  "right": {
+                                                    "type": "Plus",
+                                                    "value": {
+                                                      "left": {
+                                                        "type": "AtMost",
+                                                        "value": {
+                                                          "limits": [
+                                                            {
+                                                              "type": "Literal",
+                                                              "value": 1
+                                                            }
+                                                          ],
+                                                          "quantity": {
+                                                            "type": "Count",
+                                                            "value": {
+                                                              "aggregation": {
+                                                                "type": "Members"
+                                                              },
+                                                              "filter": {
+                                                                "type": "And",
+                                                                "value": [
+                                                                  {
+                                                                    "type": "HasCardType",
+                                                                    "value": "Creature"
+                                                                  },
+                                                                  {
+                                                                    "type": "HasSubtype",
+                                                                    "value": "Merfolk"
+                                                                  },
+                                                                  {
+                                                                    "type": "Not",
+                                                                    "value": {
+                                                                      "type": "HasKeyword",
+                                                                      "value": {
+                                                                        "type": "Changeling"
+                                                                      }
+                                                                    }
+                                                                  },
+                                                                  {
+                                                                    "type": "HeldBy",
+                                                                    "value": {
+                                                                      "holder": "Controller",
+                                                                      "relation": "You"
+                                                                    }
+                                                                  }
+                                                                ]
+                                                              },
+                                                              "scope": {
+                                                                "type": "InZone",
+                                                                "value": {
+                                                                  "player": {
+                                                                    "type": "Relative",
+                                                                    "value": "AnyPlayer"
+                                                                  },
+                                                                  "zone": "Battlefield"
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      },
+                                                      "right": {
+                                                        "type": "AtMost",
+                                                        "value": {
+                                                          "limits": [
+                                                            {
+                                                              "type": "Literal",
+                                                              "value": 1
+                                                            }
+                                                          ],
+                                                          "quantity": {
+                                                            "type": "Count",
+                                                            "value": {
+                                                              "aggregation": {
+                                                                "type": "Members"
+                                                              },
+                                                              "filter": {
+                                                                "type": "And",
+                                                                "value": [
+                                                                  {
+                                                                    "type": "HasCardType",
+                                                                    "value": "Creature"
+                                                                  },
+                                                                  {
+                                                                    "type": "HasSubtype",
+                                                                    "value": "Treefolk"
+                                                                  },
+                                                                  {
+                                                                    "type": "Not",
+                                                                    "value": {
+                                                                      "type": "HasKeyword",
+                                                                      "value": {
+                                                                        "type": "Changeling"
+                                                                      }
+                                                                    }
+                                                                  },
+                                                                  {
+                                                                    "type": "HeldBy",
+                                                                    "value": {
+                                                                      "holder": "Controller",
+                                                                      "relation": "You"
+                                                                    }
+                                                                  }
+                                                                ]
+                                                              },
+                                                              "scope": {
+                                                                "type": "InZone",
+                                                                "value": {
+                                                                  "player": {
+                                                                    "type": "Relative",
+                                                                    "value": "AnyPlayer"
+                                                                  },
+                                                                  "zone": "Battlefield"
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "production": {
+                            "type": "AnyColor"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Plus",
+                          "value": {
+                            "left": {
+                              "type": "AtMost",
+                              "value": {
+                                "limits": [
+                                  {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                ],
+                                "quantity": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": [
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Creature"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Elemental"
+                                        },
+                                        {
+                                          "type": "Not",
+                                          "value": {
+                                            "type": "HasKeyword",
+                                            "value": {
+                                              "type": "Changeling"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "HeldBy",
+                                          "value": {
+                                            "holder": "Controller",
+                                            "relation": "You"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "Relative",
+                                          "value": "AnyPlayer"
+                                        },
+                                        "zone": "Battlefield"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "right": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "AtMost",
+                                  "value": {
+                                    "limits": [
+                                      {
+                                        "type": "Literal",
+                                        "value": 1
+                                      }
+                                    ],
+                                    "quantity": {
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Members"
+                                        },
+                                        "filter": {
+                                          "type": "And",
+                                          "value": [
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Creature"
+                                            },
+                                            {
+                                              "type": "HasSubtype",
+                                              "value": "Elf"
+                                            },
+                                            {
+                                              "type": "Not",
+                                              "value": {
+                                                "type": "HasKeyword",
+                                                "value": {
+                                                  "type": "Changeling"
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "type": "HeldBy",
+                                              "value": {
+                                                "holder": "Controller",
+                                                "relation": "You"
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "scope": {
+                                          "type": "InZone",
+                                          "value": {
+                                            "player": {
+                                              "type": "Relative",
+                                              "value": "AnyPlayer"
+                                            },
+                                            "zone": "Battlefield"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "AtMost",
+                                      "value": {
+                                        "limits": [
+                                          {
+                                            "type": "Literal",
+                                            "value": 1
+                                          }
+                                        ],
+                                        "quantity": {
+                                          "type": "Count",
+                                          "value": {
+                                            "aggregation": {
+                                              "type": "Members"
+                                            },
+                                            "filter": {
+                                              "type": "And",
+                                              "value": [
+                                                {
+                                                  "type": "HasCardType",
+                                                  "value": "Creature"
+                                                },
+                                                {
+                                                  "type": "HasSubtype",
+                                                  "value": "Faerie"
+                                                },
+                                                {
+                                                  "type": "Not",
+                                                  "value": {
+                                                    "type": "HasKeyword",
+                                                    "value": {
+                                                      "type": "Changeling"
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "type": "HeldBy",
+                                                  "value": {
+                                                    "holder": "Controller",
+                                                    "relation": "You"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            "scope": {
+                                              "type": "InZone",
+                                              "value": {
+                                                "player": {
+                                                  "type": "Relative",
+                                                  "value": "AnyPlayer"
+                                                },
+                                                "zone": "Battlefield"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Plus",
+                                      "value": {
+                                        "left": {
+                                          "type": "AtMost",
+                                          "value": {
+                                            "limits": [
+                                              {
+                                                "type": "Literal",
+                                                "value": 1
+                                              }
+                                            ],
+                                            "quantity": {
+                                              "type": "Count",
+                                              "value": {
+                                                "aggregation": {
+                                                  "type": "Members"
+                                                },
+                                                "filter": {
+                                                  "type": "And",
+                                                  "value": [
+                                                    {
+                                                      "type": "HasCardType",
+                                                      "value": "Creature"
+                                                    },
+                                                    {
+                                                      "type": "HasSubtype",
+                                                      "value": "Giant"
+                                                    },
+                                                    {
+                                                      "type": "Not",
+                                                      "value": {
+                                                        "type": "HasKeyword",
+                                                        "value": {
+                                                          "type": "Changeling"
+                                                        }
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "HeldBy",
+                                                      "value": {
+                                                        "holder": "Controller",
+                                                        "relation": "You"
+                                                      }
+                                                    }
+                                                  ]
+                                                },
+                                                "scope": {
+                                                  "type": "InZone",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "AnyPlayer"
+                                                    },
+                                                    "zone": "Battlefield"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "Plus",
+                                          "value": {
+                                            "left": {
+                                              "type": "AtMost",
+                                              "value": {
+                                                "limits": [
+                                                  {
+                                                    "type": "Literal",
+                                                    "value": 1
+                                                  }
+                                                ],
+                                                "quantity": {
+                                                  "type": "Count",
+                                                  "value": {
+                                                    "aggregation": {
+                                                      "type": "Members"
+                                                    },
+                                                    "filter": {
+                                                      "type": "And",
+                                                      "value": [
+                                                        {
+                                                          "type": "HasCardType",
+                                                          "value": "Creature"
+                                                        },
+                                                        {
+                                                          "type": "HasSubtype",
+                                                          "value": "Goblin"
+                                                        },
+                                                        {
+                                                          "type": "Not",
+                                                          "value": {
+                                                            "type": "HasKeyword",
+                                                            "value": {
+                                                              "type": "Changeling"
+                                                            }
+                                                          }
+                                                        },
+                                                        {
+                                                          "type": "HeldBy",
+                                                          "value": {
+                                                            "holder": "Controller",
+                                                            "relation": "You"
+                                                          }
+                                                        }
+                                                      ]
+                                                    },
+                                                    "scope": {
+                                                      "type": "InZone",
+                                                      "value": {
+                                                        "player": {
+                                                          "type": "Relative",
+                                                          "value": "AnyPlayer"
+                                                        },
+                                                        "zone": "Battlefield"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "right": {
+                                              "type": "Plus",
+                                              "value": {
+                                                "left": {
+                                                  "type": "AtMost",
+                                                  "value": {
+                                                    "limits": [
+                                                      {
+                                                        "type": "Literal",
+                                                        "value": 1
+                                                      }
+                                                    ],
+                                                    "quantity": {
+                                                      "type": "Count",
+                                                      "value": {
+                                                        "aggregation": {
+                                                          "type": "Members"
+                                                        },
+                                                        "filter": {
+                                                          "type": "And",
+                                                          "value": [
+                                                            {
+                                                              "type": "HasCardType",
+                                                              "value": "Creature"
+                                                            },
+                                                            {
+                                                              "type": "HasSubtype",
+                                                              "value": "Kithkin"
+                                                            },
+                                                            {
+                                                              "type": "Not",
+                                                              "value": {
+                                                                "type": "HasKeyword",
+                                                                "value": {
+                                                                  "type": "Changeling"
+                                                                }
+                                                              }
+                                                            },
+                                                            {
+                                                              "type": "HeldBy",
+                                                              "value": {
+                                                                "holder": "Controller",
+                                                                "relation": "You"
+                                                              }
+                                                            }
+                                                          ]
+                                                        },
+                                                        "scope": {
+                                                          "type": "InZone",
+                                                          "value": {
+                                                            "player": {
+                                                              "type": "Relative",
+                                                              "value": "AnyPlayer"
+                                                            },
+                                                            "zone": "Battlefield"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                "right": {
+                                                  "type": "Plus",
+                                                  "value": {
+                                                    "left": {
+                                                      "type": "AtMost",
+                                                      "value": {
+                                                        "limits": [
+                                                          {
+                                                            "type": "Literal",
+                                                            "value": 1
+                                                          }
+                                                        ],
+                                                        "quantity": {
+                                                          "type": "Count",
+                                                          "value": {
+                                                            "aggregation": {
+                                                              "type": "Members"
+                                                            },
+                                                            "filter": {
+                                                              "type": "And",
+                                                              "value": [
+                                                                {
+                                                                  "type": "HasCardType",
+                                                                  "value": "Creature"
+                                                                },
+                                                                {
+                                                                  "type": "HasSubtype",
+                                                                  "value": "Merfolk"
+                                                                },
+                                                                {
+                                                                  "type": "Not",
+                                                                  "value": {
+                                                                    "type": "HasKeyword",
+                                                                    "value": {
+                                                                      "type": "Changeling"
+                                                                    }
+                                                                  }
+                                                                },
+                                                                {
+                                                                  "type": "HeldBy",
+                                                                  "value": {
+                                                                    "holder": "Controller",
+                                                                    "relation": "You"
+                                                                  }
+                                                                }
+                                                              ]
+                                                            },
+                                                            "scope": {
+                                                              "type": "InZone",
+                                                              "value": {
+                                                                "player": {
+                                                                  "type": "Relative",
+                                                                  "value": "AnyPlayer"
+                                                                },
+                                                                "zone": "Battlefield"
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    },
+                                                    "right": {
+                                                      "type": "AtMost",
+                                                      "value": {
+                                                        "limits": [
+                                                          {
+                                                            "type": "Literal",
+                                                            "value": 1
+                                                          }
+                                                        ],
+                                                        "quantity": {
+                                                          "type": "Count",
+                                                          "value": {
+                                                            "aggregation": {
+                                                              "type": "Members"
+                                                            },
+                                                            "filter": {
+                                                              "type": "And",
+                                                              "value": [
+                                                                {
+                                                                  "type": "HasCardType",
+                                                                  "value": "Creature"
+                                                                },
+                                                                {
+                                                                  "type": "HasSubtype",
+                                                                  "value": "Treefolk"
+                                                                },
+                                                                {
+                                                                  "type": "Not",
+                                                                  "value": {
+                                                                    "type": "HasKeyword",
+                                                                    "value": {
+                                                                      "type": "Changeling"
+                                                                    }
+                                                                  }
+                                                                },
+                                                                {
+                                                                  "type": "HeldBy",
+                                                                  "value": {
+                                                                    "holder": "Controller",
+                                                                    "relation": "You"
+                                                                  }
+                                                                }
+                                                              ]
+                                                            },
+                                                            "scope": {
+                                                              "type": "InZone",
+                                                              "value": {
+                                                                "player": {
+                                                                  "type": "Relative",
+                                                                  "value": "AnyPlayer"
+                                                                },
+                                                                "zone": "Battlefield"
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 8
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "White"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Blue"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Black"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Red"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Green"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "The Lorwyn Lizard",
+      "oracleText": "Whenever you cast a creature spell with a Lorwyn creature type you don't already control, draw a card. (The Lorwyn creature types are Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, and Treefolk.)\n{T}: Add X mana of any one color, where X is the number of different Lorwyn creature types among creatures you control without changeling. If you control all eight, add an additional {W}{W}{U}{U}{B}{B}{R}{R}{G}{G}.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Elemental"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldByMatching",
+                                "value": {
+                                  "holder": "Controller",
+                                  "player": {
+                                    "type": "Controls",
+                                    "value": {
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Elemental"
+                                          }
+                                        ]
+                                      },
+                                      "margin": {
+                                        "type": "AtLeast",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Elf"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldByMatching",
+                                "value": {
+                                  "holder": "Controller",
+                                  "player": {
+                                    "type": "Controls",
+                                    "value": {
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Elf"
+                                          }
+                                        ]
+                                      },
+                                      "margin": {
+                                        "type": "AtLeast",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Faerie"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldByMatching",
+                                "value": {
+                                  "holder": "Controller",
+                                  "player": {
+                                    "type": "Controls",
+                                    "value": {
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Faerie"
+                                          }
+                                        ]
+                                      },
+                                      "margin": {
+                                        "type": "AtLeast",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Giant"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldByMatching",
+                                "value": {
+                                  "holder": "Controller",
+                                  "player": {
+                                    "type": "Controls",
+                                    "value": {
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Giant"
+                                          }
+                                        ]
+                                      },
+                                      "margin": {
+                                        "type": "AtLeast",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Goblin"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldByMatching",
+                                "value": {
+                                  "holder": "Controller",
+                                  "player": {
+                                    "type": "Controls",
+                                    "value": {
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Goblin"
+                                          }
+                                        ]
+                                      },
+                                      "margin": {
+                                        "type": "AtLeast",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Kithkin"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldByMatching",
+                                "value": {
+                                  "holder": "Controller",
+                                  "player": {
+                                    "type": "Controls",
+                                    "value": {
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Kithkin"
+                                          }
+                                        ]
+                                      },
+                                      "margin": {
+                                        "type": "AtLeast",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Merfolk"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldByMatching",
+                                "value": {
+                                  "holder": "Controller",
+                                  "player": {
+                                    "type": "Controls",
+                                    "value": {
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Merfolk"
+                                          }
+                                        ]
+                                      },
+                                      "margin": {
+                                        "type": "AtLeast",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Treefolk"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldByMatching",
+                                "value": {
+                                  "holder": "Controller",
+                                  "player": {
+                                    "type": "Controls",
+                                    "value": {
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasSubtype",
+                                            "value": "Treefolk"
+                                          }
+                                        ]
+                                      },
+                                      "margin": {
+                                        "type": "AtLeast",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Kithkin",
+          "Lizard",
+          "Druid"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

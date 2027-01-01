@@ -75,6 +75,7 @@ import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Ring as Ring
 import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TimeTravel as TimeTravel
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
@@ -1324,6 +1325,16 @@ rollPlanarDie throw = Planechase.rollFor throw PlanarRollCause.Instruction
 
 abandon :: ObjectId.ObjectId -> Game.Type.Game ()
 abandon = Archenemy.abandon
+
+-- CR 700.2b: forgets the modes chosen for the ability resolving, the one being
+-- resolved included.
+--
+-- Unprinted: an activated ability resetting its modes after a text change, whose
+-- printed form, the memory's key, is not frozen on the stack.
+resetModes :: ObjectId.ObjectId -> Game.Type.Game ()
+resetModes resolving =
+  State.modify' $ \gs ->
+    maybe gs (\(source, ability) -> Target.forgetModes ability source gs) (Game.stackedAbilityOf . Object.source =<< Game.lookupObject resolving gs)
 
 -- CR 701.32b.
 setInMotion :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()

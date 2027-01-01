@@ -17,7 +17,8 @@ data UnlistedSubtype
   | -- The enchantment types.
     Realm -- Immersturm Battlefield
   | -- The land types.
-    Cloud -- Barry's Land
+    Barnyard -- Blustering Barnyard
+  | Cloud -- Barry's Land
   | Omenpath -- Omenpath to Naya
   | Ulamogs -- Processing Plant
   | -- The planeswalker types.
@@ -97,6 +98,7 @@ word subtype = case subtype of
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
   Realm -> Text.pack "Realm"
+  Barnyard -> Text.pack "Barnyard"
   Cloud -> Text.pack "Cloud"
   Omenpath -> Text.pack "Omenpath"
   Ulamogs -> Text.pack "Ulamog's"
@@ -173,6 +175,7 @@ cardTypes subtype = case subtype of
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
   Realm -> Set.singleton CardType.Enchantment
+  Barnyard -> Set.singleton CardType.Land
   Cloud -> Set.singleton CardType.Land
   Omenpath -> Set.singleton CardType.Land
   Ulamogs -> Set.singleton CardType.Land

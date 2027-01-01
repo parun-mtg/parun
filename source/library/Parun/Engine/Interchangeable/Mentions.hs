@@ -1670,6 +1670,7 @@ triggerLimitNames asking x = case x of
   TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> mempty
   -- History.triggeredThisGame, which Parun.Engine.Fragmented.digest keeps.
   TriggerLimit.OncePerGame -> mempty
+  TriggerLimit.SharedByBearers -> mempty
 
 triggeredAbilityNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> TriggeredAbility.TriggeredAbility card ability -> r
 triggeredAbilityNames asking onCard onAbility = Const.getConst . Children.triggeredAbilityChildren (abilityVisitors asking onCard onAbility (const mempty))

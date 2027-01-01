@@ -1246,6 +1246,7 @@ ruled naming view change =
           Prohibition.Regenerate -> say ["can't be regenerated"]
           Prohibition.Sacrifice -> say ["can't be sacrificed"]
           Prohibition.TapExceptAttacking -> say ["can't become tapped except by attacking"]
+          Prohibition.TurnFaceUp -> say ["can't be turned face up"]
           Prohibition.Untap UntapScope.UntapStep -> say ["doesn't untap in its controller's untap step"]
           Prohibition.Untap UntapScope.WholeUntapStep -> say ["doesn't untap"]
           Prohibition.Untap UntapScope.AnyUntap -> say ["can't become untapped"]
