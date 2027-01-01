@@ -733,7 +733,7 @@ dead number = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.co
 -- power" (CR 208.1), "the greatest power among creatures you control", "your
 -- devotion to black" (CR 700.5).
 amount :: Grammar Quantity.Quantity
-amount = Grammar.choice [differing, term, worked]
+amount = Reference.wanting (Grammar.choice [differing, term, worked])
 
 -- | "The difference", of the two numbers a condition before it set apart, and
 -- "the difference between its power and its toughness", whichever is the greater

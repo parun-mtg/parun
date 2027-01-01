@@ -575,18 +575,13 @@ describedBy heard named =
       rows :: (Show a) => Kind -> (Face.Face Card.Card -> [a]) -> (a -> RuleAbilities.RuleAbilities) -> [Described]
       rows k held rule = each k (\r -> Monad.guard (Foldable.null heard) *> wording (Ability.Static mempty {Static.rules = rule r})) (held bared)
       -- What the grammar reads in the face's own text.
-      said x = Monad.guard (Foldable.any (Foldable.elem (Ability.Static x) . snd) heard) *> (stating x <> passed (Ability.Static x))
+      said x = Monad.guard (Foldable.any (Foldable.elem (Ability.Static x) . snd) heard) *> offering (Ability.Static x) (stating x)
       -- Free: "an additional", which says nothing more (Strange Augmentation).
       stating x = do
         w <- wording (Ability.Static x)
         [w, firstOccurrence (Text.pack " gets ") (Text.pack " gets an additional ") w]
       scope = scopeOf face
-      -- After the first, those whose every clause the face's text holds, so that
-      -- one of its own is not looked for among them all.
-      wording a =
-        let every = Ability.render self scope a
-            near = Monad.guard (not (Foldable.null heard)) *> Ability.render self scope {Scope.aimed = Just (Text.unlines (fmap fst heard))} a
-         in fmap (ranged . bulleted) (ListUtils.nubOrd (take 1 every <> (Monad.guard (not (Foldable.null every)) *> near) <> every))
+      wording a = fmap (ranged . bulleted) ((if Foldable.null heard then id else Ability.nearest (Text.unlines (fmap fst heard))) (\s -> Ability.render self s a) scope)
       -- A table whose ranges are printed with hyphens (Mathise, Surge Channeler).
       ranged = if Foldable.any (Foldable.any (\l -> Chance.tabled (Text.pack "roll ") l && Text.isInfixOf (Text.pack "-") (fst (Text.breakOn (Text.pack " | ") l))) . Text.lines) (Face.oracleText face) then Chance.hyphenated else id
       -- An ability word means nothing (CR 207.2c), so what it heads is the
@@ -628,7 +623,7 @@ describedBy heard named =
       -- and the face without them.
       (bared, sentences) =
         Foldable.foldl'
-          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x <> passed (Ability.Static x))) : found)) (Static.without x f))
+          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (offering (Ability.Static x) (stating x))) : found)) (Static.without x f))
           (face, [])
           (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty || Foldable.length (Static.changes x) > 1); pure x)
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)

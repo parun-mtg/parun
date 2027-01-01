@@ -68,3 +68,9 @@ the incidents behind them are in git history.
   opens with, so an exact `opens` is what makes a grammar fast; where a
   grammar is written by hand, `Grammar.expecting` says what every reading of
   it holds. Neither applies where how far the text was followed is asked.
+
+- A card slow in the Oracle grammar tests is most often slow to word, not to
+  read: wordings of one part multiply with those of the next. Put
+  `Reference.wanting` around a part with many, so that those the text lacks go
+  before they multiply, and look for a text's own wording with
+  `Ability.nearest`.
