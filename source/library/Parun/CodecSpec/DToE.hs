@@ -111,8 +111,6 @@ import qualified Parun.Codec.EquipSpec
 import qualified Parun.Codec.EventExpirySpec
 import qualified Parun.Codec.EventGroupSpec
 import qualified Parun.Codec.EventShapeSpec
-import qualified Parun.Codec.EventTeamSpec
-import qualified Parun.Codec.EventTeamTallySpec
 import qualified Parun.Codec.ExcessDestinationSpec
 import qualified Parun.Codec.ExchangeBlocksSpec
 import qualified Parun.Codec.ExchangeSidesSpec
@@ -272,8 +270,6 @@ spec s = do
   Parun.Codec.ExtraVotesSpec.spec s
   Parun.Codec.DamageSourcesSpec.spec s
   Parun.Codec.DealtDamageSpec.spec s
-  Parun.Codec.EventTeamSpec.spec s
-  Parun.Codec.EventTeamTallySpec.spec s
   Parun.Codec.DrawRevealSpec.spec s
   Parun.Codec.DrawnUnderSpec.spec s
   Parun.Codec.ExiledToGraveyardSpec.spec s

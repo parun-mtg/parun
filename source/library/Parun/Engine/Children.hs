@@ -292,7 +292,6 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.EventShape as EventShape
-import qualified Parun.Types.EventTeamTally as EventTeamTally
 import qualified Parun.Types.ExchangeBlocks as ExchangeBlocks
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
@@ -1091,7 +1090,6 @@ quantityChildren children quantity =
         Quantity.Boons ref -> fmap Quantity.Boons (player children ref)
         Quantity.HasDaytime daytime -> pure (Quantity.HasDaytime daytime)
         Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> fmap (\renamed -> Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally renamed mark)) (player children ref)
-        Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> fmap (\renamed -> Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally renamed team)) (player children ref)
         Quantity.IsStartingPlayer ref -> fmap Quantity.IsStartingPlayer (player children ref)
         Quantity.PlayedWholePool ref -> fmap Quantity.PlayedWholePool (player children ref)
         Quantity.NamedOutsideTheGame name ref -> fmap (Quantity.NamedOutsideTheGame name) (player children ref)

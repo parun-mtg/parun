@@ -63,6 +63,7 @@ section 6 says what is out of scope and why.
 | Axe of the Warmonger | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Azra Matchthrower | UNK | Not yet | Battlebond, soulbond with a battle | #16705 |
 | Bad Ass | UNH | Impossible | What a player says, does, knows or is |  |
+| Bad Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
 | Bag Check | UNF | Impossible | People outside the game |  |
 | Banned Eldraine Card | UNK | Not yet | An additional cost whose choice makes the card another card in every zone for the rest of the game | #16705 |
 | Bar Entry | UNF | Impossible | Its art |  |
@@ -119,6 +120,7 @@ section 6 says what is out of scope and why.
 | Censorship | UGL | Impossible | What a player says, does, knows or is |  |
 | Centrifuge | UNF | Not yet | Each player draws from the library of the player to their right, so a hand holds a card that is not its owner's (its rulings) | #16689 |
 | Champion of the Hareish | MB2 | Not yet | A buddy list, creature types a player keeps for the game | #16673 |
+| Chandra's Dragonmech | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Chaos Confetti | UGL | Impossible | A physical act or object |  |
 | Chaos Orb | 2ED, 30A, CED, CEI, LEA, LEB, O90P | Not yet | A flip that can miss, and the permanent it lands on | #250 |
 | Chaos Wrap | HHO | Impossible | A physical act or object |  |
@@ -186,6 +188,7 @@ section 6 says what is out of scope and why.
 | Double Play | UGL | Impossible | An effect that waits for the next game |  |
 | Double Take | UGL | Impossible | An effect that waits for the next game |  |
 | Dr. Julius Jumblemorph | ULST, UST | Not yet | Augment: a card combined with a host | #16624 |
+| Draw Team Lines | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Drawn Together | UNH | Not yet | A card's artist | #16625 |
 | Drive to Work | UNK | Impossible | What a player says, does, knows or is (a story told) |  |
 | Druid of the Sacred Beaker | UST | Not yet | Watermarks | #16689 |
@@ -243,6 +246,7 @@ section 6 says what is out of scope and why.
 | Fraternal Exaltation | PCEL | Impossible | What a player says, does, knows or is |  |
 | Frazzled Editor | UNH | Impossible | Printed lines of text |  |
 | Friarball | MB2 | Not yet | Coststorm, the distinct mana values among other spells cast and lands played this turn | #16673 |
+| Furnace Oriflamme | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Game Knights Live | OUNK | Impossible | What a player says, does, knows or is |  |
 | Garbage Elemental | UST | Not yet | A way to tell the variants apart (a collector number, say); one variant reads printed lines of text, and one the figures in a card's art | #16689 |
 | Gargantos, the Endbringer | MDC | Not yet | Its release: the set is not out yet |  |
@@ -270,6 +274,7 @@ section 6 says what is out of scope and why.
 | Goblin S.W.A.T. Team | UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Gobsmacked | UNF | Impossible | People outside the game |  |
 | Gold Mine | CMB1, CMB2 | Impossible | Marks kept on the card from game to game |  |
+| Good Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
 | Goramou the Coral-Taken | NAU | Not yet | Its release: the set is not out yet |  |
 | Grand Marshal Macie | UNF | Not yet | A chosen "until end of turn" or "this turn" effect that doesn't end while Macie stays tapped | #16718 |
 | Granny's Payback | PAL04, UNH | Impossible | What a player says, does, knows or is |  |
@@ -457,6 +462,7 @@ section 6 says what is out of scope and why.
 | Niv-Mizzet's Diary | UNK | Not yet | A copy whose effects can't cause you to take extra turns | #16727 |
 | No Way Out (Plane) | OUNK | Not yet | A name another card has, which `Parun.Registry` refuses |  |
 | Nocturno of Myra's Marvels | UNF | Impossible | Whether letters spell a word, which the players settle |  |
+| Now THIS Is Aether Racing | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Now You See Me . . . | UNF | Impossible | The players' surroundings or belongings |  |
 | Noxious Hydra Breath | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Noyd, Keeper of the Void | UNK | Impossible | The players' surroundings or belongings (a 30-minute timer) |  |
@@ -668,6 +674,9 @@ section 6 says what is out of scope and why.
 | Tax Taker | MB2 | Not yet | A trigger on a tax paid, and its amount | #16691 |
 | Tchotchke Elemental | UNF | Not yet | Knickknack counters; the items on them never matter |  |
 | Teacher's Pet | UST | Not yet | Augment: a card combined with a host | #16624 |
+| Team Acceleration | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
+| Team Mage | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
+| Team Perseverance | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Tecton, Malignant Ruin | NAU | Not yet | Its release: the set is not out yet |  |
 | Temple of Khonshu | MDD | Not yet | Its release: the set is not out yet |  |
 | That Which Was Compleated | UNK | Not yet | {C/P}, colorless Phyrexian mana | #16731 |
@@ -814,6 +823,7 @@ section 6 says what is out of scope and why.
 | Trash Panda | UNK | Not yet | A card put into a graveyard that isn't its owner's, and dredge for an opponent | #16731 |
 | Treizeci, Sun of Serra | PH22 | Not yet | Retro frames, which the printing table doesn't hold, in a companion condition and a cast trigger | #16682 |
 | Trial and Error | CMB1, CMB2 | Impossible | The card type Elemental with its own subtype Fire, and a trigger for a spell that is countered or doesn't resolve for want of a legal target |  |
+| Tricky Mage | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Trigger Happy | UNF | Not yet | A triggered ability of target permanent, chosen, triggers with no event, under your control | #16726 |
 | Triple Threat | UNK | Not yet | Commander damage counted three times | #16731 |
 | Trivia Contest | UNF | Impossible | What a player says, does, knows or is |  |
@@ -821,7 +831,10 @@ section 6 says what is out of scope and why.
 | Tug of War | UNF | Not yet | A subgame that begins with up to three permanent cards of each library, with different names, on the battlefield; the winner then puts one of them onto the main battlefield, wherever the subgame left it | #16726 |
 | Twenty Lessons | UNK | Not yet | The X of a spell cast without paying its mana cost set to 3 | #16731 |
 | Uh, Squen & Cragg Made a Card | UNK | Not yet | What +1/+1 and -1/-1 counters give, exchanged | #16731 |
+| Unclaimed Battle Axe | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Unclaimed Bird | UNK | Impossible | Which team a player was on at one 2023 event |  |
+| Unclaimed Blessing | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
+| Unclaimed Cat | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Unclaimed Tanadon | UNK | Impossible | Which team a player was on at one 2023 event |  |
 | Underdog Racer | UNK | Impossible | How a team stood at one 2023 event |  |
 | Underdome | UND | Not yet | Mana spendable only on un-card costs | #16636 |
@@ -855,6 +868,7 @@ section 6 says what is out of scope and why.
 | Windmill Farm | OUNK | Impossible | A physical act or object |  |
 | Windy City Aven | UNK | Impossible | What a player says, does, knows or is (a convention attended) |  |
 | Windy City Elemental | UNK | Impossible | What a player says, does, knows or is (a convention attended) |  |
+| Winter's Demonmech | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Wizard from Beyond | PH22 | Not yet | A Background any nonlegendary creature can choose, which becomes legendary and can be a commander | #16697 |
 | Wizened Arbiter | CMB1, CMB2 | Not yet | Exchanging a card from outside the game for one in hand | #16678 |
 | Working Stiff | UNH | Impossible | What a player says, does, knows or is |  |

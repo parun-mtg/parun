@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Play.Sideboarding" $ do
       named = CardName.MkCardName . Text.pack
       basics = Set.fromList (named "Snow-Covered Forest" : Sideboarding.offered)
       open list = Sideboarding.open basics list list
-      deck = listed ["Format: constructed", "Name: Burn", "Event team: Cloudspire", "Commander", "1 Atraxa", "", "Deck", "4 Shock", "2 Lightning Bolt (M10) 146", "2 Lightning Bolt (M11) 149", "50 Mountain", "", "Sideboard", "1 Cryptic Spires {circled: U R}", "3 Shock", "", "Planar Deck", "1 Akoum"]
+      deck = listed ["Format: constructed", "Name: Burn", "Commander", "1 Atraxa", "", "Deck", "4 Shock", "2 Lightning Bolt (M10) 146", "2 Lightning Bolt (M11) 149", "50 Mountain", "", "Sideboard", "1 Cryptic Spires {circled: U R}", "3 Shock", "", "Planar Deck", "1 Akoum"]
       limited = listed ["Format: limited", "3 Shock", "10 Mountain", "", "Sideboard", "1 Duress", "2 Forest (M10) 246"]
       total state = Foldable.sum (Foldable.foldMap' (\(Sideboarding.MkCounts a b c) -> [a, b, c]) (Map.elems (Sideboarding.counts state)))
       text = Sideboarding.listText
@@ -32,7 +32,7 @@ spec s = Spec.describe s "Parun.Play.Sideboarding" $ do
 
   Spec.it s "CR 100.4 moves one copy of one printing across, its line rewritten and every other as it was" $ do
     let moved = Sideboarding.out (card "Lightning Bolt (M11) 149") (open deck)
-    Spec.assertEqWith s "the list" (text moved) (listed ["Format: constructed", "Name: Burn", "Event team: Cloudspire", "Commander", "1 Atraxa", "", "Deck", "4 Shock", "2 Lightning Bolt (M10) 146", "1 Lightning Bolt (M11) 149", "50 Mountain", "", "Sideboard", "1 Cryptic Spires {circled: U R}", "3 Shock", "1 Lightning Bolt (M11) 149", "", "Planar Deck", "1 Akoum"])
+    Spec.assertEqWith s "the list" (text moved) (listed ["Format: constructed", "Name: Burn", "Commander", "1 Atraxa", "", "Deck", "4 Shock", "2 Lightning Bolt (M10) 146", "1 Lightning Bolt (M11) 149", "50 Mountain", "", "Sideboard", "1 Cryptic Spires {circled: U R}", "3 Shock", "1 Lightning Bolt (M11) 149", "", "Planar Deck", "1 Akoum"])
     Spec.assertEqWith s "the sizes" (Sideboarding.sizes moved) (57, 5)
     Spec.assertEqWith s "back again" (text (Sideboarding.into (card "Lightning Bolt (M11) 149") moved)) deck
 
@@ -40,7 +40,7 @@ spec s = Spec.describe s "Parun.Play.Sideboarding" $ do
     let spires = card "Cryptic Spires {circled: U R}"
         moved = Sideboarding.into spires (open deck)
     Spec.assertEqWith s "the counts" (Sideboarding.countOf spires moved) (Sideboarding.MkCounts 1 0 0)
-    Spec.assertEqWith s "the list" (drop 10 (Text.lines (text moved))) (fmap card ["50 Mountain", "1 Cryptic Spires {circled: U R}", "", "Sideboard", "3 Shock", "", "Planar Deck", "1 Akoum"])
+    Spec.assertEqWith s "the list" (drop 9 (Text.lines (text moved))) (fmap card ["50 Mountain", "1 Cryptic Spires {circled: U R}", "", "Sideboard", "3 Shock", "", "Planar Deck", "1 Akoum"])
     Spec.assertEqWith s "no more to move" (Sideboarding.into spires moved) moved
 
   Spec.it s "holds the same cards over any sequence of moves, read back the same" $ do

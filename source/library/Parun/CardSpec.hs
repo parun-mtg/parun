@@ -4295,7 +4295,6 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.Boons _ -> []
   Quantity.Type.HasDaytime _ -> []
   Quantity.Type.HasPlayerDesignation {} -> []
-  Quantity.Type.OnEventTeam {} -> []
   Quantity.Type.IsStartingPlayer _ -> []
   Quantity.Type.PlayedWholePool _ -> []
   Quantity.Type.NamedOutsideTheGame {} -> []
@@ -8689,12 +8688,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
-  -- have", Can't Quite Recall's "Forbidden", megalegendary's reminder (Vazal,
-  -- the Compleat) or Chandra's Dragonmech's bar on an event team; Parun.Legality
-  -- reads the field and never the text.
+  -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
+  -- the Compleat); Parun.Legality reads the field and never the text.
   Spec.it s "CR 100.2a a card carries a deck limit exactly when it prints one" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let phrases = fmap Text.pack ["A deck can have", "Forbidden (", "Your deck can have only", "You can't include this card in your deck if"]
+    let phrases = fmap Text.pack ["A deck can have", "Forbidden (", "Your deck can have only"]
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->

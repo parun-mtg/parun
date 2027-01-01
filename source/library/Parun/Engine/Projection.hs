@@ -5701,8 +5701,6 @@ quantityReads q = case q of
   Quantity.Type.HasDaytime _ -> Set.empty
   -- Player.designations, which no Modification writes.
   Quantity.Type.HasPlayerDesignation {} -> Set.empty
-  -- Player.eventTeam, fixed before the game.
-  Quantity.Type.OnEventTeam {} -> Set.empty
   Quantity.Type.IsStartingPlayer _ -> Set.empty
   Quantity.Type.PlayedWholePool _ -> Set.empty
   Quantity.Type.NamedOutsideTheGame {} -> Set.empty

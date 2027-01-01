@@ -29,7 +29,6 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftNote as DraftNote
-import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -284,27 +283,6 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       listed <- listedOf s registry "Format: modern\nFormat: limited\nFormat:\n"
       Spec.assertEqWith s "the format" (DeckList.format listed) (Just (1, Text.pack "modern"))
       Spec.assertEqWith s "the problems" (DeckList.problems listed) [DeckList.HeaderRepeated 2 (Text.pack "format") (Text.pack "limited"), DeckList.Unreadable 3 (Text.pack "Format:")]
-
-  Spec.it s "an event team header puts the list's player on that team, and a rendered list writes it back"
-    . withPool dataRoot "event-team"
-    $ \registry -> do
-      listed <- listedOf s registry "Sideboard\nevent team: speed demons\n4 Goblin Piker\n"
-      Spec.assertEqWith s "the team, in any case" (Deck.eventTeam (DeckList.deck listed)) (Just EventTeam.SpeedDemons)
-      Spec.assertEqWith s "and no card is read from it" (DeckList.problems listed) []
-      Spec.assertEqWith s "nor its section ended" (entriesOf (Deck.sideboard (DeckList.deck listed))) [(Text.pack "Goblin Piker", 4)]
-      again <- listedOf s registry (Text.unpack (DeckList.render registry Nothing (DeckList.deck listed)))
-      Spec.assertEqWith s "the same deck" (DeckList.deck again) (DeckList.deck listed)
-
-  Spec.it s "an event team header naming no team, or a second one, is a problem"
-    . withPool dataRoot "event-team-bad"
-    $ \registry -> do
-      listed <- listedOf s registry "Event team: Goblins\nEvent team:\nEvent team: Cloudspire\nEvent team: Speed Demons\n"
-      Spec.assertEqWith s "the first naming one" (Deck.eventTeam (DeckList.deck listed)) (Just EventTeam.Cloudspire)
-      Spec.assertEqWith
-        s
-        "the problems"
-        (DeckList.problems listed)
-        [DeckList.NoSuchEventTeam 1 (Text.pack "Goblins"), DeckList.Unreadable 2 (Text.pack "Event team:"), DeckList.HeaderRepeated 4 (Text.pack "event team") (Text.pack "Speed Demons")]
 
   -- The web client's lobby reads a list's format before any registry exists.
   Spec.it s "a list's format reads off its text alone, as parsing it reads it"

@@ -39,7 +39,6 @@ import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftNote as DraftNote
-import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -81,8 +80,6 @@ data Problem
     VanguardRepeated Natural.Natural CardName.CardName
   | -- | CR 123.2: a name in the Stickers section that no sticker sheet has.
     NoSuchStickerSheet Natural.Natural Text.Text
-  | -- | An event team header naming no event team.
-    NoSuchEventTeam Natural.Natural Text.Text
   | -- | A braced annotation naming no choice, or not the colours its choice
     -- takes (`choiceOf`).
     BadAnnotation Natural.Natural Text.Text
@@ -156,7 +153,6 @@ explain near problem =
         PrintingDisagrees n name set number -> at n <> Text.pack "the printing at " <> suffix (PrintingIdentity.MkPrintingIdentity set number) <> Text.pack " is not " <> CardName.unwrap name
         VanguardRepeated n name -> at n <> Text.pack "the list already brings a vanguard, so not " <> CardName.unwrap name
         NoSuchStickerSheet n name -> at n <> Text.pack "no sticker sheet is named " <> name
-        NoSuchEventTeam n name -> at n <> Text.pack "no event team is named " <> name <> Text.pack ", only " <> Text.intercalate (Text.pack " and ") (fmap eventTeamName [minBound .. maxBound])
         BadAnnotation n content -> at n <> Text.pack "not a choice and its colours: {" <> content <> Text.singleton '}'
         BadNote n content -> at n <> Text.pack "not a draft note: {" <> content <> Text.singleton '}'
         ChoiceNotMade n name choice -> at n <> CardName.unwrap name <> Text.pack " makes no " <> keyword choice <> Text.pack " choice here"
@@ -286,8 +282,6 @@ data Line
     Header Section
   | -- | The format the list is for.
     Named Text.Text
-  | -- | The event team the list's player is on.
-    OnTeam EventTeam.EventTeam
   | -- | A count, the name written and the printing it names.
     Entry Natural.Natural CardName.CardName Printing.Printing
   | -- | A count and the sticker sheet it names.
@@ -295,30 +289,27 @@ data Line
   | -- | The name of a card and what was noted for it during the draft.
     Note CardName.CardName [DraftNote.DraftNote]
 
--- The deck the lines' meanings add up to, the event team the first header
--- naming one names, the format likewise, and every line that is none of them.
+-- The deck the lines' meanings add up to, the format the first header naming one
+-- names, and every line that is none of them.
 assemble :: [(Natural.Natural, Either Problem Line)] -> Listed
 assemble results =
-  let step (section, entries, sheets, notes, named, team, bad) (number, result) = case result of
-        Left problem -> (section, entries, sheets, notes, named, team, problem : bad)
-        Right Blank -> (section, entries, sheets, notes, named, team, bad)
-        Right (Header next) -> (next, entries, sheets, notes, named, team, bad)
+  let step (section, entries, sheets, notes, named, bad) (number, result) = case result of
+        Left problem -> (section, entries, sheets, notes, named, problem : bad)
+        Right Blank -> (section, entries, sheets, notes, named, bad)
+        Right (Header next) -> (next, entries, sheets, notes, named, bad)
         Right (Named name) -> case named of
-          Nothing -> (section, entries, sheets, notes, Just (number, name), team, bad)
-          Just _ -> (section, entries, sheets, notes, named, team, HeaderRepeated number formatKey name : bad)
-        Right (OnTeam next) -> case team of
-          Nothing -> (section, entries, sheets, notes, named, Just next, bad)
-          Just _ -> (section, entries, sheets, notes, named, team, HeaderRepeated number eventTeamKey (eventTeamName next) : bad)
+          Nothing -> (section, entries, sheets, notes, Just (number, name), bad)
+          Just _ -> (section, entries, sheets, notes, named, HeaderRepeated number formatKey name : bad)
         Right (Entry count name printing)
-          | count == 0 -> (section, entries, sheets, notes, named, team, bad)
-          | section == Vanguard && (count > 1 || Foldable.any (\(s, _, _) -> s == Vanguard) entries) -> (section, entries, sheets, notes, named, team, VanguardRepeated number name : bad)
-          | otherwise -> (section, (section, printing, count) : entries, sheets, notes, named, team, bad)
+          | count == 0 -> (section, entries, sheets, notes, named, bad)
+          | section == Vanguard && (count > 1 || Foldable.any (\(s, _, _) -> s == Vanguard) entries) -> (section, entries, sheets, notes, named, VanguardRepeated number name : bad)
+          | otherwise -> (section, (section, printing, count) : entries, sheets, notes, named, bad)
         -- In the order written: a player's sheets are told apart by position
         -- (Parun.Types.StickerRef, CR 123.3a).
-        Right (Sheet count sheet) -> (section, entries, sheets <> Seq.replicate (Natural.toIntSaturating count) sheet, notes, named, team, bad)
+        Right (Sheet count sheet) -> (section, entries, sheets <> Seq.replicate (Natural.toIntSaturating count) sheet, notes, named, bad)
         -- In the order written, so a zero is kept and a repeated name appends.
-        Right (Note name values) -> (section, entries, sheets, Map.insertWith (flip (<>)) name (Seq.fromList values) notes, named, team, bad)
-      (_, found, brought, noted, header, onTeam, reported) = Foldable.foldl' step (Main, [], Seq.empty, Map.empty, Nothing, Nothing, []) results
+        Right (Note name values) -> (section, entries, sheets, Map.insertWith (flip (<>)) name (Seq.fromList values) notes, named, bad)
+      (_, found, brought, noted, header, reported) = Foldable.foldl' step (Main, [], Seq.empty, Map.empty, Nothing, []) results
       gather want =
         Map.fromListWith
           (+)
@@ -342,8 +333,7 @@ assemble results =
                     ( do
                         (ExiledWith name, printing, count) <- found
                         pure (name, Map.singleton printing count)
-                    ),
-                Deck.eventTeam = onTeam
+                    )
               },
           format = header,
           problems = List.reverse reported
@@ -367,20 +357,20 @@ formatFor asked listed = case (asked, format listed) of
 
 -- What one line, read in a section, means: nothing (blank, or the deck's
 -- name), the section the lines after it belong to, the format the list is
--- for, the event team its player is on, or a count and the printing -- or, in the Stickers section, the sticker sheet -- it names, or,
--- in the Draft Notes section, a card's draft notes (`noteOf`).
+-- for, or a count and the printing -- or, in the Stickers section, the
+-- sticker sheet -- it names, or, in the Draft Notes section, a card's draft
+-- notes (`noteOf`).
 lineOf :: (Monad m) => Registry.Registry m -> Map.Map Text.Text (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry) -> (Natural.Natural, Section, Text.Text) -> m (Either InvalidCorpus.InvalidCorpus (Natural.Natural, Either Problem Line))
 lineOf registry first (number, within, raw) =
   let trimmed = Text.strip raw
    in if Text.null trimmed
         then pure (Right (number, Right Blank))
-        else case (sectionNamed trimmed, formatNamed trimmed, headerNamed nameKey trimmed, headerNamed eventTeamKey trimmed) of
-          (Just section, _, _, _) -> pure (Right (number, Right (Header section)))
-          (_, Just named, _, _) -> pure (Right (number, maybe (Left (Unreadable number trimmed)) (Right . Named) named))
+        else case (sectionNamed trimmed, formatNamed trimmed, headerNamed nameKey trimmed) of
+          (Just section, _, _) -> pure (Right (number, Right (Header section)))
+          (_, Just named, _) -> pure (Right (number, maybe (Left (Unreadable number trimmed)) (Right . Named) named))
           -- The deck's own name (nameOf), which the deck it describes does
           -- not depend on.
-          (_, _, Just (Just _), _) -> pure (Right (number, Right Blank))
-          (_, _, _, Just named) -> pure (Right (number, maybe (Left (Unreadable number trimmed)) (\name -> maybe (Left (NoSuchEventTeam number name)) (Right . OnTeam) (eventTeamNamed name)) named))
+          (_, _, Just (Just _)) -> pure (Right (number, Right Blank))
           _ | within == Stickers -> pure (Right (number, sheetOf (Registry.stickerSheetNamed registry) number trimmed))
           _ | within == DraftNotes -> fmap (fmap ((,) number)) (noteOf registry number trimmed)
           _ -> case entryOf trimmed of
@@ -471,33 +461,6 @@ formatOf text =
 formatNamed :: Text.Text -> Maybe (Maybe Text.Text)
 formatNamed = fmap (fmap Text.toLower) . headerNamed formatKey
 
--- | The event team a list's text puts its player on, as 'parse' reads it into
--- Deck.eventTeam.
-eventTeamOf :: Text.Text -> Maybe EventTeam.EventTeam
-eventTeamOf text =
-  Maybe.listToMaybe
-    ( do
-        line <- Text.lines text
-        Just (Just named) <- [headerNamed eventTeamKey (Text.strip line)]
-        Maybe.maybeToList (eventTeamNamed named)
-    )
-
--- | The event team a name, any case, is: as a card prints it, less "Team".
-eventTeamNamed :: Text.Text -> Maybe EventTeam.EventTeam
-eventTeamNamed name = Foldable.find ((== Text.toLower name) . Text.toLower . eventTeamName) [minBound .. maxBound]
-
--- | The header naming an event team.
-eventTeamHeader :: EventTeam.EventTeam -> Text.Text
-eventTeamHeader team = Text.pack "Event team: " <> eventTeamName team
-
--- | An event team's name, as a header writes it.
-eventTeamName :: EventTeam.EventTeam -> Text.Text
-eventTeamName team = Text.pack $ case team of
-  EventTeam.Cloudspire -> "Cloudspire"
-  EventTeam.SpeedDemons -> "Speed Demons"
-  EventTeam.Mirran -> "Mirran"
-  EventTeam.Phyrexian -> "Phyrexian"
-
 -- | The name a list's "Name:" header gives its deck, as written: the first
 -- naming one. Read without resolving a card, as `formatOf` is.
 nameOf :: Text.Text -> Maybe Text.Text
@@ -529,7 +492,7 @@ isNameHeader = Maybe.isJust . headerNamed nameKey
 
 -- | Whether a line is a header with a value of its own, which names no card.
 isHeader :: Text.Text -> Bool
-isHeader line = Foldable.any (\key -> Maybe.isJust (headerNamed key line)) [formatKey, nameKey, eventTeamKey]
+isHeader line = Foldable.any (\key -> Maybe.isJust (headerNamed key line)) [formatKey, nameKey]
 
 -- | What a header naming the list's format is keyed.
 formatKey :: Text.Text
@@ -538,10 +501,6 @@ formatKey = Text.pack "format"
 -- | What a header naming the deck is keyed.
 nameKey :: Text.Text
 nameKey = Text.pack "name"
-
--- | What a header naming the event team the list's player is on is keyed.
-eventTeamKey :: Text.Text
-eventTeamKey = Text.pack "event team"
 
 -- What a header line keyed `key`, any case, says: Just its value, Just
 -- Nothing for one saying none, Nothing for a line that is no such header. No
@@ -748,12 +707,11 @@ halvesOf name =
         Nothing -> NonEmpty.singleton name
         Just halves -> fmap CardName.MkCardName halves
 
--- | A deck as a deck list, headed by the format it is for and the event team
--- its player is on, if any, each printing
--- but the one its bare name brings named by its set code and collector number
--- (`suffixFor`) and followed by the choices made for it, which `parse` reads
--- back through the same registry. A companion is written in the sideboard it
--- is brought in.
+-- | A deck as a deck list, headed by the format it is for, if any, each
+-- printing but the one its bare name brings named by its set code and
+-- collector number (`suffixFor`) and followed by the choices made for it,
+-- which `parse` reads back through the same registry. A companion is written
+-- in the sideboard it is brought in.
 --
 -- Sorted by the line written, not by the Map's structural keys. Sticker sheets
 -- are the exception, written in their order (`assemble`), and so are a name's
@@ -790,7 +748,7 @@ render registry header listed =
       block section = case contents section of
         [] -> []
         written' -> Text.empty : heading section : written'
-      top = foldMap (\named -> [Text.pack "Format: " <> named]) header <> foldMap (\team -> [eventTeamHeader team]) (Deck.eventTeam listed)
+      top = foldMap (\named -> [Text.pack "Format: " <> named]) header
       body = top <> (if Foldable.null top then [] else [Text.empty]) <> contents Main <> foldMap block (filter (/= Main) sections <> fmap ExiledWith (Map.keys (Deck.exiledBeforeGame listed)))
    in Text.unlines body
 

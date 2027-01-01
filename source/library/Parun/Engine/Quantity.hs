@@ -75,7 +75,6 @@ import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.EventShape as EventShape
-import qualified Parun.Types.EventTeamTally as EventTeamTally
 import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Exponentiation as Exponentiation
@@ -532,10 +531,6 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> case playersOf ref of
           Nothing -> Nothing
           Just pids -> Just (if Foldable.any (\pid -> maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
-        -- HasPlayerDesignation's disjunction over the named seats.
-        Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> case playersOf ref of
-          Nothing -> Nothing
-          Just pids -> Just (if Foldable.any (\pid -> maybe False ((== Just team) . Player.eventTeam) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
         -- CR 103.1: a disjunction over the named seats, against the head of
         -- GameState.seating, which a departure never shortens, so a game whose
         -- starting player has left still answers with them.
@@ -1614,7 +1609,6 @@ talliesWhatHappened quantity = case quantity of
   Quantity.Boons _ -> False
   Quantity.HasDaytime _ -> False
   Quantity.HasPlayerDesignation {} -> False
-  Quantity.OnEventTeam {} -> False
   Quantity.IsStartingPlayer _ -> False
   Quantity.PlayedWholePool _ -> False
   Quantity.NamedOutsideTheGame {} -> False
