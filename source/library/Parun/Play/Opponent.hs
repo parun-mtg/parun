@@ -7,9 +7,11 @@
 module Parun.Play.Opponent where
 
 import qualified Data.Foldable as Foldable
+import qualified Parun.Types.BotPlay as BotPlay
 import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.Features as Features
 import qualified Parun.Types.Persona as Persona
+import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.Weights as Weights
 
@@ -31,6 +33,16 @@ weightsOf persona =
         Persona.MkBalanced -> Weights.neutral
         Persona.MkAggro -> Weights.MkWeights {Weights.ours = alike {Features.power = 3}, Weights.theirs = alike {Features.life = 3}}
         Persona.MkControl -> Weights.MkWeights {Weights.ours = alike {Features.life = 2, Features.hand = 3, Features.toughness = 2}, Weights.theirs = alike {Features.power = 3, Features.permanents = 2}}
+
+-- | How the search bot plays at this budget and these weights, each by name
+-- where a difficulty of `parun play`'s (PlayOptions.budget) or a persona has
+-- it, and spelled out otherwise: `parun match`'s difficulties are budgets of
+-- its own.
+described :: (SearchBudget.SearchBudget, Weights.Weights) -> BotPlay.BotPlay
+described (budget, weights) =
+  let having :: (Bounded a, Enum a, Eq b) => (a -> b) -> b -> Either b a
+      having valueOf value = maybe (Left value) Right (Foldable.find ((== value) . valueOf) [minBound .. maxBound])
+   in BotPlay.MkBotPlay {BotPlay.level = having (\level -> budgetAt level PlayOptions.budget) budget, BotPlay.style = having weightsOf weights}
 
 -- | A difficulty as a flag and a stored setting name it, and as the page
 -- shows it.

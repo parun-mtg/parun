@@ -78,7 +78,9 @@ import qualified Parun.Codec.ScalingSpec
 import qualified Parun.Codec.ScenarioSpec
 import qualified Parun.Codec.SchemaSpec
 import qualified Parun.Codec.ScopeSpec
+import qualified Parun.Codec.SearchBudgetSpec
 import qualified Parun.Codec.SearchDestinationSpec
+import qualified Parun.Codec.SearchMethodSpec
 import qualified Parun.Codec.SearchPortionSpec
 import qualified Parun.Codec.SearchSpec
 import qualified Parun.Codec.SeatSideSpec
@@ -94,6 +96,7 @@ import qualified Parun.Codec.ShowsSpec
 import qualified Parun.Codec.ShuffleIntoLibrarySpec
 import qualified Parun.Codec.SideDeckSpec
 import qualified Parun.Codec.SightSpec
+import qualified Parun.Codec.SittingSpec
 import qualified Parun.Codec.SkipPhaseSpec
 import qualified Parun.Codec.SkipWindowSpec
 import qualified Parun.Codec.SlotChooserSpec
@@ -157,9 +160,12 @@ spec s = do
   Parun.Codec.RuleFamilySpec.spec s
   Parun.Codec.SacrificeTriggerSpec.spec s
   Parun.Codec.SacrificeCauseSpec.spec s
+  Parun.Codec.SearchBudgetSpec.spec s
+  Parun.Codec.SearchMethodSpec.spec s
   Parun.Codec.SeatSideSpec.spec s
   Parun.Codec.SeatViewSpec.spec s
   Parun.Codec.RequestSpec.spec s
+  Parun.Codec.SittingSpec.spec s
   Parun.Codec.SpellTallySpec.spec s
   Parun.Codec.SubtypeChoiceSpec.spec s
   Parun.Codec.SuperlativeSpec.spec s

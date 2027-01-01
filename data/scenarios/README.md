@@ -92,6 +92,13 @@ subdirectory named for that spec.
   does: put an entry after it. `data/scenarios/mulligan/` starts this way;
   `the-starting-player-s-window-comes-before-the-other-player-s.json` is the
   example.
+- **Played.** A recorded game's optional `played` says what it was played
+  with, and the run ignores it: the `version` of Parun and, for each of the
+  `seats` by name, who played it, earliest first. Each names a `pilot`,
+  `"Person"`, `"Goldfish"`, `"Random"` or `{ "Search": ... }`, and how many
+  timeline entries were made before it, `from` (0 unless given). The
+  search bot has a `level` or, where `parun play` names none such, a `budget`,
+  and likewise a `style` or `weights`.
 - **Restart and concession.** A restart (CR 728.1) is driven by Karn
   Liberated's last ability from a board, as
   `conjure/cr-728-2-707-2-a-duplicate-of-a-clone-rebuilt-out-of-a-merge-by-a-restart.json`

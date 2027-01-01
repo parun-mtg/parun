@@ -24,11 +24,13 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
+import qualified Data.Version as Version
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
+import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
@@ -41,10 +43,14 @@ import qualified Parun.Exceptions.Conceded as Conceded
 import qualified Parun.Exceptions.Leaving as Leaving
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
+import qualified Parun.Extra.Natural as Natural.Extra
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Command.Config as Config
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Key as Key
+import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Sideboarding as Sideboarding
@@ -56,11 +62,13 @@ import qualified Parun.Scenario as Scenario.Runner
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BotPlay as BotPlay
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.Convoking as Convoking
@@ -72,6 +80,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.DieResult as DieResult
+import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.EventGroup as EventGroup
@@ -95,8 +104,12 @@ import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Observer as Observer
+import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.Pilot as Pilot
 import qualified Parun.Types.PlayOptions as PlayOptions
+import qualified Parun.Types.Played as Played
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -115,6 +128,7 @@ import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Scenario as Scenario
+import qualified Parun.Types.Sitting as Sitting
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Stop as Stop
@@ -127,6 +141,7 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Log as Log
+import qualified Paths_parun as Paths
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Play" $ do
@@ -719,6 +734,59 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     options <- IORef.readIORef optionsRef
     again <- played (const (Spec.assertFailure s "asked again")) (pure options)
     Spec.assertEqWith s "picked up" again (outcome, reports)
+
+  Spec.it s "a game's saved scenario says who played each seat from which entry, and the version they played it with" $ do
+    matchup <- RemoteSeatSpec.cut 8 <$> BotSpec.bears s registry
+    let seed = Generator.key (S.seeded 7)
+        player n = Label.MkLabel (Text.pack ("player" <> show (n :: Natural.Natural)))
+        easy = (Opponent.budgetAt Difficulty.MkEasy PlayOptions.budget, Opponent.weightsOf Persona.MkAggro)
+    optionsRef <- IORef.newIORef PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1, PlayOptions.goldfish = Set.singleton 1}
+    dueRef <- IORef.newIORef False
+    -- Seat 2's player answers their first question, and a bot takes over as
+    -- the options are next read, as the page makes a stored handover again;
+    -- the goldfish takes over from it before the first action of turn 2.
+    let exchange _ = Just (Right (R.Text (Text.pack "Keep"))) <$ IORef.writeIORef dueRef True
+        playing = do
+          due <- IORef.readIORef dueRef
+          Monad.when due $ do
+            IORef.writeIORef dueRef False
+            IORef.modifyIORef' optionsRef (\o -> o {PlayOptions.bots = Map.singleton 2 easy})
+          IORef.readIORef optionsRef
+        handing =
+          Observer.MkObserver
+            { Observer.before = \asked -> case Asked.prompt asked of
+                Prompt.ChooseAction {}
+                  | TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) == 2 -> Game.underneath (IORef.modifyIORef' optionsRef (\o -> o {PlayOptions.bots = Map.empty, PlayOptions.goldfish = Set.fromList [1, 2]}))
+                _ -> pure (),
+              Observer.after = \_ _ -> pure ()
+            }
+    (report, _) <- capturing
+    (_, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [handing] (pure ()) playing Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    let entryOf matches = Natural.Extra.length . Seq.takeWhileL (not . matches) $ Scenario.timeline recorded
+        answered kind timed = case Timed.entry timed of
+          Entry.Do (Move.Answer answer) -> Answer.prompt answer == Text.pack kind
+          _ -> False
+        mulligan = entryOf (\timed -> answered "DeclareMulligan" timed && When.player (Timed.when timed) == player 2)
+        secondTurn = entryOf (\timed -> answered "ChooseAction" timed && When.turn (Timed.when timed) == 2)
+    Spec.assertBool s (0 < mulligan && mulligan + 1 < secondTurn && secondTurn < Natural.Extra.length (Scenario.timeline recorded)) ("each change is made during the game: " <> show (mulligan, secondTurn))
+    Spec.assertEqWith
+      s
+      "who played"
+      (fmap Played.seats (Scenario.played recorded))
+      ( Just
+          ( Map.fromList
+              [ (player 1, Sitting.MkSitting 0 Pilot.Goldfish :| []),
+                ( player 2,
+                  Sitting.MkSitting 0 Pilot.Person
+                    :| [ Sitting.MkSitting (mulligan + 1) (Pilot.Search (BotPlay.MkBotPlay (Right Difficulty.MkEasy) (Right Persona.MkAggro))),
+                         Sitting.MkSitting secondTurn Pilot.Goldfish
+                       ]
+                )
+              ]
+          )
+      )
+    Spec.assertEqWith s "the version" (fmap Played.version (Scenario.played recorded)) (Just (Text.pack (Version.showVersion Paths.version)))
+    Spec.assertEqWith s "read back from its file" (Common.parse (Command.rendered recorded) >>= Codec.decode Codec.Scenario.codec) (Right recorded)
 
   Spec.it s "CR 104.3a / 104.2a a concession while the other seat decides ends a game of two there, its recording replaying to it" $ do
     matchup <- BotSpec.bears s registry

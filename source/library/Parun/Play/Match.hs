@@ -51,6 +51,7 @@ import qualified Parun.Types.Key as Key.Type
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.MatchOptions as MatchOptions
 import qualified Parun.Types.Observer as Observer
+import qualified Parun.Types.Pilot as Pilot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Position as Position
 import qualified Parun.Types.Program as Program
@@ -128,7 +129,7 @@ match options searchers prior registry format decks = do
                   )
           TextIO.hPutStrLn IO.stderr (Text.pack ("Game " <> show (index + 1) <> ", seed ") <> Key.toHex (seedAt seed index) <> Text.pack (", seat " <> show (firstAt index) <> " first: ") <> ended outcome)
           Foldable.for_ (MatchOptions.save options) $ \directory ->
-            Command.save (directory <> "/game-" <> show (index + 1) <> ".json") (Command.saved registry (Text.pack "Played with parun match, seed " <> Key.toHex (seedAt seed index) <> Text.pack (", seat " <> show (firstAt index) <> " first.")) GameSettings.plain {GameSettings.format = format} Map.empty Nothing (Command.seated (firstAt index) (both decks)) (timeline played))
+            Command.save (directory <> "/game-" <> show (index + 1) <> ".json") (Command.saved registry (Text.pack "Played with parun match, seed " <> Key.toHex (seedAt seed index) <> Text.pack (", seat " <> show (firstAt index) <> " first.")) GameSettings.plain {GameSettings.format = format} Map.empty Nothing (Command.seated (firstAt index) (both decks)) (Record.seated (pilots searchers (both decks))) (timeline played))
           Foldable.for_ (MatchOptions.positions options) $ \path -> TextIO.appendFile path (Text.unlines (rows (seedAt seed index) outcome (positions played)))
           -- Forced, so no game's final state outlives its game.
           pure $! tallied outcome tally
@@ -152,6 +153,11 @@ game registry format searchers prior seed index observers decks =
   let count = Natural.length decks
       seat n = maybe (Game.bot (lifted registry)) (\(budget, weights) -> Game.remembered (pure Nothing) (const (pure ())) (Search.search (lifted registry) budget weights prior (Game.underneath (State.gets plays)) (Game.underneath (State.gets (Map.findWithDefault Sample.blank (Command.idOf n) . memories))) (Aim.keptBy (State.gets aims) (\f -> State.modify' (\played -> played {aims = f (aims played)})) (Command.idOf n)) (pure ()) Contest.unhurried)) (Map.lookup n searchers)
    in State.runStateT (Game.run Program.foldProgramM (lifted registry) GameSettings.plain {GameSettings.format = format} Limits.standard ([Record.recording (Command.labels count) sink, Search.watching (\f -> State.modify' (\played -> let kept = f (plays played) in seq kept played {plays = kept})), Sample.remembering (\f -> State.modify' (\played -> let kept = f (memories played) in seq kept played {memories = kept}))] <> observers) (Map.fromList (fmap (\n -> (Command.idOf n, seat n)) [1 .. count])) (Generator.fromKey (seedAt seed index)) Map.empty Nothing (Command.seated (firstAt index) decks)) unplayed
+
+-- | Who plays each deck's seat in 'game': the search bot in each of
+-- `searchers`, the random bot in every other.
+pilots :: Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> NonEmpty.NonEmpty a -> Map.Map PlayerId.PlayerId Pilot.Pilot
+pilots searchers decks = Map.fromList (fmap (\n -> (Command.idOf n, maybe Pilot.Random (Pilot.Search . Opponent.described) (Map.lookup n searchers))) [1 .. Natural.length decks])
 
 -- | A game's positions as `parun fit` reads them (Fit.row), keyed by the
 -- game's seed; none for a game no one seat won.

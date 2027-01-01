@@ -21,4 +21,4 @@ data Features = MkFeatures
     -- | CR 605.1: the nonland permanents giving the player mana turn after turn.
     manaSources :: Integer
   }
-  deriving (Eq, Show)
+  deriving (Eq, Ord, Show)

@@ -44,6 +44,7 @@ import qualified Parun.Codec.DiceReadingSpec
 import qualified Parun.Codec.DieRollRSpec
 import qualified Parun.Codec.DieRollRewriteSpec
 import qualified Parun.Codec.DifferentInSpec
+import qualified Parun.Codec.DifficultySpec
 import qualified Parun.Codec.DiscardCardsSpec
 import qualified Parun.Codec.DiscardCauseSpec
 import qualified Parun.Codec.DiscardMatchSpec
@@ -141,6 +142,7 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
+  Parun.Codec.DifficultySpec.spec s
   Parun.Codec.EntersTriggerSpec.spec s
   Parun.Codec.EntriesTriggerSpec.spec s
   Parun.Codec.EntryTriggeringSpec.spec s

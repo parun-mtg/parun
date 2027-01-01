@@ -11,7 +11,9 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.BotPlay as BotPlay
 import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.Features as Features
 import qualified Parun.Types.MatchOptions as MatchOptions
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayOptions as PlayOptions
@@ -50,6 +52,14 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
 
     Spec.it s "sets every mistake rate a percent" $ do
       Spec.assertBool s (Foldable.all ((<= (100 :: Natural.Natural)) . SearchBudget.mistakes . (\z -> Opponent.budgetAt z MatchOptions.budget)) [minBound .. maxBound :: Difficulty.Difficulty]) "every rate a percent"
+
+  Spec.describe s "described" $ do
+    Spec.it s "names every level and persona, and spells out settings with no name" $ do
+      let named :: [(Difficulty.Difficulty, Persona.Persona)]
+          named = (,) <$> [minBound .. maxBound] <*> [minBound .. maxBound]
+          odd' = (PlayOptions.budget {SearchBudget.samples = 9}, Weights.neutral {Weights.ours = (Weights.ours Weights.neutral) {Features.life = 9}})
+      Spec.assertEq s (fmap (\(level, style) -> Opponent.described (Opponent.budgetAt level PlayOptions.budget, Opponent.weightsOf style)) named) (fmap (\(level, style) -> BotPlay.MkBotPlay (Right level) (Right style)) named)
+      Spec.assertEq s (Opponent.described odd') (BotPlay.MkBotPlay (Left (fst odd')) (Left (snd odd')))
 
   Spec.describe s "weightsOf" $ do
     Spec.it s "weighs balanced as the neutral weights, every persona apart" $ do
