@@ -1,0 +1,50 @@
+// Packs data as the web client reads it: bundles of records, each a key and
+// its JSON minified, each of those followed by a NUL
+// (Parun.Registry.Bundle), so that the engine decodes only what it asks for.
+//   node script/bundle-data.js cards|rules DIR
+// writes DIR's bundles of the cards or of the printings and legalities.
+const fs = require("fs");
+const path = require("path");
+const { minify } = require("./minify-json.js");
+
+// By code point, as Haskell orders Text, rather than by UTF-16 unit.
+const order = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+const sorted = (object) => Object.entries(object).sort(([a], [b]) => order(a, b));
+const write = (directory, name, records) => fs.writeFileSync(path.join(directory, `${name}.bundle`), records.map(([key, json]) => `${key}\0${json}\0`).join(""));
+
+// Four bundles (Parun.Registry.bundlePaths), each in path order: the cards
+// with several faces, then the rest in three of equal count.
+function cards(directory) {
+  const root = "data/cards";
+  const several = [];
+  const rest = [];
+  for (const file of fs.readdirSync(root).filter((name) => name.endsWith(".json")).sort(order)) {
+    const json = minify(fs.readFileSync(path.join(root, file), "utf8"));
+    (JSON.parse(json).faces.length > 1 ? several : rest).push([file, json]);
+  }
+  const slice = Math.ceil(rest.length / 3);
+  write(directory, "cards-0", several);
+  for (const k of [0, 1, 2]) write(directory, `cards-${k + 1}`, rest.slice(k * slice, (k + 1) * slice));
+}
+
+// Each set's printings by its code, each card's first printing by its key, as
+// Parun.Registry.firstPrintings finds it, and each card's legalities by its key.
+function rules(directory) {
+  const { printings } = JSON.parse(fs.readFileSync("data/printings.json", "utf8"));
+  const firsts = new Map();
+  for (const [set, byNumber] of sorted(printings)) {
+    for (const [number, { card }] of sorted(byNumber)) if (!firsts.has(card)) firsts.set(card, { set, number });
+  }
+  const bundle = (name, object) => write(directory, name, sorted(object).map(([key, value]) => [key, JSON.stringify(value)]));
+  bundle("printings", printings);
+  bundle("first-printings", Object.fromEntries(firsts));
+  bundle("legalities", JSON.parse(fs.readFileSync("data/legalities.json", "utf8")).cards);
+}
+
+const [what, directory] = process.argv.slice(2);
+const bundles = { cards, rules };
+if (!Object.hasOwn(bundles, what) || directory === undefined) {
+  console.error("usage: node script/bundle-data.js cards|rules DIR");
+  process.exit(2);
+}
+bundles[what](directory);

@@ -143,6 +143,8 @@ data Loaded = MkLoaded
     titles :: Map.Map Text.Text Text.Text,
     -- | Every card file, parsed only when looked up.
     cards :: Maybe (LazyMap.Map FilePath (Either Text.Text Card.Card)),
+    -- | The files of the cards with several faces, the same parses as `cards`.
+    severalFaced :: [(FilePath, Either Text.Text Card.Card)],
     -- | Every card file, read only as far as its characteristics
     -- (Registry.withCharacteristics).
     characteristics :: [(FilePath, Either Text.Text Card.Card)],
@@ -210,7 +212,7 @@ start = do
   (games, gone) <- History.loaded <$> Browser.playedGames
   Foldable.traverse_ Browser.forgetPlayed gone
   entered <- eventKept
-  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] Map.empty [] Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
+  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] [] Map.empty [] Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
   Exception.catch (opening shell >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -1105,7 +1107,7 @@ tableOf shell = do
   case kept of
     Just t -> pure t
     Nothing -> do
-      t <- Legality.loadTable (Legality.tablePath Browser.dataRoot)
+      t <- Right <$> Legality.loadBundle (Legality.bundlePath Browser.dataRoot)
       IORef.modifyIORef' (loaded shell) $ \l -> l {legalityTable = Just t}
       pure t
 
@@ -2513,9 +2515,8 @@ need shell wanted = do
   Foldable.traverse_ Browser.want chunks
 
 -- | One batch of loading work, if any is ready to do: the deck list, the
--- card list, eight decks' colours, the registry, which goes before the
--- colours once a game waits on it, or the card search's index, which goes
--- before both while a screen waits on it.
+-- card list, the registry, which a game waits on, eight decks' colours, or the
+-- card search's index, which goes before both while a screen waits on it.
 work :: (Stack.HasCallStack) => Shell -> IO Bool
 work shell =
   let readDecks = do
@@ -2555,18 +2556,17 @@ work shell =
         let files = Registry.readBundles root bundles
             byFile = LazyMap.fromList (fmap (fmap Registry.parseCard) files)
         _ <- Exception.evaluate (LazyMap.size byFile)
-        IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile, characteristics = fmap (fmap Registry.parseCharacteristics) files, printed = fmap (\(path, bytes) -> (Registry.parsePrinted bytes, Map.findWithDefault (Left Text.empty) path byFile)) files}
+        IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile, severalFaced = fmap (\(path, _) -> (path, Map.findWithDefault (Left Text.empty) path byFile)) (Registry.readBundles root (take 1 bundles)), characteristics = fmap (fmap Registry.parseCharacteristics) files, printed = fmap (\(path, bytes) -> (Registry.parsePrinted bytes, Map.findWithDefault (Left Text.empty) path byFile)) files}
    in do
         now <- IORef.readIORef (loaded shell)
         let ready n = Loading.ready n (loading now)
-            gameWaits = Foldable.elem Loading.MkRules (Loading.wanted (loading now))
             buildRegistry = case cards now of
               Just byFile
                 | ready Loading.MkRules,
                   Maybe.isNothing (registry now) -> Just $ do
                     let files = LazyMap.toList byFile
-                    built <- Registry.defaultRegistry Browser.dataRoot files
-                    IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just (Registry.withCharacteristics (Registry.rootIn Browser.dataRoot) files (characteristics now) built)}
+                    built <- Registry.bundledRegistry Browser.dataRoot files
+                    IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just (Registry.withCharacteristics (Registry.rootIn Browser.dataRoot) (severalFaced now) files (characteristics now) built)}
               _ -> Nothing
             readColours = case (cards now, unread now) of
               (Just byFile, _ : _) -> Just $ do
@@ -2631,8 +2631,7 @@ work shell =
                   else IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (built <> entries, began), printed = rest}
               _ -> Nothing
             -- The legality table and the built formats' checks the deck
-            -- checks read, a batch of their own: the table takes seconds to
-            -- decode in the browser, and a tap waits on a batch (#12373).
+            -- checks read, a batch of their own.
             loadChecks = case (registry now, unchecked now, builtChecks now) of
               (Just _, _ : _, Nothing) | ready Loading.MkRules -> Just (Monad.void (checksOf shell))
               _ -> Nothing
@@ -2660,8 +2659,7 @@ work shell =
                 Monad.guard (ready Loading.MkBoosters && Maybe.isJust (deckFiles now) && Maybe.isNothing (boosterSets now)) >> Just readSets
               ]
                 <> (Monad.guard (indexWaited now) *> [buildIndex])
-                <> (if gameWaits then [buildRegistry, readColours] else [readColours, buildRegistry])
-                <> [buildIndex, loadChecks, checkDecks]
+                <> [buildRegistry, readColours, buildIndex, loadChecks, checkDecks]
         case Maybe.catMaybes steps of
           step : _ -> step >> pure True
           [] -> pure False

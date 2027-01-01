@@ -68,7 +68,7 @@ shard_names() {
 # cards as four bundles.
 put_cards() {
   local k
-  bundle_cards
+  node script/bundle-data.js cards "$staging"
   for k in 0 1 2 3; do
     pack "cards-$k" -C "$staging" "cards-$k.bundle"
   done
@@ -80,10 +80,12 @@ put_decks() {
   pack decks -C "$staging/data" --exclude=README.md decks formats puzzles
 }
 
-# The rules data.
+# The rules data: the printings, each card's first and the legalities as
+# bundles, and the sticker sheets.
 put_rules() {
-  minified legalities.json printings.json sticker-sheets
-  pack rules -C "$staging/data" legalities.json printings.json sticker-sheets
+  node script/bundle-data.js rules "$staging"
+  minified sticker-sheets
+  pack rules -C "$staging" printings.bundle first-printings.bundle legalities.bundle -C "$staging/data" sticker-sheets
 }
 
 # The printed texts, fetched only for a card's sheet.
@@ -134,23 +136,4 @@ minified() {
   mkdir -p "$staging/data"
   tar -C data -cf - "$@" | tar -C "$staging/data" -xf -
   node script/minify-json.js "$staging/data"
-}
-
-# The cards as four bundles (Parun.Registry.bundlePaths) of equal count, in
-# path order, into $staging, minified (script/minify-json.js).
-bundle_cards() {
-  find data/cards -name '*.json' | LC_ALL=C sort > "$staging/cards"
-  local slice k
-  slice=$(( ($(wc -l < "$staging/cards") + 3) / 4 ))
-  split -l "$slice" -d -a 1 "$staging/cards" "$staging/slice-"
-  for k in 0 1 2 3; do
-    touch "$staging/slice-$k"
-    node -e '
-const fs = require("fs");
-const { minify } = require("./script/minify-json.js");
-const [list, bundle] = process.argv.slice(1);
-const cards = fs.readFileSync(list, "utf8").split("\n").filter((card) => card !== "");
-fs.writeFileSync(bundle, cards.map((card) => `${card.split("/").pop()}\0${minify(fs.readFileSync(card, "utf8"))}\0`).join(""));
-' "$staging/slice-$k" "$staging/cards-$k.bundle"
-  done
 }

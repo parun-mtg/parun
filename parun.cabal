@@ -2928,6 +2928,7 @@ library
     Parun.RecordSpec
     Parun.RecruitSpec
     Parun.Registry
+    Parun.Registry.Bundle
     Parun.RegistrySpec
     Parun.RemoteSeatSpec
     Parun.RemoveCounterSpec

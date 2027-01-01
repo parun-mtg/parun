@@ -40,6 +40,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Ingest as Ingest
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Registry.Bundle as Bundle
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
@@ -708,6 +709,15 @@ tablePath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.json"
 -- | The legality table a file holds.
 loadTable :: FilePath -> IO (Either Text.Text LegalityTable.LegalityTable)
 loadTable path = fmap (decodeWith LegalityTable.Codec.codec) (ByteString.readFile path)
+
+-- | Where the web client's bundle of the table is.
+bundlePath :: DataRoot.DataRoot -> FilePath
+bundlePath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.bundle"
+
+-- | 'loadTable' from a bundle of each card's legalities, each decoded when a
+-- check first asks for it. It holds no date.
+loadBundle :: FilePath -> IO LegalityTable.LegalityTable
+loadBundle path = fmap (\bytes -> LegalityTable.empty {LegalityTable.cards = Bundle.orEmpty (Bundle.table LegalityTable.Codec.poolsCodec bytes)}) (ByteString.readFile path)
 
 -- | The directory a data directory's formats are in, one file each.
 formatsRoot :: DataRoot.DataRoot -> FilePath

@@ -18,9 +18,10 @@ put_wasm
 cp source/web/manabrew.js source/web/manabrew.d.ts source/web/data.js LICENSE.txt "$out/"
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
-bundle_cards
-minified formats legalities.json printings.json sticker-sheets
-pack data -C "$staging" cards-0.bundle cards-1.bundle cards-2.bundle cards-3.bundle -C "$staging/data" formats legalities.json printings.json sticker-sheets
+node script/bundle-data.js cards "$staging"
+node script/bundle-data.js rules "$staging"
+minified formats sticker-sheets
+pack data -C "$staging" cards-0.bundle cards-1.bundle cards-2.bundle cards-3.bundle printings.bundle first-printings.bundle -C "$staging/data" formats sticker-sheets
 # Not named .gz: a server that sends such a file as gzip-encoded, as Vite's
 # does, has the browser unpack it before manabrew.js can.
 mv "$out/data.tar.gz" "$out/data.bin"
