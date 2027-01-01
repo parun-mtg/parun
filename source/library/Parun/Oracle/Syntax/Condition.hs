@@ -743,7 +743,8 @@ eminent :: Condition.Condition
 eminent = Condition.Any [there, Comparing.least 1 (Quantity.Count (Count.members Zone.Command Count.anyone Filter.IsSource))]
 
 -- | "~ is on the battlefield or in exile", "~ is exiled", "~ is in exile with a fetch
--- counter on it", which an ability functioning there says (CR 113.6b).
+-- counter on it", "~ is suspended" (CR 702.62b), which an ability
+-- functioning there says (CR 113.6b).
 astray :: Grammar Condition.Condition
 astray =
   let exiled fs = Comparing.least 1 (Quantity.Count (Count.members Zone.Exile Count.anyone (Noun.conjunction (Filter.IsSource : fs))))
@@ -754,6 +755,7 @@ astray =
       Reference.noting (\c s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.befallen = [], Syntax.Scope.gathered = Nothing, Syntax.Scope.plural = False, Syntax.Scope.loosed = Monad.guard (c == exiled [] || Maybe.isJust (match c)) *> Just Target.selfSlot}) . Grammar.choice $
         [ Grammar.exactly (Reference.self <> " is on the battlefield or in exile") (Condition.Any [there, exiled []]),
           Grammar.exactly (Reference.self <> " is exiled") (exiled []),
+          Grammar.exactly (Reference.self <> " is suspended") (exiled (Noun.conjuncts Reference.suspended)),
           Grammar.embed (exiled . pure) match (Grammar.before (Reference.self <> " is in exile with ") (CounterWord.borne Oracle.Filter.Singular))
         ]
 

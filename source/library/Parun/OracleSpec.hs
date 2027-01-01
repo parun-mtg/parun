@@ -266,6 +266,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let choice = Text.pack "IV \8212 Target opponent faces a villainous choice \8212 Draw a card."
     Spec.assertEq s (Text.pack "II, III \8212 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "II, III \8212 Gestalt Mode \8212 Draw a card."))
     Spec.assertEq s (Text.pack "8+ | Draw a card.") (Normalise.withoutFlavorWords (Text.pack "8+ | Multivector Assault Mode \8212 Draw a card."))
+    Spec.assertEq s (Text.pack "Suspend 17\8212{0}") (Normalise.withoutFlavorWords (Text.pack "Suspend 17 \8212 {0}"))
     Spec.assertEq s choice (Normalise.withoutFlavorWords choice)
 
   -- CR 201.5 / 201.5c / 700.7: a card names itself by its name, a legendary one by
