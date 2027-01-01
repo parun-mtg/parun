@@ -324,6 +324,7 @@ commands mood =
     Grammar.only Melding.melding,
     Doing.housed (Grammar.only (Return.garbed Conjuring.placed)),
     Conjuring.sifts,
+    Conjuring.split,
     Conjuring.incubates,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,

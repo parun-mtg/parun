@@ -1,0 +1,175 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "DoubleStrike"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Lae'zel, Illithid Thrall",
+      "oracleText": "Double strike\nWhen this creature enters or specializes, conjure a duplicate of a random creature card from an opponent's library into your hand. It perpetually gains prismatic.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 6
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "Enters",
+                "value": {}
+              },
+              {
+                "type": "PermanentActs",
+                "value": {
+                  "action": "Specialize",
+                  "permanent": {
+                    "type": "Self"
+                  }
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "AtRandom",
+                            "value": {
+                              "type": "EachCardInHiddenZone",
+                              "value": {
+                                "filter": {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                "scope": {
+                                  "type": "Scoped",
+                                  "value": {
+                                    "type": "Opponent"
+                                  }
+                                },
+                                "zone": "Library"
+                              }
+                            }
+                          },
+                          "slot": "random"
+                        }
+                      },
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Duplicate",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "random"
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "SelfSpendManaAsThough",
+                              "value": {
+                                "asThough": [
+                                  {
+                                    "type": "Colored",
+                                    "value": "White"
+                                  },
+                                  {
+                                    "type": "Colored",
+                                    "value": "Blue"
+                                  },
+                                  {
+                                    "type": "Colored",
+                                    "value": "Black"
+                                  },
+                                  {
+                                    "type": "Colored",
+                                    "value": "Red"
+                                  },
+                                  {
+                                    "type": "Colored",
+                                    "value": "Green"
+                                  }
+                                ],
+                                "only": false,
+                                "which": {
+                                  "type": "Any"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Gith",
+          "Horror",
+          "Warrior"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
