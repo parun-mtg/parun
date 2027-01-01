@@ -36,27 +36,66 @@ rich t =
                     Just html | not (Text.null closing) -> plain <> [html] <> rich (Text.drop 1 closing)
                     _ -> plain <> [Element.text (Text.singleton opening)] <> rich afterOpening
 
+-- | How a text's reminders are revealed (page.js, style.css).
+data Reveal
+  = -- | By the words each explains, which take a tap and the keyboard's focus.
+    MkEach
+  | -- | By what holds the text: a preview, which shows none, or a button,
+    -- which can hold no other.
+    MkHeld
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
 -- | A face's Oracle text, given a line each: a paragraph with these classes for
 -- each line that says anything, its symbols drawn and its reminder text (CR
--- 207.2a) marked for the page's setting to hide, the paragraph too where it is
--- all reminder text. Text that is nothing but reminder text is left unmarked,
--- so hiding never blanks a card (Forest).
-oracle :: [String] -> [Text.Text] -> [Html.Html msg]
-oracle classes texts =
-  let whole = Text.intercalate (Text.singleton '\n') texts
-      breaks = Text.isPrefixOf (Text.singleton '\n') . snd
-      blank = Text.null . Text.strip
-      marking = not (blank (Normalise.withoutReminders whole))
-      draw (reminding, t)
-        | marking && reminding = [Element.el "span" ["reminder"] [] (rich t)]
-        | otherwise = rich t
-      paragraph pieces =
-        let reminding = marking && Foldable.all (\(x, t) -> x || blank t) pieces
-         in Element.el "p" (classes <> (Monad.guard reminding *> ["reminder"])) [] (Foldable.concatMap draw pieces)
-   in fmap paragraph
-        . filter (Foldable.any (not . blank . snd))
+-- 207.2a) hidden behind the words it explains, or a marker where it stands
+-- alone. A land's own mana ability (ownMana) is drawn as any other text.
+oracle :: Reveal -> [String] -> [Text.Text] -> [Html.Html msg]
+oracle reveal classes texts =
+  let breaks = Text.isPrefixOf (Text.singleton '\n') . snd
+      draw pieces = case pieces of
+        [] -> []
+        (False, t) : (True, reminder) : rest
+          | (before, words') <- explained t,
+            not (Text.null words') ->
+              rich before <> [reminded reveal (Element.el "span" ["term"] [] (rich words')) reminder] <> draw rest
+        (True, reminder) : rest ->
+          reminded reveal marker reminder : draw rest
+        (False, t) : rest -> rich t <> draw rest
+      marker = Element.el "span" ["term", "marker"] [] [Element.el "span" [] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "(\x2026)"], Element.el "span" ["sr-only"] [] [Element.string "Reminder text"]]
+      paragraph line
+        | ownMana line = foldMap (rich . snd) line
+        | otherwise = draw line
+   in fmap (Element.el "p" classes [] . paragraph . NonEmpty.toList)
+        . filter (Foldable.any (not . Text.null . Text.strip . snd))
         . NonEmpty.groupBy (\x y -> breaks x == breaks y)
-        $ Normalise.reminders whole
+        . Normalise.reminders
+        $ Text.intercalate (Text.singleton '\n') texts
+
+-- | What a reminder explains, and the reminder, hidden until it is revealed.
+reminded :: Reveal -> Html.Html msg -> Text.Text -> Html.Html msg
+reminded reveal term reminder =
+  let stop = case reveal of
+        MkEach -> [Element.attr "role" (Text.pack "button"), Element.attr "tabindex" (Text.pack "0")]
+        MkHeld -> []
+   in Element.el "span" ["reminded"] stop [term, Element.el "span" ["reminder"] [] (rich reminder)]
+
+-- | The text before a reminder cut where what it explains starts: the last
+-- sentence, past a mode's bullet.
+explained :: Text.Text -> (Text.Text, Text.Text)
+explained t =
+  let ends = fmap Text.pack [". ", ".\" ", ".) "]
+      shorter x y = if Text.length (snd y) < Text.length (snd x) then y else x
+      (before, sentence) = Foldable.foldl' shorter (Text.empty, t) . filter (not . Text.null . fst) $ fmap (\end -> Text.Extra.breakOnEnd end t) ends
+      (lead, words') = Text.span (\c -> Char.isSpace c || c == '\x2022') sentence
+   in (before <> lead, words')
+
+-- | Whether a line, cut by 'Normalise.reminders', is a land's own mana ability
+-- in parentheses (CR 305.6): "({T}: Add {G}.)", or Dryad Arbor's "(This land
+-- ... has "{T}: Add {G}.")".
+ownMana :: (Foldable f) => f (Bool, Text.Text) -> Bool
+ownMana line =
+  Foldable.all (\(reminding, t) -> reminding || Text.null (Text.strip t)) line
+    && Foldable.any (Text.isInfixOf (Text.pack "{T}: Add ") . snd) line
 
 -- | A cost's symbols, drawn.
 cost :: ManaCost.ManaCost -> Html.Html msg

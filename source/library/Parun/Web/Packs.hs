@@ -19,6 +19,7 @@ import qualified Parun.Web.CardIndex as CardIndex
 import qualified Parun.Web.CardSearch as CardSearch
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Rarity as Web.Rarity
 
 data Packs = MkPacks
@@ -83,13 +84,13 @@ view shown =
                   Element.button (Monad.guard lastPack *> ["primary"]) MkBuild [Element.string "Build your deck"]
                 ]
             ],
-          Element.el "ul" ["pack"] [] (fmap (\(card, rarity) -> Element.el "li" ["pack-card", colour card] [] (face "h2" "h3" rarity card)) pack)
+          Element.el "ul" ["pack"] [] (fmap (\(card, rarity) -> Element.el "li" ["pack-card", colour card] [] (face Mana.MkEach "h2" "h3" rarity card)) pack)
         ]
 
 -- | A card face up, as printed, its rarity marked: its name under this
--- heading, and each of several faces' under that.
-face :: String -> String -> Maybe Rarity.Rarity -> Card.Card -> [Html.Html msg]
-face whole part rarity card = CardSearch.printed whole part (nameOf card) (Web.Rarity.mark rarity) (CardIndex.entryOf card)
+-- heading, and each of several faces' under that, its reminders revealed so.
+face :: Mana.Reveal -> String -> String -> Maybe Rarity.Rarity -> Card.Card -> [Html.Html msg]
+face reveal whole part rarity card = CardSearch.printed reveal whole part (nameOf card) (Web.Rarity.mark rarity) (CardIndex.entryOf card)
 
 -- | The class that colours a card ('Web.Card.colour').
 colour :: Card.Card -> String

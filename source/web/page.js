@@ -131,14 +131,14 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) lookForNewer();
 });
 
-// The settings menu: theme (the system's unless one is picked), card size,
-// motion and reminder text, each kept and applied as an attribute of the page's root. It
+// The settings menu: theme (the system's unless one is picked), card size
+// and motion, each kept and applied as an attribute of the page's root. It
 // opens from the game's turn bar (data-settings), else from its own button.
 const settingsButton = document.getElementById("settings-button");
 const settings = document.getElementById("settings");
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const systemTheme = () => (dark.matches ? "dark" : "light");
-const chosen = { theme: localStorage.getItem("parun-theme") ?? "system", density: document.documentElement.dataset.density, motion: document.documentElement.dataset.motion, reminder: document.documentElement.dataset.reminder, notify: localStorage.getItem("parun-notify") === "on" && "Notification" in window && Notification.permission === "granted" ? "on" : "off" };
+const chosen = { theme: localStorage.getItem("parun-theme") ?? "system", density: document.documentElement.dataset.density, motion: document.documentElement.dataset.motion, notify: localStorage.getItem("parun-notify") === "on" && "Notification" in window && Notification.permission === "granted" ? "on" : "off" };
 for (const [name, value] of Object.entries(chosen)) {
   const input = settings.querySelector(`input[name="${name}"][value="${value}"]`);
   if (input) input.checked = true;
@@ -1179,6 +1179,25 @@ root.addEventListener("focusout", (event) => {
   if (card && peeking === card && pointer === null && !event.relatedTarget?.closest?.(previewed)) unpeek(card);
 });
 
+// The words a reminder explains (Parun.Web.Mana's oracle) show it while
+// focused (style.css). A pointer resting on them shows it too, until it leaves
+// the whole text, so no line moves under it on its way to the next.
+const reminding = ".oracle, .card-reading, .pack-card";
+root.addEventListener("pointerover", (event) => {
+  if (event.pointerType !== "touch") event.target.closest?.(".reminded")?.classList.add("shown");
+});
+root.addEventListener("pointerout", (event) => {
+  const text = event.target.closest?.(reminding);
+  if (!text || text.contains(event.relatedTarget)) return;
+  for (const words of text.querySelectorAll(".reminded.shown")) words.classList.remove("shown");
+});
+// A tap focuses them, and one elsewhere ends that, which Safari leaves undone.
+document.addEventListener("click", (event) => {
+  const words = event.target.closest?.(".reminded[tabindex]");
+  if (words) words.focus({ preventScroll: true });
+  else if (document.activeElement?.matches(".reminded") && event.detail > 0) document.activeElement.blur();
+});
+
 // A long press on one (a finger can't rest on it) or a right click
 // opens its sheet without what a tap does (Parun.Web.Card's "read", on what
 // is marked data-read), so a card a prompt picks is read before it is
@@ -1434,6 +1453,7 @@ root.addEventListener(
 function placeSheet() {
   const sheet = openSheet();
   if (!sheet) return;
+  sheet.style.removeProperty("max-height");
   if (!inspecting.matches) {
     for (const name of ["position", "margin", "left", "top"]) sheet.style.removeProperty(name);
     return;
@@ -1448,7 +1468,9 @@ function placeSheet() {
   }
   const box = sheet.getBoundingClientRect();
   if (anchor === null) {
-    put(sheet, (view.width - box.width) / 2, Math.max(gap, (view.height - box.height) / 2));
+    const top = Math.max(gap, (view.height - box.height) / 2);
+    put(sheet, (view.width - box.width) / 2, top);
+    within(sheet, top);
     return;
   }
   const { at, hand } = anchor;
@@ -1462,7 +1484,14 @@ function placeSheet() {
   // Over the prompt only where it fits neither above it nor beside it.
   const spots = [place(view.width, view.height)];
   if (prompt) spots.push(place(view.width, prompt.top), place(prompt.left, view.height));
-  put(sheet, ...(spots.find(clear) ?? spots[0]));
+  const spot = spots.find(clear) ?? spots[0];
+  put(sheet, ...spot);
+  within(sheet, spot[1]);
+}
+// Keeps a sheet placed this far down in the window as a reminder shown makes
+// it taller: it scrolls instead.
+function within(sheet, top) {
+  sheet.style.maxHeight = `min(72dvh, calc(100dvh - ${top + gap}px))`;
 }
 window.addEventListener("resize", placeSheet);
 document.addEventListener("scroll", (event) => openSheet()?.contains(event.target) || placeSheet(), { capture: true, passive: true });
@@ -1590,7 +1619,7 @@ document.addEventListener("keydown", (event) => {
   }
   // Tab stays within an open card sheet over the table, as within any dialog.
   if (key === "Tab" && sheet) {
-    const stops = Array.from(sheet.querySelectorAll("button"));
+    const stops = Array.from(sheet.querySelectorAll("button, .reminded"));
     const first = stops[0];
     const last = stops[stops.length - 1];
     if (event.shiftKey && document.activeElement === first) {
@@ -1609,9 +1638,10 @@ document.addEventListener("keydown", (event) => {
   const typing = target instanceof Element && (target.matches("input, textarea, select") || target.isContentEditable);
   if (typing) return;
   if (key === "Enter" || key === " ") {
-    // A focused button or summary takes its own Enter.
+    // A focused button or summary takes its own Enter, and the words of a
+    // reminder, shown by the focus, drop it.
     // (Safari has no HTMLSummaryElement.)
-    const onButton = target instanceof Element && target.matches("button, summary");
+    const onButton = target instanceof Element && target.matches("button, summary, .reminded");
     const main = onButton || sheet ? null : mainButton();
     if (main) {
       event.preventDefault();

@@ -779,7 +779,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a one-face card: one side" (fmap Side.standing bears) [Side.MkCurrent]
     Spec.assertEqWith s "a one-face card: one card, unlabelled" (count ('f' :| "aced") sheet + count ('<' :| "article") sheet + count ('f' :| "ace-label") sheet) 0
 
-  Spec.it s "CR 207.2a the sheet marks reminder text, and none where a face says nothing else" $ do
+  Spec.it s "CR 207.2a / 305.6 the sheet marks what reminder text explains, and a land's own mana ability as none" $ do
     let sheetOf name = do
           printing <- S.printingOf s registry name
           let (oid, gs) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
@@ -794,16 +794,22 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           says name sheet "<p>(<span class=\"ms\""
           Spec.assertBool s (not (Text.isInfixOf (Text.pack "class=\"reminder\"") sheet)) (name <> ": nothing marked")
     angel <- sheetOf "Serra Angel"
-    says "Serra Angel" (angel False) "<p>Flying</p><p>Vigilance<span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></p>"
+    says "Serra Angel" (angel False) "<p>Flying</p><p><span class=\"reminded\" role=\"button\" tabindex=\"0\"><span class=\"term\">Vigilance</span><span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></span></p>"
     forest <- sheetOf "Forest"
     unmarked "Forest" (forest False)
     unmarked "Forest under the out-of-date note" (forest True)
     savannah <- sheetOf "Savannah"
     unmarked "Savannah" (savannah False)
+    triome <- sheetOf "Ketria Triome"
+    says "Ketria Triome's mana" (triome False) "<p>(<span class=\"ms\""
+    says "Ketria Triome's cycling" (triome False) "<span class=\"term\">Cycling <span class=\"ms ms-generic\""
+    Spec.assertEqWith s "Ketria Triome: only cycling marked" (Text.count (Text.pack "class=\"reminded\"") (triome False)) 1
+    arbor <- sheetOf "Dryad Arbor"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "class=\"reminded\"") (arbor False))) "Dryad Arbor: nothing marked"
     saga <- sheetOf "The Mending of Dominaria"
-    says "a Saga" (saga False) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)</span></p><p>I, II"
+    says "a Saga" (saga False) "<p><span class=\"reminded\" role=\"button\" tabindex=\"0\"><span class=\"term marker\"><span aria-hidden=\"true\">(\x2026)</span><span class=\"sr-only\">Reminder text</span></span><span class=\"reminder\">(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)</span></span></p><p>I, II"
     scientists <- sheetOf "Those Old Scientists"
-    says "Those Old Scientists" (scientists False) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw</span></p><p class=\"reminder\"><span class=\"reminder\">step, add a lore counter. Sacrifice after III.)</span></p><p>I "
+    says "Those Old Scientists" (scientists False) "<p><span class=\"reminded\" role=\"button\" tabindex=\"0\"><span class=\"term marker\"><span aria-hidden=\"true\">(\x2026)</span><span class=\"sr-only\">Reminder text</span></span><span class=\"reminder\">(As this Saga enters and after your draw</span></span></p><p><span class=\"reminded\" role=\"button\" tabindex=\"0\"><span class=\"term marker\"><span aria-hidden=\"true\">(\x2026)</span><span class=\"sr-only\">Reminder text</span></span><span class=\"reminder\">step, add a lore counter. Sacrifice after III.)</span></span></p><p>I "
 
   Spec.it s "CR 604.1 an ability a permanent's own static ability grants it reads as printed: a Sliver and Gobhobbler Rats alone"
     . Foldable.for_ ["Gobhobbler Rats", "Sentinel Sliver"]

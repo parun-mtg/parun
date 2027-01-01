@@ -233,11 +233,11 @@ spec s =
             Spec.assertEqWith s "offered" (Html.labelled (Text.pack "button") (Text.pack "See deck") shown >>= \path -> Html.handler (Text.pack "click") path shown) (Just Builder.MkToggleDeck)
             Spec.assertEqWith s "shown" (fmap (\x -> Text.isInfixOf x (page switched)) [Text.pack "class=\"builder-body deck-shown\"", Text.pack "Back to cards"]) [True, True]
 
-          Spec.it s "CR 207.2a the card being read marks its reminder text, a face of nothing else none" $ do
+          Spec.it s "CR 207.2a the card being read marks the words its reminder text explains, and a land's mana ability as none" $ do
             let read' said = page (tap (Builder.MkRead bolt) (Builder.withIndex (Seq.fromList [(card "Lightning Bolt") {CardIndex.faces = [printed "Lightning Bolt" said]}]) fresh))
                 vigilance = read' ["Flying", "Vigilance (Attacking doesn't cause this creature to tap.)"]
                 forest = read' ["({T}: Add {G}.)"]
-            Spec.assertBool s (Text.isInfixOf (Text.pack "<p class=\"rules\">Flying</p><p class=\"rules\">Vigilance<span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></p>") vigilance) (Text.unpack vigilance)
+            Spec.assertBool s (Text.isInfixOf (Text.pack "<p class=\"rules\">Flying</p><p class=\"rules\"><span class=\"reminded\" role=\"button\" tabindex=\"0\"><span class=\"term\">Vigilance</span><span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></span></p>") vigilance) (Text.unpack vigilance)
             Spec.assertBool s (Text.isInfixOf (Text.pack "<p class=\"rules\">(<span class=\"ms\"") forest) (Text.unpack forest)
 
           Spec.it s "shows the rules text of the card being read" $ do
