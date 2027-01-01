@@ -720,7 +720,7 @@ section 6 says what is out of scope and why.
 | The Good Time Sleuth | UNK | Not yet | A pile of permanents and a library card shuffled and manifested, and one chosen in secret to turn into a Demon | #16731 |
 | The Grand Calcutron | ULST, UST | Impossible | A hand that is an ordered row of revealed cards |  |
 | The Harvester | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Herald of Numot | UNK | Not yet | A token card shuffled into a library, as Bone Rattler and Gunk Slug want | #16663 |
+| The Herald of Numot | UNK | Impossible | A token card shuffled into a library, as Bone Rattler and Gunk Slug want |  |
 | The Highland Runner | UNK | Not yet | A commander that stops being one, shuffled into a library | #16731 |
 | The Horizon Seeker | UNK | Not yet | How many differently named keywords and ability words are among some objects | #16731 |
 | The Hunter | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -802,7 +802,7 @@ section 6 says what is out of scope and why.
 | Through the Wormhole | OUNK | Impossible | What a player says, does, knows or is |  |
 | Ticking Mime Bomb | UNF | Impossible | People outside the game |  |
 | Time Machine | UNH | Impossible | An effect that waits for the next game |  |
-| Time Sidewalk | CMB1, CMB2 | Not yet | Token cards, as Bone Rattler and Gunk Slug want on #16663 | #16678 |
+| Time Sidewalk | CMB1, CMB2 | Impossible | Token cards, as Bone Rattler and Gunk Slug want |  |
 | Tinfoil Helm | UNK | Not yet | Protection from hybrid mana, and a player with a conspiracy in the command zone | #16731 |
 | Toofer, Keeper of the Full Grip | MB2 | Not yet | Card advantage, each player's cards counted before a spell was cast and after it resolves | #16691 |
 | Topdeck the Halls | HHO | Impossible | Foils, promos and alternate frames or art |  |
