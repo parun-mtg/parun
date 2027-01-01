@@ -1,0 +1,166 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Specialize",
+          "value": {
+            "condition": {
+              "type": "LandsAtLeast",
+              "value": 6
+            },
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 3
+                }
+              ]
+            },
+            "forms": [
+              {
+                "key": "White",
+                "value": "Lukamina, Hawk Form"
+              },
+              {
+                "key": "Blue",
+                "value": "Lukamina, Crocodile Form"
+              },
+              {
+                "key": "Black",
+                "value": "Lukamina, Scorpion Form"
+              },
+              {
+                "key": "Red",
+                "value": "Lukamina, Wolf Form"
+              },
+              {
+                "key": "Green",
+                "value": "Lukamina, Bear Form"
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Lukamina, Moon Druid",
+      "oracleText": "Wild Shape — Specialize {3}. Activate only if you control six or more lands.\nWhen Lukamina enters, if you cast it, seek a land card with a basic land type.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "WasCastFrom",
+                "value": {}
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "RandomCard",
+                            "value": {
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Land"
+                                  },
+                                  {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Plains"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Island"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Swamp"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Mountain"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Forest"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "zone": "Library"
+                            }
+                          },
+                          "zone": "Hand"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Druid"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

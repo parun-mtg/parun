@@ -22,7 +22,6 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.Bolster as Bolster
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
@@ -141,6 +140,7 @@ import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SpecializeInto as SpecializeInto
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Surveil as Surveil
@@ -422,8 +422,8 @@ data Effect card ability
     SetHalfLocked SetHalfLocked.SetHalfLocked
   | -- | CR 702.100b / 702.149c: put a +1/+1 counter on it, and it evolves or trains if any land.
     CounterAndMark (PermanentActed.PermanentActed () () () () SlotName.SlotName)
-  | -- | Alchemy's "perpetually specializes": the source becomes the card of this name, in every zone.
-    Specialize CardName.CardName
+  | -- | Alchemy's "perpetually specializes" and "unspecializes": it becomes another card, in every zone.
+    Specialize SpecializeInto.SpecializeInto
   | -- | CR 702.134a / 702.134c: a +1/+1 counter, the creature mentored even if none lands.
     Mentor SlotName.SlotName
   | -- | CR 702.189a / 702.189b: add the mana and record that this ability's controller firebent.

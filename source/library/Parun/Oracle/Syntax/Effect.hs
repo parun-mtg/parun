@@ -749,6 +749,7 @@ units place =
         spanning 2 (settled (Payment.either_ place sentence)),
         spanning 2 (settled (Payment.conceded place unless sentence)),
         spanning 2 (settled (Conditional.failing place told sentence)),
+        spanning 2 (settled (Conditional.reverting place)),
         spanning 1 (settled (Grammar.only Paying.freely)),
         (spanning 2 (settled (Paying.gated sentence))) {branched = True},
         (spanning 2 (Paying.prompting modal)) {closing = True},

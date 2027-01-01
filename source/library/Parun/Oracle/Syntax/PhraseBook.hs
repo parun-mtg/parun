@@ -632,6 +632,20 @@ entries =
     entry "you may pay {0} rather than pay the unearth cost of the first unearth ability you activate each turn" . Governed . forbidding PlayerRelation.You . PlayerEffect.AlternativeKeywordCost $
       AlternativeKeywordCost.MkAlternativeKeywordCost {AlternativeKeywordCost.criterion = Filter.And [], AlternativeKeywordCost.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, AlternativeKeywordCost.grantedBy = KeywordDesignator.OfFamily KeywordFamily.Unearth, AlternativeKeywordCost.onlyFirst = Just (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))},
     entry "you have a boon" (Asked (least 1 (Quantity.Boons you))),
+    after [slot "sought"] "choose one of those cards and shuffle the rest into your library" $
+      Instructed
+        [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong (amongst (slot "sought") HowMany.one (Filter.And [])), BindObjects.slot = chosen, BindObjects.act = Nothing},
+          Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just you, ShuffleIntoLibrary.ref = those (slot "sought") (Filter.Not (Filter.IsBound chosen)), ShuffleIntoLibrary.slot = Nothing}
+        ],
+    entry "seek an instant or sorcery card with mana value 3 or less. until end of turn, you may cast that card without paying its mana cost" $
+      let free = FreeCast.MkFreeCast {FreeCast.spells = Filter.IsBound (slot "sought"), FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Just Zone.Hand, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited, FreeCast.asThoughFlash = False}
+          cheap = Filter.And [Filter.Or (fmap Filter.HasCardType [CardType.Instant, CardType.Sorcery]), Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 3))]
+       in Instructed [placing (seeking you cheap (Quantity.Literal 1)) Zone.Hand (Just (slot "sought")) EntryRiders.defaultValue, Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = Duration.UntilEndOfTurn, AffectPlayers.players = AffectedPlayers.Named you, AffectPlayers.effect = PlayerEffect.PayRatherThanManaCost free}],
+    let kept f = TargetSlot.upTo 1 Pool.CardsInExile (Just (Filter.And [f, Filter.IsExiledWithSource ExiledPile.OwnAbilities]))
+     in aiming [(slot "target", kept (Filter.HasCardType CardType.Creature)), (slot "target2", kept (Filter.Or (fmap Filter.HasCardType [CardType.Instant, CardType.Sorcery])))] "choose up to one target creature card and up to one target instant or sorcery card from among cards exiled with ~. conjure a duplicate of each of those cards into your hand" $
+          Instructed [duplicating (ObjectRef.AllOf (ObjectRef.InSlot (slot "target") :| [ObjectRef.InSlot (slot "target2")])) (Quantity.Literal 1) (slot "conjured") you],
+    after [slot "sought"] "conjure two duplicates of it into your graveyard" $
+      Instructed [case duplicating (ObjectRef.InSlot (slot "sought")) (Quantity.Literal 2) (slot "conjured") you of Effect.Conjure c -> Effect.Conjure c {Conjure.destination = ConjureDestination.Graveyard}; e -> e],
     after [slot "conjured"] "that card is on the battlefield" . Asked . least 1 . Quantity.Count $ standing (Filter.IsBound (slot "conjured")),
     entry "you have fewer cards in hand than the number of basic land types among lands you control" . Asked . Condition.Compares $
       Compares.MkCompares
@@ -644,6 +658,11 @@ entries =
       Instructed [sizing (-1) (ObjectRef.InSlot Target.selfSlot), moving Zone.Battlefield (ObjectRef.InSlot Target.selfSlot) (Just Zone.Graveyard) LibraryPlacement.defaultValue],
     entry "you cast your second noncreature spell in a turn" . Happens . TriggerCondition.SpellCast $
       (SpellCast.matching (Filter.And [yours, Filter.Not (Filter.HasCardType CardType.Creature)])) {SpellCast.ordinal = Just 2},
+    aiming [(slot "target", TargetSlot.required Pool.CardsInExile (Just (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsExiledWithSource ExiledPile.OwnAbilities])))] "target creature card exiled with ~ perpetually loses all abilities and has base power and toughness 1/1" $
+      Instructed
+        [ perpetually (Modification.LoseAllAbilities Nothing) (ObjectRef.InSlot (slot "target")),
+          perpetually (Modification.SetBasePowerToughness SetBasePowerToughness.MkSetBasePowerToughness {SetBasePowerToughness.power = Just (Quantity.Literal 1), SetBasePowerToughness.toughness = Just (Quantity.Literal 1)}) (ObjectRef.InSlot (slot "target"))
+        ],
     entry "other creatures you control of the chosen type and creature cards of that type in your hand perpetually get +1/+1" $
       let kin = [Filter.HasCardType CardType.Creature, Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)]
           held = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Just (Filter.And kin)}
@@ -747,6 +766,16 @@ entries =
             [ placing (exiledWith Nothing) Zone.Battlefield (Just them) EntryRiders.defaultValue,
               Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword Keyword.Haste, ModifyTarget.ref = ObjectRef.InSlot them, ModifyTarget.each = Nothing},
               Reflexive.delay ((Onset.Immediately, Nothing), ending) Nothing (Reflexive.taking [Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot them) Sacrificer.EffectController Nothing Nothing)])
+            ],
+    -- The mana value is the card's in the graveyard (Sister Hospitaller's ruling, CR
+    -- 608.2h).
+    after [slot "returned"] "it gains haste. if its mana value is 4 or greater, sacrifice it at the beginning of your next end step" $
+      let it = ObjectRef.InSlot (slot "returned")
+          ending = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn you))
+          dear = least 4 (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Quantity.Measure Measure.ManaValue)))
+       in Told
+            [ clause [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword Keyword.Haste, ModifyTarget.ref = it, ModifyTarget.each = Nothing}],
+              (clause [Reflexive.delay ((Onset.Immediately, Nothing), ending) Nothing (Reflexive.taking [Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect it Sacrificer.EffectController Nothing Nothing)])]) {Clause.condition = Just dear}
             ],
     entry "with one or more oil counters on it" (Described (bearing (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "oil"))))),
     entry "conjure X duplicates of it into exile, where X is the number of oil counters on it. those duplicates perpetually get +X/+X. then shuffle those duplicates into your library" $

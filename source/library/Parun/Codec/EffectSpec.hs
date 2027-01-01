@@ -291,6 +291,7 @@ import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
+import qualified Parun.Types.SpecializeInto as SpecializeInto
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
@@ -2581,8 +2582,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Specialize (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind")))
-      " {\"type\":\"Specialize\",\"value\":\"Alora, Cheerful Mastermind\"} "
+      (Effect.Specialize SpecializeInto.MkSpecializeInto {SpecializeInto.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), SpecializeInto.form = Just (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind"))})
+      " {\"type\":\"Specialize\",\"value\":{\"form\":\"Alora, Cheerful Mastermind\",\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "BecomeProtector" $
     CommonSpec.assertJsonCodec
       s

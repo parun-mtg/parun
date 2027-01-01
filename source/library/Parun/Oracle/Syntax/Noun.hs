@@ -707,6 +707,8 @@ qualifiers kind number =
             (_, Oracle.Filter.Plural) -> Grammar.exactly " with {X} in their mana costs" (Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol),
           -- CR 702.29e.
           Grammar.exactly " with a cycling ability" (Filter.HasKeywordFamily KeywordFamily.Cycling),
+          -- CR 305.6.
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " with a basic land type"; Oracle.Filter.Plural -> " with basic land types") (Filter.Or (fmap (Filter.HasSubtype . Subtype.Listed) [ListedSubtype.Plains, ListedSubtype.Island, ListedSubtype.Swamp, ListedSubtype.Mountain, ListedSubtype.Forest])),
           -- CR 702.177a.
           Grammar.exactly (case number of Oracle.Filter.Singular -> " with an exhaust ability"; Oracle.Filter.Plural -> " with exhaust abilities") (Filter.HasKeyword Keyword.Exhaust),
           Grammar.before " with " measured,

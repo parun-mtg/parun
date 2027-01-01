@@ -1,6 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- Alchemy's "perpetually specializes": a permanent becomes another card.
+-- Alchemy's "perpetually specializes" and "unspecializes": a card becomes another.
 module Parun.Engine.Event.Specialize where
 
 import qualified Control.Monad as Monad
@@ -14,7 +14,9 @@ import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ComponentCard as ComponentCard
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -48,6 +50,18 @@ specialize oid form = do
           became = specialized form snapshot oid object gs
        in Game.supersedeStoredCopies (Set.singleton oid) gs {GameState.objects = Map.insert oid became (GameState.objects gs)}
     State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Specialize oid Nothing Nothing [] Nothing)))
+
+-- This card becomes what it was before it specialized: the printing beneath, its
+-- own copiable values being put aside. A card that never specialized, such as a
+-- Clone that was a copy of a form, is left as it is and nothing happened:
+-- docs/decisions/what-a-creature-that-specializes-keeps.md.
+unspecialize :: ObjectId.ObjectId -> Game.Type.Game ()
+unspecialize oid = State.modify' $ \gs ->
+  let printed pid = foldMap (foldMap (Set.singleton . Face.name) . Card.faces) (Game.cardOfPrinting pid gs)
+      became object = case (Object.source object, Object.duplicate object) of
+        (Source.OfCard pid, Just values) | Set.disjoint (printed pid) (PC.names values) -> object {Object.duplicate = Nothing, Object.face = Nothing}
+        _ -> object
+   in gs {GameState.objects = Map.adjust became oid (GameState.objects gs)}
 
 -- `specialize`'s object, `snapshot` being the printing's values.
 --

@@ -2017,6 +2017,10 @@ library
     Parun.Codec.SpecialAction
     Parun.Codec.SpecialActionSpec
     Parun.Codec.Specialize
+    Parun.Codec.SpecializeCondition
+    Parun.Codec.SpecializeConditionSpec
+    Parun.Codec.SpecializeInto
+    Parun.Codec.SpecializeIntoSpec
     Parun.Codec.SpecializeSpec
     Parun.Codec.SpeedDecrease
     Parun.Codec.SpeedDecreaseSpec
@@ -4230,6 +4234,8 @@ library
     Parun.Types.SourcePlayer
     Parun.Types.SpecialAction
     Parun.Types.Specialize
+    Parun.Types.SpecializeCondition
+    Parun.Types.SpecializeInto
     Parun.Types.SpeedDecrease
     Parun.Types.SpellCast
     Parun.Types.SpellExile

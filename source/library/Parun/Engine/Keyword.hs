@@ -290,6 +290,8 @@ import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Specialize as Specialize
+import qualified Parun.Types.SpecializeCondition as SpecializeCondition
+import qualified Parun.Types.SpecializeInto as SpecializeInto
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
@@ -1672,7 +1674,19 @@ specialize spec =
       becoming index (_, name) =
         Mint.mandatoryIf
           (Condition.Compares (Compares.MkCompares (Quantity.InSlot (Binding.additionalCostChosen 0)) Comparison.Exactly (Quantity.Literal index)))
-          (Seq.singleton (Effect.Specialize name))
+          (Seq.singleton (Effect.Specialize SpecializeInto.MkSpecializeInto {SpecializeInto.ref = ObjectRef.InSlot Binding.triggerSource, SpecializeInto.form = Just name}))
+      only condition = ActivationRestriction.OnlyIf . Condition.Compares $ case condition of
+        -- Life compared from below, the least being the greatest negated.
+        SpecializeCondition.LifeAtMost n ->
+          Compares.MkCompares
+            (Quantity.Count (Count.MkCount (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Filter.And []) (Aggregation.Greatest (Quantity.Arithmetic (Arithmetic.Negate (Quantity.LifeTotal PlayerRef.Candidate))))))
+            Comparison.AtLeast
+            (Quantity.Literal (negate (toInteger n)))
+        SpecializeCondition.LandsAtLeast n ->
+          Compares.MkCompares
+            (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.HasCardType CardType.Land, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]) Aggregation.Members))
+            Comparison.AtLeast
+            (Quantity.Literal (toInteger n))
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = foldMap (pure . CostChoice.MkCostChoice . fmap discarding) (NonEmpty.nonEmpty forms),
           ActivatedAbility.cost = Specialize.cost spec,
@@ -1680,7 +1694,7 @@ specialize spec =
             Mint.oneModeOf Map.empty (Seq.fromList (zipWith becoming [0 ..] forms)),
           ActivatedAbility.maximumX = [],
           ActivatedAbility.definedX = Nothing,
-          ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
+          ActivatedAbility.restrictions = ActivationRestriction.SorcerySpeed : foldMap (pure . only) (Specialize.condition spec),
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,
@@ -1816,6 +1830,11 @@ commandZoneAbilitiesOf = handAbilitiesOf . Set.filter (Set.member Zone.Command .
 -- second instance has nothing left to do once the first has resolved.
 graveyardAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 graveyardAbilitiesOf = Foldable.concatMap graveyardAbilitiesFor . Set.toAscList
+
+-- CR 113.6b: the minted battlefield abilities whose keyword states the graveyard
+-- too (statedZones). As commandZoneAbilitiesOf, not a second copy of them.
+buriedAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+buriedAbilitiesOf = battlefieldAbilitiesOf . Map.filterWithKey (\keyword _ -> Set.member Zone.Graveyard (statedZones keyword))
 
 graveyardAbilitiesFor :: Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 graveyardAbilitiesFor keyword = fmap (mintedBy keyword) (KeywordExpansion.fromGraveyard (expansionOf keyword))
@@ -4355,7 +4374,8 @@ countsActivations =
    in Foldable.any counted . restrictionsOf
 
 -- CR 113.6b: the zones rule 702 says the ability a keyword stamps functions
--- from (CR 702.57a, 702.49a, 702.49d), empty where it names none.
+-- from (CR 702.57a, 702.49a, 702.49d), or its own text does (Karlach, Raging
+-- Tiefling), empty where neither names any.
 statedZones :: Keyword.Keyword -> Set.Set Zone.Zone
 statedZones keyword = case keyword of
   Keyword.Forecast -> Set.singleton Zone.Hand
@@ -4363,6 +4383,7 @@ statedZones keyword = case keyword of
     NinjutsuVariant.Plain -> Set.singleton Zone.Hand
     NinjutsuVariant.Commander -> Set.fromList [Zone.Hand, Zone.Command]
     NinjutsuVariant.FixedCommander -> Set.fromList [Zone.Hand, Zone.Command]
+  Keyword.Specialize spec | Specialize.fromGraveyard spec -> Set.fromList [Zone.Battlefield, Zone.Graveyard]
   _ -> Set.empty
 
 -- CR 400.7b / 113.6: does any ability this keyword represents function on the

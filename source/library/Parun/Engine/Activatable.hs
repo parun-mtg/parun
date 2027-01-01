@@ -146,7 +146,7 @@ abilitiesForGiven pcs offBoard oid gs =
         -- and are payable only there. The keywords are the projection's:
         -- data/scenarios/copy's "CR 707.2 a graveyard card offers the embalm of
         -- what it is a copy of" proves it.
-        Just Zone.Graveyard -> Keyword.graveyardAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Graveyard oid gs
+        Just Zone.Graveyard -> Keyword.graveyardAbilitiesOf cardKeywords <> Keyword.buriedAbilitiesOf (PC.keywords offProjected) <> zoneAbilitiesOf offProjected Zone.Graveyard oid gs
         -- CR 114.4 and 902.7. zoneAbilitiesOf narrows to the objects CR 113.6p
         -- names, so a commander or a dungeon card sharing this zone offers only
         -- a row that states it (CR 113.6b).
