@@ -91,7 +91,7 @@ spec s registry = Spec.describe s "Parun.Scenario.Puzzle" $ do
     puzzle <- decoded s attackFirst
     cards <- traverse (S.cardOf s registry) ["Goblin Piker", "Mountain"]
     let options = PlayOptions.none {PlayOptions.goldfish = Set.fromList [1, 2]}
-        ended goal = fmap (fmap (\(result, gs) -> (result, TurnRegisters.turnNumber (GameState.turn gs)))) (Command.branch (const (pure Nothing)) (pure Nothing) (const (pure ())) (const []) (pure ()) (pure options) Sample.known (S.fixtureRegistry cards) goal (Puzzle.played puzzle) 0 (Generator.key (S.seeded 7)))
+        ended goal = fmap (fmap (\(result, gs) -> (result, TurnRegisters.turnNumber (GameState.turn gs)))) (Command.branch (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known (S.fixtureRegistry cards) goal (Puzzle.played puzzle) 0 (Generator.key (S.seeded 7)))
     stopped <- ended (Just (Goal.WinBy 1))
     survived <- ended (Just (Goal.SurviveTo 3))
     onward <- ended Nothing
@@ -105,7 +105,7 @@ spec s registry = Spec.describe s "Parun.Scenario.Puzzle" $ do
     let noted :: Answerer.Answerer (Asked.Asked GameState.GameState) (State.StateT (Seq.Seq Phase.Phase) IO)
         noted = Answerer.MkAnswerer (\asked -> Scenario.quietAnswer (Asked.prompt asked) <$ State.modify' (|> TurnRegisters.phase (GameState.turn (Asked.game asked))))
         halting gs = TurnRegisters.turnNumber (GameState.turn gs) > 1
-    (_, phases) <- State.runStateT (Scenario.branch (\_ _ -> pure ()) const (Registry.hoist Trans.lift registry) 0 halting noted (Puzzle.played puzzle)) Seq.empty
+    (_, phases) <- State.runStateT (Scenario.branch const (Registry.hoist Trans.lift registry) 0 halting noted (Puzzle.played puzzle)) Seq.empty
     Spec.assertEqWith s "the first question" (Seq.lookup 0 phases) (Just Phase.PrecombatMain)
 
 -- One case per file under data/puzzles.
@@ -151,7 +151,7 @@ scripted registry puzzle script = do
       bot = Command.answerer registry (const (pure Nothing)) (pure Nothing) (const (pure ())) (IORef.readIORef memories) aim (pure ()) (Command.timed 0) (pure options) Sample.known 2
       seats = Map.fromList [(Puzzle.solver, Answerer.MkAnswerer (pure . script . Asked.prompt)), (S.bob, bot)]
       decided = (/= Nothing) . Puzzle.judge (Puzzle.Type.goal puzzle) Puzzle.solver
-  ended <- Game.playing (S.seeded 7) (Scenario.branch (\_ _ -> pure ()) const (Game.reference registry) 0 decided (Game.consulting registry seats) (Puzzle.played puzzle))
+  ended <- Game.playing (S.seeded 7) (Scenario.branch const (Game.reference registry) 0 decided (Game.consulting registry seats) (Puzzle.played puzzle))
   pure (ended >>= either (Left . Scenario.render) Right)
 
 decoded :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> IO Puzzle.Type.Puzzle

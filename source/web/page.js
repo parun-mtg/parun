@@ -1523,8 +1523,8 @@ function unkey() {
 // Gives the main button Enter, then numbers 1 to 9 and 0 the buttons an open
 // card sheet offers, then, unless it is over the table, the prompt's: in the order
 // shown, but the main button, any with a key of the view's, the damage
-// rows' amounts, cards' tiles, the buttons reading a card, those asking the
-// bot and the menu beside Pass. A prompt's numbers follow its own
+// rows' amounts, cards' tiles, the buttons reading a card and the menu
+// beside Pass. A prompt's numbers follow its own
 // buttons, so the same kind of prompt numbers alike; a meaning that recurs
 // has its letter.
 function rekey() {
@@ -1536,7 +1536,7 @@ function rekey() {
   const main = sheet ? null : mainButton();
   if (main && !main.hasAttribute("aria-keyshortcuts")) give(main, "Enter");
   const candidates = [...root.querySelectorAll(".sheet-backdrop:not(.peek) .sheet-actions button"), ...(sheet ? [] : root.querySelectorAll(".prompt button"))];
-  const numbered = Array.from(candidates).filter((button) => button !== main && !button.disabled && !button.hasAttribute("aria-keyshortcuts") && !button.closest(".segmented, .stepper, .auto-pass, .advice") && !button.matches(".card, .read, .advise"));
+  const numbered = Array.from(candidates).filter((button) => button !== main && !button.disabled && !button.hasAttribute("aria-keyshortcuts") && !button.closest(".segmented, .stepper, .auto-pass") && !button.matches(".card, .read"));
   // Buttons that are numbers themselves (choosing X) each take their own digit.
   if (numbered.length > 0 && numbered.every((button) => /^\d+$/.test(button.textContent))) {
     for (const button of numbered) if (/^\d$/.test(button.textContent)) give(button, button.textContent);

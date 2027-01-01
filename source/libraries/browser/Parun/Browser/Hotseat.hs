@@ -20,32 +20,23 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.DeckList as DeckList
-import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Exceptions.Abandoned as Abandoned
 import qualified Parun.Exceptions.Conceded as Conceded
-import qualified Parun.Exceptions.Interrupted as Interrupted
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.Leaving as Leaving
 import qualified Parun.Exceptions.Unseated as Unseated
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Play.Advice as Advice
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
-import qualified Parun.Play.Generator as Generator
-import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Protocol as Protocol
-import qualified Parun.Play.Record as Record
-import qualified Parun.Play.Search.Aim as Aim
-import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
@@ -80,7 +71,6 @@ import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Ending as Ending
-import qualified Parun.Web.History as History
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
@@ -92,21 +82,6 @@ import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Seating as Seating
 import qualified Parun.Web.Spectator as Spectator
 import qualified Parun.Web.Stops as Stops
-import qualified Parun.Web.Suggestion as Suggestion
-
--- | What asks the bot what it would do at the question pending
--- (Parun.Play.Advice).
-data Advisor = MkAdvisor
-  { standing :: IO Web.Question.Advice,
-    becomes :: Web.Question.Advice -> IO (),
-    -- | The bot's answer, or why it gives none, once it has thought, waiting
-    -- on this at each step.
-    consult :: IO () -> IO (Either Text.Text R.Reply)
-  }
-
--- | No bot to ask: a guest's page.
-unadvised :: Advisor
-unadvised = MkAdvisor {standing = pure Web.Question.MkUnoffered, becomes = const (pure ()), consult = const (pure (Left Text.empty))}
 
 -- | What the player chose on leaving a game for the home screen.
 data Leave
@@ -210,13 +185,6 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
         -- The depth of the game the last prompt was asked in.
         depthRef <- IORef.newIORef 0
         runRef <- IORef.newIORef ([], False)
-        -- What the bot is asked at the prompt pending, how it answers, and
-        -- its answer as a recording writes it.
-        adviceRef <- IORef.newIORef Web.Question.MkUnoffered
-        consultRef <- IORef.newIORef (const (pure (Left Text.empty)))
-        disputedRef <- IORef.newIORef Nothing
-        -- What the bot would keep in each seat here's place (Advice.followed).
-        followedRef <- IORef.newIORef Map.empty
         -- The shortcut being proposed or reviewed (Change.repeating).
         shortcutRef <- IORef.newIORef Nothing
         let catalog = Browser.catalogOf registry
@@ -391,49 +359,6 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                     breathe,
                   Observer.after = \_ _ -> pure ()
                 }
-            -- Asked in a game against bots alone: not while another browser
-            -- plays a seat or watches.
-            advisor =
-              MkAdvisor
-                { standing = do
-                    seats <- seatedNow
-                    watchers <- present others
-                    if Map.null (Seating.remote seats) && Foldable.null watchers && not (Map.null (PlayOptions.bots (Seating.options started seats))) then IORef.readIORef adviceRef else pure Web.Question.MkUnoffered,
-                  becomes = IORef.writeIORef adviceRef,
-                  consult = \resting -> IORef.readIORef consultRef >>= \ask -> ask resting
-                }
-            -- Each prompt put to the bot where the player asks, and the game
-            -- so far saved once they answer one they say it gets wrong.
-            watchAdvice underway =
-              Observer.MkObserver
-                { Observer.before = \asked -> Game.underneath $ do
-                    IORef.writeIORef disputedRef Nothing
-                    case AskedOf.deciderOf (Asked.prompt asked) of
-                      Nothing -> IORef.writeIORef adviceRef Web.Question.MkUnoffered
-                      Just seat -> do
-                        IORef.writeIORef adviceRef Web.Question.MkOffered
-                        IORef.writeIORef consultRef $ \resting -> do
-                          memory <- Map.findWithDefault Sample.blank seat <$> Command.memoriesNow underway
-                          followed <- Map.findWithDefault Aim.nothingKept seat <$> IORef.readIORef followedRef
-                          key <- Key.fresh
-                          thought <- Advice.advise (Registry.hoist (pure . Identity.runIdentity) registry) (BotSettings.botPlay BotSettings.defaultBot) pooled memory followed resting (Command.timed (PlayOptions.thinkLimit started)) (Generator.fromKey key) seat asked
-                          Traversable.for thought $ \answer ->
-                            Protocol.encodeAnswer (Asked.prompt asked) answer <$ IORef.writeIORef disputedRef (Just (Record.answerOf (Command.labelled underway) asked answer)),
-                  Observer.after = \asked answer -> Game.underneath $ do
-                    stood <- standing advisor
-                    theirs <- IORef.readIORef disputedRef
-                    case (stood, theirs) of
-                      (Web.Question.MkAdvised _ True, Just wrong) -> do
-                        played' <- Command.soFar underway
-                        (epoch, ahead) <- Browser.clock
-                        Browser.download (History.fileNamed "misplay" epoch ahead) (Command.rendered (Record.disputed wrong played'))
-                      _ -> pure ()
-                    IORef.writeIORef adviceRef Web.Question.MkUnoffered
-                    IORef.writeIORef consultRef (const (pure (Left Text.empty)))
-                    seats <- seatedNow
-                    Foldable.for_ (Monad.mfilter (\x -> Set.member x (Seating.here seats)) (AskedOf.deciderOf (Asked.prompt asked))) $ \seat ->
-                      IORef.modifyIORef' followedRef (\m -> Map.insert seat (Advice.followed asked answer (Map.findWithDefault Aim.nothingKept seat m)) m)
-                }
             -- A shortcut told of once its terms are settled, ahead of the
             -- decision it leaves the game at, whose view its line sums up;
             -- not told again where the game is being made again.
@@ -483,7 +408,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                     now <- seatedNow
                     Monad.unless (Set.member seat (Seating.here now)) (Exception.Extra.throw Unseated.MkUnseated)
                     pure left
-               in timed seat (Exception.handle (\Unseated.MkUnseated -> pure Nothing) . exchange catalog page advisor seatRef leaving' (Monad.void . concedeAt request)) request
+               in timed seat (Exception.handle (\Unseated.MkUnseated -> pure Nothing) . exchange catalog page seatRef leaving' (Monad.void . concedeAt request)) request
             -- The page stays live while another browser's seat decides,
             -- and while the engine works; a guest conceding at its own
             -- question leaves at once.
@@ -566,7 +491,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
               banksNow = banks,
               hands = \seat taker link -> hand seat taker link >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts)
             }
-        (reached, (scenario, picked)) <- hearingGuests (played (Protocol.resumed next replayed keep (unrefused (departing answered))) next keep (\underway -> [watchShortcut, Link.deciding movedOn, watchPending, watchAdvice underway]) breathe playing pooled)
+        (reached, (scenario, picked)) <- hearingGuests (played (Protocol.resumed next replayed keep (unrefused (departing answered))) next keep [watchShortcut, Link.deciding movedOn, watchPending] breathe playing pooled)
         finished <- IORef.readIORef seatRef
         watching <- IORef.readIORef watchRef
         sent <- IORef.readIORef guestsRef
@@ -665,10 +590,9 @@ keepingLevel levelRef seatRef run = Exception.finally run (IORef.readIORef seatR
 -- `catalog`, and the home screen is through `leave`, given the board the
 -- question shows. Each tap made while the board was only watched is handled as
 -- then (heedTaps). A concession (Web.Question.MkConceded) goes to `concede`,
--- the question left unanswered. The bot is asked what it would do through
--- `advisor`.
-exchange :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> Advisor -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> Protocol.Exchange IO
-exchange catalog page advisor seatRef leave concede request =
+-- the question left unanswered.
+exchange :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> Protocol.Exchange IO
+exchange catalog page seatRef leave concede request =
   let -- The taps made while the seat watched, handled as then (Seat.heed).
       heedWatched = Browser.flush page >>= heedTaps catalog page seatRef leave concede
       untilReady = Browser.next page >>= \(event, _) -> Monad.unless (event == Screen.MkQuestion Web.Question.MkReady) untilReady
@@ -684,14 +608,11 @@ exchange catalog page advisor seatRef leave concede request =
         -- The printed texts may have come since it was read.
         let reading = Applicative.liftA2 (\r again -> again {Web.Card.choice = Web.Card.choice r}) before (before >>= \r -> Seat.readingOf held catalog pending (Web.Card.object r) (Web.Card.pinned r))
         shownClocks <- facesOf state
-        stood <- standing advisor
         let asked = Question.seat (Request.question pending)
-            texts = foldMap (Web.Card.written (Catalog.cardNamed catalog)) (Request.view pending)
-            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) texts (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state) (Seat.yieldsOf asked state) stood
+            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written (Catalog.cardNamed catalog)) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state) (Seat.yieldsOf asked state)
         IORef.writeIORef seatRef state {Seat.onScreen = Just (Just pending, screen)}
         Browser.display page . fmap Screen.MkQuestion $ Web.Question.view (Seat.names state) pending screen
-        -- Thought through, the question is drawn again, saying what of it.
-        (event, value) <- if stood == Web.Question.MkThinking then (Screen.MkQuestion Web.Question.MkUnadvise, Text.empty) <$ ponder page advisor (Suggestion.worded (Seat.names state) texts pending) else Browser.next page
+        (event, value) <- Browser.next page
         case event of
           Screen.MkQuestion (Web.Question.MkRead object)
             | Just r <- Seat.readingOf held catalog pending object True -> askingPrinted page Screen.MkQuestion [Web.Question.MkRead object] >> asking pending picked (Just r) focus typed
@@ -708,13 +629,6 @@ exchange catalog page advisor seatRef leave concede request =
             | otherwise -> asking pending picked reading focus typed
           Screen.MkQuestion Web.Question.MkPrintedTexts -> asking pending picked reading focus typed
           Screen.MkQuestion (Web.Question.MkSwitch v) -> askingPrinted page Screen.MkQuestion [Web.Question.MkSwitch v] >> asking pending picked (fmap (\r -> r {Web.Card.choice = Just v}) reading) focus typed
-          Screen.MkQuestion Web.Question.MkAdvise -> becomes advisor Web.Question.MkThinking >> asking pending picked before focus typed
-          Screen.MkQuestion Web.Question.MkUnadvise -> asking pending picked before focus typed
-          Screen.MkQuestion Web.Question.MkDispute -> do
-            case stood of
-              Web.Question.MkAdvised said wrong -> becomes advisor (Web.Question.MkAdvised said (not wrong))
-              _ -> pure ()
-            asking pending picked before focus typed
           -- The home screen or the table's runs here, the question waiting;
           -- giving the game up unwinds it (game).
           Screen.MkQuestion (Web.Question.MkAway away) -> do
@@ -812,27 +726,6 @@ exchange catalog page advisor seatRef leave concede request =
               -- for it.
               IORef.modifyIORef' seatRef $ \s -> s {Seat.decided = Map.insert seat (Seq.length (Seat.loggedFor seat s)) (Seat.decided s)}
               pure reply
-
--- | Asks the bot what it would do, its answer worded by `say`. Any tap but a
--- preview's stops it, that tap then the screen's to take.
-ponder :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Advisor -> (R.Reply -> Text.Text) -> IO ()
-ponder page advisor say = do
-  sinceRef <- IORef.newIORef =<< Clock.getMonotonicTime
-  let previewed (event, _) = case event of
-        Screen.MkQuestion (Web.Question.MkPeek _) -> Just ()
-        Screen.MkQuestion Web.Question.MkUnpeek -> Just ()
-        Screen.MkQuestion Web.Question.MkPrintedTexts -> Just ()
-        _ -> Nothing
-      resting = do
-        now <- Clock.getMonotonicTime
-        since <- IORef.readIORef sinceRef
-        Monad.when (now - since >= Breath.breath) $ do
-          IORef.writeIORef sinceRef now
-          Monad.void (Browser.takeQueued page previewed)
-          tapped <- Browser.pending page
-          Monad.when tapped (Exception.Extra.throw Interrupted.MkInterrupted)
-  answered <- Exception.handle (\Interrupted.MkInterrupted -> pure Nothing) (Just <$> consult advisor resting)
-  becomes advisor (maybe Web.Question.MkOffered (either Web.Question.MkUnadvised (\reply -> Web.Question.MkAdvised (say reply) False)) answered)
 
 -- | Asks for the printed texts where one of these may show one
 -- (Web.Question.showsPrinted;
