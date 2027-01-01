@@ -156,8 +156,10 @@ data Loaded = MkLoaded
     -- | Each deck's colours, by name, as shipped (Web.DeckFacts) or read so far.
     palette :: Map.Map Text.Text (Set.Set Color.Color),
     -- | The decks whose colours are still to read: none of those shipped with
-    -- their facts.
+    -- their facts, once read.
     unread :: [(Text.Text, FilePath)],
+    -- | Whether the shipped decks' facts have been read.
+    factsRead :: Bool,
     registry :: Maybe (Registry.Registry Identity.Identity),
     -- | The manifest's themes (or why the list does not decode), and every
     -- scenario's description and name, once listed.
@@ -215,7 +217,7 @@ start = do
   (games, gone) <- History.loaded <$> Browser.playedGames
   Foldable.traverse_ Browser.forgetPlayed gone
   entered <- eventKept
-  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] [] Map.empty [] Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
+  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] [] Map.empty [] False Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
   Exception.catch (opening shell >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -2502,7 +2504,7 @@ need shell wanted = do
   Foldable.traverse_ Browser.want chunks
 
 -- | One batch of loading work, if any is ready to do: the deck list, the
--- card list, the registry, which a game waits on, eight decks' colours, or the
+-- shipped decks' facts, the card list, the registry, which a game waits on, eight decks' colours, or the
 -- card search's index, which goes before both while a screen waits on it.
 work :: (Stack.HasCallStack) => Shell -> IO Bool
 work shell =
@@ -2520,11 +2522,24 @@ work shell =
                 )
         sets <- DeckBrowser.releasesOf . Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
         Foldable.for_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
-        -- script/dev-web.sh ships no facts.
-        known <- Directory.doesFileExist (DeckFacts.bundlePath Browser.dataRoot)
-        facts <- if known then DeckFacts.unpack <$> ByteString.readFile (DeckFacts.bundlePath Browser.dataRoot) else pure Map.empty
-        let rest = Map.toList (Map.difference files facts)
-        IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, palette = fmap DeckFacts.colours facts, deckSizes = fmap DeckFacts.size facts, deckCurves = fmap DeckFacts.curve facts, legalIn = fmap DeckFacts.legalIn facts, unread = rest, unchecked = List.sortOn (not . DeckBrowser.isSaved . fst) rest, setLists = lists, releases = Either.fromRight Map.empty sets}
+        IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = List.sortOn (not . DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
+      -- The shipped decks' facts, a batch of their own so that the decks are
+      -- listed first; script/dev-web.sh ships none.
+      readFacts = do
+        let path = DeckFacts.bundlePath Browser.dataRoot
+        shipped <- Directory.doesFileExist path
+        facts <- if shipped then DeckFacts.unpack <$> ByteString.readFile path else pure Map.empty
+        let without = filter (\(name, _) -> Map.notMember name facts)
+        IORef.modifyIORef' (loaded shell) $ \l ->
+          l
+            { factsRead = True,
+              palette = Map.union (palette l) (fmap DeckFacts.colours facts),
+              deckSizes = Map.union (deckSizes l) (fmap DeckFacts.size facts),
+              deckCurves = Map.union (deckCurves l) (fmap DeckFacts.curve facts),
+              legalIn = Map.union (legalIn l) (fmap DeckFacts.legalIn facts),
+              unread = without (unread l),
+              unchecked = without (unchecked l)
+            }
       -- The sets an event opens, each named as the decks' sets are, else by
       -- its own file.
       readSets = do
@@ -2639,6 +2654,7 @@ work shell =
               _ -> Nothing
             steps =
               [ Monad.guard (ready Loading.MkDecks && Maybe.isNothing (deckFiles now)) >> Just readDecks,
+                Monad.guard (Maybe.isJust (deckFiles now) && not (factsRead now)) >> Just readFacts,
                 Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards,
                 Monad.guard (ready Loading.MkBoosters && Maybe.isJust (deckFiles now) && Maybe.isNothing (boosterSets now)) >> Just readSets
               ]
