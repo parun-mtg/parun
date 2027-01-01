@@ -775,6 +775,8 @@ once =
           Befalling.own "enters untapped" (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.IsSource, Filter.Not Filter.IsTapped]))),
           Befalling.own "becomes plotted" TriggerCondition.SelfBecomesPlotted,
           Befalling.own "is put into a graveyard from anywhere" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)),
+          -- An owner's graveyard is the only one it goes to (CR 400.3).
+          Scope.rarely . lying $ Befalling.own "is put into your graveyard from anywhere" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)),
           lying $ Befalling.own "is put into your graveyard from your library" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.from = Set.singleton Zone.Library}),
           -- Whichever it was, a card in a graveyard by then.
           Befalling.own "dies or is put into your graveyard from your hand or library" (TriggerCondition.AnyOf [TriggerCondition.Leaves dying, TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.from = Set.fromList [Zone.Hand, Zone.Library]}]),

@@ -111,6 +111,7 @@ import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CounteringR as CounteringR
+import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
@@ -2543,12 +2544,14 @@ apply settle batch applied batchPrevented candidate event =
         gs <- State.get
         pure (Just (ProposedEvent.WouldThrow throw {Throw.units = fmap (Replacement.scale gs candidate scaling) (Throw.units throw)}))
       -- Unreachable: Parun.EffectLintSpec's instructionRowOffends admits
-      -- DrawInstead on a scry alone, ReturnSourceInstead on a learn alone, and
-      -- PerformFirst and SetTo on an instruction a WouldPerform carries.
+      -- DrawInstead on a scry alone, ReturnSourceInstead on a learn alone,
+      -- PutCountersInstead on empowering Jace alone, and PerformFirst and
+      -- SetTo on an instruction a WouldPerform carries.
       InstructionRewrite.DrawInstead -> pure (Just event)
       InstructionRewrite.PerformFirst _ -> pure (Just event)
       InstructionRewrite.SetTo _ -> pure (Just event)
       InstructionRewrite.ReturnSourceInstead -> pure (Just event)
+      InstructionRewrite.PutCountersInstead _ -> pure (Just event)
       InstructionRewrite.RollD20Instead -> do
         exercised <- Flip.substitutes candidate
         pure . Just $
@@ -3424,6 +3427,21 @@ performRewritten settle candidate event rewrite = case event of
           Monad.void (changeZoneReturning settle (ReplacementCandidate.source candidate) Zone.Battlefield)
           pure Nothing
         else pure (Just event)
+    -- CR 614.1a / 614.6: the "may" is `substitutes`', and "that many" the count
+    -- as earlier rows left it (CR 616.2).
+    InstructionRewrite.PutCountersInstead row -> do
+      exercised <- Flip.substitutes candidate
+      if exercised
+        then do
+          gs <- State.get
+          let source = ReplacementCandidate.source candidate
+          picked <- Game.chooseAmong (\decider asked -> Prompt.ChooseAmass decider asked source) pid (Replacement.counterRecipients gs candidate row)
+          cause <- State.gets (Caused.substitutedCause candidate . Scratch.causing . GameState.scratch)
+          Foldable.for_ picked $ \oid ->
+            Monad.when (n > 0) . Monad.void . Caused.causedBy cause $
+              putCounters (CounterCause.ByEffect pid) oid (CountersInstead.kind row) n
+          pure Nothing
+        else pure (Just event)
   _ -> pure (Just event)
 
 -- One performance of an instruction by a player (CR 121.2a, 701.22a). Every
@@ -3444,6 +3462,7 @@ performOnce settle instruction pid = case instruction of
   PlayerInstruction.SetInMotion -> pure ()
   PlayerInstruction.Learn -> pure ()
   PlayerInstruction.CopySpell -> pure ()
+  PlayerInstruction.EmpowerJace -> pure ()
 
 -- CR 110.2a: run a door whose object a player other than the one it enters
 -- under puts onto the battlefield (Scratch.putting); runEntry consumes it.

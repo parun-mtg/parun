@@ -1,0 +1,128 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Prophet of the Planeswalker",
+      "oracleText": "When this creature enters, you may behold a planeswalker. If you do, it perpetually gains \"Loyalty abilities of this planeswalker cost an additional [+1] to activate.\"",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Player",
+                              "value": {
+                                "effect": {
+                                  "type": "ModifyCost",
+                                  "value": {
+                                    "change": {
+                                      "type": "Add",
+                                      "value": {
+                                        "components": [
+                                          {
+                                            "type": "AddLoyaltyToThis",
+                                            "value": 1
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "matching": {
+                                      "type": "IsSource"
+                                    },
+                                    "subject": {
+                                      "type": "Activations",
+                                      "value": {
+                                        "whichLoyalty": "LoyaltyAbility"
+                                      }
+                                    }
+                                  }
+                                },
+                                "scope": {
+                                  "type": "AnyPlayer"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "thatBeheldObject"
+                          }
+                        }
+                      }
+                    ],
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "Behold",
+                            "value": {
+                              "count": 1,
+                              "whichObjects": {
+                                "type": "HasCardType",
+                                "value": "Planeswalker"
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Cleric"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

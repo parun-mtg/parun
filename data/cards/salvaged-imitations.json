@@ -1,0 +1,93 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Variable"
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "minimumX": 1,
+      "name": "Salvaged Imitations",
+      "oracleText": "For each number between 1 and X, conjure a random artifact card with that mana value onto the battlefield. X can't be 0.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ForEachNumber",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "Conjure",
+                          "value": {
+                            "cards": {
+                              "type": "Reference",
+                              "value": {
+                                "amount": {
+                                  "type": "InSlot",
+                                  "value": "number"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Artifact"
+                                    },
+                                    {
+                                      "type": "Measures",
+                                      "value": {
+                                        "comparison": "Exactly",
+                                        "measure": "ManaValue",
+                                        "operand": {
+                                          "type": "EnclosingAmount"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "destination": {
+                              "type": "Battlefield"
+                            }
+                          }
+                        }
+                      ],
+                      "slot": "number",
+                      "upTo": {
+                        "type": "InSlot",
+                        "value": "X"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

@@ -426,6 +426,7 @@ stated ofSource sourceStatus =
           holding Count.dying (Grammar.after (Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1) && not (Foldable.any Noun.isHeld (Noun.conjuncts f))) *> Just f) (Cost.articled Noun.Permanent)) " died this turn"),
           holding sacrificed (controlling PlayerRelation.You (Grammar.before "you've sacrificed " (Grammar.after (one Noun.Permanent) " this turn"))),
           some "you gained life this turn" gained,
+          Syntax.Scope.rarely (some "you've gained life this turn" gained),
           reaching gained (Grammar.before "you've gained " (Grammar.after Grammar.digits " or more life this turn")),
           some "you attacked this turn" (Quantity.AttackersDeclaredThisTurn Reference.you),
           some "you've committed a crime this turn" (Quantity.Tallied TurnTally.CrimesCommitted Reference.you),
@@ -666,6 +667,9 @@ standing ofSource sourceStatus =
         let some = Comparing.least 1 . Quantity.Count . permanents . Filter.And
             host = Filter.HasAttached Filter.IsSource
          in Condition.Any [some [host, Filter.IsBlocking (Just f)], some [f, Filter.IsBlocking (Just host)]]
+      -- "There are more cards in your library than your starting deck" (CR 103.2a).
+      outweighs (pile, zone, other, size) = Grammar.exactly ("there are more cards in your " <> pile <> " than your " <> other) (Condition.Compares (Compares.MkCompares (held zone) Comparison.GreaterThan size))
+      held zone = Quantity.Count (Count.members zone Reference.you (Filter.And []))
       facing = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.HasDaytime Daytime.Day) (Quantity.HasDaytime Daytime.Night)))
    in Grammar.choice
         [ -- CR 120.1, CR 608.2i.
@@ -706,6 +710,7 @@ standing ofSource sourceStatus =
           Grammar.exactly ("a counter was put on " <> Reference.self <> " this turn") (loaded PlayerRelation.AnyPlayer Nothing),
           -- CR 509.1h.
           Grammar.partial (const (Just (Comparing.least 1 Quantity.WasBlockedThisTurn))) (\c -> Monad.guard (c == Comparing.least 1 Quantity.WasBlockedThisTurn) *> Just ()) (Grammar.choice [named " was blocked this turn", itself "it was blocked this turn"]),
+          Grammar.choice (fmap outweighs [("graveyard", Zone.Graveyard, "library", held Zone.Library), ("library", Zone.Library, "starting deck", Quantity.StartingDeckSize Reference.you)]),
           -- CR 103.1.
           Grammar.choice (fmap (\verb -> Grammar.exactly ("you " <> verb <> " the starting player") (Comparing.compares (Quantity.IsStartingPlayer Reference.you) Comparison.Exactly 0)) ["weren't", "aren't"]),
           Grammar.exactly "you were the starting player" (Comparing.least 1 (Quantity.IsStartingPlayer Reference.you)),

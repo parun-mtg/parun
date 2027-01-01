@@ -164,6 +164,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.CounteredKind as CounteredKind
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
+import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
@@ -750,6 +751,8 @@ phasePatternOffends replacement = case replacement of
 --   back as what it replaced.
 -- - ReturnSourceInstead on anything but a learn. Only Retriever Phoenix prints
 --   it, and a flip, a WouldThrow, has no road for it.
+-- - PutCountersInstead on anything but empowering Jace, which Remnants of
+--   Beleren alone prints, for the same reason.
 -- - PerformFirst on a flip, which is a WouldThrow and not the WouldPerform its
 --   arm reads, or performing first anything but a draw or a scry, the only
 --   instructions Event.performOnce carries out.
@@ -770,6 +773,7 @@ instructionRowOffends replacement =
           instruction == PlayerInstruction.FlipCoin
             || Foldable.notElem first [PlayerInstruction.DrawCards, PlayerInstruction.Scry]
         InstructionRewrite.ReturnSourceInstead -> instruction /= PlayerInstruction.Learn
+        InstructionRewrite.PutCountersInstead _ -> instruction /= PlayerInstruction.EmpowerJace
         InstructionRewrite.SetTo count -> instruction == PlayerInstruction.FlipCoin || count == 0
         InstructionRewrite.Scaled scaling -> case scaling of
           Scaling.Multiply m -> m == 0
@@ -4494,6 +4498,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
     Spec.assertBool s (not (Foldable.null (rowsOf twists)) && not (Foldable.any instructionRowOffends (rowsOf twists))) "Twists and Turns' scry before an explore is accepted"
     Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.PerformFirst PlayerInstruction.Learn)) (rowsOf twists)) "while learning before an explore is rejected"
+    Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.PutCountersInstead (CountersInstead.MkCountersInstead CounterKind.Loyalty Filter.Type.IsSource))) (rowsOf twists)) "and so are counters put instead of exploring"
     Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.Scaled (Scaling.Multiply 0))) (rowsOf twists)) "and so is exploring no times"
   Spec.it s "no card authors a player-scoped phase skip (#437)" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any phasePatternOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
@@ -5551,6 +5556,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted quantity = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you quantity Nothing Nothing Nothing Nothing False)))}
         drawn which = planted (Quantity.Type.Tallied (TurnTally.CardsDrawn which) you)
         lost which = planted (Quantity.Type.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Lost which))
+        gained which = planted (Quantity.Type.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Gained which))
         cast which = planted (Quantity.Type.SpellsCast (SpellTally.MkSpellTally you which))
         dealt which = planted (Quantity.Type.PlayersDealtDamage (DamageTally.MkDamageTally (DealtDamage.MkDealtDamage you Nothing Nothing) which))
         discarded way which = planted (Quantity.Type.Tallied (TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way (Filter.Type.And []) which)) you)
@@ -5559,8 +5565,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn])
-      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, gained WhichTurn.ThisGame])
+      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
@@ -6038,7 +6044,7 @@ controllerOfDealtToOffends card =
 
 -- Unprinted: a tally window Game.drawsDuring and Game.turnLog answer but no
 -- printing words (Scryfall, 2026-11-29 to 2026-12-20): a draw or life tally
--- since your last turn; any tally but a discard, attack, mutation or
+-- since your last turn; any tally but a discard, life-gained, attack, mutation or
 -- command-zone-cast tally this game; a discard tally last turn or since your last turn, or
 -- counting madness's exiles; an arrival tally since your last turn or this
 -- game; the sources of damage of any but this turn and last turn (MTGJSON
@@ -6053,7 +6059,7 @@ tallyWindowOffends card =
         _ -> False
       quantityOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
         Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> Foldable.elem which [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
-        Quantity.Type.LifeChanged tally -> Foldable.elem (LifeTally.turn tally) [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
+        Quantity.Type.LifeChanged tally -> Foldable.elem (LifeTally.turn tally) [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn] || LifeTally.turn tally == WhichTurn.ThisGame && LifeTally.direction tally == LifeDirection.Lost
         Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
         Quantity.Type.PlayersDealtDamage tally -> Foldable.elem (DamageTally.turn tally) [WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
         Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> Foldable.elem (DiscardTally.turn tally) [WhichTurn.LastTurn, WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn] || DiscardTally.way tally == DiscardWay.ExiledForMadness

@@ -44,4 +44,6 @@ data PlayerInstruction
     Learn
   | -- | CR 707.10: copy this SPELL this many times, raised once per copied spell and copier.
     CopySpell
+  | -- | CR 701.71a: empower Jace N, raised once per instruction and player.
+    EmpowerJace
   deriving (Bounded, Enum, Eq, Ord, Show)

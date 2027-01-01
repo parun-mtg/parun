@@ -211,6 +211,7 @@ import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
+import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Create as Create
@@ -3211,6 +3212,7 @@ instructionRewriteChildren c rewrite = case rewrite of
   InstructionRewrite.PerformFirst _ -> pure rewrite
   InstructionRewrite.ReturnSourceInstead -> pure rewrite
   InstructionRewrite.SetTo _ -> pure rewrite
+  InstructionRewrite.PutCountersInstead (CountersInstead.MkCountersInstead kind filter_) -> fmap InstructionRewrite.PutCountersInstead (CountersInstead.MkCountersInstead <$> replacementCounterKind c kind <*> replacementFilter c filter_)
 
 -- | What a planeswalk replacement does (CR 701.31).
 planeswalkRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> PlaneswalkRewrite.PlaneswalkRewrite effect -> f (PlaneswalkRewrite.PlaneswalkRewrite effect)

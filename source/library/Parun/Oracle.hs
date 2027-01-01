@@ -528,7 +528,10 @@ describedBy heard named =
       rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.deckRules = Set.empty, Face.startingIntensity = Nothing, Face.minimumX = 0, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = if priced then Map.empty else Face.modeCosts face, Face.modeChooser = PlayerRelation.You, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
-      spell = Monad.guard (Face.spell face /= Face.defaultSpell && Foldable.null awakened) *> [if priced then worded (Ability.spelling face) else spellText]
+      spell = Monad.guard (Face.spell face /= Face.defaultSpell && Foldable.null awakened) *> [if priced then worded (Ability.spelling face) else if bounded then headed (worded (limited (Face.spell face))) else spellText]
+      -- "... . X can't be 0.", one passage.
+      bounded = Foldable.any (Foldable.any (\a -> case a of Ability.Joined [Ability.Spell _, Ability.Least _] -> True; _ -> False) . snd) heard
+      limited m = Ability.Joined [Ability.Spell m, Ability.Least (Face.minimumX face)]
       priced = case Ability.spelling face of
         Ability.Priced _ _ -> True
         Ability.Conceded _ -> True
@@ -742,7 +745,7 @@ describedBy heard named =
           <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
           <> each Static (headed . worded . Ability.Building) (filter (not . Foldable.null) [Face.deckRules face])
           <> each Static (worded . Ability.Intense) (Maybe.maybeToList (Face.startingIntensity face))
-          <> each Static (worded . Ability.Least) (filter (> 0) [Face.minimumX face])
+          <> each Static (worded . Ability.Least) (filter (\n -> n > 0 && not bounded) [Face.minimumX face])
           <> each Static (worded . Ability.Opening) (Face.openingHandActions face)
           <> each DeckLimit (worded . Ability.Limited) (Maybe.maybeToList (Face.deckLimit face))
           <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))

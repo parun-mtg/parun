@@ -117,6 +117,7 @@ import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
@@ -125,6 +126,7 @@ import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.CostReduction as CostReduction
+import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Count as Count
@@ -138,6 +140,7 @@ import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterTrigger as CounterTrigger
+import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamageKind as DamageKind
@@ -155,6 +158,8 @@ import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.Devotion as Devotion
+import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DieRollR as DieRollR
 import qualified Parun.Types.DieRollRewrite as DieRollRewrite
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -225,6 +230,8 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InstructionR as InstructionR
+import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -318,6 +325,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerEffect as PlayerEffect
+import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -951,6 +959,17 @@ entries =
               Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.EachCardInHiddenZone library, BindObjects.slot = slot "cards", BindObjects.act = Nothing},
               Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType), ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player you, ChooseQuality.among = Just (QualitiesHeld.MkQualitiesHeld (slot "cards") HeldShare.MostCommon)}
             ],
+    -- One opponent's after another's, so that each library has its own (CR 607.2e).
+    entry "as ~ enters, for each opponent, note the most prevalent creature type in their library" . replacing . entering Filter.IsSource . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton $
+      let player = slot "player"
+          library = EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = ZoneScope.InSlot player, EachCardInHiddenZone.filter = Nothing}
+       in loop
+            (eachOf (PlayerRef.Relative PlayerRelation.Opponent))
+            player
+            True
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.EachCardInHiddenZone library, BindObjects.slot = slot "cards", BindObjects.act = Nothing},
+              Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest}, ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player you, ChooseQuality.among = Just (QualitiesHeld.MkQualitiesHeld (slot "cards") HeldShare.MostCommon)}
+            ],
     entry "of the noted type" (Described (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))),
     entry "its power is greater than 0" (Asked (least 1 (Quantity.Measure Measure.Power))),
     entry "note its power" (Instructed [Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Measure Measure.Power) (slot "noted"))]),
@@ -1402,6 +1421,57 @@ entries =
           power = Quantity.Measure Measure.Power
        in Condition.All [least 1 (counting host Aggregation.Members), Condition.Compares (Compares.MkCompares (counting host (Aggregation.Total power)) Comparison.AtLeast (counting creature (Aggregation.Greatest power)))],
     -- CR 605.1a, CR 606.2.
+    entry "if you would empower Jace, you may instead put that many loyalty counters on a Jace you control" . replacing $
+      ReplacementEffect.InstructionR
+        InstructionR.MkInstructionR
+          { InstructionR.instruction = PlayerInstruction.EmpowerJace,
+            InstructionR.whose = ControllerRelation.Related PlayerRelation.You,
+            InstructionR.rewrite = InstructionRewrite.PutCountersInstead CountersInstead.MkCountersInstead {CountersInstead.kind = CounterKind.Loyalty, CountersInstead.filter = Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Jace), yours]}
+          },
+    entry "loyalty abilities of ~ cost an additional [+1] to activate" . Governed . forbidding PlayerRelation.AnyPlayer $
+      PlayerEffect.ModifyCost
+        CostModifier.MkCostModifier
+          { CostModifier.subject = CostSubject.Activations ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Just LoyaltyKind.LoyaltyAbility, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False},
+            CostModifier.matching = Filter.IsSource,
+            CostModifier.whichTargets = Nothing,
+            CostModifier.leastTargets = 1,
+            CostModifier.perTarget = Nothing,
+            CostModifier.perEach = Nothing,
+            CostModifier.countedAgainst = CountedAgainst.ChangeSource,
+            CostModifier.onlyNth = Nothing,
+            CostModifier.change = CostChange.Add CostAddition.MkCostAddition {CostAddition.components = [CostComponent.AddLoyaltyToThis 1], CostAddition.scale = CostScale.Once, CostAddition.optional = Nothing, CostAddition.entersWith = Nothing, CostAddition.arms = Nothing}
+          },
+    -- The card that was sacrificed or discarded, wherever that put it (CR 400.7).
+    entry "exile it. it perpetually gains prismatic. you may cast it until the end of your next turn" $
+      Instructed
+        [ placing (ObjectRef.InSlot Target.becameSlot) Zone.Exile (Just exiled) EntryRiders.defaultValue,
+          perpetually prismatic (ObjectRef.InSlot exiled),
+          Effect.GrantPlayFromExile (granting (ObjectRef.InSlot exiled)) {GrantPlayFromExile.duration = Duration.UntilEndOfYourNextTurn, GrantPlayFromExile.verb = PermissionVerb.Cast}
+        ],
+    -- X is the same number both times (CR 608.2h).
+    entry "conjure X cards named ~ into your library, where X is your devotion to green, then shuffle. then if there are more cards in your library than your starting deck, creatures you control get +X/+X and gain haste until end of turn" $
+      let number = slot "devotion"
+          x = Quantity.InSlot number
+          creatures = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, yours])
+          briefly m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = m, ModifyTarget.ref = creatures, ModifyTarget.each = Nothing}
+          library = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Library you), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}
+          several e = case e of
+            Effect.Conjure c -> Effect.Conjure c {Conjure.quantity = x}
+            _ -> e
+       in Told
+            [ clause
+                [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Devotion (Devotion.MkDevotion you (DevotionColors.Listed (Set.singleton Color.Green)))) number),
+                  several (conjuring (anyNamed ["Nylea's Oracle"]) Nothing (ConjureDestination.Library Nothing) Nothing),
+                  Effect.Shuffle you
+                ],
+              (clause [briefly (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness x x)), briefly (Modification.GainKeyword Keyword.Haste)]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares library Comparison.GreaterThan (Quantity.StartingDeckSize you)))}
+            ],
+    -- "Those tokens", Cadets.
+    entry "for every 3 life you gained this game, create an additional one of those tokens" $
+      let gained = Quantity.LifeChanged LifeTally.MkLifeTally {LifeTally.player = you, LifeTally.direction = LifeDirection.Gained, LifeTally.turn = WhichTurn.ThisGame}
+          cadet = (Predefined.face CardType.Creature (Subtype.Listed ListedSubtype.Wizard) [] []) {Face.name = CardName.MkCardName (Text.pack "Cadet"), Face.typeLine = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Wizard, Subtype.Listed ListedSubtype.Soldier]}, Face.power = Just (Power.MkPower (Quantity.Literal 2)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 2))}
+          thirds = Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down gained (Quantity.Literal 3)))
+       in Instructed [Effect.Create (created (Predefined.card Layout.Normal (cadet :| []))) {Create.quantity = thirds}],
     entry "enchanted player can't activate abilities that aren't mana abilities or loyalty abilities" $
       Governed
         PlayerStaticAbility.MkPlayerStaticAbility
