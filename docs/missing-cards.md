@@ -32,7 +32,7 @@ section 6 says what is out of scope and why.
 | Adventurer Beguiler | UNK | Not yet | A target card on an adventure, which is then on an adventure for another player instead | #16705 |
 | Aesthetic Consultation | UNH | Not yet | A card's artist | #16625 |
 | Aggressive Detective | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
-| Agoraphobic Phyrexian | UNK | Not yet | A reading: outside the 2023 event there are no plane effects to turn off |  |
+| Agoraphobic Phyrexian | UNK | Impossible | The plane effects of one 2023 event, which no game has |  |
 | Alesha, Who Makes History | PUNK | Impossible | Which characters are trans, which no card data holds |  |
 | Alexander Clamilton | ULST, UND | Impossible | Printed lines of text |  |
 | All-Star Kicker | MB2 | Not yet | Assist kicker, a kicker cost another player may help pay, and passing the ball: a teammate given control of a permanent or a card in hand | #16673 |
@@ -221,7 +221,7 @@ section 6 says what is out of scope and why.
 | Fat Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Fear of Going 0-2 Drop | UNK | Not yet | A player's losses in the event | #16714 |
 | Fear of the Unknown | UNK | Not yet | A playtest card from outside the game, exiled, then castable | #16714 |
-| Fear of Unsleeved Decks | UNK | Not yet | A reading: no deck here is sleeved |  |
+| Fear of Unsleeved Decks | UNK | Impossible | A physical act or object (whether the deck is sleeved) |  |
 | Feldon's Candy Cane | HHO | Impossible | What a player says, does, knows or is |  |
 | Ferris Wheel | UNF | Not yet | A creature phases out "until you roll a 3 or less while rolling to visit your Attractions", a new `MoveDuration` and `ReturnEnding` (CR 610.4) | #16708 |
 | Fifth Stage of Magic Design | UNK | Impossible | People outside the game |  |
@@ -263,7 +263,7 @@ section 6 says what is out of scope and why.
 | Gluetius Maximus | UNH | Impossible | What a player says, does, knows or is |  |
 | Goblin Blastronauts | UNF | Not yet | "copy the spell, ability, or Attraction visit that caused you to roll that die" | #16718 |
 | Goblin Bowling Team | UGL | Not yet | Damage "plus the result of a six-sided die roll" instead | #16669 |
-| Goblin Cruciverbalist | UNF | Not yet | A dictionary |  |
+| Goblin Cruciverbalist | UNF | Impossible | Whether letters spell a word, which the players settle |  |
 | Goblin Girder Gang | UNF | Impossible | Its art |  |
 | Goblin Haberdasher | UND, UST | Impossible | Its art |  |
 | Goblin Mime | PAL04, UNH | Impossible | What a player says, does, knows or is |  |
@@ -297,7 +297,7 @@ section 6 says what is out of scope and why.
 | Hammerfest Boomtacular | UST | Not yet | Watermarks | #16689 |
 | Handcuffs | UGL | Impossible | What a player says, does, knows or is |  |
 | Handy Dandy Clone Machine | ULST, UST | Impossible | A physical act or object |  |
-| Hangman | UST | Not yet | A dictionary, and a secret word |  |
+| Hangman | UST | Impossible | Whether letters spell a word, which the players settle |  |
 | Hardy of Myra's Marvels | UNF | Impossible | Printed lines of text |  |
 | Hat Trick | UNF | Impossible | Its art |  |
 | Hazmat Suit (Used) | UST | Impossible | What a player says, does, knows or is |  |
@@ -464,7 +464,7 @@ section 6 says what is out of scope and why.
 | Number Crunch | UNH | Impossible | What a player says, does, knows or is |  |
 | Occupation of Kulrath | UNK | Not yet | The battle type Control Point, a battle its controller protects, which returns under the control of the opponent who defeats it | #16727 |
 | Occupation of Llanowar | UNK | Not yet | The battle type Control Point, a battle its controller protects, which returns under the control of the opponent who defeats it | #16727 |
-| Octo Opus | UNF | Not yet | A token that folds to ½/½ and on | #16682 |
+| Octo Opus | UNF | Impossible | A physical act or object (a token folded in half) |  |
 | Oddric, Lunar Marquis | MB2 | Not yet | Creatures gain the activated ability "Sacrifice this creature: Add {C}" if one of yours has it | #16691 |
 | Ol' Buzzbark | ULST, UST | Impossible | A physical act or object |  |
 | Old Guard | UND, UST | Not yet | Whether a creature's own printing has reminder text | #16626 |
@@ -583,7 +583,7 @@ section 6 says what is out of scope and why.
 | Side Quest | UST | Impossible | People outside the game |  |
 | Side to Side | UNH | Impossible | What a player says, does, knows or is |  |
 | Simic, Value Engine | UNK | Not yet | The lands an opponent had enter in their last turn | #16731 |
-| Sixth Stage of Magic Design | UNK | Not yet | The color of an expansion symbol, a printing's rarity asked of a permanent | #16731 |
+| Sixth Stage of Magic Design | UNK | Impossible | The colors of expansion symbols, as Lutri, Pauper Otter |  |
 | Skull Saucer | UND, UST | Impossible | What a player says, does, knows or is |  |
 | Skyshroud Ambush | J21 | Not yet | Whether a creature won a fight | #16616 |
 | Slaying Mantis | UND, UST | Impossible | A physical act or object |  |
@@ -592,7 +592,7 @@ section 6 says what is out of scope and why.
 | Smart Ass | UNH | Not yet | ½ power or toughness | #16682 |
 | Smelt // Herd // Saw | CMB1, CMB2 | Not yet | A name another card has, which `Parun.Registry` refuses |  |
 | Snap Judgment | MB2 | Not yet | The winner of the game wins the match | #16691 |
-| Snapsail Rider | UNK | Not yet | A match worth points, which nothing would read |  |
+| Snapsail Rider | UNK | Impossible | A match's tournament points |  |
 | S.N.E.A.K. Dispatcher | UST | Not yet | Watermarks | #16689 |
 | S.N.O.T. | UNH | Not yet | A creature entering merged with another by its own words | #16682 |
 | Socketed Sprocketer | UST | Not yet | A stored result used for another roll; `RollDie.store` stores them and only a count or reroll reads them | #16689 |
@@ -756,7 +756,7 @@ section 6 says what is out of scope and why.
 | The Provider | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Rebellious Intelligence | UNK | Not yet | A random card from outside the game | #16731 |
 | The Rhystic Friends | UNK | Not yet | A trigger on any optional cost of {1} not paid, the reverse of Tax Taker | #16691 |
-| The Rhystic Storyteller | UNK | Not yet | The words of a card's flavor text, and a reading: no deck here is sleeved |  |
+| The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
 | The River Warlock | UNK | Not yet | The mana values of the two cards that two players discarded, compared | #16731 |
 | The Roaming Guild Pack | UNK | Not yet | A guild joined, and left for another | #16714 |
 | The Sabertooth Wizard | UNK | Not yet | A name beginning with a word | #16731 |
