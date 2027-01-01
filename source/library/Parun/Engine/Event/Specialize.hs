@@ -55,9 +55,6 @@ specialize oid form = do
 -- own copiable values being put aside. A card that never specialized, such as a
 -- Clone that was a copy of a form, is left as it is and nothing happened:
 -- docs/decisions/what-a-creature-that-specializes-keeps.md.
---
--- Implementation-defined: a duplicate of a form is told from a specialized card
--- by nothing, and becomes the printing beneath it too.
 unspecialize :: ObjectId.ObjectId -> Game.Type.Game ()
 unspecialize oid = State.modify' $ \gs ->
   let printed pid = foldMap (foldMap (Set.singleton . Face.name) . Card.faces) (Game.cardOfPrinting pid gs)

@@ -18,8 +18,9 @@
 - **Undone**: "It unspecializes" puts that change aside, so the card is again
   what is printed on it, a Clone that specialized being Clone. A card that never
   specialized has nothing to undo, so a Clone that was only a copy of a form
-  isn't returned "if it unspecializes this way". Rejected: making every card
-  the first form, which a Clone never was.
+  isn't returned "if it unspecializes this way". A duplicate conjured of a card
+  that specialized is that card in this too. Rejected: making every card the
+  first form, which a Clone never was.
 - **Site**: `Parun.Engine.Event.Specialize`, proved by the scenarios in
   `data/scenarios/specialize/`:
   `alora-specializes-and-stays-the-same-permanent`,
