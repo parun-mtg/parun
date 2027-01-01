@@ -739,6 +739,18 @@ shippedFormats dataRoot = do
         )
     )
 
+-- | Each built format's check against this table, by its name, without any that
+-- does not load.
+builtChecks :: DataRoot.DataRoot -> LegalityTable.LegalityTable -> IO [(Text.Text, Checker)]
+builtChecks dataRoot table = do
+  names <- builtFormats dataRoot
+  found <- traverse (namedIn dataRoot table) names
+  pure
+    ( do
+        (name, Right checker) <- zip names found
+        pure (name, checker)
+    )
+
 -- | CR 100.2a / 100.2b: every shipped format a deck is built for ahead of
 -- time, in order: 'shippedFormats' but a drafted one's, whose deck comes from
 -- its draft (RuleFamily.Engine.drafted), and one that does not load.

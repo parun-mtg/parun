@@ -268,6 +268,7 @@ import qualified Parun.Web.CardSpec
 import qualified Parun.Web.CardsSpec
 import qualified Parun.Web.ClockSpec
 import qualified Parun.Web.DeckBrowserSpec
+import qualified Parun.Web.DeckFactsSpec
 import qualified Parun.Web.DecksSpec
 import qualified Parun.Web.DiffSpec
 import qualified Parun.Web.DraftingSpec
@@ -612,6 +613,7 @@ spec s dataRoot reference cards corpus = do
   Parun.Web.ClockSpec.spec s
   Parun.Web.LobbySpec.spec s
   Parun.Web.DeckBrowserSpec.spec s
+  Parun.Web.DeckFactsSpec.spec s dataRoot reference corpus
   Parun.Web.DecksSpec.spec s
   Parun.Web.IntermissionSpec.spec s
   Parun.Web.JoinSpec.spec s

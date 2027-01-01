@@ -4482,6 +4482,8 @@ library
     Parun.Web.ClockSpec
     Parun.Web.DeckBrowser
     Parun.Web.DeckBrowserSpec
+    Parun.Web.DeckFacts
+    Parun.Web.DeckFactsSpec
     Parun.Web.Decks
     Parun.Web.DecksSpec
     Parun.Web.Diff
@@ -4611,6 +4613,7 @@ library browser
   -- cabal-gild: discover source/libraries/browser
   exposed-modules:
     Parun.Browser
+    Parun.Browser.DeckFacts
     Parun.Browser.Guest
     Parun.Browser.Hotseat
     Parun.Browser.Manabrew
@@ -4648,7 +4651,7 @@ executable parun-web
   ghc-options:
     -no-hs-main
     -optl-mexec-model=reactor
-    "-optl-Wl,--export=start,--export=manabrew"
+    "-optl-Wl,--export=start,--export=manabrew,--export=deckFacts"
 
   if !arch(wasm32)
     buildable: False

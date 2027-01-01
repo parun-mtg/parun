@@ -6,7 +6,6 @@
 module Parun.Browser.Manabrew where
 
 import qualified Control.Exception as Exception
-import qualified Data.ByteString as ByteString
 import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
 import qualified Data.Map.Strict as Map
@@ -25,19 +24,13 @@ type Caller = Prim.JSVal
 -- Host.exchange takes and gives them.
 load :: (Stack.HasCallStack) => IO Caller
 load = do
-  bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
-  let files = Registry.readBundles root bundles
-      several = fmap (fmap Registry.parseCard) (Registry.readBundles root (take 1 bundles))
-      root = Registry.rootIn Browser.dataRoot
-      loaded = fmap (fmap Registry.parseCard) files
-      characteristics = fmap (fmap Registry.parseCharacteristics) files
-  built <- Registry.bundledRegistry Browser.dataRoot loaded
+  (registry, _, characteristics) <- Registry.loadBundled Browser.dataRoot
   names <- Legality.shippedFormats Browser.dataRoot
   read' <- traverse (Legality.loadFormat (Legality.formatsRoot Browser.dataRoot)) names
   hostRef <-
     IORef.newIORef
       Host.MkHost
-        { Host.registry = Registry.withCharacteristics root several loaded characteristics built,
+        { Host.registry = registry,
           Host.formats = Map.fromList $ do
             (name, Just (Right format)) <- zip names read'
             pure (name, format),
