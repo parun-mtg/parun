@@ -5,12 +5,17 @@ module Parun.Types.KnownPrintings where
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
@@ -30,7 +35,9 @@ data KnownPrintings = UnsafeKnownPrintings
     -- | `staticsStating` for triggered abilities.
     triggersStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId),
     -- | `staticsStating` for abilities that affect players.
-    playersStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId)
+    playersStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId),
+    -- | What the mana symbols on any of them ask of a mana's source.
+    qualitiesAsked :: Set.Set SourceQuality.SourceQuality
   }
 
 instance Eq KnownPrintings where
@@ -59,5 +66,19 @@ fromMap printings =
           staticsStating = stating (foldMap StaticAbility.functionsFrom . Face.staticAbilities),
           replacementsStating = stating (foldMap PrintedReplacement.functionsFrom . Face.replacementEffects),
           triggersStating = stating (foldMap TriggeredAbility.functionsFrom . Face.triggeredAbilities),
-          playersStating = stating (foldMap PlayerStaticAbility.functionsFrom . Face.playerAbilities)
+          playersStating = stating (foldMap PlayerStaticAbility.functionsFrom . Face.playerAbilities),
+          qualitiesAsked = foldMap (qualitiesIn . Printing.card) printings
         }
+
+-- | The source qualities a card's mana costs and activation costs ask for.
+--
+-- Unprinted: {L} or {Z} in any other cost, or mana from such a source asked
+-- about on a card with no such symbol. Parun.FilterPositionLintSpec's "no card
+-- asks for a source quality only where KnownPrintings does not look" keeps one
+-- out of card data.
+qualitiesIn :: Card.Card -> Set.Set SourceQuality.SourceQuality
+qualitiesIn card = Set.fromList $ do
+  face <- Foldable.toList (Card.faces card)
+  cost <- Foldable.toList (Face.manaCost face) <> Foldable.concatMap (Foldable.toList . Cost.mana . ActivatedAbility.cost) (Face.activatedAbilities face)
+  ManaSymbol.FromSource quality <- ManaCost.unwrap cost
+  pure quality

@@ -26,4 +26,9 @@ data ProductionTag
     -- Stamped only for the card types Parun.Engine.Production.taggedCardTypes
     -- lists.
     CardType CardType.CardType
+  | -- | CR 106.3 / 106.7: the mana's source could add mana of two or more colors as it made this.
+    --
+    -- Stamped only in a game a card of which asks
+    -- (Parun.Types.KnownPrintings.qualitiesAsked).
+    Rainbow
   deriving (Eq, Ord, Show)

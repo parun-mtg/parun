@@ -159,6 +159,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -408,7 +409,10 @@ manaCost cost =
         ManaSymbol.MonocoloredHybrid t -> Text.pack "2/" <> manaType t
         ManaSymbol.Phyrexian c -> manaType (ManaType.Colored c) <> Text.pack "/P"
         ManaSymbol.HybridPhyrexian h -> manaType (ManaType.Colored (HybridPhyrexian.left h)) <> Text.pack "/" <> manaType (ManaType.Colored (HybridPhyrexian.right h)) <> Text.pack "/P"
-        ManaSymbol.Snow -> Text.pack "S"
+        ManaSymbol.FromSource quality -> Text.pack $ case quality of
+          SourceQuality.Snow -> "S"
+          SourceQuality.Legendary -> "L"
+          SourceQuality.Rainbow -> "Z"
         ManaSymbol.Variable -> Text.pack "X"
         -- A confined X's mana, by the types it may actually be (CR 601.2h), or X where
         -- no mana may pay it.

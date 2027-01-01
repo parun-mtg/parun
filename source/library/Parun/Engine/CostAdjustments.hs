@@ -63,7 +63,7 @@ costGenericOf symbol = case symbol of
   -- CR 107.4h, which is why it is not spelled Generic 1. The one arm where
   -- this function and reducingGenericOf part company (Parun.PlayerEffectSpec's
   -- "CR 107.4h a generic reduction does not affect an {S} in the cost").
-  ManaSymbol.Snow -> 0
+  ManaSymbol.FromSource _ -> 0
   -- {X} is no part of the generic component: CR 107.3 makes it a value a
   -- player announces, and CR 601.2b's announcement precedes rule 601.2f. LIVE
   -- all the same: grantedForetellCost applies rule 702.143d's reduction to a
@@ -137,7 +137,7 @@ applyAdjustments adjustments cost =
         -- Neither of its halves is generic mana (Production.hybridHalvesOf).
         ManaSymbol.HybridPhyrexian _ -> 0
         -- CR 118.7g; CR 107.4h is about the other side.
-        ManaSymbol.Snow -> 1
+        ManaSymbol.FromSource _ -> 1
         ManaSymbol.Variable -> 0
         ManaSymbol.ConfinedX _ -> 0
         ManaSymbol.Endless _ -> 0
@@ -149,7 +149,7 @@ applyAdjustments adjustments cost =
         ManaSymbol.MonocoloredHybrid _ -> True
         ManaSymbol.Phyrexian _ -> True
         ManaSymbol.HybridPhyrexian _ -> True
-        ManaSymbol.Snow -> True
+        ManaSymbol.FromSource _ -> True
         ManaSymbol.Variable -> True
         ManaSymbol.ConfinedX _ -> True
         ManaSymbol.Endless _ -> True
@@ -170,7 +170,7 @@ applyAdjustments adjustments cost =
         ManaSymbol.Phyrexian _ -> Nothing
         ManaSymbol.HybridPhyrexian _ -> Nothing
         -- CR 107.4h: {S} is paid with one mana of ANY type, so it names none.
-        ManaSymbol.Snow -> Nothing
+        ManaSymbol.FromSource _ -> Nothing
         ManaSymbol.Variable -> Nothing
         ManaSymbol.ConfinedX _ -> Nothing
         ManaSymbol.Endless _ -> Nothing
@@ -189,8 +189,8 @@ applyAdjustments adjustments cost =
         -- The hybrid arms' reason: its two colours are halves the payer chooses
         -- between (Production.hybridHalvesOf), so one still spelled {G/U/P} is unasked.
         ManaSymbol.HybridPhyrexian _ -> Nothing
-        -- CR 118.7g: reducingGenericOf's Snow arm counts it.
-        ManaSymbol.Snow -> Nothing
+        -- CR 118.7g: reducingGenericOf's FromSource arm counts it.
+        ManaSymbol.FromSource _ -> Nothing
         ManaSymbol.Variable -> Nothing
         ManaSymbol.ConfinedX _ -> Nothing
         ManaSymbol.Endless _ -> Nothing

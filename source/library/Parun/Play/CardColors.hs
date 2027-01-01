@@ -41,8 +41,8 @@ castableFaces colors card =
    in filter castable (Foldable.toList (EngineCard.combinedFaces card))
 
 -- | Whether a cost's symbol can be paid with these colours of mana, generic
--- mana and life (CR 107.4). Neither {C} nor {S} can: the basic lands anyone
--- may add make neither.
+-- mana and life (CR 107.4). Neither {C} nor {S}, {L} or {Z} can: the basic
+-- lands anyone may add make none of them.
 payable :: Set.Set Color.Color -> ManaSymbol.ManaSymbol -> Bool
 payable colors symbol =
   let made manaType = case manaType of
@@ -55,7 +55,7 @@ payable colors symbol =
         ManaSymbol.MonocoloredHybrid _ -> True
         ManaSymbol.Phyrexian _ -> True
         ManaSymbol.HybridPhyrexian _ -> True
-        ManaSymbol.Snow -> False
+        ManaSymbol.FromSource _ -> False
         ManaSymbol.Variable -> True
         ManaSymbol.ConfinedX _ -> True
         ManaSymbol.Endless each -> payable colors each

@@ -533,7 +533,7 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
       unitOf manaType =
         ManaUnit.MkManaUnit
           { ManaUnit.manaType = manaType,
-            ManaUnit.tags = Production.productionTagsGiven sourceHere (Resolution.source resolution) gs0,
+            ManaUnit.tags = Production.productionTagsGiven (Production.typesAdding (Resolution.controller resolution) (Resolution.source resolution) gs0 answer) sourceHere (Resolution.source resolution) gs0,
             ManaUnit.retention = retention,
             ManaUnit.restrictions = Set.fromList (Maybe.maybeToList restriction),
             ManaUnit.rider = rider,
@@ -573,7 +573,8 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
       -- Common.apnapPlayersOf: a recipient outside the turn order goes last
       -- rather than losing the mana CR 106.4 puts in their pool.
       choosers = ListUtils.nubOrd (Replacement.bySeat gs0 Just (Slots.playerRefPlayers resolution gs0 ref))
-  case Production.produced (Just (Resolution.controller resolution)) (Resolution.legal resolution) (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs0 (Resolution.source resolution)) (Resolution.source resolution) gs0 production of
+      answer = Production.produced (Just (Resolution.controller resolution)) (Resolution.legal resolution) (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs0 (Resolution.source resolution)) (Resolution.source resolution) gs0 production
+  case answer of
     -- A settled run needs no question; the COUNT is how many times this
     -- instruction adds it. A clause adding two DIFFERENT types writes two
     -- effects (CR 608.2c), except CR 607.2e's noted run and CR 701.10f's
