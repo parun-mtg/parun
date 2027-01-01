@@ -85,7 +85,6 @@ section 6 says what is out of scope and why.
 | Blufferfish | UNF | Impossible | What a player says, does, knows or is |  |
 | Blurry Beeble | UST | Impossible | What a player says, does, knows or is |  |
 | Blurry Visionary | MB2 | Impossible | A physical act or object (two cards in one sleeve) |  |
-| Blustering Barnyard | UNK | Not yet | Storm on a land that is played, and pawprint modes counted by the spells cast this turn on an activated ability | #16705 |
 | B.O.B. (Bevy of Beebles) | ULST, UND | Not yet | A planeswalker whose loyalty is a count of tokens | #16634 |
 | Bog Humbugs | HHO | Impossible | What a player says, does, knows or is |  |
 | Boltfire | MB2 | Not yet | Flashforward, an alternative cost from exile alone, the spell put on the bottom of the library whenever it leaves the stack | #16673 |
@@ -878,7 +877,6 @@ section 6 says what is out of scope and why.
 | Yawgmoth's Day Planner | MB2 | Not yet | Mana that only an ability which cost you life may have made | #16691 |
 | Yeah Nah // Nah Yeah | UNK | Not yet | A spell that resolves at once, out of turn, and a copy for each player by a vote | #16731 |
 | Yet Another Aether Vortex | ULST, UND, UNH | Impossible | The top cards of libraries, also on the battlefield |  |
-| Yet Another Night in Vegas | UNK | Not yet | Modes already chosen that can be chosen again | #16731 |
 | You, Iterative Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | You, Magic Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |

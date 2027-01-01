@@ -15,7 +15,8 @@ data UnlistedSubtype
   | Note -- Saheeli, Poet's Muse's token
   | Scrap -- The Crafter's token
   | -- The land types.
-    Cloud -- Barry's Land
+    Barnyard -- Blustering Barnyard
+  | Cloud -- Barry's Land
   | Omenpath -- Omenpath to Naya
   | Ulamogs -- Processing Plant
   | -- The planeswalker types.
@@ -94,6 +95,7 @@ word subtype = case subtype of
   Nail -> Text.pack "Nail"
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
+  Barnyard -> Text.pack "Barnyard"
   Cloud -> Text.pack "Cloud"
   Omenpath -> Text.pack "Omenpath"
   Ulamogs -> Text.pack "Ulamog's"
@@ -169,6 +171,7 @@ cardTypes subtype = case subtype of
   Nail -> Set.singleton CardType.Artifact
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
+  Barnyard -> Set.singleton CardType.Land
   Cloud -> Set.singleton CardType.Land
   Omenpath -> Set.singleton CardType.Land
   Ulamogs -> Set.singleton CardType.Land

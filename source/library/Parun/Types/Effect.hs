@@ -515,6 +515,8 @@ data Effect card ability
     RollPlanarDie
   | -- | CR 701.33: abandon this scheme, the effect's source (CR 314.7).
     Abandon
+  | -- | CR 700.2b: the resolving ability's modes already chosen may all be chosen again.
+    ResetModes
   | -- | CR 701.32b: the resolving controller sets the scheme named in motion.
     SetInMotion ObjectRef.ObjectRef
   | -- | CR 702.159b: claim the prize; its actions are the effects that follow this one.

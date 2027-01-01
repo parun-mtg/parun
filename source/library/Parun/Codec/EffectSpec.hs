@@ -3088,6 +3088,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.Abandon
       " {\"type\":\"Abandon\"} "
+  Spec.it s "ResetModes" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      Effect.ResetModes
+      " {\"type\":\"ResetModes\"} "
   -- CR 701.32b: My Laughter Echoes' "set that scheme in motion again".
   Spec.it s "SetInMotion" $
     CommonSpec.assertJsonCodec

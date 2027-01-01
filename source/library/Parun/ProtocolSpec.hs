@@ -630,7 +630,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 700.2a the legal modes by index" (among modes) [R.Number 0, R.Number 2]
     Spec.assertEqWith s "CR 700.2d as many as the selection takes, one chosen again" (told modes ["least", "most", "repeats"]) [Just (R.Number 2), Just (R.Number 2), Just (R.Boolean True)]
     Spec.assertEqWith s "and null for a mode with no text" (told modes ["names"]) [Just (R.Array [R.Null, R.Null])]
-    Spec.assertEqWith s "CR 700.2i each listed mode's pawprints" (told (Prompt.ChooseModes alice S.alice o7 (Set.fromList [mode 0, mode 2]) (ModeSelection.ChoosePawprintsWithRepeats (ChoosePawprints.MkChoosePawprints 5 (Seq.fromList [1, 2, 3])))) ["most", "pawprints"]) [Just (R.Number 5), Just (R.Array [R.Number 1, R.Number 3])]
+    Spec.assertEqWith s "CR 700.2i each listed mode's pawprints" (told (Prompt.ChooseModes alice S.alice o7 (Set.fromList [mode 0, mode 2]) (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True))) ["most", "pawprints"]) [Just (R.Number 5), Just (R.Array [R.Number 1, R.Number 3])]
     Spec.assertEqWith s "and none for a selection by count" (told modes ["pawprints"]) [Nothing]
     Spec.assertEqWith s "and a mode named twice reads back" (Protocol.decodeAnswer modes (R.Array (replicate 2 (R.Number 2)))) (Right (Seq.fromList [mode 2, mode 2]))
     Spec.assertEqWith s "CR 702.47a each card beside the splice cost it adds" (told splice ["costs"]) [Just (R.Array (fmap (PromptOffer.payment Protocol.namer) [free, spliceCost]))]

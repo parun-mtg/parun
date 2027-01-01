@@ -1852,6 +1852,7 @@ effectObjectRefs effect =
         Effect.ChaosEnsues ref -> read_ (Maybe.maybeToList ref)
         Effect.RollPlanarDie -> []
         Effect.Abandon -> []
+        Effect.ResetModes -> []
         Effect.SetInMotion ref -> read_ [ref]
         Effect.ClaimPrize -> []
         Effect.Forage -> []

@@ -980,6 +980,7 @@ effectPlayerRefs effect = case effect of
   Effect.ChaosEnsues {} -> []
   Effect.RollPlanarDie -> []
   Effect.Abandon -> []
+  Effect.ResetModes -> []
   Effect.SetInMotion _ -> []
   Effect.ClaimPrize -> []
   Effect.Forage -> []
@@ -1181,6 +1182,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChaosEnsues {} -> Map.empty
   Effect.RollPlanarDie -> Map.empty
   Effect.Abandon -> Map.empty
+  Effect.ResetModes -> Map.empty
   Effect.SetInMotion _ -> Map.empty
   Effect.ClaimPrize -> Map.empty
   Effect.Forage -> Map.empty
@@ -2043,6 +2045,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ChaosEnsues {} -> True
   Effect.RollPlanarDie -> True
   Effect.Abandon -> True
+  Effect.ResetModes -> True
   Effect.SetInMotion _ -> True
   Effect.ClaimPrize -> True
   Effect.Forage -> True
@@ -2346,6 +2349,7 @@ hasRead wanted =
         Effect.ChaosEnsues {} -> False
         Effect.RollPlanarDie -> False
         Effect.Abandon -> False
+        Effect.ResetModes -> False
         Effect.SetInMotion _ -> False
         Effect.ClaimPrize -> False
         Effect.Forage -> False
@@ -2659,6 +2663,7 @@ boundSlots effect = case effect of
   Effect.ChaosEnsues {} -> Set.empty
   Effect.RollPlanarDie -> Set.empty
   Effect.Abandon -> Set.empty
+  Effect.ResetModes -> Set.empty
   Effect.SetInMotion _ -> Set.empty
   Effect.ClaimPrize -> Set.empty
   Effect.Forage -> Set.empty
@@ -4096,6 +4101,7 @@ foreseen effect = case effect of
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.ResetModes -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made
 -- and nothing random (Equinox's rulings, 2008-10-01, 2004-10-04)? Exhaustive,

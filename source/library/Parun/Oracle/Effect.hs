@@ -233,7 +233,8 @@ choose context memory selection count =
             | ChooseBetween.least b == 0 -> [Text.pack "Choose up to " <> Prose.cardinal (toInteger (ChooseBetween.most b)) <> Text.pack ". You may choose the same mode more than once."]
           ModeSelection.ChooseUpTo (Quantity.InSlot slot)
             | slot == Target.xSlot -> [Text.pack "Choose up to X \8212"]
-          ModeSelection.ChoosePawprintsWithRepeats cp -> [Text.pack "Choose up to " <> Prose.cardinal (toInteger (ChoosePawprints.most cp)) <> Text.pack " {P} worth of modes. You may choose the same mode more than once."]
+          ModeSelection.ChoosePawprints cp
+            | ChoosePawprints.repeats cp, Quantity.Literal most <- ChoosePawprints.most cp -> [Text.pack "Choose up to " <> Prose.cardinal most <> Text.pack " {P} worth of modes. You may choose the same mode more than once."]
           ModeSelection.ChooseInstead ci
             | ModeSelection.ChooseExactly n <- ChooseInstead.ordinary ci -> do
                 (words', _) <- condition context (ChooseInstead.condition ci)
@@ -252,7 +253,7 @@ choose context memory selection count =
 -- the mode's pawprints (CR 107.18).
 bullets :: ModeSelection.ModeSelection -> [Text.Text]
 bullets selection = case selection of
-  ModeSelection.ChoosePawprintsWithRepeats cp -> fmap (\n -> Text.concat (List.genericReplicate n (Text.pack "{P}")) <> Text.pack " \8212 ") (Foldable.toList (ChoosePawprints.pawprints cp))
+  ModeSelection.ChoosePawprints cp -> fmap (\n -> Text.concat (List.genericReplicate n (Text.pack "{P}")) <> Text.pack " \8212 ") (Foldable.toList (ChoosePawprints.pawprints cp))
   _ -> repeat (Text.pack "\8226 ")
 
 -- | The symbols a mode adds, when adding mana is all it does and it names no
@@ -1682,6 +1683,7 @@ effect context e = case e of
   Effect.ChaosEnsues {} -> []
   Effect.RollPlanarDie -> Player.rolledPlanarDie context
   Effect.Abandon -> Player.abandoned context
+  Effect.ResetModes -> []
   Effect.SetInMotion {} -> []
   Effect.ClaimPrize {} -> []
   Effect.Venture {} -> []
