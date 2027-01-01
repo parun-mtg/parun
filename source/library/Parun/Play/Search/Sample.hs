@@ -253,6 +253,13 @@ hidden viewer gs owner =
 unseen :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
 unseen memory viewer gs owner = filter (\x -> Map.notMember x (remembered memory)) (hidden viewer gs owner)
 
+-- | Whether `viewer` remembers the top card of their own library (CR 121.1), as
+-- they do one they see ('remember').
+topSeen :: Memory -> PlayerId.PlayerId -> GameState.GameState -> Visibility.Type.Visibility
+topSeen memory viewer gs = case Engine.Game.topOf Zone.Library viewer gs of
+  Just top | Map.member top (remembered memory) -> Visibility.Type.Visible
+  _ -> Visibility.Type.Obscured
+
 -- | The 'hidden' objects of `owner`'s that `viewer` remembers, which keep
 -- what they hold in every world.
 pinned :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]

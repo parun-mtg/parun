@@ -63,6 +63,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Visibility as Visibility
 import qualified Parun.Types.Weights as Weights
 
 spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -77,7 +78,7 @@ spec s registry =
           (gs, menu) <- decision s registry
           let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 400, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
               playout option n = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Rollout.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Rollout.acting viewer option] gs) (S.seeded n))
-          case Choices.options viewer gs menu of
+          case Choices.options Visibility.Visible viewer gs menu of
             one : two : _ -> do
               first <- playout one 3
               _ <- playout two 3
@@ -88,7 +89,7 @@ spec s registry =
         Spec.it s "a playout is cut off once it begins the turn after its decision's, short of a result" $ do
           (gs, menu) <- decision s registry
           let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 100000, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
-          scores <- traverse (\(option, n) -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Rollout.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Rollout.acting viewer option] gs) (S.seeded n))) (zip (Choices.options viewer gs menu) [1 ..])
+          scores <- traverse (\(option, n) -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Rollout.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Rollout.acting viewer option] gs) (S.seeded n))) (zip (Choices.options Visibility.Visible viewer gs menu) [1 ..])
           Spec.assertBool s (Foldable.all (\score -> abs score < Evaluation.won) scores) ("every playout scored short of a result: " <> show scores)
 
         Spec.it s "a cut-off playout scores its position by the weights, each side's features weighted" $ do
@@ -182,7 +183,7 @@ spec s registry =
 decision :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, [Action.Action])
 decision s registry = capturing s registry 5 "a decision" $ \asked -> case Asked.prompt asked of
   Prompt.ChooseAction decider pid menu
-    | pid == S.alice && Choices.searchable asked decider pid (Choices.options pid (Asked.game asked) menu) -> Just (Asked.game asked, menu)
+    | pid == S.alice && Choices.searchable asked decider pid (Choices.options Visibility.Visible pid (Asked.game asked) menu) -> Just (Asked.game asked, menu)
   _ -> Nothing
 
 -- The first prompt from turn 3 on that `found` takes, in a game of the bears

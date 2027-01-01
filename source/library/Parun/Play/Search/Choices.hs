@@ -78,6 +78,7 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Visibility as Visibility
 import qualified Parun.Types.Zone as Zone
 
 -- | A budget whose playouts reach past the next turn, and so the attack made
@@ -105,10 +106,10 @@ exposes pid gs action = case action of
 -- (CR 601.2g), life paid for mana at priority (Action.PayLifeForMana), a
 -- 'premature' action, a spell that 'squanders' its card whatever it targets
 -- and an ability activated for nothing 'again' this turn, which nothing would
--- stop being activated forever.
-options :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> [Action.Action]
-options pid gs =
-  let early = premature pid gs
+-- stop being activated forever. `top` is 'hasty''s.
+options :: Visibility.Visibility -> PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> [Action.Action]
+options top pid gs =
+  let early = premature top pid gs
    in filter $ \action -> case action of
         Action.ActivateManaAbility {} -> False
         Action.PayLifeForMana {} -> False
@@ -122,22 +123,24 @@ options pid gs =
 -- | Whether an action would do as well later: nothing is on the stack to
 -- answer, no mana is in `pid`'s pool to lose (CR 500.5), and it 'idles' or is
 -- 'hasty'.
-premature :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
-premature pid gs =
+premature :: Visibility.Visibility -> PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
+premature top pid gs =
   let calm =
         Foldable.null (TurnRegisters.stack (GameState.turn gs))
           && Foldable.all (Foldable.null . Mana.unwrap) (Map.lookup pid (GameState.manaPool gs))
-      rushed = hasty pid gs
+      rushed = hasty top pid gs
    in \action -> calm && (idles gs action || rushed action)
 
 -- | Whether an action casts a spell or activates an ability in `pid`'s own
 -- upkeep or draw step that their main phase would offer as well. The upkeep's
 -- last chance before the draw (CR 504.1) stands: any action with no card left
--- to draw (CR 104.3c), and one that 'Polarity.arranges' a library. Left to the
--- playouts it ties with waiting but for luck, playing the turn out alike.
--- Parun.SearchChoicesSpec's Tiger Claws is the proof.
-hasty :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
-hasty pid gs =
+-- to draw (CR 104.3c), and one that 'Polarity.arranges' a library, `top` saying
+-- whether `pid` knows their library's top card: Visible where the caller can't
+-- tell, which judges fewer actions hasty. Left to the playouts it ties with
+-- waiting but for luck, playing the turn out alike. Parun.SearchChoicesSpec's
+-- Tiger Claws and Zog, Triceraton Castaway are the proof.
+hasty :: Visibility.Visibility -> PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
+hasty top pid gs =
   let turn = GameState.turn gs
       before = TurnRegisters.phase turn == Phase.Beginning BeginningStep.Upkeep
       drawn = TurnRegisters.phase turn == Phase.Beginning BeginningStep.DrawStep
@@ -145,7 +148,7 @@ hasty pid gs =
       early = TurnRegisters.activePlayer turn == pid && (drawn || (before && not decked))
       -- Shared by every action judged: a menu is dear.
       later = fst (Engine.Action.legalMenu pid gs {GameState.turn = turn {TurnRegisters.phase = Phase.PrecombatMain}})
-      waits effects action = not (before && Foldable.any Polarity.arranges effects) && Foldable.elem action later
+      waits effects action = not (before && Foldable.any (Polarity.arranges top) effects) && Foldable.elem action later
    in \action ->
         early && case action of
           Action.Cast oid _ _ -> waits (foldMap (Engine.Modal.allEffects . Face.spell) (Engine.Game.faceOf oid gs)) action
@@ -372,7 +375,7 @@ undisturbed pid declared world =
                       Prompt.DeclareBlockers _ defender _ _
                         | defender == pid && not blocked -> go (left - 1) True responded (k declared)
                       Prompt.ChooseAction _ holder menu ->
-                        go (left - 1) blocked (responded || (holder == pid && step == CombatStep.DeclareBlockers && Foldable.any (responds gs) (options pid gs menu))) (k Action.Pass)
+                        go (left - 1) blocked (responded || (holder == pid && step == CombatStep.DeclareBlockers && Foldable.any (responds gs) (options Visibility.Visible pid gs menu))) (k Action.Pass)
                       _ -> continuing (Maybe.fromMaybe (Replay.defaultAnswer prompt) (Tactics.judged asked))
                 _ -> Just (responded, gs)
         Program.Return _ -> Nothing

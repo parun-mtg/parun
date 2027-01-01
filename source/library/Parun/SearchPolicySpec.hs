@@ -80,6 +80,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Visibility as Visibility
 import qualified Parun.Types.Weights as Weights
 import qualified Parun.Types.XDecision as XDecision
 
@@ -278,7 +279,7 @@ spec s registry =
 
     Spec.it s "a greedy playout plays a land at the decision it restarts" $ do
       (gs, pid) <- capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
-        Prompt.ChooseAction decider pid menu | Foldable.any isPlay menu && Choices.searchable asked decider pid (Choices.options pid (Asked.game asked) menu) -> Just (Asked.game asked, pid)
+        Prompt.ChooseAction decider pid menu | Foldable.any isPlay menu && Choices.searchable asked decider pid (Choices.options Visibility.Visible pid (Asked.game asked) menu) -> Just (Asked.game asked, pid)
         _ -> Nothing
       let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 3, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Greedy, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
           lands = Weights.MkWeights {Weights.ours = zero {Features.lands = 1}, Weights.theirs = zero}

@@ -163,7 +163,7 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
 decisionOf :: Asked.Asked GameState.GameState r -> Maybe (PlayerId.PlayerId, NonEmpty.NonEmpty (Rollout.Move, r))
 decisionOf asked = case Asked.prompt asked of
   Prompt.ChooseAction decider pid menu
-    | Choices.searchable asked decider pid (Choices.options pid (Asked.game asked) menu) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\action -> (Rollout.Acted action, action)) (Choices.options pid (Asked.game asked) menu))
+    | Choices.searchable asked decider pid (Choices.options Visibility.Type.Visible pid (Asked.game asked) menu) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\action -> (Rollout.Acted action, action)) (Choices.options Visibility.Type.Visible pid (Asked.game asked) menu))
   Prompt.DeclareAttackers decider pid offered
     | Choices.searchable asked decider pid (Choices.attacks offered) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Rollout.Attacked declared, declared)) (Choices.attackChoices pid offered (Asked.game asked)))
   Prompt.DeclareBlockers decider pid candidates _

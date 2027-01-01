@@ -95,6 +95,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Viewpoint as Viewpoint
+import qualified Parun.Types.Visibility as Visibility
 import qualified Parun.Types.Zone as Zone
 
 spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -336,7 +337,7 @@ spec s registry =
 decision :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, [Action.Action])
 decision s registry = capturing s registry 5 "a decision" $ \asked -> case Asked.prompt asked of
   Prompt.ChooseAction decider pid menu
-    | pid == S.alice && Choices.searchable asked decider pid (Choices.options pid (Asked.game asked) menu) -> Just (Asked.game asked, menu)
+    | pid == S.alice && Choices.searchable asked decider pid (Choices.options Visibility.Visible pid (Asked.game asked) menu) -> Just (Asked.game asked, menu)
   _ -> Nothing
 
 -- The first prompt from turn 3 on that `found` takes, in a game of the bears
@@ -416,7 +417,7 @@ afterPlay s registry seed taken =
         case Asked.prompt asked of
           Prompt.ChooseAction decider pid menu
             | pid == S.alice,
-              Choices.searchable asked decider pid (Choices.options pid (Asked.game asked) menu),
+              Choices.searchable asked decider pid (Choices.options Visibility.Visible pid (Asked.game asked) menu),
               TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) >= 3,
               Foldable.any (informative (Asked.game asked)) plays -> do
                 Game.underneath (State.put (plays, Just (Asked.game asked, filter (informative (Asked.game asked)) plays)))
@@ -516,7 +517,7 @@ showing s registry shown =
   let found :: Asked.Asked GameState.GameState r -> Maybe (GameState.GameState, ())
       found asked = case Asked.prompt asked of
         Prompt.ChooseAction decider pid menu
-          | pid == S.alice && Choices.searchable asked decider pid (Choices.options pid (Asked.game asked) menu) && shown (Sample.seen Sample.blank S.alice (Asked.game asked) S.bob) -> Just (Asked.game asked, ())
+          | pid == S.alice && Choices.searchable asked decider pid (Choices.options Visibility.Visible pid (Asked.game asked) menu) && shown (Sample.seen Sample.blank S.alice (Asked.game asked) S.bob) -> Just (Asked.game asked, ())
         _ -> Nothing
    in fmap fst (capturing s registry 5 "a decision" found)
 

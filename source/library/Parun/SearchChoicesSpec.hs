@@ -80,6 +80,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Visibility as Visibility
 import qualified Parun.Types.Weights as Weights
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
@@ -116,7 +117,7 @@ spec s registry =
             Step.Valued _ value <- foldMap NonEmpty.toList line
             pure value
           offered asked = case Asked.prompt asked of
-            Prompt.ChooseAction _ pid menu -> (filter isActivation menu, filter isActivation (Choices.options pid (Asked.game asked) menu))
+            Prompt.ChooseAction _ pid menu -> (filter isActivation menu, filter isActivation (Choices.options Visibility.Visible pid (Asked.game asked) menu))
             _ -> ([], [])
       rich <- atEndWith s registry ["Swamp", "Swamp", "Crypt Rats"]
       Spec.assertEqWith s "0, 1 and 2 at first" (fmap (valued rich) (snd (offered rich))) [Set.fromList [0, 1, 2]]
@@ -197,7 +198,7 @@ spec s registry =
         let at pid = [Step.Targeted (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.fromList (fmap Recipient.ToCreature (creaturesOf pid gs))))]
             judged steps = fmap (\action -> Choices.squanders S.alice gs action steps) (castsInHand gs)
         Spec.assertEqWith s what (judged [], judged (at S.alice), judged (at S.bob)) (let (whatever, hers, his) = expected in ([whatever], [hers], [his]))
-        Spec.assertEqWith s (what <> ", searched whatever the target") (Choices.options S.alice gs (castsInHand gs)) (let (whatever, _, _) = expected in if whatever then [] else castsInHand gs)
+        Spec.assertEqWith s (what <> ", searched whatever the target") (Choices.options Visibility.Visible S.alice gs (castsInHand gs)) (let (whatever, _, _) = expected in if whatever then [] else castsInHand gs)
 
     Spec.it s "CR 601.2c Tandem Tactics squanders its card aimed at nothing" $ do
       gs <- fmap Asked.game (pumping s registry "Tandem Tactics" S.alice (Phase.Combat CombatStep.DeclareAttackers) ["Grizzly Bears"] [] (\mine _ -> fighting S.bob mine []))
@@ -242,7 +243,7 @@ spec s registry =
               Prompt.ChooseAction _ pid menu -> do
                 action@(Action.Activate mine _) <- menu
                 attacker <- his
-                pure (Choices.premature pid (change mine attacker gs) action)
+                pure (Choices.premature Visibility.Obscured pid (change mine attacker gs) action)
               _ -> []
           still _ _ gs = gs
           turned f gs = gs {GameState.turn = f (GameState.turn gs)}
@@ -283,33 +284,72 @@ spec s registry =
             played <- traverse (alicesTurn s "Tiger Claws" (budget method) (Asked.game asked)) [1, 2]
             Spec.assertEqWith s ("the Claws on the battlefield, three lands tapped, in every seed, " <> show method) played (Just (True, 3) <$ played)
 
+    Spec.it s "CR 702.29e the search bot in its upkeep passes rather than mountaincycle Zog, Triceraton Castaway, flat or by an information-set tree" $ do
+      let library = Seq.fromList (fmap S.cardSetup ("Mountain" : replicate 9 "Craw Wurm"))
+          alice = (S.battlefield S.alice (fmap S.cardSetup ["Mountain", "Mountain"])) {Seat.hand = Seq.singleton (S.cardSetup "Zog, Triceraton Castaway"), Seat.library = library}
+          bob = (S.battlefield S.bob []) {Seat.library = library}
+      built <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice (Phase.Beginning BeginningStep.Upkeep))
+      asked <- alicesPriority s (onTurnThree built)
+      case Asked.prompt asked of
+        Prompt.ChooseAction _ _ menu -> Spec.assertEqWith s "the cycling offered by the rules" (Foldable.length (filter isActivation menu)) 1
+        _ -> Spec.assertFailure s "no priority decision"
+      Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+        taken <- traverse (searchedAt s PlayOptions.budget {SearchBudget.method = method} Weights.neutral asked) [1 .. 8]
+        Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
+
+    Spec.it s "CR 701.24a the search bot in its upkeep sacrifices Evolving Wilds to shuffle away a Swamp it remembers on top of its library, and passes where it remembers nothing, flat or by an information-set tree" $ do
+      let library = Seq.fromList (fmap S.cardSetup ("Swamp" : "Mountain" : replicate 12 "Lightning Bolt"))
+          alice = (S.battlefield S.alice (fmap S.cardSetup ["Evolving Wilds", "Mountain"])) {Seat.library = library}
+          bob = (S.battlefield S.bob []) {Seat.life = 3, Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Forest"))}
+      built <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice (Phase.Beginning BeginningStep.Upkeep))
+      let gs = onTurnThree built
+      asked <- alicesPriority s gs
+      let remembers = Maybe.fromMaybe Sample.blank $ do
+            top <- Engine.Game.topOf Zone.Library S.alice gs
+            printing <- flip Sample.printingOf gs =<< Engine.Game.lookupObject top gs
+            pure Sample.blank {Sample.remembered = Map.singleton top (S.alice, Zone.Library, printing)}
+      Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+        let taken memory = traverse (searchedWith s memory PlayOptions.budget {SearchBudget.method = method} Weights.neutral asked) [1 .. 8]
+        shuffled <- taken remembers
+        Spec.assertBool s (Foldable.all isActivation shuffled) ("the Wilds sacrificed in every seed, " <> show method <> ": " <> show shuffled)
+        waited <- taken Sample.blank
+        Spec.assertEqWith s ("a pass in every seed, " <> show method) waited (Action.Pass <$ waited)
+
     Spec.it s "an action in its player's own upkeep or draw step is premature where their main phase would offer it, unless waiting would lose it something" $ do
-      let judged step hand permanents change = do
+      let judged top step hand permanents change = do
             asked <- beginning s registry step hand permanents
             pure $ case Asked.prompt asked of
-              Prompt.ChooseAction _ pid menu -> fmap (Choices.premature pid (change (Asked.game asked))) (filter (\action -> isCast action || isActivation action) menu)
+              Prompt.ChooseAction _ pid menu -> fmap (Choices.premature top pid (change (Asked.game asked))) (filter (\action -> isCast action || isActivation action) menu)
               _ -> []
           turned f gs = gs {GameState.turn = f (GameState.turn gs)}
           green = Mana.MkMana [ManaUnit.plain (ManaType.Colored Color.Green)]
           upkeep = BeginningStep.Upkeep
           draw = BeginningStep.DrawStep
+          unknown = Visibility.Obscured
+          known = Visibility.Visible
           table =
-            [ ("Shock in the upkeep", upkeep, ["Shock"], ["Mountain"], id, True),
-              ("Shock in the draw step", draw, ["Shock"], ["Mountain"], id, True),
-              ("Shock in Bob's upkeep", upkeep, ["Shock"], ["Mountain"], turned (\turn -> turn {TurnRegisters.activePlayer = S.bob}), False),
-              ("Shock in the main phase", upkeep, ["Shock"], ["Mountain"], turned (\turn -> turn {TurnRegisters.phase = Phase.PrecombatMain}), False),
-              ("CR 405.1 Shock, an object on the stack", upkeep, ["Shock"], ["Mountain"], \gs -> turned (\turn -> turn {TurnRegisters.stack = take 1 (Set.toList (GameState.battlefield gs))}) gs, False),
-              ("CR 500.5 Shock, mana in the pool", upkeep, ["Shock"], ["Mountain"], \gs -> gs {GameState.manaPool = Map.singleton S.alice green}, False),
-              ("CR 104.3c Shock in the upkeep, no card to draw", upkeep, ["Shock"], ["Mountain"], \gs -> gs {GameState.library = Map.insert S.alice Seq.empty (GameState.library gs)}, False),
-              ("Shock in the draw step, no card left", draw, ["Shock"], ["Mountain"], \gs -> gs {GameState.library = Map.insert S.alice Seq.empty (GameState.library gs)}, True),
-              ("CR 701.19a Horned Troll", upkeep, [], ["Horned Troll", "Forest"], id, True),
-              ("CR 701.23a Worldly Tutor before the draw", upkeep, ["Worldly Tutor"], ["Forest"], id, False),
-              ("Worldly Tutor after it", draw, ["Worldly Tutor"], ["Forest"], id, True),
-              ("CR 701.22a Crystal Ball before the draw", upkeep, [], ["Crystal Ball", "Forest"], id, False),
-              ("CR 602.5b Augur il-Vec, only in the upkeep", upkeep, [], ["Augur il-Vec"], id, False)
+            [ ("Shock in the upkeep", unknown, upkeep, ["Shock"], ["Mountain"], id, True),
+              ("Shock in the draw step", unknown, draw, ["Shock"], ["Mountain"], id, True),
+              ("Shock in Bob's upkeep", unknown, upkeep, ["Shock"], ["Mountain"], turned (\turn -> turn {TurnRegisters.activePlayer = S.bob}), False),
+              ("Shock in the main phase", unknown, upkeep, ["Shock"], ["Mountain"], turned (\turn -> turn {TurnRegisters.phase = Phase.PrecombatMain}), False),
+              ("CR 405.1 Shock, an object on the stack", unknown, upkeep, ["Shock"], ["Mountain"], \gs -> turned (\turn -> turn {TurnRegisters.stack = take 1 (Set.toList (GameState.battlefield gs))}) gs, False),
+              ("CR 500.5 Shock, mana in the pool", unknown, upkeep, ["Shock"], ["Mountain"], \gs -> gs {GameState.manaPool = Map.singleton S.alice green}, False),
+              ("CR 104.3c Shock in the upkeep, no card to draw", unknown, upkeep, ["Shock"], ["Mountain"], \gs -> gs {GameState.library = Map.insert S.alice Seq.empty (GameState.library gs)}, False),
+              ("Shock in the draw step, no card left", unknown, draw, ["Shock"], ["Mountain"], \gs -> gs {GameState.library = Map.insert S.alice Seq.empty (GameState.library gs)}, True),
+              ("CR 701.19a Horned Troll", unknown, upkeep, [], ["Horned Troll", "Forest"], id, True),
+              ("CR 701.23a Worldly Tutor before the draw", unknown, upkeep, ["Worldly Tutor"], ["Forest"], id, False),
+              ("Worldly Tutor after it", unknown, draw, ["Worldly Tutor"], ["Forest"], id, True),
+              ("Vampiric Tutor before the draw", unknown, upkeep, ["Vampiric Tutor"], ["Swamp"], id, False),
+              ("CR 702.29e mountaincycling before an unknown draw", unknown, upkeep, ["Zog, Triceraton Castaway"], ["Mountain", "Mountain"], id, True),
+              ("CR 702.29e mountaincycling before a known draw", known, upkeep, ["Zog, Triceraton Castaway"], ["Mountain", "Mountain"], id, False),
+              ("mountaincycling after it", known, draw, ["Zog, Triceraton Castaway"], ["Mountain", "Mountain"], id, True),
+              ("CR 701.24a Soldier of Fortune before an unknown draw", unknown, upkeep, [], ["Soldier of Fortune", "Mountain"], id, True),
+              ("CR 701.24a Soldier of Fortune before a known draw", known, upkeep, [], ["Soldier of Fortune", "Mountain"], id, False),
+              ("CR 701.22a Crystal Ball before the draw", unknown, upkeep, [], ["Crystal Ball", "Forest"], id, False),
+              ("CR 602.5b Augur il-Vec, only in the upkeep", unknown, upkeep, [], ["Augur il-Vec"], id, False)
             ]
-      Foldable.for_ table $ \(what, step, hand, permanents, change, expected) -> do
-        found <- judged step hand permanents change
+      Foldable.for_ table $ \(what, top, step, hand, permanents, change, expected) -> do
+        found <- judged top step hand permanents change
         Spec.assertEqWith s what found [expected]
 
     Spec.it s "CR 117.3d the search bot holding Counterspell passes rather than counter its own Boomerang aimed at Bob's Grizzly Bears, making a mistake at no decision or at every one, flat or by an information-set tree" $ do
@@ -483,6 +523,10 @@ besideAttackers s registry permanent others creatures = do
       bob = (S.battlefield S.bob (zipWith (\i name -> S.settled ("his" <> show i) name) [1 :: Int ..] creatures)) {Seat.library = library}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.bob (Phase.Beginning BeginningStep.DrawStep))
   alicesPriority s gs
+
+-- The game numbered past its first turn, whose draw step is skipped (CR 103.8a).
+onTurnThree :: GameState.GameState -> GameState.GameState
+onTurnThree gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.turnNumber = 3}}
 
 -- Alice's priority decision in this step of her own turn, these cards in her
 -- hand and these permanents hers, untapped and settled, Bob with a Grizzly
@@ -706,9 +750,14 @@ castPaid s seated gs seed =
         Program.Return _ -> pure Nothing
    in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go False (Rollout.scripted []) (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Aim.nothingKept
 
--- The search bot's answer at `budget` and `weights`, from `seed`.
+-- The search bot's answer at `budget` and `weights`, remembering nothing, from
+-- `seed`.
 searchedAt :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> SearchBudget.SearchBudget -> Weights.Weights -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
-searchedAt s budget weights asked seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (S.fixtureRegistry []) budget weights Sample.known (pure []) (pure Sample.blank) Aim.unkept (pure ()) Contest.unhurried) asked) (S.seeded seed))
+searchedAt s = searchedWith s Sample.blank
+
+-- 'searchedAt', the bot remembering `memory`.
+searchedWith :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Sample.Memory -> SearchBudget.SearchBudget -> Weights.Weights -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
+searchedWith s memory budget weights asked seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (S.fixtureRegistry []) budget weights Sample.known (pure []) (pure memory) Aim.unkept (pure ()) Contest.unhurried) asked) (S.seeded seed))
 
 -- Whether an action casts a spell.
 isCast :: Action.Action -> Bool
