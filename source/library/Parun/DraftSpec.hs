@@ -15,6 +15,7 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Parun.Boosters as Boosters
+import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Legality as Legality
@@ -108,7 +109,8 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
     let order front = Draft.choice cards (fmap DraftSpec.marked front) []
     Spec.assertEq s (fmap order [["1", "2", "3"], ["2", "1"], ["4", "3"], ["9", "2"], ["9"], []]) [Just (DraftSpec.marked "3"), Just (DraftSpec.marked "1"), Just (DraftSpec.marked "3"), Just (DraftSpec.marked "2"), Just (DraftSpec.marked "9"), Nothing]
 
-  Spec.it s "plays a whole draft event at a fixed seed, from first pick to final standings" $ do
+  -- A case for each round played, the whole event being too slow for one.
+  Foldable.for_ [1 .. Int.toNaturalSaturating Tournament.length'] $ \only -> Spec.it s ("plays round " <> show only <> " of a whole draft event at a fixed seed, from first pick to final standings") $ do
     path <- Boosters.listRoot (Boosters.rootIn dataRoot) >>= maybe (Spec.assertFailure s "no such set") pure . Map.lookup (Text.pack "FDN")
     booster <- loaded path
     (cards, packs, _) <- drafted booster
@@ -138,7 +140,7 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
     Spec.assertEqWith s "the builder's pool" (Builder.held builder) named
     Spec.assertEqWith s "every card in one pool" (List.sort (Foldable.concat (Foldable.concat pools))) (List.sort (Foldable.concat (Foldable.concat packs)))
     list <- builds [mine]
-    final <- SealedSpec.playing s registry (foldMap Tournament.packs . Tournament.entrantAt over) builds (Tournament.entered (Tournament.rebuilt list over))
+    final <- SealedSpec.playing s registry only (foldMap Tournament.packs . Tournament.entrantAt over) builds (Tournament.entered (Tournament.rebuilt list over))
     Spec.assertEqWith s "over" (Tournament.finished final, Foldable.length (Tournament.rounds final)) (True, 3)
     Spec.assertEqWith s "each pool as picked" (fmap Tournament.packs (Tournament.entrants final)) pools
     Spec.assertEqWith s "standings" (fmap (\x -> (Tournament.place x, Tournament.won x + Tournament.lost x)) (Tournament.standings final)) (fmap (\n -> (n, 3)) [1 .. 8])

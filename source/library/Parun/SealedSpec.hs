@@ -19,6 +19,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Boosters as Boosters
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Extra.Int as Int
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.Limited as Limited
 import qualified Parun.Play.Match as Match
@@ -36,6 +37,7 @@ import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Persona as Persona
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Result as Result
 import qualified Parun.Web.Builder as Builder
@@ -59,11 +61,12 @@ deckOf s registry list = do
   Spec.assertEqWith s "bad lines" (DeckList.problems listed) []
   pure (DeckList.deck listed)
 
--- | An event of packs entered, played to its end: every seat a random bot,
+-- | An event of packs entered, taken to its end: this round's games played,
+-- every seat a random bot, and every other round's the player's without one;
 -- the player's sideboarding a land in for each match's second game, and each
 -- bot's pool and deck these.
-playing :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> (Int -> [[PrintingIdentity.PrintingIdentity]]) -> ([[PrintingIdentity.PrintingIdentity]] -> IO Text.Text) -> Tournament.Tournament -> IO Tournament.Tournament
-playing s registry poolOf builds =
+playing :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> Natural.Natural -> (Int -> [[PrintingIdentity.PrintingIdentity]]) -> ([[PrintingIdentity.PrintingIdentity]] -> IO Text.Text) -> Tournament.Tournament -> IO Tournament.Tournament
+playing s registry only poolOf builds =
   let dealt event = case Tournament.unbuilt event of
         Nothing -> pure event
         Just bot -> do
@@ -89,11 +92,15 @@ playing s registry poolOf builds =
                 Spec.assertEqWith s "the match's own" (Foldable.toList (Series.began (Tournament.series yours))) [mine, theirs]
               now <- if game == 2 then boarded mine else pure mine
               decks <- (NonEmpty.:|) <$> deckOf s registry now <*> fmap pure (deckOf s registry theirs)
-              (outcome, _) <- Match.game registry Nothing Map.empty Sample.known deal 0 [] decks
-              result <- case outcome of
-                Right (Result.Won (winner :| []), _) -> pure (Series.MkWonBy winner)
-                Right _ -> pure Series.MkDrawn
-                Left why -> Spec.assertFailure s (Text.unpack why)
+              result <-
+                if round' /= only
+                  then pure (Series.MkWonBy (PlayerId.MkPlayerId 0))
+                  else do
+                    (outcome, _) <- Match.game registry Nothing Map.empty Sample.known deal 0 [] decks
+                    case outcome of
+                      Right (Result.Won (winner :| []), _) -> pure (Series.MkWonBy winner)
+                      Right _ -> pure Series.MkDrawn
+                      Left why -> Spec.assertFailure s (Text.unpack why)
               go (Tournament.report round' game Nothing result [now, theirs] after)
             _ -> Spec.assertFailure s "no decks to play"
    in go
@@ -151,7 +158,8 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
     some <- sound (Sealed.missing registry (begun set (keyed 0) ([gone] : packs)))
     Spec.assertEq s (none, some) ([], [gone])
 
-  Spec.it s "plays a whole event at a fixed seed, from packs to final standings" $ do
+  -- A case for each round played, the whole event being too slow for one.
+  Foldable.for_ [1 .. Int.toNaturalSaturating Tournament.length'] $ \only -> Spec.it s ("plays round " <> show only <> " of a whole event at a fixed seed, from packs to final standings") $ do
     (opens, builds) <- opening
     let key = keyed 2
         packs = opens key 0
@@ -159,7 +167,7 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
     list <- builds packs
     Spec.assertEqWith s "nothing paired while building" (Tournament.building bare, Tournament.current bare) (True, Nothing)
     let entered = Tournament.entered (Tournament.rebuilt list bare)
-    over <- playing s registry (opens key) builds entered
+    over <- playing s registry only (opens key) builds entered
     Spec.assertEqWith s "over" (Tournament.finished over, Foldable.length (Tournament.rounds over)) (True, 3)
     Spec.assertEqWith s "the player's own" (Tournament.packs <$> Tournament.entrantAt over 0, Tournament.list <$> Tournament.entrantAt over 0) (Just packs, Just list)
     let met = foldMap (fmap Tournament.two . take 1) (Tournament.rounds over)

@@ -69,8 +69,8 @@ assertGtWith s m = Stack.withFrozenCallStack (assertOp s m ">" (>))
 -- it: every slug, a card's or not, is in just one.
 -- Whichever case of a part runs first answers for all of it: some 3 s with four
 -- at once, and some 10 s for the first to run, which also parses the pool, far
--- from CI's 60 s. A card slow to word is its part's alone, so more parts would
--- not shorten that one.
+-- from a pull request's 30 s in CI. A card slow to word is its part's alone, so
+-- more parts would not shorten that one.
 parts :: [(String, String -> Bool)]
 parts =
   let count = 64 :: Int
