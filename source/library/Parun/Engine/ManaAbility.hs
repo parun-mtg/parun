@@ -544,6 +544,7 @@ manaProduced effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
+  Effect.Combine _ -> Nothing
   Effect.BecomeProtector _ -> Nothing
   Effect.Mentor _ -> Nothing
   Effect.Exploit -> Nothing
@@ -764,6 +765,7 @@ playerChoice effect = case effect of
   Effect.SetHalfLocked {} -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
+  Effect.Combine _ -> Nothing
   Effect.BecomeProtector _ -> Nothing
   Effect.Mentor _ -> Nothing
   Effect.Exploit -> Nothing
@@ -999,6 +1001,7 @@ settles effect = case effect of
   Effect.SetHalfLocked {} -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
+  Effect.Combine _ -> Nothing
   Effect.BecomeProtector _ -> Nothing
   Effect.Mentor _ -> Nothing
   Effect.Exploit -> Nothing
@@ -1300,6 +1303,7 @@ movesLibraryCard effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> False
   Effect.CounterAndMark _ -> False
   Effect.Specialize _ -> False
+  Effect.Combine _ -> False
   Effect.BecomeProtector _ -> False
   Effect.Mentor _ -> False
   Effect.Exploit -> False

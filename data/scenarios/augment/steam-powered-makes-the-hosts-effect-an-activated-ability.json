@@ -1,0 +1,188 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Adorable Kitten",
+            "label": "kitten"
+          },
+          {
+            "card": "Forest",
+            "label": "ag0"
+          },
+          {
+            "card": "Forest",
+            "label": "ag1"
+          },
+          {
+            "card": "Forest",
+            "label": "ag2"
+          },
+          {
+            "card": "Forest",
+            "label": "ag3"
+          },
+          {
+            "card": "Forest",
+            "label": "ag4"
+          },
+          {
+            "card": "Forest",
+            "label": "ag5"
+          },
+          {
+            "card": "Forest",
+            "label": "ag6"
+          },
+          {
+            "card": "Forest",
+            "label": "ag7"
+          },
+          {
+            "card": "Forest",
+            "label": "ag8"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Steam-Powered",
+            "label": "steam"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Steam-Powered combined with Adorable Kitten has \"{5}: roll a six-sided die\" and is an artifact creature",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 1,
+          "mana": [
+            "$ag0",
+            "$ag1",
+            "$ag2",
+            "$ag3",
+            null
+          ],
+          "object": "$steam"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Steam-Powered Kitten"
+          ],
+          "object": "$kitten"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$kitten",
+          "power": 1,
+          "toughness": 5
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$kitten",
+          "types": [
+            "Artifact",
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "White"
+          ],
+          "object": "$kitten",
+          "of": "Colors"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$ag4",
+            "$ag5",
+            "$ag6",
+            "$ag7",
+            "$ag8"
+          ],
+          "object": "$kitten"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "RollDie",
+          "with": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 23,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

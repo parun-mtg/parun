@@ -644,8 +644,12 @@ shuffleIntoLibrary settle resolution (ShuffleIntoLibrary.MkShuffleIntoLibrary na
           <> Set.fromList (Foldable.fold shufflers)
   arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Library)) targets)
   Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap (Foldable.toList . Seq.take 1) arrivals)
+  -- A card combined with another player's host goes to its own owner's library.
+  after <- State.get
+  let arrivedAt = Set.fromList . Maybe.mapMaybe (\oid -> Game.lookupObject oid after >>= \obj -> if Object.zone obj == Zone.Library then Just (Object.owner obj) else Nothing)
+      shuffled = owners <> arrivedAt (Foldable.concatMap Foldable.toList arrivals)
   -- APNAP (CR 608.2f), not PlayerId's Ord.
-  Foldable.for_ (filter (\x -> Set.member x owners) (Game.apnapOrder gs)) Event.shuffleLibrary
+  Foldable.for_ (filter (\x -> Set.member x shuffled) (Game.apnapOrder gs)) Event.shuffleLibrary
 
 -- CR 108.3 / 407.3: the one named player becomes the owner of each named
 -- object. No zone change and no event.

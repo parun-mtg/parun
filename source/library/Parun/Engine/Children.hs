@@ -150,6 +150,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
@@ -1608,6 +1609,7 @@ effectChildren c effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked every locked named) -> fmap (Effect.SetHalfLocked . SetHalfLocked.MkSetHalfLocked every locked) (onObjectRef c named)
   Effect.CounterAndMark (PermanentActed.MkPermanentActed action permanent () () () ()) -> fmap (\p -> Effect.CounterAndMark (PermanentActed.MkPermanentActed action p () () () ())) (onSlot c permanent)
   Effect.Specialize (SpecializeInto.MkSpecializeInto ref form) -> fmap (\rewritten -> Effect.Specialize (SpecializeInto.MkSpecializeInto rewritten form)) (onObjectRef c ref)
+  Effect.Combine (Combine.MkCombine card host) -> fmap Effect.Combine (Combine.MkCombine <$> onObjectRef c card <*> onObjectRef c host)
   Effect.Mentor named -> fmap Effect.Mentor (onSlot c named)
   Effect.Firebend addition -> fmap Effect.Firebend (onManaAddition c addition)
   Effect.Exploit -> pure effect
@@ -2482,6 +2484,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Bargain -> pure keyword_
   Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials count orMore whichObjects oneEach sharing)) -> fmap Keyword.Craft (Craft.MkCraft <$> keywordCost c cost <*> (ExileMaterials.MkExileMaterials count orMore <$> keywordFilter c whichObjects <*> traverse (keywordFilter c) oneEach <*> pure sharing))
   Keyword.Specialize (Specialize.MkSpecialize cost forms condition fromGraveyard) -> fmap (\cost' -> Keyword.Specialize (Specialize.MkSpecialize cost' forms condition fromGraveyard)) (keywordCost c cost)
+  Keyword.Augment cost -> fmap Keyword.Augment (keywordCost c cost)
   Keyword.Disguise cost -> fmap Keyword.Disguise (keywordCost c cost)
   Keyword.Plot cost -> fmap Keyword.Plot (keywordCost c cost)
   Keyword.Saddle _natural -> pure keyword_

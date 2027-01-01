@@ -5007,17 +5007,17 @@ movedToGraveyard = movedTo Zone.Graveyard
 movedTo :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 movedTo zone pid gs card =
   let left = Game.removeFromZones card gs
-      placed state oid object =
-        let moved = Game.insertIntoZone zone LibraryPosition.defaultValue pid oid state
+      placed whose state oid object =
+        let moved = Game.insertIntoZone zone LibraryPosition.defaultValue whose oid state
          in moved {GameState.objects = Map.insert oid object {Object.zone = zone} (GameState.objects moved)}
    in case Game.lookupObject card gs of
         Nothing -> gs
         Just object -> case Foldable.toList (Game.componentsOf (Object.source object)) of
-          [] -> placed left card (Object.newIncarnation object)
+          [] -> placed pid left card (Object.newIncarnation object)
           first : rest ->
             let apart component = Game.representComponent component (Object.newIncarnation object)
-                arrive state component = let (oid, minted) = Game.freshObjectId state in placed minted oid (apart component)
-             in Foldable.foldl' arrive (placed left card (apart first)) rest
+                arrive state component = let (oid, minted) = Game.freshObjectId state in placed (Game.ownerOfComponent pid component) minted oid (apart component)
+             in Foldable.foldl' arrive (placed (Game.ownerOfComponent pid first) left card (apart first)) rest
 
 arrivedCards :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId
 arrivedCards zone pid before after = Set.difference (Set.fromList (Game.cardsIn zone pid after)) (Set.fromList (Game.cardsIn zone pid before))

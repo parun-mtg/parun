@@ -308,6 +308,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
         Effect.CounterAndMark _ -> Set.empty
         Effect.Specialize _ -> Set.empty
+        Effect.Combine _ -> Set.empty
         Effect.BecomeProtector _ -> Set.empty
         Effect.Mentor _ -> Set.empty
         Effect.Exploit -> Set.empty

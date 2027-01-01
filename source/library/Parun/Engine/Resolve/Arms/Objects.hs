@@ -32,6 +32,7 @@ import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Merge as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -49,6 +50,7 @@ import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Replacement as Replacement
@@ -96,6 +98,7 @@ import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
@@ -158,6 +161,7 @@ import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.MonarchTarget as MonarchTarget
+import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
@@ -2050,6 +2054,17 @@ specialize resolution into = do
   case SpecializeInto.form into of
     Nothing -> Foldable.traverse_ Event.unspecialize named
     Just name -> Game.lookUpCard name >>= Foldable.traverse_ (\form -> Foldable.traverse_ (\oid -> Event.specialize oid form) named)
+
+-- Augment's "combine it with target host". Nothing enters the battlefield, as CR
+-- 731.2b has a merge, and a card that left the zone it was activated from is a
+-- new object (CR 400.7), so there is nothing to combine.
+combine :: Resolution.Resolution -> Combine.Combine -> Game.Type.Game ()
+combine resolution (Combine.MkCombine card host) = do
+  gs <- State.get
+  let named ref = Maybe.listToMaybe (Slots.objectRefObjects resolution gs ref)
+  Foldable.for_ ((,) <$> named card <*> named host) $ \(joining, onto) ->
+    Monad.unless (Set.member joining (GameState.battlefield gs)) $
+      Monad.void (Event.merge Projection.withAugment Nothing joining onto MutateSide.Over)
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters

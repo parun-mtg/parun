@@ -77,6 +77,7 @@ import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -2584,6 +2585,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Specialize SpecializeInto.MkSpecializeInto {SpecializeInto.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), SpecializeInto.form = Just (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind"))})
       " {\"type\":\"Specialize\",\"value\":{\"form\":\"Alora, Cheerful Mastermind\",\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
+  Spec.it s "Combine" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host"))})
+      " {\"type\":\"Combine\",\"value\":{\"card\":{\"type\":\"InSlot\",\"value\":\"self\"},\"host\":{\"type\":\"InSlot\",\"value\":\"host\"}}} "
   Spec.it s "BecomeProtector" $
     CommonSpec.assertJsonCodec
       s

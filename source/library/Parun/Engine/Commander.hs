@@ -302,14 +302,14 @@ designate :: PlayerId.PlayerId -> CardIdentity.CardIdentity -> GameState.GameSta
 designate pid identity gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.insert identity (Player.commander p)}) pid (GameState.players gs)}
 
--- | CR 903.3: make each card representing this object a commander of the
--- object's owner, beside those the player has (Year-End Review). An attribute of
+-- | CR 903.3: make each card representing this object a commander of its
+-- owner, beside those the player has (Year-End Review). An attribute of
 -- the card, as a deck's own designation is:
 -- docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md.
 promote :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 promote oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
-  Just obj -> Foldable.foldl' (\g (_, identity) -> designate (Object.owner obj) identity g) gs (Ante.cardsOf obj)
+  Just obj -> Foldable.foldl' (\g (owner, (_, identity)) -> designate owner identity g) gs (Ante.ownedCardsOf obj)
 
 -- | CR 903.3: this player has no commander.
 demoteAll :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState

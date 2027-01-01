@@ -50,6 +50,7 @@ import qualified Parun.Codec.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Codec.ChooseQuality as ChooseQuality
 import qualified Parun.Codec.Clash as Clash
 import qualified Parun.Codec.Cloak as Cloak
+import qualified Parun.Codec.Combine as Combine
 import qualified Parun.Codec.Conjure as Conjure
 import qualified Parun.Codec.Connive as Connive
 import qualified Parun.Codec.ControlPlayer as ControlPlayer
@@ -343,6 +344,7 @@ codec cardCodec abilityCodec =
           Arm.payload "SetHalfLocked" SetHalfLocked.codec Effect.SetHalfLocked (\x -> case x of Effect.SetHalfLocked y -> Just y; _ -> Nothing),
           Arm.payload "CounterAndMark" (PermanentActed.codec (pure ()) (pure ()) (pure ()) (pure ()) SlotName.codec) Effect.CounterAndMark (\x -> case x of Effect.CounterAndMark y -> Just y; _ -> Nothing),
           Arm.payload "Specialize" SpecializeInto.codec Effect.Specialize (\x -> case x of Effect.Specialize y -> Just y; _ -> Nothing),
+          Arm.payload "Combine" Combine.codec Effect.Combine (\x -> case x of Effect.Combine y -> Just y; _ -> Nothing),
           Arm.payload "BecomeProtector" SlotName.codec Effect.BecomeProtector (\x -> case x of Effect.BecomeProtector y -> Just y; _ -> Nothing),
           Arm.payload "Mentor" SlotName.codec Effect.Mentor (\x -> case x of Effect.Mentor y -> Just y; _ -> Nothing),
           Arm.nullary "Exploit" Effect.Exploit,
@@ -552,6 +554,7 @@ tagOf x = case x of
   Effect.SetHalfLocked {} -> "SetHalfLocked"
   Effect.CounterAndMark {} -> "CounterAndMark"
   Effect.Specialize {} -> "Specialize"
+  Effect.Combine {} -> "Combine"
   Effect.BecomeProtector {} -> "BecomeProtector"
   Effect.Mentor {} -> "Mentor"
   Effect.Exploit {} -> "Exploit"

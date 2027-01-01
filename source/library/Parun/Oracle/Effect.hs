@@ -1569,6 +1569,7 @@ effect context e = case e of
   Effect.SetHalfLocked {} -> []
   Effect.CounterAndMark {} -> []
   Effect.Specialize _ -> []
+  Effect.Combine _ -> []
   Effect.Mentor {} -> []
   Effect.Exploit {} -> []
   Effect.ExileHaunting {} -> []

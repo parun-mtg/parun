@@ -371,6 +371,7 @@ printed self keyword = case keyword of
   Keyword.Improvise -> [Text.pack "Improvise"]
   Keyword.Aftermath -> [Text.pack "Aftermath"]
   Keyword.Embalm c -> Cost.keyworded self (keywordWord self) (Text.pack "Embalm") c
+  Keyword.Augment c -> Cost.keyworded self (keywordWord self) (Text.pack "Augment") c
   Keyword.Eternalize c -> Cost.keyworded self (keywordWord self) (Text.pack "Eternalize") c
   Keyword.Afflict n -> [numbered "Afflict" n]
   Keyword.Ascend -> [Text.pack "Ascend"]
@@ -838,6 +839,7 @@ costedKeywords =
     Keyword.Surge,
     Keyword.Escalate,
     Keyword.Embalm,
+    Keyword.Augment,
     Keyword.Eternalize,
     Keyword.Spectacle,
     Keyword.Escape,

@@ -241,9 +241,10 @@ battlefieldCandidatesGiven pcs grants gs =
 
 -- CR 702.70a: the printed and granted triggered abilities, those rule 702 mints
 -- from keywords, and rule 310.12b's Siege ability, all off the finished
--- projection. The minted ones take no CR 612 text change (CR 702.1).
+-- projection. The minted ones take no CR 612 text change (CR 702.1). An augment
+-- card's half of an ability is none yet.
 abilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-abilitiesOf pc = PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc <> Battle.triggeredAbilitiesOf pc
+abilitiesOf pc = filter (not . Projection.isHalf . TriggeredAbility.modal) (PC.triggeredAbilities pc) <> Projection.mintedTriggeredAbilitiesOf pc <> Battle.triggeredAbilitiesOf pc
 
 -- CR 113.6m's "functions ONLY in that zone", asked of a permanent read as being
 -- on the battlefield, a look-back candidate included (CR 608.2h). A dies

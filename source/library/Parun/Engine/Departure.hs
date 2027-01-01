@@ -190,6 +190,7 @@ leaveAll asOf departing = do
   -- CR 800.4a's fourth clause: "Then", so after the instant above.
   pure . Monad.when continues $ do
     remainingControlledExiled pids
+    strandedComponentsExiled before pids
     -- CR 901.10 / 901.14b: the replacement plane, once CR 800.4a is done.
     Planechase.playersLeft before pids
 
@@ -294,7 +295,14 @@ objectsLeaveWith asOf pid gs =
       -- game it left, for Ante.ownershipChanges' report and Setup.funnelBack's
       -- CR 730.5 return.
       departed = Map.filter Ante.ownerChanged (Map.restrictKeys (GameState.objects gs) (Set.fromList owned))
-      recorded = removed {GameState.departedCards = Map.union departed (GameState.departedCards removed)}
+      -- CR 800.4a: a card of theirs combined with another player's host goes
+      -- too, the permanent staying as it is.
+      -- docs/decisions/where-the-cards-of-a-creature-combined-from-two-players-cards-go.md
+      ownedElsewhere obj component = Game.ownerOfComponent (Object.owner obj) component == pid
+      taken obj
+        | Foldable.any (ownedElsewhere obj) (Game.componentsOf (Object.source obj)) = Game.withComponents (\component -> if ownedElsewhere obj component then Nothing else Just component) obj
+        | otherwise = obj
+      recorded = removed {GameState.departedCards = Map.union departed (GameState.departedCards removed), GameState.objects = fmap taken (GameState.objects removed)}
       -- CR 708.9's third sentence, read off `asOf` and recorded ahead of the
       -- LeftTheGame events, as the zone-change funnel reveals before the move
       -- (Parun.FaceDownSpec's "CR 708.9 the Witness draws when a face-down
@@ -436,6 +444,18 @@ remainingControlledExiled pids = do
   gs <- State.get
   exileAll gs (Foldable.concatMap (\pid -> controlledBy pid gs) pids)
 
+-- A card combined with a departed player's host is not theirs, so it doesn't
+-- leave with the permanent: it is exiled, as CR 800.4a exiles what they controlled.
+-- docs/decisions/where-the-cards-of-a-creature-combined-from-two-players-cards-go.md
+strandedComponentsExiled :: GameState.GameState -> [PlayerId.PlayerId] -> Game.Type.Game ()
+strandedComponentsExiled before pids =
+  Foldable.for_ (filter ((\pid -> Foldable.elem pid pids) . Object.owner) (Map.elems (GameState.objects before))) $ \obj ->
+    Foldable.for_ (Game.componentsOf (Object.source obj)) $ \component -> do
+      let owner = Game.ownerOfComponent (Object.owner obj) component
+      Monad.unless (Foldable.elem owner pids) $ do
+        newId <- Event.placeObject owner (\ts -> (Game.representComponent component (Object.newIncarnation obj)) {Object.zone = Zone.Exile, Object.timestamp = ts}) Zone.Exile LibraryPosition.defaultValue
+        State.modify' (Event.recordEvent (GameEvent.ArrivedUnseen newId))
+
 -- The objects a player controls, over the two zones CR 109.4 gives a controller
 -- one in, phased-out permanents included (CR 702.26n). The control-grant list is
 -- hoisted once for the battlefield and the phased-out rows; the stack is short.
@@ -474,18 +494,18 @@ exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
     let owner = Object.owner obj
         stickers = Object.stickers obj
         arriving keeps ts = Carry.keepingCounters asOf oid obj (Object.newIncarnation obj) {Object.zone = Zone.Exile, Object.timestamp = ts, Object.stickers = if keeps then stickers else Seq.empty}
-        place mk = do
-          newId <- Event.placeObject owner mk Zone.Exile LibraryPosition.defaultValue
+        place whose mk = do
+          newId <- Event.placeObject whose mk Zone.Exile LibraryPosition.defaultValue
           State.modify' (Event.recordEvent (GameEvent.ArrivedUnseen newId) . Game.restampStickers newId)
           pure newId
         components = Foldable.toList (Game.componentsOf (Object.source obj))
     arrivals <- case components of
-      [] -> Seq.singleton <$> place (arriving True)
+      [] -> Seq.singleton <$> place owner (arriving True)
       _ -> do
         asked <- State.get
         let ask offered = Prompt.ChooseStickerKeeper (Decide.deciderFor owner asked) owner (fmap (Game.printingOfComponent . List.genericIndex components) offered)
         keeper <- if Seq.null stickers then pure Nothing else Game.among Game.choose ask (zipWith const [0 ..] components)
-        Traversable.for (Seq.fromList (zip [0 ..] components)) (\(index, component) -> place (Game.representComponent component . arriving (keeper == Just index)))
+        Traversable.for (Seq.fromList (zip [0 ..] components)) (\(index, component) -> place (Game.ownerOfComponent owner component) (Game.representComponent component . arriving (keeper == Just index)))
     Carry.perpetuate oid arrivals
 
 -- CR 800.4c. A predicate on the board, since control is derived: an object whose
