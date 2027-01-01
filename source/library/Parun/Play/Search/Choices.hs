@@ -60,6 +60,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -190,11 +191,12 @@ combatants gs =
 -- | Whether an action, `steps` its line so far, spends a card from `pid`'s
 -- hand on a pump until end of turn (CR 514.2) of nothing it would help: no
 -- creature of theirs 'relieved', or none among its targets once those are
--- known. A spell that may repay its card, or may not wait, is not judged: one
--- doing more than pump and gain life, with buyback (CR 702.27a), triggering
+-- known. A modal spell is judged by its modes 'chosenBy' the line. A spell that
+-- may repay its card, or may not wait, is not judged: one doing more than pump
+-- and gain life, with buyback (CR 702.27a), triggering
 -- when cast, castable only at times, or with another face. One gaining life
 -- stands while `pid` is in 'peril'. Left to the playouts the life outscores the card.
--- Parun.SearchChoicesSpec's Moment of Triumph is the proof.
+-- Parun.SearchChoicesSpec's Moment of Triumph and Mouser Attack! are the proof.
 squanders :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> [Step.Step] -> Bool
 squanders pid gs action steps =
   let repaid keyword = case keyword of
@@ -211,6 +213,7 @@ squanders pid gs action steps =
         Step.Announced counts -> Set.empty <$ Map.filter (== 0) counts
         _ -> Map.empty
       aimedAt = Map.unions (fmap recipientsOf steps)
+      effectsOf modal = foldMap (Foldable.toList . Mode.allEffects . snd) (Engine.Modal.chosenModes (chosenBy steps modal) modal)
    in case action of
         Action.Cast oid _ Facing.FaceUp
           | fmap Object.zone (Engine.Game.lookupObject oid gs) == Just Zone.Hand,
@@ -219,7 +222,7 @@ squanders pid gs action steps =
             Foldable.null (Face.castingRestrictions face),
             Foldable.null (Face.triggeredAbilities face),
             not (Foldable.any repaid (Map.keys (Face.keywords face))),
-            (gains, pumps) <- List.partition gaining (Engine.Modal.allEffects (Face.spell face)),
+            (gains, pumps) <- List.partition gaining (effectsOf (Face.spell face)),
             Just refs@(_ : _) <- traverse helpful pumps ->
               let instant = Set.member CardType.Instant (ProjectedCharacteristics.cardTypes (Projection.project oid gs))
                   helped = relieved instant pid gs
@@ -229,6 +232,26 @@ squanders pid gs action steps =
                     _ -> False
                in (Set.null helped || Foldable.all missed refs) && (Foldable.null gains || not (peril instant pid gs))
         _ -> False
+
+-- | The modes a spell's line so far may have chosen (CR 601.2b): those it names;
+-- else, one legal selection being taken unasked (Engine.Modal.forcedSelection),
+-- every mode but those whose targets it chose none of (CR 700.2c).
+chosenBy :: [Step.Step] -> Modal.Modal card ability -> Seq.Seq ModeIndex.ModeIndex
+chosenBy steps modal =
+  let modesOf step = case step of
+        Step.Moded modes -> Just modes
+        _ -> Nothing
+      slotsOf step = case step of
+        Step.Targeted targets -> Map.keysSet targets
+        Step.Announced counts -> Map.keysSet counts
+        _ -> Set.empty
+      aims step = case step of
+        Step.Targeted _ -> True
+        _ -> False
+      slots = foldMap slotsOf steps
+      possible mode = not (Foldable.any aims steps) || Map.null (Mode.targetSlots mode) || not (Set.disjoint slots (Map.keysSet (Mode.targetSlots mode)))
+      indexed = zip (fmap ModeIndex.MkModeIndex [0 ..]) (Foldable.toList (Modal.modes modal))
+   in Maybe.fromMaybe (Seq.fromList (fmap fst (filter (possible . snd) indexed))) (Maybe.listToMaybe (Maybe.mapMaybe modesOf steps))
 
 -- | The creatures `pid` controls that a pump may help now: each fighting with
 -- combat damage still to come (CR 510.4), and each an object on the stack may

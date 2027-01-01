@@ -172,18 +172,28 @@ modification m = case m of
   Modification.SetControllerToSource _ -> Just Polarity.Harms
   _ -> Nothing
 
--- | What an effect changes the power and toughness of until end of turn (CR
--- 514.2) and nothing else, lowering no toughness: a change that matters only
--- in combat, or to an effect reading it.
+-- | What an effect changes until end of turn (CR 514.2) in a way that matters
+-- only in combat, or to an effect reading it: its power and toughness, lowering
+-- no toughness, or a keyword of the 'striking' gained.
 pumped :: Effect.Effect card ability -> Maybe ObjectRef.ObjectRef
-pumped effect = case effect of
-  Effect.ModifyTarget m
-    | Duration.UntilEndOfTurn <- ModifyTarget.duration m,
-      Modification.ModifyPowerToughness change <- ModifyTarget.modification m,
-      Quantity.Literal toughness <- ModifyPowerToughness.toughness change,
-      toughness >= 0 ->
-        Just (ModifyTarget.ref m)
-  _ -> Nothing
+pumped effect =
+  let strengthens change = case change of
+        Modification.ModifyPowerToughness m | Quantity.Literal toughness <- ModifyPowerToughness.toughness m -> toughness >= 0
+        Modification.GainKeyword keyword -> striking keyword
+        _ -> False
+   in case effect of
+        Effect.ModifyTarget m | Duration.UntilEndOfTurn <- ModifyTarget.duration m, strengthens (ModifyTarget.modification m) -> Just (ModifyTarget.ref m)
+        _ -> Nothing
+
+-- | Whether a keyword modifies combat damage alone: double strike (CR 702.4a),
+-- first strike (CR 702.7a) and trample (CR 702.19a). One that changes what may
+-- block, as flying, comes too late once blocks are made.
+striking :: Keyword.Keyword -> Bool
+striking keyword = case keyword of
+  Keyword.DoubleStrike -> True
+  Keyword.FirstStrike -> True
+  Keyword.Trample -> True
+  _ -> False
 
 -- | Whether an Aura harms or helps what it enchants (CR 303.4), from the
 -- static abilities that affect it: the modifications, and the restrictions on

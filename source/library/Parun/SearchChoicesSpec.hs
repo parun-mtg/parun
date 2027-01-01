@@ -23,6 +23,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Engine.Game
@@ -183,6 +184,11 @@ spec s registry =
               ("Giant Growth, no creature fighting", "Giant Growth", S.precombatMain, still, (True, True, True)),
               ("CR 307.1 Monstrous Growth, a sorcery", "Monstrous Growth", S.precombatMain, still, (False, False, True)),
               ("CR 307.1 Monstrous Growth after combat", "Monstrous Growth", Phase.PostcombatMain, still, (True, True, True)),
+              ("CR 702.7a Zealous Strike, first strike too, no creature fighting", "Zealous Strike", S.precombatMain, still, (True, True, True)),
+              ("CR 702.4a Uncaged Fury, double strike too, no creature fighting", "Uncaged Fury", S.precombatMain, still, (True, True, True)),
+              ("CR 702.19a Colossal Might, trample too, no creature fighting", "Colossal Might", S.precombatMain, still, (True, True, True)),
+              ("Colossal Might, hers attacking", "Colossal Might", combat CombatStep.DeclareAttackers, \mine _ -> attacking mine [], (False, False, True)),
+              ("CR 702.17b Gift of Strength, reach to block with", "Gift of Strength", S.precombatMain, still, (False, False, False)),
               ("CR 702.85a Violent Outburst, which cascades", "Violent Outburst", S.precombatMain, still, (False, False, False)),
               ("CR 702.27a Elvish Fury, which may be bought back", "Elvish Fury", S.precombatMain, still, (False, False, False)),
               ("CR 603.2 Lumaret's Favor, which triggers when cast", "Lumaret's Favor", S.precombatMain, still, (False, False, False)),
@@ -199,6 +205,48 @@ spec s registry =
             judged steps = fmap (\action -> Choices.squanders S.alice gs action steps) (castsInHand gs)
         Spec.assertEqWith s what (judged [], judged (at S.alice), judged (at S.bob)) (let (whatever, hers, his) = expected in ([whatever], [hers], [his]))
         Spec.assertEqWith s (what <> ", searched whatever the target") (Choices.options Visibility.Visible S.alice gs (castsInHand gs)) (let (whatever, _, _) = expected in if whatever then [] else castsInHand gs)
+
+    Spec.it s "CR 700.2a a modal spell squanders its card by a pump mode of no use, and not by another mode" $ do
+      let combat = Phase.Combat
+          still _ _ gs = gs
+          attacking mine _ = fighting S.bob mine []
+          -- What is cast in which phase, how the board stands, the lines
+          -- searched: each its modes chosen, if asked, and its creatures
+          -- targeted, if any, True for Alice's.
+          table :: [(String, String, Phase.Phase, [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState, [(Maybe [Natural.Natural], [Bool])])]
+          table =
+            [ ("Mouser Attack! before attackers", "Mouser Attack!", combat CombatStep.BeginningOfCombat, still, [(Just [0], [])]),
+              ("Mouser Attack!, hers attacking", "Mouser Attack!", combat CombatStep.DeclareAttackers, attacking, [(Just [0], []), (Just [1], [True])]),
+              ("CR 700.2a Perils of the Past, no artifact to destroy, before attackers", "Perils of the Past", combat CombatStep.BeginningOfCombat, still, []),
+              ("Perils of the Past, hers attacking", "Perils of the Past", combat CombatStep.DeclareAttackers, attacking, [(Nothing, [True])])
+            ]
+      Foldable.for_ table $ \(what, name, phase, change, expected) -> do
+        gs <- fmap Asked.game (pumping s registry name S.alice phase ["Grizzly Bears"] ["Grizzly Bears"] change)
+        let modesOf step = case step of
+              Step.Moded modes -> Just (fmap ModeIndex.unwrap (Foldable.toList modes))
+              _ -> Nothing
+            aimedAt step = case step of
+              Step.Targeted targets -> Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList targets)
+              _ -> []
+            told line = (Maybe.listToMaybe (Maybe.mapMaybe modesOf line), fmap (\oid -> Projection.View.controllerOf oid gs == Just S.alice) (foldMap aimedAt line))
+            lines' = foldMap (\action -> Aim.onward S.alice (Aim.MkAiming gs action [] []) gs) (castsInHand gs)
+        Spec.assertEqWith s what (List.sort (fmap (told . NonEmpty.toList) lines')) expected
+
+    Spec.it s "CR 514.2 the search bot in Bob's draw step passes rather than show a pump of its Mutant Town Musicians before he attacks, flat or by an information-set tree"
+      . Foldable.for_
+        [ ("CR 702.7a first strike too", "Zealous Strike", [SearchMethod.Flat, SearchMethod.InformationSet]),
+          -- The tree may cast it for its hexproof, a mode not judged.
+          ("CR 601.2b a mode chosen", "Family Reunion", [SearchMethod.Flat]),
+          ("CR 700.2a its one legal mode", "Perils of the Past", [SearchMethod.Flat, SearchMethod.InformationSet])
+        ]
+      $ \(what, card, methods) -> do
+        asked <- pumping s registry card S.bob (Phase.Beginning BeginningStep.DrawStep) ["Mutant Town Musicians"] ["Primordial Pachyderm"] (\_ _ gs -> gs)
+        case Asked.prompt asked of
+          Prompt.ChooseAction _ _ menu -> Spec.assertEqWith s (card <> " offered by the rules") (Foldable.length (filter isCast menu)) 1
+          _ -> Spec.assertFailure s "no priority decision"
+        Foldable.for_ methods $ \method -> do
+          taken <- traverse (searchedAt s PlayOptions.budget {SearchBudget.method = method} Weights.neutral asked) [1 .. 8]
+          Spec.assertEqWith s ("a pass in every seed, " <> what <> ", " <> card <> ", " <> show method) taken (Action.Pass <$ taken)
 
     Spec.it s "CR 601.2c Tandem Tactics squanders its card aimed at nothing" $ do
       gs <- fmap Asked.game (pumping s registry "Tandem Tactics" S.alice (Phase.Combat CombatStep.DeclareAttackers) ["Grizzly Bears"] [] (\mine _ -> fighting S.bob mine []))
@@ -263,6 +311,7 @@ spec s registry =
               ("CR 602.5b Kraven's Cats, once each turn", "Kraven's Cats", replicate 3 "Forest", still, True),
               ("CR 602.5b Atarka Beastbreaker, only at 8 total power", "Atarka Beastbreaker", "Craw Wurm" : replicate 5 "Forest", still, False),
               ("Llanowar Behemoth, a creature tapped", "Llanowar Behemoth", [], still, False),
+              ("CR 702.7a Kessig Wolf, first strike alone", "Kessig Wolf", two, still, True),
               ("Flowstone Shambler, a toughness lowered", "Flowstone Shambler", two, still, False),
               ("CR 701.19a Drudge Skeletons, no pump", "Drudge Skeletons", ["Swamp"], still, False)
             ]
