@@ -489,14 +489,6 @@ entries =
     after [exiled] "for as long as each of them remain exiled, its owner may play it" $
       let each = slot "exiledCard"
        in Instructed [loop (ObjectRef.InSlot exiled) each False [Effect.GrantPlayFromExile (granting (ObjectRef.InSlot each)) {GrantPlayFromExile.player = PlayerRef.HolderOfBound Holder.Owner Hop.Itself each}]],
-    after [slot "sought"] "put one of them onto the battlefield and shuffle the other into your library" $
-      let found = slot "sought"
-          one = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = found, ChosenCardFromAmong.filter = Filter.And [], ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
-       in Instructed
-            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong one, BindObjects.slot = chosen, BindObjects.act = Nothing},
-              placing (ObjectRef.InSlot chosen) Zone.Battlefield Nothing EntryRiders.defaultValue,
-              Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just you, ShuffleIntoLibrary.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong found (Filter.Not (Filter.IsBound chosen))), ShuffleIntoLibrary.slot = Nothing}
-            ],
     after [slot "sought"] "put one of them onto the battlefield and put one of them into your graveyard" $
       let found = slot "sought"
           one f = ObjectRef.ChosenCardFromAmong (amongst found HowMany.one f)
