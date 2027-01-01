@@ -49,6 +49,7 @@ import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Limited as Limited
+import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Record as Record
 import qualified Parun.Play.Search as Search
@@ -78,6 +79,7 @@ import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Legality as Legality.Type
 import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.Observer as Observer
+import qualified Parun.Types.Pilot as Pilot
 import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -87,6 +89,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scenario as Scenario
+import qualified Parun.Types.Sitting as Sitting
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TypeLine as TypeLine
@@ -257,7 +260,7 @@ play send options prior registry settings decks = do
 -- first told through `report` and logged, under `settings`' options and
 -- format (CR 800.2, 100.2), from the generator keyed by `seed`: its result
 -- and final state, or why it stopped first (Game.run), and the scenario it
--- replays as, up to where it stopped.
+-- replays as, up to where it stopped, naming who played each seat ('pilots').
 --
 -- With --json, each line protocol request goes out through `send` and its reply
 -- comes back. Each bot seat deals what it cannot see by `prior`, and its answer
@@ -277,22 +280,33 @@ game report client send stored kept watchers breathe playing prior registry sett
   (starter, generator) <- State.runStateT (Game.starter report ask numbers playing) (Generator.fromKey seed)
   let orders = Map.fromList (fmap (\n -> (idOf n, GraveyardOrder.Matters)) (Set.toList (PlayOptions.arrangesGraveyard options)))
       record = saved registry (Text.pack "Played with " <> client <> Text.pack ", seed " <> Key.toHex seed <> Text.pack ".") settings orders (starter >>= fmap idOf . snd)
+      sat = Record.seated (pilots count options)
   case starter of
     -- No seat chose who plays first: the game never began.
-    Nothing -> pure (Left (Text.pack "end of input"), record (seated 1 decks) Seq.empty)
+    Nothing -> pure (Left (Text.pack "end of input"), record (seated 1 decks) sat Seq.empty)
     Just (first, picked) -> do
       memories <- IORef.newIORef Map.empty
       aims <- IORef.newIORef Map.empty
+      -- The options as the last answer was given under: read again here, a
+      -- seat due to be handed over would be before its time.
+      answeredUnder <- IORef.newIORef options
       let matchup = seated first (fmap (Identity.runIdentity . Limited.stocked registry (GameSettings.format settings)) decks)
-          seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Aim.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) (NonEmpty.toList numbers))
+          seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Aim.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) noting prior n)) (NonEmpty.toList numbers))
+          noting = playing >>= \now -> now <$ IORef.writeIORef answeredUnder now
       entries <- IORef.newIORef Seq.empty
+      sittings <- IORef.newIORef sat
       -- The game and depth the pending prompt was asked at.
       pending <- IORef.newIORef Nothing
-      let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Sample.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
+      let enter entry = do
+            now <- IORef.readIORef answeredUnder
+            before <- IORef.readIORef entries
+            IORef.modifyIORef' sittings (Record.reseated (Natural.length before) (pilots count now))
+            IORef.writeIORef entries $! before |> entry
+          observers = [Record.recording (labels count) (Game.underneath . enter), Sample.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
           interrupted e@(Exception.ExceptionWithContext _ inner) = case inner of
             Exception.UserInterrupt -> pure (Left (Text.pack "interrupted"))
             _ -> Exception.rethrowIO e
-          leftAt gs depth pid = IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
+          leftAt gs depth pid = enter (Record.conceding (labels count) gs depth pid)
           noted :: Asked.Asked GameState.GameState r -> PlayerId.PlayerId -> IO ()
           noted asked = leftAt (Asked.game asked) (Protocol.depthOf asked)
           conceded (Conceded.MkConceded n) = do
@@ -302,7 +316,8 @@ game report client send stored kept watchers breathe playing prior registry sett
             pure (Left (Text.pack "conceded"))
       outcome <- Exception.catches (Game.run (rewinding noted leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders (fmap idOf picked) matchup) [Exception.Handler interrupted, Exception.Handler conceded]
       timeline <- IORef.readIORef entries
-      pure (outcome, record matchup timeline)
+      played <- IORef.readIORef sittings
+      pure (outcome, record matchup played timeline)
 
 -- | The scenario played on from its stop at `at` (Scenario.branch), past
 -- the timeline's end no further than its end, from the generator keyed by
@@ -392,6 +407,17 @@ answerer registry send stored kept memories aim breathe clock playing prior n =
       person = Game.wired registry (orBot (const Game.unanswered)) (untilBots playing send)
    in orBot (\options -> if Set.member n (PlayOptions.goldfish options) then Game.remembered stored kept (Game.goldfish registry) else person)
 
+-- | Who plays each of so many seats under these options, as 'answerer' reads
+-- them.
+pilots :: Natural.Type.Natural -> PlayOptions.PlayOptions -> Map.Map PlayerId.PlayerId Pilot.Pilot
+pilots count options =
+  let pilot n = case Map.lookup n (PlayOptions.bots options) of
+        Just how -> Pilot.Search (Opponent.described how)
+        Nothing
+          | Set.member n (PlayOptions.goldfish options) -> Pilot.Goldfish
+          | otherwise -> Pilot.Person
+   in Map.fromList (fmap (\n -> (idOf n, pilot n)) [1 .. count])
+
 -- | `send` until the seat asked is a bot's, `playing` reading the options as
 -- they stand, its input then ended: a request it is asked again, a reply of
 -- its own refused, is the bot's to answer.
@@ -479,9 +505,10 @@ pickedIn scenario = case Scenario.start scenario of
 
 -- | The scenario a game played from this matchup under `settings`, each seat at
 -- its graveyard order in `orders`, the seat `picked` at random to choose the
--- starting player named, if one was (CR 103.1), and its answers' entries
--- recorded in `timeline`, replays as.
-saved :: Registry.Registry m -> Text.Text -> GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Scenario
+-- starting player named, if one was (CR 103.1), each seat played by its
+-- `sittings`, latest first, and its answers' entries recorded in `timeline`,
+-- replays as.
+saved :: Registry.Registry m -> Text.Text -> GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty Sitting.Sitting) -> Seq.Seq Timed.Timed -> Scenario.Scenario
 saved registry description settings orders picked matchup = Record.scenario registry description settings picked (fmap (\(pid, deck) -> (pid, Record.labelOf (labels (Natural.length matchup)) pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup)
 
 -- | Writes a scenario to `path`.

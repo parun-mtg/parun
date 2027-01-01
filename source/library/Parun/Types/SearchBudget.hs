@@ -28,4 +28,4 @@ data SearchBudget = MkSearchBudget
     -- | How the playouts are spent across the options.
     method :: SearchMethod.SearchMethod
   }
-  deriving (Eq, Show)
+  deriving (Eq, Ord, Show)

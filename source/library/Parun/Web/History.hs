@@ -170,7 +170,8 @@ loaded kept =
 
 -- | What to say of a game a build other than the one running played: its
 -- answers may not replay the same game under rules or cards since changed.
--- Nothing for a game imported, whose build its file does not say.
+-- Nothing for a game imported, whose file names at most its version
+-- (Parun.Types.Played).
 drift :: Text.Text -> Game -> Maybe Text.Text
 drift running game
   | imported game || build game == running = Nothing

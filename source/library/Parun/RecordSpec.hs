@@ -119,7 +119,7 @@ spec s known = Spec.describe s "Record" $ do
     matchup <- BotSpec.sevens s registry
     let played = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Record.recording labels sink] bots (S.seeded 1) Map.empty (Just S.bob) matchup
         (outcome, (timeline, _)) = State.runState played (Seq.empty, Nothing)
-        scenario = roundTrip (Record.scenario noPrintings Text.empty GameSettings.plain (Just S.bob) (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
+        scenario = roundTrip (Record.scenario noPrintings Text.empty GameSettings.plain (Just S.bob) (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) Map.empty timeline)
         picking e = case e of
           GameEvent.PickedToChooseStarter {} -> True
           _ -> False
@@ -145,7 +145,7 @@ spec s known = Spec.describe s "Record" $ do
   Spec.it s "a game the web client keeps replays to the state it ended in" $ do
     matchup <- BotSpec.sevens s registry
     let (outcome, timeline) = recorded bots matchup
-        file = Command.rendered (Record.scenario noPrintings Text.empty GameSettings.plain Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
+        file = Command.rendered (Record.scenario noPrintings Text.empty GameSettings.plain Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) Map.empty timeline)
         kept = History.recordOf 0 0 (Text.pack "build") [] Nothing (Ending.MkFinished (Ending.MkEnding Ending.MkWon [] file Seq.empty (Just S.alice) False []))
     case (outcome, kept) of
       (Right (_, final), Just (game, stored)) -> do
@@ -426,7 +426,7 @@ savedWith = savedUnder GameSettings.plain
 
 -- savedWith's scenario of a game played under these options and format.
 savedUnder :: (Stack.HasCallStack) => GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
-savedUnder settings orders matchup timeline = roundTrip (Record.scenario noPrintings Text.empty settings Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup) timeline)
+savedUnder settings orders matchup timeline = roundTrip (Record.scenario noPrintings Text.empty settings Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup) Map.empty timeline)
 
 -- A scenario as its file reads back.
 roundTrip :: (Stack.HasCallStack) => Scenario.Type.Scenario -> Scenario.Type.Scenario

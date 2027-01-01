@@ -32,6 +32,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.BotPlay as BotPlay
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.Features as Features
@@ -42,6 +43,7 @@ import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.MatchOptions as MatchOptions
 import qualified Parun.Types.Persona as Persona
+import qualified Parun.Types.Pilot as Pilot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Position as Position
 import qualified Parun.Types.Result as Result
@@ -91,6 +93,15 @@ spec s registry = Spec.describe s "Match" $ do
       (Right (result, _), Right final) -> Spec.assertEqWith s "result" (GameState.result final) (Just result)
       (_, Left failure) -> Spec.assertFailure s (Text.unpack (Scenario.render failure))
       (Left reason, _) -> Spec.assertFailure s (Text.unpack reason)
+
+  Spec.it s "a saved game names the search bot by its budget, a level of parun match's own, and the random bot elsewhere" $ do
+    decks <- Match.both . pair <$> BotSpec.sevens s registry
+    let pilots = Match.pilots (Map.singleton 2 (MatchOptions.budget, Opponent.weightsOf Persona.MkControl)) decks
+    Spec.assertEqWith
+      s
+      "who plays"
+      pilots
+      (Map.fromList [(PlayerId.MkPlayerId 0, Pilot.Random), (PlayerId.MkPlayerId 1, Pilot.Search (BotPlay.MkBotPlay (Left MatchOptions.budget) (Right Persona.MkControl)))])
 
   Spec.it s "a game's key is derived from the match's and its index" $ do
     decks <- pair <$> BotSpec.sevens s registry
@@ -162,4 +173,4 @@ firstToAct = fmap (When.player . Timed.when) . Foldable.find ((== 1) . When.turn
 
 -- The scenario a match game saves as, read back.
 saved :: (Stack.HasCallStack) => NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
-saved matchup timeline = Either.either (error . Text.unpack) id (Codec.decode Codec.Scenario.codec (Codec.encode Codec.Scenario.codec (Command.saved (S.fixtureRegistry [] :: Registry.Registry Maybe) Text.empty GameSettings.plain Map.empty Nothing matchup timeline)))
+saved matchup timeline = Either.either (error . Text.unpack) id (Codec.decode Codec.Scenario.codec (Codec.encode Codec.Scenario.codec (Command.saved (S.fixtureRegistry [] :: Registry.Registry Maybe) Text.empty GameSettings.plain Map.empty Nothing matchup Map.empty timeline)))

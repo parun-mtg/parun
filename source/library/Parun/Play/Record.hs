@@ -12,6 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified Data.Version as Version
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.AskedOf as AskedOf
@@ -39,14 +40,18 @@ import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
+import qualified Parun.Types.Pilot as Pilot
+import qualified Parun.Types.Played as Played
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Scenario as Scenario.Type
+import qualified Parun.Types.Sitting as Sitting
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.When as When
+import qualified Paths_parun as Paths
 
 -- | Hands each answer's entry to `sink` as it is taken, so a game cut short
 -- keeps every entry up to the cut, each evaluated first, so that none holds on
@@ -112,14 +117,32 @@ namer seats gs =
 labelOf :: Map.Map PlayerId.PlayerId Label.Label -> PlayerId.PlayerId -> Label.Label
 labelOf seats pid = Maybe.fromMaybe (Label.MkLabel (Text.pack ("player " <> show (PlayerId.unwrap pid)))) (Map.lookup pid seats)
 
+-- | Each seat's sittings, latest first, as a game starts with these pilots.
+seated :: Map.Map PlayerId.PlayerId Pilot.Pilot -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty Sitting.Sitting)
+seated = Map.map (pure . Sitting.MkSitting 0)
+
+-- | The sittings, latest first, once these pilots gave the answer `count`
+-- entries came before: a new one for each seat whose pilot changed, in place
+-- of one that began at the same entry.
+reseated :: Natural.Type.Natural -> Map.Map PlayerId.PlayerId Pilot.Pilot -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty Sitting.Sitting) -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty Sitting.Sitting)
+reseated count pilots =
+  let sat pid sittings = case Map.lookup pid pilots of
+        Just pilot
+          | pilot /= Sitting.pilot (NonEmpty.head sittings) ->
+              let sitting = Sitting.MkSitting count pilot
+               in maybe (pure sitting) (NonEmpty.cons sitting) (NonEmpty.nonEmpty (NonEmpty.dropWhile ((== count) . Sitting.from) sittings))
+        _ -> sittings
+   in Map.mapWithKey sat
+
 -- | The scenario a game played from these decks under `settings` (CR 800.2,
 -- 100.2), each seat by its number, label and graveyard order, in turn order,
 -- replays as, each printing named as `registry` names it: the seats in their
 -- numbers' order, so a replay numbers each as the game did, and the turn
 -- order's head its starting player (CR 103.1) where not the first of them,
--- the seat `picked` at random to choose it named, if one was.
-scenario :: Registry.Registry m -> Text.Text -> GameSettings.GameSettings -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Label.Label, GraveyardOrder.GraveyardOrder, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
-scenario registry description settings picked turnOrder timeline =
+-- the seat `picked` at random to choose it named, if one was; played by this
+-- version of Parun, each seat by its `sittings`, latest first.
+scenario :: Registry.Registry m -> Text.Text -> GameSettings.GameSettings -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Label.Label, GraveyardOrder.GraveyardOrder, Deck.Deck) -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty Sitting.Sitting) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
+scenario registry description settings picked turnOrder sittings timeline =
   let seats = NonEmpty.sortWith (\(pid, _, _, _) -> pid) turnOrder
       label (_, l, _, _) = l
       chooser = picked >>= \pid -> fmap label (Foldable.find (\(seat, _, _, _) -> seat == pid) turnOrder)
@@ -128,5 +151,11 @@ scenario registry description settings picked turnOrder timeline =
         { Scenario.Type.description = description,
           Scenario.Type.start = Start.FromDecks settings (fmap (\(_, l, order, deck) -> Entrant.MkEntrant l (Text.lines (DeckList.render registry Nothing deck)) order) seats) starter chooser,
           Scenario.Type.timeline = timeline,
-          Scenario.Type.final = Seq.empty
+          Scenario.Type.final = Seq.empty,
+          Scenario.Type.played =
+            Just
+              Played.MkPlayed
+                { Played.version = Text.pack (Version.showVersion Paths.version),
+                  Played.seats = Map.fromList (Maybe.mapMaybe (\(pid, l, _, _) -> fmap ((,) l . NonEmpty.reverse) (Map.lookup pid sittings)) (NonEmpty.toList seats))
+                }
         }

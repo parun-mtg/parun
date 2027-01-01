@@ -29,7 +29,8 @@ spec s = Spec.describe s "Parun.Codec.Puzzle" $ do
           { Scenario.Type.description = Text.pack "a title",
             Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "20 Forest"] GraveyardOrder.Type.Indifferent :| []) Nothing Nothing,
             Scenario.Type.timeline = Seq.empty,
-            Scenario.Type.final = Seq.empty
+            Scenario.Type.final = Seq.empty,
+            Scenario.Type.played = Nothing
           }
       keys = "\"description\":\"a title\",\"game\":[{\"name\":\"alice\",\"deck\":[\"20 Forest\"]}]"
       parsed codec json = Common.parse (Text.pack json) >>= Codec.decode codec

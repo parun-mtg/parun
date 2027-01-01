@@ -11,7 +11,7 @@ data Weights = MkWeights
   { ours :: Features.Features,
     theirs :: Features.Features
   }
-  deriving (Eq, Show)
+  deriving (Eq, Ord, Show)
 
 -- | Every feature weighted 1 on each side: the weights unless told otherwise.
 neutral :: Weights

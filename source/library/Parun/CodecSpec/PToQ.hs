@@ -31,6 +31,7 @@ import qualified Parun.Codec.PermissionCostSpec
 import qualified Parun.Codec.PermissionLimitSpec
 import qualified Parun.Codec.PermissionPoolSpec
 import qualified Parun.Codec.PermissionVerbSpec
+import qualified Parun.Codec.PersonaSpec
 import qualified Parun.Codec.PhaseDirectionSpec
 import qualified Parun.Codec.PhasePatternSpec
 import qualified Parun.Codec.PhaseSelectorSpec
@@ -39,6 +40,7 @@ import qualified Parun.Codec.PickedActSpec
 import qualified Parun.Codec.PileDrawSpec
 import qualified Parun.Codec.PileSpec
 import qualified Parun.Codec.PilingSpec
+import qualified Parun.Codec.PilotSpec
 import qualified Parun.Codec.PlacementSpec
 import qualified Parun.Codec.PlanarDieFaceSpec
 import qualified Parun.Codec.PlanarDieRolledSpec
@@ -52,6 +54,7 @@ import qualified Parun.Codec.PlaneswalkedFromSpec
 import qualified Parun.Codec.PlayAllowanceSpec
 import qualified Parun.Codec.PlayAsCopySpec
 import qualified Parun.Codec.PlaySubgameSpec
+import qualified Parun.Codec.PlayedSpec
 import qualified Parun.Codec.PlayerActionSpec
 import qualified Parun.Codec.PlayerActsOnSpec
 import qualified Parun.Codec.PlayerActsTriggerSpec
@@ -80,6 +83,7 @@ import qualified Parun.Codec.PlayerSlotSpec
 import qualified Parun.Codec.PlayerStaticAbilitySpec
 import qualified Parun.Codec.PlayerViewSpec
 import qualified Parun.Codec.PlayersWhoSpec
+import qualified Parun.Codec.PlayoutSpec
 import qualified Parun.Codec.PlaysLandSpec
 import qualified Parun.Codec.PlotFromZoneSpec
 import qualified Parun.Codec.PlusSpec
@@ -119,6 +123,10 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
+  Parun.Codec.PersonaSpec.spec s
+  Parun.Codec.PilotSpec.spec s
+  Parun.Codec.PlayedSpec.spec s
+  Parun.Codec.PlayoutSpec.spec s
   Parun.Codec.PutIntoZoneTriggerSpec.spec s
   Parun.Codec.PuzzleSpec.spec s
   Parun.Codec.PregameExileSpec.spec s
