@@ -3,7 +3,7 @@
 # the page, its style sheet, manifest, icons and version, the service worker,
 # the engine's Web Worker, the wasm module and its JavaScript FFI glue, the WASI
 # shim, and the data directory the engine mounts, in chunks it fetches two at
-# a time (decks, four slices of the cards, rules, and the scenarios' list, each
+# a time (decks, four bundles of the cards, rules, and the scenarios' list, each
 # shard of the scenarios, printed texts and boosters on demand). Every file but
 # the page, its manifest, icons and version and the service worker is named by a hash of
 # its contents, so a browser caches each until it changes, and the service

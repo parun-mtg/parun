@@ -118,7 +118,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
 
   Spec.it s "a deck's Lightning Bolts from LEA and A25 survive parse and render, each with its own words" $ do
     deck <- deckOf "4 Lightning Bolt (LEA) 161\n2 Lightning Bolt (A25) 141\n1 Lightning Bolt\n"
-    let bare = fst <$> Map.lookup (Text.pack "Lightning Bolt") (Registry.firstPrinted registry)
+    let bare = fst <$> Registry.firstPrinted registry (Text.pack "Lightning Bolt")
         text = DeckList.render registry Nothing deck
         counted = Map.fromList (fmap (Bifunctor.first Printing.identity) (Map.toList (Deck.cards deck)))
     Spec.assertEqWith s "three printings" counted (Map.fromList [(Just lea, 4), (Just a25, 2), (bare, 1)])

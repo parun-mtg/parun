@@ -33,6 +33,7 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
+import qualified Parun.Types.Legality as Legality.Type
 import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.RuleFamily as RuleFamily
@@ -142,6 +143,14 @@ copies name count = Violation.TooManyCopies Nothing (CardName.MkCardName (Text.p
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> (Text.Text -> IO (Either Text.Text Legality.Checker)) -> n ()
 spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legality" $ do
+  -- Abundance's legalities do not decode, which costs Shock's nothing.
+  Spec.it s "a bundled table decodes each card's legalities apart" $ do
+    let bundle = Text.pack "Abundance\0{oh no\0Shock\0{\"modern\":\"Legal\"}\0"
+    table <- S.withCorpusDir "legalities" [("legalities.bundle", bundle)] $ \root -> do
+      table <- Legality.loadBundle (Legality.bundlePath (DataRoot.MkDataRoot root))
+      table <$ Spec.assertEqWith s "the cards named" (Map.keys (LegalityTable.cards table)) (fmap Text.pack ["Abundance", "Shock"])
+    Spec.assertEqWith s "Shock's" (Map.lookup (Text.pack "Shock") (LegalityTable.cards table)) (Just (Map.singleton (Text.pack "modern") Legality.Type.Legal))
+
   Spec.it s "CR 100.2a: five Grizzly Bears in a constructed deck are one too many" $ do
     found <- violations s registry RuleFamily.Constructed [("Grizzly Bears", 5), ("Mountain", 55)] []
     Spec.assertEqWith s "violations" found [copies "Grizzly Bears" 5]

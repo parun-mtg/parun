@@ -568,7 +568,7 @@ fixtureRegistry reference =
       Registry.cards = pure (Right reference),
       Registry.characteristics = pure (Right reference),
       Registry.printings = PrintingTable.empty,
-      Registry.firstPrinted = Map.empty,
+      Registry.firstPrinted = const Nothing,
       Registry.stickerSheets = Map.empty
     }
 

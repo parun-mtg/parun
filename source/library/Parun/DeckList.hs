@@ -360,7 +360,7 @@ formatFor asked listed = case (asked, format listed) of
 -- for, or a count and the printing -- or, in the Stickers section, the
 -- sticker sheet -- it names, or, in the Draft Notes section, a card's draft
 -- notes (`noteOf`).
-lineOf :: (Monad m) => Registry.Registry m -> Map.Map Text.Text (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry) -> (Natural.Natural, Section, Text.Text) -> m (Either InvalidCorpus.InvalidCorpus (Natural.Natural, Either Problem Line))
+lineOf :: (Monad m) => Registry.Registry m -> (Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry)) -> (Natural.Natural, Section, Text.Text) -> m (Either InvalidCorpus.InvalidCorpus (Natural.Natural, Either Problem Line))
 lineOf registry first (number, within, raw) =
   let trimmed = Text.strip raw
    in if Text.null trimmed
@@ -622,11 +622,11 @@ printingNamed text = case List.reverse (Text.words text) of
 --
 -- The printing at a suffix must be of the line's card, by Parun.Ingest.cardKey,
 -- the key MTGJSON names it by.
-printingOf :: PrintingTable.PrintingTable -> Map.Map Text.Text (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry) -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
+printingOf :: PrintingTable.PrintingTable -> (Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry)) -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
 printingOf table first number name at card =
   let being (identity, entry) = (Printing.ofCard card) {Printing.lights = PrintingEntry.lights entry, Printing.identity = Just identity}
    in case at of
-        Nothing -> Right (maybe (Printing.ofCard card) being (Map.lookup (Ingest.cardKey card) first))
+        Nothing -> Right (maybe (Printing.ofCard card) being (first (Ingest.cardKey card)))
         Just (set, collector) -> case Map.lookup set (PrintingTable.printings table) >>= Map.lookup collector of
           Nothing -> Left (NoSuchPrinting number set collector)
           Just entry
@@ -640,7 +640,7 @@ printingOf table first number name at card =
 suffixFor :: Registry.Registry m -> Printing.Printing -> Maybe PrintingIdentity.PrintingIdentity
 suffixFor registry printing =
   let key = Ingest.cardKey (Printing.card printing)
-      bare = fmap fst (Map.lookup key (Registry.firstPrinted registry))
+      bare = fmap fst (Registry.firstPrinted registry key)
    in case Printing.identity printing of
         Just identity -> if bare == Just identity then Nothing else Just identity
         Nothing

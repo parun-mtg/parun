@@ -49,6 +49,7 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Rarity as Rarity
@@ -387,7 +388,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       read' <- Registry.readRoot root
       let registry :: Registry.Registry IO
           loaded = fmap (fmap Registry.parseCard) read'
-          registry = Registry.withCharacteristics root loaded (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root loaded)
+          registry = Registry.withCharacteristics root loaded loaded (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root loaded)
           gs = Setup.emptyGame S.bothPlayers
           names f = fmap (List.sort . Interpreter.referenceNames gs NameReading.OffStack f)
           -- Spy Kit's; devoid's and a colour indicator's colour; changeling's
@@ -428,7 +429,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       read' <- Registry.readRoot root
       let corpus = InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = ["read whole"]}
           registry :: Registry.Registry IO
-          registry = (Registry.withCharacteristics root [] (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root [])) {Registry.cards = pure (Left corpus)}
+          registry = (Registry.withCharacteristics root [] [] (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root [])) {Registry.cards = pure (Left corpus)}
           gs = Setup.emptyGame S.bothPlayers
           nonland = Filter.Not (Filter.HasCardType CardType.Land)
           allowed = fmap (CardName.MkCardName . Text.pack) ["Cabal Therapy", "Chittering Host", "Graf Rats", "Growing Rites of Itlimoc", "Midnight Scavengers", "Wane", "Wax"]
@@ -466,7 +467,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       read' <- Registry.readRoot root
       let loaded = fmap (\(path, bytes) -> (path, if path == root <> "/swamp.json" then Left (Text.pack "read whole") else Registry.parseCard bytes)) read'
           registry :: Registry.Registry IO
-          registry = Registry.withCharacteristics root loaded (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root loaded)
+          registry = Registry.withCharacteristics root loaded loaded (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root loaded)
           chosen = fmap (fmap (fmap Face.name)) . Interpreter.chosenFace registry . name
       melded <- chosen "Chittering Host"
       Spec.assertEqWith s "a combined back face" melded (Right (Just (name "Chittering Host")))
@@ -480,6 +481,40 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       Spec.assertEqWith s "no card's name" unknown (Right Nothing)
       pooled <- problemsOf s "the pool read whole" (Registry.cards registry)
       Spec.assertEqWith s "and Swamp does fail read whole" pooled [root <> "/swamp.json: read whole"]
+
+  -- Goblin Piker's name is a run of words in the malformed file's, which a
+  -- registry over the pool alone reaches too.
+  Spec.it s "a card filed by its own name is found without parsing another file, and another face's among the cards with several" $ do
+    piker <- S.pikerJson dataRoot
+    waxWane <- S.waxWaneJson dataRoot
+    S.withCorpusDir "filed" [("goblin-piker.json", piker), ("old-goblin-piker.json", Text.pack "{oh no"), ("wane-again.json", Text.pack "{oh no"), ("wax-wane.json", waxWane)] $ \root -> do
+      read' <- Registry.readRoot root
+      let loaded = fmap (fmap Registry.parseCard) read'
+          several = filter ((== root <> "/wax-wane.json") . fst) loaded
+          registry :: Registry.Registry IO
+          registry = Registry.withCharacteristics root several loaded (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root loaded)
+          named = fmap (fmap (fmap faceNames)) . Registry.named registry
+      own <- named "Goblin Piker"
+      Spec.assertEqWith s "by its own name" own (Right (Just [CardName.MkCardName (Text.pack "Goblin Piker")]))
+      other <- named "Wane"
+      Spec.assertEqWith s "by its second face's" other (Right (Just (fmap (CardName.MkCardName . Text.pack) ["Wax", "Wane"])))
+
+  -- The second set's printings do not decode, which costs the first's nothing.
+  Spec.it s "a registry over bundles decodes each set's printings apart" $ do
+    let record key json = ByteString.Char8.pack key <> ByteString.singleton 0 <> ByteString.Char8.pack json <> ByteString.singleton 0
+        printings = record "LEA" "{\"161\":{\"card\":\"Lightning Bolt\"}}" <> record "M10" "{oh no"
+        firsts = record "Lightning Bolt" "{\"set\":\"LEA\",\"number\":\"161\"}"
+        at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
+        bolt = PrintingEntry.MkPrintingEntry (Text.pack "Lightning Bolt") Rarity.MkCommon Set.empty
+    S.withCorpusDir "bundled" [] $ \root -> do
+      Directory.createDirectoryIfMissing True (root <> "/sticker-sheets")
+      ByteString.writeFile (root <> "/printings.bundle") printings
+      ByteString.writeFile (root <> "/first-printings.bundle") firsts
+      registry <- Registry.bundledRegistry (DataRoot.MkDataRoot root) [] :: IO (Registry.Registry IO)
+      Spec.assertEqWith s "a printing" (Registry.printingAt registry (at "LEA" "161")) (Just bolt)
+      Spec.assertEqWith s "a card's first" (Registry.firstPrinted registry (Text.pack "Lightning Bolt")) (Just (at "LEA" "161", bolt))
+      Spec.assertEqWith s "no such set" (Registry.printingAt registry (at "M11" "149")) Nothing
+      Spec.assertEqWith s "a set that does not decode" (Registry.printingAt registry (at "M10" "146")) Nothing
 
   Spec.it s "loadBundles over slices answers what loadRoot does over the same files" $ do
     piker <- S.pikerJson dataRoot

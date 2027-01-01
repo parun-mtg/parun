@@ -27,16 +27,17 @@ load :: (Stack.HasCallStack) => IO Caller
 load = do
   bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
   let files = Registry.readBundles root bundles
+      several = fmap (fmap Registry.parseCard) (Registry.readBundles root (take 1 bundles))
       root = Registry.rootIn Browser.dataRoot
       loaded = fmap (fmap Registry.parseCard) files
       characteristics = fmap (fmap Registry.parseCharacteristics) files
-  built <- Registry.defaultRegistry Browser.dataRoot loaded
+  built <- Registry.bundledRegistry Browser.dataRoot loaded
   names <- Legality.shippedFormats Browser.dataRoot
   read' <- traverse (Legality.loadFormat (Legality.formatsRoot Browser.dataRoot)) names
   hostRef <-
     IORef.newIORef
       Host.MkHost
-        { Host.registry = Registry.withCharacteristics root loaded characteristics built,
+        { Host.registry = Registry.withCharacteristics root several loaded characteristics built,
           Host.formats = Map.fromList $ do
             (name, Just (Right format)) <- zip names read'
             pure (name, format),

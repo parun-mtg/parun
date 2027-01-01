@@ -29,6 +29,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
+import qualified Parun.Codec.PrintingIdentity as PrintingIdentity.Codec
 import qualified Parun.Codec.PrintingTable as PrintingTable.Codec
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -38,6 +39,7 @@ import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Registry.Bundle as Bundle
 import qualified Parun.Slug as Slug
 import qualified Parun.StickerSheets as StickerSheets
 import qualified Parun.Trustworthy.Directory as Directory
@@ -68,13 +70,13 @@ data Registry m = MkRegistry
     characteristics :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
     -- | The pool's cards' printings, which a deck list naming a printing
     -- reads (#4118), as does a reference pick from one set. Data rather than a
-    -- lookup in m: the table is read whole before the registry exists.
+    -- lookup in m: its bytes are read before the registry exists.
     printings :: PrintingTable.PrintingTable,
     -- | Each card's first printing in `printings` ('firstPrintings'), the
     -- printing a deck list's bare name means, built once per registry rather
     -- than per list: seconds over the shipped decks in the browser (#12373).
-    -- Set with `printings` by 'withPrintings'.
-    firstPrinted :: Map.Map Text.Text (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry),
+    -- Set with `printings` by 'withPrintings' or 'bundledRegistry'.
+    firstPrinted :: Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry),
     -- | CR 123.2: the sticker sheets parun ships, by the slug of their name,
     -- which a deck list's Stickers section reads (#6667). Not cards, so not
     -- answered by `fetchCard`; data for `printings`' reason.
@@ -104,14 +106,37 @@ rootIn dataRoot = DataRoot.unwrap dataRoot <> "/cards"
 -- parse with it.
 defaultRegistry :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> IO (Registry m)
 defaultRegistry dataRoot loaded = do
-  let root = rootIn dataRoot
-      path = printingsPath dataRoot
+  let path = printingsPath dataRoot
   table <- loadPrintings path
+  known <- either (failing . (,) path) pure table
+  withShippedSheets dataRoot (withPrintings known (registryOver (rootIn dataRoot) loaded))
+
+-- | 'defaultRegistry' from the bundles the web client ships
+-- (script/bundle-data.js) in place of printings.json: each set's printings are
+-- decoded when one of them is first asked for, and each card's first printing
+-- was found as the bundle was made. The table holds no date.
+bundledRegistry :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> IO (Registry m)
+bundledRegistry dataRoot loaded = do
+  sets <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/printings.bundle")
+  firsts <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/first-printings.bundle")
+  let known = PrintingTable.empty {PrintingTable.printings = Bundle.orEmpty (Bundle.table PrintingTable.Codec.setCodec sets)}
+      found = Bundle.table PrintingIdentity.Codec.codec firsts
+      first key = do
+        Right identity <- Map.lookup key found
+        entry <- entryAt known identity
+        pure (identity, entry)
+  withShippedSheets dataRoot (registryOver (rootIn dataRoot) loaded) {printings = known, firstPrinted = first}
+
+-- The registry knowing the sticker sheets the data directory holds.
+withShippedSheets :: (Stack.HasCallStack) => DataRoot.DataRoot -> Registry m -> IO (Registry m)
+withShippedSheets dataRoot registry = do
   sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
-  let failing (file, problem) = Exception.Extra.throw (userError (file <> ": " <> Text.unpack problem))
-  known <- either (curry failing path) pure table
   bySlug <- either failing pure (sheetsBySlug sheets)
-  pure (withPrintings known (registryOver root loaded)) {stickerSheets = bySlug}
+  pure registry {stickerSheets = bySlug}
+
+-- A data file that will not parse, thrown with why.
+failing :: (Stack.HasCallStack) => (FilePath, Text.Text) -> IO a
+failing (file, problem) = Exception.Extra.throw (userError (file <> ": " <> Text.unpack problem))
 
 -- | CR 123.2: the sticker sheet a name means, by name or slug, as a card is
 -- looked up ('slugFor').
@@ -121,11 +146,15 @@ stickerSheetNamed registry name = Map.lookup (Slug.fromText name) (stickerSheets
 -- | The registry knowing this printing table, and each card's first printing
 -- in it.
 withPrintings :: PrintingTable.PrintingTable -> Registry m -> Registry m
-withPrintings table registry = registry {printings = table, firstPrinted = firstPrintings table}
+withPrintings table registry = registry {printings = table, firstPrinted = flip Map.lookup (firstPrintings table)}
 
 -- | What this set code and collector number print, if the table says.
 printingAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe PrintingEntry.PrintingEntry
-printingAt registry (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (PrintingTable.printings (printings registry)) >>= Map.lookup number
+printingAt = entryAt . printings
+
+-- | 'printingAt' of a table.
+entryAt :: PrintingTable.PrintingTable -> PrintingIdentity.PrintingIdentity -> Maybe PrintingEntry.PrintingEntry
+entryAt table (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (PrintingTable.printings table) >>= Map.lookup number
 
 -- | How rare this printing is, if the table says.
 rarityAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe Rarity.Rarity
@@ -157,27 +186,34 @@ loadDefault dataRoot = do
   let root = rootIn dataRoot
   files <- readRoot root
   let loaded = fmap (fmap parseCard) files
-  fmap (withCharacteristics root loaded (fmap (fmap parseCharacteristics) files)) (defaultRegistry dataRoot loaded)
+  fmap (withCharacteristics root loaded loaded (fmap (fmap parseCharacteristics) files)) (defaultRegistry dataRoot loaded)
 
 -- The registry over the cards `loaded` answering `characteristics` from the
 -- same files each parsed by 'parseCharacteristics', or InvalidCorpus naming
--- each that will not parse. Two cards owning one name go unreported, unlike in
--- 'registryOver', since the index that finds them would add seconds in a
--- browser.
+-- each that will not parse. A name is answered by the card whose file is named
+-- for it if that card owns it, which parses no other, and else looked for
+-- among `several`, the files of the cards with several faces if the caller
+-- knows them, since no other card's name differs from its file's. Two cards
+-- owning one name go unreported, unlike in 'registryOver', since the index that
+-- finds them would add seconds in a browser.
 --
 -- A lookup falls back to the characteristics too, reading whole only the cards
 -- with a face of exactly that name, so a misfiled card answers to its name here
 -- but not to its slug.
-withCharacteristics :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> [(FilePath, Either Text.Text Card.Card)] -> Registry m -> Registry m
-withCharacteristics root loaded read' registry =
+withCharacteristics :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> [(FilePath, Either Text.Text Card.Card)] -> [(FilePath, Either Text.Text Card.Card)] -> Registry m -> Registry m
+withCharacteristics root several loaded read' registry =
   let sound = usable root $ case unparsed read' of
         [] -> Right read'
         problems -> Left problems
       holding name = Set.fromList . fmap fst . filter (either (const False) (Maybe.isJust . EngineCard.faceNamed name) . snd)
-      find = lookingUp root loaded $ \name -> do
+      byPath = Map.Lazy.fromList loaded
+      filed name = case Map.lookup (cardPath root (slugFor name)) byPath of
+        Just (Right card) | Set.member (slugFor name) (Set.map slugFor (EngineCard.combinedNames card)) -> Just card
+        _ -> Nothing
+      search = lookingUp root several $ \name -> do
         paths <- fmap (holding name) sound
         fmap (Map.lookup (slugFor name)) (usable root (index (filter (flip Set.member paths . fst) loaded)))
-   in registry {fetchCard = pure . find, characteristics = pure (fmap (Maybe.mapMaybe referenceCard) sound)}
+   in registry {fetchCard = \name -> pure (maybe (search name) (Right . Just) (filed name)), characteristics = pure (fmap (Maybe.mapMaybe referenceCard) sound)}
 
 -- The printing table a file holds.
 loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
@@ -219,7 +255,7 @@ registryOver root loaded =
   let whole = usable root (index loaded)
       find = lookingUp root loaded (\name -> fmap (Map.lookup (slugFor name)) whole)
       every = fmap (const (Maybe.mapMaybe referenceCard loaded)) whole
-   in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, firstPrinted = Map.empty, stickerSheets = Map.empty}
+   in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, firstPrinted = const Nothing, stickerSheets = Map.empty}
 
 -- A lookup among the files whose names hold the name's slug as a run of words,
 -- indexed at most once by a lazy thunk per run, which an application to the
@@ -399,19 +435,16 @@ readNames root names = do
   pure (Foldable.foldl' (\files (name, bytes) -> (beneath root name, bytes) : files) [] gathered)
 
 -- 'readRoot''s answer from a bundle of the root's card files rather than the
--- directory: each file's name beneath the root and its JSON, each followed by
--- a NUL, as script/build-web.sh packs data/cards. The web client reads one
--- file where a directory would cost it a WASI round trip and a Handle per
--- card. A trailing name with no contents is dropped.
+-- directory, a record (Parun.Registry.Bundle) for each file's JSON by its name
+-- beneath the root, as script/bundle-data.js packs data/cards. The web client
+-- reads one file where a directory would cost it a WASI round trip and a Handle
+-- per card.
 readBundle :: FilePath -> ByteString.ByteString -> [(FilePath, ByteString.ByteString)]
 readBundle root =
-  let pairs fields = case fields of
-        name : bytes : rest -> (root <> "/" <> Text.unpack (Encoding.Extra.decodeUtf8Lenient name), bytes) : pairs rest
-        _ -> []
-   in List.sortOn fst . filter (List.isSuffixOf ".json" . fst) . pairs . ByteString.split 0
+  List.sortOn fst . filter (List.isSuffixOf ".json" . fst) . fmap (Bifunctor.first (beneath root)) . Bundle.records
 
--- | Several bundles' cards, ascending by path: the web client's four slices
--- (script/build-web.sh) as one, parsed as lazily as 'loadRoot''s.
+-- | Several bundles' cards, ascending by path: the web client's four
+-- (script/bundle-data.js) as one, parsed as lazily as 'loadRoot''s.
 loadBundles :: FilePath -> [ByteString.ByteString] -> [(FilePath, Either Text.Text Card.Card)]
 loadBundles root = fmap (fmap parseCard) . readBundles root
 
@@ -420,7 +453,8 @@ readBundles :: FilePath -> [ByteString.ByteString] -> [(FilePath, ByteString.Byt
 readBundles root = List.sortOn fst . Foldable.concatMap (readBundle root)
 
 -- Where the web client's bundles of the shipped cards are, 'loadBundles''s
--- input, in order.
+-- input, in order: the first holds the cards with several faces
+-- ('withCharacteristics').
 bundlePaths :: DataRoot.DataRoot -> [FilePath]
 bundlePaths dataRoot = fmap (\k -> DataRoot.unwrap dataRoot <> "/cards-" <> show k <> ".bundle") [0 :: Int .. 3]
 
