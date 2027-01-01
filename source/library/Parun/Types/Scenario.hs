@@ -5,7 +5,6 @@ module Parun.Types.Scenario where
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Parun.Types.Check as Check
-import qualified Parun.Types.Misplay as Misplay
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Timed as Timed
 
@@ -16,8 +15,6 @@ data Scenario = MkScenario
     start :: Start.Start,
     timeline :: Seq.Seq Timed.Timed,
     -- | Checked where the run stopped, the one place a finished game can be.
-    final :: Seq.Seq Check.Check,
-    -- | The decision it was saved for, which no run reads.
-    misplay :: Maybe Misplay.Misplay
+    final :: Seq.Seq Check.Check
   }
   deriving (Eq, Ord, Show)

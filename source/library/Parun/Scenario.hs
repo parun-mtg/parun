@@ -531,14 +531,13 @@ data Branching
 -- from that stop, every later question put to `onward`, until the game has a
 -- result, `halting` holds between two whole steps played on, or a whole game's
 -- steps (replayBudget) have passed: the web client's branch
--- (Parun.Play.Command.branch), a seat leaving meanwhile caught by `catchLeaving`, and
--- `noted` told where it leaves at a question not its concession's. The stop past the last entry is where `replay`
+-- (Parun.Play.Command.branch), a seat leaving meanwhile caught by `catchLeaving`. The stop past the last entry is where `replay`
 -- ends: a board's run at the end of the step its timeline is spent in, a
 -- recording's at the first question past it. A name looked up is fetched and
 -- the question asked again, where `run` starts over, which takes the same
 -- answers to the same question.
-branch :: forall m. (Monad m) => (forall r. Asked.Asked GameState.GameState r -> PlayerId.PlayerId -> m ()) -> (forall b. m b -> (PlayerId.PlayerId -> m b) -> m b) -> Registry.Registry m -> Natural.Type.Natural -> (GameState.GameState -> Bool) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
-branch noted catchLeaving registry at halting onward scenario =
+branch :: forall m. (Monad m) => (forall b. m b -> (PlayerId.PlayerId -> m b) -> m b) -> Registry.Registry m -> Natural.Type.Natural -> (GameState.GameState -> Bool) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
+branch catchLeaving registry at halting onward scenario =
   let -- A board's run hands over where `replay` ends it, and may halt from the next step on.
       stopping gs = do
         standing <- State.get
@@ -554,7 +553,7 @@ branch noted catchLeaving registry at halting onward scenario =
       folded =
         Program.foldProgramResuming
           (fmap Right . Restart.conceding)
-          (\who asked again -> Restart.leaving (either id id who) asked again <$ either (const (pure ())) (Trans.lift . Trans.lift . noted asked) who)
+          (\who asked again -> pure (Restart.leaving (either id id who) asked again))
           ( \act left -> State.StateT $ \before ->
               Except.catchE
                 (Except.ExceptT (catchLeaving (Except.runExceptT (State.runStateT act before)) (\pid -> Except.runExceptT (State.runStateT (left (Right pid)) MkOnward))))
