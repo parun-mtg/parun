@@ -52,7 +52,7 @@
                     "type": "ChooseQuality",
                     "value": {
                       "among": {
-                        "mostCommon": true,
+                        "share": "MostCommon",
                         "slot": "cards"
                       },
                       "linked": true,

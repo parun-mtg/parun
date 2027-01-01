@@ -27,84 +27,64 @@
                     "value": {
                       "ref": {
                         "type": "InSlot",
-                        "value": "creature"
+                        "value": "target"
                       },
                       "regenerability": "Regenerable"
                     }
                   },
                   {
-                    "type": "ForEach",
+                    "type": "ModifyTarget",
                     "value": {
-                      "body": [
-                        {
-                          "type": "ModifyTarget",
-                          "value": {
-                            "duration": {
-                              "type": "UntilEndOfTurn"
-                            },
-                            "modification": {
-                              "type": "ModifyPowerToughness",
-                              "value": {
-                                "power": {
-                                  "type": "Literal",
-                                  "value": -2
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 0
-                                }
-                              }
-                            },
-                            "ref": {
-                              "type": "EachMatching",
-                              "value": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HeldByBound",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "slot": "player"
-                                    }
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "IsBound",
-                                      "value": "creature"
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      ],
-                      "ref": {
-                        "type": "Players",
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "ModifyPowerToughness",
                         "value": {
-                          "players": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "creature"
-                            }
+                          "power": {
+                            "type": "Literal",
+                            "value": -2
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": 0
                           }
                         }
                       },
-                      "slot": "player"
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsBound",
+                                "value": "target"
+                              }
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "ControllerRelatesToBound",
+                              "value": {
+                                "hop": "Itself",
+                                "relation": "You",
+                                "slot": "target"
+                              }
+                            }
+                          ]
+                        }
+                      }
                     }
                   }
                 ]
               }
             ],
             "targetSlots": {
-              "creature": {
+              "target": {
                 "filter": {
                   "type": "HeldBy",
                   "value": {

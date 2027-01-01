@@ -160,6 +160,7 @@ import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessSubject as GuessSubject
+import qualified Parun.Types.HeldShare as HeldShare
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -246,6 +247,7 @@ import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutSticker as PutSticker
+import qualified Parun.Types.QualitiesHeld as QualitiesHeld
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Reach as Reach
@@ -293,7 +295,6 @@ import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
-import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
@@ -2852,15 +2853,27 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (SubtypesHeld.MkSubtypesHeld (SlotName.MkSlotName (Text.pack "thatSpell")) False))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (QualitiesHeld.MkQualitiesHeld (SlotName.MkSlotName (Text.pack "thatSpell")) HeldShare.Some))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"slot\":\"thatSpell\"},\"linked\":true,\"quality\":{\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"ordinal\":\"Latest\"}}}} "
   Spec.it s "ChooseQuality of colors among a slot's" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (SubtypesHeld.MkSubtypesHeld (SlotName.MkSlotName (Text.pack "hand")) False))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (QualitiesHeld.MkQualitiesHeld (SlotName.MkSlotName (Text.pack "hand")) HeldShare.Some))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"slot\":\"hand\"},\"linked\":true,\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":0,\"most\":2}}}} "
+  Spec.it s "ChooseQuality at random among the colors an object isn't" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.AtRandom) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (QualitiesHeld.MkQualitiesHeld (SlotName.MkSlotName (Text.pack "self")) HeldShare.None))))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"share\":\"None\",\"slot\":\"self\"},\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"selection\":\"AtRandom\"}}}} "
+  Spec.it s "ChooseQuality refuses the subtypes an object hasn't" $
+    Spec.assertBool
+      s
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"among\":{\"share\":\"None\",\"slot\":\"self\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} ")))
+      "expected a decode failure"
   Spec.it s "ChooseQuality refuses a slot confining another quality" $
     Spec.assertBool
       s

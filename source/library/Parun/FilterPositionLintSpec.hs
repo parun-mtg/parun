@@ -3506,6 +3506,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       framedNameCounts
       [ ("Exterminator Magmarch", 2), -- its intervening if's count and its loop's ref
         ("Diviner of Fates", 1), -- its seek's ObjectRef, CardType against its discarded cards
+        ("Circadian Struggle", 1), -- its seek's ObjectRef, Color at AnyPermanent
         ("Harness the Storm", 1), -- its trigger's target slot
         ("Herald of Vengeance", 1), -- its destruction's ObjectRef, against last turn's sources of damage
         ("Bifurcate", 1), -- its search's filter
@@ -3822,6 +3823,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atom is in an admitted position"
       controllerRelatesToBoundCounts
       [ ("Bioshift", 1), -- its second target slot
+        ("Craterous Stomp", 2), -- its two changes' objects, against its target
+        ("Flames of the Raze-Boar", 1), -- its damage's object, against its target
+        ("Public Execution", 1), -- its pump's object, against its target
         ("Simic Guildmage", 1), -- its first ability, Bioshift's sentence
         ("Down for Repairs", 1), -- its second target slot, relative to the first's opponent
         ("Glamer Spinners", 1), -- its attach destination
@@ -4589,6 +4593,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Exclusion Ritual", 1),
         ("Extraplanar Lens", 1),
         ("Faceless Agent", 1),
+        ("Adherent's Heirloom", 1), -- its seek's filter, Faceless Agent's
         ("Godsend", 1),
         ("Grimoire Thief", 1),
         ("Invader Parasite", 1),

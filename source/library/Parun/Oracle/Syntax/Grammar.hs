@@ -366,7 +366,12 @@ between may as = fmap fst (filter snd (zip [1 ..] (zipWith may as (drop 1 as) <>
 -- | 'chunked', given how long the first chunk of a list may be, in order of
 -- preference.
 chunkedAt :: (Ord s) => ([a] -> [Int]) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
-chunkedAt lengths separator g =
+chunkedAt = chunkedWhere (\_ _ -> True)
+
+-- | 'chunkedAt', going on only from a chunk that is kept with the words after it:
+-- what follows is worded for each.
+chunkedWhere :: (Ord s) => (s -> Text.Text -> Bool) -> ([a] -> [Int]) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
+chunkedWhere keeps lengths separator g =
   let chunks = separated separator g
       rendering s as = do
         n <- lengths as
@@ -374,7 +379,7 @@ chunkedAt lengths separator g =
             ways = render g s chunk
         if Foldable.null rest
           then ways
-          else continuing (\s1 -> continuing (\s2 -> rendering s2 rest) (render separator s1 ())) ways
+          else continuing (\s2 -> rendering s2 rest) (filter (keeps s . fst) (continuing (\s1 -> render separator s1 ()) ways))
    in MkGrammar
         { opens = opens chunks,
           parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),

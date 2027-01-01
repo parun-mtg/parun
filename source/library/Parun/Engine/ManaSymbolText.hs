@@ -62,7 +62,7 @@ rulesTextSymbols =
 symbolsOfColor :: Color.Color -> [ManaSymbol.ManaSymbol] -> Int
 symbolsOfColor color = Foldable.length . filter (Foldable.elem color . symbolColors)
 
--- CR 107.3 / 107.4a / 107.4c / 107.4f / 107.4g. A coloured kind is symbolColors', so a
+-- CR 107.3 / 107.4a / 107.4c / 107.4e / 107.4f / 107.4g. A coloured kind is symbolColors', so a
 -- hybrid or Phyrexian symbol of that colour is one (CR 107.4e / 107.4f).
 isOfKind :: ManaSymbolKind.ManaSymbolKind -> ManaSymbol.ManaSymbol -> Bool
 isOfKind kind manaSymbol = case (kind, manaSymbol) of
@@ -71,6 +71,16 @@ isOfKind kind manaSymbol = case (kind, manaSymbol) of
   (ManaSymbolKind.PhyrexianSymbol, ManaSymbol.Phyrexian _) -> True
   (ManaSymbolKind.PhyrexianSymbol, ManaSymbol.HybridPhyrexian _) -> True
   (ManaSymbolKind.ColoredSymbol color, _) -> maybe (not . Foldable.null) Foldable.elem color (symbolColors manaSymbol)
+  (ManaSymbolKind.HybridSymbol, _) -> isHybrid manaSymbol
+  _ -> False
+
+-- CR 107.4e / 107.4f: a symbol of two halves, a hybrid Phyrexian one included
+-- ("devotion to hybrid", Blended Twistling).
+isHybrid :: ManaSymbol.ManaSymbol -> Bool
+isHybrid manaSymbol = case manaSymbol of
+  ManaSymbol.Hybrid _ -> True
+  ManaSymbol.MonocoloredHybrid _ -> True
+  ManaSymbol.HybridPhyrexian {} -> True
   _ -> False
 
 -- CR 202.2b: only a coloured mana symbol carries a colour; colourless is not a

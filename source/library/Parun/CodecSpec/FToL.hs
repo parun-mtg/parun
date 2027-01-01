@@ -55,6 +55,7 @@ import qualified Parun.Codec.HalfUnlockedSpec
 import qualified Parun.Codec.HandActionSpec
 import qualified Parun.Codec.HandedChoiceSpec
 import qualified Parun.Codec.HappeningSpec
+import qualified Parun.Codec.HeldShareSpec
 import qualified Parun.Codec.HexproofExemptionSpec
 import qualified Parun.Codec.HiddenZoneSpec
 import qualified Parun.Codec.HolderSpec
@@ -209,6 +210,7 @@ spec s = do
   Parun.Codec.HalfUnlockedSpec.spec s
   Parun.Codec.HandActionSpec.spec s
   Parun.Codec.HandedChoiceSpec.spec s
+  Parun.Codec.HeldShareSpec.spec s
   Parun.Codec.HexproofExemptionSpec.spec s
   Parun.Codec.HiddenZoneSpec.spec s
   Parun.Codec.HolderSpec.spec s

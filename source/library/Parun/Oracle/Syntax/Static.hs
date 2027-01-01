@@ -134,6 +134,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HeldShare as HeldShare
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
@@ -171,6 +172,7 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.QualitiesHeld as QualitiesHeld
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Replace as Replace
@@ -197,7 +199,6 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
-import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
@@ -2427,7 +2428,7 @@ choosable =
         let hand = SlotName.MkSlotName (Text.pack "hand")
          in EntryRewrite.RunEffects EntryRun.AsEnters . Seq.fromList $
               [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.EachCardInYourHand, BindObjects.slot = hand, BindObjects.act = Nothing},
-                Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Just SubtypesHeld.MkSubtypesHeld {SubtypesHeld.slot = hand, SubtypesHeld.mostCommon = False}}
+                Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Just QualitiesHeld.MkQualitiesHeld {QualitiesHeld.slot = hand, QualitiesHeld.share = HeldShare.Some}}
               ]
       -- "Artifact, creature, or enchantment", in the order the card gives.
       oneOf :: (Ord a) => [(Text.Text, a)] -> Grammar (NonEmpty.NonEmpty a)

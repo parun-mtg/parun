@@ -591,7 +591,7 @@ recounted = together {Grammar.parse = \_ t -> Attempt.at t [], Grammar.render = 
 -- | Instructions said in one breath, each in a wording of its own.
 together :: Grammar [Effect]
 together =
-  let chunks = Grammar.chunkedAt (reverse . Sentence.cuts) (Grammar.choice [Grammar.word " and ", Reference.apart ", then ", Scope.rarely (Reference.apart ", and "), Scope.rarely (Reference.apart ", ")]) (instruction Mood.Stated)
+  let chunks = Grammar.chunkedWhere (Reference.textHas Reference.sought) (reverse . Sentence.cuts) (Grammar.choice [Grammar.word " and ", Reference.apart ", then ", Scope.rarely (Reference.apart ", and "), Scope.rarely (Reference.apart ", ")]) (instruction Mood.Stated)
       -- "Each opponent loses 1 life, you gain 1 life, and you draw a card".
       enumerated = Grammar.partial (const Nothing) (\es -> Monad.guard (Foldable.length es == 3 && Foldable.and (zipWith Changing.separable es (drop 1 es))) *> Just (fmap pure es)) (Grammar.listed "and" (instruction Mood.Stated))
    in chunks {Grammar.render = \s es -> Grammar.render chunks s es <> Grammar.render enumerated s es}
@@ -600,7 +600,7 @@ sentences :: Grammar [Effect]
 sentences =
   Grammar.distinct $
     Grammar.choice
-      [ Sentence.inBreaths sentence (Grammar.chunkedAt Sentence.cuts (Grammar.choice (fmap Reference.apart [". ", ". then "])) sentence),
+      [ Sentence.inBreaths sentence (Grammar.chunkedWhere (Reference.textHas Reference.sought) Sentence.cuts (Grammar.choice (fmap Reference.apart [". ", ". then "])) sentence),
         Sentence.carrying together
       ]
 

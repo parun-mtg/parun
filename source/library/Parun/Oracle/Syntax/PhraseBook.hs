@@ -201,6 +201,7 @@ import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.FreeCast as FreeCast
@@ -214,6 +215,7 @@ import qualified Parun.Types.GraveyardPartner as GraveyardPartner
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Happening as Happening
+import qualified Parun.Types.HeldShare as HeldShare
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HoldsBound as HoldsBound
@@ -338,6 +340,7 @@ import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.PutSticker as PutSticker
+import qualified Parun.Types.QualitiesHeld as QualitiesHeld
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
@@ -391,7 +394,6 @@ import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
-import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Tap as Tap
@@ -553,6 +555,11 @@ entries =
       Instructed [moving Zone.Hand (seeking you (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) weeded) Nothing LibraryPlacement.defaultValue],
     entry "the mana value of that card plus one" . Amount . Quantity.Arithmetic . Arithmetic.Plus $
       Plus.MkPlus (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Quantity.Measure Measure.ManaValue))) (Quantity.Literal 1),
+    entry "it becomes a random color that it isn't in addition to its other colors" $
+      Instructed
+        [ Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.AtRandom, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player you, ChooseQuality.among = Just (QualitiesHeld.MkQualitiesHeld Target.selfSlot HeldShare.None)},
+          Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.ChosenColor ChangeMode.InAddition, ModifyTarget.ref = ObjectRef.InSlot Target.selfSlot, ModifyTarget.each = Nothing}
+        ],
     entry "it becomes a black Bird in addition to its other colors and types, has flying, and has base power and toughness 1/1" $
       let become m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = m, ModifyTarget.ref = ObjectRef.InSlot Trigger.castSpell, ModifyTarget.each = Nothing}
        in Instructed
@@ -564,6 +571,17 @@ entries =
                   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 1)) (Just (Quantity.Literal 1)))
                 ]
             ),
+    entry "a creature entered and a creature died this turn" . Asked $
+      let entered = EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn}
+       in Condition.All (fmap (\shape -> least 1 (recorded shape [Filter.HasCardType CardType.Creature])) [entered, EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard)]),
+    after [slot "sought"] "that card is in your hand" (Asked (least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Hand you)) (Filter.IsBound (slot "sought")) Aggregation.Members)))),
+    entry "that each share a color with one or more permanents you control" (Described (Filter.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate yours))),
+    -- As many abilities as there are colors then (CR 608.2h).
+    after [slot "sought"] "for each color among permanents you control, those cards perpetually gain \"~ costs {1} less to cast.\"" $
+      let cheaper = CostReduction.MkCostReduction {CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 1], CostReduction.components = [], CostReduction.perEach = Quantity.Literal 1, CostReduction.condition = Nothing, CostReduction.whichTargets = Nothing, CostReduction.noneTargeted = False, CostReduction.direction = CostDirection.Less}
+          given = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = Modification.GainAbility (GrantedAbility.SelfCostReduction cheaper), ModifyTarget.ref = ObjectRef.InSlot (slot "sought"), ModifyTarget.each = Nothing}
+          colors = Quantity.Count (standing yours) {Count.aggregation = Aggregation.Distinct DistinctOf.Colors}
+       in Instructed [Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.upTo = colors, ForEachNumber.slot = slot "color", ForEachNumber.body = Seq.singleton given, ForEachNumber.payGate = Nothing, ForEachNumber.individually = False}],
     after [exiled] "a card was exiled this way" (Asked (least 1 (Quantity.BoundCount exiled))),
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
     -- CR 400.7d: asked of the spell, the permanent not being foretold.
@@ -929,7 +947,7 @@ entries =
        in Seq.fromList
             [ Effect.ChoosePlayer ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = opponent, ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you},
               Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.EachCardInHiddenZone library, BindObjects.slot = slot "cards", BindObjects.act = Nothing},
-              Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType), ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player you, ChooseQuality.among = Just (SubtypesHeld.MkSubtypesHeld (slot "cards") True)}
+              Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType), ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player you, ChooseQuality.among = Just (QualitiesHeld.MkQualitiesHeld (slot "cards") HeldShare.MostCommon)}
             ],
     entry "of the noted type" (Described (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))),
     entry "its power is greater than 0" (Asked (least 1 (Quantity.Measure Measure.Power))),

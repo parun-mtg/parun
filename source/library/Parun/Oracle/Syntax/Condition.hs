@@ -306,7 +306,7 @@ stated ofSource sourceStatus =
       denied :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
       denied = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)
       about subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject (Grammar.choice [status, kindred described]))
-      lacking subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject (Grammar.choice [kindred (denied described), Syntax.Scope.rarely (kindred (Grammar.exactly "attacking or blocking" (Filter.Not (Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]))))]))
+      lacking subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject (Grammar.choice [kindred (denied described), kindred (denied (Grammar.exactly "all colors" (Noun.colorCount Comparison.AtLeast 5))), Syntax.Scope.rarely (kindred (Grammar.exactly "attacking or blocking" (Filter.Not (Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]))))]))
       unnamed = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.after Reference.source " isn't ")
       named = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.after Reference.source " is ")
       cardsInHand :: Grammar (Comparison.Comparison, Integer) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)

@@ -180,7 +180,11 @@ supposing change g = Grammar.MkGrammar {Grammar.opens = Grammar.opens g, Grammar
 -- quotation only the words outside it are looked for, a quoted ability calling its
 -- holder otherwise.
 wanting :: Grammar a -> Grammar a
-wanting = heeding (\s -> Maybe.catMaybes [Scope.wanted s, Scope.aimed s])
+wanting = heeding sought
+
+-- | The texts whose words alone are looked for, if any are.
+sought :: Scope.Scope -> [Text.Text]
+sought s = Maybe.catMaybes [Scope.wanted s, Scope.aimed s]
 
 -- | 'wanting', of the text sought alone.
 seeking :: Grammar a -> Grammar a
@@ -188,14 +192,17 @@ seeking = heeding (Foldable.toList . Scope.aimed)
 
 -- | Words written only where each of the texts given has them.
 heeding :: (Scope.Scope -> [Text.Text]) -> Grammar a -> Grammar a
-heeding texts g =
+heeding texts g = g {Grammar.render = \s a -> filter (textHas texts s . fst) (Grammar.render g s a)}
+
+-- | Whether each of the texts given has these words.
+textHas :: (Scope.Scope -> [Text.Text]) -> Scope.Scope -> Text.Text -> Bool
+textHas texts s t =
   let outside pieces = case pieces of
         before : _ : rest -> before : outside rest
         _ -> pieces
       -- What closes a quotation may move inside it.
       loose = Text.dropWhile (\c -> Foldable.elem c (".," :: String))
-      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") ((if Scope.quoted s then unnamed else id) (Text.toLower t))))) (texts s)
-   in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
+   in Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") ((if Scope.quoted s then unnamed else id) (Text.toLower t))))) (texts s)
 
 -- | Text in lower case with what a quotation inside another calls its holder, "this
 -- token", as the text read has it, "~".
@@ -1115,6 +1122,16 @@ every determiner number =
             (\(fs, slot) -> Just (fs <> [Filter.HeldByBound Holder.Controller slot]))
             (\fs -> case List.unsnoc fs of Just (rest, Filter.HeldByBound Holder.Controller slot) -> Just (rest, slot); _ -> Nothing)
             (Grammar.both (Grammar.after g " ") (Grammar.after targetPlayer " controls"))
+        -- "Each other creature that player controls", of the one target's
+        -- controller, where no player was named.
+        fellow g =
+          Grammar.partial
+            (\(fs, slot) -> Just (fs <> [Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot]))
+            (\fs -> case List.unsnoc fs of Just (rest, Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot) -> Just (rest, slot); _ -> Nothing)
+            (Grammar.both g controllers)
+        controllers =
+          let named s = Grammar.choice (foldMap (\slot -> Monad.guard (Maybe.isNothing (Scope.person s) && not (Scope.plural s) && Foldable.elem slot (Scope.targeted s)) *> [Grammar.exactly " that player controls" slot]) (take 1 (Scope.antecedent s)))
+           in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
         -- "Destroy each artifact, creature, and enchantment with mana value X".
         together = Monad.guard (number == Oracle.Filter.Singular && determiner == "each ") *> [Grammar.before determiner (Noun.together Noun.Permanent)]
         -- "Destroy all Equipment attached to target creature".
@@ -1149,6 +1166,7 @@ every determiner number =
           ( (Noun.workedOut . Noun.filtered)
               ( Grammar.choice $
                   [ Grammar.before (determiner <> "other ") (other phrase),
+                    Grammar.mentioning " that player controls" (Grammar.before (determiner <> "other ") (fellow (other phrase))),
                     Grammar.before determiner phrase,
                     Grammar.before determiner (held phrase),
                     Grammar.before determiner (targetedPlayers phrase),

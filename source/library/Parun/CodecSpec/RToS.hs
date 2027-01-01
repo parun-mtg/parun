@@ -136,7 +136,6 @@ import qualified Parun.Codec.SubtypeChoiceSpec
 import qualified Parun.Codec.SubtypeFamilySpec
 import qualified Parun.Codec.SubtypeSpec
 import qualified Parun.Codec.SubtypesAreSpec
-import qualified Parun.Codec.SubtypesHeldSpec
 import qualified Parun.Codec.SuperlativeSpec
 import qualified Parun.Codec.SupertypeSpec
 import qualified Parun.Codec.SuspendCountersSpec
@@ -274,7 +273,6 @@ spec s = do
   Parun.Codec.StickerSheetSpec.spec s
   Parun.Codec.StoredResultSpec.spec s
   Parun.Codec.SubtypeFamilySpec.spec s
-  Parun.Codec.SubtypesHeldSpec.spec s
   Parun.Codec.SubtypesAreSpec.spec s
   Parun.Codec.SubtypeSpec.spec s
   Parun.Codec.SupertypeSpec.spec s

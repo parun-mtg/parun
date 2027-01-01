@@ -553,7 +553,7 @@ cards number =
             (Text.pack " in your graveyard, hand, and library", [Zone.Graveyard, Zone.Hand, Zone.Library])
           ]
    in Reference.noting (\rs s -> Reference.bearing (foldMap (Noun.conjuncts . fst) (match rs)) s {Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing}) . Grammar.embed (\(f, zones) -> fmap (within_ f) zones) match $
-        Grammar.choice [Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) places, later number (Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) places), greatest number]
+        Grammar.choice [Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) places, later number (Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) places), greatest number]
 
 -- | "Creature card with the greatest mana value among creature cards in your hand".
 greatest :: Oracle.Filter.Number -> Grammar (Noun.Conjunct, [Zone.Zone])

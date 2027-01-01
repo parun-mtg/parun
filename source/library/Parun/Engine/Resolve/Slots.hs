@@ -314,6 +314,7 @@ import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.PutSticker as PutSticker
+import qualified Parun.Types.QualitiesHeld as QualitiesHeld
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RandomCard as RandomCard
@@ -364,7 +365,6 @@ import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StaticRead as StaticRead
-import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
@@ -1155,7 +1155,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- restriction Filter reads one, so it is not reported. The group is the
   -- names' source, and the likeness's object is what a name is measured by.
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _ likeness) -> joinTwo (foldMap (\y -> Map.singleton y SlotArity.Many) among) (maybe Map.empty (objectRefSlots . NameLikeness.objectOf) likeness)
-  Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton (SubtypesHeld.slot y) SlotArity.Many) (ChooseQuality.among choice)
+  Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton (QualitiesHeld.slot y) SlotArity.Many) (ChooseQuality.among choice)
   -- No slot: the card comes from outside the game, where CR 400.11c lets
   -- nothing target.
   Effect.FromOutsideTheGame _ -> Map.empty

@@ -615,7 +615,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   -- Neither a colour nor a combination of them, so CR 700.5a's
                   -- increase passes it by
                   -- (blended-twistling-gets-nothing-from-altar-of-the-pantheon).
-                  DevotionColors.Hybrid -> (isHybrid, False)
+                  DevotionColors.Hybrid -> (ManaSymbolText.isHybrid, False)
              in Just (Foldable.sum (fmap (\pid -> devotionOf viewOf counts raisable pid gs) pids))
           _ -> Nothing
         -- CR 700.8a: of exactly one player, control off the view for Devotion's
@@ -1729,15 +1729,6 @@ symbolValue symbol = case symbol of
 -- value by the announced X (CR 202.3e).
 variablesOf :: ManaCost.ManaCost -> Integer
 variablesOf = toInteger . Foldable.length . filter (== ManaSymbol.Variable) . ManaCost.unwrap
-
--- CR 107.4e / 107.4f: a symbol of two halves, a hybrid Phyrexian one included
--- ("devotion to hybrid", Blended Twistling).
-isHybrid :: ManaSymbol.ManaSymbol -> Bool
-isHybrid symbol = case symbol of
-  ManaSymbol.Hybrid _ -> True
-  ManaSymbol.MonocoloredHybrid _ -> True
-  ManaSymbol.HybridPhyrexian {} -> True
-  _ -> False
 
 -- CR 700.5: ONE QUESTION PER SYMBOL: a {B/G} counts once toward devotion to
 -- black and green, so two single-colour readings must not be summed. A

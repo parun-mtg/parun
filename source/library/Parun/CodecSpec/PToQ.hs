@@ -110,6 +110,7 @@ import qualified Parun.Codec.PutCountersPartSpec
 import qualified Parun.Codec.PutCountersSpec
 import qualified Parun.Codec.PutIntoZoneTriggerSpec
 import qualified Parun.Codec.PuzzleSpec
+import qualified Parun.Codec.QualitiesHeldSpec
 import qualified Parun.Codec.QualityChooserSpec
 import qualified Parun.Codec.QuantitySpec
 import qualified Parun.Codec.QuestionSpec
@@ -227,4 +228,5 @@ spec s = do
   Parun.Codec.PlaneswalkRewriteSpec.spec s
   Parun.Codec.PlaneswalkSpec.spec s
   Parun.Codec.PlayerSlotSpec.spec s
+  Parun.Codec.QualitiesHeldSpec.spec s
   Parun.Codec.QualityChooserSpec.spec s

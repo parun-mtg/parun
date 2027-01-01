@@ -1993,6 +1993,7 @@ castingAs soonest =
                 (\(fs, rest) -> case fs of [Filter.TargetsOnlyOne f] | rest == (everyTurn, Nothing) -> off f; _ -> Nothing)
                 (Grammar.before " that targets only a single " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular))),
             Befalling.noting (\s -> s {Scope.variable = Just (Quantity.InSlot Trigger.castSpellX)}) (asking " with {X} in its mana cost" (Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol)),
+            asking " with hybrid mana in its mana cost" (Filter.ManaCostHasSymbol ManaSymbolKind.HybridSymbol),
             asking " that has an Adventure" (Filter.HasInsetFrame Layout.Adventure),
             asking " that has convoke" (Filter.HasKeyword Keyword.Convoke),
             asking " that has flash" (Filter.HasKeyword Keyword.Flash),
