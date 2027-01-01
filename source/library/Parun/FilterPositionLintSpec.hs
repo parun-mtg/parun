@@ -4131,6 +4131,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Moseo, Vein's New Dean", 1),
         ("Rodolf Duskbringer", 1),
         ("Ratchet, Field Medic", 1),
+        ("Vhal, Scholar of Mortality", 1),
         ("Venerable Warsinger", 1),
         ("Stir the Grave", 1),
         ("Minamo Sightbender", 1),

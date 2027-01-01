@@ -1,0 +1,97 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Reach"
+        },
+        {
+          "type": "Trample"
+        },
+        {
+          "type": "Ward",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "Specialize",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 4
+                }
+              ]
+            },
+            "forms": [
+              {
+                "key": "White",
+                "value": "Wilson, Urbane Bear"
+              },
+              {
+                "key": "Blue",
+                "value": "Wilson, Subtle Bear"
+              },
+              {
+                "key": "Black",
+                "value": "Wilson, Fearsome Bear"
+              },
+              {
+                "key": "Red",
+                "value": "Wilson, Ardent Bear"
+              },
+              {
+                "key": "Green",
+                "value": "Wilson, Majestic Bear"
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Wilson, Bear Comrade",
+      "oracleText": "Reach, Trample, Ward {2}\nSpecialize {4}",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Bear",
+          "Warrior"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
