@@ -470,14 +470,17 @@ legendGroups pcs gs =
 -- CR 704.5j: ask one same-named group's controller which to keep, answering it
 -- beside the rest.
 --
+-- Also, given the source of the limit, which of a player's commanders stays in
+-- the command zone (PlayerEffect.commanderLimit).
+--
 -- Asks but does not move: every state-based action is performed at once (CR
 -- 704.3), so the choice is made against the state as the pass began, a member
 -- another action is ALSO about to bury included. Asked through
 -- Game.chooseAmong, since an answer outside the group would otherwise bury all
 -- of it.
-chooseLegend :: PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Game.Type.Game (Maybe CheckAnswer.CheckAnswer)
-chooseLegend controller candidates earlier = do
-  kept <- Game.chooseAmong (\decider who offered -> Prompt.ChooseLegend decider who offered earlier) controller (NonEmpty.toList candidates)
+chooseLegend :: Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Game.Type.Game (Maybe CheckAnswer.CheckAnswer)
+chooseLegend source controller candidates earlier = do
+  kept <- Game.chooseAmong (\decider who offered -> Prompt.ChooseLegend decider who source offered earlier) controller (NonEmpty.toList candidates)
   pure (fmap (\oid -> CheckAnswer.KeptLegend oid (Set.fromList (NonEmpty.filter (/= oid) candidates))) kept)
 
 -- CR 101.4 / 805.6: one state-based action check's questions, put player by
@@ -711,6 +714,16 @@ checkOnce given instead = do
       -- chooseLegend for why a member that is dying anyway must stay on
       -- the ballot.
       legendsToResolve = legendGroups pcs gs
+      -- Spice Rack's limit, a state-based action its text adds, asked only where
+      -- there is an excess:
+      -- docs/decisions/whether-spice-rack-stops-a-second-commander-returning-to-the-command-zone.md.
+      crowded = do
+        pid <- Game.stillPlaying gs
+        -- Counted first, so that few boards walk the effects.
+        first : rest@(_ : _) <- [Commander.inCommandZone pid gs]
+        source <- Maybe.maybeToList (PlayerEffect.commanderLimit pid gs)
+        Monad.guard (not (PlayerEffect.exemptFromStateBasedActions pid gs))
+        pure (source, pid, first :| rest)
       -- CR 704.5k.
       worldLosers = filter applies (worldVictims pcs gs)
       -- CR 704.5z.
@@ -763,8 +776,9 @@ checkOnce given instead = do
         pure (oid, pc, controller)
       undefended = Maybe.mapMaybe undefendedOne onBattlefield
   -- The state-based actions that ASK: CR 704.5j's legend rule, CR 704.5x and
-  -- 704.5y's protectors, CR 704.5u's sectors and CR 903.9a's offer of the
-  -- command zone. All ask BEFORE anything below moves (CR 704.3), and all in
+  -- 704.5y's protectors, CR 704.5u's sectors, CR 903.9a's offer of the
+  -- command zone and Spice Rack's limit on it. All ask BEFORE anything below
+  -- moves (CR 704.3), and all in
   -- ONE turn order (askInTurn, CR 101.4), proved by
   -- cr-101-4-the-active-player-makes-every-state-based-choice-before-*.
   --
@@ -777,16 +791,18 @@ checkOnce given instead = do
   -- Object.newIncarnation when the move lands.
   let sectorless = filter (applies . snd)
       (sectorsFirst, sectorsLast) = Bifunctor.bimap sectorless sectorless (SpaceSculptor.owed pcs gs)
-      askLegend (pid, candidates) = (pid, chooseLegend pid candidates)
+      askLegend (pid, candidates) = (pid, chooseLegend Nothing pid candidates)
+      askCrowded (source, pid, held) = (pid, chooseLegend source pid held)
       askProtector (oid, pc, controller) = (controller, fmap (fmap (CheckAnswer.ChoseProtector oid)) . Battle.designateProtector pc controller oid)
       askSector (pid, oid) = (pid, const (Nothing <$ SpaceSculptor.assign Event.recordEvent pid oid))
       askCommander (owner, oid) = (owner, fmap (Just . CheckAnswer.AnsweredCommander oid) . Game.choose . Prompt.ReturnCommander (Decide.deciderFor owner gs) owner oid)
   answers <-
     fmap snd . Foldable.toList
-      <$> ( askInTurn (fmap askLegend legendsToResolve <> fmap askProtector undefended <> fmap askSector sectorsFirst <> fmap askCommander (Commander.returnable (Event.unscannedSbaEvents gs) gs)) Seq.empty
+      <$> ( askInTurn (fmap askLegend legendsToResolve <> fmap askProtector undefended <> fmap askSector sectorsFirst <> fmap askCommander (Commander.returnable (Event.unscannedSbaEvents gs) gs) <> fmap askCrowded crowded) Seq.empty
               >>= askInTurn (fmap askSector sectorsLast)
           )
-  let legendVictims = do
+  let -- The legends and the commanders not kept.
+      legendVictims = do
         CheckAnswer.KeptLegend _ lost <- answers
         Set.toList lost
       protectors = Map.fromList $ do

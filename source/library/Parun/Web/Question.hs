@@ -2221,7 +2221,9 @@ headingOf naming shown request =
       named key = foldMap (Offer.objectName shown) (Protocol.field key offer)
       self = named "source"
    in case Text.unpack (Question.kind question) of
-        "ChooseLegend" -> Just (Text.pack "Legend rule: choose the legend to keep. The rest go to the graveyard.")
+        "ChooseLegend" -> Just $ case Protocol.field "source" offer of
+          Nothing -> Text.pack "Legend rule: choose the legend to keep. The rest go to the graveyard."
+          Just _ -> self <> Text.pack ": choose the commander to keep in the command zone. The rest go to the graveyard."
         "ChooseRingBearer" -> Just (Text.pack "The Ring tempts you: choose your Ring-bearer.")
         "ChooseCombatDamageMeasure" -> Just (self <> Text.pack ": choose what its combat damage is equal to.")
         "ChooseRoom" -> Just (Text.pack "Venture into " <> self <> Text.pack ": choose the next room.")

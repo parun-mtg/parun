@@ -44,6 +44,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
@@ -319,6 +320,11 @@ demoteAll pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commander
 forgetCasts :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 forgetCasts pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commanderCasts = Map.empty}) pid (GameState.players gs)}
 
+-- | CR 903.10a: these commanders have dealt this player no combat damage.
+forgetDamage :: Set.Set CardIdentity.CardIdentity -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+forgetDamage identities pid gs =
+  gs {GameState.players = Map.adjust (\p -> p {Player.commanderDamage = Map.withoutKeys (Player.commanderDamage p) identities}) pid (GameState.players gs)}
+
 -- | CR 903.11 / 903.12a: Brawl is one, and otherwise a designated commander
 -- stands in for the variant, `Parun.Engine.Setup.startingLife`'s reason, one
 -- promoted during the game too
@@ -356,6 +362,18 @@ commanderCardsOf oid gs = do
   -- merged permanent's component that is no card -- a token (CR 111.6) or CR
   -- 731.2's copy of a spell (CR 707.10) -- is never one.
   filter (\(_, identity) -> Maybe.isJust (designatorOf identity gs)) (Ante.cardsOf obj)
+
+-- | CR 903.3 / 608.2h: the commanders this object is, or was as it last existed.
+commandersWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Set.Set CardIdentity.CardIdentity
+commandersWithLastKnown oid gs =
+  Maybe.fromMaybe Set.empty (Game.liveOrLastKnown (const (Set.fromList (fmap snd (commanderCardsOf oid gs)))) LastKnown.commanders oid gs)
+
+-- | CR 408.1 / 903.3: the commanders this player owns in the command zone.
+inCommandZone :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+inCommandZone pid gs =
+  filter
+    (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid && isCommander oid gs)
+    (Set.toList (GameState.command gs))
 
 -- | CR 903.3: whose commander this card is. The player whose deck designated
 -- it, or who owned it as it was promoted, who need not have started the game

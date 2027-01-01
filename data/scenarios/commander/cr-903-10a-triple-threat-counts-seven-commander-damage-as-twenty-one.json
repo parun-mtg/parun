@@ -1,0 +1,115 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Triple Threat"
+          },
+          {
+            "card": "Rograkh, Son of Rohgahh",
+            "commander": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 9
+              }
+            ],
+            "label": "rograkh",
+            "ready": true
+          }
+        ],
+        "life": 40,
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Savannah Lions",
+            "label": "lion1"
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lion2"
+          }
+        ],
+        "life": 40,
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 903.10a Triple Threat counts seven commander damage as twenty-one",
+  "final": [
+    {
+      "Life": {
+        "life": 33,
+        "player": "bob"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          [
+            "Rograkh, Son of Rohgahh",
+            21
+          ]
+        ],
+        "of": "CommanderDamage",
+        "player": "bob"
+      }
+    },
+    {
+      "View": {
+        "is": {
+          "won": "alice"
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "Bob loses at 33 life, having been dealt seven damage. Rograkh is double-blocked so that his damage assignment is an entry in the step bob loses in, since a run stops once its timeline is spent.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$rograkh"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$lion1": [
+            "$rograkh"
+          ],
+          "$lion2": [
+            "$rograkh"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$bob": 7,
+          "$lion1": 1,
+          "$lion2": 1
+        }
+      },
+      "player": "alice",
+      "source": "$rograkh",
+      "step": "CombatDamage",
+      "turn": 1
+    }
+  ]
+}

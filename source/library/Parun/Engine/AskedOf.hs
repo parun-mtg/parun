@@ -84,7 +84,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseFromOutsideTheGame _ pid _ _ _ -> Just pid
   Prompt.ChooseRoom _ pid _ _ -> Just pid
   Prompt.ChooseHalf _ pid _ _ -> Just pid
-  Prompt.ChooseLegend _ pid _ _ -> Just pid
+  Prompt.ChooseLegend _ pid _ _ _ -> Just pid
   Prompt.DeclareAttackers _ pid _ -> Just pid
   Prompt.ChooseAttackTarget _ pid _ _ -> Just pid
   Prompt.DeclareBands _ pid _ -> Just pid
@@ -292,7 +292,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseFromOutsideTheGame decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRoom decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseHalf decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseLegend decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseLegend decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.DeclareAttackers decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseAttackTarget decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.DeclareBands decider _ _ -> Just (Decider.unwrap decider)

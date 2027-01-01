@@ -119,6 +119,7 @@ import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RedirectDamage as RedirectDamage
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -261,6 +262,8 @@ data Effect card ability
     WinGame PlayerRef.PlayerRef
   | -- | CR 903.8: how often the players named have cast each commander from the command zone becomes 0.
     ResetCommanderTax PlayerRef.PlayerRef
+  | -- | CR 903.10a: the damage these commanders have dealt the players named is counted no more.
+    RemoveCommanderDamage RemoveCommanderDamage.RemoveCommanderDamage
   | -- | CR 104.4c / 801.15: the game is a draw for the controller and each player in range.
     DrawGame
   | -- | CR 119.7 / 119.8: redistribute any number of players' life totals, picked on resolution.

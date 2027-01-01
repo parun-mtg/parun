@@ -3962,6 +3962,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.RemoveCommanderDamage {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals {} -> False

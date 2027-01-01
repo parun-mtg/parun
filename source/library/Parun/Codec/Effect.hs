@@ -131,6 +131,7 @@ import qualified Parun.Codec.PutCountersFrom as PutCountersFrom
 import qualified Parun.Codec.PutSticker as PutSticker
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.RedirectDamage as RedirectDamage
+import qualified Parun.Codec.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Codec.RemoveCounters as RemoveCounters
 import qualified Parun.Codec.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Codec.RemoveFromCombat as RemoveFromCombat
@@ -271,6 +272,7 @@ codec cardCodec abilityCodec =
           Arm.payload "LoseGame" PlayerRef.codec Effect.LoseGame (\x -> case x of Effect.LoseGame y -> Just y; _ -> Nothing),
           Arm.payload "WinGame" PlayerRef.codec Effect.WinGame (\x -> case x of Effect.WinGame y -> Just y; _ -> Nothing),
           Arm.payload "ResetCommanderTax" PlayerRef.codec Effect.ResetCommanderTax (\x -> case x of Effect.ResetCommanderTax y -> Just y; _ -> Nothing),
+          Arm.payload "RemoveCommanderDamage" RemoveCommanderDamage.codec Effect.RemoveCommanderDamage (\x -> case x of Effect.RemoveCommanderDamage y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
           Arm.nullary "RedistributeLifeTotals" Effect.RedistributeLifeTotals,
@@ -481,6 +483,7 @@ tagOf x = case x of
   Effect.LoseGame {} -> "LoseGame"
   Effect.WinGame {} -> "WinGame"
   Effect.ResetCommanderTax {} -> "ResetCommanderTax"
+  Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.DrawGame {} -> "DrawGame"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"
   Effect.IncreaseSpeed {} -> "IncreaseSpeed"

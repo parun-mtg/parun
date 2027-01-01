@@ -472,7 +472,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseCompanion _ _ companions -> choosing namer prompt "options" Nothing [("entries", R.Array (fmap (R.Text . outsideName gs) (NonEmpty.toList companions) <> [R.Text (Text.pack "No companion")]))] (orNone companions)
   Prompt.ChooseRoom _ _ source rooms -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList rooms)
   Prompt.ChooseHalf _ _ source names -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList names)
-  Prompt.ChooseLegend _ _ candidates earlier -> choosing namer prompt "options" Nothing [("earlier", checkAnswers namer earlier)] (NonEmpty.toList candidates)
+  Prompt.ChooseLegend _ _ source candidates earlier -> choosing namer prompt "options" source [("earlier", checkAnswers namer earlier)] (NonEmpty.toList candidates)
   Prompt.ChooseAttackTarget _ _ attacker targets -> choosing namer prompt "options" (Just attacker) [] (NonEmpty.toList targets)
   -- CR 702.52a: each card beside how many it mills.
   Prompt.ChooseDredge _ _ offers -> choosing namer prompt "options" Nothing [] (orNone offers)

@@ -1841,6 +1841,8 @@ library
     Parun.Codec.RemovalIs
     Parun.Codec.RemovalIsSpec
     Parun.Codec.RemovalSpec
+    Parun.Codec.RemoveCommanderDamage
+    Parun.Codec.RemoveCommanderDamageSpec
     Parun.Codec.RemoveCounters
     Parun.Codec.RemoveCountersAmong
     Parun.Codec.RemoveCountersSpec
@@ -4121,6 +4123,7 @@ library
     Parun.Types.Removal
     Parun.Types.RemovalCount
     Parun.Types.RemovalIs
+    Parun.Types.RemoveCommanderDamage
     Parun.Types.RemoveCounters
     Parun.Types.RemoveCountersAmong
     Parun.Types.RemoveFromCombat
