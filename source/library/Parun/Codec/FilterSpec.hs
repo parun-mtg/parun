@@ -82,9 +82,12 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
@@ -1010,6 +1013,24 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.RepresentedByCard (Filter.HasCardType CardType.Creature))
       " {\"type\":\"RepresentedByCard\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "Printed, in a set" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.InSet (Text.pack "MOM")))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"InSet\",\"value\":\"MOM\"}} "
+  Spec.it s "Printed, at a rarity" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.AtRarity Rarity.MkMythic))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"AtRarity\",\"value\":\"mythic\"}} "
+  Spec.it s "Printed, bearing a mark" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.Marked PrintingMark.Playtest))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"Marked\",\"value\":\"Playtest\"}} "
   Spec.it s "IsExiledFaceDown" $
     CommonSpec.assertCodec
       s

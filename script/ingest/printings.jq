@@ -2,24 +2,54 @@
 # printing of a pool card, by set code and collector number, with its card's
 # faces' names joined with " // " (Parun.Ingest.cardKey's key), a meld card by
 # its own face (cardKey); its rarity unless common, MTGJSON's "bonus" (9
-# printings) written as "special", there being no such Parun.Types.Rarity; and
-# the numbers CR 718.1 says it lights. $pool is
+# printings) written as "special", there being no such Parun.Types.Rarity;
+# the numbers CR 718.1 says it lights; its border unless black; its watermark;
+# its marks, a letter each (Parun.Codec.PrintingMark), read over all its faces;
+# and its year where that isn't its set's. Then the sets those printings are of,
+# each by its name, release date, type and whether it is digital-only. An artist
+# and an illustration are left out (#16825). $pool is
 # those keys, one per pool card file. A funny card that shares a real
 # card's name (Red Herring) is left out, by its Oracle id: an un-set's basic
 # land is the real card. A reversible card prints one card on both sides, and
 # is that card: MTGJSON names it twice over ("X // X"). Run as
 #   jq -r --slurpfile pool <(jq '[.faces[].name] | join(" // ")' data/cards/*.json) \
 #     -f script/ingest/printings.jq _scratch/AllPrintings.json > data/printings.json
+# MTGJSON stamps few of Unfinity's acorn cards, so a UNF card that no Vintage
+# deck may hold counts as one.
 # One printing a line, so a new set's diff names its printings.
 def sided: split(" // ") as $n | ($n | length / 2) as $half | if $n[:$half] == $n[$half:] then $n[:$half] | join(" // ") else . end;
-def entry: {card} + (if .rarity == "common" then {} else {rarity} end) + (if (.lights | length) > 0 then {lights: (.lights | sort)} else {} end);
+# Reminder text's parenthesis, apart from those of Gatherer's old hybrid symbols
+# ("{(u/r)}").
+def marks($set):
+  (if (.flavorText // "") != "" then "f" else "" end)
+  + (if (.types | index("Creature")) and (.originalText // .text // "" | gsub("\\{[^{}]*\\}"; "") | contains("(")) then "r" else "" end)
+  + (if .frameVersion == "1993" or .frameVersion == "1997" then "o" else "" end)
+  + (if .promoTypes // [] | index("boosterfun") then "b" else "" end)
+  + (if .promoTypes // [] | index("playtest") then "p" else "" end)
+  + (if (.language // "English") != "English" then "l" else "" end)
+  + (if $set == "UNF" and (.securityStamp == "acorn" or .legalities.vintage == null) then "a" else "" end);
+def entry:
+  {card}
+  + (if .rarity == "common" then {} else {rarity} end)
+  + (if (.lights | length) > 0 then {lights: (.lights | sort)} else {} end)
+  + (if .border == "black" then {} else {border} end)
+  + (if .watermark then {watermark} else {} end)
+  + (if .marks == "" then {} else {marks} end)
+  + (if .year then {year} else {} end);
 .meta.date as $date
+| .data as $data
 | ($pool | map({(.): true}) | add) as $known
-| [.data[] | .code as $set | .cards[] | (if .layout == "meld" then .faceName elif .layout == "reversible_card" then .name | sided else .name end) as $name | select($known[$name])
-    | {set: $set, name: $name, funny: (.isFunny // false), oracle: .identifiers.scryfallOracleId, number, rarity: (if .rarity == "bonus" then "special" else .rarity end), lights: (.attractionLights // [])}]
+| [.data[] | .code as $set | (.releaseDate[:4] | tonumber) as $year | .cards[] | (if .layout == "meld" then .faceName elif .layout == "reversible_card" then .name | sided else .name end) as $name | select($known[$name])
+    | {set: $set, name: $name, funny: (.isFunny // false), oracle: .identifiers.scryfallOracleId, number, rarity: (if .rarity == "bonus" then "special" else .rarity end), lights: (.attractionLights // []),
+       border: .borderColor, watermark, marks: marks($set), year: (.originalReleaseDate // "" | .[:4] | if . == "" or tonumber == $year then null else tonumber end)}]
 | (reduce (.[] | select(.funny | not)) as $printing ({}; .[$printing.name][$printing.oracle] = true)) as $real
-| map(select($real[.name] == null or $real[.name][.oracle]) | {set, number, card: .name, rarity, lights})
-| unique
+| map(select($real[.name] == null or $real[.name][.oracle]) | {set, number, card: .name, rarity, lights, border, watermark, marks, year})
+| group_by([.set, .card, .lights, .number])
+| map(. as $faces | .[0] + {watermark: ([$faces[].watermark | values] | first // null), marks: ("frobpla" | explode | map([.] | implode | select(. as $mark | any($faces[]; .marks | contains($mark)))) | add // "")})
 | group_by(.set)
-| map("    \(.[0].set | tojson): {\n" + (map("      \(.number | tojson): \(entry | tojson)") | join(",\n")) + "\n    }")
-| "{\n  \"date\": \($date | tojson),\n  \"printings\": {\n" + join(",\n") + "\n  }\n}"
+| map({code: .[0].set, lines: map("      \(.number | tojson): \(entry | tojson)")})
+| "{\n  \"date\": \($date | tojson),\n  \"printings\": {\n"
+  + (map("    \(.code | tojson): {\n" + (.lines | join(",\n")) + "\n    }") | join(",\n"))
+  + "\n  },\n  \"sets\": {\n"
+  + (map("    \(.code | tojson): \($data[.code] | {name, released: .releaseDate, type} + (if .isOnlineOnly then {digital: true} else {} end) | tojson)") | join(",\n"))
+  + "\n  }\n}"

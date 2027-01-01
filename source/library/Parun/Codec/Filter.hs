@@ -57,6 +57,7 @@ import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.PlayerRole as PlayerRole
+import qualified Parun.Codec.PrintedFact as PrintedFact
 import qualified Parun.Codec.ProducedType as ProducedType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
@@ -249,6 +250,7 @@ codec keywordCodec =
       Arm.payload "HasExileMark" ExileMark.codec Filter.HasExileMark (\x -> case x of Filter.HasExileMark y -> Just y; _ -> Nothing),
       Arm.nullary "Transformed" Filter.Transformed,
       Arm.nullary "IsDoubleFaced" Filter.IsDoubleFaced,
+      Arm.payload "Printed" PrintedFact.codec Filter.Printed (\x -> case x of Filter.Printed y -> Just y; _ -> Nothing),
       Arm.nullary "IsRingBearer" Filter.IsRingBearer,
       Arm.nullary "IsPaired" Filter.IsPaired,
       Arm.payload "IsPairedWith" (Anchor.codec (codec keywordCodec)) Filter.IsPairedWith (\x -> case x of Filter.IsPairedWith y -> Just y; _ -> Nothing),
@@ -564,6 +566,7 @@ tagOf x = case x of
   Filter.HasExileMark {} -> "HasExileMark"
   Filter.Transformed {} -> "Transformed"
   Filter.IsDoubleFaced {} -> "IsDoubleFaced"
+  Filter.Printed {} -> "Printed"
   Filter.IsRingBearer {} -> "IsRingBearer"
   Filter.IsPaired {} -> "IsPaired"
   Filter.IsPairedWith {} -> "IsPairedWith"

@@ -58,6 +58,7 @@ import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.OutsidePick as OutsidePick
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RevealCause as RevealCause
@@ -110,17 +111,18 @@ eligible predicate source pid gs =
       -- CR 608.2h: the source's power as it is now, or as it last existed, for
       -- a wish that compares against it.
       context = Projection.sourceContext gs (Just pid) source
-      matchesFace doubleFaced face = Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = doubleFaced}) predicate
-      admits printingId = case Game.cardOfPrinting printingId gs of
+      matches view = Filter.matches context view predicate
+      admits printingId = case Game.printingOf printingId gs of
         Nothing -> False
-        Just card -> let face = Game.resolveFaceFor Nothing card in not (Conspiracy.isConspiracyFace face) && not (barred card) && matchesFace (Card.isDoubleFaced card) face
+        Just printing -> let card = Printing.card printing in not (Conspiracy.isConspiracyFace (Game.resolveFaceFor Nothing card)) && not (barred card) && matches (Projection.viewOfPrinting printing)
       barred card = Game.isNontraditional card || Ante.barred (MatchScope.settings (GameState.match gs)) (Game.resolveFaceFor Nothing card)
       -- CR 108.5 and 407.3 whatever the facing.
       barredPrinting printingId = maybe False barred (Game.cardOfPrinting printingId gs)
       -- The face-down substitution Parun.Engine.Game.faceOfObject performs for
-      -- an object in this game. Hidden (CR 712.14), it answers as one-faced.
+      -- an object in this game. Hidden (CR 712.14), it answers as one-faced, and
+      -- as having no printing.
       admitsOutside entry = case OutsideObject.facing entry of
-        Facing.FaceDown state -> not (barredPrinting (OutsideObject.printing entry)) && matchesFace False (Card.faceDownFace (FaceDownState.listed state))
+        Facing.FaceDown state -> not (barredPrinting (OutsideObject.printing entry)) && matches (Projection.viewOfCard (Card.faceDownFace (FaceDownState.listed state)))
         Facing.FaceUp -> admits (OutsideObject.printing entry)
       fromPool = fmap (\(printingId, _) -> OutsideCard.InPool printingId) (filter (\(printingId, n) -> n > 0 && admits printingId) (Map.toAscList pool))
       -- CR 108.3b: the acting player's OWN cards, which the owner guard

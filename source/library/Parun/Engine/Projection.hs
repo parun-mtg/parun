@@ -5152,6 +5152,8 @@ filterReads f = case f of
   Filter.Type.Transformed -> Set.empty
   -- CR 109.3: what represents an object is no characteristic.
   Filter.Type.IsDoubleFaced -> Set.empty
+  -- CR 109.3: nor is the printing, which no Modification writes.
+  Filter.Type.Printed _ -> Set.empty
   -- CR 109.3 / 613.1f: the aspect GainAbility, LoseNamedAbility and
   -- LoseAllAbilities write, Aspect having no finer grain than "the abilities".
   --
@@ -5397,6 +5399,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasExileMark _ -> False
   Filter.Type.Transformed -> False
   Filter.Type.IsDoubleFaced -> False
+  Filter.Type.Printed _ -> False
   Filter.Type.IsInZone _ -> False
   Filter.Type.WasCastFrom _ -> False
   Filter.Type.TagWasSpent _ -> False
