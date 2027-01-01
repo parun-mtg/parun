@@ -356,9 +356,9 @@ header intervening =
                     (const Nothing, unbounded Main),
                     (const Nothing, unbounded Theirs)
                   ]
-                  ( Grammar.both (Grammar.choice [qualified, condition]) $
+                  ( Grammar.both (Reference.wanting (Grammar.choice [qualified, condition])) $
                       Grammar.choice
-                        [ Grammar.before ", " (Grammar.embed Right (either (const Nothing) Just) intervening),
+                        [ Grammar.before ", " (Grammar.embed Right (either (const Nothing) Just) (Reference.wanting intervening)),
                           Grammar.exactly " during your turn, " (Left During),
                           Grammar.exactly " during combat, " (Left Fighting),
                           Grammar.exactly " during your main phase, " (Left Main),

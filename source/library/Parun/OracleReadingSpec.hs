@@ -361,7 +361,7 @@ answer name card =
         (passage, said : _) <- passages
         -- The box beside a station symbol is not in its text.
         let reading = Ability.boxedBy (const Nothing) said
-            wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id scope reading)
+            wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.nearest passage (\s -> Ability.wordings id s reading) scope)
             -- The passage itself is read as it was.
             again wording = wording == passage || Maybe.listToMaybe (Ability.parse scope wording) == Just reading
         Monad.guard (not (Foldable.any again wordings))

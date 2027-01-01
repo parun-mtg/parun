@@ -624,6 +624,15 @@ render name = wordings (Text.replace (Text.pack Reference.granter) name . Text.r
 wordings :: (Text.Text -> Text.Text) -> Scope.Scope -> Ability -> [Text.Text]
 wordings named scope a = ListUtils.nubOrd (fmap (sentences . Quotation.punctuated . named . fst) (filter (Maybe.isNothing . Scope.defined . snd) (Grammar.render ability (numerate scope) a)))
 
+-- | Wordings in the scope given, those whose every clause the text in lower case
+-- holds straight after the first few, so that one of its own is not looked for
+-- among them all.
+nearest :: Text.Text -> (Scope.Scope -> [Text.Text]) -> Scope.Scope -> [Text.Text]
+nearest text worded scope =
+  let (first, others) = splitAt 8 (worded scope)
+      near = Monad.guard (not (Foldable.null others)) *> worded scope {Scope.aimed = Just text}
+   in ListUtils.nubOrd (first <> near <> others)
+
 -- | The text with each paragraph, sentence, a cost's effect, a quotation and
 -- what a symbol qualifies opening in upper case.
 sentences :: Text.Text -> Text.Text
