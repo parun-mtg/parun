@@ -19,6 +19,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.ObjectLink as Codec.ObjectLink
 import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -29,6 +30,7 @@ import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Normalise as Normalise
+import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -52,6 +54,7 @@ import qualified Parun.Types.Defense as Defense
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -174,14 +177,16 @@ tile naming view cue o = case ObjectView.characteristics o of
              )
           <> (Monad.guard (not (Foldable.null (targetedBy view (ObjectView.object o)))) *> ["targeted"])
       )
-      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> (Monad.guard (Foldable.elem remembered (marks cue)) *> [Element.attr "title" (Text.pack "Seen earlier")]) <> peeking cue <> objectData view o <> proposing cue)
+      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary naming view cue o), Element.on "click" (tap cue)] <> (Monad.guard (Foldable.elem remembered (marks cue)) *> [Element.attr "title" (Text.pack "Seen earlier")]) <> peeking cue <> objectData view o <> proposing cue)
       ( foldMap (pure . Art.art) (artName view o)
           <> [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
                -- Every tile has the same lines, each empty or cut short rather than
-               -- moved or wrapped, so a row of them is one height.
+               -- moved or wrapped, so a row of them is one height; page.js's fold
+               -- holds back the badges the foot's line has no room for, which
+               -- `summary` and the sheet say all the same.
                Element.el "span" ["type"] [] (legendMark o <> [Element.text (typeLine o)]),
                Element.el "span" ["keywords"] [] [Element.text (Text.intercalate (Text.pack ", ") (tileKeywords o))],
-               Element.el "span" ["foot"] [] (states naming view o <> badges o <> stats o)
+               Element.el "span" ["tile-foot"] [] (states naming view o <> badges o <> stats o)
              ]
       )
 
@@ -680,17 +685,18 @@ peeking :: Cue msg -> [Attribute.Attribute msg]
 peeking cue = foldMap (\(on, off, open) -> [Element.on "peek" on, Element.on "unpeek" off, Element.on "read" open, Element.attr "data-read" Text.empty]) (peek cue) <> foldMap (\play -> [Element.on "cast" play, Element.attr "data-cast" Text.empty]) (cast cue)
 
 -- | The tile read aloud: its name, type and keywords, power and toughness,
--- status, and what tapping it does.
-summary :: PlayerView.PlayerView -> Cue msg -> ObjectView.ObjectView -> Text.Text
-summary view cue o =
+-- loyalty and defense, all its badges say, folded or not, and what tapping it
+-- does.
+summary :: Naming.Naming -> PlayerView.PlayerView -> Cue msg -> ObjectView.ObjectView -> Text.Text
+summary naming view cue o =
   let pt = case ObjectView.characteristics o of
         Just c | Just p <- ProjectedCharacteristics.power c, Just t <- ProjectedCharacteristics.toughness c -> [Text.pack (show p <> "/" <> show t)]
         _ -> foldMap (\(p, t) -> [Text.pack ("printed " <> show p <> "/" <> show t)]) (ObjectView.printedPowerToughness o)
       doing =
         (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "tapped"])
           <> ( do
-                 Monad.guard (Foldable.elem "attacking" (combat view o))
-                 [Text.pack "attacking"]
+                 Just target <- [Map.lookup (ObjectView.object o) (PlayerView.attackers view)]
+                 [Prose.decapitalise (Text.pack (snd (attackingWhat naming view target)))]
              )
           <> ( do
                  Monad.guard (Foldable.elem "blocking" (combat view o))
@@ -705,7 +711,12 @@ summary view cue o =
                  Monad.guard (not (Foldable.null by))
                  [Text.pack "targeted by " <> Wording.listing by]
              )
+          <> fmap (Text.pack . fst) (marked naming o)
+          <> fmap (Text.pack . snd) (chosen naming view o)
+          <> fmap snd (linked view o)
           <> (Monad.guard (ObjectView.damage o > 0) *> [Text.pack (show (ObjectView.damage o) <> " damage")])
+          <> fmap (uncurry (flip Wording.counters)) (badgedCounters o)
+      corner = foldMap (\l -> [Text.pack ("loyalty " <> l)]) (loyaltyNow o) <> foldMap (\d -> [Text.pack ("defense " <> d)]) (defenseNow o)
       action
         | Foldable.elem "playable" (marks cue) = [Text.pack "you can play or use it"]
         | Foldable.elem "auto-next" (marks cue) = [Text.pack "can be chosen, and paying automatically taps it next"]
@@ -720,7 +731,7 @@ summary view cue o =
       kind = case tileKeywords o of
         [] -> typed
         words' -> typed <> [Text.intercalate (Text.pack ", ") words']
-   in Text.intercalate (Text.pack ", ") ([Wording.nameOf view o] <> kind <> pt <> doing <> action)
+   in Text.intercalate (Text.pack ", ") ([Wording.nameOf view o] <> kind <> pt <> corner <> doing <> action)
 
 tapped :: ObjectView.ObjectView -> [String]
 tapped o = Monad.guard (ObjectView.tapped o == TapState.Tapped) *> ["tapped"]
@@ -800,13 +811,31 @@ heldCount held = Monad.guard (not (Foldable.null held)) *> [Text.pack ("+" <> sh
 -- | Damage marked and counters, each a small badge.
 badges :: ObjectView.ObjectView -> [Html.Html msg]
 badges o =
-  let -- The corner shows these (stats).
-      cornered kind = case (kind, ObjectView.characteristics o) of
-        (CounterKind.Loyalty, Just c) -> Maybe.isJust (ProjectedCharacteristics.loyalty c)
-        (CounterKind.Defense, Just c) -> Maybe.isJust (ProjectedCharacteristics.defense c)
+  (Monad.guard (ObjectView.damage o > 0) *> [Element.el "span" ["badge", "damage"] [Element.attr "title" (Text.pack "Damage")] [Element.string (show (ObjectView.damage o) <> " dmg")]])
+    <> fmap (\(kind, n) -> Element.el "span" ["badge", "counter"] [] [Element.text (Text.pack (show n <> " ") <> Wording.counterName kind)]) (badgedCounters o)
+
+-- | The counters on the object but those the corner shows (stats).
+badgedCounters :: ObjectView.ObjectView -> [(CounterKind.CounterKind Keyword.Keyword, Natural.Natural)]
+badgedCounters o =
+  let cornered kind = case kind of
+        CounterKind.Loyalty -> Maybe.isJust (loyaltyNow o)
+        CounterKind.Defense -> Maybe.isJust (defenseNow o)
         _ -> False
-   in (Monad.guard (ObjectView.damage o > 0) *> [Element.el "span" ["badge", "damage"] [Element.attr "title" (Text.pack "Damage")] [Element.string (show (ObjectView.damage o) <> " dmg")]])
-        <> fmap (\(kind, n) -> Element.el "span" ["badge", "counter"] [] [Element.text (Text.pack (show n <> " ") <> Wording.counterName kind)]) (filter (\(kind, n) -> (n > 0) && not (cornered kind)) (Map.toList (ObjectView.counters o)))
+   in filter (\(kind, n) -> n > 0 && not (cornered kind)) (Map.toList (ObjectView.counters o))
+
+-- | The object's loyalty: on the battlefield its counters (CR 306.5c), not
+-- the printed number.
+loyaltyNow :: ObjectView.ObjectView -> Maybe String
+loyaltyNow o =
+  let literal l = case l of
+        Loyalty.Literal n -> show n
+        Loyalty.Variable -> "X"
+   in fmap (\l -> maybe (literal l) show (Map.lookup CounterKind.Loyalty (ObjectView.counters o))) (ObjectView.characteristics o >>= ProjectedCharacteristics.loyalty)
+
+-- | The object's defense, likewise its counters on the battlefield (CR
+-- 310.4c).
+defenseNow :: ObjectView.ObjectView -> Maybe String
+defenseNow o = fmap (\d -> maybe (show (Defense.unwrap d)) show (Map.lookup CounterKind.Defense (ObjectView.counters o))) (ObjectView.characteristics o >>= ProjectedCharacteristics.defense)
 
 -- | Power and toughness, loyalty or defense, as printed in the corner; a
 -- noncreature permanent's printed power and toughness muted (CR 208.3).
@@ -814,13 +843,7 @@ stats :: ObjectView.ObjectView -> [Html.Html msg]
 stats o = case ObjectView.characteristics o of
   Nothing -> []
   Just c ->
-    let -- On the battlefield, its loyalty or defense is its counters
-        -- (CR 306.5c, 310.4c), not the printed number.
-        counted kind = Map.lookup kind (ObjectView.counters o)
-        loyalty l = case l of
-          Loyalty.Literal n -> show n
-          Loyalty.Variable -> "X"
-        -- Raised or lowered from its base power and toughness (CR 208.4b) by
+    let -- Raised or lowered from its base power and toughness (CR 208.4b) by
         -- counters and effects.
         printedPT = (,) <$> ProjectedCharacteristics.basePower c <*> ProjectedCharacteristics.baseToughness c
         base = foldMap (\(bp, bt) -> ", base " <> show bp <> "/" <> show bt) printedPT
@@ -833,8 +856,8 @@ stats o = case ObjectView.characteristics o of
           Nothing -> []
      in foldMap (\(p, t) -> [Element.el "span" (["pt"] <> change p t) [Element.attr "title" (Text.pack ("Power and toughness" <> base))] [Element.string (show p <> "/" <> show t)]]) ((,) <$> ProjectedCharacteristics.power c <*> ProjectedCharacteristics.toughness c)
           <> foldMap (\(p, t) -> [Element.el "span" ["pt", "printed"] [Element.attr "title" (Text.pack "Printed power and toughness: it has none until it's a creature")] [Element.string (show p <> "/" <> show t)]]) (ObjectView.printedPowerToughness o)
-          <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string (maybe (loyalty l) show (counted CounterKind.Loyalty))]]) (ProjectedCharacteristics.loyalty c)
-          <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string (maybe (show (Defense.unwrap d)) show (counted CounterKind.Defense))]]) (ProjectedCharacteristics.defense c)
+          <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string l]]) (loyaltyNow o)
+          <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string d]]) (defenseNow o)
 
 -- | The faces the seat may read the object by (Wording.cardNames), a side
 -- each, those it shows first; then the cards merged under it
@@ -1389,8 +1412,8 @@ status :: Bool -> Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> Play
 status worded naming texts view o =
   (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "Tapped"])
     <> ( do
-           Monad.guard (Map.member (ObjectView.object o) (PlayerView.attackers view))
-           [Text.pack "Attacking"]
+           Just target <- [Map.lookup (ObjectView.object o) (PlayerView.attackers view)]
+           [Text.pack (snd (attackingWhat naming view target))]
        )
     <> ( do
            band <- filter (Set.member (ObjectView.object o)) (PlayerView.bands view)
@@ -1403,6 +1426,11 @@ status worded naming texts view o =
     <> ( do
            Monad.guard (ObjectView.summoningSick o)
            [Text.pack "Summoning sick: it can't attack or use {T} abilities until its controller's next turn"]
+       )
+    <> ( do
+           let by = targetedBy view (ObjectView.object o)
+           Monad.guard (not (Foldable.null by))
+           [Text.pack "Targeted by " <> Wording.listing by]
        )
     <> fmap (\(_, tip) -> Text.pack tip) (marked naming o <> chosen naming view o)
     <> ( do
