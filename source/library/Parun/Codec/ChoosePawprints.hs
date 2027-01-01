@@ -4,6 +4,7 @@ module Parun.Codec.ChoosePawprints where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
+import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -19,5 +20,6 @@ codec =
           else Right cp
    in Fields.objectWith check $
         ChoosePawprints.MkChoosePawprints
-          <$> Fields.required "most" Common.natural ChoosePawprints.most
+          <$> Fields.required "most" Quantity.codec ChoosePawprints.most
           <*> Fields.required "pawprints" (Common.seq Common.natural) ChoosePawprints.pawprints
+          <*> Fields.defaulted "repeats" False Common.boolean ChoosePawprints.repeats

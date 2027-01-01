@@ -53,6 +53,7 @@ import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DiscardSubject as DiscardSubject
@@ -815,12 +816,19 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       TriggerCondition.ChaosEnsues
       " {\"type\":\"ChaosEnsues\"} "
-  -- CR 732.1a: nullary, either direction.
+  -- CR 732.1a: either direction, unless one is named.
+  Spec.it s "DaytimeChanges, one way" $
+    CommonSpec.assertCodec
+      s
+      TriggerCondition.codec
+      (TriggerCondition.DaytimeChanges (Just Daytime.Day))
+      " {\"type\":\"DaytimeChanges\",\"value\":\"Day\"} "
+
   Spec.it s "DaytimeChanges" $
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      TriggerCondition.DaytimeChanges
+      (TriggerCondition.DaytimeChanges Nothing)
       " {\"type\":\"DaytimeChanges\"} "
   -- CR 701.38a: nullary, any vote.
   Spec.it s "PlayersFinishVoting" $

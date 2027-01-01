@@ -1852,6 +1852,7 @@ effectObjectRefs effect =
         Effect.ChaosEnsues ref -> read_ (Maybe.maybeToList ref)
         Effect.RollPlanarDie -> []
         Effect.Abandon -> []
+        Effect.ResetModes -> []
         Effect.SetInMotion ref -> read_ [ref]
         Effect.ClaimPrize -> []
         Effect.Forage -> []
@@ -2076,6 +2077,7 @@ effectObjectRefs effect =
         Effect.Designate {} -> []
         Effect.SetClassLevel {} -> []
         Effect.Undesignate (Undesignate.MkUndesignate _ ref) -> read_ [ref]
+        Effect.LoseEmblem ref -> read_ [ref]
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
         Effect.Specialize into -> read_ [SpecializeInto.ref into]

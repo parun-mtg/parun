@@ -20,6 +20,7 @@ import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageTrigger as DamageTrigger
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
@@ -187,8 +188,8 @@ data TriggerCondition
     PlayerExpends PlayerExpends.PlayerExpends
   | -- | CR 311.7: chaos ensued.
     ChaosEnsues
-  | -- | CR 732.1a: day became night or night became day.
-    DaytimeChanges
+  | -- | CR 732.1a: day became night or night became day, or only the one that ends thus.
+    DaytimeChanges (Maybe Daytime.Daytime)
   | -- | CR 701.38a: players finished voting.
     PlayersFinishVoting
   | -- | The game began (Seshiro the Anointed Avatar).

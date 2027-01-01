@@ -131,6 +131,7 @@ import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
+import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
@@ -1600,6 +1601,7 @@ effectChildren c effect = case effect of
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration affected waives while) ->
     fmap Effect.WaiveRule (WaiveRule.MkWaiveRule <$> onDuration c duration <*> onFilter c affected <*> pure waives <*> traverse (onCondition c) while)
   Effect.CreateEmblem (CreateEmblem.MkCreateEmblem card who) -> fmap Effect.CreateEmblem (CreateEmblem.MkCreateEmblem <$> onCard c card <*> onPlayer c who)
+  Effect.LoseEmblem ref -> fmap Effect.LoseEmblem (onObjectRef c ref)
   Effect.BecomeMonarch (Crowned.MkCrowned crown target) -> fmap (Effect.BecomeMonarch . Crowned.MkCrowned crown) (monarchTargetChildren c target)
   Effect.TakeTheInitiative _ -> pure effect
   Effect.BecomeProtector named -> fmap Effect.BecomeProtector (onSlot c named)
@@ -1693,6 +1695,7 @@ effectChildren c effect = case effect of
   Effect.ChaosEnsues ref -> fmap Effect.ChaosEnsues (traverse (onObjectRef c) ref)
   Effect.RollPlanarDie -> pure effect
   Effect.Abandon -> pure effect
+  Effect.ResetModes -> pure effect
   Effect.SetInMotion ref -> fmap Effect.SetInMotion (onObjectRef c ref)
   Effect.ClaimPrize -> pure effect
   Effect.Forage -> pure effect
@@ -1912,6 +1915,7 @@ monarchTargetChildren c target = case target of
   MonarchTarget.TheController -> pure target
   MonarchTarget.ControllerOfSource -> pure target
   MonarchTarget.InSlot named -> fmap MonarchTarget.InSlot (onSlot c named)
+  MonarchTarget.Nobody -> pure target
 
 -- | The groups a choice is among: the piles' slots (CR 700.3).
 groupingChildren :: (Applicative f) => EffectChildren card ability f -> Grouping.Grouping -> f Grouping.Grouping
@@ -2184,7 +2188,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerCommitsCrime _ -> pure condition
   TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends who amount) -> fmap (TriggerCondition.PlayerExpends . PlayerExpends.MkPlayerExpends who) (triggerOrdinal c HistoryRead.Expenditures amount)
   TriggerCondition.ChaosEnsues -> pure condition
-  TriggerCondition.DaytimeChanges -> pure condition
+  TriggerCondition.DaytimeChanges _ -> pure condition
   TriggerCondition.PlayersFinishVoting -> pure condition
   TriggerCondition.GameBegins -> pure condition
   TriggerCondition.PlayerRollsPlanarDie _ -> pure condition
@@ -3563,7 +3567,7 @@ modeSelectionChildren c selection = case selection of
   ModeSelection.ChooseUpTo quantity -> ModeSelection.ChooseUpTo <$> modalQuantity c quantity
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally <$> modeSelectionChildren c inner
   ModeSelection.ChooseExactlyAtRandom _ -> pure selection
-  ModeSelection.ChoosePawprintsWithRepeats _ -> pure selection
+  ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints most pawprints repeats) -> fmap (\counted -> ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints counted pawprints repeats)) (modalQuantity c most)
 
 -- | A mode's children. Slots a visitor renames together merge.
 modeChildren :: (Applicative f) => ModalChildren card ability f -> Mode.Mode card ability -> f (Mode.Mode card ability)

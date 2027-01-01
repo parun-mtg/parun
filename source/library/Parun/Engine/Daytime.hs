@@ -125,16 +125,21 @@ turnDue pcs = do
 -- CR 732.1a's event is recorded here, and only when the game had the other
 -- designation (Firmament Sage's ruling of 2021-09-24;
 -- data/scenarios/firmament-sage-draws-when-day-becomes-night-not-when-it-first-becomes-day.json).
-becomes :: Daytime.Daytime -> Game.Type.Game Bool
+--
+-- Nothing is neither (The Weekly Princess, over CR 732.1 by CR 101.1): day does
+-- not become night, so no event is recorded, no permanent turns over, and CR
+-- 732.2c's check is off until something sets one again.
+becomes :: Maybe Daytime.Daytime -> Game.Type.Game Bool
 becomes designation = do
   gs <- State.get
-  case GameState.daytime gs of
-    Just held | held == designation -> pure False
-    -- CR 101.2 (Angel of Eternal Dawn).
-    _ | PlayerEffect.prohibitsDaytime designation gs -> pure False
-    held -> do
-      State.put gs {GameState.daytime = Just designation}
-      Monad.when (Maybe.isJust held) (State.modify' (Event.recordEvent (GameEvent.DaytimeChanged designation)))
+  let held = GameState.daytime gs
+      -- CR 101.2 (Angel of Eternal Dawn).
+      barred = Foldable.any (\d -> PlayerEffect.prohibitsDaytime d gs) designation
+  if held == designation || barred
+    then pure False
+    else do
+      State.put gs {GameState.daytime = designation}
+      Monad.when (Maybe.isJust held) (Foldable.for_ designation (State.modify' . Event.recordEvent . GameEvent.DaytimeChanged))
       _ <- turnDue . Projection.projectAll =<< State.get
       pure True
 
@@ -168,10 +173,10 @@ settle pcs = do
     Nothing ->
       let onBattlefield = Set.toList (GameState.battlefield gs)
        in if Foldable.any (hasKeyword Keyword.Daybound pcs) onBattlefield
-            then becomes Daytime.Day
+            then becomes (Just Daytime.Day)
             else
               if Foldable.any (hasKeyword Keyword.Nightbound pcs) onBattlefield
-                then becomes Daytime.Night
+                then becomes (Just Daytime.Night)
                 else pure False
 
 -- | CR 502.2 / 732.2. Game.spellsCastLastTurn reads the finished turn the
@@ -182,5 +187,5 @@ untapCheck = do
   gs <- State.get
   case GameState.daytime gs of
     Nothing -> pure False
-    Just Daytime.Day -> if Game.spellsCastLastTurn gs == 0 then becomes Daytime.Night else pure False
-    Just Daytime.Night -> if Game.spellsCastLastTurn gs >= 2 then becomes Daytime.Day else pure False
+    Just Daytime.Day -> if Game.spellsCastLastTurn gs == 0 then becomes (Just Daytime.Night) else pure False
+    Just Daytime.Night -> if Game.spellsCastLastTurn gs >= 2 then becomes (Just Daytime.Day) else pure False

@@ -223,14 +223,18 @@
           }
         ],
         "selection": {
-          "type": "ChoosePawprintsWithRepeats",
+          "type": "ChoosePawprints",
           "value": {
-            "most": 5,
+            "most": {
+              "type": "Literal",
+              "value": 5
+            },
             "pawprints": [
               1,
               2,
               3
-            ]
+            ],
+            "repeats": true
           }
         }
       },

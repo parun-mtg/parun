@@ -100,7 +100,7 @@ givenNames line full =
 
 -- | The lowercase words 'givenNames' leaves alone.
 ordinaryWords :: Set.Set Text.Text
-ordinaryWords = Set.fromList (fmap Text.pack ["a", "an", "the", "space"] <> fmap subtypeName Subtype.every)
+ordinaryWords = Set.fromList (fmap Text.pack ["a", "an", "the", "space"] <> fmap subtypeName Subtype.everyWorded)
 
 -- | A subtype's word in lowercase.
 subtypeName :: Subtype.Subtype -> Text.Text
@@ -215,7 +215,8 @@ headingKey :: Text.Text -> Text.Text
 headingKey = Text.toLower . Text.filter Char.isAlphaNum
 
 -- | Oracle text with each heading dropped but those whose 'headingKey' is given.
--- "Suspend 17 \8212 {0}" has no heading, and is respelled as suspend is written.
+-- "Suspend 17 \8212 {0}" has no heading, and is respelled as suspend is written,
+-- as The Multifaceted Phyrexian's ninjutsu is, which lacks its period too.
 withoutHeadingsBut :: Set.Set Text.Text -> Text.Text -> Text.Text
 withoutHeadingsBut kept =
   let unheaded line = case Text.stripPrefix bullet line of
@@ -226,6 +227,7 @@ withoutHeadingsBut kept =
           -- (Six-Sided Die), as the renderer writes one.
           | (n, rest) <- Text.span Char.isDigit line, not (Text.null n), Just said <- Text.stripPrefix dash rest -> n <> Text.pack " | " <> said
           | Just (n, rest) <- Text.span Char.isDigit <$> Text.stripPrefix suspend line, not (Text.null n), Just cost <- Text.stripPrefix dash rest -> suspend <> n <> Text.strip dash <> cost
+          | Just cost <- Text.stripPrefix (ninjutsu <> dash) line, (said, reminder) <- Text.Extra.breakOn (Text.pack " (") cost -> ninjutsu <> Text.strip dash <> said <> Text.pack "." <> reminder
           | otherwise -> unbulleted ".,:;(\"{" line
       unbulleted punctuation line = case Text.Extra.breakOn dash line of
         (heading, rest)
@@ -236,6 +238,7 @@ withoutHeadingsBut kept =
       dash = Text.pack " \8212 "
       station = Text.pack "+ | "
       suspend = Text.pack "Suspend "
+      ninjutsu = Text.pack "Fixed commander ninjutsu"
       chapters = Foldable.all (\n -> not (Text.null n) && Text.all (\x -> Foldable.elem x ("IVX" :: String)) n) . Text.Extra.splitOn (',' :| " ")
       titled = Foldable.all (maybe False (not . Char.isLower . fst) . Text.uncons) . Text.words
       -- Three periods end no sentence: "Would You Like A...?".

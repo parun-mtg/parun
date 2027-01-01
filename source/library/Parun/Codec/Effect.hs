@@ -214,6 +214,7 @@ codec cardCodec abilityCodec =
           Arm.nullary "RollPlanarDie" Effect.RollPlanarDie,
           Arm.optionalPayload "ChaosEnsues" ObjectRef.codec Effect.ChaosEnsues (\x -> case x of Effect.ChaosEnsues y -> Just y; _ -> Nothing),
           Arm.nullary "Abandon" Effect.Abandon,
+          Arm.nullary "ResetModes" Effect.ResetModes,
           Arm.payload "SetInMotion" ObjectRef.codec Effect.SetInMotion (\x -> case x of Effect.SetInMotion y -> Just y; _ -> Nothing),
           Arm.nullary "ClaimPrize" Effect.ClaimPrize,
           Arm.nullary "Forage" Effect.Forage,
@@ -335,6 +336,7 @@ codec cardCodec abilityCodec =
           Arm.payload "ForbidBeingBlocked" ForbidBeingBlocked.codec Effect.ForbidBeingBlocked (\x -> case x of Effect.ForbidBeingBlocked y -> Just y; _ -> Nothing),
           Arm.payload "WaiveRule" WaiveRule.codec Effect.WaiveRule (\x -> case x of Effect.WaiveRule y -> Just y; _ -> Nothing),
           Arm.payload "CreateEmblem" (CreateEmblem.codec cardCodec) Effect.CreateEmblem (\x -> case x of Effect.CreateEmblem y -> Just y; _ -> Nothing),
+          Arm.payload "LoseEmblem" ObjectRef.codec Effect.LoseEmblem (\x -> case x of Effect.LoseEmblem y -> Just y; _ -> Nothing),
           Arm.payload "BecomeMonarch" (Crowned.codec Crown.Type.Monarch Crown.codec MonarchTarget.codec) Effect.BecomeMonarch (\x -> case x of Effect.BecomeMonarch y -> Just y; _ -> Nothing),
           Arm.payload "TakeTheInitiative" InitiativeTarget.codec Effect.TakeTheInitiative (\x -> case x of Effect.TakeTheInitiative y -> Just y; _ -> Nothing),
           Arm.payload "Designate" Designate.codec Effect.Designate (\x -> case x of Effect.Designate y -> Just y; _ -> Nothing),
@@ -348,7 +350,7 @@ codec cardCodec abilityCodec =
           Arm.nullary "Exploit" Effect.Exploit,
           Arm.nullary "GiveGift" Effect.GiveGift,
           Arm.payload "Firebend" ManaAddition.codec Effect.Firebend (\x -> case x of Effect.Firebend y -> Just y; _ -> Nothing),
-          Arm.payload "ItBecomes" Daytime.codec Effect.ItBecomes (\x -> case x of Effect.ItBecomes y -> Just y; _ -> Nothing),
+          Arm.payload "ItBecomes" (Common.maybe Daytime.codec) Effect.ItBecomes (\x -> case x of Effect.ItBecomes y -> Just y; _ -> Nothing),
           Arm.payload "ExileHaunting" ExileHaunting.codec Effect.ExileHaunting (\x -> case x of Effect.ExileHaunting y -> Just y; _ -> Nothing),
           Arm.payload "Attach" SlotName.codec Effect.Attach (\x -> case x of Effect.Attach y -> Just y; _ -> Nothing),
           Arm.payload "AttachAsThoughCreature" SlotName.codec Effect.AttachAsThoughCreature (\x -> case x of Effect.AttachAsThoughCreature y -> Just y; _ -> Nothing),
@@ -424,6 +426,7 @@ tagOf x = case x of
   Effect.ChaosEnsues {} -> "ChaosEnsues"
   Effect.RollPlanarDie -> "RollPlanarDie"
   Effect.Abandon {} -> "Abandon"
+  Effect.ResetModes {} -> "ResetModes"
   Effect.SetInMotion {} -> "SetInMotion"
   Effect.ClaimPrize {} -> "ClaimPrize"
   Effect.Forage {} -> "Forage"
@@ -544,6 +547,7 @@ tagOf x = case x of
   Effect.ForbidBeingBlocked {} -> "ForbidBeingBlocked"
   Effect.WaiveRule {} -> "WaiveRule"
   Effect.CreateEmblem {} -> "CreateEmblem"
+  Effect.LoseEmblem {} -> "LoseEmblem"
   Effect.BecomeMonarch {} -> "BecomeMonarch"
   Effect.TakeTheInitiative {} -> "TakeTheInitiative"
   Effect.Designate {} -> "Designate"

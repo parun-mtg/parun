@@ -41,7 +41,7 @@ replacement =
       families = [("color word", WordFamily.Color), ("basic land type", WordFamily.BasicLandType), ("creature type", WordFamily.CreatureType), ("enchantment type", WordFamily.EnchantmentType)]
       one = Grammar.spelled (fmap (\(t, family) -> (Text.pack ("one " <> t <> " with another"), family)) families)
       several = Grammar.partial (Just . Set.fromList) (\fs -> Just (filter (\f -> Set.member f fs) (fmap snd families))) (Grammar.listed "or" one)
-      kinds = Grammar.spelled (Maybe.mapMaybe (\t -> fmap (\w -> (w, TextWord.SubtypeWord t)) (Subtype.creatureTypeWord t)) Subtype.every)
+      kinds = Grammar.spelled (Maybe.mapMaybe (\t -> fmap (\w -> (w, TextWord.SubtypeWord t)) (Subtype.creatureTypeWord t)) Subtype.everyWorded)
       creatures = Set.singleton WordFamily.CreatureType
    in Grammar.choice
         [ Grammar.embed (\fs -> (fs, NewWord.Another Set.empty)) (Just . fst) several,

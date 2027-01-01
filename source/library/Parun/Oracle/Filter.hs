@@ -143,6 +143,8 @@ phraseJoining joining f named = case f of
     | outlaw fs -> [noun (Text.pack "outlaw") (Just (Text.pack "outlaws"))]
     | historic fs -> [adjective (Text.pack "historic")]
     | Just ts <- traverse cardTypeOf fs, Just p <- permanentCard (Set.fromList ts) -> [p]
+    -- Two subtypes of one word, said once (Swarm of Locus).
+    | first@(Filter.HasSubtype s) : rest@(_ : _) <- fs, Foldable.all ((== Just (Subtype.subtypeWord s)) . fmap Subtype.subtypeWord . subtypeOf) rest -> phraseJoining joining first named
     -- Free: the five names listed (Spoils of Victory) or "a basic land type"
     -- (Perilous Forays).
     | otherwise ->
@@ -495,7 +497,7 @@ subtype s = [Subtype.subtypeWord s]
 -- | An English plural.
 pluralOf :: Text.Text -> Text.Text
 pluralOf word =
-  let irregular = [("Plains", "Plains"), ("Elf", "Elves"), ("Hero", "Heroes"), ("Merfolk", "Merfolk"), ("Kithkin", "Kithkin"), ("Myr", "Myr"), ("Kavu", "Kavu"), ("Aetherborn", "Aetherborn"), ("Eldrazi", "Eldrazi"), ("Fish", "Fish"), ("Treefolk", "Treefolk"), ("Dwarf", "Dwarves"), ("Wolf", "Wolves"), ("Werewolf", "Werewolves"), ("Mouse", "Mice"), ("Fungus", "Fungi"), ("Ox", "Oxen"), ("Pegasus", "Pegasi"), ("Thief", "Thieves"), ("Spacecraft", "Spacecraft"), ("Equipment", "Equipment"), ("Arcane", "Arcane")]
+  let irregular = [("Plains", "Plains"), ("Elf", "Elves"), ("Hero", "Heroes"), ("Merfolk", "Merfolk"), ("Kithkin", "Kithkin"), ("Myr", "Myr"), ("Kavu", "Kavu"), ("Elk", "Elk"), ("Aetherborn", "Aetherborn"), ("Eldrazi", "Eldrazi"), ("Fish", "Fish"), ("Treefolk", "Treefolk"), ("Dwarf", "Dwarves"), ("Wolf", "Wolves"), ("Werewolf", "Werewolves"), ("Mouse", "Mice"), ("Fungus", "Fungi"), ("Ox", "Oxen"), ("Pegasus", "Pegasi"), ("Thief", "Thieves"), ("Spacecraft", "Spacecraft"), ("Equipment", "Equipment"), ("Arcane", "Arcane")]
       ends suffix = Text.isSuffixOf (Text.pack suffix) word
    in case lookup (Text.unpack word) irregular of
         Just p -> Text.pack p

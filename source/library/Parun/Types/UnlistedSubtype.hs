@@ -15,7 +15,8 @@ data UnlistedSubtype
   | Note -- Saheeli, Poet's Muse's token
   | Scrap -- The Crafter's token
   | -- The land types.
-    Cloud -- Barry's Land
+    Barnyard -- Blustering Barnyard
+  | Cloud -- Barry's Land
   | Omenpath -- Omenpath to Naya
   | Ulamogs -- Processing Plant
   | -- The planeswalker types.
@@ -56,6 +57,7 @@ data UnlistedSubtype
   | Judge -- The Wise Sable
   | Killbot -- Curious Killbot
   | Koala -- Drop Bear
+  | LocusCreature -- Swarm of Locus
   | Naga -- Hish of the Snake Cult's text
   | Nautilid -- Khod, Etlan Shiis Envoy
   | Pigeon -- New Coopenna
@@ -94,6 +96,7 @@ word subtype = case subtype of
   Nail -> Text.pack "Nail"
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
+  Barnyard -> Text.pack "Barnyard"
   Cloud -> Text.pack "Cloud"
   Omenpath -> Text.pack "Omenpath"
   Ulamogs -> Text.pack "Ulamog's"
@@ -132,6 +135,7 @@ word subtype = case subtype of
   Judge -> Text.pack "Judge"
   Killbot -> Text.pack "Killbot"
   Koala -> Text.pack "Koala"
+  LocusCreature -> Text.pack "Locus"
   Naga -> Text.pack "Naga"
   Nautilid -> Text.pack "Nautilid"
   Pigeon -> Text.pack "Pigeon"
@@ -169,6 +173,7 @@ cardTypes subtype = case subtype of
   Nail -> Set.singleton CardType.Artifact
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
+  Barnyard -> Set.singleton CardType.Land
   Cloud -> Set.singleton CardType.Land
   Omenpath -> Set.singleton CardType.Land
   Ulamogs -> Set.singleton CardType.Land
@@ -207,6 +212,7 @@ cardTypes subtype = case subtype of
   Judge -> Set.fromList [CardType.Creature, CardType.Kindred]
   Killbot -> Set.fromList [CardType.Creature, CardType.Kindred]
   Koala -> Set.fromList [CardType.Creature, CardType.Kindred]
+  LocusCreature -> Set.fromList [CardType.Creature, CardType.Kindred]
   Naga -> Set.fromList [CardType.Creature, CardType.Kindred]
   Nautilid -> Set.fromList [CardType.Creature, CardType.Kindred]
   Pigeon -> Set.fromList [CardType.Creature, CardType.Kindred]

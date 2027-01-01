@@ -207,8 +207,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         Scope.InHistory shape ->
           let logged = case shape of
                 -- Nothing for an evaluation aimed at no object, or at one whose
-                -- cast is not in this turn's log (CR 707.10).
-                EventShape.SpellCast CastWindow.BeforeEvaluated -> foldMap (fmap GameEvent.SpellCast) (Filter.evaluated context >>= \spell -> Game.castsBefore spell gs)
+                -- cast or land play is not in this turn's log (CR 707.10).
+                EventShape.SpellCast CastWindow.BeforeEvaluated -> foldMap (fmap GameEvent.SpellCast) (Filter.evaluated context >>= \played -> Game.castsBefore played gs Applicative.<|> Game.castsBeforeLandPlay played gs)
                 EventShape.SpellCast CastWindow.OtherThanEvaluated -> List.filter (not . isEvaluatedCast) thisTurn
                 EventShape.SpellCast CastWindow.ThisGame -> fmap GameEvent.SpellCast (Foldable.toList (Game.castsThisGame gs))
                 EventShape.SpellCast CastWindow.SinceYourLastTurnBegan -> foldMap (\you -> fmap GameEvent.SpellCast (Foldable.toList (Game.castsSinceLastTurnBegan you gs))) (Filter.perspective context)

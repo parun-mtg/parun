@@ -161,9 +161,9 @@ The same discipline applies to modes, targets, and colors. **Fixed arity is the 
 
 MTGJSON already concedes this: `power` is typed as a *string*, explicitly because some cards have powers like `1+*`. That's a data model surrendering to the problem.
 
-The tower must accommodate at least: integers, `*` (characteristic-defining), `X`, `1+*` — and, if you want the silver-border stress tests, `½` (Little Girl) and `{∞}` (Mox Lotus).
+The tower must accommodate at least: integers, `*` (characteristic-defining), `X`, `1+*`. It holds no fractions and no infinity: every amount is a finite whole number, and the un-cards that need `½`, `π` or `{∞}` are out of scope (section 6).
 
-This is load-bearing, not a party trick. **Designing for Little Girl gets you Tarmogoyf for free.** Discovering it halfway through the vocabulary is expensive; deciding it up front is nearly free.
+This is load-bearing, not a party trick. Discovering it halfway through the vocabulary is expensive; deciding it up front is nearly free.
 
 ---
 
@@ -305,6 +305,7 @@ Ring-2 notes that still hold:
 - **Art-content matters** — cards caring about what is *depicted*. No dataset has this, and it's arguably subjective, so even manual annotation has no ground truth.
 - **Cards that track what people are/do/have/say** — the Unglued/Unhinged social cards
 - **People from outside the game** — Kindslaver, Subcontract
+- **Fractions, π and infinity** — Little Girl (`½`), Just Desserts (`π`), Mox Lotus (`{∞}`). Every amount is a finite whole number (§2.12), and one that isn't would reach every part of the engine.
 - **Dexterity** — the un-set cards that are flipped, thrown, dropped or balanced. The outcome happens on the table, not in the game: the CR has no rule for it, and the engine can neither compute nor check the answer. Chaos Orb and Falling Star, the two that are no un-cards, are the exception (#250): their flip can be chance, answered by the host as a die roll is. Alchemy and Contraptions are also outside the CR, but their state is game state derived from card text. A card that only asks for an object is in scope when nothing reads the object: Animate Object's is a blank token.
 
 `docs/missing-cards.md` says of each missing card whether it is out of scope.
@@ -323,14 +324,13 @@ Sorting rule: **do the un-cards whose difficulty is shared with black border.**
 
 | Un-card | Black-border twin | What it stresses |
 |---|---|---|
-| Little Girl (`½`), Mox Lotus (`{∞}`) | Tarmogoyf (`*/1+*`), X | §2.12 numeric tower |
 | Magical Hacker | Magical Hack | Layer 3 (§5) |
 | Enter the Dungeon, The Countdown Is at One | Shahrazad | 730 subgames |
 | Who // What // When // Where // Why | Every modal / split / DFC card | §2.11 layout arity |
 
 These aren't flexes — they're canaries wearing funny hats, and they're *sharper* than their black-border twins because un-sets are deliberately designed to attack the rules. A free adversarial test suite written by the people who wrote the rules.
 
-The criterion is **downstream leverage**, not border color — border color is only a proxy, and it breaks both ways (Chaos Orb is black border and out of scope). Ask instead: *does implementing this force a decision that pays off elsewhere?* Little Girl forces the numeric tower and hands you Tarmogoyf.
+The criterion is **downstream leverage**, not border color — border color is only a proxy, and it breaks both ways (Chaos Orb is black border and out of scope). Ask instead: *does implementing this force a decision that pays off elsewhere?*
 
 ### Reclaimed from XMage's list
 

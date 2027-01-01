@@ -3138,6 +3138,9 @@ judgedOn component live =
 -- own order, narrowed by the criterion, minus `oid` itself (CR 601.2a) and the
 -- card being CAST: a mana source paying for a spell may not spend the spell.
 --
+-- A card in hand isn't discarded for its own ability either
+-- (docs/decisions/whether-a-ninja-may-be-discarded-for-its-own-ninjutsu.md).
+--
 -- `slots` is what the announcement bound (announcedSlots), which every pool
 -- below takes too: CR 601.2c chooses the targets before CR 601.2h pays, so a
 -- criterion may name one (Filter.IsBound) (Parun.CostSpec's "Synthetic Spiteful

@@ -510,6 +510,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
             let forGranter = t {TriggeredAbility.name = Just (Binding.acquiredFrom src (TriggeredAbility.name t))}
                 named = case TriggeredAbility.limit t of
                   TriggerLimit.Unlimited -> if src /= oid || readsGranter (TriggeredAbility.modal t) then forGranter else t
+                  TriggerLimit.SharedByBearers -> if src /= oid || readsGranter (TriggeredAbility.modal t) then forGranter else t
                   TriggerLimit.PerTurn _ -> forGranter
                   TriggerLimit.OncePerGame -> forGranter
              in pc {PC.triggeredAbilities = PC.triggeredAbilities pc <> [named {TriggeredAbility.modal = bakeGranter src (TriggeredAbility.modal named)}]}
