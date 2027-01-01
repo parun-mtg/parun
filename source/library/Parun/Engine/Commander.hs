@@ -44,6 +44,8 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MatchScope as MatchScope
@@ -134,8 +136,8 @@ soleCommander :: GameSettings.GameSettings -> Printing.Printing -> Bool
 soleCommander settings printing =
   legendary printing
     && ( creatureCard printing
-           || hasType CardType.Artifact Subtype.Vehicle printing
-           || (hasType CardType.Artifact Subtype.Spacecraft printing && hasPowerToughnessBox printing)
+           || hasType CardType.Artifact (Subtype.Listed ListedSubtype.Vehicle) printing
+           || (hasType CardType.Artifact (Subtype.Listed ListedSubtype.Spacecraft) printing && hasPowerToughnessBox printing)
            || (GameSettings.brawl settings && Set.member CardType.Planeswalker (printedTypes printing))
            || Face.canBeYourCommander (Card.frontFace (Printing.card printing))
        )
@@ -250,7 +252,7 @@ printedName = Face.name . Card.frontFace . Printing.card
 -- | CR 702.124j's "two LEGENDARY cards", creatures or not.
 legendary :: Printing.Printing -> Bool
 legendary printing =
-  Set.member Supertype.Legendary (TypeLine.supertypes (Face.typeLine (Card.frontFace (Printing.card printing))))
+  Set.member (Supertype.Listed ListedSupertype.Legendary) (TypeLine.supertypes (Face.typeLine (Card.frontFace (Printing.card printing))))
 
 -- | CR 702.124k.
 choosesBackground :: Printing.Printing -> Bool
@@ -262,9 +264,9 @@ isBackground :: Printing.Printing -> Bool
 isBackground printing =
   let face = Card.frontFace (Printing.card printing)
       typeLine = Face.typeLine face
-   in Set.member Supertype.Legendary (TypeLine.supertypes typeLine)
+   in Set.member (Supertype.Listed ListedSupertype.Legendary) (TypeLine.supertypes typeLine)
         && Set.member CardType.Enchantment (TypeLine.types typeLine)
-        && Foldable.elem Subtype.Background (TypeLine.subtypes typeLine)
+        && Foldable.elem (Subtype.Listed ListedSubtype.Background) (TypeLine.subtypes typeLine)
 
 -- | CR 702.124m, whose pair are both legendary creature cards.
 isDoctorsCompanion :: Printing.Printing -> Bool
@@ -279,7 +281,7 @@ isTheDoctor :: Printing.Printing -> Bool
 isTheDoctor printing =
   let face = Card.frontFace (Printing.card printing)
       creatureTypes = Set.filter Subtype.Engine.isCreatureType (Set.fromList (TypeLine.subtypes (Face.typeLine face)))
-   in legendaryCreature printing && creatureTypes == Set.fromList [Subtype.TimeLord, Subtype.Doctor]
+   in legendaryCreature printing && creatureTypes == Set.fromList [Subtype.Listed ListedSubtype.TimeLord, Subtype.Listed ListedSubtype.Doctor]
 
 -- | CR 702.124m's "two legendary CREATURE cards". Neither rule 702.124h's limb
 -- nor rule 702.124k's shares this.

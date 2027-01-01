@@ -122,6 +122,7 @@ import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.Mana as Mana
@@ -857,7 +858,7 @@ youControlNoSwamps =
         ( Quantity.Type.Count
             ( Count.Type.MkCount
                 (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-                (Filter.Type.And [Filter.Type.HasSubtype Subtype.Swamp, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+                (Filter.Type.And [Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp), Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
                 Aggregation.Members
             )
         )

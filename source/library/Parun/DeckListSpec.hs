@@ -30,6 +30,7 @@ import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.EventTeam as EventTeam
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
@@ -478,7 +479,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
             [ (named "Animus of Predation", Seq.singleton (DraftNote.Removed (named "Goblin Piker") Set.empty)),
               (named "Regicide", Seq.fromList [DraftNote.Color Color.Red, DraftNote.Color Color.Blue, DraftNote.Color Color.Black]),
               (named "Smuggler Captain", Seq.singleton (DraftNote.Name (named "Goblin Piker"))),
-              (named "Paliano Vanguard", Seq.singleton (DraftNote.CreatureType Subtype.Goblin)),
+              (named "Paliano Vanguard", Seq.singleton (DraftNote.CreatureType (Subtype.Listed ListedSubtype.Goblin))),
               (named "Cogwork Tracker", Seq.singleton (DraftNote.Player (PlayerId.MkPlayerId 1)))
             ]
         )

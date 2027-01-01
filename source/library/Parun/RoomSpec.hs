@@ -57,6 +57,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -383,7 +384,7 @@ spec s registry = Spec.describe s "Room" $ do
         -- nothing else -- so a Room with both doors shut is still an
         -- Enchantment Room on the battlefield.
         Spec.assertEqWith s "though CR 709.5a leaves the card types" (Projection.cardTypesOf permId put) (Set.singleton CardType.Enchantment)
-        Spec.assertEqWith s "and the shared subtype" (Projection.subtypesOf permId put) (Set.singleton Subtype.Room)
+        Spec.assertEqWith s "and the shared subtype" (Projection.subtypesOf permId put) (Set.singleton (Subtype.Listed ListedSubtype.Room))
       other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (Foldable.length other))
   -- Promising Stairs' win counts NAMES among unlocked doors, a fully unlocked
   -- Room adding two (CR 201.2b, 709.5; its ruling 2024-09-20). Four Rooms with

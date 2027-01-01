@@ -15,6 +15,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.Subtype as Subtype
@@ -49,8 +50,8 @@ spec s = Spec.describe s "Parun.Codec.BecomesTargetedTrigger" $ do
             BecomesTargetedTrigger.zones = Set.fromList [Zone.Battlefield, Zone.Stack],
             BecomesTargetedTrigger.frequency = TriggerFrequency.FirstTimeEachTurn,
             BecomesTargetedTrigger.sourceKeyword = Just KeywordFamily.Backup,
-            BecomesTargetedTrigger.sourceFilter = Just (Filter.HasSubtype Subtype.Aura),
-            BecomesTargetedTrigger.exceptChangedBy = Just (Filter.HasSubtype Subtype.Aura),
+            BecomesTargetedTrigger.sourceFilter = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)),
+            BecomesTargetedTrigger.exceptChangedBy = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)),
             BecomesTargetedTrigger.chosenOnly = True
           }
       )

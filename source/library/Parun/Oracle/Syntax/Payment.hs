@@ -63,6 +63,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLoss as LifeLoss
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
@@ -155,7 +156,7 @@ enduring =
               Quantity.InSlot named | named == Target.xSlot -> (CostAmount.Announced named, Nothing, Just (Comparing.least 1 n))
               _ -> (CostAmount.Announced Target.xSlot, Just (GateX.Defined n), Just (Comparing.least 1 n))
             counters = CostComponent.PutCountersOnThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = CounterKind.PlusOnePlusOne, CountersOnThis.count = count, CountersOnThis.holder = Monad.guard (slot /= Target.selfSlot) *> Just slot}
-            spirit = Effect.Create (Minting.creating payer EntryRiders.defaultValue (Quantity.Literal 1) (Token.created (n, n) [Color.White] [Subtype.Spirit] [CardType.Creature] []))
+            spirit = Effect.Create (Minting.creating payer EntryRiders.defaultValue (Quantity.Literal 1) (Token.created (n, n) [Color.White] [Subtype.Listed ListedSubtype.Spirit] [CardType.Creature] []))
             c = paying PayBranch.IfNotPaid (payer, Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = [counters]} :| []) [spirit]
          in c {Clause.condition = some, Clause.payGate = fmap (\p -> p {PayGate.x = x}) (Clause.payGate c)}
       said c = case (fmap PayGate.payer (Clause.payGate c), Sentence.effects c) of

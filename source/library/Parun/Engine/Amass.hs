@@ -51,6 +51,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
@@ -100,7 +101,7 @@ armyToken subtype color =
                 TypeLine.MkTypeLine
                   Set.empty
                   (Set.singleton CardType.Creature)
-                  [subtype, Subtype.Type.Army],
+                  [subtype, Subtype.Type.Listed ListedSubtype.Army],
               Face.power = Just (Power.MkPower (Quantity.Literal 0)),
               Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 0)),
               Face.loyalty = Nothing,
@@ -178,7 +179,7 @@ jaceToken =
   let card =
         Keyword.tokenCard
           (Text.pack "Jace Token")
-          (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Planeswalker) [Subtype.Type.Jace])
+          (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Planeswalker) [Subtype.Type.Listed ListedSubtype.Jace])
           (Set.singleton Color.Blue)
           Nothing
           [ loyaltyAbility 1 (Effect.Surveil (Surveil.MkSurveil you (Quantity.Literal 1) Nothing)),
@@ -229,7 +230,7 @@ candidatesOf kind pid gs = case kind of
   AmassKind.EmpowerJace ->
     List.sort
       ( filter
-          (\oid -> Projection.isPlaneswalkerOf oid gs && Set.member Subtype.Type.Jace (Projection.subtypesOf oid gs) && Game.isToken oid gs)
+          (\oid -> Projection.isPlaneswalkerOf oid gs && Set.member (Subtype.Type.Listed ListedSubtype.Jace) (Projection.subtypesOf oid gs) && Game.isToken oid gs)
           (Projection.controls pid gs)
       )
 
@@ -240,7 +241,7 @@ armiesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 armiesOf pid gs =
   List.sort
     ( filter
-        (\oid -> Projection.isCreatureOf oid gs && Set.member Subtype.Type.Army (Projection.subtypesOf oid gs))
+        (\oid -> Projection.isCreatureOf oid gs && Set.member (Subtype.Type.Listed ListedSubtype.Army) (Projection.subtypesOf oid gs))
         (Projection.controls pid gs)
     )
 

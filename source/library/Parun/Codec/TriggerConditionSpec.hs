@@ -69,6 +69,7 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
@@ -312,7 +313,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState TapState.Untapped (ActingPermanent.Matching (Filter.HasSubtype Subtype.Island)) Batching.EachOccurrence Nothing Nothing Nothing Nothing))
+      (TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState TapState.Untapped (ActingPermanent.Matching (Filter.HasSubtype (Subtype.Listed ListedSubtype.Island))) Batching.EachOccurrence Nothing Nothing Nothing Nothing))
       " {\"type\":\"BecomesTapState\",\"value\":{\"actor\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Island\"}},\"status\":\"Untapped\"}} "
   -- CR 701.26a's tap by a bystander, batch-read (CR 603.2c).
   Spec.it s "BecomesTapState round-trips a batch over a Filter" $
@@ -531,7 +532,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.Transforms TransformTrigger.defaultValue {TransformTrigger.permanent = ActingPermanent.Matching (Filter.Not (Filter.HasSubtype Subtype.Human))})
+      (TriggerCondition.Transforms TransformTrigger.defaultValue {TransformTrigger.permanent = ActingPermanent.Matching (Filter.Not (Filter.HasSubtype (Subtype.Listed ListedSubtype.Human)))})
       " {\"type\":\"Transforms\",\"value\":{\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Human\"}}}}} "
   -- CR 709.5i. The payload is a PlayerRelation, read against the player who
   -- unlocked the permanent. BOTH relations, since the two are what
@@ -880,7 +881,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Host AttachDirection.Attaches (Filter.HasSubtype Subtype.Aura)))
+      (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Host AttachDirection.Attaches (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura))))
       " {\"type\":\"AttachmentChanges\",\"value\":{\"end\":{\"type\":\"Host\"},\"direction\":\"Attaches\",\"other\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}}} "
   -- CR 701.3a read from the ATTACHMENT, Enormous Energy Blade's: the Filter is
   -- over the host.

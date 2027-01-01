@@ -37,6 +37,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal.Type
@@ -1186,17 +1187,17 @@ isPermanent f = Foldable.any isPermanentType (Set.toList (TypeLine.types (Face.t
 
 -- CR 205.3h / 303.4, off the printed type line.
 isAura :: Face.Face Card.Card -> Bool
-isAura f = Foldable.elem Subtype.Aura (TypeLine.subtypes (Face.typeLine f))
+isAura f = Foldable.elem (Subtype.Listed ListedSubtype.Aura) (TypeLine.subtypes (Face.typeLine f))
 
 -- CR 205.3k. A subtype and not a position: "was this spell cast as an Adventure"
 -- (CR 716.3d) is about the object on the stack, not the card's layout.
 isAdventure :: Face.Face Card.Card -> Bool
-isAdventure f = Foldable.elem Subtype.Adventure (TypeLine.subtypes (Face.typeLine f))
+isAdventure f = Foldable.elem (Subtype.Listed ListedSubtype.Adventure) (TypeLine.subtypes (Face.typeLine f))
 
 -- CR 205.3k. isAdventure's reading, for CR 721.3d
 -- (data/scenarios/omen/cr-721-3d-the-resolved-omen-creates-the-token-and-is-shuffled-into-its-owner-s-library.json).
 isOmen :: Face.Face Card.Card -> Bool
-isOmen f = Foldable.elem Subtype.Omen (TypeLine.subtypes (Face.typeLine f))
+isOmen f = Foldable.elem (Subtype.Listed ListedSubtype.Omen) (TypeLine.subtypes (Face.typeLine f))
 
 -- CR 303.4a: the slot an Aura spell's required target is bound under. A genuine
 -- target, so it lives in the ordinary target namespace rather than among

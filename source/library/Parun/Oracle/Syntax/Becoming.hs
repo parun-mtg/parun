@@ -40,6 +40,8 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Quantity as Quantity
@@ -128,7 +130,7 @@ subtyped adding ss =
 
 -- | CR 305.6.
 isBasic :: Subtype.Subtype -> Bool
-isBasic subtype = Foldable.elem subtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
+isBasic subtype = Foldable.elem subtype [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest]
 
 isSize :: Modification -> Bool
 isSize m = case m of
@@ -316,7 +318,7 @@ described quotation amount number =
       whole =
         Grammar.partial (Just . make) (Just . match) $
           Grammar.both
-            (Grammar.both (Grammar.both (Grammar.both (Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly "legendary " (Just Supertype.Legendary), Grammar.exactly "basic " (Just Supertype.Basic)]) sizes) hues) kinds)
+            (Grammar.both (Grammar.both (Grammar.both (Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly "legendary " (Just (Supertype.Listed ListedSupertype.Legendary)), Grammar.exactly "basic " (Just (Supertype.Listed ListedSupertype.Basic))]) sizes) hues) kinds)
             (Grammar.both with (keeping number))
       articled = case number of
         Oracle.Filter.Singular -> article whole

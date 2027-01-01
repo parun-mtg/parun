@@ -55,6 +55,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.MeldSource as MeldSource
@@ -250,7 +251,7 @@ spec s registry = Spec.describe s "Meld" $ do
             (loneId, alone) = S.addPermanent gargoyle S.alice (Setup.emptyGame S.bothPlayers)
         Spec.assertEqWith s "CR 713.1c the melded permanent did not turn over" (Projection.namesOf meldedId turned) (Set.singleton (CardName.MkCardName (Text.pack "Thraben Gargoyle")))
         Spec.assertEqWith s "CR 713.5c nor did its 2/2 become the back face's 4/2" (S.powerToughnessOf meldedId turned) (Just (2, 2))
-        Spec.assertEqWith s "nor its type line" (PC.subtypes (Projection.project meldedId turned)) (Set.singleton Subtype.Gargoyle)
+        Spec.assertEqWith s "nor its type line" (PC.subtypes (Projection.project meldedId turned)) (Set.singleton (Subtype.Listed ListedSubtype.Gargoyle))
         -- The pair: the same card, one card representing it, same instruction.
         -- CR 701.27a turns that one over, so the refusal above is the meld's.
         Spec.assertEqWith s "CR 701.27a an ordinary Thraben Gargoyle turns over" (Projection.namesOf loneId (transforming [loneId] alone)) (Set.singleton (CardName.MkCardName (Text.pack "Stonewing Antagonizer")))

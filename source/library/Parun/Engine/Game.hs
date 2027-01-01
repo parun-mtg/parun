@@ -114,6 +114,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
@@ -731,7 +732,7 @@ sideDeckBackOf :: Card.Type.Card -> Maybe SideDeck.SideDeck
 sideDeckBackOf card =
   let printed subtype = Foldable.any (Foldable.elem subtype . TypeLine.subtypes . Face.typeLine) (Card.Type.faces card)
    in Maybe.listToMaybe
-        (fmap snd (filter (\(subtype, _) -> printed subtype) [(Subtype.Attraction, SideDeck.Attraction), (Subtype.Contraption, SideDeck.Contraption)]))
+        (fmap snd (filter (\(subtype, _) -> printed subtype) [(Subtype.Listed ListedSubtype.Attraction, SideDeck.Attraction), (Subtype.Listed ListedSubtype.Contraption, SideDeck.Contraption)]))
 
 -- | CR 108.2a: is this a nontraditional card? A card type CR 309.1, 311.1,
 -- 312.1, 313.1 and 314.1 see only on one, or a supplementary deck's back.
@@ -4345,7 +4346,7 @@ freerunningDamageThisTurn pid gs =
           DamageEvent.kind ev == DamageKind.Combat
             && Maybe.isJust (damagedPlayer (LoggedEvent.event logged))
             && DamageEvent.dealtByController ev == Just pid
-            && (Set.member Subtype.Assassin (DamageEvent.dealtByCreatureTypes ev) || DamageEvent.dealtByCommander ev)
+            && (Set.member (Subtype.Listed ListedSubtype.Assassin) (DamageEvent.dealtByCreatureTypes ev) || DamageEvent.dealtByCommander ev)
         _ -> False
    in Foldable.any freeran (Turn.eventsThisTurn gs)
 

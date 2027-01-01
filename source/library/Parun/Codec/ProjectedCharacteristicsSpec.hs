@@ -47,6 +47,8 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -89,7 +91,7 @@ testCharacteristics :: PC.ProjectedCharacteristics
 testCharacteristics =
   PC.MkProjectedCharacteristics
     { PC.names = Set.singleton . CardName.MkCardName $ Text.pack "Test Creature",
-      PC.supertypes = Set.singleton Supertype.Legendary,
+      PC.supertypes = Set.singleton (Supertype.Listed ListedSupertype.Legendary),
       PC.keywords = Map.singleton Keyword.Flying 1,
       PC.colors = Set.singleton Color.Blue,
       PC.underlyingColors = Set.singleton Color.Green,
@@ -108,8 +110,8 @@ testCharacteristics =
       PC.intensity = Nothing,
       PC.characteristicPT = Nothing,
       PC.cardTypes = Set.singleton CardType.Creature,
-      PC.subtypes = Set.singleton Subtype.Human,
-      PC.printedSubtypes = [Subtype.Human],
+      PC.subtypes = Set.singleton (Subtype.Listed ListedSubtype.Human),
+      PC.printedSubtypes = [Subtype.Listed ListedSubtype.Human],
       PC.staticAbilities = [StaticAbility.MkStaticAbility Affected.Attached Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainKeyword Keyword.Flying))],
       PC.playerAbilities = [PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.AnyPlayer, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = PlayerEffect.CantCastMoreThan (Filter.And []) 1 CastsCounted.EachTurn}],
       PC.grantedPlayerAbilities = [(Timestamp.MkTimestamp 3, PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = PlayerEffect.NoMaximumHandSize})],
@@ -135,7 +137,7 @@ testCharacteristics =
       PC.barredKeywords = Set.singleton (KeywordDesignator.OfKeyword Keyword.Shroud),
       PC.lentKeywords = [LentKeyword.MkLentKeyword {LentKeyword.keyword = Keyword.Flanking, LentKeyword.instances = 2, LentKeyword.lender = AbilityName.MkAbilityName (Text.pack "acquiredFrom7"), LentKeyword.triggered = True, LentKeyword.restrictions = []}],
       PC.hasFullText = True,
-      PC.wordChanges = [ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Spirit) (TextWord.SubtypeWord Subtype.Elf)],
+      PC.wordChanges = [ChangeWord.MkChangeWord (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Spirit)) (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Elf))],
       -- A different keyword from `keywords` above, so a codec arm reading the
       -- wrong field would not round trip to the same JSON.
       PC.textChangedKeywords = Map.singleton Keyword.Trample 1,
@@ -144,7 +146,7 @@ testCharacteristics =
       PC.combatDamageOptions = Map.singleton CombatDamageOption.ToDefendingCreature CombatDamageObligation.Optional,
       PC.controllerGrants = Set.singleton ControllerGrant.SpeedBeyondFour,
       PC.goadedBy = Set.singleton (PlayerId.MkPlayerId 2),
-      PC.tapCounts = Map.fromList [(TapKeyword.Crew, [(Filter.HasSubtype Subtype.Vehicle, TapCount.GreaterBy 2), (Filter.HasSubtype Subtype.Vehicle, TapCount.Multiplied 3)]), (TapKeyword.Station, [(Filter.HasSubtype Subtype.Spacecraft, TapCount.UsingToughness)])],
+      PC.tapCounts = Map.fromList [(TapKeyword.Crew, [(Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle), TapCount.GreaterBy 2), (Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle), TapCount.Multiplied 3)]), (TapKeyword.Station, [(Filter.HasSubtype (Subtype.Listed ListedSubtype.Spacecraft), TapCount.UsingToughness)])],
       PC.loyaltyIsToughness = True,
       PC.lethalDamage = Set.fromList [LethalDamage.MeasuredByPower, LethalDamage.DealtByOneSource],
       PC.notesExiled = True,
@@ -354,4 +356,4 @@ spec s = Spec.describe s "Parun.Codec.ProjectedCharacteristics" $ do
       " {\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]} "
   -- CR 205.3a: Elf before Druid, as Llanowar Elves prints them.
   Spec.it s "its printed subtypes in printed order" $
-    CommonSpec.assertCodec s PC.codec minimalCharacteristics {PC.printedSubtypes = [Subtype.Elf, Subtype.Druid]} "{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"],\"printedSubtypes\":[\"Elf\",\"Druid\"]}"
+    CommonSpec.assertCodec s PC.codec minimalCharacteristics {PC.printedSubtypes = [Subtype.Listed ListedSubtype.Elf, Subtype.Listed ListedSubtype.Druid]} "{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"],\"printedSubtypes\":[\"Elf\",\"Druid\"]}"

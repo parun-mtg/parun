@@ -18,6 +18,7 @@ import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -74,5 +75,5 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
     CommonSpec.assertCodec
       s
       RulePermission.codec
-      (RulePermission.MkRulePermission (Affected.Matching Filter.IsSource) Nothing RuleWaiver.FlyingEvasion Nothing (Just (Filter.HasSubtype Subtype.Dragon)))
+      (RulePermission.MkRulePermission (Affected.Matching Filter.IsSource) Nothing RuleWaiver.FlyingEvasion Nothing (Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Dragon))))
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"attackers\":{\"type\":\"HasSubtype\",\"value\":\"Dragon\"},\"waives\":\"FlyingEvasion\"} "

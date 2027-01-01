@@ -16,6 +16,7 @@ import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -66,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.CopyStackObject" $ do
     CommonSpec.assertCodec
       s
       (CopyStackObject.codec Common.text)
-      (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [CopyException.RemoveSupertypes (Set.singleton Supertype.Legendary)] Nothing Nothing)
+      (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [CopyException.RemoveSupertypes (Set.singleton (Supertype.Listed ListedSupertype.Legendary))] Nothing Nothing)
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"exceptions\":[{\"type\":\"RemoveSupertypes\",\"value\":[\"Legendary\"]}]} "
   -- Spinerock Tyrant's "those spells": the copies are bound for a later instruction.
   Spec.it s "MkCopyStackObject, a bound slot: it is written" $

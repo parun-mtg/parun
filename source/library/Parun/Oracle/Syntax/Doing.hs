@@ -60,6 +60,7 @@ import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.MayPass as MayPass
@@ -812,7 +813,7 @@ foreach :: Scope.Deed -> Grammar ()
 foreach d =
   let whole = Count.done d (Filter.And [])
       -- Every Plains is a land (CR 205.3i).
-      landed = Foldable.any (\f -> Foldable.elem f (Scope.already d)) (fmap Filter.HasSubtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
+      landed = Foldable.any (\f -> Foldable.elem f (Scope.already d)) (fmap Filter.HasSubtype [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest])
       lands = Count.done d (Filter.HasCardType CardType.Land)
       said = if landed then lands else whole
    in Grammar.partial (\n -> Monad.guard (n == whole || (landed && n == lands)) *> Just ()) (\() -> Just said) (Grammar.before "for each " (Grammar.after (Count.wrought Oracle.Filter.Singular) ", "))

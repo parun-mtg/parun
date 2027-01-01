@@ -242,6 +242,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopPick as LoopPick
@@ -1191,7 +1192,7 @@ canEnter resolution entry target g =
       owner = fmap Object.owner (Game.lookupObject target g)
       chooser = entryHandover resolution g (EntryRiders.under entry) >>= \seats -> fst (seats target) Applicative.<|> owner
       hostless = case chooser of
-        Just who -> asItself && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (hostsNamed resolution entry g shown (Attach.entryHostsFor who target shown))
+        Just who -> asItself && Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf target shown) && Foldable.null (hostsNamed resolution entry g shown (Attach.entryHostsFor who target shown))
         Nothing -> False
       refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
    in not barred && not staysPut && not refused && not hostless
@@ -5185,7 +5186,7 @@ attachFound settle asOf siblings searcher host counters cardId = do
   -- (aura/cr-303-4f-bruna-puts-rancor-beside-tattoo-ward-onto-herself).
   case Monad.mfilter (Attach.hostStands siblings gs) host >>= \h -> Attach.entryAttachmentFor searcher cardId h (Event.batchBoard cardId (Just asOf) gs) of
     Nothing
-      | Set.member Subtype.Aura (Projection.subtypesOf cardId gs) -> pure []
+      | Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf cardId gs) -> pure []
       | otherwise -> putOntoBattlefield settle asOf siblings searcher TapState.Untapped counters cardId
     Just seed ->
       Foldable.toList

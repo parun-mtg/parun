@@ -16,6 +16,7 @@ import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
@@ -68,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
           { Equip.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []},
             Equip.costChoices = [],
             Equip.definedX = Nothing,
-            Equip.quality = Just (Filter.HasSubtype Subtype.Human),
+            Equip.quality = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Human)),
             Equip.target = EquipTarget.Creature,
             Equip.timesEachTurn = Nothing
           }

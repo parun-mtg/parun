@@ -68,6 +68,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Object as Object
@@ -141,7 +142,7 @@ spec s registry =
           let secretOf world oid = fmap SecretChoice.choice (Event.secretChoiceOf Acquisition.Own oid world)
               answer :: Prompt.Prompt r -> r
               answer prompt = case prompt of
-                Prompt.ChooseSubtype {} -> Subtype.Goblin
+                Prompt.ChooseSubtype {} -> Subtype.Listed ListedSubtype.Goblin
                 Prompt.ChooseOpponent {} -> S.carol
                 Prompt.ChoosePlayer {} -> S.carol
                 _ -> S.identityAnswer prompt
@@ -157,17 +158,17 @@ spec s registry =
                 Foldable.for_ worlds $ \world ->
                   Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat pid) world) (PlayerView.viewFor (Viewpoint.Seat pid) gs)
                 pure (Set.fromList (fmap (\world -> secretOf world oid) worlds))
-              creatureTypes = fmap (Just . AnnouncedChoice.MkSubtype) [Subtype.Human, Subtype.Merfolk, Subtype.Goblin]
+              creatureTypes = fmap (Just . AnnouncedChoice.MkSubtype) [Subtype.Listed ListedSubtype.Human, Subtype.Listed ListedSubtype.Merfolk, Subtype.Listed ListedSubtype.Goblin]
           (killer, choosing) <- entered "A Killer Among Us" "Forest" 5 S.threePlayerGame
           told <- chosenFor viewer choosing killer
           Spec.assertEqWith s "A Killer Among Us, to an opponent" told (Set.fromList creatureTypes)
           own <- chosenFor S.bob choosing killer
-          Spec.assertEqWith s "A Killer Among Us, to its chooser" own (Set.singleton (Just (AnnouncedChoice.MkSubtype Subtype.Goblin)))
+          Spec.assertEqWith s "A Killer Among Us, to its chooser" own (Set.singleton (Just (AnnouncedChoice.MkSubtype (Subtype.Listed ListedSubtype.Goblin))))
           (watchedKiller, controlled) <- entered "A Killer Among Us" "Forest" 5 S.threePlayerGame {GameState.control = S.turnControl S.alice S.bob}
           watched <- chosenFor viewer controlled {GameState.control = Map.empty} watchedKiller
-          Spec.assertEqWith s "CR 724.4 A Killer Among Us, to the player who controlled its chooser then" watched (Set.singleton (Just (AnnouncedChoice.MkSubtype Subtype.Goblin)))
+          Spec.assertEqWith s "CR 724.4 A Killer Among Us, to the player who controlled its chooser then" watched (Set.singleton (Just (AnnouncedChoice.MkSubtype (Subtype.Listed ListedSubtype.Goblin))))
           now <- chosenFor viewer choosing {GameState.control = S.turnControl S.alice S.bob} killer
-          Spec.assertEqWith s "CR 724.4 and to the player who controls its chooser now" now (Set.singleton (Just (AnnouncedChoice.MkSubtype Subtype.Goblin)))
+          Spec.assertEqWith s "CR 724.4 and to the player who controls its chooser now" now (Set.singleton (Just (AnnouncedChoice.MkSubtype (Subtype.Listed ListedSubtype.Goblin))))
           (leonin, stalking) <- entered "Stalking Leonin" "Plains" 3 S.threePlayerGame
           stalked <- chosenFor viewer stalking leonin
           Spec.assertEqWith s "Stalking Leonin, either of its controller's opponents" stalked (Set.fromList (fmap (Just . AnnouncedChoice.MkPlayer) [S.alice, S.carol]))

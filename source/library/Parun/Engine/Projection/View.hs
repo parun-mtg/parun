@@ -82,6 +82,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -116,6 +117,7 @@ import qualified Parun.Types.StickerContent as StickerContent
 import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype.Type
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
@@ -957,7 +959,7 @@ applicableCopyExceptions copied exceptions =
       typesAfter current exception = case exception of
         CopyException.CardTypes mode stated -> exceptedCardTypes mode stated current
         _ -> current
-      numbers exception = if Set.member CardType.Creature types || Set.member Subtype.Type.Vehicle (PC.subtypes copied) then Just exception else Nothing
+      numbers exception = if Set.member CardType.Creature types || Set.member (Subtype.Type.Listed ListedSubtype.Vehicle) (PC.subtypes copied) then Just exception else Nothing
       applicable exception = case exception of
         CopyException.AddSubtypes subtypes -> Just (CopyException.AddSubtypes (Set.filter (correspondsTo types) subtypes))
         CopyException.SetSubtypes subtypes -> Just (CopyException.SetSubtypes (Set.filter (correspondsTo types) subtypes))
@@ -1005,7 +1007,7 @@ settleCopyException this own exception = case exception of
   CopyException.DontCopy retained -> case own of
     Just mine -> case retained of
       RetainedCharacteristic.Colors -> [CopyException.SetColors ChangeMode.Replace (PC.colors mine)]
-      RetainedCharacteristic.Supertypes -> [CopyException.RemoveSupertypes (Set.fromList [minBound .. maxBound]), CopyException.AddSupertypes (PC.supertypes mine)]
+      RetainedCharacteristic.Supertypes -> [CopyException.RemoveSupertypes (Set.fromList Supertype.every), CopyException.AddSupertypes (PC.supertypes mine)]
       -- Implementation-defined: SetName holds one name, so a retained set of
       -- any other size (CR 709.4a's pair, a face-down permanent's none)
       -- settles to nothing.

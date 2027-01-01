@@ -183,7 +183,6 @@
                       "aggregation": {
                         "type": "OneOfEach",
                         "value": [
-                          "Clamfolk",
                           "Crab",
                           "Crocodile",
                           "Fish",
@@ -200,14 +199,15 @@
                           "Seal",
                           "Serpent",
                           "Shark",
-                          "Shrimp",
                           "Sponge",
                           "Squid",
                           "Starfish",
                           "Trilobite",
                           "Turtle",
                           "Walrus",
-                          "Whale"
+                          "Whale",
+                          "Clamfolk",
+                          "Shrimp"
                         ]
                       },
                       "filter": {

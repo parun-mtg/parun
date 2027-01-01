@@ -10,6 +10,7 @@ import qualified Parun.Types.AttachDirection as AttachDirection
 import qualified Parun.Types.AttachmentEnd as AttachmentEnd
 import qualified Parun.Types.AttachmentTrigger as AttachmentTrigger
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 
 spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
@@ -19,5 +20,5 @@ spec s = Spec.describe s "Parun.Codec.AttachmentTrigger" $ do
     CommonSpec.assertCodec
       s
       AttachmentTrigger.codec
-      (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Host AttachDirection.Attaches (Filter.HasSubtype Subtype.Aura))
+      (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Host AttachDirection.Attaches (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)))
       " {\"end\":{\"type\":\"Host\"},\"direction\":\"Attaches\",\"other\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "

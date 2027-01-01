@@ -11,6 +11,7 @@ import qualified Parun.Types.AlsoCommander as AlsoCommander
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -19,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.DeckRule" $ do
     CommonSpec.assertCodec s DeckRule.codec DeckRule.NoMaximumDeckSize " {\"type\":\"NoMaximumDeckSize\"} "
   -- CR 903.5e: Seluma, Light of Aysen's Angel cards.
   Spec.it s "AnyColorIdentity" $
-    CommonSpec.assertCodec s DeckRule.codec (DeckRule.AnyColorIdentity (Filter.HasSubtype Subtype.Angel)) " {\"type\":\"AnyColorIdentity\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Angel\"}} "
+    CommonSpec.assertCodec s DeckRule.codec (DeckRule.AnyColorIdentity (Filter.HasSubtype (Subtype.Listed ListedSubtype.Angel))) " {\"type\":\"AnyColorIdentity\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Angel\"}} "
   -- CR 903.5e: Tolabow, Loch Rascal's instant cards.
   Spec.it s "ChosenExtraColor" $
     CommonSpec.assertCodec s DeckRule.codec (DeckRule.ChosenExtraColor (Filter.HasCardType CardType.Instant)) " {\"type\":\"ChosenExtraColor\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Instant\"}} "
@@ -34,4 +35,4 @@ spec s = Spec.describe s "Parun.Codec.DeckRule" $ do
     CommonSpec.assertCodec s DeckRule.codec (DeckRule.NoneMatching (Filter.HasCardType CardType.Land)) " {\"type\":\"NoneMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
 
   Spec.it s "AlsoCommander" $
-    CommonSpec.assertCodec s DeckRule.codec (DeckRule.AlsoCommander (AlsoCommander.MkAlsoCommander (Set.singleton Subtype.Ral) Set.empty Set.empty)) " {\"type\":\"AlsoCommander\",\"value\":{\"subtypes\":[\"Ral\"]}} "
+    CommonSpec.assertCodec s DeckRule.codec (DeckRule.AlsoCommander (AlsoCommander.MkAlsoCommander (Set.singleton (Subtype.Listed ListedSubtype.Ral)) Set.empty Set.empty)) " {\"type\":\"AlsoCommander\",\"value\":{\"subtypes\":[\"Ral\"]}} "

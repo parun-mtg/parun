@@ -50,6 +50,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.Object as Object
@@ -88,7 +89,7 @@ boardOf swamp n =
         let (oid, g2) = S.addPermanent swamp S.alice g
          in (ids <> [oid], g2)
       (oids, gs) = Foldable.foldl' step ([], gs0) [1 .. n]
-      table = fmap (\oid -> (oid, Set.empty, Set.singleton Subtype.Swamp, Just S.alice)) oids
+      table = fmap (\oid -> (oid, Set.empty, Set.singleton (Subtype.Listed ListedSubtype.Swamp), Just S.alice)) oids
    in (S.stubView table, gs)
 
 context :: Filter.Context

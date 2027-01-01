@@ -12,6 +12,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Subtype as Subtype
 
@@ -24,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.DraftNote" $ do
   Spec.it s "Name" $
     CommonSpec.assertCodec s DraftNote.codec (DraftNote.Name (CardName.MkCardName (Text.pack "Lightning Bolt"))) " {\"type\":\"Name\",\"value\":\"Lightning Bolt\"} "
   Spec.it s "CreatureType" $
-    CommonSpec.assertCodec s DraftNote.codec (DraftNote.CreatureType Subtype.Goblin) " {\"type\":\"CreatureType\",\"value\":\"Goblin\"} "
+    CommonSpec.assertCodec s DraftNote.codec (DraftNote.CreatureType (Subtype.Listed ListedSubtype.Goblin)) " {\"type\":\"CreatureType\",\"value\":\"Goblin\"} "
   Spec.it s "Player" $
     CommonSpec.assertCodec s DraftNote.codec (DraftNote.Player (PlayerId.MkPlayerId 1)) " {\"type\":\"Player\",\"value\":1} "
   Spec.it s "Removed" $

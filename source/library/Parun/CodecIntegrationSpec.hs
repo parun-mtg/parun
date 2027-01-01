@@ -28,6 +28,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -74,7 +75,7 @@ noZombiesOnBattlefield =
         ( Quantity.Count
             ( Count.Type.MkCount
                 (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-                (Filter.Type.HasSubtype Subtype.Zombie)
+                (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Zombie))
                 Aggregation.Members
             )
         )

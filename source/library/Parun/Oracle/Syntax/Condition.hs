@@ -79,6 +79,8 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
@@ -287,8 +289,8 @@ stated ofSource sourceStatus =
                 (Text.pack "blocked", Filter.HasBlockStatus BlockStatus.Blocked),
                 (Text.pack "untapped", Filter.Not Filter.IsTapped),
                 (Text.pack "tapped", Filter.IsTapped),
-                (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)),
-                (Text.pack "enchanted or equipped", Filter.HasAttached (Filter.Or [Filter.HasSubtype Subtype.Aura, Filter.HasSubtype Subtype.Equipment])),
+                (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment))),
+                (Text.pack "enchanted or equipped", Filter.HasAttached (Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)])),
                 (Text.pack "modified", Oracle.Filter.modifiedFilter),
                 (Text.pack "attacking or blocking", Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
               ]
@@ -689,8 +691,8 @@ standing ofSource sourceStatus =
             (\((comparison, k), q) -> Just (Comparing.compares q comparison k))
             (\c -> case c of Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)) -> Just ((comparison, k), q); _ -> Nothing)
             (Grammar.before "there are " (Grammar.both (Grammar.closed CounterWord.quantifier " ") Count.heaped)),
-          attached "equipped" Subtype.Equipment,
-          attached "enchanted" Subtype.Aura,
+          attached "equipped" (Subtype.Listed ListedSubtype.Equipment),
+          attached "enchanted" (Subtype.Listed ListedSubtype.Aura),
           noted hosted "attached to a creature",
           -- CR 702.171b.
           noted (Filter.HasDesignation Designation.Saddled) "saddled",
@@ -827,7 +829,7 @@ ofHost =
 
 -- | What an object is said to be: "red", "tapped", "a Spider".
 quality :: Grammar Noun.Conjunct
-quality = Grammar.choice [Noun.adjective, Noun.colored, Grammar.exactly "enchanted or equipped" (Filter.HasAttached (Filter.Or [Filter.HasSubtype Subtype.Aura, Filter.HasSubtype Subtype.Equipment])), Grammar.exactly "renowned" (Filter.HasDesignation Designation.Renowned), Grammar.exactly "all colors" (Noun.colorCount Comparison.AtLeast 5), ofKind Noun.Permanent, ofKind Noun.Spell]
+quality = Grammar.choice [Noun.adjective, Noun.colored, Grammar.exactly "enchanted or equipped" (Filter.HasAttached (Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)])), Grammar.exactly "renowned" (Filter.HasDesignation Designation.Renowned), Grammar.exactly "all colors" (Noun.colorCount Comparison.AtLeast 5), ofKind Noun.Permanent, ofKind Noun.Spell]
 
 -- | "A Spider", of an object of that kind.
 ofKind :: Noun.Kind -> Grammar Noun.Conjunct
@@ -1130,8 +1132,8 @@ paid =
       snowy =
         Grammar.admitting
           (\s _ -> Foldable.elem Trigger.castSpell (Syntax.Scope.befallen s))
-          (Grammar.exactly "{S} of any of that spell's colors was spent to cast it" (Comparing.least 1 (Count.against Trigger.castSpell (Quantity.TagWasSpentOfOwnColor (ProductionTag.Supertype Supertype.Snow)))))
-      treasure = Comparing.least 1 (Quantity.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))
+          (Grammar.exactly "{S} of any of that spell's colors was spent to cast it" (Comparing.least 1 (Count.against Trigger.castSpell (Quantity.TagWasSpentOfOwnColor (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow))))))
+      treasure = Comparing.least 1 (Quantity.TagWasSpent (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Treasure)))
       -- CR 207.2c's addendum.
       yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
       addendum = Condition.All [Comparing.least 1 (Quantity.Count (Record.inHistory (EventShape.SpellCast CastWindow.ThisTurn) (Filter.And [Filter.IsSource, yours]))), Condition.Any [phase Phase.PrecombatMain, phase Phase.PostcombatMain]]

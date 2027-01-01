@@ -306,7 +306,7 @@ subtypesExcluded choice acquisition oid gs = case SubtypeChoice.distinct choice 
 subtypesOffered :: SubtypeChoice.SubtypeChoice -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [Subtype.Subtype]
 subtypesOffered choice acquisition oid gs =
   let excluded = subtypesExcluded choice acquisition oid gs
-      members = filter (Subtype.Engine.offered (SubtypeChoice.family choice) Nothing) [minBound .. maxBound]
+      members = filter (Subtype.Engine.offered (SubtypeChoice.family choice) Nothing) Subtype.everyListed
    in filter (\x -> Foldable.notElem x excluded) (maybe members (ListUtils.nubOrd . NonEmpty.toList) (SubtypeChoice.among choice))
 
 -- The numbers a choice at `ordinal` cannot pick for `oid` under `acquisition`.

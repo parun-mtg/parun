@@ -41,6 +41,8 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameReading as NameReading
@@ -391,9 +393,9 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
           -- Spy Kit's; devoid's and a colour indicator's colour; changeling's
           -- creature types.
           filters =
-            [ Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype Supertype.Legendary)],
+            [ Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary))],
               Filter.HasColor Color.Blue,
-              Filter.HasSubtype Subtype.Goblin
+              Filter.HasSubtype (Subtype.Listed ListedSubtype.Goblin)
             ]
       whole <- Registry.cards registry
       characteristics <- Registry.characteristics registry

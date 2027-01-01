@@ -53,6 +53,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.Layer as Layer
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
@@ -755,7 +756,7 @@ letter c = case c of
 
 -- | CR 205.4d: whether the object is legendary, so subject to the legend rule.
 isLegendary :: ObjectView.ObjectView -> Bool
-isLegendary = Foldable.any (Set.member Supertype.Legendary . ProjectedCharacteristics.supertypes) . ObjectView.characteristics
+isLegendary = Foldable.any (Set.member (Supertype.Listed ListedSupertype.Legendary) . ProjectedCharacteristics.supertypes) . ObjectView.characteristics
 
 -- | A crown ahead of a legendary tile's type line, which leaves out the
 -- supertype (CR 205.4d).

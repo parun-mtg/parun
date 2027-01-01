@@ -73,6 +73,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -150,12 +151,12 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     Spec.assertEqWith
       s
       "red"
-      (SubtypeEngine.subtypeMana Subtype.Mountain)
+      (SubtypeEngine.subtypeMana (Subtype.Listed ListedSubtype.Mountain))
       (Just (ManaType.Colored Color.Red))
 
   Spec.it s "CR 305.6 Island taps blue, Plains taps white" $ do
-    Spec.assertEqWith s "island" (SubtypeEngine.subtypeMana Subtype.Island) (Just (ManaType.Colored Color.Blue))
-    Spec.assertEqWith s "plains" (SubtypeEngine.subtypeMana Subtype.Plains) (Just (ManaType.Colored Color.White))
+    Spec.assertEqWith s "island" (SubtypeEngine.subtypeMana (Subtype.Listed ListedSubtype.Island)) (Just (ManaType.Colored Color.Blue))
+    Spec.assertEqWith s "plains" (SubtypeEngine.subtypeMana (Subtype.Listed ListedSubtype.Plains)) (Just (ManaType.Colored Color.White))
 
   -- CR 305.6 grants its intrinsic ability to "an object with the land card
   -- type and A BASIC LAND TYPE", and CR 205.3i lists which of the land types
@@ -165,7 +166,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
   -- (asserted in Parun.ProjectionSpec) come apart, and the reason they are two
   -- functions.
   Spec.it s "CR 305.6 Desert is a land type but not a BASIC one, so it grants no mana" $
-    Spec.assertEqWith s "no mana" (SubtypeEngine.subtypeMana Subtype.Desert) Nothing
+    Spec.assertEqWith s "no mana" (SubtypeEngine.subtypeMana (Subtype.Listed ListedSubtype.Desert)) Nothing
 
   -- CR 305.6: the intrinsic mana ability comes with the land TYPE, whether
   -- the type was printed or added at layer 4 -- so an Ashaya-animated

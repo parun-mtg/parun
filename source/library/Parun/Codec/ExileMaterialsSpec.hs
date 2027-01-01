@@ -15,6 +15,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Trait as Trait
 
@@ -64,8 +65,8 @@ spec s = Spec.describe s "Parun.Codec.ExileMaterials" $ do
       ( ExileMaterials.MkExileMaterials
           { ExileMaterials.count = 2,
             ExileMaterials.orMore = False,
-            ExileMaterials.whichObjects = Filter.Or [Filter.HasSubtype Subtype.Dinosaur, Filter.HasSubtype Subtype.Pirate],
-            ExileMaterials.oneEach = [Filter.HasSubtype Subtype.Dinosaur, Filter.HasSubtype Subtype.Pirate],
+            ExileMaterials.whichObjects = Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Dinosaur), Filter.HasSubtype (Subtype.Listed ListedSubtype.Pirate)],
+            ExileMaterials.oneEach = [Filter.HasSubtype (Subtype.Listed ListedSubtype.Dinosaur), Filter.HasSubtype (Subtype.Listed ListedSubtype.Pirate)],
             ExileMaterials.sharing = Nothing
           }
       )

@@ -66,6 +66,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -926,7 +927,7 @@ auraTokenSpec s registry =
       -- CR 608.2 alone: no state-based actions, for the reason above.
       resolveTop gs = S.runPure S.identityAnswer gs Stack.resolveTop
       settleSba gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-      auraTokens gs = filter (\oid -> Set.member Subtype.Aura (Projection.subtypesOf oid gs)) (S.tokensOf gs)
+      auraTokens gs = filter (\oid -> Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf oid gs)) (S.tokensOf gs)
       board = do
         preston <- S.printingOf s registry "Preston Garvey, Minuteman"
         forest <- S.printingOf s registry "Forest"
@@ -1139,7 +1140,7 @@ auraSwapSpec s registry =
         -- swap still offers the two Auras and neither Background
         -- (CR 702.1).
         Spec.it s "CR 612.2 an Aura swap on Wings changed to Background still offers the Auras" $ do
-          (wingsId, evolved, textChanged) <- textChangedSwap s registry ("Raised by Giants", "Master Chef") (Subtype.Aura, Subtype.Background)
+          (wingsId, evolved, textChanged) <- textChangedSwap s registry ("Raised by Giants", "Master Chef") (Subtype.Listed ListedSubtype.Aura, Subtype.Listed ListedSubtype.Background)
           Spec.assertEqWith s "CR 704.5p the changed Wings stay on the battlefield, attached to nothing" (Set.member wingsId (GameState.battlefield evolved), hostOf wingsId evolved) (True, Nothing)
           case textChanged of
             Just (_, (pacifismId, growthId), _, offers, _) ->
@@ -1148,7 +1149,7 @@ auraSwapSpec s registry =
         -- THE PAIR: the same board and the same Evolution, naming a swap the
         -- Wings' text holds no word of, so rule 702.65a's Aura stands.
         Spec.it s "CR 612.1 an Aura swap the change does not touch offers the Auras" $ do
-          (_, _, textChanged) <- textChangedSwap s registry ("Raised by Giants", "Master Chef") (Subtype.Curse, Subtype.Background)
+          (_, _, textChanged) <- textChangedSwap s registry ("Raised by Giants", "Master Chef") (Subtype.Listed ListedSubtype.Curse, Subtype.Listed ListedSubtype.Background)
           case textChanged of
             Just (pikerId, (pacifismId, growthId), _, offers, after) -> do
               Spec.assertEqWith s "the swap offered the two Auras" (fmap List.sort offers) [[pacifismId, growthId]]

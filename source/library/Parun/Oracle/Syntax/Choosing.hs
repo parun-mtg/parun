@@ -43,6 +43,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
@@ -97,7 +98,7 @@ kind q = case q of
 -- chapters chose.
 choose :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
 choose =
-  let apart s q = maybe False (\k -> Set.member (Filter.HasSubtype Subtype.Saga) (Scope.kinds s) || not (Foldable.any (Noun.alike k) (Scope.choices s))) (kind q)
+  let apart s q = maybe False (\k -> Set.member (Filter.HasSubtype (Subtype.Listed ListedSubtype.Saga)) (Scope.kinds s) || not (Foldable.any (Noun.alike k) (Scope.choices s))) (kind q)
       settle q s = case kind q of
         Nothing -> s
         Just k -> s {Scope.choices = Set.insert k (Scope.choices s), Scope.settled = Set.insert k (Scope.settled s)}
@@ -158,7 +159,7 @@ quality =
         Grammar.embed
           (\t -> ChosenQuality.Subtype creature {SubtypeChoice.except = [t]})
           (\q -> case q of ChosenQuality.Subtype s | [t] <- SubtypeChoice.except s, SubtypeChoice.selection s == CardSelection.ByChoice -> Just t; _ -> Nothing)
-          (Grammar.before "a creature type other than " (Grammar.spelled (fmap (\t -> (Subtype.subtypeWord t, t)) (filter (Maybe.isJust . Subtype.creatureTypeWord) [minBound .. maxBound]))))
+          (Grammar.before "a creature type other than " (Grammar.spelled (fmap (\t -> (Subtype.subtypeWord t, t)) (filter (Maybe.isJust . Subtype.creatureTypeWord) Subtype.every))))
       entering =
         Grammar.partial
           (\r -> case r of EntryRewrite.ChooseQuality PlayerRelation.You q -> Monad.mfilter (Maybe.isJust . kind) (Just q); _ -> Nothing)

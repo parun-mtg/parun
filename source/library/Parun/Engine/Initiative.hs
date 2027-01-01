@@ -28,6 +28,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -36,7 +37,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 -- CR 727.2 / 701.49d: the venture Undercity's own entry restriction asks for
 -- (Parun.Engine.Dungeon.enterable).
 ventureIntoUndercity :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-ventureIntoUndercity = Effect.Venture (Just Subtype.Undercity)
+ventureIntoUndercity = Effect.Venture (Just (Subtype.Listed ListedSubtype.Undercity))
 
 -- CR 727.2, first. Controller-scoped to the holder.
 upkeepVenture :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)

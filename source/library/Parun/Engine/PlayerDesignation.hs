@@ -31,6 +31,8 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
@@ -109,8 +111,8 @@ gaining pcs gs =
 storyMaterial :: PC.ProjectedCharacteristics -> Bool
 storyMaterial pc =
   Set.member CardType.Artifact (PC.cardTypes pc)
-    || Set.member Subtype.Saga (PC.subtypes pc)
-    || Set.member Supertype.Legendary (PC.supertypes pc)
+    || Set.member (Subtype.Listed ListedSubtype.Saga) (PC.subtypes pc)
+    || Set.member (Supertype.Listed ListedSupertype.Legendary) (PC.supertypes pc)
 
 -- | CR 702.131c / 702.195b: no rule takes either mark back.
 grant :: PlayerId.PlayerId -> PlayerDesignation.PlayerDesignation -> GameState.GameState -> GameState.GameState

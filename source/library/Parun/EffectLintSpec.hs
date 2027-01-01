@@ -254,6 +254,8 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -3958,7 +3960,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             | specified riders ->
                 let entering = if EntryRiders.transformed riders then Maybe.fromMaybe face (Card.backFace card) else face
                  in not
-                      (Foldable.elem ref [ObjectRef.InSlot Binding.became, ObjectRef.InSlot Binding.triggerSource] && Foldable.elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine entering)))
+                      (Foldable.elem ref [ObjectRef.InSlot Binding.became, ObjectRef.InSlot Binding.triggerSource] && Foldable.elem (Subtype.Type.Listed ListedSubtype.Aura) (TypeLine.subtypes (Face.typeLine entering)))
                       && Foldable.notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face <> auraMoveSlots face <> attachableTargetSlots face))
                       && not (attachableCards ref)
           _ -> False
@@ -3976,7 +3978,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           ObjectRef.EachCardFromAmong among -> requires attachables (EachCardFromAmong.filter among)
           ObjectRef.ChosenCardInHand chosen -> requires attachables (ChosenCardInHand.filter chosen)
           _ -> False
-        attachables = [Subtype.Type.Aura, Subtype.Type.Equipment, Subtype.Type.Fortification]
+        attachables = [Subtype.Type.Listed ListedSubtype.Aura, Subtype.Type.Listed ListedSubtype.Equipment, Subtype.Type.Listed ListedSubtype.Fortification]
         -- Or for a loop member drawn only from Auras that were attached to a
         -- host: Cass, Hand of Vengeance's "Aura cards that were attached to
         -- it".
@@ -3990,10 +3992,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- it: Meandered Towershell.
         auraMoveSlots face = do
           Effect.MoveToZone move <- CardSpec.cardResolutionEffects face
-          Monad.guard (attachedAuras (MoveToZone.ref move) || (MoveToZone.ref move == ObjectRef.InSlot Binding.grantingPermanent && Foldable.elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine face))))
+          Monad.guard (attachedAuras (MoveToZone.ref move) || (MoveToZone.ref move == ObjectRef.InSlot Binding.grantingPermanent && Foldable.elem (Subtype.Type.Listed ListedSubtype.Aura) (TypeLine.subtypes (Face.typeLine face))))
           Maybe.maybeToList (MoveToZone.slot move)
         attachedAuras ref = case ref of
-          ObjectRef.AttachedToBound bound -> requires [Subtype.Type.Aura] (AttachedToBound.filter bound)
+          ObjectRef.AttachedToBound bound -> requires [Subtype.Type.Listed ListedSubtype.Aura] (AttachedToBound.filter bound)
           ObjectRef.AllOf refs -> Foldable.any attachedAuras refs
           _ -> False
         -- Does every object the filter admits have one of these subtypes?
@@ -4027,7 +4029,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "a transformed self-move is refused exactly where its back face is no Aura"
-      (fmap (frontOffends . withBackSubtypes) [[Subtype.Type.Aura], []])
+      (fmap (frontOffends . withBackSubtypes) [[Subtype.Type.Listed ListedSubtype.Aura], []])
       [False, True]
     -- The rejecting side for a copy token's host: Peacekeeper Avatar's random
     -- host passes, and the same rider chosen by its creator does not.
@@ -4065,11 +4067,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let filibusterFace = NonEmpty.head (Card.Type.faces filibuster)
         overModal filter_ modal = modal {Modal.modes = fmap (\mode -> mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.filter = Just filter_}) (Mode.targetSlots mode)}) (Modal.modes modal)}
         overFilter filter_ = filibusterFace {Face.delayedAbilities = fmap (\ability -> ability {TriggeredAbility.modal = overModal filter_ (TriggeredAbility.modal ability)}) (Face.delayedAbilities filibusterFace)}
-        aura = Filter.Type.HasSubtype Subtype.Type.Aura
+        aura = Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Aura)
     Spec.assertEqWith
       s
       "a targeted move is refused unless only an Aura, Equipment or Fortification can be its target"
-      (fmap (offendsOn filibuster . overFilter) [Filter.Type.Or [aura, Filter.Type.HasSubtype Subtype.Type.Equipment], Filter.Type.Or [aura, Filter.Type.HasCardType CardType.Creature]])
+      (fmap (offendsOn filibuster . overFilter) [Filter.Type.Or [aura, Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Equipment)], Filter.Type.Or [aura, Filter.Type.HasCardType CardType.Creature]])
       [False, True]
     -- The rejecting side for a revealed card: Rohirrim Chargers' "that card",
     -- an Equipment card, passes, and the same move over the revealed artifact
@@ -4084,7 +4086,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "a revealed card's move is refused unless only an Aura, Equipment or Fortification card can be it"
-      (fmap (\filter_ -> fmap (\overCards -> selfAuraMove chargers chargersFace (overCards filter_)) chargersMoves) [Filter.Type.HasSubtype Subtype.Type.Equipment, Filter.Type.HasCardType CardType.Artifact])
+      (fmap (\filter_ -> fmap (\overCards -> selfAuraMove chargers chargersFace (overCards filter_)) chargersMoves) [Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Equipment), Filter.Type.HasCardType CardType.Artifact])
       [[False], [True]]
   -- The sibling lint for the OTHER face-down rider, one field over and pointed
   -- at the opposite zone: CR 708.3 is a rule about entering the BATTLEFIELD, so
@@ -5341,7 +5343,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           face
             { Face.typeLine =
                 (Face.typeLine face)
-                  { TypeLine.supertypes = Set.singleton Supertype.Legendary
+                  { TypeLine.supertypes = Set.singleton (Supertype.Listed ListedSupertype.Legendary)
                   }
             }
     Spec.assertBool s (not (sharedTypeLineOffends card)) "the real Roaring Furnace // Steaming Sauna is accepted"
@@ -5592,7 +5594,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                     (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus history (counting criterion)))) Nothing Nothing Nothing Nothing False))
                 ]
             }
-        elf = Filter.Type.HasSubtype Subtype.Type.Elf
+        elf = Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Elf)
         green = Filter.Type.HasColor Color.Green
     Spec.assertEqWith
       s
@@ -6082,7 +6084,7 @@ ownHistoryOffends card =
         Quantity.Type.RollTotalsThisTurn _ -> True
         _ -> False
       swaps everything = zip everything (drop 1 everything <> take 1 everything)
-      changes = swaps (fmap TextWord.ColorWord [minBound .. maxBound]) <> swaps (fmap TextWord.SubtypeWord [minBound .. maxBound])
+      changes = swaps (fmap TextWord.ColorWord [minBound .. maxBound]) <> swaps (fmap TextWord.SubtypeWord Subtype.Type.every)
       changeable ability = Foldable.any (\swap -> Rewrite.rewriteActivatedAbility [swap] ability /= ability) changes
       alone ability = CardSpec.survey ((CardSpec.vanillaFace "Alone" CardSpec.instantLine) {Face.activatedAbilities = [ability]})
    in readsHistory card && Foldable.any (\ability -> readsHistory (alone ability) && changeable ability) (Face.activatedAbilities (CardSpec.surveyedFace card))

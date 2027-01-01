@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.BlockRole as BlockRole.Type
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.Subtype as Subtype
 
@@ -60,7 +61,7 @@ values =
     RuleWaiver.ShadowEvasion BlockRole.Type.Attacker,
     RuleWaiver.ShadowEvasion BlockRole.Type.Blocker,
     RuleWaiver.LandwalkEvasion Nothing,
-    RuleWaiver.LandwalkEvasion (Just (Filter.Type.HasSubtype Subtype.Island)),
+    RuleWaiver.LandwalkEvasion (Just (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Island))),
     RuleWaiver.UntappedBlocker,
     RuleWaiver.BlockLimit Nothing,
     RuleWaiver.BlockLimit (Just 1),

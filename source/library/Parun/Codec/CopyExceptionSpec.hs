@@ -18,6 +18,8 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.RetainedCharacteristic as RetainedCharacteristic
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
@@ -70,14 +72,14 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
     CommonSpec.assertCodec
       s
       (CopyException.codec Common.integer Common.text)
-      (CopyException.AddSubtypes (Set.fromList [Subtype.Shapeshifter, Subtype.Rogue]))
+      (CopyException.AddSubtypes (Set.fromList [Subtype.Listed ListedSubtype.Shapeshifter, Subtype.Listed ListedSubtype.Rogue]))
       " {\"type\":\"AddSubtypes\",\"value\":[\"Rogue\",\"Shapeshifter\"]} "
 
   Spec.it s "AddSupertypes round-trips, ascending by supertype" $
     CommonSpec.assertCodec
       s
       (CopyException.codec Common.integer Common.text)
-      (CopyException.AddSupertypes (Set.fromList [Supertype.Snow, Supertype.Legendary]))
+      (CopyException.AddSupertypes (Set.fromList [Supertype.Listed ListedSupertype.Snow, Supertype.Listed ListedSupertype.Legendary]))
       " {\"type\":\"AddSupertypes\",\"value\":[\"Legendary\",\"Snow\"]} "
 
   Spec.it s "CardTypes Replace round-trips, ascending by card type" $
@@ -91,14 +93,14 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
     CommonSpec.assertCodec
       s
       (CopyException.codec Common.integer Common.text)
-      (CopyException.SetSubtypes (Set.fromList [Subtype.Shapeshifter, Subtype.Dinosaur]))
+      (CopyException.SetSubtypes (Set.fromList [Subtype.Listed ListedSubtype.Shapeshifter, Subtype.Listed ListedSubtype.Dinosaur]))
       " {\"type\":\"SetSubtypes\",\"value\":[\"Dinosaur\",\"Shapeshifter\"]} "
 
   Spec.it s "RemoveSupertypes round-trips, ascending by supertype" $
     CommonSpec.assertCodec
       s
       (CopyException.codec Common.integer Common.text)
-      (CopyException.RemoveSupertypes (Set.fromList [Supertype.Snow, Supertype.Legendary]))
+      (CopyException.RemoveSupertypes (Set.fromList [Supertype.Listed ListedSupertype.Snow, Supertype.Listed ListedSupertype.Legendary]))
       " {\"type\":\"RemoveSupertypes\",\"value\":[\"Legendary\",\"Snow\"]} "
 
   Spec.it s "SetName round-trips as a bare string" $

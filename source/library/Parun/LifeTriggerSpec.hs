@@ -42,6 +42,7 @@ import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
@@ -278,7 +279,7 @@ forthEorlingasSpec s registry =
       choosingX x p = case p of
         Prompt.ChooseX {} -> XDecision.Announces x
         _ -> S.identityAnswer p
-      knights gs = filter (\oid -> Set.member Subtype.Knight (Projection.subtypesOf oid gs)) (Set.toList (GameState.battlefield gs))
+      knights gs = filter (\oid -> Set.member (Subtype.Listed ListedSubtype.Knight) (Projection.subtypesOf oid gs)) (Set.toList (GameState.battlefield gs))
       -- The distinct EventGroups the log's combat damage carries.
       combatDamageGroups gs =
         Set.toList

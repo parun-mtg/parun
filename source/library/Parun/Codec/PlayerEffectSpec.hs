@@ -51,6 +51,8 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.LandAllowance as LandAllowance
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
@@ -122,7 +124,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantCastMoreThan (Filter.Not (Filter.HasSubtype Subtype.Phyrexian)) 1 CastsCounted.EachTurn)
+      (PlayerEffect.CantCastMoreThan (Filter.Not (Filter.HasSubtype (Subtype.Listed ListedSubtype.Phyrexian))) 1 CastsCounted.EachTurn)
       " {\"type\":\"CantCastMoreThan\",\"value\":{\"matching\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Phyrexian\"}},\"count\":1}} "
   -- CR 601.3 / Irencrag Feat: the limit counts only the casts after it began.
   Spec.it s "CantCastMoreThan counted" $
@@ -733,7 +735,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And []) (Filter.HasSupertype Supertype.Basic)))
+      (PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And []) (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic))))
       " {\"type\":\"PlayAsCopy\",\"value\":{\"cards\":{\"type\":\"And\",\"value\":[]},\"original\":{\"type\":\"HasSupertype\",\"value\":\"Basic\"}}} "
   -- CR 601.3 / Yawgmoth's Will, whose sentence names no quality of the spell and
   -- whose zone is the caster's own.

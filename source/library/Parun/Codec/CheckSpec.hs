@@ -25,6 +25,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordsAre as KeywordsAre.Type
 import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.LifeIs as LifeIs.Type
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaValueIs as ManaValueIs.Type
 import qualified Parun.Types.NamesAre as NamesAre.Type
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind.Type
@@ -68,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.Check" $ do
   Spec.it s "Names" $
     CommonSpec.assertCodec s Check.codec (Check.Type.Names (NamesAre.Type.MkNamesAre (labelled "clone") (Set.singleton (CardName.Type.MkCardName (Text.pack "Goblin Piker"))))) " {\"Names\":{\"object\":\"$clone\",\"names\":[\"Goblin Piker\"]}} "
   Spec.it s "Subtypes" $
-    CommonSpec.assertCodec s Check.codec (Check.Type.Subtypes (SubtypesAre.Type.MkSubtypesAre (labelled "piker") (Set.singleton Subtype.Type.Goblin))) " {\"Subtypes\":{\"object\":\"$piker\",\"subtypes\":[\"Goblin\"]}} "
+    CommonSpec.assertCodec s Check.codec (Check.Type.Subtypes (SubtypesAre.Type.MkSubtypesAre (labelled "piker") (Set.singleton (Subtype.Type.Listed ListedSubtype.Goblin)))) " {\"Subtypes\":{\"object\":\"$piker\",\"subtypes\":[\"Goblin\"]}} "
   Spec.it s "Keywords" $
     CommonSpec.assertCodec s Check.codec (Check.Type.Keywords (KeywordsAre.Type.MkKeywordsAre (labelled "bird") Keyword.Type.Flying 1)) " {\"Keywords\":{\"object\":\"$bird\",\"keyword\":{\"type\":\"Flying\"},\"count\":1}} "
   Spec.it s "ManaValue" $

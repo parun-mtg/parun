@@ -123,6 +123,7 @@ import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.ManaCost as ManaCost
@@ -356,7 +357,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
               (named "Garbage Fire", Seq.singleton (DraftNote.Number 2)),
               (named "Regicide", Seq.fromList [DraftNote.Color Color.Red, DraftNote.Color Color.Blue]),
               (named "Smuggler Captain", Seq.singleton (DraftNote.Name (named "Goblin Piker"))),
-              (named "Paliano Vanguard", Seq.singleton (DraftNote.CreatureType Subtype.Goblin)),
+              (named "Paliano Vanguard", Seq.singleton (DraftNote.CreatureType (Subtype.Listed ListedSubtype.Goblin))),
               (named "Cogwork Tracker", Seq.singleton (DraftNote.Player S.bob))
             ]
         empty = Setup.emptyGame S.bothPlayers

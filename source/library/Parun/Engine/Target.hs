@@ -2379,7 +2379,7 @@ subtypesIn family gs recipient = maybe Set.empty (\oid -> Set.filter (Subtype.En
 -- it for no target.
 sharedSubtypes :: SubtypeFamily.SubtypeFamily -> GameState.GameState -> Set.Set Recipient.Recipient -> Set.Set Subtype.Subtype
 sharedSubtypes family gs picked = case fmap (subtypesIn family gs) (Set.toList picked) of
-  [] -> Set.fromList (filter (Subtype.Engine.inFamily family) Subtype.Engine.everyInRules)
+  [] -> Set.fromList (filter (Subtype.Engine.inFamily family) Subtype.everyListed)
   held -> inCommon held
 
 -- The values every one of these sets holds; none for no set.

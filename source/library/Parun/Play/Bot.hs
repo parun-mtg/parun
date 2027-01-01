@@ -55,6 +55,7 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
@@ -120,7 +121,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseColor _ _ _ colors -> Generator.pick colors
   Prompt.ChooseManaType _ _ _ types -> Generator.pick types
   -- CR 205.3: any member of the family, or of the card's list of them.
-  Prompt.ChooseSubtype _ _ _ family among -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Subtype.offered family among) [minBound ..])
+  Prompt.ChooseSubtype _ _ _ family among -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Subtype.offered family among) Subtype.Type.every)
   -- The printed "and/or": any nonempty group of the places.
   Prompt.ChooseSearchZones _ _ places -> someOf places
   Prompt.ChooseCost _ _ _ candidates _ _ -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) candidates

@@ -50,6 +50,7 @@ import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordHolders as KeywordHolders
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.Modification as Modification
@@ -497,7 +498,7 @@ retaining g =
 -- the ability losing itself by the name 'Quotation.activated' gives it.
 licid :: Grammar [Effect]
 licid =
-  let becoming = [Modification.LoseNamedAbility Becoming.losingItself, Modification.CardType ChangeMode.Replace CardType.Enchantment, Modification.Subtype ChangeMode.Replace Subtype.Aura, Modification.GainEnchant (TargetSlot.required Pool.Creatures Nothing)]
+  let becoming = [Modification.LoseNamedAbility Becoming.losingItself, Modification.CardType ChangeMode.Replace CardType.Enchantment, Modification.Subtype ChangeMode.Replace (Subtype.Listed ListedSubtype.Aura), Modification.GainEnchant (TargetSlot.required Pool.Creatures Nothing)]
       make (slot, price) = fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilPaid (UntilPaid.MkUntilPaid Reference.you price), ModifyTarget.modification = m, ModifyTarget.ref = ObjectRef.InSlot Target.selfSlot, ModifyTarget.each = Nothing}) becoming <> [Effect.Attach slot]
       match es = case es of
         Effect.ModifyTarget m : rest

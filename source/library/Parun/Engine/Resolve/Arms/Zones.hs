@@ -147,6 +147,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeExchange as LifeExchange
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
@@ -318,8 +319,8 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
         live <- State.get
         let board = Event.batchBoard target (Just asOf) live
             now = if EntryRiders.transformed riders then Attach.showingFace (fmap Face.name (Game.cardOf target board >>= Card.backFace)) target board else board
-            isAura = Set.member Subtype.Aura (Projection.subtypesOf target now)
-            isEquipment = Set.member Subtype.Equipment (Projection.subtypesOf target now)
+            isAura = Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf target now)
+            isEquipment = Set.member (Subtype.Listed ListedSubtype.Equipment) (Projection.subtypesOf target now)
             narrowed
               | zone == Zone.Battlefield,
                 Maybe.isNothing (EntryRiders.faceDown riders),
@@ -584,7 +585,7 @@ exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZone
               | Object.zone obj == Zone.Battlefield -> case Object.attachedTo obj of
                   Just host -> pure (fmap Just (Attach.entryAttachmentFor (Resolution.controller resolution) card host before))
                   Nothing
-                    | Set.member Subtype.Aura (Projection.subtypesOf card before) -> do
+                    | Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf card before) -> do
                         let hosts = filter ((/= Just left) . Recipient.objectOf) (Attach.entryHostsFor (Resolution.controller resolution) card before)
                         entryHost <- Attach.chooseEntryHost (Resolution.controller resolution) card hosts
                         pure (fmap Just (entryHost >>= \h -> Attach.entryAttachmentFor (Resolution.controller resolution) card h before))

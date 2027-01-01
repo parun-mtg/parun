@@ -125,6 +125,8 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -298,7 +300,7 @@ targetSpec s registry = Spec.describe s "Target" $ do
         (coreId, base) = S.addPermanent firdochCore S.bob walled
         (pikerId, gs) = S.addPermanent piker S.alice base
         slot = SlotName.MkSlotName (Text.pack "target")
-        legal = Map.findWithDefault Set.empty slot (Target.legalSets StackObjectKind.Spell Nothing [] Nothing False Map.empty S.noSource (Map.singleton slot (TargetSlot.required Pool.Permanents (Just (Filter.Type.HasSubtype Subtype.Wall)))) gs)
+        legal = Map.findWithDefault Set.empty slot (Target.legalSets StackObjectKind.Spell Nothing [] Nothing False Map.empty S.noSource (Map.singleton slot (TargetSlot.required Pool.Permanents (Just (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Wall))))) gs)
     Spec.assertBool s (Set.member (Recipient.ToObject wallId) legal) "the Wall is legal"
     Spec.assertBool s (Set.member (Recipient.ToObject coreId) legal) "the noncreature Wall is legal"
     Spec.assertBool s (not (Set.member (Recipient.ToObject pikerId) legal)) "the non-Wall creature is not legal"
@@ -454,7 +456,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "conserved" (Game.objectCount (snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop))) (Game.objectCount cast)
   Spec.it s "CR 612 slotsOf finds a ChangeText slot" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
-    Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)
+    Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Wall)))) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)
   -- CR 702.85a: a cast offer's restriction is a read too, Electrodominance's
   -- "mana value X or less".
   Spec.it s "CR 608.2g slotsOf finds the slot a cast offer's restriction reads" $ do
@@ -1332,7 +1334,7 @@ basicLandFilter :: Filter.Type.Filter Keyword.Keyword
 basicLandFilter =
   Filter.Type.And
     [ Filter.Type.HasCardType CardType.Land,
-      Filter.Type.HasSupertype Supertype.Basic
+      Filter.Type.HasSupertype (Supertype.Listed ListedSupertype.Basic)
     ]
 
 -- Nature's Lore's board. Two Forests pay the {1}{G} -- both of them, which is

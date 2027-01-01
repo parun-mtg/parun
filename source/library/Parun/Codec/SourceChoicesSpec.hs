@@ -15,6 +15,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SourceChoices as SourceChoices
@@ -44,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
       SourceChoices.MkSourceChoices
         { SourceChoices.names = Map.singleton (PlayerId.MkPlayerId 4) (Set.fromList [CardName.MkCardName (Text.pack "Shock"), CardName.MkCardName (Text.pack "Lightning Bolt")]),
           SourceChoices.colors = Set.singleton Color.Red,
-          SourceChoices.subtype = Just (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Goblin :| [ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 4) Subtype.Elf]),
+          SourceChoices.subtype = Just (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) (Subtype.Listed ListedSubtype.Goblin) :| [ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 4) (Subtype.Listed ListedSubtype.Elf)]),
           SourceChoices.cardType = Just (CardType.Creature :| [CardType.Land]),
           SourceChoices.number = Just (pure 5),
           SourceChoices.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),

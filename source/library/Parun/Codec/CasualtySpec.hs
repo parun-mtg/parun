@@ -8,6 +8,7 @@ import qualified Parun.Codec.Casualty as Casualty
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Casualty as Casualty
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Supertype as Supertype
 
@@ -22,5 +23,5 @@ spec s = Spec.describe s "Parun.Codec.Casualty" $ do
     CommonSpec.assertCodec
       s
       Casualty.codec
-      (Casualty.MkCasualty Nothing (Set.singleton Supertype.Legendary) (Just Loyalty.Variable))
+      (Casualty.MkCasualty Nothing (Set.singleton (Supertype.Listed ListedSupertype.Legendary)) (Just Loyalty.Variable))
       " {\"amount\":null,\"copyLoses\":[\"Legendary\"],\"copyLoyalty\":{\"type\":\"Variable\"}} "

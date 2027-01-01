@@ -41,6 +41,7 @@ import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganDecision as MulliganDecision
@@ -1191,11 +1192,11 @@ defaultAnswer p = case p of
   -- CR 305.6 / 205.3i / 205.3m / 205.3j: any member of the family is legal,
   -- so one is conjured from a list the prompt does not offer.
   Prompt.ChooseSubtype _ _ _ family Nothing -> case family of
-    SubtypeFamily.BasicLandType -> Subtype.Mountain
-    SubtypeFamily.LandType -> Subtype.Mountain
-    SubtypeFamily.NonbasicLandType -> Subtype.Desert
-    SubtypeFamily.CreatureType -> Subtype.Goblin
-    SubtypeFamily.PlaneswalkerType -> Subtype.Gideon
+    SubtypeFamily.BasicLandType -> Subtype.Listed ListedSubtype.Mountain
+    SubtypeFamily.LandType -> Subtype.Listed ListedSubtype.Mountain
+    SubtypeFamily.NonbasicLandType -> Subtype.Listed ListedSubtype.Desert
+    SubtypeFamily.CreatureType -> Subtype.Listed ListedSubtype.Goblin
+    SubtypeFamily.PlaneswalkerType -> Subtype.Listed ListedSubtype.Gideon
   Prompt.ChooseSubtype _ _ _ _ (Just listed) -> NonEmpty.head listed
   -- CR 607.2d.
   Prompt.ChooseParity {} -> Parity.Odd
@@ -1356,7 +1357,7 @@ defaultAnswer p = case p of
 -- defaultAnswer's swap: TextWord.firstSwap, or, when the card leaves no legal
 -- swap, an identity the engine refuses and so applies nothing for.
 swapDefault :: Set.Set WordFamily.WordFamily -> NewWord.NewWord -> (TextWord.Type.TextWord, TextWord.Type.TextWord)
-swapDefault families = Maybe.fromMaybe (TextWord.Type.SubtypeWord Subtype.Mountain, TextWord.Type.SubtypeWord Subtype.Mountain) . TextWord.firstSwap families
+swapDefault families = Maybe.fromMaybe (TextWord.Type.SubtypeWord (Subtype.Listed ListedSubtype.Mountain), TextWord.Type.SubtypeWord (Subtype.Listed ListedSubtype.Mountain)) . TextWord.firstSwap families
 
 -- Run a game under a base interpreter, keeping every answer in order.
 --

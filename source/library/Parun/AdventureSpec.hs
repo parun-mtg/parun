@@ -35,6 +35,7 @@ import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -87,7 +88,7 @@ spec s registry = Spec.describe s "Adventure" $ do
         context bound = (Filter.contextIn gs (Just S.alice) Nothing) {Filter.sourceMeasures = Map.singleton Measure.ManaValue bound}
         under bound = S.runPure preferringTheCreature gs (Resolve.offerCast Resolve.noSubgame (context bound) (\_ _ -> Nothing) (\_ _ _ -> True) [exiledId] S.alice CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.Once False offer)
         resolved bound = S.runPure preferringTheCreature (under bound) Stack.resolveTop
-        knights g = filter (\o -> Set.member Subtype.Knight (Projection.subtypesOf o g)) (Set.toList (GameState.battlefield g))
+        knights g = filter (\o -> Set.member (Subtype.Listed ListedSubtype.Knight) (Projection.subtypesOf o g)) (Set.toList (GameState.battlefield g))
         artifacts g = filter (\o -> Set.member CardType.Artifact (Projection.cardTypesOf o g)) (Set.toList (GameState.battlefield g))
     Spec.assertEqWith s "a bound of 3 reaches the creature half, which enters" (Foldable.length (knights (resolved 3))) 1
     Spec.assertEqWith s "and a bound of 2 reaches only the Adventure, which destroys an artifact" (Foldable.length (knights (resolved 2)), Foldable.length (artifacts (resolved 2))) (0, 1)

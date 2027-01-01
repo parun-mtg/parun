@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CostPortion as CostPortion
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -33,4 +34,4 @@ spec s = Spec.describe s "Parun.Codec.ManaSpent" $ do
   Spec.it s "Colors" $
     CommonSpec.assertCodec s ManaSpent.codec ManaSpent.Colors " {\"type\":\"Colors\"} "
   Spec.it s "Tagged" $
-    CommonSpec.assertCodec s ManaSpent.codec (ManaSpent.Tagged (ProductionTag.Subtype Subtype.Cave)) " {\"type\":\"Tagged\",\"value\":{\"Subtype\":\"Cave\"}} "
+    CommonSpec.assertCodec s ManaSpent.codec (ManaSpent.Tagged (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Cave))) " {\"type\":\"Tagged\",\"value\":{\"Subtype\":\"Cave\"}} "

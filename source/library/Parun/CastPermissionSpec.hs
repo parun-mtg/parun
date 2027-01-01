@@ -57,6 +57,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Moved as Moved
@@ -98,9 +99,9 @@ sigardasAidSpec s registry =
           asked = PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board
           view = Projection.viewOfObject oid board
       Spec.assertBool s asked "the permission reaches it"
-      Spec.assertBool s (not (Set.member Subtype.Aura (Filter.subtypes view))) "no Aura subtype"
+      Spec.assertBool s (not (Set.member (Subtype.Listed ListedSubtype.Aura) (Filter.subtypes view))) "no Aura subtype"
       Spec.assertBool s (Set.member CardType.Creature (Filter.cardTypes view)) "still a creature card"
-      Spec.assertBool s (Set.member Subtype.Aura (Filter.subtypes (Projection.viewOfObject oid (Game.stampBestowed oid board)))) "which only the reading carries"
+      Spec.assertBool s (Set.member (Subtype.Listed ListedSubtype.Aura) (Filter.subtypes (Projection.viewOfObject oid (Game.stampBestowed oid board)))) "which only the reading carries"
 
 -- Synthetic Untimely Aluren {2}{G} Enchantment: "You may cast creature spells
 -- with mana value 4 or greater as though they had flash." Protean Hydra ({X}{G})

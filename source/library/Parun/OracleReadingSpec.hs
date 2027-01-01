@@ -200,6 +200,7 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -1571,7 +1572,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
                   Modification.ModifyPowerToughness c | Quantity.Count n <- ModifyPowerToughness.power c -> [Count.Type.filter n]
                   _ -> []
             )
-            [Filter.And [Filter.HasSubtype Subtype.Aura, Filter.IsAttachedTo anchor]]
+            [Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.IsAttachedTo anchor]]
       )
 
   -- CR 608.2c.
@@ -1625,7 +1626,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           Effect.ModifyTarget x <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses mode)
           [ModifyTarget.modification x]
         typed = Modification.CardType
-        creature how = Modification.CreatureSubtype how Subtype.Golem
+        creature how = Modification.CreatureSubtype how (Subtype.Listed ListedSubtype.Golem)
     Spec.assertEqWith s "nothing" (changes "target land becomes a golem creature.") [typed ChangeMode.Replace CardType.Creature, creature ChangeMode.Replace]
     Spec.assertEqWith s "all but creature types" (changes "target land becomes a golem artifact creature.") [typed ChangeMode.InAddition CardType.Artifact, typed ChangeMode.InAddition CardType.Creature, creature ChangeMode.Replace]
     Spec.assertEqWith s "all, said after it" (changes "target land becomes a golem creature. it's still a land.") [typed ChangeMode.InAddition CardType.Creature, creature ChangeMode.InAddition]
@@ -3046,7 +3047,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "reads one-off wordings about combat" $ do
     let creature = Filter.HasCardType CardType.Creature
         permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
-        equipment = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasSubtype Subtype.Equipment), Scope.host = [Text.pack "equipped creature"]}
+        equipment = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)), Scope.host = [Text.pack "equipped creature"]}
         wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse permanent (Text.pack text))) 0
     Foldable.traverse_
@@ -3212,7 +3213,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- CR 603.2d.
     Spec.assertEqWith s "again" (ruled "If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.") [caused PlayerRelation.You (Filter.And [placed, yours]) EntryTriggering.AnAdditionalTime TriggeringMove.Dying]
     -- Whose they are is whom the rule is for.
-    Spec.assertEqWith s "of a kind" (ruled "If a triggered ability of a Shaman you control triggers, that ability triggers an additional time.") [(PlayerScope.Related PlayerRelation.You, PlayerEffect.BearersTrigger BearersTrigger.MkBearersTrigger {BearersTrigger.bearers = Filter.And [placed, Filter.HasSubtype Subtype.Shaman], BearersTrigger.abilities = Nothing, BearersTrigger.triggering = EntryTriggering.AnAdditionalTime})]
+    Spec.assertEqWith s "of a kind" (ruled "If a triggered ability of a Shaman you control triggers, that ability triggers an additional time.") [(PlayerScope.Related PlayerRelation.You, PlayerEffect.BearersTrigger BearersTrigger.MkBearersTrigger {BearersTrigger.bearers = Filter.And [placed, Filter.HasSubtype (Subtype.Listed ListedSubtype.Shaman)], BearersTrigger.abilities = Nothing, BearersTrigger.triggering = EntryTriggering.AnAdditionalTime})]
     Spec.assertEqWith s "of anyone's" (Foldable.length (ruled "If a triggered ability of a creature triggers, that ability triggers an additional time.")) 0
 
   Spec.it s "reads keywords given to spells and to cards outside the battlefield" $ do
@@ -3826,10 +3827,10 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         blocks text = fmap (\q -> (BlockRequirement.subject q, BlockRequirement.blockers q)) (rules text >>= RuleAbilities.blockRequirements)
     Spec.assertEqWith s "with one creature" (attacks "each opponent must attack with at least one creature each combat if able.") [(RequirementArity.AnySubject, Nothing)]
     Spec.assertEqWith s "you or yours" (attacks "each opponent must attack you or a planeswalker you control with at least one creature each combat if able.") [(RequirementArity.AnySubject, Just RequiredDefender.ControllerOrTheirPlaneswalkers)]
-    Spec.assertEqWith s "by an Eldrazi" (blocks "~ must be blocked by an eldrazi if able.") [(Just (Affected.Matching (Filter.HasSubtype Subtype.Eldrazi)), RequiredBlockers.AtLeast 1)]
+    Spec.assertEqWith s "by an Eldrazi" (blocks "~ must be blocked by an eldrazi if able.") [(Just (Affected.Matching (Filter.HasSubtype (Subtype.Listed ListedSubtype.Eldrazi))), RequiredBlockers.AtLeast 1)]
     Spec.assertEqWith s "by two" (blocks "~ must be blocked by two or more creatures if able.") [(Nothing, RequiredBlockers.AtLeast 2)]
     let company text = Maybe.mapMaybe (\r -> case r of CombatRestriction.CantAttackAlone a -> Just (AloneUnless.alongside a, AloneUnless.others a); _ -> Nothing) (rules text >>= RuleAbilities.combatRestrictions)
-    Spec.assertEqWith s "beside a Goblin" (company "~ can't attack unless a goblin also attacks.") [(Just (Filter.HasSubtype Subtype.Goblin), CompanyCount.AtLeastOthers 1)]
+    Spec.assertEqWith s "beside a Goblin" (company "~ can't attack unless a goblin also attacks.") [(Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Goblin)), CompanyCount.AtLeastOthers 1)]
     Spec.assertEqWith s "beside two others" (company "~ can't attack unless at least two other creatures attack.") [(Nothing, CompanyCount.AtLeastOthers 2)]
     let activators text = do
           Ability.Activated a <- Ability.parse standing (Text.pack text)
@@ -3970,7 +3971,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           [CastFromZone.pool from]
     Spec.assertEqWith s "its creator's" pools [PermissionPool.InExiledPile ExiledPile.OfCreator]
     -- "A Curse" is any, where "Curse" would be the name for short.
-    let curse = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Enchantment, TypeLine.subtypes = [Subtype.Aura, Subtype.Curse]}
+    let curse = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Enchantment, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Aura, Subtype.Listed ListedSubtype.Curse]}
     Spec.assertEqWith s "a Curse" (Normalise.selfReferences curse (CardName.MkCardName (Text.pack "Curse of Misfortunes")) (Text.pack "search your library for a curse card")) (Text.pack "search your library for a curse card")
 
   -- CR 201.2, 406.3, 601.3, 607.2a, 608.2d, 614.1a, 702.1c.
@@ -4284,9 +4285,9 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "reads what an Aura says of what it enchants, and what else is enchanted" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
-        aura = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura], Scope.bearer = Set.singleton (Filter.HasCardType CardType.Creature), Scope.host = [Text.pack "enchanted creature"]}
-        curse = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura]}
-        enchanted = Filter.HasAttached (Filter.HasSubtype Subtype.Aura)
+        aura = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)], Scope.bearer = Set.singleton (Filter.HasCardType CardType.Creature), Scope.host = [Text.pack "enchanted creature"]}
+        curse = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)]}
+        enchanted = Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura))
         kinds = Filter.HasCardType
     Foldable.for_
       [ "Destroy target enchanted permanent.",
@@ -4545,7 +4546,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "reads cards returned to a hand or the battlefield" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
         rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
-        aura = permanent {Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura], Scope.host = [Text.pack "enchanted creature"]}
+        aura = permanent {Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)], Scope.host = [Text.pack "enchanted creature"]}
     Foldable.traverse_
       (inWording permanent)
       [ "Return target creature you own to your hand.",
@@ -5426,7 +5427,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         having kinds choices = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList kinds, Scope.choices = Set.fromList choices}
         permanent = having [creature] []
         chosen = having [creature] [Scope.Color, Scope.Parity]
-        cursed = (having [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura] []) {Scope.host = [Text.pack "enchanted player"]}
+        cursed = (having [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)] []) {Scope.host = [Text.pack "enchanted player"]}
         wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         read_ scope text = Ability.parse scope (Text.pack text)
         unread why scope text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (read_ scope text)) 0
@@ -5670,7 +5671,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
 
   Spec.it s "reads what an ability that watches for a turn waits for of what was named before" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
-        saga = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Saga], Scope.choices = Set.singleton Scope.CardName}
+        saga = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype (Subtype.Listed ListedSubtype.Saga)], Scope.choices = Set.singleton Scope.CardName}
         wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
         modals a = case a of

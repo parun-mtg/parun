@@ -36,6 +36,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -116,7 +117,7 @@ move =
       gone s = Scope.departed s == Just Target.selfSlot
       became = Grammar.admitting (\s _ -> gone s) (Grammar.exactly Reference.self Target.becameSlot)
       -- An Aura leaves as its host does.
-      itself = Grammar.admitting (\s _ -> Scope.permanent s && not (gone s) && not (Reference.widowed s) && not (Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s) && Foldable.null (Scope.host s))) Reference.source
+      itself = Grammar.admitting (\s _ -> Scope.permanent s && not (gone s) && not (Reference.widowed s) && not (Set.member (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) (Scope.kinds s) && Foldable.null (Scope.host s))) Reference.source
       one = Reference.inSlot (Grammar.choice [Reference.remains, became, Reference.again itself (Reference.pronoun "it"), Grammar.admitting (\s _ -> Maybe.isJust (Scope.departed s)) (Reference.pronoun "that card"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
       picks = Grammar.choice [Picking.one, Picking.several]
       -- "That land" is the source's host no longer, but what it was (CR 608.2h).

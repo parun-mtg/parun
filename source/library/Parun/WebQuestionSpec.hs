@@ -122,6 +122,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
@@ -503,15 +504,15 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         boxed among = Text.isInfixOf (Text.pack "id=\"combo-filter\"") (Html.toText (page among ""))
     Spec.assertBool s (boxed Nothing) "a box"
     Spec.assertBool s (Maybe.isNothing (found Nothing "" "Zombie")) "not a button each"
-    Spec.assertEqWith s "typed, then tapped" (chosen "zom" "Zombie") (Just Subtype.Zombie)
-    Spec.assertEqWith s "a punctuated one as printed" (chosen "assembly" "Assembly-Worker") (Just Subtype.AssemblyWorker)
+    Spec.assertEqWith s "typed, then tapped" (chosen "zom" "Zombie") (Just (Subtype.Listed ListedSubtype.Zombie))
+    Spec.assertEqWith s "a punctuated one as printed" (chosen "assembly" "Assembly-Worker") (Just (Subtype.Listed ListedSubtype.AssemblyWorker))
     Spec.assertBool s (Maybe.isNothing (found Nothing "zom" "Angel")) "filtered out"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" id=\"combo-first\">Rat</button>") (Html.toText (page Nothing "RAT"))) "Enter takes the exact match"
     Spec.assertBool s (Maybe.isJust (found Nothing "rat" "Pirate")) "a match within"
     Spec.assertBool s (Text.isInfixOf (Text.pack "data-enter=\"combo-first\"") (Html.toText (page Nothing "rat"))) "Enter presses it"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "data-enter") (Html.toText (page Nothing "qqq")))) "nothing for Enter to press"
     Spec.assertEqWith s "typing picks nothing" (Question.Web.step Wording.unnamed (requestFor gs (prompt Nothing)) Set.empty Question.Web.MkFilter (Text.pack "zom")) (Question.Web.MkPicking Set.empty)
-    Spec.assertBool s (not (boxed (Just (Subtype.Treefolk :| [Subtype.Kithkin]))) && Maybe.isJust (found (Just (Subtype.Treefolk :| [Subtype.Kithkin])) "" "Kithkin")) "a short list a button each"
+    Spec.assertBool s (not (boxed (Just (Subtype.Listed ListedSubtype.Treefolk :| [Subtype.Listed ListedSubtype.Kithkin]))) && Maybe.isJust (found (Just (Subtype.Listed ListedSubtype.Treefolk :| [Subtype.Listed ListedSubtype.Kithkin])) "" "Kithkin")) "a short list a button each"
 
   Spec.it s "CR 701.20e a card chosen from among those looked at shows them all, alike candidates sharing a button" $ do
     bridge <- S.printingOf s registry "Mosswort Bridge"
@@ -554,12 +555,12 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "two families" (Question.Web.step Wording.unnamed (requestFor gs (Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) (NewWord.Another Set.empty))) (Set.fromList [(0, 1), (1, 6)]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose two words of the same kind, the new one allowed."))
     Spec.assertEqWith s "the same word twice" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 1 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose two different words."))
     -- New Blood: one new word on offer, itself replaceable.
-    let toVampire = Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire))
+    let toVampire = Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire)))
         vampires = requestFor gs toVampire
         creatureTypes = Set.toAscList Engine.Subtype.everyCreatureType
         replacing word = answered toVampire vampires (picking vampires [Question.Web.MkToggle 0 (Natural.length (takeWhile (/= word) creatureTypes)), Question.Web.MkToggle 1 0])
-    Spec.assertEqWith s "Goblin to Vampire" (replacing Subtype.Goblin) (Right (TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Vampire))
-    Spec.assertEqWith s "Vampire to itself" (replacing Subtype.Vampire) (Right (TextWord.SubtypeWord Subtype.Vampire, TextWord.SubtypeWord Subtype.Vampire))
+    Spec.assertEqWith s "Goblin to Vampire" (replacing (Subtype.Listed ListedSubtype.Goblin)) (Right (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Goblin), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire)))
+    Spec.assertEqWith s "Vampire to itself" (replacing (Subtype.Listed ListedSubtype.Vampire)) (Right (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire)))
 
   Spec.it s "CR 700.3 creatures divided into piles start in the first" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -3852,7 +3853,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
       o : _ -> do
         Spec.assertEqWith s "the tile" (Card.typeLine o) (Text.pack "Elf Druid")
         Spec.assertEqWith s "the sheet" (Card.fullType (Card.MkLive o)) (Text.pack "Creature \8212 Elf Druid")
-        let gained = o {ObjectView.characteristics = fmap (\c -> c {ProjectedCharacteristics.subtypes = Set.insert Subtype.Ally (ProjectedCharacteristics.subtypes c)}) (ObjectView.characteristics o)}
+        let gained = o {ObjectView.characteristics = fmap (\c -> c {ProjectedCharacteristics.subtypes = Set.insert (Subtype.Listed ListedSubtype.Ally) (ProjectedCharacteristics.subtypes c)}) (ObjectView.characteristics o)}
         Spec.assertEqWith s "a gained subtype" (Card.typeLine gained) (Text.pack "Elf Druid Ally")
       [] -> Spec.assertFailure s "expected Llanowar Elves on the battlefield"
 
@@ -3883,9 +3884,9 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         Spec.assertEqWith s "the tile counts the rest" (drop 4 (Text.words (Card.typeLine o))) [Text.pack ("+" <> show (every - 4)), Text.pack "more"]
         Spec.assertEqWith s "the sheet spells out four" (Text.words (Card.fullType (Card.MkLive o))) (Text.words (Text.pack "Creature \8212") <> take 4 (Text.words (Card.typeLine o)))
         Spec.assertBool s (Text.isInfixOf (held (every - 4)) (sheetOf o)) ("the sheet discloses the rest: " <> Text.unpack (sheetOf o))
-        let lost = withSubtypes (Set.delete Subtype.Advisor) o
+        let lost = withSubtypes (Set.delete (Subtype.Listed ListedSubtype.Advisor)) o
         Spec.assertEqWith s "one lost type still counts the rest" (drop 4 (Text.words (Card.typeLine lost))) [Text.pack ("+" <> show (every - 5)), Text.pack "more"]
-        let five = withSubtypes (const (Set.fromList [Subtype.Shapeshifter, Subtype.Elf, Subtype.Druid, Subtype.Ally, Subtype.Wizard])) o
+        let five = withSubtypes (const (Set.fromList [Subtype.Listed ListedSubtype.Shapeshifter, Subtype.Listed ListedSubtype.Elf, Subtype.Listed ListedSubtype.Druid, Subtype.Listed ListedSubtype.Ally, Subtype.Listed ListedSubtype.Wizard])) o
         Spec.assertEqWith s "five are spelled out whole" (Text.words (Card.typeLine five)) (fmap Text.pack ["Shapeshifter", "Ally", "Druid", "Elf", "Wizard"])
         Spec.assertBool s (not (Text.isInfixOf (Text.pack "held-types") (sheetOf five))) "and the sheet holds none back"
       other -> Spec.assertFailure s ("expected the Avian Changeling, got " <> show (Foldable.length other))

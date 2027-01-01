@@ -433,7 +433,7 @@ noteIn registry number note =
                   ( lookup
                       (Text.toLower value)
                       ( do
-                          subtype <- [minBound .. maxBound]
+                          subtype <- Subtype.every
                           Just word <- [Subtype.creatureTypeWord subtype]
                           pure (Text.toLower word, DraftNote.CreatureType subtype)
                       )

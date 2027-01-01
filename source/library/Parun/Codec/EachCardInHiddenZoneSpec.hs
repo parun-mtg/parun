@@ -11,6 +11,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HiddenZone as HiddenZone
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
@@ -52,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.EachCardInHiddenZone" $ do
       ( EachCardInHiddenZone.MkEachCardInHiddenZone
           { EachCardInHiddenZone.zone = HiddenZone.Library,
             EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You),
-            EachCardInHiddenZone.filter = Just (Filter.HasSubtype Subtype.Mountain)
+            EachCardInHiddenZone.filter = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Mountain))
           }
       )
       " {\"zone\":\"Library\",\"scope\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Mountain\"}} "

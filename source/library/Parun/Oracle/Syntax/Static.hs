@@ -146,6 +146,8 @@ import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -655,7 +657,7 @@ imitating =
       any_ = Condition.Type.Compares (Compares.MkCompares (last_ (Quantity.Literal 1)) Comparison.AtLeast (Quantity.Literal 1))
       given =
         Modification.SetBasePowerToughness SetBasePowerToughness.MkSetBasePowerToughness {SetBasePowerToughness.power = Just (last_ (Quantity.Measure Measure.Power)), SetBasePowerToughness.toughness = Just (last_ (Quantity.Measure Measure.Toughness))}
-          NonEmpty.:| [Modification.SetCreatureSubtypesOfLastCardExiledWith creature, Modification.CreatureSubtype ChangeMode.InAddition Subtype.Shapeshifter]
+          NonEmpty.:| [Modification.SetCreatureSubtypesOfLastCardExiledWith creature, Modification.CreatureSubtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Shapeshifter)]
    in Grammar.exactly ("As long as a card exiled with " <> Reference.self <> " is a creature card, " <> Reference.self <> " has the power, toughness, and creature types of the last creature card exiled with it. It's still a Shapeshifter") mempty {changes = [while (Affected.Matching Filter.IsSource) (Just any_) given]}
 
 -- | "You may have ~ assign its combat damage as though it weren't blocked" (CR
@@ -947,11 +949,11 @@ being quotation number =
       [ -- "Its mana value" is that of whatever this is said of.
         Becoming.described quotation (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount]) number,
         Grammar.only (Becoming.coloring number),
-        Grammar.exactly "legendary" [Modification.AddSupertype Supertype.Legendary],
+        Grammar.exactly "legendary" [Modification.AddSupertype (Supertype.Listed ListedSupertype.Legendary)],
         Grammar.exactly "every creature type" [Modification.AddEverySubtype SubtypeFamily.CreatureType],
         Grammar.exactly
           ("every basic land type in addition to " <> (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their") <> " other types")
-          (fmap (Modification.LandSubtype ChangeMode.InAddition) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
+          (fmap (Modification.LandSubtype ChangeMode.InAddition) [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest])
       ]
 
 -- | "Enchanted land is a 4/2 red Dragon creature with flying. It's still a
@@ -1554,8 +1556,8 @@ part quotation number =
         -- greater".
         tapped :: Grammar Modification
         tapped =
-          let vehicles = (TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle)
-              mounts = (TapKeyword.Saddle, Filter.HasSubtype Subtype.Mount)
+          let vehicles = (TapKeyword.Crew, Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle))
+              mounts = (TapKeyword.Saddle, Filter.HasSubtype (Subtype.Listed ListedSubtype.Mount))
               whom :: Grammar (Map.Map TapKeyword.TapKeyword Noun.Conjunct)
               permanents = (TapKeyword.Station, Filter.And [])
               whom = Grammar.choice [Grammar.exactly (crews <> " Vehicles") (Map.fromList [vehicles]), Grammar.exactly (crews <> " Vehicles and " <> stations <> " permanents") (Map.fromList [vehicles, permanents]), Grammar.exactly (saddles <> " Mounts and " <> crews <> " Vehicles") (Map.fromList [mounts, vehicles])]
@@ -1599,9 +1601,9 @@ part quotation number =
             stated "can't become suspected" (Restricted (RestrictedAction.BecomeDesignated Designation.Suspected)),
             stated "can't become untapped" (StaysTapped Always),
             -- CR 303.4b, CR 301.5a.
-            stated "can't be enchanted" (CantBeAttached (Filter.HasSubtype Subtype.Aura)),
-            stated "can't be enchanted by other Auras" (CantBeAttached (Filter.And [Filter.HasSubtype Subtype.Aura, Filter.Not Filter.IsSource])),
-            stated "can't be equipped" (CantBeAttached (Filter.HasSubtype Subtype.Equipment)),
+            stated "can't be enchanted" (CantBeAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura))),
+            stated "can't be enchanted by other Auras" (CantBeAttached (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.Not Filter.IsSource])),
+            stated "can't be equipped" (CantBeAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment))),
             stated ("can't have counters put on " <> them) (CantHaveCounters Nothing),
             Grammar.only (rule (Grammar.embed (CantHaveCounters . Just) (\r -> case r of CantHaveCounters kind -> kind; _ -> Nothing) (Grammar.before "can't have " (Grammar.after CounterWord.counterKind (" counters put on " <> them))))),
             Grammar.only (rule (Grammar.before (case number of Oracle.Filter.Singular -> "can't be the target of "; Oracle.Filter.Plural -> "can't be the targets of ") aiming)),
@@ -1734,12 +1736,12 @@ sparing :: Grammar [Keyword.Keyword]
 sparing =
   let held relation = Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)
       -- CR 702.16p.
-      already = Filter.And [Filter.Or [Filter.HasSubtype Subtype.Aura, Filter.HasSubtype Subtype.Equipment], held PlayerRelation.You, Filter.AttachedNoLaterThanSource]
+      already = Filter.And [Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)], held PlayerRelation.You, Filter.AttachedNoLaterThanSource]
       spared :: Grammar Noun.Conjunct
       spared =
         Grammar.choice
           [ Grammar.exactly Reference.self Filter.IsSource,
-            Grammar.exactly "Auras" (Filter.HasSubtype Subtype.Aura),
+            Grammar.exactly "Auras" (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)),
             Grammar.exactly "Auras and Equipment you control that are already attached to it" already
           ]
       make (ks, f) = case ks of
@@ -1787,7 +1789,7 @@ subject number =
       withHost :: Grammar Noun.Conjunct
       withHost = Grammar.partial (\f -> Just (Filter.Or [Filter.IsSource, f])) (\f -> case f of Filter.Or [Filter.IsSource, g] -> Just g; _ -> Nothing) (Grammar.before (Reference.self <> " and ") (Grammar.after host " each"))
       described a = case a of
-        Affected.Matching f -> (if Foldable.elem (Filter.HasAttached Filter.IsSource) (Noun.conjuncts f) then \s -> s {Scope.housed = True, Scope.antecedent = [], Scope.kinds = Set.delete (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)} else id) . Reference.bearing (Noun.conjuncts f)
+        Affected.Matching f -> (if Foldable.elem (Filter.HasAttached Filter.IsSource) (Noun.conjuncts f) then \s -> s {Scope.housed = True, Scope.antecedent = [], Scope.kinds = Set.delete (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) (Scope.kinds s)} else id) . Reference.bearing (Noun.conjuncts f)
         _ -> id
    in Reference.noting described . matching . Grammar.choice $ case number of
         Oracle.Filter.Singular -> [itself Reference.source, itself (Reference.pronoun "it"), host, each (Reference.every "each " number), exactlyOne, Noun.chosenObject]
@@ -2003,7 +2005,7 @@ shaped =
   let make kinds ((power, toughness), (tribes, ks)) =
         EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = toughness, EntryOption.keywords = Set.fromList ks, EntryOption.subtypes = Set.fromList tribes, EntryOption.cardTypes = Set.fromList kinds}
       match o = Just ((EntryOption.power o, EntryOption.toughness o), (Set.toList (EntryOption.subtypes o), Set.toList (EntryOption.keywords o)))
-      tribe = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      tribe = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) Subtype.every)
       one noun kinds =
         Grammar.embed (make kinds) match . Grammar.before "a " . Grammar.both (Grammar.both Grammar.digits (Grammar.before "/" Grammar.digits)) . Grammar.before " " $
           Grammar.both (Grammar.after (Grammar.choice [Grammar.exactly "" [], Grammar.only (Grammar.after tribe " ")]) noun) (Grammar.choice [Grammar.exactly "" [], Grammar.before " with " (Syntax.Keyword.several "and")])
@@ -2256,7 +2258,7 @@ arrival =
       laid_ r = case r of
         EntryRewrite.WithCounters c -> Just c
         _ -> Nothing
-      creatureType = Grammar.spelled (Maybe.mapMaybe (\t -> fmap (\w -> (Prose.article w <> Text.pack " " <> w, t)) (Subtype.creatureTypeWord t)) [minBound .. maxBound])
+      creatureType = Grammar.spelled (Maybe.mapMaybe (\t -> fmap (\w -> (Prose.article w <> Text.pack " " <> w, t)) (Subtype.creatureTypeWord t)) Subtype.every)
       counting change c = fmap (\held -> c {WithCounters.counters = held}) (traverse change (WithCounters.counters c))
       beside =
         Grammar.partial
@@ -2445,8 +2447,8 @@ choosable =
         Grammar.embed
           (\listed -> ChosenQuality.Subtype (SubtypeChoice.plain family) {SubtypeChoice.among = Just listed})
           (\q -> case q of ChosenQuality.Subtype choice | SubtypeChoice.selection choice == CardSelection.ByChoice -> SubtypeChoice.among choice; _ -> Nothing)
-          (oneOf (fmap (\s -> (Subtype.subtypeWord s, s)) (filter inFamily [minBound .. maxBound])))
-      basics = [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
+          (oneOf (fmap (\s -> (Subtype.subtypeWord s, s)) (filter inFamily Subtype.every)))
+      basics = [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest]
       -- "A permanent you don't control", "another creature you control".
       picking f =
         EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton $
@@ -2475,7 +2477,7 @@ choosable =
           quality "a basic land type at random" (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType) {SubtypeChoice.selection = CardSelection.AtRandom}),
           quality "a land type" (subtype SubtypeFamily.LandType),
           asked (named (Grammar.after (Syntax.Cost.articled Noun.Card) " name")),
-          quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
+          quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic), Filter.HasCardType CardType.Land]))),
           quality "odd or even" ChosenQuality.Parity,
           quality "a letter" (ChosenQuality.Letter ChoiceOrdinal.First Nothing),
           asked (Grammar.embed ChosenQuality.Word (\q -> case q of ChosenQuality.Word ws -> Just ws; _ -> Nothing) (oneOf (fmap (\w -> (w, w)) Normalise.anchors))),

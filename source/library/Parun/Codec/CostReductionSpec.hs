@@ -22,6 +22,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Quantity as Quantity
@@ -98,7 +99,7 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
             CostReduction.components = [],
             CostReduction.perEach = Quantity.Literal 1,
             CostReduction.condition = Nothing,
-            CostReduction.whichTargets = Just (Filter.HasSubtype Subtype.Dragon),
+            CostReduction.whichTargets = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Dragon)),
             CostReduction.noneTargeted = False,
             CostReduction.direction = CostDirection.More
           }
@@ -115,7 +116,7 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
             CostReduction.components = [],
             CostReduction.perEach = Quantity.Literal 1,
             CostReduction.condition = Nothing,
-            CostReduction.whichTargets = Just (Filter.HasSubtype Subtype.Dragon),
+            CostReduction.whichTargets = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Dragon)),
             CostReduction.noneTargeted = True,
             CostReduction.direction = CostDirection.More
           }

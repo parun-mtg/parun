@@ -140,6 +140,7 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
@@ -568,7 +569,7 @@ runTurnBasedActions phase = do
     -- Gatherer rulings gate it on controlling a Contraption.
     Phase.Beginning BeginningStep.Upkeep -> Foldable.for_ live $ \pid -> do
       gs <- State.get
-      Monad.when (Attraction.controlsSubtype Subtype.Contraption pid gs) (Contraption.crank pid)
+      Monad.when (Attraction.controlsSubtype (Subtype.Listed ListedSubtype.Contraption) pid gs) (Contraption.crank pid)
     -- CR 504.1 / 805.4b / 121.2c: the active players' turn-based draws, then the
     -- draws a static ability gives each other player during this step, in turn
     -- order (Teferi, Who Slows the Sunset's emblem, whose ruling puts its draw
@@ -623,7 +624,7 @@ runTurnBasedActions phase = do
         Monad.when archenemy (Archenemy.setInMotion Nothing pid)
       Foldable.traverse_ (advanceSagas phase) live
       Foldable.for_ live $ \pid -> do
-        visits <- State.gets (Attraction.controlsSubtype Subtype.Attraction pid)
+        visits <- State.gets (Attraction.controlsSubtype (Subtype.Listed ListedSubtype.Attraction) pid)
         Monad.when visits (Resolve.rollToVisit playSubgame pid)
     -- CR 513.1 gives the end step no turn-based action; bedtime story moves CR
     -- 715.3c's here for its Sagas (Saga.loreStepOf).

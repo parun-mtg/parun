@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.CrewerTrigger as CrewerTrigger
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapKeyword as TapKeyword
 
@@ -24,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.CrewerTrigger" $ do
       CrewerTrigger.codec
       ( CrewerTrigger.MkCrewerTrigger
           { CrewerTrigger.keyword = TapKeyword.Saddle,
-            CrewerTrigger.crewer = ActingPermanent.Matching (Filter.HasSupertype Supertype.Legendary),
+            CrewerTrigger.crewer = ActingPermanent.Matching (Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary)),
             CrewerTrigger.crewed = Filter.IsSource
           }
       )

@@ -25,6 +25,7 @@ import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -125,7 +126,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.defaultValue {EntryRiders.counters = Map.fromList [(EntryCounter.unconditional CounterKind.Time, Quantity.Literal 1), (EntryCounter.MkEntryCounter {EntryCounter.kind = CounterKind.Time, EntryCounter.onlyIf = Just (Filter.HasSubtype Subtype.Spacecraft)}, Quantity.Literal 2)]}
+      EntryRiders.defaultValue {EntryRiders.counters = Map.fromList [(EntryCounter.unconditional CounterKind.Time, Quantity.Literal 1), (EntryCounter.MkEntryCounter {EntryCounter.kind = CounterKind.Time, EntryCounter.onlyIf = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Spacecraft))}, Quantity.Literal 2)]}
       " {\"counters\":[{\"kind\":{\"type\":\"Time\"},\"count\":{\"type\":\"Literal\",\"value\":1}},{\"kind\":{\"type\":\"Time\"},\"onlyIf\":{\"type\":\"HasSubtype\",\"value\":\"Spacecraft\"},\"count\":{\"type\":\"Literal\",\"value\":2}}]} "
   -- A repeated kind under one gate is rejected rather than combined, which the
   -- multiset could not do: there a repeat was how a count was written.
@@ -159,7 +160,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.defaultValue {EntryRiders.characteristics = Seq.fromList [Modification.CardType ChangeMode.Replace CardType.Enchantment, Modification.Subtype ChangeMode.InAddition Subtype.Aura]}
+      EntryRiders.defaultValue {EntryRiders.characteristics = Seq.fromList [Modification.CardType ChangeMode.Replace CardType.Enchantment, Modification.Subtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Aura)]}
       " {\"characteristics\":[{\"type\":\"CardType\",\"value\":{\"mode\":\"Replace\",\"cardType\":\"Enchantment\"}},{\"type\":\"Subtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Aura\"}}]} "
   -- CR 406.3's rider, which is the one rider about a zone that is not the
   -- battlefield: Ignorant Bliss exiles face down and says nothing else.
@@ -185,7 +186,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.EnteredFaceDown, FaceDownState.listed = FaceDownCharacteristics.defaultValue {FaceDownCharacteristics.typeLine = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Land, TypeLine.subtypes = [Subtype.Forest]}, FaceDownCharacteristics.power = Nothing, FaceDownCharacteristics.toughness = Nothing}, FaceDownState.turnsUpBefore = Set.empty}}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.EnteredFaceDown, FaceDownState.listed = FaceDownCharacteristics.defaultValue {FaceDownCharacteristics.typeLine = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Land, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Forest]}, FaceDownCharacteristics.power = Nothing, FaceDownCharacteristics.toughness = Nothing}, FaceDownState.turnsUpBefore = Set.empty}}
       " {\"faceDown\":{\"reason\":\"EnteredFaceDown\",\"listed\":{\"power\":null,\"toughness\":null,\"typeLine\":{\"subtypes\":[\"Forest\"],\"types\":[\"Land\"]}}}} "
   Spec.describe s "defaultValue" $ do
     -- An explicit null is tolerated only for a Maybe field, composed with

@@ -5,7 +5,7 @@
 -- 703.4f / 715.3c) and the state-based action that sacrifices it (CR 704.5s /
 -- 715.4).
 --
--- Casing on Subtype.Saga is casing on the RULEBOOK. Nothing here asks which
+-- Casing on ListedSubtype.Saga is casing on the RULEBOOK. Nothing here asks which
 -- EFFECT a chapter ability carries, only which NUMBER its chapter symbol
 -- prints.
 --
@@ -44,6 +44,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -114,7 +115,7 @@ finalChapterOf pc = case chaptersOf pc of
 
 -- | CR 205.3h / 715.1: is this permanent a Saga?
 isSaga :: PC.ProjectedCharacteristics -> Bool
-isSaga = Set.member Subtype.Saga . PC.subtypes
+isSaga = Set.member (Subtype.Listed ListedSubtype.Saga) . PC.subtypes
 
 -- | CR 715.3c / 505.4 / 704.5s.
 --

@@ -12,6 +12,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
@@ -44,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.OrTapped" $ do
       s
       OrTapped.codec
       ( OrTapped.MkOrTapped
-          { OrTapped.price = EntryPrice.Reveal (Filter.HasSubtype Subtype.Dragon),
+          { OrTapped.price = EntryPrice.Reveal (Filter.HasSubtype (Subtype.Listed ListedSubtype.Dragon)),
             OrTapped.unless = Nothing,
             OrTapped.counters = Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1))
           }

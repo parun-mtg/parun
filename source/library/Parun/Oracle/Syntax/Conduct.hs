@@ -66,6 +66,8 @@ import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
@@ -352,8 +354,8 @@ casting =
               Subject.shaped [Subject.yours] (with . cast) (Grammar.before "you cast " (Subject.articled (Grammar.after mingled " spell"))),
               -- "A Phyrexian creature or artifact creature spell".
               Subject.shaped [Subject.yours] (with . cast) (Grammar.before "you cast " (Subject.articled (Grammar.after compound " spell"))),
-              alone "a Doctor spell or creature spell with doctor's companion" [Filter.Or [Filter.HasSubtype Subtype.Doctor, Filter.And [creature, Filter.HasKeyword Keyword.DoctorsCompanion]]],
-              alone "an Equipment spell or a spell that targets a creature you control" [Filter.Or [Filter.HasSubtype Subtype.Equipment, Filter.TargetsMatching (Filter.And [Subject.battlefield, creature, Subject.yours])]],
+              alone "a Doctor spell or creature spell with doctor's companion" [Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Doctor), Filter.And [creature, Filter.HasKeyword Keyword.DoctorsCompanion]]],
+              alone "an Equipment spell or a spell that targets a creature you control" [Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment), Filter.TargetsMatching (Filter.And [Subject.battlefield, creature, Subject.yours])]],
               Grammar.exactly "you cast a spell other than your first spell each turn" (with (cast Subject.yours) {SpellCast.while = Just (Subject.least (Quantity.SpellsCast (SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Relative PlayerRelation.You, SpellTally.turn = WhichTurn.ThisTurn})) 2)}),
               Grammar.exactly "you cast a spell during your turn other than your first spell that turn" (with (cast Subject.yours) {SpellCast.scope = mine, SpellCast.while = Just (Subject.least (Quantity.SpellsCast (SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Relative PlayerRelation.You, SpellTally.turn = WhichTurn.ThisTurn})) 2)}),
               Befalling.befalling (Grammar.exactly "an opponent casts an instant spell other than the first instant spell that player casts each turn" (with (cast (Filter.And [Subject.theirs, Filter.HasCardType CardType.Instant])) {SpellCast.ordinal = Just 2, SpellCast.comparison = Comparison.AtLeast})),
@@ -395,7 +397,7 @@ playing =
             ],
           befalling
             [ ("a player plays a card exiled with " <> Reference.self, exiled PlayerRelation.AnyPlayer []),
-              ("an opponent plays a nonbasic land", played PlayerRelation.Opponent Nothing (Filter.Not (Filter.HasSupertype Supertype.Basic)))
+              ("an opponent plays a nonbasic land", played PlayerRelation.Opponent Nothing (Filter.Not (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic))))
             ]
         ]
 

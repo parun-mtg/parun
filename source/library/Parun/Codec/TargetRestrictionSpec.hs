@@ -11,6 +11,7 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetRestriction as TargetRestriction
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
       s
       (TargetRestriction.codec Affected.codec)
       ( TargetRestriction.MkTargetRestriction
-          { TargetRestriction.affected = Affected.Matching (Filter.HasSubtype Subtype.Flagbearer),
+          { TargetRestriction.affected = Affected.Matching (Filter.HasSubtype (Subtype.Listed ListedSubtype.Flagbearer)),
             TargetRestriction.kind = StackObjectKind.Spell,
             TargetRestriction.aimers = Filter.And [],
             TargetRestriction.canTargetOnly = Nothing,
@@ -72,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
           { TargetRestriction.affected = Affected.Matching Filter.IsSource,
             TargetRestriction.kind = StackObjectKind.Spell,
             TargetRestriction.aimers = Filter.And [],
-            TargetRestriction.canTargetOnly = Just (Filter.HasSubtype Subtype.Wall),
+            TargetRestriction.canTargetOnly = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Wall)),
             TargetRestriction.stance = TargetStance.CantBeChosen
           }
       )

@@ -24,6 +24,7 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Measure as Measure
@@ -350,7 +351,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
-            CastFromZone.creatureTypes = Set.singleton Subtype.Vampire,
+            CastFromZone.creatureTypes = Set.singleton (Subtype.Listed ListedSubtype.Vampire),
             CastFromZone.outsideTheGame = False,
             CastFromZone.asThoughYours = False
           }

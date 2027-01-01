@@ -97,6 +97,7 @@ import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1748,7 +1749,7 @@ devotionOf viewOf counts raisable pid gs =
 -- (data/scenarios/cost/cr-700-8b-a-changeling-fills-one-party-slot-so-tazri-takes-3-off.json).
 partySizeOf :: Count.ViewOf -> PlayerId.PlayerId -> GameState.GameState -> Integer
 partySizeOf viewOf pid gs =
-  let partyTypes = Set.fromList [Subtype.Cleric, Subtype.Rogue, Subtype.Warrior, Subtype.Wizard]
+  let partyTypes = Set.fromList [Subtype.Listed ListedSubtype.Cleric, Subtype.Listed ListedSubtype.Rogue, Subtype.Listed ListedSubtype.Warrior, Subtype.Listed ListedSubtype.Wizard]
       slotsOf oid = case viewOf oid of
         Just view
           | Filter.controller view == Just pid,

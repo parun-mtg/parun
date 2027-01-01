@@ -37,6 +37,7 @@ import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -258,7 +259,7 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
     Spec.assertEqWith s "the name" (notedBy 0 "Smuggler Captain" noted, Draft.faceUp (seatOf 0 noted)) (Seq.singleton (DraftNote.Name (CardName.MkCardName (Text.pack "Unsummon"))), [])
     (card2, cards2, start2) <- dealt [["Paliano Vanguard", "Forest"], ["Hill Giant", "Gray Ogre"], ["Shock", "Scryb Sprites"]]
     vanguard <- answering cards2 start2 [pick (card2 "Paliano Vanguard"), pick (card2 "Scryb Sprites"), Draft.MkUse (card2 "Paliano Vanguard")]
-    Spec.assertEqWith s "the creature types" (notedBy 0 "Paliano Vanguard" vanguard) (Seq.singleton (DraftNote.CreatureType Subtype.Faerie))
+    Spec.assertEqWith s "the creature types" (notedBy 0 "Paliano Vanguard" vanguard) (Seq.singleton (DraftNote.CreatureType (Subtype.Listed ListedSubtype.Faerie)))
 
   Spec.it s "removes a card with Animus of Predation, face up, or Cogwork Grinder, face down" $ do
     let removedBy remover = do

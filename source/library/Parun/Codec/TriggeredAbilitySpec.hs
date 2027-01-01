@@ -36,6 +36,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
@@ -124,7 +125,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
               Just
                 ( Condition.Compares
                     ( Compares.MkCompares
-                        (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.HasSubtype Subtype.Zombie) Aggregation.Members))
+                        (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.HasSubtype (Subtype.Listed ListedSubtype.Zombie)) Aggregation.Members))
                         Comparison.Exactly
                         (Quantity.Literal 0)
                     )

@@ -20,6 +20,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.ForageMode as ForageMode
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
@@ -38,7 +39,7 @@ exileCandidates = Game.cardsIn Zone.Graveyard
 -- the single-Food shortcut below and a transcript are deterministic.
 foodCandidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 foodCandidates pid gs =
-  List.sort (filter (\oid -> Set.member Subtype.Food (Projection.subtypesOf oid gs)) (Projection.controls pid gs))
+  List.sort (filter (\oid -> Set.member (Subtype.Listed ListedSubtype.Food) (Projection.subtypesOf oid gs)) (Projection.controls pid gs))
 
 -- | CR 608.2d: can this player forage at all?
 --

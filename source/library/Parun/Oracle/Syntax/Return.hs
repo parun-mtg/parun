@@ -408,8 +408,8 @@ garbed g =
         [Modification.Colors _ _ hues, Modification.CreatureSubtype _ kind] -> Just (Set.toList hues, kind)
         _ -> Nothing
       subject = Grammar.choice [Grammar.word "that creature is ", Scope.rarely (Grammar.word "it's "), Scope.rarely (Grammar.word "each of those creatures is ")]
-      kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
-      articled = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (Prose.article w <> Text.pack " " <> w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) Subtype.every)
+      articled = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (Prose.article w <> Text.pack " " <> w, kind)) (Subtype.creatureTypeWord kind)) Subtype.every)
       plainly = Grammar.partial (\kind -> Just ([], kind)) (\(hues, kind) -> Monad.guard (Foldable.null hues) *> Just kind) (Grammar.after articled " in addition to its other types")
       described = Grammar.choice [plainly, hued]
       hued = Grammar.both (Grammar.before "a " (Grammar.after (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound]))) " ")) (Grammar.after kinds " in addition to its other colors and types")
@@ -852,6 +852,6 @@ arrayed g =
         Effect.MoveToZone m | [Modification.Colors _ _ hues, Modification.CreatureSubtype _ kind, Modification.GainKeyword k] <- Foldable.toList (EntryRiders.characteristics (MoveToZone.riders m)) -> Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.empty}}, ((Set.toList hues, kind), k))
         _ -> Nothing
       color = Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])
-      kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (Oracle.Filter.pluralOf w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (Oracle.Filter.pluralOf w, kind)) (Subtype.creatureTypeWord kind)) Subtype.every)
       worn = Grammar.both (Grammar.both (Grammar.after (Grammar.listed "and" color) " ") (Grammar.after kinds " in addition to their other colors and types and they gain ")) Syntax.Keyword.keyword
    in Grammar.choice [Grammar.mentioning " in addition to their other colors and types" (Grammar.embed make match (Grammar.both g (Grammar.before ". they're " worn))), g]

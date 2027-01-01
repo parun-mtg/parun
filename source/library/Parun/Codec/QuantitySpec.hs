@@ -70,6 +70,8 @@ import qualified Parun.Types.LetterCount as LetterCount
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpent as ManaSpent
@@ -626,13 +628,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.TagWasSpent (ProductionTag.Supertype Supertype.Snow))
+      (Quantity.TagWasSpent (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)))
       " {\"type\":\"TagWasSpent\",\"value\":{\"Supertype\":\"Snow\"}} "
   Spec.it s "TagWasSpent Treasure" $
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))
+      (Quantity.TagWasSpent (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Treasure)))
       " {\"type\":\"TagWasSpent\",\"value\":{\"Subtype\":\"Treasure\"}} "
   -- CR 107.4h with CR 202.2, the arm above's tag on a different wire word.
   Spec.it s "ChosenNumber" $
@@ -682,7 +684,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.TagWasSpentOfOwnColor (ProductionTag.Supertype Supertype.Snow))
+      (Quantity.TagWasSpentOfOwnColor (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)))
       " {\"type\":\"TagWasSpentOfOwnColor\",\"value\":{\"Supertype\":\"Snow\"}} "
   -- CR 107.1: Drain Life's gain under its limits, through Quantity's own arm.
   Spec.it s "AtMost" $

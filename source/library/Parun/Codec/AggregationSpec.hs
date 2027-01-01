@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.DistinctOf as DistinctOf
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Trait as Trait
 
@@ -46,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.Aggregation" $ do
     CommonSpec.assertCodec
       s
       (Aggregation.codec Common.integer)
-      (Aggregation.OneOfEach (Set.fromList [Subtype.Crab, Subtype.Whale]))
+      (Aggregation.OneOfEach (Set.fromList [Subtype.Listed ListedSubtype.Crab, Subtype.Listed ListedSubtype.Whale]))
       " {\"type\":\"OneOfEach\",\"value\":[\"Crab\",\"Whale\"]} "
   Spec.it s "Greatest" $
     CommonSpec.assertCodec

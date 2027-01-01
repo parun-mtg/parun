@@ -25,6 +25,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -116,7 +117,7 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
       ( AsCopy.MkAsCopy
           (Filter.HasCardType CardType.Creature)
           Nothing
-          [ CopyClause.MkCopyClause Nothing [CopyException.RemoveSupertypes (Set.singleton Supertype.Legendary)] Nothing False,
+          [ CopyClause.MkCopyClause Nothing [CopyException.RemoveSupertypes (Set.singleton (Supertype.Listed ListedSupertype.Legendary))] Nothing False,
             CopyClause.MkCopyClause (Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 1)))) [] (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1))) False
           ]
           False

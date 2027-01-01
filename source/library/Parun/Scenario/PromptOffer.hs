@@ -163,6 +163,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackTop as StackTop
 import qualified Parun.Types.StepBegan as StepBegan
+import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.ThrowResult as ThrowResult
@@ -766,7 +767,7 @@ offerOf namer gs prompt = case prompt of
         ("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.viaCodec Codec.CardName.codec))) namer earlier)
       ]
   -- CR 205.3: every member of the family, or of the card's list of them.
-  Prompt.ChooseSubtype _ _ source family among -> choosing namer prompt "options" (Just source) [] (filter (Subtype.offered family among) [minBound ..])
+  Prompt.ChooseSubtype _ _ source family among -> choosing namer prompt "options" (Just source) [] (filter (Subtype.offered family among) Subtype.Type.every)
   -- CR 612.2: the families the swap is drawn from and the words the new one
   -- may not be, or the one it is; not the pairs, which number in the tens of thousands for
   -- creature types.

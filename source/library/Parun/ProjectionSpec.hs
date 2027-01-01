@@ -74,6 +74,8 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -268,7 +270,7 @@ mutedMirage plains mirage grove groveFirst =
   let (plainsId, g1) = S.addPermanent plains S.alice (Setup.emptyGame S.bothPlayers)
       withMirage g =
         let (oid, g') = S.addPermanent mirage S.alice g
-         in (oid, S.withChosenSubtype Subtype.Type.Island oid (S.attach oid plainsId g'))
+         in (oid, S.withChosenSubtype (Subtype.Type.Listed ListedSubtype.Island) oid (S.attach oid plainsId g'))
       (_, without) = withMirage g1
       (mirageId, with) =
         if groveFirst
@@ -294,7 +296,7 @@ veiledMirage forest urborg mirage veil veilFirst =
             let (m, g2) = S.addPermanent mirage S.alice g1
                 (v, g2') = S.addPermanent veil S.alice g2
              in ((v, m), g2')
-      board = S.attach veilId mirageId (S.withChosenSubtype Subtype.Type.Plains mirageId (S.attach mirageId urborgId g3))
+      board = S.attach veilId mirageId (S.withChosenSubtype (Subtype.Type.Listed ListedSubtype.Plains) mirageId (S.attach mirageId urborgId g3))
    in (forestId, urborgId, mirageId, board)
 
 -- A Goblin Piker carrying a Bonesplitter, and Synthetic Gilded Trellis, all
@@ -713,16 +715,16 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (oid, gs) = S.addPermanent piker S.bob (S.landsInPlay mountain 1)
     Spec.assertBool s (Projection.isCreatureOf oid gs) "is a creature"
     Spec.assertEqWith s "card types" (Projection.cardTypesOf oid gs) (Set.singleton CardType.Creature)
-    Spec.assertEqWith s "subtypes" (Projection.subtypesOf oid gs) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
+    Spec.assertEqWith s "subtypes" (Projection.subtypesOf oid gs) (Set.fromList [Subtype.Type.Listed ListedSubtype.Goblin, Subtype.Type.Listed ListedSubtype.Warrior])
 
   Spec.it s "CR 613.1d layer 4: the four type-changing modifications are Type" $ do
-    Spec.assertEqWith s "set land subtype" (Projection.layer (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Mountain)) Layer.Type
-    Spec.assertEqWith s "add land subtype" (Projection.layer (Modification.LandSubtype ChangeMode.InAddition Subtype.Type.Swamp)) Layer.Type
-    Spec.assertEqWith s "set creature subtype" (Projection.layer (Modification.CreatureSubtype ChangeMode.Replace Subtype.Type.Frog)) Layer.Type
+    Spec.assertEqWith s "set land subtype" (Projection.layer (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Mountain))) Layer.Type
+    Spec.assertEqWith s "add land subtype" (Projection.layer (Modification.LandSubtype ChangeMode.InAddition (Subtype.Type.Listed ListedSubtype.Swamp))) Layer.Type
+    Spec.assertEqWith s "set creature subtype" (Projection.layer (Modification.CreatureSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Frog))) Layer.Type
     Spec.assertEqWith s "add card type" (Projection.layer (Modification.CardType ChangeMode.InAddition CardType.Creature)) Layer.Type
 
   Spec.it s "CR 613.1c layer 3: ChangeWord is Text" $
-    Spec.assertEqWith s "text layer" (Projection.layer (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island)))) Layer.Text
+    Spec.assertEqWith s "text layer" (Projection.layer (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Mountain)) (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Island))))) Layer.Text
 
   Spec.it s "CR 612.2 ChangeWord for an absent type is a no-op" $ do
     forest <- S.printingOf s registry "Forest"
@@ -730,25 +732,25 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         landId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
           i : _ -> i
           [] -> ObjectId.MkObjectId 999
-        gs = S.withEffectAt landId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) gs0
-    Spec.assertEqWith s "still Forest" (Projection.subtypesOf landId gs) (Set.singleton Subtype.Type.Forest)
+        gs = S.withEffectAt landId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Mountain)) (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Island)))) gs0
+    Spec.assertEqWith s "still Forest" (Projection.subtypesOf landId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Forest))
 
   -- CR 612.1 into the OTHER place a trigger condition keeps card text: the
   -- Filter that rule 509.3's narrowed forms carry. Battering Ram's "becomes
   -- blocked by a Wall" is one; hand-built here to state all three forms
   -- together.
   Spec.it s "CR 612.1 a rule 509.3 condition's Filter is rewritten, and the source's own is not" $ do
-    let rewrite = Projection.rewriteTriggerCondition [(TextWord.SubtypeWord Subtype.Type.Wraith, TextWord.SubtypeWord Subtype.Type.Elf)]
+    let rewrite = Projection.rewriteTriggerCondition [(TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Wraith), TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Elf))]
     Spec.assertEqWith
       s
       "CR 509.3b's Filter over the attacker blocked takes the swap"
-      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Wraith)) PairwiseFrame.Source Batching.EachOccurrence Nothing)))
-      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Elf)) PairwiseFrame.Source Batching.EachOccurrence Nothing))
+      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Wraith))) PairwiseFrame.Source Batching.EachOccurrence Nothing)))
+      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Elf))) PairwiseFrame.Source Batching.EachOccurrence Nothing))
     Spec.assertEqWith
       s
       "CR 509.3d's, read from the other side, takes it too"
-      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Wraith)) PairwiseFrame.Source Batching.EachOccurrence Nothing)))
-      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Elf)) PairwiseFrame.Source Batching.EachOccurrence Nothing))
+      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Wraith))) PairwiseFrame.Source Batching.EachOccurrence Nothing)))
+      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Elf))) PairwiseFrame.Source Batching.EachOccurrence Nothing))
     Spec.assertEqWith
       s
       "and CR 509.3a's source-only form holds no word to swap"
@@ -769,22 +771,22 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
       s
       "unswapped: Ashaya's Forest beside the printed Wraith"
       (Projection.subtypesOf wraithId plain)
-      (Set.fromList [Subtype.Type.Forest, Subtype.Type.Wraith])
+      (Set.fromList [Subtype.Type.Listed ListedSubtype.Forest, Subtype.Type.Listed ListedSubtype.Wraith])
     Spec.assertEqWith
       s
       "a creature pair (Wraith -> Elf) moves the printed word, and only it"
-      (Projection.subtypesOf wraithId (swapped Subtype.Type.Wraith Subtype.Type.Elf))
-      (Set.fromList [Subtype.Type.Forest, Subtype.Type.Elf])
+      (Projection.subtypesOf wraithId (swapped (Subtype.Type.Listed ListedSubtype.Wraith) (Subtype.Type.Listed ListedSubtype.Elf)))
+      (Set.fromList [Subtype.Type.Listed ListedSubtype.Forest, Subtype.Type.Listed ListedSubtype.Elf])
     Spec.assertEqWith
       s
       "a land pair (Forest -> Island) reaches nothing: that Forest is Ashaya's, not Bog Wraith's"
-      (Projection.subtypesOf wraithId (swapped Subtype.Type.Forest Subtype.Type.Island))
-      (Set.fromList [Subtype.Type.Forest, Subtype.Type.Wraith])
+      (Projection.subtypesOf wraithId (swapped (Subtype.Type.Listed ListedSubtype.Forest) (Subtype.Type.Listed ListedSubtype.Island)))
+      (Set.fromList [Subtype.Type.Listed ListedSubtype.Forest, Subtype.Type.Listed ListedSubtype.Wraith])
     Spec.assertEqWith
       s
       "and a pair naming neither word changes nothing"
-      (Projection.subtypesOf wraithId (swapped Subtype.Type.Swamp Subtype.Type.Mountain))
-      (Set.fromList [Subtype.Type.Forest, Subtype.Type.Wraith])
+      (Projection.subtypesOf wraithId (swapped (Subtype.Type.Listed ListedSubtype.Swamp) (Subtype.Type.Listed ListedSubtype.Mountain)))
+      (Set.fromList [Subtype.Type.Listed ListedSubtype.Forest, Subtype.Type.Listed ListedSubtype.Wraith])
 
   -- CR 612.2 at the OTHER site a pair meets a word: a Modification's own subtype
   -- word, whose family is fixed by the CONSTRUCTOR. A pair of the wrong family
@@ -797,35 +799,35 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith
       s
       "a creature pair rewrites a creature-type word"
-      (rewrite Subtype.Type.Frog Subtype.Type.Elf (Modification.CreatureSubtype ChangeMode.Replace Subtype.Type.Frog))
-      (Modification.CreatureSubtype ChangeMode.Replace Subtype.Type.Elf)
+      (rewrite (Subtype.Type.Listed ListedSubtype.Frog) (Subtype.Type.Listed ListedSubtype.Elf) (Modification.CreatureSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Frog)))
+      (Modification.CreatureSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Elf))
     Spec.assertEqWith
       s
       "a land pair rewrites a land-type word"
-      (rewrite Subtype.Type.Island Subtype.Type.Swamp (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Island))
-      (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Swamp)
+      (rewrite (Subtype.Type.Listed ListedSubtype.Island) (Subtype.Type.Listed ListedSubtype.Swamp) (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Island)))
+      (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Swamp))
     Spec.assertEqWith
       s
       "and the added land type too"
-      (rewrite Subtype.Type.Island Subtype.Type.Swamp (Modification.LandSubtype ChangeMode.InAddition Subtype.Type.Island))
-      (Modification.LandSubtype ChangeMode.InAddition Subtype.Type.Swamp)
+      (rewrite (Subtype.Type.Listed ListedSubtype.Island) (Subtype.Type.Listed ListedSubtype.Swamp) (Modification.LandSubtype ChangeMode.InAddition (Subtype.Type.Listed ListedSubtype.Island)))
+      (Modification.LandSubtype ChangeMode.InAddition (Subtype.Type.Listed ListedSubtype.Swamp))
     Spec.assertEqWith
       s
       "a creature pair leaves a land-type position alone"
-      (rewrite Subtype.Type.Frog Subtype.Type.Elf (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Frog))
-      (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Frog)
+      (rewrite (Subtype.Type.Listed ListedSubtype.Frog) (Subtype.Type.Listed ListedSubtype.Elf) (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Frog)))
+      (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Frog))
     Spec.assertEqWith
       s
       "and a land pair leaves a creature-type position alone"
-      (rewrite Subtype.Type.Island Subtype.Type.Swamp (Modification.CreatureSubtype ChangeMode.Replace Subtype.Type.Island))
-      (Modification.CreatureSubtype ChangeMode.Replace Subtype.Type.Island)
+      (rewrite (Subtype.Type.Listed ListedSubtype.Island) (Subtype.Type.Listed ListedSubtype.Swamp) (Modification.CreatureSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Island)))
+      (Modification.CreatureSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Island))
     -- textChangesAffecting composes the swaps into one table (CR 613.7), so a
     -- word is looked up once: a swap of two land types moves each only once.
     Spec.assertEqWith
       s
       "a composed swap rewrites a land-type word once"
-      (Projection.rewriteModification [(TextWord.SubtypeWord Subtype.Type.Island, TextWord.SubtypeWord Subtype.Type.Swamp), (TextWord.SubtypeWord Subtype.Type.Swamp, TextWord.SubtypeWord Subtype.Type.Island)] (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Island))
-      (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Swamp)
+      (Projection.rewriteModification [(TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Island), TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Swamp)), (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Swamp), TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Island))] (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Island)))
+      (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Swamp))
 
   -- CR 305.7's set, its type read off the effect's SOURCE: the modification has no
   -- payload, so the Island can only come from ObjectChoices.subtype (CR 614.1c).
@@ -841,12 +843,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         -- arm reads off a source is ObjectChoices.subtype.
         (srcA, g1) = S.addPermanent piker S.alice gs0
         (srcB, g2) = S.addPermanent piker S.alice g1
-        withChoices = S.withChosenSubtype Subtype.Type.Swamp srcB (S.withChosenSubtype Subtype.Type.Island srcA g2)
+        withChoices = S.withChosenSubtype (Subtype.Type.Listed ListedSubtype.Swamp) srcB (S.withChosenSubtype (Subtype.Type.Listed ListedSubtype.Island) srcA g2)
         gs =
           S.withEffectFromAt srcB landB (Timestamp.MkTimestamp 101) (Modification.ChosenSubtype ChoiceOrdinal.First ChangeMode.Replace SubtypeFamily.BasicLandType) $
             S.withEffectFromAt srcA landA (Timestamp.MkTimestamp 100) (Modification.ChosenSubtype ChoiceOrdinal.First ChangeMode.Replace SubtypeFamily.BasicLandType) withChoices
-    Spec.assertEqWith s "the Island source's land is only an Island" (Projection.subtypesOf landA gs) (Set.singleton Subtype.Type.Island)
-    Spec.assertEqWith s "the Swamp source's land is only a Swamp" (Projection.subtypesOf landB gs) (Set.singleton Subtype.Type.Swamp)
+    Spec.assertEqWith s "the Island source's land is only an Island" (Projection.subtypesOf landA gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Island))
+    Spec.assertEqWith s "the Swamp source's land is only a Swamp" (Projection.subtypesOf landB gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Swamp))
 
   Spec.it s "CR 202.3 SetBasePowerToughness ManaValue sets a Piker to its mana value ({1}{R} = 2)" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -879,7 +881,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     lunar <- S.printingOf s registry "Synthetic Lunar Waste"
     tidal <- S.printingOf s registry "Synthetic Tidal Waste"
     let (lunarId, tidalId, gs) = wasteLoop lunar tidal True
-    Spec.assertEqWith s "the older Lunar Waste applies: Tidal is a Mountain" (Projection.subtypesOf tidalId gs) (Set.singleton Subtype.Type.Mountain)
+    Spec.assertEqWith s "the older Lunar Waste applies: Tidal is a Mountain" (Projection.subtypesOf tidalId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Mountain))
     -- And the loser's effect never applied, so Lunar keeps the subtype it was
     -- printed with -- none. The falsifier for both effects applying.
     Spec.assertEqWith s "and Lunar is untouched" (Projection.subtypesOf lunarId gs) Set.empty
@@ -889,7 +891,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     lunar <- S.printingOf s registry "Synthetic Lunar Waste"
     tidal <- S.printingOf s registry "Synthetic Tidal Waste"
     let (lunarId, tidalId, gs) = wasteLoop lunar tidal False
-    Spec.assertEqWith s "the older Tidal Waste applies: Lunar is an Island" (Projection.subtypesOf lunarId gs) (Set.singleton Subtype.Type.Island)
+    Spec.assertEqWith s "the older Tidal Waste applies: Lunar is an Island" (Projection.subtypesOf lunarId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Island))
     Spec.assertEqWith s "and Tidal is untouched" (Projection.subtypesOf tidalId gs) Set.empty
 
   -- CR 613.1 starts layer 4 from the printed values, so the Moon's setter exists
@@ -904,8 +906,8 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (moonId, tundraId, _, gs) = reflexiveMoon moon tundra bears
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [red, red]) gs) "both lands tap for {R} (CR 305.6)"
-    Spec.assertEqWith s "the Moon is a Mountain" (Projection.subtypesOf moonId gs) (Set.singleton Subtype.Type.Mountain)
-    Spec.assertEqWith s "and so is the Tundra" (Projection.subtypesOf tundraId gs) (Set.singleton Subtype.Type.Mountain)
+    Spec.assertEqWith s "the Moon is a Mountain" (Projection.subtypesOf moonId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Mountain))
+    Spec.assertEqWith s "and so is the Tundra" (Projection.subtypesOf tundraId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Mountain))
 
   -- The other half: CR 613.6 spares only the setter. The Moon's second ability
   -- is layer 4 too, and depends on the setter (CR 613.8a: applying it strips
@@ -928,7 +930,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (plainsId, g1) = S.addPermanent plains S.alice (Setup.emptyGame S.bothPlayers)
         (_, g2) = S.addPermanent verdant S.alice g1
         (_, gs) = S.addPermanent tidal S.alice g2
-    Spec.assertEqWith s "a Forest by Verdant, then an Island by Tidal" (Projection.subtypesOf plainsId gs) (Set.singleton Subtype.Type.Island)
+    Spec.assertEqWith s "a Forest by Verdant, then an Island by Tidal" (Projection.subtypesOf plainsId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Island))
 
   Spec.it s "CR 613.8a/613.8b the same loop under an older Tidal strips Verdant first" $ do
     plains <- S.printingOf s registry "Plains"
@@ -937,7 +939,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (plainsId, g1) = S.addPermanent plains S.alice (Setup.emptyGame S.bothPlayers)
         (_, g2) = S.addPermanent tidal S.alice g1
         (_, gs) = S.addPermanent verdant S.alice g2
-    Spec.assertEqWith s "Verdant never applies: still a Plains" (Projection.subtypesOf plainsId gs) (Set.singleton Subtype.Type.Plains)
+    Spec.assertEqWith s "Verdant never applies: still a Plains" (Projection.subtypesOf plainsId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Plains))
 
   -- CR 613.8a both ways: the land's own layer-4 ability moves it out of Blood
   -- Moon's set, and Blood Moon would strip that ability (CR 305.7). CR 613.8b's
@@ -954,7 +956,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     bloodMoon <- S.printingOf s registry "Blood Moon"
     let (_, g1) = S.addPermanent bloodMoon S.alice (Setup.emptyGame S.bothPlayers)
         (claimId, gs) = S.addPermanent claim S.alice g1
-    Spec.assertEqWith s "the older Blood Moon applies first: a Mountain" (Projection.subtypesOf claimId gs) (Set.singleton Subtype.Type.Mountain)
+    Spec.assertEqWith s "the older Blood Moon applies first: a Mountain" (Projection.subtypesOf claimId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Mountain))
 
   -- CR 613.8b's last sentence at layer 7a: two Elders each read the other's
   -- power, so each depends on the other (CR 613.8a clauses (a), (b) and (c)) and
@@ -1004,8 +1006,8 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         black = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Black)]
     Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice black onPiker)) "the Piker is no land, so it gains no Swamp and nothing of alice's pays {B}"
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice black onForest) "the same Aura on a land does grant it, and CR 305.6 mints the {B}"
-    Spec.assertEqWith s "the Piker keeps its printed types and gains nothing" (Projection.subtypesOf pikerId onPiker) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
-    Spec.assertEqWith s "the Forest gains the Swamp in addition (CR 205.1b)" (Projection.subtypesOf forestId onForest) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Swamp])
+    Spec.assertEqWith s "the Piker keeps its printed types and gains nothing" (Projection.subtypesOf pikerId onPiker) (Set.fromList [Subtype.Type.Listed ListedSubtype.Goblin, Subtype.Type.Listed ListedSubtype.Warrior])
+    Spec.assertEqWith s "the Forest gains the Swamp in addition (CR 205.1b)" (Projection.subtypesOf forestId onForest) (Set.fromList [Subtype.Type.Listed ListedSubtype.Forest, Subtype.Type.Listed ListedSubtype.Swamp])
 
   -- CR 205.3d over the SET, and with it CR 305.7: an object the
   -- correspondence check refuses keeps its rules text as well as its
@@ -1022,15 +1024,15 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let base = Setup.emptyGame S.bothPlayers
         (seerId, g1) = S.addPermanent seer S.alice base
         (lordId, g2) = S.addPermanent lord S.alice g1
-        nonland = S.withEffectAt lordId (Timestamp.MkTimestamp 10) (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Mountain) g2
+        nonland = S.withEffectAt lordId (Timestamp.MkTimestamp 10) (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Mountain)) g2
         land = S.withEffectAt lordId (Timestamp.MkTimestamp 5) (Modification.CardType ChangeMode.InAddition CardType.Land) nonland
         red = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)]
     Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice red nonland)) "the Lord gained no Mountain, so nothing of alice's pays {R}"
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice red land) "made a land first, the same set gives it CR 305.6's {T}: Add {R}"
     Spec.assertEqWith s "the Lord is no land, so CR 305.7 takes nothing and the Seer is still pumped" (Projection.powerOf seerId nonland) (Just 3)
     Spec.assertEqWith s "made a land first, the same set strips the Lord's text and the Seer drops to its printed 2" (Projection.powerOf seerId land) (Just 2)
-    Spec.assertEqWith s "and the Lord gained no Mountain" (Projection.subtypesOf lordId nonland) (Set.singleton Subtype.Type.Merfolk)
-    Spec.assertEqWith s "where the land did (CR 305.7 keeps the creature types)" (Projection.subtypesOf lordId land) (Set.fromList [Subtype.Type.Merfolk, Subtype.Type.Mountain])
+    Spec.assertEqWith s "and the Lord gained no Mountain" (Projection.subtypesOf lordId nonland) (Set.singleton (Subtype.Type.Listed ListedSubtype.Merfolk))
+    Spec.assertEqWith s "where the land did (CR 305.7 keeps the creature types)" (Projection.subtypesOf lordId land) (Set.fromList [Subtype.Type.Listed ListedSubtype.Merfolk, Subtype.Type.Listed ListedSubtype.Mountain])
 
   -- CR 613.7's timestamp order over the add/set pair: neither modification
   -- moves the other's affected set, so CR 613.8 has nothing to reorder. Raw
@@ -1060,7 +1062,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
     let (pacifismId, gs, without) = rootedWardings forest piker pacifism wardings ashaya True
     Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pacifismId gs)) "CR 613.8b: the Wardings wait for Ashaya, so the Pacifism is a land"
-    Spec.assertBool s (Set.member Subtype.Type.Forest (Projection.subtypesOf pacifismId gs)) "and a Forest, the same unit's other part (CR 205.3d)"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Forest) (Projection.subtypesOf pacifismId gs)) "and a Forest, the same unit's other part (CR 205.3d)"
     Spec.assertBool s (not (Set.member CardType.Land (Projection.cardTypesOf pacifismId without))) "and with Ashaya gone the Piker is no land, so the Wardings pass the Pacifism by"
 
   Spec.it s "CR 613.8b the Wardings still wait for Ashaya with the timestamps swapped (Ashaya older)" $ do
@@ -1071,7 +1073,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
     let (pacifismId, gs, _) = rootedWardings forest piker pacifism wardings ashaya False
     Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pacifismId gs)) "still a land, order-independent"
-    Spec.assertBool s (Set.member Subtype.Type.Forest (Projection.subtypesOf pacifismId gs)) "still a Forest, order-independent"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Forest) (Projection.subtypesOf pacifismId gs)) "still a Forest, order-independent"
 
   -- The proving pair for CR 305.7's gate reading an Aura's host at BASE
   -- characteristics (Projection.baseView): read through a full projection, the
@@ -1082,9 +1084,9 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     grove <- S.printingOf s registry "Synthetic Entwined Grove"
     bloodMoon <- S.printingOf s registry "Blood Moon"
     let (growthId, forestId, gs) = entwinedGrove forest wildGrowth grove bloodMoon True
-    Spec.assertEqWith s "the Wild Growth is a Mountain land" (Projection.cardTypesOf growthId gs, Projection.subtypesOf growthId gs) (Set.fromList [CardType.Enchantment, CardType.Land], Set.fromList [Subtype.Type.Aura, Subtype.Type.Mountain])
+    Spec.assertEqWith s "the Wild Growth is a Mountain land" (Projection.cardTypesOf growthId gs, Projection.subtypesOf growthId gs) (Set.fromList [CardType.Enchantment, CardType.Land], Set.fromList [Subtype.Type.Listed ListedSubtype.Aura, Subtype.Type.Listed ListedSubtype.Mountain])
     Spec.assertBool s (Foldable.null (Projection.triggeredAbilitiesOf growthId gs)) "and CR 305.7 took its mana trigger"
-    Spec.assertEqWith s "the basic Forest is untouched" (Projection.subtypesOf forestId gs) (Set.singleton Subtype.Type.Forest)
+    Spec.assertEqWith s "the basic Forest is untouched" (Projection.subtypesOf forestId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Forest))
 
   Spec.it s "CR 613.8b Blood Moon still waits for the Grove with the timestamps swapped (Blood Moon older)" $ do
     forest <- S.printingOf s registry "Forest"
@@ -1092,7 +1094,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     grove <- S.printingOf s registry "Synthetic Entwined Grove"
     bloodMoon <- S.printingOf s registry "Blood Moon"
     let (growthId, _, gs) = entwinedGrove forest wildGrowth grove bloodMoon False
-    Spec.assertEqWith s "still a Mountain land, order-independent" (Projection.cardTypesOf growthId gs, Projection.subtypesOf growthId gs) (Set.fromList [CardType.Enchantment, CardType.Land], Set.fromList [Subtype.Type.Aura, Subtype.Type.Mountain])
+    Spec.assertEqWith s "still a Mountain land, order-independent" (Projection.cardTypesOf growthId gs, Projection.subtypesOf growthId gs) (Set.fromList [CardType.Enchantment, CardType.Land], Set.fromList [Subtype.Type.Listed ListedSubtype.Aura, Subtype.Type.Listed ListedSubtype.Mountain])
     Spec.assertBool s (Foldable.null (Projection.triggeredAbilitiesOf growthId gs)) "still no mana trigger"
 
   -- CR 305.7 / 613.8a: the Grove makes the Mirage a land and sets its subtype, so
@@ -1105,16 +1107,16 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     mirage <- S.printingOf s registry "Convincing Mirage"
     grove <- S.printingOf s registry "Synthetic Entwined Grove"
     let (plainsId, mirageId, gs, without) = mutedMirage plains mirage grove True
-    Spec.assertEqWith s "CR 305.7 the Mirage's ability is gone, so the Plains is a Plains" (Projection.subtypesOf plainsId gs) (Set.singleton Subtype.Type.Plains)
-    Spec.assertEqWith s "the Mirage is a Forest land" (Projection.cardTypesOf mirageId gs, Projection.subtypesOf mirageId gs) (Set.fromList [CardType.Enchantment, CardType.Land], Set.fromList [Subtype.Type.Aura, Subtype.Type.Forest])
-    Spec.assertEqWith s "and without the Grove the Plains is an Island" (Projection.subtypesOf plainsId without) (Set.singleton Subtype.Type.Island)
+    Spec.assertEqWith s "CR 305.7 the Mirage's ability is gone, so the Plains is a Plains" (Projection.subtypesOf plainsId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Plains))
+    Spec.assertEqWith s "the Mirage is a Forest land" (Projection.cardTypesOf mirageId gs, Projection.subtypesOf mirageId gs) (Set.fromList [CardType.Enchantment, CardType.Land], Set.fromList [Subtype.Type.Listed ListedSubtype.Aura, Subtype.Type.Listed ListedSubtype.Forest])
+    Spec.assertEqWith s "and without the Grove the Plains is an Island" (Projection.subtypesOf plainsId without) (Set.singleton (Subtype.Type.Listed ListedSubtype.Island))
 
   Spec.it s "CR 613.8b the Mirage still waits for the Grove with the timestamps swapped (Mirage older)" $ do
     plains <- S.printingOf s registry "Plains"
     mirage <- S.printingOf s registry "Convincing Mirage"
     grove <- S.printingOf s registry "Synthetic Entwined Grove"
     let (plainsId, _, gs, _) = mutedMirage plains mirage grove False
-    Spec.assertEqWith s "the Plains is still a Plains, order-independent" (Projection.subtypesOf plainsId gs) (Set.singleton Subtype.Type.Plains)
+    Spec.assertEqWith s "the Plains is still a Plains, order-independent" (Projection.subtypesOf plainsId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Plains))
 
   -- CR 205.3d / 305.7: the Veil reaches the Mirage, but the Mirage is no land, so
   -- the Veil sets no subtype there and strips nothing. The Mirage still makes
@@ -1125,9 +1127,9 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     mirage <- S.printingOf s registry "Convincing Mirage"
     veil <- S.printingOf s registry "Synthetic Muddled Veil"
     let (forestId, urborgId, mirageId, gs) = veiledMirage forest urborg mirage veil False
-    Spec.assertEqWith s "CR 305.7 Urborg's ability is gone, so the Forest is only a Forest" (Projection.subtypesOf forestId gs) (Set.singleton Subtype.Type.Forest)
-    Spec.assertEqWith s "Urborg is a Plains" (Projection.subtypesOf urborgId gs) (Set.singleton Subtype.Type.Plains)
-    Spec.assertEqWith s "CR 205.3d the Mirage is no land and no Mountain" (Projection.cardTypesOf mirageId gs, Projection.subtypesOf mirageId gs) (Set.singleton CardType.Enchantment, Set.singleton Subtype.Type.Aura)
+    Spec.assertEqWith s "CR 305.7 Urborg's ability is gone, so the Forest is only a Forest" (Projection.subtypesOf forestId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Forest))
+    Spec.assertEqWith s "Urborg is a Plains" (Projection.subtypesOf urborgId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Plains))
+    Spec.assertEqWith s "CR 205.3d the Mirage is no land and no Mountain" (Projection.cardTypesOf mirageId gs, Projection.subtypesOf mirageId gs) (Set.singleton CardType.Enchantment, Set.singleton (Subtype.Type.Listed ListedSubtype.Aura))
 
   Spec.it s "CR 205.3d the Veil still strips nothing with the timestamps swapped (Veil older)" $ do
     forest <- S.printingOf s registry "Forest"
@@ -1135,7 +1137,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     mirage <- S.printingOf s registry "Convincing Mirage"
     veil <- S.printingOf s registry "Synthetic Muddled Veil"
     let (forestId, _, _, gs) = veiledMirage forest urborg mirage veil True
-    Spec.assertEqWith s "the Forest is still only a Forest, order-independent" (Projection.subtypesOf forestId gs) (Set.singleton Subtype.Type.Forest)
+    Spec.assertEqWith s "the Forest is still only a Forest, order-independent" (Projection.subtypesOf forestId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Forest))
 
   Spec.it s "CR 305.7 Synthetic Muddled Veil on a land makes it a Mountain" $ do
     plains <- S.printingOf s registry "Plains"
@@ -1143,7 +1145,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (plainsId, g0) = S.addPermanent plains S.alice (Setup.emptyGame S.bothPlayers)
         (veilId, g1) = S.addPermanent veil S.alice g0
         gs = S.attach veilId plainsId g1
-    Spec.assertEqWith s "the Plains is a Mountain" (Projection.subtypesOf plainsId gs) (Set.singleton Subtype.Type.Mountain)
+    Spec.assertEqWith s "the Plains is a Mountain" (Projection.subtypesOf plainsId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Mountain))
 
   -- The proving case for `resolve` reading a peer's attachments off its running
   -- board: read through a full projection, the Bonesplitter is re-projected from
@@ -1154,7 +1156,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     pacifism <- S.printingOf s registry "Pacifism"
     trellis <- S.printingOf s registry "Synthetic Gilded Trellis"
     let (splitterId, enchanted, bare) = gildedTrellis piker bonesplitter pacifism trellis
-    Spec.assertEqWith s "with Pacifism on the Piker, the Bonesplitter is a Forest land" (Projection.cardTypesOf splitterId enchanted, Projection.subtypesOf splitterId enchanted) (Set.fromList [CardType.Artifact, CardType.Land], Set.fromList [Subtype.Type.Equipment, Subtype.Type.Forest])
+    Spec.assertEqWith s "with Pacifism on the Piker, the Bonesplitter is a Forest land" (Projection.cardTypesOf splitterId enchanted, Projection.subtypesOf splitterId enchanted) (Set.fromList [CardType.Artifact, CardType.Land], Set.fromList [Subtype.Type.Listed ListedSubtype.Equipment, Subtype.Type.Listed ListedSubtype.Forest])
     Spec.assertEqWith s "and with no Aura there, it stays an artifact" (Projection.cardTypesOf splitterId bare) (Set.singleton CardType.Artifact)
 
   -- CR 613.8a clause (b)'s last limb, reached without moving any affected
@@ -1218,8 +1220,8 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
     march <- S.printingOf s registry "March of the Machines"
     let (wurmId, vehicleId, gs) = bannerVehicle banner wurm kenrith dreadnought (Just march)
-    Spec.assertEqWith s "CR 613.8b: Kenrith's Transformation, March, then the Banner: an Elk Giant" (Projection.subtypesOf wurmId gs) (Set.fromList [Subtype.Type.Elk, Subtype.Type.Giant])
-    Spec.assertEqWith s "the Vehicle, animated at its printed 7, is a Giant too" (Projection.subtypesOf vehicleId gs) (Set.fromList [Subtype.Type.Vehicle, Subtype.Type.Giant])
+    Spec.assertEqWith s "CR 613.8b: Kenrith's Transformation, March, then the Banner: an Elk Giant" (Projection.subtypesOf wurmId gs) (Set.fromList [Subtype.Type.Listed ListedSubtype.Elk, Subtype.Type.Listed ListedSubtype.Giant])
+    Spec.assertEqWith s "the Vehicle, animated at its printed 7, is a Giant too" (Projection.subtypesOf vehicleId gs) (Set.fromList [Subtype.Type.Listed ListedSubtype.Vehicle, Subtype.Type.Listed ListedSubtype.Giant])
 
   -- The control: no March, so nothing waits and CR 613.7's timestamp order puts
   -- the Banner's Giant before the Elk setter wipes it (CR 205.1a).
@@ -1229,8 +1231,8 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     kenrith <- S.printingOf s registry "Kenrith's Transformation"
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
     let (wurmId, vehicleId, gs) = bannerVehicle banner wurm kenrith dreadnought Nothing
-    Spec.assertEqWith s "timestamp order: the Banner, then the Elk setter" (Projection.subtypesOf wurmId gs) (Set.singleton Subtype.Type.Elk)
-    Spec.assertEqWith s "the uncrewed Vehicle has no power, so is no Giant (CR 208.3)" (Projection.subtypesOf vehicleId gs) (Set.singleton Subtype.Type.Vehicle)
+    Spec.assertEqWith s "timestamp order: the Banner, then the Elk setter" (Projection.subtypesOf wurmId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Elk))
+    Spec.assertEqWith s "the uncrewed Vehicle has no power, so is no Giant (CR 208.3)" (Projection.subtypesOf vehicleId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Vehicle))
 
   -- CR 613.8a clause (b)'s "what it applies to", moved by an ABILITY; see
   -- ascentGond for the board.
@@ -1272,7 +1274,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (ogreId, pikerId, gs) = ogreConversionNexus ogre piker conversion nexus True
     Spec.assertBool s (Set.member CardType.Artifact (Projection.cardTypesOf ogreId gs)) "CR 613.8b: the Conversion waits for the Nexus, so the Ogre is an artifact"
     Spec.assertBool s (not (Set.member CardType.Artifact (Projection.cardTypesOf pikerId gs))) "the vanilla Piker has no activated ability, so the Conversion passes it by"
-    Spec.assertBool s (Set.member Subtype.Type.Demon (Projection.subtypesOf ogreId gs)) "and the Nexus still made the Ogre a Demon"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Demon) (Projection.subtypesOf ogreId gs)) "and the Nexus still made the Ogre a Demon"
 
   -- The dependency overrides CR 613.7, so the answer is the same with the
   -- timestamps swapped. This board passes on timestamp order alone, which is why
@@ -1341,14 +1343,14 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     changeling <- S.printingOf s registry "Woodland Changeling"
     let (oid, gs) = S.addPermanent changeling S.alice (Setup.emptyGame S.bothPlayers)
         subtypes = Projection.subtypesOf oid gs
-    Spec.assertBool s (Set.member Subtype.Type.Shapeshifter subtypes) "still its printed Shapeshifter"
-    Spec.assertBool s (Set.member Subtype.Type.Merfolk subtypes) "a Merfolk"
-    Spec.assertBool s (Set.member Subtype.Type.Goblin subtypes) "a Goblin"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Shapeshifter) subtypes) "still its printed Shapeshifter"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Merfolk) subtypes) "a Merfolk"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Goblin) subtypes) "a Goblin"
     -- CR 205.3m is the family rule 702.73a names, so the other families of CR
     -- 205.3 stay out: an "every subtype" reading would make it a land.
-    Spec.assertBool s (not (Set.member Subtype.Type.Island subtypes)) "not a land type"
-    Spec.assertBool s (not (Set.member Subtype.Type.Equipment subtypes)) "not an artifact type"
-    Spec.assertBool s (not (Set.member Subtype.Type.Aura subtypes)) "not an enchantment type"
+    Spec.assertBool s (not (Set.member (Subtype.Type.Listed ListedSubtype.Island) subtypes)) "not a land type"
+    Spec.assertBool s (not (Set.member (Subtype.Type.Listed ListedSubtype.Equipment) subtypes)) "not an artifact type"
+    Spec.assertBool s (not (Set.member (Subtype.Type.Listed ListedSubtype.Aura) subtypes)) "not an enchantment type"
 
   -- CR 702.73a says the ability "works everywhere". OFF the battlefield that is
   -- the SAME route as on it -- the projection fold, whose layer 4 seeds
@@ -1365,11 +1367,11 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     -- reddens if it stops being (see the CR 613.3 case above for the other half
     -- of that function's proof).
     let (gid, gs) = S.addGraveyardCard changeling S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertBool s (Set.member Subtype.Type.Merfolk (Projection.subtypesOf gid gs)) "a Merfolk in a graveyard"
-    Spec.assertBool s (not (Set.member Subtype.Type.Island (Projection.subtypesOf gid gs))) "and still not a land type"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Merfolk) (Projection.subtypesOf gid gs)) "a Merfolk in a graveyard"
+    Spec.assertBool s (not (Set.member (Subtype.Type.Listed ListedSubtype.Island) (Projection.subtypesOf gid gs))) "and still not a land type"
     -- The printed-face builder, which answers the same way for its own reason.
-    Spec.assertBool s (Set.member Subtype.Type.Merfolk (Filter.subtypes view)) "a Merfolk off viewOfCard too"
-    Spec.assertBool s (not (Set.member Subtype.Type.Island (Filter.subtypes view))) "and no land type there either"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Merfolk) (Filter.subtypes view)) "a Merfolk off viewOfCard too"
+    Spec.assertBool s (not (Set.member (Subtype.Type.Listed ListedSubtype.Island) (Filter.subtypes view))) "and no land type there either"
 
   -- CR 612.1 reaching CR 305.7's ability strip, which
   -- Projection.landTypesSettled answers. The layer fold decides what a
@@ -1396,16 +1398,16 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         -- Mountains are Plains" becomes "All Islands are Plains". The Estuary's
         -- printed type line still says Mountain, so the rewritten clause no longer
         -- names it.
-        hacked = S.withEffectAt conversionId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) printed
+        hacked = S.withEffectAt conversionId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Mountain)) (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Island)))) printed
         -- The anti-vacuity control: with no Conversion at all the Estuary's
         -- ability plainly works, so "the Forest is a Swamp" below is the strip
         -- lifting rather than the card doing nothing either way.
         alone = g2
-    Spec.assertBool s (Set.member Subtype.Type.Swamp (Projection.subtypesOf forestId alone)) "with no Conversion the Estuary makes the Forest a Swamp"
-    Spec.assertBool s (Set.member Subtype.Type.Forest (Projection.subtypesOf forestId printed)) "under the printed Conversion the Forest is untouched"
-    Spec.assertBool s (not (Set.member Subtype.Type.Swamp (Projection.subtypesOf forestId printed))) "because CR 305.7 stripped the Estuary's ability"
-    Spec.assertBool s (Set.member Subtype.Type.Swamp (Projection.subtypesOf forestId hacked)) "under the hacked one the ability is live again"
-    Spec.assertBool s (not (Set.member Subtype.Type.Forest (Projection.subtypesOf forestId hacked))) "and CR 305.7's set replaced the old land type"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Swamp) (Projection.subtypesOf forestId alone)) "with no Conversion the Estuary makes the Forest a Swamp"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Forest) (Projection.subtypesOf forestId printed)) "under the printed Conversion the Forest is untouched"
+    Spec.assertBool s (not (Set.member (Subtype.Type.Listed ListedSubtype.Swamp) (Projection.subtypesOf forestId printed))) "because CR 305.7 stripped the Estuary's ability"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Swamp) (Projection.subtypesOf forestId hacked)) "under the hacked one the ability is live again"
+    Spec.assertBool s (not (Set.member (Subtype.Type.Listed ListedSubtype.Forest) (Projection.subtypesOf forestId hacked))) "and CR 305.7's set replaced the old land type"
 
   -- CR 111.3: a token is not a card, and nothing in CR 613 changes that -- so
   -- Not IsToken reads no projected aspect and no ordering turns on it.
@@ -1417,7 +1419,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (_, pikerId, tokenId, _, gs) = ashayaBloodMoon forest piker ashaya bloodMoon True
     Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pikerId gs)) "the nontoken Piker was animated"
     Spec.assertBool s (not (Set.member CardType.Land (Projection.cardTypesOf tokenId gs))) "the token copy of it was not"
-    Spec.assertBool s (not (Set.member Subtype.Type.Mountain (Projection.subtypesOf tokenId gs))) "so Blood Moon never reaches the token"
+    Spec.assertBool s (not (Set.member (Subtype.Type.Listed ListedSubtype.Mountain) (Projection.subtypesOf tokenId gs))) "so Blood Moon never reaches the token"
 
   -- CR 604.3 / 613.4a: Ashaya's own */* is a characteristic-defining ability
   -- counting lands you control, and it counts the lands her OTHER ability
@@ -1441,7 +1443,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   -- land type and grants no intrinsic mana ability (Parun.ManaSpec pins that
   -- half).
   Spec.it s "CR 205.3i a land type is a land type and a creature type is not" $
-    Spec.assertEqWith s "Forest, Mountain and Desert in, Goblin and Wall out" (fmap Subtype.isLandType [Subtype.Type.Forest, Subtype.Type.Mountain, Subtype.Type.Desert, Subtype.Type.Goblin, Subtype.Type.Wall]) [True, True, True, False, False]
+    Spec.assertEqWith s "Forest, Mountain and Desert in, Goblin and Wall out" (fmap Subtype.isLandType [Subtype.Type.Listed ListedSubtype.Forest, Subtype.Type.Listed ListedSubtype.Mountain, Subtype.Type.Listed ListedSubtype.Desert, Subtype.Type.Listed ListedSubtype.Goblin, Subtype.Type.Listed ListedSubtype.Wall]) [True, True, True, False, False]
 
   -- CR 205.3m's list, the other half of the pair, and the classification the
   -- layer-4 CreatureSubtype Replace arm folds with. The two are complements, not
@@ -1454,12 +1456,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith
       s
       "Frog, Wraith and Elemental in; Forest and Desert out"
-      (fmap Subtype.isCreatureType [Subtype.Type.Frog, Subtype.Type.Wraith, Subtype.Type.Elemental, Subtype.Type.Forest, Subtype.Type.Desert])
+      (fmap Subtype.isCreatureType [Subtype.Type.Listed ListedSubtype.Frog, Subtype.Type.Listed ListedSubtype.Wraith, Subtype.Type.Listed ListedSubtype.Elemental, Subtype.Type.Listed ListedSubtype.Forest, Subtype.Type.Listed ListedSubtype.Desert])
       [True, True, True, False, False]
     Spec.assertEqWith
       s
       "and the four other families are out too"
-      (fmap Subtype.isCreatureType [Subtype.Type.Aura, Subtype.Type.Equipment, Subtype.Type.Jace, Subtype.Type.Arcane])
+      (fmap Subtype.isCreatureType [Subtype.Type.Listed ListedSubtype.Aura, Subtype.Type.Listed ListedSubtype.Equipment, Subtype.Type.Listed ListedSubtype.Jace, Subtype.Type.Listed ListedSubtype.Arcane])
       [False, False, False, False]
 
   Spec.it s "CR 612 hacking Blood Moon is order-independent (hack older)" $ do
@@ -1470,8 +1472,8 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         (bloodMoonId, g2) = S.addPermanent bloodMoon S.alice g1
         -- Timestamp 1 is older than Blood Moon's own object timestamp; the
         -- outcome must not change.
-        gs = S.withEffectAt bloodMoonId (Timestamp.MkTimestamp 1) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) g2
-    Spec.assertEqWith s "nonbasic land is Island, order-independent" (Projection.subtypesOf nonbasicId gs) (Set.singleton Subtype.Type.Island)
+        gs = S.withEffectAt bloodMoonId (Timestamp.MkTimestamp 1) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Mountain)) (TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Island)))) g2
+    Spec.assertEqWith s "nonbasic land is Island, order-independent" (Projection.subtypesOf nonbasicId gs) (Set.singleton (Subtype.Type.Listed ListedSubtype.Island))
 
   -- Layer 2 before layer 6, pinned with a bare layer-6 LoseAllAbilities on
   -- the Aura itself because nothing in the pool strips an AURA's abilities.
@@ -1498,9 +1500,9 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
     let (pikerId, gs0) = S.addPermanent piker S.bob (S.landsInPlay mountain 1)
-        gsA = withDynamicEffect (Affected.Matching (Filter.Type.HasCardType CardType.Land)) (Timestamp.MkTimestamp 10) (Modification.LandSubtype ChangeMode.InAddition Subtype.Type.Swamp) gs0
+        gsA = withDynamicEffect (Affected.Matching (Filter.Type.HasCardType CardType.Land)) (Timestamp.MkTimestamp 10) (Modification.LandSubtype ChangeMode.InAddition (Subtype.Type.Listed ListedSubtype.Swamp)) gs0
         gs = S.withEffectAt pikerId (Timestamp.MkTimestamp 20) (Modification.CardType ChangeMode.InAddition CardType.Land) gsA
-    Spec.assertBool s (Set.member Subtype.Type.Swamp (Projection.subtypesOf pikerId gs)) "the newer land-maker applied first, so the Swamp lands"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Swamp) (Projection.subtypesOf pikerId gs)) "the newer land-maker applied first, so the Swamp lands"
 
   -- CR 613.7 surviving underneath CR 613.8. B makes the Piker a land at
   -- timestamp 20 and A adds a Swamp to a FIXED set (the Piker) at timestamp
@@ -1514,9 +1516,9 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (pikerId, gs0) = S.addPermanent piker S.bob (S.landsInPlay mountain 1)
         animated = S.withEffectAt pikerId (Timestamp.MkTimestamp 5) (Modification.CardType ChangeMode.InAddition CardType.Land) gs0
-        gsA = S.withEffectAt pikerId (Timestamp.MkTimestamp 10) (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Swamp) animated
-        gs = S.withEffectAt pikerId (Timestamp.MkTimestamp 20) (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Forest) gsA
-    Spec.assertEqWith s "the later LandSubtype Replace wins, and only the land types moved" (Projection.subtypesOf pikerId gs) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Goblin, Subtype.Type.Warrior])
+        gsA = S.withEffectAt pikerId (Timestamp.MkTimestamp 10) (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Swamp)) animated
+        gs = S.withEffectAt pikerId (Timestamp.MkTimestamp 20) (Modification.LandSubtype ChangeMode.Replace (Subtype.Type.Listed ListedSubtype.Forest)) gsA
+    Spec.assertEqWith s "the later LandSubtype Replace wins, and only the land types moved" (Projection.subtypesOf pikerId gs) (Set.fromList [Subtype.Type.Listed ListedSubtype.Forest, Subtype.Type.Listed ListedSubtype.Goblin, Subtype.Type.Listed ListedSubtype.Warrior])
 
   -- CR 613.8b's last sentence: only a dependency loop's own members escape
   -- the dependency rule. Three effects on a Forest, all layer 4:
@@ -1535,12 +1537,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         landId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
           i : _ -> i
           [] -> ObjectId.MkObjectId 999
-        withC = withDynamicEffect (Affected.Matching (Filter.Type.HasSubtype Subtype.Type.Swamp)) (Timestamp.MkTimestamp 10) (Modification.LandSubtype ChangeMode.InAddition Subtype.Type.Mountain) gs0
-        withA = withDynamicEffect (Affected.Matching (Filter.Type.Not (Filter.Type.HasCardType CardType.Creature))) (Timestamp.MkTimestamp 20) (Modification.LandSubtype ChangeMode.InAddition Subtype.Type.Swamp) withC
-        gs = withDynamicEffect (Affected.Matching (Filter.Type.Not (Filter.Type.HasSubtype Subtype.Type.Swamp))) (Timestamp.MkTimestamp 30) (Modification.CardType ChangeMode.InAddition CardType.Creature) withA
+        withC = withDynamicEffect (Affected.Matching (Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Swamp))) (Timestamp.MkTimestamp 10) (Modification.LandSubtype ChangeMode.InAddition (Subtype.Type.Listed ListedSubtype.Mountain)) gs0
+        withA = withDynamicEffect (Affected.Matching (Filter.Type.Not (Filter.Type.HasCardType CardType.Creature))) (Timestamp.MkTimestamp 20) (Modification.LandSubtype ChangeMode.InAddition (Subtype.Type.Listed ListedSubtype.Swamp)) withC
+        gs = withDynamicEffect (Affected.Matching (Filter.Type.Not (Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Swamp)))) (Timestamp.MkTimestamp 30) (Modification.CardType ChangeMode.InAddition CardType.Creature) withA
         subtypes = Projection.subtypesOf landId gs
-    Spec.assertBool s (Set.member Subtype.Type.Swamp subtypes) "A applied: the Forest is a Swamp"
-    Spec.assertBool s (Set.member Subtype.Type.Mountain subtypes) "and C, which was only waiting on the loop, still got its turn"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Swamp) subtypes) "A applied: the Forest is a Swamp"
+    Spec.assertBool s (Set.member (Subtype.Type.Listed ListedSubtype.Mountain) subtypes) "and C, which was only waiting on the loop, still got its turn"
     Spec.assertBool s (not (Projection.isCreatureOf landId gs)) "B lost its window once A applied, so this is no creature"
 
   -- CR 613.8a through a KEYWORD: filterReads maps Filter.HasKeyword to the
@@ -1692,7 +1694,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs = unstamped {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setCopy snapshot (Object.bindings o)}) clone (GameState.objects unstamped)}
     Spec.assertEqWith s "stamped as a copy of a Goblin, alice controls it (CR 613.2c)" (Projection.controllerOf clone gs) (Just S.alice)
     Spec.assertEqWith s "unstamped, the Hill Giant is bob's" (Projection.controllerOf clone unstamped) (Just S.bob)
-    Spec.assertEqWith s "and the copy is a Goblin, which is what puts it in the set" (Projection.subtypesOf clone gs) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
+    Spec.assertEqWith s "and the copy is a Goblin, which is what puts it in the set" (Projection.subtypesOf clone gs) (Set.fromList [Subtype.Type.Listed ListedSubtype.Goblin, Subtype.Type.Listed ListedSubtype.Warrior])
 
   -- The unit half of #1512: one board, two filters, two answers. The filter is
   -- the card's, so the same battlefield offers the creature to Clone's "any
@@ -1789,7 +1791,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let face = S.combinedFace mountain
         view = Projection.viewOfCard face
     Spec.assertBool s (Set.member CardType.Land (Filter.cardTypes view)) "is a land"
-    Spec.assertBool s (Set.member Supertype.Basic (Filter.supertypes view)) "is basic"
+    Spec.assertBool s (Set.member (Supertype.Listed ListedSupertype.Basic) (Filter.supertypes view)) "is basic"
     Spec.assertEqWith s "no power off battlefield -- a land has no printed power box" (Filter.power view) Nothing
     Spec.assertEqWith s "no controller off battlefield" (Filter.controller view) Nothing
 
@@ -2222,8 +2224,8 @@ supertypeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regi
 supertypeSpec s registry = Spec.describe s "Supertype" $ do
   Spec.it s "CR 205.4b Arcum's Weathervane takes snow off a Snow-Covered Mountain and leaves basic" $ do
     (before, after) <- weathervaneChain s registry "Snow-Covered Mountain" 0
-    Spec.assertEqWith s "it starts basic and snow" before (Set.fromList [Supertype.Basic, Supertype.Snow])
-    Spec.assertEqWith s "and ends basic alone" after (Set.singleton Supertype.Basic)
+    Spec.assertEqWith s "it starts basic and snow" before (Set.fromList [Supertype.Listed ListedSupertype.Basic, Supertype.Listed ListedSupertype.Snow])
+    Spec.assertEqWith s "and ends basic alone" after (Set.singleton (Supertype.Listed ListedSupertype.Basic))
 
 -- Put the named land and an Arcum's Weathervane onto alice's battlefield with
 -- enough Forests to pay the {2}, activate the Weathervane's ability at `which`

@@ -14,6 +14,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
@@ -33,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.DeclarationTrigger" $ do
     CommonSpec.assertCodec
       s
       DeclarationTrigger.codec
-      (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.Opponent (Just (AttackCount.MkAttackCount AttackMeasure.Creatures 1 (Filter.HasSubtype Subtype.Bird))) TriggerFrequency.EveryTime Nothing Batching.EachOccurrence)
+      (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.Opponent (Just (AttackCount.MkAttackCount AttackMeasure.Creatures 1 (Filter.HasSubtype (Subtype.Listed ListedSubtype.Bird)))) TriggerFrequency.EveryTime Nothing Batching.EachOccurrence)
       " {\"player\":\"Opponent\",\"attackers\":{\"floor\":1,\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Bird\"}}} "
   -- Desert Were-Worm's "for the first time each turn".
   Spec.it s "a first-time frequency writes its key" $

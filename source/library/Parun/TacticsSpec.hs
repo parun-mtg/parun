@@ -36,6 +36,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -197,11 +198,11 @@ spec s registry =
       let pirates = ["Fathom Fleet Captain", "Fathom Fleet Captain", "Grizzly Bears"]
           table :: [(String, String, [String], [String], [String], SubtypeFamily.SubtypeFamily, Maybe Subtype.Subtype)]
           table =
-            [ ("the Courtyard names Pirate or Human", "Secluded Courtyard", [], pirates <> ["Kitesail Freebooter", "Rigging Runner"], [], SubtypeFamily.CreatureType, Just Subtype.Pirate),
-              ("a creature on the battlefield counts for more", "Secluded Courtyard", ["Hill Giant"], ["Grizzly Bears", "Grizzly Bears"], [], SubtypeFamily.CreatureType, Just Subtype.Giant),
-              ("the Plague names the opponent's Bear", "Engineered Plague", ["Hill Giant"], pirates, ["Hill Giant", "Grizzly Bears"], SubtypeFamily.CreatureType, Just Subtype.Bear),
-              ("Extinction names the opponent's Bear", "Extinction", ["Hill Giant"], pirates, ["Hill Giant", "Grizzly Bears"], SubtypeFamily.CreatureType, Just Subtype.Bear),
-              ("CR 305.6 an Island for blue cards", "Thran Portal", [], ["Wind Drake"], [], SubtypeFamily.BasicLandType, Just Subtype.Island)
+            [ ("the Courtyard names Pirate or Human", "Secluded Courtyard", [], pirates <> ["Kitesail Freebooter", "Rigging Runner"], [], SubtypeFamily.CreatureType, Just (Subtype.Listed ListedSubtype.Pirate)),
+              ("a creature on the battlefield counts for more", "Secluded Courtyard", ["Hill Giant"], ["Grizzly Bears", "Grizzly Bears"], [], SubtypeFamily.CreatureType, Just (Subtype.Listed ListedSubtype.Giant)),
+              ("the Plague names the opponent's Bear", "Engineered Plague", ["Hill Giant"], pirates, ["Hill Giant", "Grizzly Bears"], SubtypeFamily.CreatureType, Just (Subtype.Listed ListedSubtype.Bear)),
+              ("Extinction names the opponent's Bear", "Extinction", ["Hill Giant"], pirates, ["Hill Giant", "Grizzly Bears"], SubtypeFamily.CreatureType, Just (Subtype.Listed ListedSubtype.Bear)),
+              ("CR 305.6 an Island for blue cards", "Thran Portal", [], ["Wind Drake"], [], SubtypeFamily.BasicLandType, Just (Subtype.Listed ListedSubtype.Island))
             ]
       Foldable.for_ table $ \(what, source, others, library, theirs, family, expected) -> do
         (gs, oid) <- choosing s registry source others [] library theirs

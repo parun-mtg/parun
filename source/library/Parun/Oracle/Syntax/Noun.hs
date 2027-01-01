@@ -62,6 +62,8 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LetterPlace as LetterPlace
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -392,21 +394,21 @@ adjectiveWords =
         -- Treacherous Trapezist's reminder text.
         (Text.pack "alliterative", Filter.NameAlliterates)
       ]
-        <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
-        <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
+        <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) Supertype.every
+        <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) Supertype.every
         <> [(Text.pack "nontoken", Filter.Not Filter.IsToken), (Text.pack "noncommander", Filter.Not Filter.IsCommander), (Text.pack "non-outlaw", Filter.Not Oracle.Filter.outlawFilter)]
         <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound]
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "monocolored", colorCount Comparison.Exactly 1), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
         -- CR 301.5a, CR 303.4b, CR 700.9.
-        <> [(Text.pack "enchanted", enchanted), (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)), (Text.pack "modified", Oracle.Filter.modifiedFilter), (Text.pack "transformed", Filter.Transformed)]
-        <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) [minBound .. maxBound]
+        <> [(Text.pack "enchanted", enchanted), (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment))), (Text.pack "modified", Oracle.Filter.modifiedFilter), (Text.pack "transformed", Filter.Transformed)]
+        <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) Subtype.every
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
 
 -- | Whether an Aura is attached (CR 303.4b).
 enchanted :: Conjunct
-enchanted = Filter.HasAttached (Filter.HasSubtype Subtype.Aura)
+enchanted = Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura))
 
 -- | So many colors (CR 105.2).
 colorCount :: Comparison.Comparison -> Integer -> Conjunct
@@ -461,7 +463,7 @@ nounsSpelled number =
         Oracle.Filter.Plural -> Oracle.Filter.pluralOf t
    in Grammar.spelled
         ( fmap (\t -> (Oracle.Filter.cardType number t, Filter.HasCardType t)) [minBound .. maxBound]
-            <> fmap (\s -> (inflected (Subtype.subtypeWord s), Filter.HasSubtype s)) [minBound .. maxBound]
+            <> fmap (\s -> (inflected (Subtype.subtypeWord s), Filter.HasSubtype s)) Subtype.every
             <> [(inflected (Text.pack "token"), Filter.IsToken), (inflected (Text.pack "commander"), Filter.IsCommander), (inflected (Text.pack "outlaw"), Oracle.Filter.outlawFilter)]
         )
 
@@ -741,14 +743,14 @@ qualifiers kind number =
       parity = Grammar.choice (fmap (\(w, p) -> Grammar.exactly (w <> " mana value") (Filter.MeasureParity Measure.ManaValue (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)] <> fmap (\(w, p) -> Grammar.exactly (w <> " number of words in its name") (Filter.MeasureParity Measure.NameWords (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)])
       -- What is attached to it.
       worn =
-        let aura = Filter.HasSubtype Subtype.Aura
+        let aura = Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)
             yours = Filter.HasAttached (Filter.And [aura, holder PlayerRelation.You])
             (first, second) = case number of
               Oracle.Filter.Singular -> ("enchanted by an Aura you control", "enchanted by Auras you control")
               Oracle.Filter.Plural -> ("enchanted by Auras you control", "enchanted by an Aura you control")
          in Grammar.choice
               [ Scope.rarely (Grammar.exactly "enchanted" enchanted),
-                Grammar.exactly "enchanted or equipped" (Filter.HasAttached (Filter.Or [aura, Filter.HasSubtype Subtype.Equipment])),
+                Grammar.exactly "enchanted or equipped" (Filter.HasAttached (Filter.Or [aura, Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)])),
                 Grammar.exactly first yours,
                 Scope.rarely (Grammar.exactly second yours)
               ]
@@ -766,7 +768,7 @@ qualifiers kind number =
               (Card, Oracle.Filter.Plural) -> [Grammar.exactly "basic land cards" basicLand]
               (Permanent, Oracle.Filter.Singular) -> [Grammar.exactly "a basic land" basicLand]
               _ -> []
-      basicLand = Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]
+      basicLand = Filter.And [Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic), Filter.HasCardType CardType.Land]
       -- CR 716.2, CR 400.7d.
       native = case number of
         Oracle.Filter.Singular -> [wearing, Grammar.exactly " that wasn't cast from your hand" uncast]

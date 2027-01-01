@@ -15,6 +15,8 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
@@ -60,12 +62,12 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
       ManaUnit.codec
       ManaUnit.MkManaUnit
         { ManaUnit.manaType = ManaType.Colored Color.Red,
-          ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow),
+          ManaUnit.tags = Set.singleton (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)),
           ManaUnit.retention = ManaRetention.UntilEndOfTurn,
           ManaUnit.restrictions = Set.singleton (ManaRestriction.onlyCasts (Filter.HasCardType CardType.Creature)),
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger = Nothing,
-          ManaUnit.sourceChoices = Just SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.singleton Color.Red, SourceChoices.subtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Goblin)), SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
+          ManaUnit.sourceChoices = Just SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.singleton Color.Red, SourceChoices.subtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) (Subtype.Listed ListedSubtype.Goblin))), SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
           ManaUnit.sourceLastExiled = Just (ObjectId.MkObjectId 7),
           ManaUnit.producer = Nothing,
           ManaUnit.undecided = False

@@ -42,6 +42,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -315,7 +316,7 @@ seatSpecified controller attached kept = case attached of
             [only] -> Just only
             _ -> picked >>= \host -> Foldable.find ((== Just host) . Recipient.objectOf) legalHosts
         )
-    let unhostable (oid, host) = Maybe.isNothing host && Set.member Subtype.Aura (Projection.subtypesOf oid minted)
+    let unhostable (oid, host) = Maybe.isNothing host && Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf oid minted)
     if Foldable.any unhostable hosts
       then pure False
       else do

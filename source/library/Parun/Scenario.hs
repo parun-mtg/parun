@@ -196,7 +196,9 @@ import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Stop as Stop
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypesAre as SubtypesAre
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Taking as Taking
 import qualified Parun.Types.TappedIs as TappedIs
 import qualified Parun.Types.TargetCount as TargetCount
@@ -2065,7 +2067,7 @@ observe gs asked check = case check of
   Check.Subtypes (SubtypesAre.MkSubtypesAre ref subtypes) -> do
     oid <- resolveObject ref gs
     let actual = Projection.subtypesOf oid gs
-    pure (if actual == subtypes then Nothing else Just (Text.pack (show (Set.toList actual))))
+    pure (if actual == subtypes then Nothing else Just (Text.pack (show (fmap Subtype.name (Set.toList actual)))))
   -- The projected names (CR 707.2's copiable values), never the printed card's.
   Check.Names (NamesAre.MkNamesAre ref names) -> do
     oid <- resolveObject ref gs
@@ -2571,7 +2573,7 @@ renderView gs asked viewIs =
             secretly verb c = do
               chooser <- labelOf (SecretChoice.player c)
               what <- case SecretChoice.choice c of
-                AnnouncedChoice.MkSubtype subtype -> pure (Text.pack (show subtype))
+                AnnouncedChoice.MkSubtype subtype -> pure (Text.pack (Subtype.name subtype))
                 AnnouncedChoice.MkNumber n -> pure (Text.pack (show n))
                 AnnouncedChoice.MkCard oid -> describeObject gs oid
                 AnnouncedChoice.MkPlayer picked -> Label.unwrap <$> labelOf picked
@@ -2688,7 +2690,7 @@ renderView gs asked viewIs =
           _ -> failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs an object or a player") Seq.empty)
         View.Supertypes -> do
           oid <- needObject
-          pure (ReplyType.Array (fmap (ReplyType.Text . Text.pack . show) (Set.toList (Projection.supertypesOf oid gs))))
+          pure (ReplyType.Array (fmap (ReplyType.Text . Text.pack . Supertype.name) (Set.toList (Projection.supertypesOf oid gs))))
         View.CommanderDamage -> do
           pid <- needPlayer
           let dealt = foldMap (Map.toList . Player.commanderDamage) (Map.lookup pid (GameState.players gs))

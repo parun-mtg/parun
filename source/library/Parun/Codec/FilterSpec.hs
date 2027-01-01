@@ -63,6 +63,8 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaCost as ManaCost
@@ -142,7 +144,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.HasSupertype Supertype.Basic)
+      (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic))
       " {\"type\":\"HasSupertype\",\"value\":\"Basic\"} "
   Spec.it s "HasColor" $
     CommonSpec.assertCodec
@@ -154,7 +156,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.HasSubtype Subtype.Mountain)
+      (Filter.HasSubtype (Subtype.Listed ListedSubtype.Mountain))
       " {\"type\":\"HasSubtype\",\"value\":\"Mountain\"} "
   Spec.it s "HasName" $
     CommonSpec.assertCodec
@@ -721,7 +723,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.HasSupertype Supertype.Legendary)) False 1 Lookback.ThisTurn)
+      (Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary))) False 1 Lookback.ThisTurn)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"kind\":\"Combat\",\"by\":{\"type\":\"HasSupertype\",\"value\":\"Legendary\"}}} "
   Spec.it s "DealtDamageThisTurn, excess damage" $
     CommonSpec.assertCodec
@@ -819,7 +821,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.HasAttached (Filter.HasSubtype Subtype.Aura))
+      (Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)))
       " {\"type\":\"HasAttached\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
   -- CR 106.12: Desolation's "tapped a land for mana this turn".
   Spec.it s "TappedForManaThisTurn" $
@@ -1238,7 +1240,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype Supertype.Basic])
+      (Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)])
       " {\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Land\"},{\"type\":\"HasSupertype\",\"value\":\"Basic\"}]} "
   Spec.it s "Or" $
     CommonSpec.assertCodec
@@ -1264,10 +1266,10 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     let doomBlade = Filter.Not (Filter.HasColor Color.Black)
         terror = Filter.And [Filter.Not (Filter.HasColor Color.Black), Filter.Not (Filter.HasCardType CardType.Artifact)]
         reprisal = Filter.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Literal 4))
-        basicLand = Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype Supertype.Basic]
+        basicLand = Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)]
         angelicEdict = Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Enchantment]
         controlled = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
-        bySubtype = Filter.HasSubtype Subtype.Wall
+        bySubtype = Filter.HasSubtype (Subtype.Listed ListedSubtype.Wall)
         isSource = Filter.IsSource
         ravenousRats = Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)
         killShot = Filter.IsAttacking Nothing
@@ -1281,7 +1283,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
         -- Break Open's whole target filter, the composite the new atom actually
         -- ships in.
         breakOpen = Filter.And [Filter.IsFaceDown, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]
-        crownOfTheAges = Filter.And [Filter.HasSubtype Subtype.Aura, Filter.AttachedTo (Filter.HasCardType CardType.Creature)]
+        crownOfTheAges = Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.AttachedTo (Filter.HasCardType CardType.Creature)]
         labyrinthOfSkophos = Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]
         -- Hollow Warrior's toll criterion, the deepest nest of the two new
         -- combat-phase atoms a card actually writes.
@@ -1292,12 +1294,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
               Filter.Not Filter.DeclaredAttackerThisCombat,
               Filter.Not Filter.DeclaredBlockerThisCombat
             ]
-        auraGraftTarget = Filter.And [Filter.HasSubtype Subtype.Aura, Filter.AttachedTo (Filter.And [])]
+        auraGraftTarget = Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.AttachedTo (Filter.And [])]
         -- Miracle Worker: two levels of nesting under the attachment, which no
         -- other entry here reaches.
         miracleWorker =
           Filter.And
-            [ Filter.HasSubtype Subtype.Aura,
+            [ Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura),
               Filter.AttachedTo (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
             ]
         auraGraftDestination = Filter.CanHostSubject

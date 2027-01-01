@@ -8,6 +8,7 @@ import qualified Parun.Codec.Mana as Mana
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaType as ManaType
@@ -42,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.Mana" $ do
             plain (ManaType.Colored Color.Red),
             ManaUnit.MkManaUnit
               { ManaUnit.manaType = ManaType.Colored Color.Red,
-                ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow),
+                ManaUnit.tags = Set.singleton (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)),
                 ManaUnit.retention = ManaRetention.Ordinary,
                 ManaUnit.restrictions = Set.empty,
                 ManaUnit.rider = Nothing,

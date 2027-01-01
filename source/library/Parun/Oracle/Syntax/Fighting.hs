@@ -62,6 +62,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -155,7 +156,7 @@ singled =
           whom (unnamed (Grammar.exactly (Reference.self <> " or an instant or sorcery spell you control deals damage to a player") (deals (matching [Filter.Or [Filter.IsSource, Filter.And [spells, onStack, Subject.yours]]]) Nothing [player PlayerRelation.AnyPlayer]))),
           whom (unnamed (Grammar.exactly "an opponent is dealt damage by a red instant or sorcery spell you control or by a red planeswalker you control" (deals (matching [Filter.HasColor Color.Red, Subject.yours, Filter.Or [Filter.And [onStack, spells], Filter.And [Subject.battlefield, planeswalker]]]) Nothing [player PlayerRelation.Opponent]))),
           whom (unnamed (Grammar.exactly "one or more creatures you control each with power greater than its base power deals combat damage to a player" (TriggerCondition.PermanentsDealDamageToPlayer (massed (Filter.And [creature, Subject.yours, outgrown]) PlayerRelation.AnyPlayer)))),
-          unnamed (Grammar.exactly "your opponents are dealt combat damage, if any of that damage was dealt by a Warrior" (TriggerCondition.PermanentsDealDamageToPlayer (massed (Filter.HasSubtype Subtype.Warrior) PlayerRelation.Opponent) {PermanentsDealDamageToPlayer.oneOrMorePlayers = True, PermanentsDealDamageToPlayer.anyController = True})),
+          unnamed (Grammar.exactly "your opponents are dealt combat damage, if any of that damage was dealt by a Warrior" (TriggerCondition.PermanentsDealDamageToPlayer (massed (Filter.HasSubtype (Subtype.Listed ListedSubtype.Warrior)) PlayerRelation.Opponent) {PermanentsDealDamageToPlayer.oneOrMorePlayers = True, PermanentsDealDamageToPlayer.anyController = True})),
           -- CR 702.95b.
           Befalling.amounting (Befalling.about [Target.becameSlot] (Grammar.exactly (Reference.self <> " or a creature it's paired with is dealt damage") (suffered (matching [Filter.Or [Filter.IsSource, Filter.IsPairedWith Anchor.Source]])))),
           Scope.rarely (Befalling.amounting (Grammar.exactly "combat damage is dealt to you" (TriggerCondition.PlayerIsDealtDamage (you combat)))),

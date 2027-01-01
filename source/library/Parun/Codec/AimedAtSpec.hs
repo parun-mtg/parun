@@ -11,6 +11,7 @@ import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Subtype as Subtype
@@ -35,7 +36,7 @@ spec s = Spec.describe s "Parun.Codec.AimedAt" $ do
       ( AimedAt.MkAimedAt
           { AimedAt.defenders = AimedPlayers.Scoped (PlayerScope.Related PlayerRelation.You),
             AimedAt.kinds = Set.singleton AttackTargetKind.OfPlaneswalker,
-            AimedAt.permanents = Just (Filter.HasSubtype Subtype.Jace)
+            AimedAt.permanents = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Jace))
           }
       )
       " {\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"kinds\":[\"OfPlaneswalker\"],\"permanents\":{\"type\":\"HasSubtype\",\"value\":\"Jace\"}} "

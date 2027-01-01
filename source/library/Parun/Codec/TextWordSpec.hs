@@ -12,6 +12,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
 
@@ -27,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.TextWord" $ do
     CommonSpec.assertCodec
       s
       TextWord.codec
-      (TextWord.SubtypeWord Subtype.Island)
+      (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Island))
       " {\"type\":\"Island\"} "
   Spec.it s "CardTypeWord" $
     CommonSpec.assertCodec
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.TextWord" $ do
   -- The untagged wire rests on no two families sharing a spelling, so every word
   -- of each must decode back to itself.
   Spec.it s "round trips every word" $ do
-    let words_ = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord [minBound ..] <> fmap TextWord.CardTypeWord [minBound ..]
+    let words_ = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord Subtype.every <> fmap TextWord.CardTypeWord [minBound ..]
         tags = fmap TextWord.tagOf words_
     Spec.assertEqWith s "every tag is distinct" (Foldable.length tags) (Set.size (Set.fromList tags))
     Spec.assertEqWith s "every word decodes to itself" [] (List.filter (\w -> Codec.decode TextWord.codec (Codec.encode TextWord.codec w) /= Right w) words_)

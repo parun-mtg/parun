@@ -38,6 +38,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Legality as Legality
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -118,12 +119,12 @@ printedFaces value = do
       let has subtype = Foldable.any (\(face, _, _) -> Foldable.elem subtype (TypeLine.subtypes (Face.typeLine face))) faces
       kind <- case Text.unpack named of
         -- CR 709.5: a Room is a split card whose halves share a type line.
-        "split" -> Right (if has Subtype.Room then Layout.Room else Layout.Split)
+        "split" -> Right (if has (Subtype.Listed ListedSubtype.Room) then Layout.Room else Layout.Split)
         -- CR 702.127a: aftermath is a keyword of an ordinary split card's half.
         "aftermath" -> Right Layout.Split
         "flip" -> Right Layout.Flip
         -- CR 721.1: an omen card, which MTGJSON calls an adventure.
-        "adventure" -> Right (if has Subtype.Omen then Layout.Omen else Layout.Adventure)
+        "adventure" -> Right (if has (Subtype.Listed ListedSubtype.Omen) then Layout.Omen else Layout.Adventure)
         "prepare" -> Right Layout.Preparation
         "transform" -> Right Layout.Transforming
         "modal_dfc" -> Right Layout.ModalDoubleFaced
@@ -264,18 +265,18 @@ enumWord known kind word =
    in maybe (Left (Text.pack (kind <> ": ") <> word)) Right (Map.lookup spelled known)
 
 -- | Every constructor by its spelling, for 'enumWord'.
-spellings :: (Bounded a, Enum a, Show a) => Map.Map String a
-spellings = Map.fromList (fmap (\x -> (show x, x)) [minBound .. maxBound])
+spellings :: (a -> String) -> [a] -> Map.Map String a
+spellings name = Map.fromList . fmap (\x -> (name x, x))
 
 -- Each table is built once.
 supertypeWords :: Map.Map String Supertype.Supertype
-supertypeWords = spellings
+supertypeWords = spellings Supertype.name Supertype.every
 
 typeWords :: Map.Map String CardType.CardType
-typeWords = spellings
+typeWords = spellings show [minBound .. maxBound]
 
 subtypeWords :: Map.Map String Subtype.Subtype
-subtypeWords = spellings
+subtypeWords = spellings Subtype.name Subtype.every
 
 -- | A color indicator's letter (CR 204, CR 105.1).
 colour :: Text.Text -> Either Text.Text Color.Color
