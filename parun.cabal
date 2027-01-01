@@ -572,6 +572,8 @@ library
     Parun.Codec.CombatRestrictionSpec
     Parun.Codec.CombatStep
     Parun.Codec.CombatStepSpec
+    Parun.Codec.Combine
+    Parun.Codec.CombineSpec
     Parun.Codec.CommanderColors
     Parun.Codec.CommanderColorsSpec
     Parun.Codec.CommittedCrime
@@ -3305,6 +3307,7 @@ library
     Parun.Types.CombatPart
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
+    Parun.Types.Combine
     Parun.Types.CommanderColors
     Parun.Types.CommandZoneDecision
     Parun.Types.Commitment

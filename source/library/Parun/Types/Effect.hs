@@ -38,6 +38,7 @@ import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Cloak as Cloak
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayer as ControlPlayer
@@ -426,6 +427,8 @@ data Effect card ability
     CounterAndMark (PermanentActed.PermanentActed () () () () SlotName.SlotName)
   | -- | Alchemy's "perpetually specializes" and "unspecializes": it becomes another card, in every zone.
     Specialize SpecializeInto.SpecializeInto
+  | -- | Augment: a card joins a host as one permanent (docs/decisions/what-a-host-and-its-augment-card-become.md).
+    Combine Combine.Combine
   | -- | CR 702.134a / 702.134c: a +1/+1 counter, the creature mentored even if none lands.
     Mentor SlotName.SlotName
   | -- | CR 702.189a / 702.189b: add the mana and record that this ability's controller firebent.

@@ -727,6 +727,9 @@ checkOnce given instead = do
       -- Contraption card on to the scrapyard, and any other card -- a copy's --
       -- stays in the graveyard, as the FAQ says.
       unassembled = filter applies (Contraption.unassembled pcs gs)
+      -- Grusilda, Monster Masher's ruling: a permanent with augment that isn't
+      -- combined with a host is put into its owner's graveyard.
+      uncombined = filter (\oid -> Foldable.any Projection.isUncombined (Map.lookup oid pcs) && applies oid) onBattlefield
       -- CR 704.6e / 314.6.
       spentSchemes = Archenemy.abandonedBySba gs
       -- CR 704.6f / 312.7, reading the unscanned events for CR 704.5t's reason.
@@ -810,7 +813,7 @@ checkOnce given instead = do
       -- destruction or sacrifice, they ask in APNAP order
       -- (cr-616-1-two-players-destructions-are-replaced-in-turn-order).
       inTurn = Replacement.bySeat gs (\oid -> Projection.controllerOfGiven grants oid gs)
-      buried = inTurn (ListUtils.nubOrd (toGraveyard <> legendVictims <> worldLosers <> supersededRoles <> unattachedAuras <> undefendable <> routed <> unassembled))
+      buried = inTurn (ListUtils.nubOrd (toGraveyard <> legendVictims <> worldLosers <> supersededRoles <> unattachedAuras <> undefendable <> routed <> unassembled <> uncombined))
       -- CR 104.3 / 810.8a: a player an effect says can't lose the game stays
       -- in, life, library and poison where they are. Asked of the pre-pass
       -- board for CR 704.3's reason, so a Platinum Angel this same pass buries

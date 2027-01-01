@@ -5,6 +5,7 @@
 module Parun.Engine.Event.Carry where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -48,8 +49,17 @@ import qualified Parun.Types.Zone as Zone
 -- (Restamp.orderFor).
 --
 -- Game.permute keeps the melded order for an answer that is no permutation.
+--
+-- Each owner arranges their own (ComponentCard.owner), `pid` the permanent's and
+-- first.
 arrangeComponents :: PlayerId.PlayerId -> Zone.Zone -> Seq.Seq MergeComponent.MergeComponent -> Game.Type.Game (Seq.Seq MergeComponent.MergeComponent)
 arrangeComponents pid dest components =
+  let ownerOf = Game.ownerOfComponent pid
+      owners = ListUtils.nubOrd (pid : fmap ownerOf (Foldable.toList components))
+   in Foldable.fold <$> traverse (\owner -> arrangeOwn owner dest (Seq.filter ((== owner) . ownerOf) components)) owners
+
+arrangeOwn :: PlayerId.PlayerId -> Zone.Zone -> Seq.Seq MergeComponent.MergeComponent -> Game.Type.Game (Seq.Seq MergeComponent.MergeComponent)
+arrangeOwn pid dest components =
   if Seq.length components < 2 || (dest /= Zone.Graveyard && dest /= Zone.Library)
     then pure components
     else do

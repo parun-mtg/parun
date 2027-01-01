@@ -812,6 +812,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.BecomeProtector payload -> Objects.becomeProtector (Resolution.controller resolution) (Resolution.legal resolution) payload
   Effect.CounterAndMark payload -> Objects.counterAndMark (Resolution.controller resolution) (Resolution.legal resolution) payload
   Effect.Specialize payload -> Objects.specialize resolution payload
+  Effect.Combine payload -> Objects.combine resolution payload
   Effect.Mentor payload -> Objects.mentor resolution payload
   Effect.Exploit -> Objects.exploit (settleWith runSubgame) resolution
   Effect.GiveGift -> Objects.giveGift (Resolution.controller resolution)
