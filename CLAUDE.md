@@ -45,8 +45,10 @@ Read `docs/` by section, on demand, never a whole doc "for context".
 - What landed units established: git history, their merged PRs and issues. The
   milestone era's log, specs and plans are there too, as `docs/progress.md` and
   `docs/superpowers/`
-- Cards left out by the owner's call, and audit leads nobody filed:
-  `docs/sets.md`
+- Every card out of the pool, impossible or not done yet:
+  `docs/missing-cards.md`. A PR that adds a card deletes its row; a card left
+  out gets a row saying what it needs, and no issue until someone starts on it
+- Audit leads nobody filed: `docs/sets.md`
 - Working an issue, or auditing a change read-only?
   `docs/agents/implementing.md`, the half that applies
 
