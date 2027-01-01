@@ -70,12 +70,12 @@ data Registry m = MkRegistry
     characteristics :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
     -- | The pool's cards' printings, which a deck list naming a printing
     -- reads (#4118), as does a reference pick from one set. Data rather than a
-    -- lookup in m: the table is read whole before the registry exists.
+    -- lookup in m: its bytes are read before the registry exists.
     printings :: PrintingTable.PrintingTable,
     -- | Each card's first printing in `printings` ('firstPrintings'), the
     -- printing a deck list's bare name means, built once per registry rather
     -- than per list: seconds over the shipped decks in the browser (#12373).
-    -- Set with `printings` by 'withPrintings'.
+    -- Set with `printings` by 'withPrintings' or 'bundledRegistry'.
     firstPrinted :: Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry),
     -- | CR 123.2: the sticker sheets parun ships, by the slug of their name,
     -- which a deck list's Stickers section reads (#6667). Not cards, so not
