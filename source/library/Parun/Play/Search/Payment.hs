@@ -13,15 +13,18 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Ord as Ord
 import qualified Data.Set as Set
 import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Mana as Engine.Mana
 import qualified Parun.Engine.Production as Production
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Claim as Claim
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Commitment as Commitment
@@ -38,6 +41,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.TapState as TapState
@@ -124,10 +128,10 @@ untapped oid gs = fmap Object.tapped (Engine.Game.lookupObject oid gs) == Just T
 
 -- | The search bot's answer to a payment prompt in `gs`, `owed` the payments
 -- under way ('debtsAt'), where it finds one: the source 'paymentSource' finds
--- needed, the first mana that still pays, and no source past what covers the
--- cost (CR 601.2g, 605.3a, 605.3b). It pays a mana ability's own cost keeping
--- the mana the payments around it need, activating further sources where the
--- pool does not hold enough for both. Parun.SearchChoicesSpec's Boulderfall
+-- needed, the mana leaving the fewest sources to tap ('sourcesNeeded'), and no
+-- source past what covers the cost (CR 601.2g, 605.3a, 605.3b). It pays a mana
+-- ability's own cost keeping the mana the payments around it need, activating
+-- further sources where the pool does not hold enough for both. Parun.SearchChoicesSpec's Boulderfall
 -- beside Nykthos, Shrine to Nyx is the proof.
 paymentAnswer :: [Debt] -> Prompt.Prompt r -> GameState.GameState -> Maybe r
 paymentAnswer owed prompt gs =
@@ -144,8 +148,8 @@ paymentAnswer owed prompt gs =
             | not (Foldable.any (keeping pid) (poolsAfter (price debt) (pool pid))) -> Just (paymentSource pid owed candidates gs)
           _ -> Just Nothing
         Prompt.ChooseManaYield _ pid _ yields ->
-          let pays = snd (payability pid gs)
-           in Monad.guard (not (Foldable.null owed)) *> Foldable.find (\option -> covers pays (answeredTo prompt option gs owed) [] (pool pid)) (NonEmpty.toList yields)
+          let costing option = fmap (\needed -> (Foldable.length needed, option)) (sourcesNeeded pid (answeredTo prompt option gs owed) [] gs)
+           in Monad.guard (not (Foldable.null owed)) *> fmap (snd . Foldable.minimumBy (Ord.comparing fst)) (NonEmpty.nonEmpty (Maybe.mapMaybe costing (NonEmpty.toList yields)))
         Prompt.ChooseManaToSpend _ pid units -> case owed of
           debt : _ : _ -> Foldable.find (\unit -> keeping pid (List.delete unit (pool pid List.\\ unitsSpent debt))) (NonEmpty.toList units)
           _ -> Nothing
@@ -178,19 +182,32 @@ covers pays owed without pool =
       promised inner = foldMap snd (Maybe.mapMaybe activating inner)
    in Foldable.all (\inner -> pays (together inner) (ListUtils.nubOrd (busy <> without)) (pool <> promised inner)) (drop 1 (List.inits owed))
 
--- | A candidate among a fewest group of `pid`'s mana sources paying for every
--- payment under way ('covers'): the sources are set aside one at a time while
--- the rest still pays, those not offered first (CR 601.2g). Setting a source
--- aside claims it on the tapping axis (CR 118.3), so one whose ability does
--- not tap it is never needed; Nothing where no candidate is.
+-- | The candidate among the 'sourcesNeeded' tapped at least loss; Nothing where
+-- none is.
 paymentSource :: PlayerId.PlayerId -> [Debt] -> NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
-paymentSource pid owed candidates gs =
+paymentSource pid owed candidates gs = do
+  needed <- sourcesNeeded pid owed (NonEmpty.toList candidates) gs
+  Foldable.find (\source -> Foldable.elem source candidates) (reverse needed)
+
+-- | A group of `pid`'s mana sources, none to spare, paying for every payment
+-- under way ('covers'); Nothing where all of them don't. The sources are set
+-- aside one at a time while the rest still pays (CR 601.2g): those not
+-- `offered` first, then creatures, which could attack or block, then those
+-- making the most types of mana. Setting a source aside claims it on the
+-- tapping axis (CR 118.3), so one whose ability does not tap it is never
+-- needed. Given in that order, the one best tapped first last.
+sourcesNeeded :: PlayerId.PlayerId -> [Debt] -> [ObjectId.ObjectId] -> GameState.GameState -> Maybe [ObjectId.ObjectId]
+sourcesNeeded pid owed offered gs =
   let (sources, pays) = payability pid gs
+      board = Projection.projectAll gs
       paysWithout without = covers pays owed without (Mana.unwrap (Engine.Game.poolOf pid gs))
-      offered = NonEmpty.toList candidates
+      creature source = maybe False (Set.member CardType.Creature . ProjectedCharacteristics.cardTypes) (Map.lookup source board)
+      types source = Set.size (Set.fromList (fmap ManaUnit.manaType (Foldable.concatMap Production.yieldUnits (Production.manaOptionsOfGiven board source gs))))
       others = filter (\source -> Foldable.notElem source offered) sources
-      aside = Foldable.foldl' (\kept source -> if paysWithout (source : kept) then source : kept else kept) [] (others <> reverse offered)
-   in Monad.guard (paysWithout []) *> Foldable.find (\source -> Foldable.notElem source aside) offered
+      spared = List.sortOn (\source -> Ord.Down (creature source, types source))
+      every = spared others <> spared (reverse offered)
+      aside = Foldable.foldl' (\kept source -> if paysWithout (source : kept) then source : kept else kept) [] every
+   in if paysWithout [] then Just (filter (\source -> Foldable.notElem source aside) every) else Nothing
 
 -- | `pid`'s mana sources, and whether a pool of this mana pays a cost beside
 -- every source but these. One sweep of `gs`'s board answers every question

@@ -368,6 +368,20 @@ spec s registry =
         played <- traverse (alicesTurn s "Fearless Swashbuckler" (budget method) (Asked.game before)) [1 .. 8]
         Spec.assertEqWith s ("the Swashbuckler on the battlefield, three lands tapped, in every seed, " <> show method) played (Just (True, 3) <$ played)
 
+    Spec.it s "CR 601.2g the search bot and a playout tap no more lands than a spell costs, a one-color land before a two-color one, and a creature last"
+      . Foldable.for_
+        [ -- Blue from both Seas would leave the {B} to a third land.
+          ("Barrow Naughty", ["Underground Sea", "Underground Sea", "Island"], ["Island", "Underground Sea"]),
+          ("Snaremaster Sprite", ["Underground Sea", "Island"], ["Island"]),
+          -- The Dryad could attack or block.
+          ("Elvish Mystic", ["Dryad Arbor", "Savannah"], ["Savannah"])
+        ]
+      $ \(card, lands, expected) -> do
+        gs <- castingAtLife s registry [card] lands [] 20
+        Foldable.for_ [True, False] $ \seated -> do
+          paid <- traverse (castPaid s seated gs) [1 .. 16]
+          Spec.assertEqWith s ("the lands tapped for " <> card <> " in every seed, " <> (if seated then "the search bot's seat" else "a playout")) (fmap (fmap tappedLands) paid) (Just (fmap (Set.singleton . CardName.MkCardName . Text.pack) expected) <$ paid)
+
     Spec.it s "CR 602.2b paying a mana ability's own cost, the search bot and a playout keep the mana the spell needs: Boulderfall beside Nykthos, Shrine to Nyx, Sprouting Thrinax beside Rakdos Signet"
       . Foldable.for_
         [ ("Boulderfall", ["Mountain", "Mountain", "Nykthos, Shrine to Nyx", "Forest", "Forest", "Forest", "Arbor Colossus", "Kalonian Tusker"]),
@@ -379,13 +393,13 @@ spec s registry =
         gs <- castingAtLife s registry [card] permanents [] 20
         Foldable.for_ [True, False] $ \seated -> do
           paid <- traverse (castPaid s seated gs) [1 .. 16]
-          Spec.assertEqWith s (card <> " on the stack in every seed, " <> (if seated then "the search bot's seat" else "a playout")) paid (True <$ paid)
+          Spec.assertEqWith s (card <> " on the stack in every seed, " <> (if seated then "the search bot's seat" else "a playout")) (fmap Maybe.isJust paid) (True <$ paid)
 
     Spec.it s "CR 118.3 paying for Shivan Gorge's {2}{R}, {T} ability, the search bot and a playout tap its three Mountains and not the Gorge for mana" $ do
       gs <- castingAtLife s registry [] ["Shivan Gorge", "Mountain", "Mountain", "Mountain"] [] 20
       Foldable.for_ [True, False] $ \seated -> do
         paid <- traverse (castPaid s seated gs) [1 .. 16]
-        Spec.assertEqWith s ("the ability on the stack in every seed, " <> (if seated then "the search bot's seat" else "a playout")) paid (True <$ paid)
+        Spec.assertEqWith s ("the ability on the stack in every seed, " <> (if seated then "the search bot's seat" else "a playout")) (fmap Maybe.isJust paid) (True <$ paid)
 
     Spec.it s "CR 702.107a the search bot keeps its Salt Road Patrol untapped rather than outlast it before Bob's Summit Prowler and Glacial Stalker attack, and outlasts it before no creature, flat or by an information-set tree" $ do
       let budget method = PlayOptions.budget {SearchBudget.method = method}
@@ -422,7 +436,7 @@ castingAtLife :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regi
 castingAtLife s registry hand lands his life = do
   let cards :: [String] -> [Placement.Placement]
       cards = fmap S.cardSetup
-      alice = (S.battlefield S.alice (cards lands)) {Seat.hand = Seq.fromList (cards hand), Seat.library = Seq.fromList (cards (replicate 5 "Mountain"))}
+      alice = (S.battlefield S.alice (fmap (\(n, name) -> S.settled ("hers" <> show n) name) (zip [1 :: Int ..] lands))) {Seat.hand = Seq.fromList (cards hand), Seat.library = Seq.fromList (cards (replicate 5 "Mountain"))}
       bob = (S.battlefield S.bob (fmap (\(n, name) -> S.settled ("his" <> show n) name) (zip [1 :: Int ..] his))) {Seat.life = life, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
   pure gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just S.alice}}
@@ -662,25 +676,34 @@ alicesTurn s card budget gs seed =
         _ -> pure Nothing
    in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go (400 :: Int) 0 (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Aim.nothingKept
 
--- Whether Alice's first cast or activation offered is on the stack once paid for,
--- as the search bot's seat pays or, else, as a playout does.
-castPaid :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Bool -> GameState.GameState -> Word.Word32 -> m Bool
+-- The names of Alice's tapped lands, sorted.
+tappedLands :: GameState.GameState -> [Set.Set CardName.CardName]
+tappedLands gs = List.sort $ do
+  oid <- Set.toList (GameState.battlefield gs)
+  let pc = Projection.project oid gs
+  Monad.guard (Projection.View.controllerOf oid gs == Just S.alice && Set.member CardType.Land (ProjectedCharacteristics.cardTypes pc) && fmap Object.tapped (Engine.Game.lookupObject oid gs) == Just TapState.Tapped)
+  pure (ProjectedCharacteristics.names pc)
+
+-- The game with Alice's first cast or activation offered on the stack once paid
+-- for, as the search bot's seat pays or, else, as a playout does; Nothing where
+-- it is not.
+castPaid :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Bool -> GameState.GameState -> Word.Word32 -> m (Maybe GameState.GameState)
 castPaid s seated gs seed =
   let registry :: Registry.Registry (State.StateT Aim.Kept m)
       registry = Registry.hoist Trans.lift (S.fixtureRegistry [])
       seat = Search.search registry PlayOptions.budget Weights.neutral Sample.known (pure []) (pure Sample.blank) (Aim.MkAim (Game.underneath State.get) (Game.underneath . State.put)) (pure ()) Contest.unhurried
       policy = Game.consulting registry (Map.fromList [(S.alice, Policy.policyOf registry PlayOptions.budget)])
-      go :: Bool -> Rollout.Script -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Aim.Kept m) Bool
+      go :: Bool -> Rollout.Script -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Aim.Kept m) (Maybe GameState.GameState)
       go acted script program = case program of
         Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.Concede _ -> go acted script (k Concession.Continues)
           Prompt.ChooseAction _ _ menu
-            | acted -> pure (not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))))
+            | acted -> pure (Asked.game asked <$ Monad.guard (not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))))))
             | action : _ <- filter (\action -> isCast action || isActivation action) menu -> go True script (k action)
           _
             | seated -> Answerer.unwrap seat asked >>= go acted script . k
             | otherwise -> Rollout.answering policy script asked >>= \(answer, rest) -> go acted rest (k answer)
-        Program.Return _ -> pure False
+        Program.Return _ -> pure Nothing
    in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go False (Rollout.scripted []) (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Aim.nothingKept
 
 -- The search bot's answer at `budget` and `weights`, from `seed`.

@@ -216,6 +216,11 @@ spec s registry =
       Spec.assertEqWith s "asked in every seed" (Foldable.length taken) 24
       Spec.assertBool s (Foldable.length (filter (== OptionalDecision.Exercises) taken) >= 18) ("taken three times in four: " <> show taken)
 
+    Spec.it s "CR 118.12 the tactical policy pays the mana its own permanent offers to take" $ do
+      gs <- castingAtLife s registry ["Snaremaster Sprite"] (replicate 3 "Island") ["Grizzly Bears"] 20
+      decided <- Foldable.concat <$> tactically s gs (\_ prompt answer -> case prompt of Prompt.ChooseToPay {} -> Just answer; _ -> Nothing)
+      Spec.assertEqWith s "paid in every seed" decided (replicate 24 PaymentDecision.Pays)
+
     Spec.it s "CR 601.2b the tactical policy announces the greatest X its mana pays" $ do
       gs <- castingAtLife s registry ["Blaze"] (replicate 5 "Mountain") [] 20
       announced <- tactically s gs (\_ prompt answer -> case prompt of Prompt.ChooseX {} -> Just answer; _ -> Nothing)

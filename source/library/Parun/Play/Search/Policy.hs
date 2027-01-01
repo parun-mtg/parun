@@ -40,6 +40,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.Effect as Effect
@@ -108,8 +109,8 @@ classified :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked
 classified registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseModes _ chooser oid legal selection
     | Just best <- NonEmpty.nonEmpty (classifiedModes chooser oid (Asked.game asked) legal selection) -> Generator.pick best
-  Prompt.ChooseToPay _ payer oid (PayOffer.AtClause mode clause) _ _
-    | Just decision <- classifiedPayment payer oid mode clause (Asked.game asked) -> pure decision
+  Prompt.ChooseToPay _ payer oid (PayOffer.AtClause mode clause) cost _
+    | Just decision <- classifiedPayment payer oid mode clause cost (Asked.game asked) -> pure decision
   Prompt.ChooseTargets _ chooser oid slots -> polarTargets chooser (leaning oid (Choices.chosenEffects oid (Asked.game asked)) (Asked.game asked)) (Asked.game asked) slots
   _ -> Answerer.unwrap (polar registry) asked
 
@@ -149,9 +150,10 @@ classifiedModes chooser oid gs legal selection =
 -- (its own, and those naming it as `PayGate.offeredAt`) counts toward the
 -- payer where its effect helps the payer's side or harms another's
 -- ('favouredBy'), against them where the reverse; paying is worth what the
--- IfPaid clauses count less what the others do.
-classifiedPayment :: PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> GameState.GameState -> Maybe PaymentDecision.PaymentDecision
-classifiedPayment payer oid mode clause gs =
+-- IfPaid clauses count less what the others do. Where that is nothing, `payer`
+-- pays a `cost` of mana alone their own spell or ability asks.
+classifiedPayment :: PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Cost.Cost Keyword.Keyword -> GameState.GameState -> Maybe PaymentDecision.PaymentDecision
+classifiedPayment payer oid mode clause cost gs =
   let gated =
         do
           modal <- snd (Choices.stackModals oid gs)
@@ -164,7 +166,9 @@ classifiedPayment payer oid mode clause gs =
    in case compare paying 0 of
         GT -> Just PaymentDecision.Pays
         LT -> Just PaymentDecision.Declines
-        EQ -> Nothing
+        EQ
+          | Foldable.null (Cost.components cost) && Projection.View.controllerOf oid gs == Just payer -> Just PaymentDecision.Pays
+          | otherwise -> Nothing
 
 -- | What `effects` of the stack object `oid` do for `player`: a point for each
 -- recipient bound to a polar slot that they help on `player`'s side or harm on
