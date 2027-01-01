@@ -387,10 +387,10 @@ resolveCardBacked runSubgame oid rest printingId = do
       Monad.when (Object.mutating obj && Resolve.targetsAllIllegal oid gs) $
         State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.mutating = False}) oid (GameState.objects g)})
       gs1 <- State.get
-      -- CR 709.3b: a face singled out is classified off THAT half, so through
-      -- Game.faceOf rather than Card.combined. A stored copy row covering the
-      -- spell decides instead (CR 707.2).
-      let face = Game.storedCopyFace oid gs1 (Maybe.fromMaybe (Card.combined card) (Game.faceOf oid gs1))
+      -- CR 709.3b: a face singled out is classified off THAT half, rather than
+      -- Card.combined. What the spell is a copy of decides instead (CR 707.2):
+      -- banned-eldraine-card-paid-for-with-black-is-cauldron-familiar-in-every-zone.
+      let face = Maybe.fromMaybe (Card.combined card) (Projection.spellFaceOf oid gs1)
           -- CR 712.10 / 709.5d: the half this spell showed on the stack,
           -- carried onto the permanent for the layouts whose rules say so. Read
           -- off `obj` rather than off `face`: the rules carry the object's own

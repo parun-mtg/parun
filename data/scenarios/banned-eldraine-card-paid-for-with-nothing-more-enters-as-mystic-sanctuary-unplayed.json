@@ -1,0 +1,44 @@
+{
+  "description": "Banned Eldraine Card paid for with {1} and {0} resolves as Mystic Sanctuary, a land put onto the battlefield and not played, so its caster may still play a land",
+  "note": "docs/decisions/what-banned-eldraine-card-is-as-it-is-cast.md. One Island is no three, so it enters tapped.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Island", "label": "i1"}
+        ],
+        "hand": [
+          {"card": "Banned Eldraine Card", "label": "banned"},
+          {"card": "Forest", "label": "forest"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$banned", "mana": ["$i1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "stack 1", "names": ["Mystic Sanctuary"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Mystic Sanctuary", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Banned Eldraine Card", "names": ["Mystic Sanctuary"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "Banned Eldraine Card", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "PlayLand $forest"]}}}
+  ]
+}

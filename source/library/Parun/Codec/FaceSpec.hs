@@ -663,6 +663,13 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         decodeFace
         baseFace {Face.castingCosts = (Face.castingCosts baseFace) {CastingCosts.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])]}}
         (CommonSpec.withMembers baseFaceJson "\"additionalCostChoices\":[[{\"components\":[{\"type\":\"TapThis\"}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]]")
+    Spec.it s "becomesAsPaid" $
+      CommonSpec.assertJsonCodec
+        s
+        encodeFace
+        decodeFace
+        baseFace {Face.castingCosts = (Face.castingCosts baseFace) {CastingCosts.becomesAsPaid = [CardName.MkCardName (Text.pack "Lucky Clover")]}}
+        (CommonSpec.withMembers baseFaceJson "\"becomesAsPaid\":[\"Lucky Clover\"]")
     Spec.it s "alternativeCosts" $
       CommonSpec.assertJsonCodec
         s

@@ -111,6 +111,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer.Type
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeCount as ChangeCount
@@ -2400,6 +2401,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+  -- CastingCosts.becomesAsPaid names a card for each option of the first choice,
+  -- and one the reference lacks would leave the spell as it is.
+  Spec.it s "a spell that becomes a card as it is paid for names one in the pool for each option" $ do
+    let known = Set.fromList (Foldable.concatMap (fmap Face.name . Foldable.toList . Card.Type.faces . Printing.card . fst) pool)
+        becoming = do
+          (printing, _) <- pool
+          face <- Foldable.toList (Card.Type.faces (Printing.card printing))
+          let costs = Face.castingCosts face
+          Monad.guard (not (Foldable.null (CastingCosts.becomesAsPaid costs)))
+          pure (Face.name face, costs)
+        offends costs =
+          Foldable.any (\name -> Set.notMember name known) (CastingCosts.becomesAsPaid costs)
+            || fmap (Foldable.length . CostChoice.unwrap) (Maybe.listToMaybe (CastingCosts.additionalCostChoices costs)) /= Just (Foldable.length (CastingCosts.becomesAsPaid costs))
+    Spec.assertBool s (not (Foldable.null becoming)) "no card becomes another as it is paid for"
+    Spec.assertEqWith s "no such card, or too many or too few" (fmap fst (filter (offends . snd) becoming)) []
+    Spec.assertBool s (Foldable.all (\(_, costs) -> offends costs {CastingCosts.becomesAsPaid = drop 1 (CastingCosts.becomesAsPaid costs)}) becoming) "one name too few offends"
   -- A conjure of a card by name asks the reference for it, and one it lacks
   -- conjures nothing.
   Spec.it s "every card a conjure names is in the pool" $ do

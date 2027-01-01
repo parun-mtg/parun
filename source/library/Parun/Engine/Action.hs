@@ -209,7 +209,7 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- CR 709.3: one action per castable HALF, so choosing a half is choosing
       -- an action and the engine never asks which one. CR 702.37d adds one more
       -- per half with morph.
-      spells = fmap (\(oid, name, facing) -> Action.Cast oid name facing) (Cast.castableSpellsGiven (Snapshot.printedPlayerRows snapshot) (Cast.sharedBoard grants pcs castSupply gs) pid gs)
+      spells = fmap (\(oid, name, facing) -> Action.Cast oid name facing) (Cast.castableSpellsGiven (Snapshot.printedPlayerRows snapshot) rows (Cast.sharedBoard grants pcs castSupply gs) pid gs)
       -- CR 116.2b / 702.37e: ungated by phase or by an empty stack. One action
       -- per procedure (CR 701.40c): a manifested morph card may be turned face
       -- up by either rule's.

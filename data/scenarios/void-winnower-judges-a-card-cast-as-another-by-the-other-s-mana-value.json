@@ -1,0 +1,49 @@
+{
+  "description": "CR 601.3 under an opponent's Void Winnower a Grizzly Bears card can be cast only as Mulldrifter and a Gray Ogre card not as Colossal Dreadmaw",
+  "note": "Mana values 2 and 6 are even, 3 and 5 odd; the lands would pay for every cast.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Form of the Mulldrifter", "label": "form"},
+          {"card": "The Colossal Dreadmaw", "label": "maw"},
+          {"card": "Tropical Island", "label": "t1"},
+          {"card": "Tropical Island", "label": "t2"},
+          {"card": "Tropical Island", "label": "t3"},
+          {"card": "Tropical Island", "label": "t4"},
+          {"card": "Tropical Island", "label": "t5"},
+          {"card": "Tropical Island", "label": "t6"},
+          {"card": "Mountain", "label": "m"}
+        ],
+        "hand": [
+          {"card": "Grizzly Bears", "label": "bears"},
+          {"card": "Gray Ogre", "label": "ogre"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {"card": "Void Winnower"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "Cast $ogre Gray Ogre", "Cast $bears", "Cast $ogre Mulldrifter", "ActivateManaAbility $t1", "ActivateManaAbility $t2", "ActivateManaAbility $t3", "ActivateManaAbility $t4", "ActivateManaAbility $t5", "ActivateManaAbility $t6", "ActivateManaAbility $m"]}}}
+  ]
+}

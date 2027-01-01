@@ -149,6 +149,7 @@ import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
+import qualified Parun.Types.PlayedAs as PlayedAs
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
@@ -2607,17 +2608,18 @@ mayPlayAsThoughItHadFlash effects pid oid gs = Foldable.any (grantReaches landPl
 mayForetellDuringAnyTurn :: PlayerId.PlayerId -> GameState.GameState -> Bool
 mayForetellDuringAnyTurn pid gs = Foldable.any ((== PlayerEffect.MayForetellDuringAnyTurn) . snd) (applying pid gs)
 
--- CR 305.1 / 707.2: the play-as-copy permissions (Dakkon Blackblade Avatar)
+-- CR 305.1 / 601.3 / 707.2: the permissions to play a card as a copy, as a land
+-- (Dakkon Blackblade Avatar) or a spell (Form of the Mulldrifter) by `playedAs`,
 -- under which `pid` may play `oid` from their own hand, the card matched as
 -- the hand shows it from each permission's source, which is named with it.
 -- Unprinted: a stored row of one, with no object to name; none is offered.
 -- `effects` is `pid`'s `applying` list on `gs`.
-playAsCopyPermissions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
-playAsCopyPermissions effects pid oid gs
+playAsCopyPermissions :: PlayedAs.PlayedAs -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
+playAsCopyPermissions playedAs effects pid oid gs
   | Foldable.notElem oid (Game.zoneMembers Zone.Hand pid gs) = []
   | otherwise = do
       (source, PlayerEffect.PlayAsCopy permission) <- effects
-      Monad.guard (matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
+      Monad.guard (PlayAsCopy.playedAs permission == playedAs && matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
       Just src <- [RowSource.object source]
       pure (src, permission)
 
