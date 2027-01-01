@@ -168,7 +168,7 @@ section 6 says what is out of scope and why.
 | Decorated Knight // Present Arms | HHO | Impossible | The players' surroundings or belongings (another deck brought) |  |
 | Defective Detective | UST | Impossible | People outside the game |  |
 | Defender of the Queue | MB2 | Not yet | Creatures kept in an order from left to right | #16673 |
-| Delphia, Undecided | UNK | Not yet | The sets a card was first printed in, and which team won the 2023 event | #16705 |
+| Delphia, Undecided | UNK | Impossible | Which team won one 2023 event |  |
 | Demo Tables | OUNK | Impossible | What a player says, does, knows or is |  |
 | Demon Detective | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Descend on the Prey | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -487,7 +487,7 @@ section 6 says what is out of scope and why.
 | Party Crasher | UST | Not yet | An attack in an opponent's combat | #16689 |
 | Penance Stare | MDD | Not yet | Its release: the set is not out yet |  |
 | Persecute Artist | UNH | Not yet | A card's artist | #16625 |
-| Phila, Unsealed | UNK | Not yet | Which team won the event of 2023-02-17, as Delphia, Undecided | #16705 |
+| Phila, Unsealed | UNK | Impossible | Which team won one 2023 event |  |
 | Phoebe, Head of S.N.E.A.K. | ULST, UST | Not yet | Flavor text, and a text box moved for good from one creature to another | #16689 |
 | Phoenix Heart | PCEL | Impossible | What a player says, does, knows or is |  |
 | Phone a Friend | UNF | Impossible | People outside the game |  |
@@ -659,7 +659,7 @@ section 6 says what is out of scope and why.
 | Syr Cadian, Knight Owl | ULST, UND | Impossible | The players' surroundings or belongings (sunrise and sunset) |  |
 | Syx, Robot Overlord | UNK | Not yet | Names written down in secret before the game by a commander, and a guess at one (Retto on #16727 is near) | #16731 |
 | Tainted Monkey | UNH | Not yet | A word chosen from any, then found in a text box | #16682 |
-| Take the High Ground | UNK | Not yet | A point scored for an event team as a spell resolves | #16714 |
+| Take the High Ground | UNK | Impossible | A point scored for a team at one 2023 event |  |
 | T.A.P.P.E.R. | UNF | Impossible | Its art |  |
 | Taught by Bruce Tarl | UNK | Not yet | Commander enchantment, an Aura that stays attached to a commander through every face-up zone and can be cast on one in the command zone | #16731 |
 | Taught by Narset | UNK | Not yet | Commander enchantment, an Aura that stays attached to a commander through every face-up zone and can be cast on one in the command zone | #16731 |
@@ -824,7 +824,7 @@ section 6 says what is out of scope and why.
 | Uh, Squen & Cragg Made a Card | UNK | Not yet | What +1/+1 and -1/-1 counters give, exchanged | #16731 |
 | Unclaimed Bird | UNK | Not yet | A counter of each kind removed from any number of permanents, proliferate backwards | #16731 |
 | Unclaimed Tanadon | UNK | Not yet | The colored symbols of a mana cost that become Phyrexian for a player on a team | #16731 |
-| Underdog Racer | UNK | Not yet | How the player's event team stands, stated before the game |  |
+| Underdog Racer | UNK | Impossible | How a team stood at one 2023 event |  |
 | Underdome | UND | Not yet | Mana spendable only on un-card costs | #16636 |
 | Unicycling Automaton | UNK | Not yet | Backup from a hand onto a card in a hand | #16731 |
 | Unified Lunge | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
