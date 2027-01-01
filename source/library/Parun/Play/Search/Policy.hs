@@ -69,6 +69,7 @@ import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Visibility as Visibility
 
 -- | The budget's 'Playout.Playout' policy.
 policyOf :: (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
@@ -280,7 +281,7 @@ greedyAction pid gs menu =
         action@(Action.Cast oid _ _) <- menu
         Monad.guard (permanent oid)
         pure action
-      rest = filter (\action -> Foldable.notElem action (Action.Pass : casts)) (Choices.options pid gs menu)
+      rest = filter (\action -> Foldable.notElem action (Action.Pass : casts)) (Choices.options Visibility.Visible pid gs menu)
    in case (landPlays menu, NonEmpty.nonEmpty casts) of
         (Just some, _) -> Generator.pick some
         (_, Just some) -> Generator.pick some

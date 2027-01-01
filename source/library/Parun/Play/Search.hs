@@ -54,6 +54,7 @@ import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SearchMethod as SearchMethod
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Visibility as Visibility
 import qualified Parun.Types.Weights as Weights
 import qualified Parun.Types.Zone as Zone
 
@@ -113,14 +114,16 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
                       taking chosen
                 _ -> unaimed
    in case Asked.prompt asked of
-        Prompt.ChooseAction decider pid menu
-          | Choices.searchable asked decider pid (Choices.options pid (Asked.game asked) menu),
-            Just actions <- NonEmpty.nonEmpty (Choices.options pid (Asked.game asked) menu) -> do
+        Prompt.ChooseAction decider pid menu -> do
+          memory <- recalled
+          let offered = Choices.options (Sample.topSeen memory pid (Asked.game asked)) pid (Asked.game asked) menu
+          case NonEmpty.nonEmpty offered of
+            Just actions | Choices.searchable asked decider pid offered -> do
               deal <- dealing pid (Asked.game asked)
               probe <- deal
               (action, line) <- best (if Foldable.any (Choices.exposes pid (Asked.game asked)) actions then Choices.farther budget else budget) Engine.resumePriority pid (Asked.game asked) deal (Maybe.fromMaybe (fmap (\action -> (action, Nothing)) actions) (NonEmpty.nonEmpty (Foldable.concatMap (Aim.aimed pid probe) actions))) (\(a, l) -> maybe (Rollout.Acted a) (Rollout.Aimed a) l)
               action <$ Aim.hold aim Aim.nothingKept {Aim.aiming = Just (Aim.MkAiming (Asked.game asked) action [] (foldMap NonEmpty.toList line))}
-          | otherwise -> Aim.hold aim Aim.nothingKept >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid (Choices.options pid (Asked.game asked) menu)}
+            _ -> Aim.hold aim Aim.nothingKept >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid offered}
         prompt | Just (decider, pid, how) <- Aim.lined prompt, Decider.unwrap decider == pid -> kept decider pid how
         Prompt.DeclareAttackers decider pid offered
           | Choices.searchable asked decider pid (Choices.attacks offered),
@@ -176,7 +179,7 @@ watching keep =
     { Observer.before = const (pure ()),
       Observer.after = \asked answer -> case Asked.prompt asked of
         Prompt.ChooseAction decider pid _
-          | not (Foldable.null (Choices.options pid (Asked.game asked) [answer])) && Choices.restartable asked decider pid ->
+          | not (Foldable.null (Choices.options Visibility.Visible pid (Asked.game asked) [answer])) && Choices.restartable asked decider pid ->
               Game.underneath (keep (\plays -> let kept = filter (not . stale (Asked.game asked)) plays <> [(pid, Asked.game asked, answer)] in seq (Foldable.length kept) kept))
         _ -> pure ()
     }
@@ -239,7 +242,7 @@ plausibility prior memory viewer plays gs world =
           redealt <- Sample.sample prior memory viewer past
           let carried = Foldable.foldl' (carry world) redealt (fmap (\oid -> (oid, oid)) shared <> fmap (\oid -> (became past gs oid, oid)) named)
           pure $ case menuAgain pid carried of
-            Just menu | n <- Foldable.length (Choices.options pid carried menu), n > 0 -> if Foldable.elem action menu then 1 / toRational n else 0
+            Just menu | n <- Foldable.length (Choices.options Visibility.Visible pid carried menu), n > 0 -> if Foldable.elem action menu then 1 / toRational n else 0
             _ -> 1
 
 -- | The object `oid` of `past` became in `gs`, following each move of it

@@ -55,6 +55,8 @@ import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -63,6 +65,7 @@ import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.UntapRestriction as UntapRestriction
+import qualified Parun.Types.Visibility as Visibility
 import qualified Parun.Types.Zone as Zone
 
 -- | The polarity of the first of `effects` that names the slot and has one,
@@ -102,19 +105,24 @@ adds effect = case effect of
   Effect.Draw _ -> True
   _ -> False
 
--- | Whether an effect may change which card a library's owner draws next (CR
--- 121.1): it reorders, searches or shuffles a library, or moves cards out of
--- the top of one or into it.
-arranges :: Effect.Effect card ability -> Bool
-arranges effect = case effect of
+-- | Whether an effect may better the card a library's owner draws next (CR
+-- 121.1), `top` saying whether they know it: it reorders a library, or moves
+-- cards out of the top of one or into it. One that only shuffles, as a search
+-- finding a card for elsewhere does (CR 701.23), trades one unknown card for
+-- another unless that card is known.
+arranges :: Visibility.Visibility -> Effect.Effect card ability -> Bool
+arranges top effect = case effect of
   Effect.Arrange _ -> True
   Effect.Explore _ -> True
   Effect.Fateseal _ -> True
   Effect.Mill _ -> True
   Effect.MoveToZone m -> MoveToZone.zone m == Zone.Library
   Effect.Scry _ -> True
-  Effect.Search _ -> True
-  Effect.Shuffle _ -> True
+  Effect.Search search -> case Search.destination search of
+    SearchDestination.RevealThenTop -> True
+    SearchDestination.Top _ -> True
+    _ -> top == Visibility.Visible
+  Effect.Shuffle _ -> top == Visibility.Visible
   Effect.ShuffleIntoLibrary _ -> True
   Effect.Surveil _ -> True
   _ -> False
