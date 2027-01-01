@@ -160,6 +160,8 @@ data Loaded = MkLoaded
     unread :: [(Text.Text, FilePath)],
     -- | Whether the shipped decks' facts have been read.
     factsRead :: Bool,
+    -- | The deck last read as starting a game reads it.
+    readAhead :: Maybe Text.Text,
     registry :: Maybe (Registry.Registry Identity.Identity),
     -- | The manifest's themes (or why the list does not decode), and every
     -- scenario's description and name, once listed.
@@ -217,7 +219,7 @@ start = do
   (games, gone) <- History.loaded <$> Browser.playedGames
   Foldable.traverse_ Browser.forgetPlayed gone
   entered <- eventKept
-  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] [] Map.empty [] False Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
+  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] [] Map.empty [] False Nothing Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
   Exception.catch (opening shell >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -2504,8 +2506,9 @@ need shell wanted = do
   Foldable.traverse_ Browser.want chunks
 
 -- | One batch of loading work, if any is ready to do: the deck list, the
--- shipped decks' facts, the card list, the registry, which a game waits on, eight decks' colours, or the
--- card search's index, which goes before both while a screen waits on it.
+-- card list, the registry, which a game waits on, the shipped decks' facts, a
+-- deck read ahead, eight other decks' colours, or the card search's index, which
+-- goes before the registry while a screen waits on it.
 work :: (Stack.HasCallStack) => Shell -> IO Bool
 work shell =
   let readDecks = do
@@ -2558,7 +2561,20 @@ work shell =
         IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile, severalFaced = fmap (\(path, _) -> (path, Map.findWithDefault (Left Text.empty) path byFile)) (Registry.readBundles root (take 1 bundles)), characteristics = fmap (fmap Registry.parseCharacteristics) files, printed = fmap (\(path, bytes) -> (Registry.parsePrinted bytes, Map.findWithDefault (Left Text.empty) path byFile)) files}
    in do
         now <- IORef.readIORef (loaded shell)
+        chosen <- IORef.readIORef (yourDeck shell)
         let ready n = Loading.ready n (loading now)
+            -- The deck chosen, else any, read and checked ahead of Start, which
+            -- builds the indexes every deck's reading shares.
+            lookAhead = do
+              reg <- registry now
+              files <- deckFiles now
+              (name, path) <- Monad.mplus (chosen >>= \name -> fmap ((,) name) (Map.lookup name files)) (Map.lookupMin files)
+              Monad.guard (ready Loading.MkRules && readAhead now /= Just name)
+              pure $ do
+                contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
+                checks <- checksOf shell
+                _ <- Exception.evaluate (Set.size (DeckFacts.legalFormats reg checks contents))
+                IORef.modifyIORef' (loaded shell) $ \l -> l {readAhead = Just name}
             buildRegistry = case cards now of
               Just byFile
                 | ready Loading.MkRules,
@@ -2654,12 +2670,11 @@ work shell =
               _ -> Nothing
             steps =
               [ Monad.guard (ready Loading.MkDecks && Maybe.isNothing (deckFiles now)) >> Just readDecks,
-                Monad.guard (Maybe.isJust (deckFiles now) && not (factsRead now)) >> Just readFacts,
                 Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards,
                 Monad.guard (ready Loading.MkBoosters && Maybe.isJust (deckFiles now) && Maybe.isNothing (boosterSets now)) >> Just readSets
               ]
                 <> (Monad.guard (indexWaited now) *> [buildIndex])
-                <> [buildRegistry, readColours, buildIndex, loadChecks, checkDecks]
+                <> [buildRegistry, Monad.guard (Maybe.isJust (deckFiles now) && not (factsRead now)) >> Just readFacts, lookAhead, readColours, buildIndex, loadChecks, checkDecks]
         case Maybe.catMaybes steps of
           step : _ -> step >> pure True
           [] -> pure False
