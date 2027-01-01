@@ -37,8 +37,7 @@ import qualified Parun.Types.Zone as Zone
 deckOf :: Printing.Printing -> Maybe Printing.Printing -> Deck.Deck
 deckOf mountain vanguard =
   Deck.MkDeck
-    { Deck.eventTeam = Nothing,
-      Deck.cards = Map.singleton mountain 30,
+    { Deck.cards = Map.singleton mountain 30,
       Deck.commander = Map.empty,
       Deck.vanguard = vanguard,
       Deck.dungeons = Set.empty,

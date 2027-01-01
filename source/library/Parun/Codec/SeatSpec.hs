@@ -15,7 +15,6 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName.Type
 import qualified Parun.Types.Color as Color.Type
-import qualified Parun.Types.EventTeam as EventTeam.Type
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder.Type
 import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.ManaType as ManaType.Type
@@ -42,7 +41,6 @@ spec s = Spec.describe s "Parun.Codec.Seat" $ do
           Seat.Type.range = Just 2,
           Seat.Type.emperor = True,
           Seat.Type.speed = Just 0,
-          Seat.Type.eventTeam = Just EventTeam.Type.Cloudspire,
           Seat.Type.graveyardOrder = GraveyardOrder.Type.Matters,
           Seat.Type.manaPool = [ManaType.Type.Colored Color.Type.Red, ManaType.Type.Colorless],
           Seat.Type.battlefield = Seq.singleton (card "Mountain"),
@@ -58,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.Seat" $ do
           Seat.Type.dungeons = Set.fromList [CardName.Type.MkCardName (Text.pack "Lost Mine of Phandelver"), CardName.Type.MkCardName (Text.pack "Undercity")],
           Seat.Type.stickerSheets = Seq.fromList [Text.pack "Night Brushwagg Ringmaster", Text.pack "Slimy Burrito Illusion"]
         }
-      " {\"name\":\"alice\",\"life\":7,\"counters\":[{\"key\":\"Energy\",\"value\":3}],\"team\":1,\"range\":2,\"emperor\":true,\"speed\":0,\"eventTeam\":\"Cloudspire\",\"graveyardOrder\":\"Matters\",\"manaPool\":\"RC\",\"battlefield\":[{\"card\":\"Mountain\"}],\"hand\":[{\"card\":\"Lightning Bolt\"}],\"graveyard\":[{\"card\":\"Goblin Piker\"}],\"library\":[{\"card\":\"Island\"}],\"exile\":[{\"card\":\"Bad Moon\"}],\"command\":[{\"card\":\"Shimatsu the Bloodcloaked\"}],\"ante\":[{\"card\":\"Contract from Below\"}],\"sideDecks\":[{\"key\":\"Attraction\",\"value\":[{\"card\":\"Bumper Cars\"}]},{\"key\":\"Scheme\",\"value\":[{\"card\":\"Look Skyward and Despair\"},{\"card\":\"All in Good Time\"}]}],\"startingDeck\":[{\"key\":\"Plains\",\"value\":199}],\"outsideTheGame\":[{\"key\":\"Lightning Bolt\",\"value\":2}],\"dungeons\":[\"Lost Mine of Phandelver\",\"Undercity\"],\"stickerSheets\":[\"Night Brushwagg Ringmaster\",\"Slimy Burrito Illusion\"]} "
+      " {\"name\":\"alice\",\"life\":7,\"counters\":[{\"key\":\"Energy\",\"value\":3}],\"team\":1,\"range\":2,\"emperor\":true,\"speed\":0,\"graveyardOrder\":\"Matters\",\"manaPool\":\"RC\",\"battlefield\":[{\"card\":\"Mountain\"}],\"hand\":[{\"card\":\"Lightning Bolt\"}],\"graveyard\":[{\"card\":\"Goblin Piker\"}],\"library\":[{\"card\":\"Island\"}],\"exile\":[{\"card\":\"Bad Moon\"}],\"command\":[{\"card\":\"Shimatsu the Bloodcloaked\"}],\"ante\":[{\"card\":\"Contract from Below\"}],\"sideDecks\":[{\"key\":\"Attraction\",\"value\":[{\"card\":\"Bumper Cars\"}]},{\"key\":\"Scheme\",\"value\":[{\"card\":\"Look Skyward and Despair\"},{\"card\":\"All in Good Time\"}]}],\"startingDeck\":[{\"key\":\"Plains\",\"value\":199}],\"outsideTheGame\":[{\"key\":\"Lightning Bolt\",\"value\":2}],\"dungeons\":[\"Lost Mine of Phandelver\",\"Undercity\"],\"stickerSheets\":[\"Night Brushwagg Ringmaster\",\"Slimy Burrito Illusion\"]} "
   Spec.it s "an unknown mana symbol is refused" $
     Spec.assertBool
       s
@@ -75,7 +73,6 @@ empty name =
       Seat.Type.range = Nothing,
       Seat.Type.emperor = False,
       Seat.Type.speed = Nothing,
-      Seat.Type.eventTeam = Nothing,
       Seat.Type.graveyardOrder = GraveyardOrder.Type.Indifferent,
       Seat.Type.manaPool = [],
       Seat.Type.battlefield = Seq.empty,

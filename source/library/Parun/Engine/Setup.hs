@@ -172,9 +172,6 @@ gameWith settings order =
               Player.speed = Nothing,
               -- CR 702.131c / 702.195b.
               Player.designations = Set.empty,
-              -- Arrives with their deck (createDeck) or a scenario's seat
-              -- (Parun.Scenario).
-              Player.eventTeam = Nothing,
               Player.commander = Set.empty,
               Player.commanderCasts = Map.empty,
               -- CR 903.10a.
@@ -417,7 +414,7 @@ createDeck pid deck = do
           -- the player and no object is minted for them, because outside the game
           -- is not a zone (CR 400.11).
           let total = startingLifeOf (MatchScope.settings (GameState.match gs)) (Foldable.length (GameState.seating gs)) pid (Deck.commander deck) (Vanguard.lifeModifierOf pid gs + (if Map.null (Map.findWithDefault Map.empty SideDeck.Scheme (Deck.sideDecks deck)) then 0 else Archenemy.lifeBonus))
-           in Map.adjust (\p -> p {Player.life = total, Player.startingLife = total, Player.dungeons = Set.fromList dungeonIds, Player.outsideTheGame = Map.fromList sideboardIds, Player.stickerSheets = Deck.stickerSheets deck, Player.draftNotes = Deck.draftNotes deck, Player.eventTeam = Deck.eventTeam deck}) pid (GameState.players gs)
+           in Map.adjust (\p -> p {Player.life = total, Player.startingLife = total, Player.dungeons = Set.fromList dungeonIds, Player.outsideTheGame = Map.fromList sideboardIds, Player.stickerSheets = Deck.stickerSheets deck, Player.draftNotes = Deck.draftNotes deck}) pid (GameState.players gs)
       }
   -- CR 718.2 / 901.4 / 904.4 and the Unstable FAQ: in neither the library nor,
   -- below, the starting deck.

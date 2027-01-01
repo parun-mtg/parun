@@ -544,7 +544,6 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.Boons {} -> False
   Quantity.Type.HasDaytime {} -> False
   Quantity.Type.HasPlayerDesignation {} -> False
-  Quantity.Type.OnEventTeam {} -> False
   Quantity.Type.IsStartingPlayer {} -> False
   Quantity.Type.PlayedWholePool {} -> False
   Quantity.Type.NamedOutsideTheGame {} -> False

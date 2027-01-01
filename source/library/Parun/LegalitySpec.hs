@@ -31,7 +31,6 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftBooster as DraftBooster
-import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.LegalityTable as LegalityTable
@@ -238,16 +237,6 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "in the deck" found [Violation.TooManyCopies Nothing recall 1 0]
     limited <- violations s registry RuleFamily.Limited [("Can't Quite Recall", 1), ("Island", 39)] []
     Spec.assertEqWith s "in a limited deck" limited [Violation.TooManyCopies Nothing recall 1 0]
-
-  Spec.it s "Chandra's Dragonmech can't be in the deck of a player on Team Speed Demons" $ do
-    let mech = "Chandra's Dragonmech"
-        found team = fmap (\deck -> Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Constructed Nothing Set.empty) Nothing deck {Deck.eventTeam = team}) (deckOf s registry [(mech, 4), ("Mountain", 56)] [])
-    barred <- found (Just EventTeam.SpeedDemons)
-    Spec.assertEqWith s "on Team Speed Demons" barred [Violation.TooManyCopies Nothing (nameOf mech) 4 0]
-    other <- found (Just EventTeam.Cloudspire)
-    Spec.assertEqWith s "on Team Cloudspire" other []
-    neither <- found Nothing
-    Spec.assertEqWith s "on no team" neither []
 
   -- Nazgûl's ruling of 2023-06-16: in limited play the rest stay in the
   -- sideboard (CR 100.4b), so the deck alone is counted.

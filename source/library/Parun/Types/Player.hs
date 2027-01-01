@@ -10,7 +10,6 @@ import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DraftNote as DraftNote
-import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -46,10 +45,6 @@ data Player = MkPlayer
     speed :: Maybe Natural.Natural,
     -- | CR 702.131c \/ 702.195b: the rest-of-game marks this player has, which others may share.
     designations :: Set.Set PlayerDesignation.PlayerDesignation,
-    -- | The event team the player is on, fixed before the game; Nothing for a player on none.
-    --
-    -- (docs/decisions/where-a-players-event-team-comes-from.md)
-    eventTeam :: Maybe EventTeam.EventTeam,
     -- | CR 903.3 / 702.124a: this player's commanders, designated by their deck or promoted since.
     --
     -- A card identity: CR 400.7 renews an ObjectId on every zone change, and a

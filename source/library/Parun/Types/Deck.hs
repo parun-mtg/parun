@@ -8,7 +8,6 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DraftNote as DraftNote
-import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
@@ -43,14 +42,10 @@ data Deck = MkDeck
     -- | CR 607.2n: the cards exiled before shuffling, by the name of the cards revealed to do so.
     --
     -- Neither among `cards` nor left in `sideboard`.
-    exiledBeforeGame :: Map.Map CardName.CardName (Map.Map Printing.Printing Natural.Natural),
-    -- | The event team this player is on (Player.eventTeam); Nothing for none.
-    --
-    -- (docs/decisions/where-a-players-event-team-comes-from.md)
-    eventTeam :: Maybe EventTeam.EventTeam
+    exiledBeforeGame :: Map.Map CardName.CardName (Map.Map Printing.Printing Natural.Natural)
   }
   deriving (Eq, Ord, Show)
 
 -- | A deck of these cards and nothing alongside them.
 fromCards :: Map.Map Printing.Printing Natural.Natural -> Deck
-fromCards m = MkDeck {cards = m, commander = Map.empty, vanguard = Nothing, dungeons = Set.empty, sideboard = Map.empty, conspiracies = Map.empty, sideDecks = Map.empty, stickerSheets = Seq.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, eventTeam = Nothing}
+fromCards m = MkDeck {cards = m, commander = Map.empty, vanguard = Nothing, dungeons = Set.empty, sideboard = Map.empty, conspiracies = Map.empty, sideDecks = Map.empty, stickerSheets = Seq.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty}

@@ -33,7 +33,6 @@ import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DraftNoteTally as DraftNoteTally
-import qualified Parun.Types.EventTeamTally as EventTeamTally
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword
@@ -133,9 +132,6 @@ data Quantity
     HasDaytime Daytime.Daytime
   | -- | CR 702.131c \/ 702.195b: 1 if that player has that rest-of-game mark, else 0.
     HasPlayerDesignation PlayerDesignationTally.PlayerDesignationTally
-  | -- | 1 if that player is on that event team, else 0
-    -- (docs/decisions/where-a-players-event-team-comes-from.md).
-    OnEventTeam EventTeamTally.EventTeamTally
   | -- | CR 103.1 \/ 103.1a: 1 if that player, or under shared turns their team, starts, else 0.
     IsStartingPlayer PlayerRef.PlayerRef
   | -- | CR 905.1d: 1 if that player's whole card pool started in library or command zone, else 0.

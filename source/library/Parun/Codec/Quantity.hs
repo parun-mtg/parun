@@ -32,7 +32,6 @@ import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.Devotion as Devotion
 import qualified Parun.Codec.DiscardWay as DiscardWay
 import qualified Parun.Codec.DraftNoteTally as DraftNoteTally
-import qualified Parun.Codec.EventTeamTally as EventTeamTally
 import qualified Parun.Codec.Exponentiation as Exponentiation
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.InZone as InZone
@@ -152,7 +151,6 @@ codec =
       -- CR 702.131c / 702.195b's marks, IsMonarch's 0/1 answer with the mark
       -- beside the reference, since a player may hold either or both.
       Arm.payload "HasPlayerDesignation" PlayerDesignationTally.codec Quantity.HasPlayerDesignation (\x -> case x of Quantity.HasPlayerDesignation y -> Just y; _ -> Nothing),
-      Arm.payload "OnEventTeam" EventTeamTally.codec Quantity.OnEventTeam (\x -> case x of Quantity.OnEventTeam y -> Just y; _ -> Nothing),
       Arm.payload "IsStartingPlayer" PlayerRef.codec Quantity.IsStartingPlayer (\x -> case x of Quantity.IsStartingPlayer y -> Just y; _ -> Nothing),
       Arm.payload "PlayedWholePool" PlayerRef.codec Quantity.PlayedWholePool (\x -> case x of Quantity.PlayedWholePool y -> Just y; _ -> Nothing),
       Arm.payload "NamedOutsideTheGame" namedOutsideCodec (uncurry Quantity.NamedOutsideTheGame) (\x -> case x of Quantity.NamedOutsideTheGame name ref -> Just (name, ref); _ -> Nothing),
@@ -470,7 +468,6 @@ tagOf x = case x of
   Quantity.Boons {} -> "Boons"
   Quantity.HasDaytime {} -> "HasDaytime"
   Quantity.HasPlayerDesignation {} -> "HasPlayerDesignation"
-  Quantity.OnEventTeam {} -> "OnEventTeam"
   Quantity.IsStartingPlayer {} -> "IsStartingPlayer"
   Quantity.PlayedWholePool {} -> "PlayedWholePool"
   Quantity.NamedOutsideTheGame {} -> "NamedOutsideTheGame"

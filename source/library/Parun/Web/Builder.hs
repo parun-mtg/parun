@@ -20,7 +20,6 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Rarity as Rarity
@@ -63,8 +62,6 @@ data Builder = MkBuilder
     -- | The format the list's header names; empty for a casual deck, which
     -- names none and so meets any deck naming none.
     format :: Text.Text,
-    -- | The event team the list's header puts its player on, kept as opened.
-    eventTeam :: Maybe EventTeam.EventTeam,
     -- | Every shipped format a deck is built for ahead of time, by name
     -- (Parun.Legality.builtFormats); the format chosen is offered beside
     -- them.
@@ -221,7 +218,6 @@ new named =
       chosen = Map.empty,
       rest = [],
       format = Text.empty,
-      eventTeam = Nothing,
       formats = named,
       least = Nothing,
       problems = [],
@@ -392,7 +388,6 @@ recentShown :: Int
 recentShown = 3
 
 -- | The deck as a deck list: its format's header, if it names one, its
--- event team's likewise, its
 -- commander under its own header, the main deck by name, its sideboard (a
 -- pool's unused cards, if a pool makes it), its conspiracies, its planar
 -- deck, then the rest of a list opened, as written, each after a blank line.
@@ -410,7 +405,6 @@ listText builder =
       block section lines' = if Foldable.null lines' then [] else Text.empty : DeckList.heading section : lines'
    in Text.unlines $
         (Monad.guard (not (Text.null (format builder))) *> [Text.pack "Format: " <> format builder])
-          <> foldMap (\team -> [DeckList.eventTeamHeader team]) (eventTeam builder)
           <> (if Foldable.null commanders then [] else DeckList.heading DeckList.Commander : commanders <> [Text.empty, DeckList.heading DeckList.Main])
           <> linesIn DeckList.Main (Map.toList (deck builder))
           <> block DeckList.Side sideboard
@@ -784,9 +778,6 @@ open savedName offered text builder =
               (_, Just named) -> (current, maybe fmt (\f -> Just (Maybe.fromMaybe f fmt)) named, counts, after, picked, others, unreadable)
               -- The deck's name is `offered`, and saving writes it back.
               _ | DeckList.isNameHeader line -> (current, fmt, counts, after, picked, others, unreadable)
-              -- The event team is `eventTeamOf`'s; a header naming none is
-              -- no card either.
-              _ | Just named <- DeckList.headerNamed DeckList.eventTeamKey line -> (current, fmt, counts, after, picked, others, if Maybe.isJust (named >>= DeckList.eventTeamNamed) then unreadable else line : unreadable)
               _ -> case current of
                 Nothing -> (current, fmt, counts, after, picked, raw : others, unreadable)
                 Just section
@@ -827,7 +818,6 @@ open savedName offered text builder =
       opened =
         builder
           { format = format',
-            eventTeam = DeckList.eventTeamOf text,
             deck = zone DeckList.Main,
             zoned =
               Map.filter
@@ -969,7 +959,7 @@ isBasic :: Builder -> CardName.CardName -> Bool
 isBasic builder card = maybe (Foldable.elem card basics) CardIndex.basic (Map.lookup (canonical builder card) (byName builder))
 
 -- | The cards a list's lines name, whatever section they are in, headers,
--- a format, a name, an event team and the sections of no cards skipped.
+-- a format, a name and the sections of no cards skipped.
 entriesOf :: [Text.Text] -> [(CardName.CardName, Natural.Natural)]
 entriesOf lines' =
   let step (within, found) raw =
