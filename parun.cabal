@@ -4249,6 +4249,7 @@ library
     Parun.Types.SourceChoices
     Parun.Types.SourceDealtDamage
     Parun.Types.SourcePlayer
+    Parun.Types.SourceQuality
     Parun.Types.SpecialAction
     Parun.Types.Specialize
     Parun.Types.SpecializeCondition

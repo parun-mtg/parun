@@ -85,6 +85,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.VariableChoice as VariableChoice
@@ -391,7 +392,7 @@ adjustmentSpec s =
       Spec.assertEqWith s "{1}" (Production.hybridHalvesOf (ManaSymbol.Generic 1)) Nothing
       Spec.assertEqWith s "{G}" (Production.hybridHalvesOf green) Nothing
       Spec.assertEqWith s "{G/P}" (Production.hybridHalvesOf phyrexianGreen) Nothing
-      Spec.assertEqWith s "{S}" (Production.hybridHalvesOf ManaSymbol.Snow) Nothing
+      Spec.assertEqWith s "{S}" (Production.hybridHalvesOf (ManaSymbol.FromSource SourceQuality.Snow)) Nothing
 
     -- Parun.Types.ManaSymbol calls `Hybrid t t` degenerate rather than illegal,
     -- and no card prints one. Both halves are the same symbol, so there is
@@ -428,7 +429,7 @@ adjustmentSpec s =
       Spec.assertEqWith
         s
         "{2}{U} reduced by {S} is {1}{U}"
-        (CostAdjustments.Engine.applyAdjustments (adjustments [] [ManaCost.MkManaCost [ManaSymbol.Snow]]) (ManaCost.MkManaCost [ManaSymbol.Generic 2, blue]))
+        (CostAdjustments.Engine.applyAdjustments (adjustments [] [ManaCost.MkManaCost [ManaSymbol.FromSource SourceQuality.Snow]]) (ManaCost.MkManaCost [ManaSymbol.Generic 2, blue]))
         (ManaCost.MkManaCost [ManaSymbol.Generic 1, blue])
 
     -- CR 107.4h: an {S} in a COST is no part of the generic component a
@@ -440,8 +441,8 @@ adjustmentSpec s =
       Spec.assertEqWith
         s
         "{1}{S} reduced by {1} is {S}"
-        (CostAdjustments.Engine.applyAdjustments (adjustments [] [generic 1]) (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.Snow]))
-        (ManaCost.MkManaCost [ManaSymbol.Snow])
+        (CostAdjustments.Engine.applyAdjustments (adjustments [] [generic 1]) (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.FromSource SourceQuality.Snow]))
+        (ManaCost.MkManaCost [ManaSymbol.FromSource SourceQuality.Snow])
 
     -- The two halves of ONE reduction, on the two halves of one cost: CR
     -- 118.7a routes the {1} to the generic component and the {U} takes the

@@ -54,6 +54,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Response as Response
+import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -77,7 +78,7 @@ ruinousPowersSpec s = Spec.describe s "The Ruinous Powers" $ do
 -- as a literal cost keeps the assertions saying what they mean; Parun.CardsSpec pins it against
 -- data/cards/icehide-golem.json.
 snowCost :: ManaCost.ManaCost
-snowCost = ManaCost.MkManaCost [ManaSymbol.Snow]
+snowCost = ManaCost.MkManaCost [ManaSymbol.FromSource SourceQuality.Snow]
 
 -- One red mana, produced by a basic snow source and by a basic nonsnow one.
 -- These are what tapping a Snow-Covered Mountain and a Mountain really put in a

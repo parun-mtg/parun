@@ -81,6 +81,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
@@ -117,6 +118,7 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
+import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -292,7 +294,7 @@ askedOn gs =
       views = Map.Lazy.fromSet seen (GameState.battlefield gs)
       viewOf oid = Map.findWithDefault (seen oid) oid views
       rewritesOf = Replacement.manaRewrites gs Nothing
-      measured lookedUp oid = Set.fromList (manaTypesReading (MkReadings rewritesOf (MkAsked viewOf lookedUp)) pcs oid gs)
+      measured lookedUp oid = Set.fromList (manaTypesReading Nothing (MkReadings rewritesOf (MkAsked viewOf lookedUp)) pcs oid gs)
       asksOf oid =
         Set.unions
           ( do
@@ -367,6 +369,20 @@ data Produced
     -- asked per hybrid symbol and per unit of the count.
     PerSymbol [(ManaSymbol.ManaSymbol, NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType]))]
   deriving (Eq, Show)
+
+-- Every type an instruction offers, whatever was chosen.
+typesOffered :: Produced -> [ManaType.ManaType]
+typesOffered answer = case answer of
+  Settles run -> run
+  Offers _ types -> NonEmpty.toList types
+  PerSymbol symbols -> Foldable.concatMap (Foldable.concatMap snd . snd) symbols
+
+-- CR 106.3 / 106.7: the types the source of a resolving instruction could add:
+-- its abilities', and the instruction's own, which a delayed ability of a source
+-- now gone has nowhere else (Plasm Capture).
+typesAdding :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Produced -> [ManaType.ManaType]
+typesAdding controller source gs answer =
+  manaTypesFor (Just controller) source gs <> fmap (ManaUnit.manaType . Replacement.resolutionUnit gs controller source . ManaUnit.plain) (typesOffered answer)
 
 -- Whether two answers ask the same choice, so their runs pair up one to one:
 -- any two settled runs, or offers of one spread among the same types.
@@ -570,7 +586,20 @@ producingRoutesOfGiven activator asking pc oid gs =
         if everyAbility
           then Foldable.concatMap triggerRoutes (filter (\ability -> addsMana (TriggeredAbility.modal ability) && holds (TriggeredAbility.intervening ability) && not (spent ability)) (PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc))
           else []
-   in fromSubtypes <> fromAbilities <> fromTriggers
+      -- CR 106.3: a spell's own instructions, its chosen modes' and its spliced
+      -- text's, for a symbol asking what the source of mana could add
+      -- (Rapturous Moment).
+      fromSpell = case Game.lookupObject oid gs of
+        Just obj
+          | everyAbility,
+            zoneNow == Just Zone.Stack,
+            addsMana (PC.spell pc) ->
+              let modes = fmap snd (Modal.chosenModes (Binding.modesOf (Object.bindings obj)) (PC.spell pc) <> Game.splicedModes obj gs)
+               in fmap
+                    (\clauses -> ((free, [], Nothing, clauses), foldMap Mode.targetSlots modes))
+                    (offered free (foldMap Mode.targetSlots modes) Nothing (Object.source obj) Nothing (Foldable.concatMap (Foldable.toList . Mode.clauses) modes))
+        _ -> []
+   in fromSubtypes <> fromAbilities <> fromTriggers <> fromSpell
 
 -- CR 608.2c: does an instruction settle anything (ManaAbility.settles) ahead of
 -- the last one of these clauses adding mana?
@@ -765,7 +794,8 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
   let hypothetical = asking == Hypothetically
       -- The source's projection, read by its routes and stamped on every unit.
       here = sourceProjection pcs oid gs
-      tags = productionTagsGiven here oid gs
+      -- CR 106.7's question stamps nothing, or it would ask itself.
+      tags = if hypothetical then Set.empty else productionTagsGiven (manaTypesReading activator readings pcs oid gs) here oid gs
       -- CR 106.6, stamped from the instruction that adds the unit: the
       -- restriction is the addition's (CR 106.6a), so a route mixing a
       -- restricted addition with an unrestricted one yields units that differ.
@@ -1167,21 +1197,42 @@ lastExiledWith restriction reader acquisition oid gs = do
 -- Jack-o'-Lantern exiling itself from a graveyard, is not snow.
 --
 -- A source gone by then is read on its last known information (CR 608.2h).
--- `here` is `oid`'s projection on `gs`, read where it has no last-known record.
-productionTagsGiven :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ProductionTag.ProductionTag
-productionTagsGiven here oid gs =
+-- `here` is `oid`'s projection on `gs`, read where it has no last-known record,
+-- and `could` the types `oid` could add, for {Z}
+-- (docs/decisions/whether-a-mana-came-of-a-source-of-two-or-more-colors.md).
+--
+-- What no symbol in the game asks for (KnownPrintings.qualitiesAsked) is left
+-- off, so mana no rule tells apart stays equal and spending it asks nothing.
+-- {S}'s quality is always stamped, abilities beside symbols reading it.
+--
+-- Not implemented: the quality of mana already in a pool as a random conjure
+-- brings in the first card asking for it (#16928).
+productionTagsGiven :: [ManaType.ManaType] -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ProductionTag.ProductionTag
+productionTagsGiven could here oid gs =
   let characteristics = maybe here LastKnown.characteristics (Game.lastKnownOf oid gs)
+      asked = KnownPrintings.qualitiesAsked (Bookkeeping.printings (GameState.bookkeeping gs))
+      supertypes = if Set.member SourceQuality.Legendary asked then taggedSupertypes else Set.delete (Supertype.Listed ListedSupertype.Legendary) taggedSupertypes
+      rainbow = Set.size (Set.fromList (Maybe.mapMaybe ManaSymbolText.colorOfManaType could)) >= 2
    in Set.unions
-        [ Set.map ProductionTag.Supertype (Set.intersection taggedSupertypes (PC.supertypes characteristics)),
+        [ Set.map ProductionTag.Supertype (Set.intersection supertypes (PC.supertypes characteristics)),
           Set.map ProductionTag.Subtype (Set.intersection taggedSubtypes (PC.subtypes characteristics)),
-          Set.map ProductionTag.CardType (Set.intersection taggedCardTypes (PC.cardTypes characteristics))
+          Set.map ProductionTag.CardType (Set.intersection taggedCardTypes (PC.cardTypes characteristics)),
+          if Set.member SourceQuality.Rainbow asked && rainbow then Set.singleton ProductionTag.Rainbow else Set.empty
         ]
 
+-- What a mana's source must have been for it to pay a symbol asking for this.
+qualityTag :: SourceQuality.SourceQuality -> ProductionTag.ProductionTag
+qualityTag quality = case quality of
+  SourceQuality.Snow -> ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)
+  SourceQuality.Legendary -> ProductionTag.Supertype (Supertype.Listed ListedSupertype.Legendary)
+  SourceQuality.Rainbow -> ProductionTag.Rainbow
+
 -- The supertypes a unit's ProductionTag.Supertype records of its source: snow,
--- which {S} asks about (CR 107.4h), and basic, Imperiosaur's. Only the ones a
--- card asks about, for taggedSubtypes's reason and under its lint.
+-- which {S} asks about (CR 107.4h), legendary, which {L} does, and basic,
+-- Imperiosaur's. Only the ones a card asks about, for taggedSubtypes's reason
+-- and under its lint.
 taggedSupertypes :: Set.Set Supertype.Supertype
-taggedSupertypes = Set.fromList [Supertype.Listed ListedSupertype.Basic, Supertype.Listed ListedSupertype.Snow]
+taggedSupertypes = Set.fromList [Supertype.Listed ListedSupertype.Basic, Supertype.Listed ListedSupertype.Legendary, Supertype.Listed ListedSupertype.Snow]
 
 -- The subtypes a unit's ProductionTag.Subtype records of its source: the ones a
 -- card asks about, Forsworn Paladin's Treasure, Bat Colony's Cave and Cataclysmic
@@ -1218,12 +1269,16 @@ typesOf = fmap ManaUnit.manaType . unitsOf
 -- mana-web-reads-a-tapped-land-bounced-with-its-trigger-on-the-stack).
 -- docs/decisions/when-a-departed-lands-could-produce-is-measured.md.
 manaTypesOf :: ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
-manaTypesOf oid gs = manaTypesReading (readingsOf gs Nothing) Map.empty oid gs
+manaTypesOf = manaTypesFor Nothing
 
-manaTypesReading :: Readings -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
-manaTypesReading readings pcs oid gs = case Game.lastKnownOf oid gs of
+-- The same, as `activator` would be the one adding it (youOf).
+manaTypesFor :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
+manaTypesFor activator oid gs = manaTypesReading activator (readingsOf gs activator) Map.empty oid gs
+
+manaTypesReading :: Maybe PlayerId.PlayerId -> Readings -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
+manaTypesReading activator readings pcs oid gs = case Game.lastKnownOf oid gs of
   Just known -> Set.toList (LastKnown.couldProduce known)
-  Nothing -> ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsReading Nothing Hypothetically readings pcs oid gs))
+  Nothing -> ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsReading activator Hypothetically readings pcs oid gs))
 
 -- manaTypesOf as Filter.Context's couldProduce asks it.
 couldProduce :: GameState.GameState -> ObjectId.ObjectId -> Set.Set ManaType.ManaType
@@ -1254,7 +1309,7 @@ hybridHalvesOf symbol = case symbol of
   ManaSymbol.Phyrexian _ -> Nothing
   ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian a b) ->
     Just (ListUtils.nubOrd [ManaSymbol.OfType (ManaType.Colored a), ManaSymbol.OfType (ManaType.Colored b)])
-  ManaSymbol.Snow -> Nothing
+  ManaSymbol.FromSource _ -> Nothing
   -- {X} offers no halves to choose between (CR 107.3). Reached with the symbol
   -- still unsubstituted wherever a PRINTED cost is read ahead of any
   -- announcement, which grantedForetellCost does; a cost being TOTALLED never
@@ -1275,7 +1330,7 @@ symbolAdds symbol =
         ManaSymbol.Generic n -> List.genericReplicate n ManaType.Colorless
         ManaSymbol.OfType manaType -> [manaType]
         ManaSymbol.Phyrexian color -> [ManaType.Colored color]
-        ManaSymbol.Snow -> [ManaType.Colorless]
+        ManaSymbol.FromSource _ -> [ManaType.Colorless]
         ManaSymbol.Variable -> []
         -- Generic mana, as CR 106.10 adds it; never printed on a cost read here.
         ManaSymbol.ConfinedX _ -> [ManaType.Colorless]

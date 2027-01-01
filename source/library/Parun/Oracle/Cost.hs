@@ -68,6 +68,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
@@ -87,7 +88,10 @@ symbol s = braced $ case s of
   ManaSymbol.MonocoloredHybrid t -> Text.pack "2/" <> manaType t
   ManaSymbol.Phyrexian c -> color c <> Text.pack "/P"
   ManaSymbol.HybridPhyrexian h -> color (HybridPhyrexian.left h) <> Text.pack "/" <> color (HybridPhyrexian.right h) <> Text.pack "/P"
-  ManaSymbol.Snow -> Text.pack "S"
+  ManaSymbol.FromSource quality -> Text.pack $ case quality of
+    SourceQuality.Snow -> "S"
+    SourceQuality.Legendary -> "L"
+    SourceQuality.Rainbow -> "Z"
   ManaSymbol.Variable -> Text.pack "X"
   -- Never printed (ManaSymbol.ConfinedX); the types it may actually be,
   -- or X where no mana may pay it.

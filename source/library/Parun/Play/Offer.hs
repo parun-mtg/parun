@@ -625,6 +625,7 @@ unitName unit =
                  ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)
                  pure (Text.pack "from " <> article (Oracle.Filter.cardType Oracle.Filter.Singular ct))
              )
+          <> (Monad.guard (Set.member ProductionTag.Rainbow (ManaUnit.tags unit)) *> [Text.pack "from a source of two or more colors"])
           <> ( do
                  Monad.guard (ManaUnit.retention unit == ManaRetention.UntilEndOfTurn)
                  [Text.pack "kept until end of turn"]

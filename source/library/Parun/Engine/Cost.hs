@@ -10502,7 +10502,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.AddMana printed -> do
     State.modify' $ \g ->
       let here = Projection.project oid g
-          stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Production.productionTagsGiven here oid g, ManaUnit.producer = Production.producerOf here oid g}
+          stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Production.productionTagsGiven (Production.manaTypesFor (Just pid) oid g) here oid g, ManaUnit.producer = Production.producerOf here oid g}
           unit = Replacement.resolutionUnit g pid oid (stamped printed)
           added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton (ManaUnit.manaType unit), ManaAdded.cause = ManaAddedCause.Resolution}
        in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)
