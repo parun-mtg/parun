@@ -2010,7 +2010,7 @@ shaped =
   let make kinds ((power, toughness), (tribes, ks)) =
         EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = toughness, EntryOption.keywords = Set.fromList ks, EntryOption.subtypes = Set.fromList tribes, EntryOption.cardTypes = Set.fromList kinds}
       match o = Just ((EntryOption.power o, EntryOption.toughness o), (Set.toList (EntryOption.subtypes o), Set.toList (EntryOption.keywords o)))
-      tribe = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) Subtype.every)
+      tribe = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) Subtype.everyWorded)
       one noun kinds =
         Grammar.embed (make kinds) match . Grammar.before "a " . Grammar.both (Grammar.both Grammar.digits (Grammar.before "/" Grammar.digits)) . Grammar.before " " $
           Grammar.both (Grammar.after (Grammar.choice [Grammar.exactly "" [], Grammar.only (Grammar.after tribe " ")]) noun) (Grammar.choice [Grammar.exactly "" [], Grammar.before " with " (Syntax.Keyword.several "and")])
@@ -2263,7 +2263,7 @@ arrival =
       laid_ r = case r of
         EntryRewrite.WithCounters c -> Just c
         _ -> Nothing
-      creatureType = Grammar.spelled (Maybe.mapMaybe (\t -> fmap (\w -> (Prose.article w <> Text.pack " " <> w, t)) (Subtype.creatureTypeWord t)) Subtype.every)
+      creatureType = Grammar.spelled (Maybe.mapMaybe (\t -> fmap (\w -> (Prose.article w <> Text.pack " " <> w, t)) (Subtype.creatureTypeWord t)) Subtype.everyWorded)
       counting change c = fmap (\held -> c {WithCounters.counters = held}) (traverse change (WithCounters.counters c))
       beside =
         Grammar.partial
@@ -2452,7 +2452,7 @@ choosable =
         Grammar.embed
           (\listed -> ChosenQuality.Subtype (SubtypeChoice.plain family) {SubtypeChoice.among = Just listed})
           (\q -> case q of ChosenQuality.Subtype choice | SubtypeChoice.selection choice == CardSelection.ByChoice -> SubtypeChoice.among choice; _ -> Nothing)
-          (oneOf (fmap (\s -> (Subtype.subtypeWord s, s)) (filter inFamily Subtype.every)))
+          (oneOf (fmap (\s -> (Subtype.subtypeWord s, s)) (filter inFamily Subtype.everyWorded)))
       basics = [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest]
       -- "A permanent you don't control", "another creature you control".
       picking f =

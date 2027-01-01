@@ -760,7 +760,7 @@ worded =
 typecyclings :: [Filter.Type.Filter Keyword.Keyword]
 typecyclings =
   let land = Filter.Type.HasCardType CardType.Land
-   in fmap Filter.Type.HasSubtype Subtype.every <> [land, Filter.Type.And [land, Filter.Type.HasSupertype (Supertype.Listed ListedSupertype.Basic)], Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, land]]
+   in fmap Filter.Type.HasSubtype Subtype.everyWorded <> [land, Filter.Type.And [land, Filter.Type.HasSupertype (Supertype.Listed ListedSupertype.Basic)], Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, land]]
 
 -- | The keywords 'printed' answers for with a number alone, each as the
 -- function from it: "Crew 3". Backup is not among them: which keywords it

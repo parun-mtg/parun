@@ -57,6 +57,7 @@ data UnlistedSubtype
   | Judge -- The Wise Sable
   | Killbot -- Curious Killbot
   | Koala -- Drop Bear
+  | LocusCreature -- Swarm of Locus
   | Naga -- Hish of the Snake Cult's text
   | Nautilid -- Khod, Etlan Shiis Envoy
   | Pigeon -- New Coopenna
@@ -134,6 +135,7 @@ word subtype = case subtype of
   Judge -> Text.pack "Judge"
   Killbot -> Text.pack "Killbot"
   Koala -> Text.pack "Koala"
+  LocusCreature -> Text.pack "Locus"
   Naga -> Text.pack "Naga"
   Nautilid -> Text.pack "Nautilid"
   Pigeon -> Text.pack "Pigeon"
@@ -210,6 +212,7 @@ cardTypes subtype = case subtype of
   Judge -> Set.fromList [CardType.Creature, CardType.Kindred]
   Killbot -> Set.fromList [CardType.Creature, CardType.Kindred]
   Koala -> Set.fromList [CardType.Creature, CardType.Kindred]
+  LocusCreature -> Set.fromList [CardType.Creature, CardType.Kindred]
   Naga -> Set.fromList [CardType.Creature, CardType.Kindred]
   Nautilid -> Set.fromList [CardType.Creature, CardType.Kindred]
   Pigeon -> Set.fromList [CardType.Creature, CardType.Kindred]
