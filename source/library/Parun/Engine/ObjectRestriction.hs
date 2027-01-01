@@ -49,6 +49,10 @@ restricted action candidates gs = Set.fromList (fmap fst (restrictedWhere (\_ pr
 unsacrificeable :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 unsacrificeable candidates gs = Set.union (RestrictedCreatures.prohibited Prohibition.Sacrifice candidates gs) (restricted RestrictedAction.Sacrifice candidates gs)
 
+-- CR 101.2 / 708.7: likewise, by a printed prohibition or a stored one.
+cantBeTurnedFaceUp :: ObjectId.ObjectId -> GameState.GameState -> Bool
+cantBeTurnedFaceUp oid gs = Set.member oid (RestrictedCreatures.prohibited Prohibition.TurnFaceUp [oid] gs) || prohibited RestrictedAction.TurnFaceUp oid gs
+
 cantBeSacrificed :: ObjectId.ObjectId -> GameState.GameState -> Bool
 cantBeSacrificed oid gs = Set.member oid (unsacrificeable [oid] gs)
 
@@ -129,7 +133,7 @@ restrictedWhere bars candidates live =
       -- counter-restriction/cr-614-17d-garland-returned-beside-mycoloth-lets-it-devour-a-stolen-creature.
       Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Projection.establishedSources gs)
 
--- A sacrifice asks `cantBeSacrificed` instead, which reads the stored
--- prohibitions too.
+-- A sacrifice asks `cantBeSacrificed` instead, and a turning face up
+-- `cantBeTurnedFaceUp`, which read the stored prohibitions too.
 prohibited :: RestrictedAction.RestrictedAction -> ObjectId.ObjectId -> GameState.GameState -> Bool
 prohibited action oid gs = Set.member oid (restricted action [oid] gs)

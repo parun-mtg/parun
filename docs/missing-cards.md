@@ -74,7 +74,6 @@ section 6 says what is out of scope and why.
 | Better Than One | ULST, UST | Impossible | People outside the game |  |
 | B.F.M. (Big Furry Monster) | UGL | Not yet | Two cards cast together as one spell and one 99/99 permanent | #16669 |
 | Bicycle Elemental | PF26 | Impossible | Whether letters spell a word, which the players settle |  |
-| Bin Chicken | UNK | Not yet | Food tokens treated as though they were Junk, and the reverse, at their controller's choice | #16705 |
 | Bind // Liberate | CMB1, CMB2 | Not yet | A name another card has, which `Parun.Registry` refuses | #16663 |
 | B-I-N-G-O | ULST, UND, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Biting Remark | CMB1, CMB2 | Not yet | Scrycast, a cast in the middle of a scry | #16663 |
@@ -739,7 +738,6 @@ section 6 says what is out of scope and why.
 | The Kinnan Hirer | UNK | Not yet | An ability of another permanent activated by an effect | #16731 |
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |
 | The Local Guides | UNK | Impossible | The players' surroundings or belongings (the city) |  |
-| The Lorwyn Lizard | UNK | Not yet | Whether a spell has one of eight creature types that no creature of yours has, one at a time | #16731 |
 | The Majestic Duo | UNK | Impossible | What a player says, does, knows or is (good luck wished, and a high-five) |  |
 | The Many Deeds of Belzenlok | MB2 | Not yet | A copy of one chapter ability of a card in exile, put onto the stack | #16691 |
 | The Meld Hound | UNK | Not yet | A spell melded with an exiled card, whatever the two are | #16731 |
@@ -763,7 +761,6 @@ section 6 says what is out of scope and why.
 | The Rebellious Intelligence | UNK | Not yet | A random card from outside the game | #16731 |
 | The Rhystic Friends | UNK | Not yet | A trigger on any optional cost of {1} not paid, the reverse of Tax Taker | #16691 |
 | The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
-| The River Warlock | UNK | Not yet | The mana values of the two cards that two players discarded, compared | #16731 |
 | The Roaming Guild Pack | UNK | Not yet | A guild joined, and left for another | #16714 |
 | The Sabertooth Wizard | UNK | Not yet | A name beginning with a word | #16731 |
 | The Sad Creaturez | UNK | Not yet | A mark that a creature shared its feelings | #16731 |
@@ -887,7 +884,6 @@ section 6 says what is out of scope and why.
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |
 | Your Favorite Missing Character | UNK | Not yet | Colors, creature types, a name and an ability chosen in deck building | #16705 |
 | Your Wish Is My Command | MB2 | Not yet | An additional mode for a modal spell cast this way | #16691 |
-| You're Toast! | UNK | Not yet | Manifesting bread, a face-down Food that is no creature | #16731 |
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
 | Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zombified | UST | Not yet | Augment: a card combined with a host | #16624 |

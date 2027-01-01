@@ -207,6 +207,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       forbids Prohibition.Regenerate "can't be regenerated"
       forbids Prohibition.Sacrifice "can't be sacrificed"
       forbids Prohibition.TapExceptAttacking "can't become tapped except by attacking"
+      forbids Prohibition.TurnFaceUp "can't be turned face up"
       forbids (Prohibition.Untap UntapScope.UntapStep) "doesn't untap in its controller's untap step"
       forbids (Prohibition.Untap UntapScope.WholeUntapStep) "doesn't untap"
       forbids (Prohibition.Untap UntapScope.AnyUntap) "can't become untapped"
