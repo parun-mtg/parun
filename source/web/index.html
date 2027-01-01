@@ -37,6 +37,13 @@
       document.documentElement.dataset.motion = localStorage.getItem("parun-motion") ?? "full";
     </script>
     <link rel="stylesheet" href="./style.css">
+    <!-- The engine's module, asked for before any other script, and compiled
+         here for page.js to hand to the worker. A script below a style sheet
+         waits for it, so the module does not slow the first paint. -->
+    <script>
+      globalThis.parunModule = { file: "./parun.wasm" };
+      parunModule.compiled = WebAssembly.compileStreaming(fetch(parunModule.file));
+    </script>
     <script type="module" src="./page.js"></script>
   </head>
   <body>
@@ -97,15 +104,13 @@
     <p id="insecure" hidden>This page is not a secure context, so Safari runs the engine many times slower. Load it over https or from localhost.</p>
     <p id="outdated" hidden>This browser is too old to run the engine, which needs WebAssembly tail calls: Chrome 112, Firefox 121 or Safari 18.2, or later.</p>
     <!-- Until the engine draws its first screen: the logo in a turning ring,
-         and how far loading has come as page.js hears of it, by the cards,
-         whose chunks it counts (Parun.Web.Loading draws the same once the
-         engine runs). -->
+         and what it waits on, as page.js hears of it (Parun.Web.Loading draws
+         how far the cards have come once the engine runs). -->
     <div id="app"><div class="splash">
       <div class="loading-ring"><svg viewBox="0 0 168 168" aria-hidden="true" focusable="false"><circle class="track" cx="84" cy="84" r="78"/><circle class="arc" cx="84" cy="84" r="78"/></svg><img class="logo" src="./icon.svg" alt="" width="104" height="104"></div>
       <div class="heading"><h1>Parun</h1><p class="tagline">A Magic rules engine, running in your browser.</p></div>
       <div class="load-progress">
-        <label class="muted" for="load-bar">Loading the cards&hellip;</label>
-        <progress id="load-bar" max="100" value="0"></progress>
+        <p class="muted">Loading the engine&hellip;</p>
       </div>
       <p class="phase" id="phase" role="alert"></p>
     </div></div>

@@ -1,4 +1,4 @@
-// The web client's engine, in a Web Worker: loads the wasm module and runs the
+// The web client's engine, in a Web Worker: runs the wasm module and so the
 // game, sending each view's patches to the page (page.js) and taking the
 // page's events back. Parun's data directory is mounted at /data, empty at
 // first and filled in memory chunk by chunk as each downloads.
@@ -24,14 +24,23 @@ globalThis.parunDropped = () => postMessage({ dropped: true });
 // The page's first message holds the decks it saved (page.js), mounted
 // before the deck list is read, and the game in progress it kept, read
 // before the engine starts; every other is an event, with the version of
-// the view it was made on, none from the page's own chrome.
+// the view it was made on, none from the page's own chrome. The wasm module
+// comes the same way, compiled by the page (index.html), with its file's name;
+// the data, which would only slow its download, is fetched from then on.
+let moduleCompiled;
+const moduleArrived = new Promise((resolve) => {
+  moduleCompiled = resolve;
+});
 let savedDecks;
 const savedArrived = new Promise((resolve) => {
   savedDecks = resolve;
 });
 onmessage = ({ data }) => {
   if ("saved" in data) savedDecks(data);
-  else if ("linked" in data) {
+  else if ("module" in data) {
+    moduleCompiled(data);
+    fetchMore();
+  } else if ("linked" in data) {
     linked.push(JSON.stringify(data.linked));
     globalThis.parunWake?.();
   } else dispatch?.(data.type, String(data.version ?? ""), data.path, data.value);
@@ -133,9 +142,7 @@ function phase(name) {
 }
 
 const query = new URLSearchParams(location.search);
-// The engine compiles while the data downloads, and starts on an empty /data.
-const engineFile = "./parun.wasm";
-const compiling = WebAssembly.compileStreaming(fetch(engineFile));
+// The engine starts on an empty /data.
 const mounted = new PreopenDirectory("/data", new Map());
 
 // Saved decks (Parun.Browser.saveDeck) live at decks/saved/<slug>.txt,
@@ -158,12 +165,12 @@ globalThis.parunForget = (slug) => {
   postMessage({ forget: slug });
 };
 
-// The data's chunks (script/build-web.sh), fetched one at a time in this
-// order, each merged into /data and then named to Haskell
-// (Parun.Browser.nextInput), a failed one with a leading "!". The scenarios'
-// list and shards, the printed texts and the boosters are fetched only when
-// Haskell asks for them (parunWant), as a replay and a card's sheet do.
-// script/build-web.sh lists the shards, "scenarios-0" and on.
+// The data's chunks (script/build-web.sh), fetched two at a time in this
+// order once the module has arrived, each merged into /data and then named
+// to Haskell (Parun.Browser.nextInput), a failed one with a leading "!". The
+// scenarios' list and shards, the printed texts and the boosters are fetched
+// only when Haskell asks for them (parunWant), as a replay and a card's sheet
+// do. script/build-web.sh lists the shards, "scenarios-0" and on.
 const urls = {
   decks: "./decks.tar.gz",
   "cards-0": "./cards-0.tar.gz",
@@ -177,8 +184,6 @@ const urls = {
   boosters: "./boosters.tar.gz",
 };
 const queue = ["decks", "cards-0", "cards-1", "cards-2", "cards-3", "rules"];
-// The page's loading screen counts the cards' chunks as they arrive.
-postMessage({ cardChunks: Object.keys(urls).filter((name) => name.startsWith("cards-")).length });
 const asked = new Set(queue);
 let arrivals = [];
 globalThis.parunTakeArrivals = () => {
@@ -187,7 +192,6 @@ globalThis.parunTakeArrivals = () => {
   return taken;
 };
 // A chunk Haskell needs now goes to the front of the queue.
-let fetching = false;
 globalThis.parunWant = (name) => {
   if (!(name in urls)) return;
   if (asked.has(name)) {
@@ -197,7 +201,7 @@ globalThis.parunWant = (name) => {
     asked.add(name);
     queue.unshift(name);
   }
-  if (!fetching) fetchAll();
+  fetchMore();
 };
 // A shard's files are remembered until Haskell is done with them
 // (Parun.Web.Loading.release), then taken out of /data; wanted again, it is
@@ -210,8 +214,13 @@ globalThis.parunRelease = (name) => {
   shards.delete(name);
   asked.delete(name);
 };
+// Two at once, so one downloads while the other waits for its first byte.
+let fetching = 0;
+function fetchMore() {
+  while (fetching < 2 && queue.length > 0) fetchAll();
+}
 async function fetchAll() {
-  fetching = true;
+  fetching++;
   while (queue.length > 0) {
     const name = queue.shift();
     try {
@@ -231,9 +240,8 @@ async function fetchAll() {
     }
     globalThis.parunWake?.();
   }
-  fetching = false;
+  fetching--;
 }
-fetchAll();
 
 // A page's memory grows to the heap's peak and never shrinks, and iOS ends a
 // page that takes too much. GHC's collector by default lets the heap
@@ -249,6 +257,7 @@ const collecting = ["parun", "+RTS", "-c", "-F1.3", "-RTS"];
 // join its game as parun_offer. The page's version
 // and the engine's file, which script/build-web.sh names by its hash, are the
 // build this page tells another it plays with (Parun.Web.Link).
+const { module, file: engineFile } = await moduleArrived;
 const passed = ["level", "name", "query", "offer"].filter((key) => query.has(key)).map((key) => `parun_${key}=${query.get(key)}`);
 const wasi = new WASI(collecting, [`parun_build=${query.get("version")}/${engineFile.slice(2)}`, ...passed], [
   new OpenFile(new File([])),
@@ -257,7 +266,7 @@ const wasi = new WASI(collecting, [`parun_build=${query.get("version")}/${engine
   mounted,
 ], { debug: false });
 const exports = {};
-const instance = await WebAssembly.instantiate(await compiling, {
+const instance = await WebAssembly.instantiate(module, {
   ghc_wasm_jsffi: jsffi(exports),
   wasi_snapshot_preview1: wasi.wasiImport,
 });
