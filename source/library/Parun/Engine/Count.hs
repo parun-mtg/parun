@@ -2278,6 +2278,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- battlefield now (CR 701.54e).
       Filter.ringBearerFor = Nothing,
       Filter.paired = Nothing,
+      Filter.haunted = False,
       -- CR 701.60b et al.: designations; lastKnownView fills both from CR
       -- 608.2h's record.
       Filter.designations = Set.empty,

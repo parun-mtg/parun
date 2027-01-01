@@ -311,6 +311,7 @@ library
     Parun.Codec.AudienceSpec
     Parun.Codec.AwaitedEvent
     Parun.Codec.AwaitedEventSpec
+    Parun.Codec.AwaitedRoll
     Parun.Codec.Backup
     Parun.Codec.BackupSpec
     Parun.Codec.Ballot
@@ -3148,6 +3149,7 @@ library
     Parun.Types.AttackWindow
     Parun.Types.Audience
     Parun.Types.AwaitedEvent
+    Parun.Types.AwaitedRoll
     Parun.Types.Backup
     Parun.Types.Ballot
     Parun.Types.BallotChoice
@@ -4184,6 +4186,7 @@ library
     Parun.Types.RollShift
     Parun.Types.RollTotalsThisTurn
     Parun.Types.RollTrigger
+    Parun.Types.RollWatch
     Parun.Types.RoomHalf
     Parun.Types.RoomIndex
     Parun.Types.Rounding
@@ -4252,6 +4255,7 @@ library
     Parun.Types.Source
     Parun.Types.SourceChoices
     Parun.Types.SourceDealtDamage
+    Parun.Types.SourceLink
     Parun.Types.SourcePlayer
     Parun.Types.SourceQuality
     Parun.Types.SpecialAction

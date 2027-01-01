@@ -206,6 +206,8 @@ data Effect card ability
     AttachAll AttachAll.AttachAll
   | -- | CR 701.3d: each object named becomes unattached and stays on the battlefield.
     Unattach ObjectRef.ObjectRef
+  | -- | Each object named is hosted at the source, a Realm, and no longer at another.
+    Host ObjectRef.ObjectRef
   | -- | CR 400.7: move the objects named to a zone, as the payload says.
     MoveToZone (MoveToZone.MoveToZone ability)
   | -- | CR 121.1: the players named each draw this many cards, one at a time (CR 121.2).

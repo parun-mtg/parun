@@ -3870,6 +3870,8 @@ effectIsImpossible asked resolution gs effect =
         Effect.Unattach ref ->
           let named = Slots.objectRefObjects resolution gs ref
            in not (Foldable.null named) && Foldable.all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
+        -- CR 608.2d: nothing to host. No test drives this.
+        Effect.Host ref -> Foldable.null (Slots.objectRefObjects resolution gs ref)
         -- CR 608.2d: nothing named or to choose from that the executing arm
         -- could move: each has changed zones (CR 400.7), can't be exiled
         -- (CR 101.2) or can't enter the battlefield

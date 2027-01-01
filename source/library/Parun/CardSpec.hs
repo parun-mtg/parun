@@ -993,6 +993,7 @@ objectRefPositions =
         ("untap", Effect.Untap (plantedRef "un"), [plantedRef "un"]),
         ("set-half-locked", Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked False False (plantedRef "hl")), [plantedRef "hl"]),
         ("unattach", Effect.Unattach (plantedRef "ua"), [plantedRef "ua"]),
+        ("host", Effect.Host (plantedRef "ho"), [plantedRef "ho"]),
         ("detain", Effect.Detain (plantedRef "dt"), [plantedRef "dt"]),
         ("earthbend", Effect.Earthbend (Earthbend.MkEarthbend (Quantity.Type.Literal 1) (plantedRef "eb")), [plantedRef "eb"]),
         ("airbend", Effect.Airbend (plantedRef "ab"), [plantedRef "ab"]),
@@ -6240,6 +6241,7 @@ effectFilters effect = case effect of
   Effect.Tap tap -> frame SourceHostFramed (objectRefFilters (Tap.ref tap))
   Effect.Untap ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Unattach ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)

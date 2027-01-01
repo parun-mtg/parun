@@ -6853,7 +6853,7 @@ partnerWithTarget = SlotName.MkSlotName (Text.pack "partnered")
 haunt :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 haunt =
   let slot = TargetSlot.required Pool.Creatures Nothing
-      exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.became hauntTarget)
+      exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.became hauntTarget Nothing)
    in Mint.triggerOf
         (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))
         Nothing
@@ -6870,7 +6870,7 @@ haunt =
 hauntSpell :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 hauntSpell =
   let slot = TargetSlot.required Pool.Creatures Nothing
-      exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.triggerSource hauntTarget)
+      exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.triggerSource hauntTarget Nothing)
    in Mint.triggerOf
         (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.duringResolution = True})
         Nothing

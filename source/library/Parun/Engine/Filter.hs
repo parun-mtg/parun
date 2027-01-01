@@ -130,6 +130,7 @@ import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
+import qualified Parun.Types.SourceLink as SourceLink
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StickerContent as StickerContent
@@ -662,6 +663,9 @@ data View = MkView
     -- CR 702.95b: which creature this candidate is paired with, and under whom,
     -- off Object.paired.
     paired :: Maybe Pairing.Pairing,
+    -- CR 702.55b: whether a card in exile haunts this candidate now, off
+    -- Links.haunting (Game.isHaunted).
+    haunted :: Bool,
     -- Which of Parun.Types.Designation's marks this candidate has, off
     -- Object.designations. A departed permanent's are CR 608.2h's record's
     -- (Count.lastKnownView).
@@ -1004,6 +1008,7 @@ nobodyView =
       stickers = Seq.empty,
       ringBearerFor = Nothing,
       paired = Nothing,
+      haunted = False,
       designations = Set.empty,
       designationValues = Map.empty,
       storedResults = Map.empty,
@@ -1391,14 +1396,14 @@ data Context = MkContext
     -- atom answers False, and Parun.FilterPositionLintSpec keeps a card to that
     -- position.
     commanderCreatureTypes :: Set.Set Subtype.Subtype,
-    -- CR 400.7 / 607.5: the objects an effect of the SOURCE's reading abilities
-    -- put onto the battlefield, as those objects, for EnteredWithSource. Filled
-    -- from Links.enteredWith by Parun.Engine.SourceContext. LAZY: filling it
-    -- scans the relation.
-    sourceEntrants :: Set.Set ObjectId.ObjectId,
+    -- The objects linked to the SOURCE each way, as those objects, for
+    -- LinkedToSource; EnteredWith's are its reading abilities' alone (CR 400.7,
+    -- 607.5). Filled from GameState.links by Parun.Engine.SourceContext. LAZY:
+    -- filling it scans the relation.
+    sourceLinked :: SourceLink.SourceLink -> Set.Set ObjectId.ObjectId,
     -- CR 607.1 / 607.5: which way an effect of the SOURCE's reading abilities
     -- moved counters on each object, as that object, for CounterLinkedToSource.
-    -- sourceEntrants' twin, filled from Links.counteredWith. LAZY.
+    -- sourceLinked's twin, filled from Links.counteredWith. LAZY.
     sourceCountered :: Map.Map ObjectId.ObjectId (Set.Set (CounterLinked.CounterLinked Keyword.Type.Keyword)),
     -- CR 108.3: the OWNER of the SOURCE, for Shares Owner Source (CR 702.140a).
     -- Off Object.owner rather than off `perspective`: CR 109.5's "you" is the
@@ -1625,7 +1630,7 @@ data Context = MkContext
 -- An atom added here owes both halves: which way its unfilled read answers, and
 -- what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumbers = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceLinked = const Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumbers = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game, filled from the state: its teams (CR 102.4), active
 -- players (CR 102.1, 805.4a), designations (CR 726.3, 727.3), draft notes (CR
@@ -3076,7 +3081,7 @@ matches context view predicate = case predicate of
   Filter.IsHostOfSource -> case (identity view, sourceAttachedTo context) of
     (Just oid, Just host) -> oid == host
     _ -> False
-  Filter.EnteredWithSource -> maybe False (\x -> Set.member x (sourceEntrants context)) (identity view)
+  Filter.LinkedToSource link -> maybe False (\x -> Set.member x (sourceLinked context link)) (identity view)
   Filter.CounterLinkedToSource moved -> maybe False (Set.member moved . (\oid -> Map.findWithDefault Set.empty oid (sourceCountered context))) (identity view)
   -- CR 702.16p's moment is not in any view; Parun.Engine.Keyword.grantedBy
   -- bakes the atom out of the one position that asks it.
@@ -3162,6 +3167,7 @@ matches context view predicate = case predicate of
   -- instruction reads a row an earlier one ended. A trigger's sample carries
   -- the pairing the event left (Projection.standingAt).
   Filter.IsPaired -> Maybe.isJust (paired view)
+  Filter.IsHaunted -> haunted view
   -- CR 702.95b: the candidate's own partner against the anchor. Both creatures
   -- carry the record, so this answers from either side.
   Filter.IsPairedWith anchor -> case (paired view, objectAnchored anchor) of
@@ -3530,7 +3536,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsAttachedTo anchor -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.IsEvaluated -> []
   Filter.IsHostOfSource -> []
-  Filter.EnteredWithSource -> []
+  Filter.LinkedToSource _ -> []
   Filter.CounterLinkedToSource _ -> []
   Filter.AttachedNoLaterThanSource -> []
   Filter.CanHostSubject -> []
@@ -3552,6 +3558,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsDoubleFaced -> []
   Filter.IsRingBearer -> []
   Filter.IsPaired -> []
+  Filter.IsHaunted -> []
   Filter.IsPairedWith anchor -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.IsBlockPartnerOf anchor _ -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.BandmateOfSource -> []
@@ -3701,7 +3708,7 @@ statesAQuality predicate = case predicate of
   Filter.IsAttachedTo _ -> True
   Filter.IsEvaluated -> True
   Filter.IsHostOfSource -> True
-  Filter.EnteredWithSource -> True
+  Filter.LinkedToSource _ -> True
   Filter.CounterLinkedToSource _ -> True
   Filter.AttachedNoLaterThanSource -> True
   Filter.CanHostSubject -> True
@@ -3728,6 +3735,7 @@ statesAQuality predicate = case predicate of
   Filter.IsDoubleFaced -> True
   Filter.IsRingBearer -> True
   Filter.IsPaired -> True
+  Filter.IsHaunted -> True
   Filter.IsPairedWith _ -> True
   Filter.IsBlockPartnerOf _ _ -> True
   Filter.BandmateOfSource -> True
@@ -3899,7 +3907,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsAttachedTo anchor -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.IsEvaluated -> False
   Filter.IsHostOfSource -> False
-  Filter.EnteredWithSource -> False
+  Filter.LinkedToSource _ -> False
   Filter.CounterLinkedToSource _ -> False
   Filter.AttachedNoLaterThanSource -> False
   Filter.CanHostSubject -> False
@@ -3922,6 +3930,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsDoubleFaced -> False
   Filter.IsRingBearer -> False
   Filter.IsPaired -> False
+  Filter.IsHaunted -> False
   Filter.IsPairedWith anchor -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.IsBlockPartnerOf anchor _ -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.BandmateOfSource -> False
@@ -4060,7 +4069,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsAttachedTo {} -> False
   Filter.IsEvaluated {} -> False
   Filter.IsHostOfSource {} -> False
-  Filter.EnteredWithSource {} -> False
+  Filter.LinkedToSource {} -> False
   Filter.CounterLinkedToSource {} -> False
   Filter.AttachedNoLaterThanSource {} -> False
   Filter.CanHostSubject {} -> False
@@ -4083,6 +4092,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsDoubleFaced {} -> False
   Filter.IsRingBearer {} -> False
   Filter.IsPaired {} -> False
+  Filter.IsHaunted {} -> False
   Filter.IsPairedWith {} -> False
   Filter.IsBlockPartnerOf {} -> False
   Filter.BandmateOfSource -> False

@@ -652,12 +652,21 @@ blankScratch =
       Scratch.bracketsAroundReplacement = 0
     }
 
+-- | CR 702.55b: is this permanent haunted, by a card still in exile (Kaya,
+-- Ghost Haunter's 2019-11-12 rulings)?
+isHaunted :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isHaunted oid gs =
+  Set.member oid (GameState.battlefield gs)
+    && Foldable.elem oid (Map.restrictKeys (Links.haunting (GameState.links gs)) (GameState.exile gs))
+
 blankLinks :: Links.Links
 blankLinks =
   Links.MkLinks
     { Links.movedUntil = Map.empty,
       Links.haunting = Map.empty,
       Links.encoded = Map.empty,
+      Links.hostedAt = Map.empty,
+      Links.phasedOutWith = Map.empty,
       Links.exiledWith = Map.empty,
       Links.enteredWith = Map.empty,
       Links.counteredWith = Map.empty,

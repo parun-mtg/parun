@@ -1,0 +1,324 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "AddLoyaltyToThis",
+                "value": 0
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ExileHaunting",
+                        "value": {
+                          "card": "self",
+                          "duration": {
+                            "type": "UntilLeavesTheBattlefield",
+                            "value": "target"
+                          },
+                          "host": "target"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "RemoveLoyaltyFromThis",
+                "value": {
+                  "type": "Fixed",
+                  "value": 1
+                }
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "CreateEmblem",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "name": "Kaya, Ghost Haunter Emblem",
+                                "triggeredAbilities": [
+                                  {
+                                    "condition": {
+                                      "type": "StepBegins",
+                                      "value": {
+                                        "phase": {
+                                          "type": "Beginning",
+                                          "value": "Upkeep"
+                                        },
+                                        "scope": {
+                                          "type": "PlayersTurn",
+                                          "value": {
+                                            "type": "Relative",
+                                            "value": "You"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "DealDamage",
+                                                  "value": {
+                                                    "parts": [
+                                                      {
+                                                        "quantity": {
+                                                          "type": "Literal",
+                                                          "value": 3
+                                                        },
+                                                        "ref": {
+                                                          "type": "Players",
+                                                          "value": {
+                                                            "players": {
+                                                              "type": "HolderOfBound",
+                                                              "value": {
+                                                                "holder": "Owner",
+                                                                "hop": "Itself",
+                                                                "slot": "target"
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ],
+                                          "targetSlots": {
+                                            "target": {
+                                              "filter": {
+                                                "type": "IsHaunted"
+                                              },
+                                              "pool": {
+                                                "type": "Creatures"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "RemoveLoyaltyFromThis",
+                "value": {
+                  "type": "Fixed",
+                  "value": 2
+                }
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "CreateEmblem",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "name": "Kaya, Ghost Haunter Emblem",
+                                "triggeredAbilities": [
+                                  {
+                                    "condition": {
+                                      "type": "StepBegins",
+                                      "value": {
+                                        "phase": {
+                                          "type": "Beginning",
+                                          "value": "Upkeep"
+                                        },
+                                        "scope": {
+                                          "type": "PlayersTurn",
+                                          "value": {
+                                            "type": "Relative",
+                                            "value": "You"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "GainControl",
+                                                  "value": {
+                                                    "duration": {
+                                                      "type": "ForAsLongAs",
+                                                      "value": {
+                                                        "type": "Compares",
+                                                        "value": {
+                                                          "comparison": "AtLeast",
+                                                          "measured": {
+                                                            "type": "Count",
+                                                            "value": {
+                                                              "aggregation": {
+                                                                "type": "Members"
+                                                              },
+                                                              "filter": {
+                                                                "type": "And",
+                                                                "value": [
+                                                                  {
+                                                                    "type": "IsBound",
+                                                                    "value": "target"
+                                                                  },
+                                                                  {
+                                                                    "type": "IsHaunted"
+                                                                  }
+                                                                ]
+                                                              },
+                                                              "scope": {
+                                                                "type": "InZone",
+                                                                "value": {
+                                                                  "player": {
+                                                                    "type": "Relative",
+                                                                    "value": "AnyPlayer"
+                                                                  },
+                                                                  "zone": "Battlefield"
+                                                                }
+                                                              }
+                                                            }
+                                                          },
+                                                          "threshold": {
+                                                            "type": "Literal",
+                                                            "value": 1
+                                                          }
+                                                        }
+                                                      }
+                                                    },
+                                                    "ref": {
+                                                      "type": "InSlot",
+                                                      "value": "target"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ],
+                                          "targetSlots": {
+                                            "target": {
+                                              "filter": {
+                                                "type": "IsHaunted"
+                                              },
+                                              "pool": {
+                                                "type": "Creatures"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "loyalty": {
+        "type": "Literal",
+        "value": 3
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Kaya, Ghost Haunter",
+      "oracleText": "[0]: Exile Kaya, Ghost Haunter haunting target creature for as long as that creature remains on the battlefield.\n[−1]: You get an emblem with, \"At the beginning of your upkeep, this emblem deals 3 damage to the owner of target haunted creature.\"\n[−2]: You get an emblem with, \"At the beginning of your upkeep, gain control of target haunted creature for as long as it remains haunted.\"",
+      "typeLine": {
+        "subtypes": [
+          "Kaya"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Planeswalker"
+        ]
+      }
+    }
+  ]
+}

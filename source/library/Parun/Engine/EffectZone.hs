@@ -255,6 +255,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Tap _ -> Set.empty
         Effect.Untap _ -> Set.empty
         Effect.Unattach _ -> Set.empty
+        Effect.Host _ -> Set.empty
         Effect.Detain _ -> Set.empty
         Effect.Goad _ -> Set.empty
         Effect.Pair _ -> Set.empty

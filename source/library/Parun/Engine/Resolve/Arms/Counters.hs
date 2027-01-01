@@ -56,6 +56,7 @@ import qualified Parun.Engine.Forage as Forage
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Engine.Learn as Learn
+import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManifestDread as ManifestDread
 import qualified Parun.Engine.MoveDuration as MoveDuration
@@ -141,6 +142,7 @@ import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1793,8 +1795,15 @@ phaseOut resolution payload = do
       after = if declined then gs else Phasing.phaseTogether (Resolution.controller resolution) ending (PhaseOut.phasesIn payload) named returning gs
       -- "Phased out this way": a declined phase-out counts 0.
       phased oid = Set.member oid (GameState.battlefield gs) && Map.member oid (GameState.phasedOut after)
-      tally = Natural.length (Set.filter phased named)
-  State.put (maybe after (\slot -> Common.bindAmountSlot (Resolution.resolving resolution) slot tally after) (PhaseOut.slot payload))
+      left = Set.filter phased named
+      tally = Natural.length left
+      source = Resolution.source resolution
+      -- For SourceLink.PhasedOutWith: what the effect named, not what rode on it
+      -- (docs/decisions/whether-a-permanent-that-phased-out-indirectly-was-phased-out-with-an-attraction.md).
+      linked g
+        | Set.null left || not (LinkReaders.readsOwnLinks g source) = g
+        | otherwise = g {GameState.links = (GameState.links g) {Links.phasedOutWith = Map.unionWith Set.union (Map.fromSet (const (Set.singleton source)) left) (Links.phasedOutWith (GameState.links g))}}
+  State.put (linked (maybe after (\slot -> Common.bindAmountSlot (Resolution.resolving resolution) slot tally after) (PhaseOut.slot payload)))
 
 -- CR 500.8: add the phases directly after the specified phase, or none when the
 -- turn holds no such phase, or when "you get" them on another player's turn

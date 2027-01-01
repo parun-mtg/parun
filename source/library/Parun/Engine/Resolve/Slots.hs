@@ -880,6 +880,7 @@ effectPlayerRefs effect = case effect of
   Effect.Tap tap -> Maybe.maybeToList (Tap.tapper tap)
   Effect.Untap {} -> []
   Effect.Unattach {} -> []
+  Effect.Host {} -> []
   Effect.Detain {} -> []
   Effect.Goad {} -> []
   Effect.Pair {} -> []
@@ -1344,6 +1345,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Tap _ -> Map.empty
   Effect.Untap _ -> Map.empty
   Effect.Unattach _ -> Map.empty
+  Effect.Host _ -> Map.empty
   Effect.Detain _ -> Map.empty
   Effect.Goad _ -> Map.empty
   Effect.Pair _ -> Map.empty
@@ -1402,7 +1404,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Exploit -> Map.empty
   Effect.GiveGift -> Map.empty
   Effect.ItBecomes _ -> Map.empty
-  Effect.ExileHaunting (ExileHaunting.MkExileHaunting card slot) -> joinSlots [oneSlot card, oneSlot slot]
+  Effect.ExileHaunting (ExileHaunting.MkExileHaunting card slot duration) -> joinSlots (oneSlot card : oneSlot slot : fmap moveDurationSlots (Foldable.toList duration))
   Effect.Attach slot -> oneSlot slot
   Effect.AttachAsThoughCreature slot -> oneSlot slot
   Effect.AttachTarget (AttachTarget.MkAttachTarget slot _) -> oneSlot slot
@@ -1494,6 +1496,7 @@ moveDurationSlots duration = case duration of
   MoveDuration.UntilLeavesTheBattlefield watched -> foldMap oneSlot watched
   MoveDuration.UntilAnOpponentBecomesTheMonarch -> Map.empty
   MoveDuration.UntilAPlayerPlaneswalks _ -> Map.empty
+  MoveDuration.UntilDieRolled _ -> Map.empty
 
 -- CR 611.2b: only ForAsLongAs carries a Quantity, through its Condition.
 durationSlots :: Duration.Duration -> Map.Map SlotName.SlotName SlotArity.SlotArity
@@ -2165,6 +2168,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Tap _ -> True
   Effect.Untap _ -> True
   Effect.Unattach _ -> True
+  Effect.Host _ -> True
   Effect.Detain _ -> True
   Effect.Goad _ -> True
   Effect.Pair _ -> True
@@ -2225,7 +2229,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Exploit -> True
   Effect.GiveGift -> True
   Effect.ItBecomes _ -> True
-  Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ _) -> True
+  Effect.ExileHaunting (ExileHaunting.MkExileHaunting {}) -> True
   Effect.Attach _ -> True
   Effect.AttachAsThoughCreature _ -> True
   Effect.AttachTarget (AttachTarget.MkAttachTarget _ _) -> True
@@ -2459,6 +2463,7 @@ hasRead wanted =
         Effect.Tap _ -> False
         Effect.Untap _ -> False
         Effect.Unattach _ -> False
+        Effect.Host _ -> False
         Effect.Detain _ -> False
         Effect.Goad _ -> False
         Effect.Pair _ -> False
@@ -2767,6 +2772,7 @@ boundSlots effect = case effect of
   Effect.Tap tap -> foldMap Set.singleton (Tap.tapped tap)
   Effect.Untap _ -> Set.empty
   Effect.Unattach _ -> Set.empty
+  Effect.Host _ -> Set.empty
   Effect.Detain _ -> Set.empty
   Effect.Goad _ -> Set.empty
   Effect.Pair _ -> Set.empty
@@ -4103,6 +4109,7 @@ foreseen effect = case effect of
   Effect.TurnFaceDown {} -> Nothing
   Effect.TurnFaceUp {} -> Nothing
   Effect.Unattach {} -> Nothing
+  Effect.Host {} -> Nothing
   Effect.Undesignate {} -> Nothing
   Effect.Untap {} -> Nothing
   Effect.Venture {} -> Nothing

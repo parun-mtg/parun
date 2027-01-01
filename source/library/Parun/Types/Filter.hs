@@ -60,6 +60,7 @@ import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceLink as SourceLink
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -365,8 +366,8 @@ data Filter keyword
     -- Parun.FilterPositionLintSpec's "no card asks IsHostOfSource" keeps a card
     -- to the positions that fill the field.
     IsHostOfSource
-  | -- | CR 400.7 / 701.72c: an effect of the source put it onto the battlefield or assimilated it.
-    EnteredWithSource
+  | -- | It is linked to the source thus.
+    LinkedToSource SourceLink.SourceLink
   | -- | CR 607.1 / 400.7: an effect of the source moved counters this way on it, as this object.
     CounterLinkedToSource (CounterLinked.CounterLinked keyword)
   | -- | CR 702.16p / 613.7e: it was attached to the source's host as the source's effect began.
@@ -432,6 +433,8 @@ data Filter keyword
     IsRingBearer
   | -- | CR 702.95b: it is paired.
     IsPaired
+  | -- | CR 702.55b: it is on the battlefield and a card in exile haunts it, by any effect.
+    IsHaunted
   | -- | CR 702.95b: it is paired with the anchored object; False where nothing fills the anchor.
     IsPairedWith (Anchor.Anchor (Filter keyword))
   | -- | CR 509.1g / 509.1h: it blocks or is blocked by the anchored object, on this side.

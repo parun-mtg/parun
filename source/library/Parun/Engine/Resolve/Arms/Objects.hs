@@ -47,6 +47,7 @@ import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Monarch as Monarch
+import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
@@ -2235,15 +2236,31 @@ unattach resolution chosen ref = do
   movers <- Common.askingObjects Common.Present Nothing resolution chosen ref
   Event.simultaneously (Foldable.for_ movers Event.detach)
 
-exileHaunting :: Settle.Settle -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExileHaunting.ExileHaunting -> Game.Type.Game ()
-exileHaunting settle resolving legal (ExileHaunting.MkExileHaunting card slot) =
-  case Slots.legalOne slot legal of
+-- | Host each object named at the source (Immersturm Battlefield); a later
+-- hosting overwrites an earlier one. Nothing ends it but a departure, after which
+-- the row names an object that is gone (CR 400.7): the card's 2024-11-08 ruling.
+hostAtSource :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+hostAtSource resolution chosen ref = do
+  guests <- Common.askingObjects Common.Present Nothing resolution chosen ref
+  State.modify' $ \gs ->
+    let links = GameState.links gs
+        hosted = Foldable.foldl' (\rows oid -> Map.insert oid (Resolution.source resolution) rows) (Links.hostedAt links) guests
+     in gs {GameState.links = links {Links.hostedAt = hosted}}
+
+exileHaunting :: Settle.Settle -> Resolution.Resolution -> ExileHaunting.ExileHaunting -> Game.Type.Game ()
+exileHaunting settle resolution (ExileHaunting.MkExileHaunting card slot duration) = do
+  let resolving = Resolution.resolving resolution
+  before <- State.get
+  -- CR 610.3a: a duration already over moves nothing.
+  case Slots.legalOne slot (Resolution.legal resolution) of
+    _ | Foldable.any (\lasting -> MoveDuration.hasHappened lasting resolution before) duration -> pure ()
     Just recipient -> case Recipient.objectOf recipient of
       Nothing -> pure ()
       Just haunted -> do
         -- The card is read LIVE off the resolving object, never out of
         -- `chosen`: CR 702.55a's "it" is the graveyard incarnation the death
-        -- minted (CR 400.7e), and CR 115.10a makes it no target.
+        -- minted (CR 400.7e), and CR 115.10a makes it no target. An activated
+        -- ability binds its own source only among the slots re-read.
         --
         -- EVERY card the slot holds: a merged or melded creature dies as
         -- several cards (CR 731.3c, 713.8c), each exiled haunting the one
@@ -2256,7 +2273,14 @@ exileHaunting settle resolving legal (ExileHaunting.MkExileHaunting card slot) =
         --
         -- The link names the object the ability TARGETED, so it goes on
         -- matching after that object has stopped being a creature.
-        arrived <- Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) (Maybe.fromMaybe [] cards))
-        Foldable.for_ (Foldable.concatMap Foldable.toList arrived) $ \newId ->
-          State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.haunting = Map.insert newId haunted (Links.haunting (GameState.links g))}})
+        let moving = Maybe.fromMaybe (Slots.objectRefObjects resolution before (ObjectRef.InSlot card)) cards
+        arrived <- Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) moving)
+        Foldable.for_ (zip moving arrived) $ \(oid, news) ->
+          Foldable.for_ news $ \newId -> do
+            State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.haunting = Map.insert newId haunted (Links.haunting (GameState.links g))}})
+            -- CR 610.3: what returns as the haunted creature leaves (Kaya,
+            -- Ghost Haunter).
+            Foldable.for_ duration $ \lasting ->
+              Foldable.for_ (Game.lookupObject oid before) $ \obj ->
+                State.modify' (MoveDuration.watchArrival resolution before lasting (Object.zone obj) newId)
     _ -> pure ()
