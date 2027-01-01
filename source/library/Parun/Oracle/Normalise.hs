@@ -215,6 +215,7 @@ headingKey :: Text.Text -> Text.Text
 headingKey = Text.toLower . Text.filter Char.isAlphaNum
 
 -- | Oracle text with each heading dropped but those whose 'headingKey' is given.
+-- "Suspend 17 \8212 {0}" has no heading, and is respelled as suspend is written.
 withoutHeadingsBut :: Set.Set Text.Text -> Text.Text -> Text.Text
 withoutHeadingsBut kept =
   let unheaded line = case Text.stripPrefix bullet line of
@@ -224,6 +225,7 @@ withoutHeadingsBut kept =
           -- A line of a results table (CR 706.3a) printed with a dash
           -- (Six-Sided Die), as the renderer writes one.
           | (n, rest) <- Text.span Char.isDigit line, not (Text.null n), Just said <- Text.stripPrefix dash rest -> n <> Text.pack " | " <> said
+          | Just (n, rest) <- Text.span Char.isDigit <$> Text.stripPrefix suspend line, not (Text.null n), Just cost <- Text.stripPrefix dash rest -> suspend <> n <> Text.strip dash <> cost
           | otherwise -> unbulleted ".,:;(\"{" line
       unbulleted punctuation line = case Text.Extra.breakOn dash line of
         (heading, rest)
@@ -233,6 +235,7 @@ withoutHeadingsBut kept =
       bullet = Text.pack "\8226 "
       dash = Text.pack " \8212 "
       station = Text.pack "+ | "
+      suspend = Text.pack "Suspend "
       chapters = Foldable.all (\n -> not (Text.null n) && Text.all (\x -> Foldable.elem x ("IVX" :: String)) n) . Text.Extra.splitOn (',' :| " ")
       titled = Foldable.all (maybe False (not . Char.isLower . fst) . Text.uncons) . Text.words
       -- Three periods end no sentence: "Would You Like A...?".

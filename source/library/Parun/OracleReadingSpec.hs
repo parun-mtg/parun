@@ -3566,6 +3566,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "{T}: Put two time counters on each permanent with a time counter on it and each suspended card.",
         "Whenever ~ attacks, put a time counter on it for each suspended card you own and each other permanent you control with a time counter on it.",
         "{1}{R}, Remove a time counter from a permanent you control or suspended card you own: ~ gets +2/+0 until end of turn.",
+        "Whenever you cast a spell, if ~ is suspended, remove a time counter from it.",
         "{T}: Return target nonland permanent or suspended card to its owner's hand.",
         "{T}: Remove a counter from another target permanent or opponent.",
         "{T}: Remove up to three stun counters from among all permanents.",
