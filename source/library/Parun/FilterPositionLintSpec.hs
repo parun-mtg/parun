@@ -869,7 +869,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsAttachedTo {} -> False
   Filter.Type.IsEvaluated {} -> False
   Filter.Type.IsHostOfSource {} -> False
-  Filter.Type.EnteredWithSource {} -> False
+  Filter.Type.LinkedToSource {} -> False
   Filter.Type.CounterLinkedToSource {} -> False
   Filter.Type.AttachedNoLaterThanSource {} -> False
   Filter.Type.CanHostSubject {} -> False
@@ -892,6 +892,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsDoubleFaced {} -> False
   Filter.Type.IsRingBearer {} -> False
   Filter.Type.IsPaired {} -> False
+  Filter.Type.IsHaunted {} -> False
   Filter.Type.IsPairedWith {} -> False
   Filter.Type.IsBlockPartnerOf {} -> False
   Filter.Type.BandmateOfSource {} -> False

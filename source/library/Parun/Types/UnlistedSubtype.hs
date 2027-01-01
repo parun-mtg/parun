@@ -14,6 +14,8 @@ data UnlistedSubtype
   | Nail -- The Countess of Counterspells' token
   | Note -- Saheeli, Poet's Muse's token
   | Scrap -- The Crafter's token
+  | -- The enchantment types.
+    Realm -- Immersturm Battlefield
   | -- The land types.
     Cloud -- Barry's Land
   | Omenpath -- Omenpath to Naya
@@ -94,6 +96,7 @@ word subtype = case subtype of
   Nail -> Text.pack "Nail"
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
+  Realm -> Text.pack "Realm"
   Cloud -> Text.pack "Cloud"
   Omenpath -> Text.pack "Omenpath"
   Ulamogs -> Text.pack "Ulamog's"
@@ -169,6 +172,7 @@ cardTypes subtype = case subtype of
   Nail -> Set.singleton CardType.Artifact
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
+  Realm -> Set.singleton CardType.Enchantment
   Cloud -> Set.singleton CardType.Land
   Omenpath -> Set.singleton CardType.Land
   Ulamogs -> Set.singleton CardType.Land

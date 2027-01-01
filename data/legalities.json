@@ -1,6 +1,9 @@
 {
   "date": "2026-12-30",
   "cards": {
+    "Ferris Wheel": {"commander":"Legal","duel":"Banned","oathbreaker":"Banned"},
+    "Immersturm Battlefield": {},
+    "Kaya, Ghost Haunter": {},
     "\"Lifetime\" Pass Holder": {"commander":"Legal","duel":"Banned","legacy":"Banned","oathbreaker":"Banned","vintage":"Banned"},
     "\"Name Sticker\" Goblin": {"commander":"Legal","legacy":"Banned","pauper":"Banned","vintage":"Banned"},
     "+2 Mace": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},

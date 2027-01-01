@@ -676,6 +676,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Unattach (ObjectRef.EachMatching Filter.IsSource))
       " {\"type\":\"Unattach\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
+  Spec.it s "Host" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Host (ObjectRef.EachMatching Filter.IsSource))
+      " {\"type\":\"Host\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
   -- The ref and the zone are required; every other key is elided at its
   -- default.
   Spec.it s "MoveToZone round-trips every shape, and elides the defaults" $ do
@@ -2639,7 +2646,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ExileHaunting (ExileHaunting.MkExileHaunting (SlotName.MkSlotName (Text.pack "became")) (SlotName.MkSlotName (Text.pack "haunted"))))
+      (Effect.ExileHaunting (ExileHaunting.MkExileHaunting (SlotName.MkSlotName (Text.pack "became")) (SlotName.MkSlotName (Text.pack "haunted")) Nothing))
       " {\"type\":\"ExileHaunting\",\"value\":{\"card\":\"became\",\"host\":\"haunted\"}} "
   Spec.it s "PlaySubgame" $
     CommonSpec.assertJsonCodec

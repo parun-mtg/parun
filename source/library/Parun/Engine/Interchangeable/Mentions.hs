@@ -556,7 +556,7 @@ filterNames asking criterion = case criterion of
   Filter.TappedForManaThisTurn nested -> keyed asking <> history asking HistoryRead.TapsForMana <> filterNames asking nested
   Filter.CountersMovedThisTurn _ _ -> keyed asking <> history asking HistoryRead.CounterMoves
   Filter.BecameSource -> keyed asking <> history asking HistoryRead.Moves
-  Filter.EnteredWithSource -> keyed asking <> sourceLinks asking
+  Filter.LinkedToSource _link -> keyed asking <> sourceLinks asking
   Filter.CounterLinkedToSource _moved -> keyed asking <> sourceLinks asking
   Filter.IsExiledWithSource _pile -> exilePile asking
   Filter.IsLastExiledWithSource -> exilePile asking <> exileTally asking
@@ -1274,6 +1274,7 @@ moveDurationNames asking x = case x of
   MoveDuration.UntilLeavesTheBattlefield watched -> foldMap (slotNames asking) watched
   MoveDuration.UntilAnOpponentBecomesTheMonarch -> history asking HistoryRead.MonarchChanges
   MoveDuration.UntilAPlayerPlaneswalks _ -> history asking HistoryRead.Planeswalks
+  MoveDuration.UntilDieRolled _ -> history asking HistoryRead.Rolls
 
 movedKindsNames :: (Monoid r) => Asking r -> MovedKinds.MovedKinds -> r
 movedKindsNames asking = Const.getConst . Children.movedKindsChildren (countVisitors asking)

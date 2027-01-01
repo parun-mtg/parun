@@ -306,6 +306,7 @@ codec cardCodec abilityCodec =
           Arm.payload "BindLeaders" BindLeaders.codec Effect.BindLeaders (\x -> case x of Effect.BindLeaders y -> Just y; _ -> Nothing),
           Arm.payload "Tap" Tap.codec Effect.Tap (\x -> case x of Effect.Tap y -> Just y; _ -> Nothing),
           Arm.payload "Untap" ObjectRef.codec Effect.Untap (\x -> case x of Effect.Untap y -> Just y; _ -> Nothing),
+          Arm.payload "Host" ObjectRef.codec Effect.Host (\x -> case x of Effect.Host y -> Just y; _ -> Nothing),
           Arm.payload "Unattach" ObjectRef.codec Effect.Unattach (\x -> case x of Effect.Unattach y -> Just y; _ -> Nothing),
           Arm.payload "Detain" ObjectRef.codec Effect.Detain (\x -> case x of Effect.Detain y -> Just y; _ -> Nothing),
           Arm.payload "Earthbend" Earthbend.codec Effect.Earthbend (\x -> case x of Effect.Earthbend y -> Just y; _ -> Nothing),
@@ -516,6 +517,7 @@ tagOf x = case x of
   Effect.Tap {} -> "Tap"
   Effect.Untap {} -> "Untap"
   Effect.Unattach {} -> "Unattach"
+  Effect.Host {} -> "Host"
   Effect.Detain {} -> "Detain"
   Effect.Earthbend {} -> "Earthbend"
   Effect.Airbend {} -> "Airbend"

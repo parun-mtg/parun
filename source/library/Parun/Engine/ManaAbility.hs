@@ -506,6 +506,7 @@ manaProduced effect = case effect of
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
   Effect.Unattach _ -> Nothing
+  Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -726,6 +727,7 @@ playerChoice effect = case effect of
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
   Effect.Unattach _ -> Nothing
+  Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -961,6 +963,7 @@ settles effect = case effect of
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
   Effect.Unattach _ -> Nothing
+  Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -1255,6 +1258,7 @@ movesLibraryCard effect = case effect of
   Effect.Tap _ -> False
   Effect.Untap _ -> False
   Effect.Unattach _ -> False
+  Effect.Host _ -> False
   Effect.Detain _ -> False
   Effect.Goad _ -> False
   Effect.Pair _ -> False

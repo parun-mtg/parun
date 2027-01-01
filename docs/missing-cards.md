@@ -225,7 +225,6 @@ section 6 says what is out of scope and why.
 | Fear of the Unknown | UNK | Not yet | A playtest card from outside the game, exiled, then castable | #16714 |
 | Fear of Unsleeved Decks | UNK | Impossible | A physical act or object (whether the deck is sleeved) |  |
 | Feldon's Candy Cane | HHO | Impossible | What a player says, does, knows or is |  |
-| Ferris Wheel | UNF | Not yet | A creature phases out "until you roll a 3 or less while rolling to visit your Attractions", a new `MoveDuration` and `ReturnEnding` (CR 610.4) | #16708 |
 | Fifth Stage of Magic Design | UNK | Impossible | People outside the game |  |
 | Fioran Reformist | UNK | Not yet | A monarchy removed, so that nobody is the monarch, and a democracy in effect until it leaves, one however many Reformists there are | #16714 |
 | First Come, First Served | UNH | Not yet | The lowest collector number in combat | #16682 |
@@ -327,7 +326,6 @@ section 6 says what is out of scope and why.
 | Illuminating Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | I'm Rubber, You're Glue | UGL | Impossible | What a player says, does, knows or is |  |
 | Imaginary Friends (Plane) | PSSC | Not yet | A spell cast as another card legal in the format | #16507 |
-| Immersturm Battlefield | MB2 | Not yet | Hosting, an attachment the other way round, any number of creatures on one Realm | #16673 |
 | Impatient Iguana | CMB1, CMB2 | Not yet | Revealed from an opening hand to become the starting player, and what follows when several are | #16663 |
 | Impounding Lot-Bot | UNF | Impossible | What a player says, does, knows or is |  |
 | Impulsive Charge | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -357,7 +355,6 @@ section 6 says what is out of scope and why.
 | Juggletron | UNF | Impossible | Its art |  |
 | Just Desserts | UST | Not yet | Π damage; damage is a whole number | #16689 |
 | Kallist Rhoka | UNK | Not yet | A spell and a permanent that become copies of each other at once | #16714 |
-| Kaya, Ghost Haunter | CMB1, CMB2 | Not yet | Exiled haunting a creature until it leaves, and a filter for a haunted creature | #16663 |
 | Keeper of the Crown // Coronation of the Wilds | MB2 | Not yet | {L}, one mana from a legendary source | #16673 |
 | Keeper of the Sacred Word | UNH | Impossible | What a player says, does, knows or is |  |
 | Keeper of the Secret Lair | PH19 | Not yet | Secret Lair spells | #16682 |

@@ -2030,6 +2030,7 @@ effectObjectRefs effect =
         -- reaches SeveralPermanents.
         Effect.Untap ref -> [(SeveralPermanents : permanentQuestions, ref)]
         Effect.Unattach ref -> [(permanentQuestions, ref)]
+        Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
         Effect.Goad ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
@@ -2616,7 +2617,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.AttachTargetToEach (AttachTarget.MkAttachTarget slot _) -> [slot]
           -- The host alone, through legalOne: the haunting card goes through
           -- slotBoundObjects, which reads slotGroup first and exiles every member.
-          Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host) -> [host]
+          Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host _) -> [host]
           -- CR 122.8's read.
           Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> [from]
           -- CR 701.12b's WithSource: WithinSlot and BetweenSlots read each
@@ -2822,8 +2823,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- its haunting card a group-tolerant one (slotGroup first, CR 731.3c), so
     -- the same two slot names swapped are the pair. AttachBound is the second
     -- group-tolerant read, its subject going through objectRefObjects.
-    Spec.assertBool s (clashes [destruction, Effect.ExileHaunting (ExileHaunting.MkExileHaunting elsewhereSlot destroyedSlot)]) "a legalOne read of a plurally bound slot is caught"
-    Spec.assertBool s (not (clashes [destruction, Effect.ExileHaunting (ExileHaunting.MkExileHaunting destroyedSlot elsewhereSlot)])) "a group-tolerant haunting card is left alone"
+    Spec.assertBool s (clashes [destruction, Effect.ExileHaunting (ExileHaunting.MkExileHaunting elsewhereSlot destroyedSlot Nothing)]) "a legalOne read of a plurally bound slot is caught"
+    Spec.assertBool s (not (clashes [destruction, Effect.ExileHaunting (ExileHaunting.MkExileHaunting destroyedSlot elsewhereSlot Nothing)])) "a group-tolerant haunting card is left alone"
     Spec.assertBool s (not (clashes [destruction, Effect.AttachBound (AttachBound.MkAttachBound destroyedSlot elsewhereSlot)])) "a group-tolerant read of a plurally bound slot is left alone"
     -- The BINDING side's own two, each against the same singular read and each
     -- paired with the board that must stay legal, differing in the slot name.

@@ -405,11 +405,13 @@ leaveTheGame asOf g oid = case lastKnownRecord asOf oid of
 -- the departed id (CR 113.7a).
 withoutLinksOf :: GameState.GameState -> ObjectId.ObjectId -> Links.Links -> Links.Links
 withoutLinksOf g oid links = case links of
-  Links.MkLinks movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame notes notedCards namedCopyChoices cardsPlayed damagePreventedBy ->
+  Links.MkLinks movedUntil haunting encoded hostedAt phasedOutWith exiledWith enteredWith counteredWith exilePiles exiledBeforeGame notes notedCards namedCopyChoices cardsPlayed damagePreventedBy ->
     Links.MkLinks
       { Links.movedUntil = Map.delete oid movedUntil,
         Links.haunting = Map.delete oid haunting,
         Links.encoded = Map.delete oid encoded,
+        Links.hostedAt = Map.delete oid hostedAt,
+        Links.phasedOutWith = phasedOutWith,
         Links.exiledWith = Map.update (\link -> if LinkReaders.countsOwnExiles g (ExileLink.source link) then Just link else Nothing) oid exiledWith,
         Links.enteredWith = enteredWith,
         Links.counteredWith = counteredWith,

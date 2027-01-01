@@ -267,6 +267,7 @@ viewOfCardLapsed lapsed face =
           Filter.stickers = Seq.empty,
           Filter.ringBearerFor = Nothing,
           Filter.paired = Nothing,
+          Filter.haunted = False,
           Filter.designations = Set.empty,
           Filter.designationValues = Map.empty,
           Filter.storedResults = Map.empty,
@@ -761,6 +762,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 701.54b: a designation dies with the permanent (CR 400.7).
       Filter.ringBearerFor = Game.lookupObject oid gs >>= Object.ringBearerFor,
       Filter.paired = Game.lookupObject oid gs >>= Object.paired,
+      Filter.haunted = Game.isHaunted oid gs,
       Filter.designations = maybe Set.empty Object.designations (Game.lookupObject oid gs),
       -- CR 701.37c.
       Filter.designationValues = foldMap Object.designationValues (Game.lookupObject oid gs),

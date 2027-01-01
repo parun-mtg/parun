@@ -1500,6 +1500,7 @@ effect context e = case e of
   Effect.AttachBound {} -> []
   Effect.AttachAll {} -> []
   Effect.Unattach {} -> []
+  Effect.Host {} -> []
   Effect.MoveToZone m -> Object.moved context m
   Effect.Mill m -> Object.milled context m
   Effect.Reveal r -> Object.revealedTop r
