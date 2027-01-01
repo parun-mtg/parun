@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Serves the web client from localhost and refreshes the page as its source
 # changes, the game in progress kept (script/dev-web.js). Unlike
-# script/build-web.sh it runs no wasm-opt and names no file by a hash, so check
-# a finished change on that script's build. The Haskell is optimized all the
-# same, and shares its dist-wasm/: unoptimized rebuilds in under half the time
-# but plays over three times slower, and every reload replays the game kept.
+# script/build-web.sh it runs no wasm-opt, names no file by a hash and leaves
+# the decks' facts to the browser, so check a finished change on that script's
+# build. The Haskell is optimized all the same, and shares its dist-wasm/:
+# unoptimized rebuilds in under half the time but plays over three times slower,
+# and every reload replays the game kept.
 # Runs in the wasm dev shell:
 #   nix develop .#wasm --command script/dev-web.sh
 # PORT picks the port (default 8080). The server runs this same script to build

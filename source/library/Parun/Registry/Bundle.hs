@@ -26,6 +26,11 @@ records =
 table :: Codec.Codec a -> ByteString.ByteString -> Map.Map Text.Text (Either Text.Text a)
 table codec = Map.map (\contents -> Encoding.Extra.decodeUtf8 contents >>= Common.parse >>= Codec.decode codec) . Map.fromList . records
 
+-- | A table as a bundle holds it, 'table''s inverse: JSON escapes a NUL, so no
+-- record's contents hold one.
+render :: Codec.Codec a -> Map.Map Text.Text a -> Text.Text
+render codec = Map.foldMapWithKey (\key a -> foldMap (\field -> Text.snoc field '\0') [key, Common.render (Codec.encode codec a)])
+
 -- | A table of maps, one that does not decode holding nothing: the data they
 -- are packed from decodes, which the tests that read it whole show.
 orEmpty :: (Monoid a) => Map.Map Text.Text (Either Text.Text a) -> Map.Map Text.Text a

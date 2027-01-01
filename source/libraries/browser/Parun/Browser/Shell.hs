@@ -51,6 +51,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Puzzle as Puzzle
+import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Booster as Booster.Type
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -77,6 +78,7 @@ import qualified Parun.Web.CardIndex as CardIndex
 import qualified Parun.Web.Cards as Web.Cards
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.DeckBrowser as DeckBrowser
+import qualified Parun.Web.DeckFacts as DeckFacts
 import qualified Parun.Web.Decks as Web.Decks
 import qualified Parun.Web.Drafting as Drafting
 import qualified Parun.Web.Element as Element
@@ -151,10 +153,15 @@ data Loaded = MkLoaded
     -- | Every card file, read only as far as it is printed
     -- (Registry.parsePrinted), beside the whole card, until it is indexed.
     printed :: [(Either Text.Text Card.Card, Either Text.Text Card.Card)],
-    -- | Each deck's colours, by name, as read so far.
+    -- | Each deck's colours, by name, as shipped (Web.DeckFacts) or read so far.
     palette :: Map.Map Text.Text (Set.Set Color.Color),
-    -- | The decks whose colours are still to read.
+    -- | The decks whose colours are still to read: none of those shipped with
+    -- their facts, once read.
     unread :: [(Text.Text, FilePath)],
+    -- | Whether the shipped decks' facts have been read.
+    factsRead :: Bool,
+    -- | The deck last read as starting a game reads it.
+    readAhead :: Maybe Text.Text,
     registry :: Maybe (Registry.Registry Identity.Identity),
     -- | The manifest's themes (or why the list does not decode), and every
     -- scenario's description and name, once listed.
@@ -212,7 +219,7 @@ start = do
   (games, gone) <- History.loaded <$> Browser.playedGames
   Foldable.traverse_ Browser.forgetPlayed gone
   entered <- eventKept
-  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] [] Map.empty [] Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
+  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] [] Map.empty [] False Nothing Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
   Exception.catch (opening shell >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -1069,15 +1076,6 @@ deckViolations shell reg asked contents = case Command.loadText reg "deck" conte
     (_, lines', violations) <- Legality.assess lookUp GameSettings.plain asked Nothing listed
     pure (lines', violations)
 
--- | The built formats a deck list is legal in (Legality.builtFormats): those
--- whose check finds nothing wrong. A list with a bad line is legal in none.
-legalFormats :: Shell -> Registry.Registry Identity.Identity -> Text.Text -> IO (Set.Set Text.Text)
-legalFormats shell reg contents = case Command.loadText reg "deck" contents of
-  Left _ -> pure Set.empty
-  Right listed -> do
-    checks <- checksOf shell
-    pure (Set.fromList (fmap fst (filter (\(_, checker) -> Foldable.null (checker GameSettings.plain Nothing (DeckList.deck listed))) checks)))
-
 -- | Each built format's check, loaded at the first ask and kept: none where
 -- the legality table did not load, and none for a format that did not.
 checksOf :: Shell -> IO [(Text.Text, Legality.Checker)]
@@ -1089,14 +1087,7 @@ checksOf shell = do
       table <- tableOf shell
       checks <- case table of
         Left _ -> pure []
-        Right t -> do
-          names <- Legality.builtFormats Browser.dataRoot
-          found <- traverse (Legality.namedIn Browser.dataRoot t) names
-          pure
-            ( do
-                (name, Right checker) <- zip names found
-                pure (name, checker)
-            )
+        Right t -> Legality.builtChecks Browser.dataRoot t
       IORef.modifyIORef' (loaded shell) $ \l -> l {builtChecks = Just checks}
       pure checks
 
@@ -2515,21 +2506,15 @@ need shell wanted = do
   Foldable.traverse_ Browser.want chunks
 
 -- | One batch of loading work, if any is ready to do: the deck list, the
--- card list, the registry, which a game waits on, eight decks' colours, or the
--- card search's index, which goes before both while a screen waits on it.
+-- card list, the registry, which a game waits on, the shipped decks' facts, a
+-- deck read ahead, eight other decks' colours, or the card search's index, which
+-- goes before the registry while a screen waits on it.
 work :: (Stack.HasCallStack) => Shell -> IO Bool
 work shell =
   let readDecks = do
         let deckRoot = Decks.rootIn Browser.dataRoot
         paths <- Decks.listRoot deckRoot
-        let files =
-              Map.fromList
-                ( do
-                    path <- paths
-                    let name = Lobby.deckName deckRoot path
-                    Monad.guard (Lobby.playable name)
-                    pure (name, path)
-                )
+        let files = Lobby.playableIn deckRoot paths
         texts <- traverse (fmap Encoding.Extra.decodeUtf8Lenient . ByteString.readFile) files
         let lists =
               Map.fromList
@@ -2541,6 +2526,23 @@ work shell =
         sets <- DeckBrowser.releasesOf . Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
         Foldable.for_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
         IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = List.sortOn (not . DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
+      -- The shipped decks' facts, a batch of their own so that the decks are
+      -- listed first; script/dev-web.sh ships none.
+      readFacts = do
+        let path = DeckFacts.bundlePath Browser.dataRoot
+        shipped <- Directory.doesFileExist path
+        facts <- if shipped then DeckFacts.unpack <$> ByteString.readFile path else pure Map.empty
+        let without = filter (\(name, _) -> Map.notMember name facts)
+        IORef.modifyIORef' (loaded shell) $ \l ->
+          l
+            { factsRead = True,
+              palette = Map.union (palette l) (fmap DeckFacts.colours facts),
+              deckSizes = Map.union (deckSizes l) (fmap DeckFacts.size facts),
+              deckCurves = Map.union (deckCurves l) (fmap DeckFacts.curve facts),
+              legalIn = Map.union (legalIn l) (fmap DeckFacts.legalIn facts),
+              unread = without (unread l),
+              unchecked = without (unchecked l)
+            }
       -- The sets an event opens, each named as the decks' sets are, else by
       -- its own file.
       readSets = do
@@ -2559,7 +2561,20 @@ work shell =
         IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile, severalFaced = fmap (\(path, _) -> (path, Map.findWithDefault (Left Text.empty) path byFile)) (Registry.readBundles root (take 1 bundles)), characteristics = fmap (fmap Registry.parseCharacteristics) files, printed = fmap (\(path, bytes) -> (Registry.parsePrinted bytes, Map.findWithDefault (Left Text.empty) path byFile)) files}
    in do
         now <- IORef.readIORef (loaded shell)
+        chosen <- IORef.readIORef (yourDeck shell)
         let ready n = Loading.ready n (loading now)
+            -- The deck chosen, else any, read and checked ahead of Start, which
+            -- builds the indexes every deck's reading shares.
+            lookAhead = do
+              reg <- registry now
+              files <- deckFiles now
+              (name, path) <- Monad.mplus (chosen >>= \name -> fmap ((,) name) (Map.lookup name files)) (Map.lookupMin files)
+              Monad.guard (ready Loading.MkRules && readAhead now /= Just name)
+              pure $ do
+                contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
+                checks <- checksOf shell
+                _ <- Exception.evaluate (Set.size (DeckFacts.legalFormats reg checks contents))
+                IORef.modifyIORef' (loaded shell) $ \l -> l {readAhead = Just name}
             buildRegistry = case cards now of
               Just byFile
                 | ready Loading.MkRules,
@@ -2576,7 +2591,7 @@ work shell =
                 read' <- Traversable.for batch $ \(name, path) -> do
                   contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
                   size <- Exception.evaluate (Lobby.mainCount contents)
-                  shape <- Exception.evaluate (DeckBrowser.curveOf (fmap (uncurry (Lobby.lineOf root byFile)) (Lobby.mainEntries contents)))
+                  shape <- Exception.evaluate (DeckFacts.curveOf root byFile contents)
                   _ <- Exception.evaluate (Foldable.sum shape)
                   Exception.evaluate . (,) name . (,,) size shape $! Lobby.deckColours colours contents
                 IORef.modifyIORef' (loaded shell) $ \l ->
@@ -2643,7 +2658,7 @@ work shell =
                 found <- Traversable.for batch $ \(name, path) -> do
                   contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
                   problems <- if DeckBrowser.isSaved name then fst <$> deckProblems shell reg contents else pure []
-                  legal <- legalFormats shell reg contents
+                  legal <- (\checks -> DeckFacts.legalFormats reg checks contents) <$> checksOf shell
                   _ <- Exception.evaluate (Set.size legal)
                   pure (name, (problems, legal))
                 IORef.modifyIORef' (loaded shell) $ \l ->
@@ -2659,7 +2674,7 @@ work shell =
                 Monad.guard (ready Loading.MkBoosters && Maybe.isJust (deckFiles now) && Maybe.isNothing (boosterSets now)) >> Just readSets
               ]
                 <> (Monad.guard (indexWaited now) *> [buildIndex])
-                <> [buildRegistry, readColours, buildIndex, loadChecks, checkDecks]
+                <> [buildRegistry, Monad.guard (Maybe.isJust (deckFiles now) && not (factsRead now)) >> Just readFacts, lookAhead, readColours, buildIndex, loadChecks, checkDecks]
         case Maybe.catMaybes steps of
           step : _ -> step >> pure True
           [] -> pure False
