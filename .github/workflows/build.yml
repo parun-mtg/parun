@@ -2,6 +2,10 @@ name: Build
 # The downloadable builds, shared by Nightly and Release: the binaries, the
 # sdist, the schemas, the web client and the Manabrew engine, each uploaded as
 # a workflow artifact named NAME-PLATFORM.
+# Only Linux starts from a cache, CI's own. The others kept caches nothing could
+# use: the next run of either workflow is nearly always of a new version, which
+# recompiles everything (.github/actions/static), and the gigabyte each run
+# saved counts against the ten the repository's caches share.
 on:
   workflow_call:
     inputs:
@@ -40,6 +44,8 @@ jobs:
           ref: ${{ inputs.ref }}
       # The bindist's own check (ghc-int-native-nix's check-darwin-bindist.sh)
       # configures with only the system's tools on PATH, Homebrew's kept out.
+      # Its install copies a file at a time, which took five minutes before the
+      # documentation and profiling libraries, two thirds of them, were left out.
       - run: |
           rev=$(jq --raw-output '.nodes."ghc-int-native-nix".locked.rev' flake.lock)
           source=$(curl --fail --location --silent --show-error \
@@ -51,7 +57,8 @@ jobs:
             "$(jq --raw-output .url <<< "$source")"
           test "sha256-$(openssl dgst -sha256 -binary ghc.tar.xz | base64)" = "$(jq --raw-output .hash <<< "$source")"
           mkdir ghc-bindist
-          tar --extract --xz --file ghc.tar.xz --directory ghc-bindist --strip-components 1
+          tar --extract --xz --file ghc.tar.xz --directory ghc-bindist --strip-components 1 \
+            --exclude '*/doc' --exclude '*.p_hi' --exclude '*.p_dyn_hi' --exclude '*_p.a' --exclude '*_p-ghc*.dylib'
           cd ghc-bindist
           PATH=/usr/bin:/bin:/usr/sbin:/sbin ./configure --prefix="$RUNNER_TEMP/ghc"
           PATH=/usr/bin:/bin:/usr/sbin:/sbin make install
@@ -71,13 +78,9 @@ jobs:
           cabal --version
           test "$(ghc --numeric-version)" = "$GHC"
           test "$(cabal --numeric-version)" = "$CABAL"
-      - id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: dist-newstyle
-          key: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ hashFiles('flake.lock') }}-${{ inputs.ref }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ hashFiles('flake.lock') }}-
-      - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
+      # GHC's own -j, as Linux (.github/actions/static): only parun builds, and a
+      # cabal and a GHC that disagree on --semaphore's version build serially.
+      - run: cabal configure --enable-optimization --flags=pedantic --ghc-options='-j +RTS -A64m -RTS'
       - run: cabal build exe:parun
       - id: test
         if: inputs.test
@@ -111,15 +114,11 @@ jobs:
         with:
           name: ${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}
           path: artifact.tar
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: dist-newstyle
-          key: ${{ steps.cache.outputs.cache-primary-key }}
   # GHC's integer-native Windows bindist rather than ghcup's GHC, which
   # links GMP (LGPL) statically into the binary. The bindist is relocatable,
-  # so it needs no configure step; cabal is the runner's own. Every
-  # dependency ships with GHC, so the cabal store stays empty.
+  # so it needs no configure step, and unpacks without its documentation and
+  # profiling libraries; cabal is the runner's own. Every dependency ships with
+  # GHC, so the cabal store stays empty.
   windows:
     name: Build windows-latest
     runs-on: windows-latest
@@ -134,19 +133,13 @@ jobs:
           cd "$RUNNER_TEMP"
           curl --fail --location --silent --show-error \
             "https://downloads.haskell.org/~ghc/$GHC/ghc-$GHC-x86_64-unknown-mingw32-int_native.tar.xz" \
-            | tar --extract --xz
+            | tar --extract --xz --exclude '*/doc' --exclude '*.p_hi' --exclude '*_p.a'
           echo "$RUNNER_TEMP\\ghc-$GHC-x86_64-unknown-mingw32\\bin" >> "$GITHUB_PATH"
       - run: |
           ghc --version
           cabal --version
           test "$(ghc --numeric-version)" = "$GHC"
-      - id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: dist-newstyle
-          key: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ env.GHC }}-${{ inputs.ref }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ env.GHC }}-
-      - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
+      - run: cabal configure --enable-optimization --flags=pedantic --ghc-options='-j +RTS -A64m -RTS'
       - run: cabal build exe:parun
       - id: test
         if: inputs.test
@@ -172,42 +165,21 @@ jobs:
         with:
           name: ${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}
           path: artifact.tar
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: dist-newstyle
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-  # Linux links fully statically, against musl, with the integer-native GHC
-  # of the flake's ci shell: glibc does not link statically, and ghcup's
-  # GHC loads libgmp dynamically. The native big-integer backend keeps GMP
-  # (LGPL) out of the binary. The empty cabal config names no package
-  # repository, which every dependency shipping with GHC allows.
+  # Built as CI builds it (.github/actions/static), from the objects CI cached
+  # for this commit when its run on main has finished.
   static:
     name: Build ubuntu-latest
     runs-on: ubuntu-latest
-    env:
-      CABAL_CONFIG: /dev/null
-      STATIC: nix develop .#ci --command
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
-      - uses: nixbuild/nix-quick-install-action@v36
-      - id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: dist-newstyle
-          key: ${{ runner.os }}-${{ runner.arch }}-static-${{ hashFiles('flake.lock') }}-${{ inputs.ref }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-static-${{ hashFiles('flake.lock') }}-
-      # No --semaphore: the shell's cabal links glibc and its GHC musl, whose
-      # sem_open names differ (/dev/shm/sem.NAME against /dev/shm/NAME), so
-      # GHC cannot open cabal's semaphore. Only parun builds, so GHC's own -j
-      # parallelizes as much.
-      - run: $STATIC cabal configure --enable-executable-static --enable-optimization --flags=pedantic --ghc-options=-j
-      - run: $STATIC cabal build exe:parun
+      - uses: ./.github/actions/static
+      - id: build
+        run: $STATIC cabal build exe:parun
       - id: test
         if: inputs.test
-        run: $STATIC cabal run parun-test-suite -- --timeout=60s --json=test-results.json
+        run: $STATIC cabal run parun-test-suite -- --timeout=60s --json=test-results.json +RTS -A256m
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
@@ -236,11 +208,17 @@ jobs:
         with:
           name: ${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}
           path: artifact.tar
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+      # Last, and run whether or not the tests passed, as neither's failure
+      # should hide the other's result.
+      - if: ${{ !cancelled() && inputs.test && steps.build.outcome == 'success' }}
+        run: |
+          $STATIC cabal build parun-benchmark
+          "$($STATIC cabal list-bin -v0 parun-benchmark)" --json=bench.json +RTS -T
+      - if: ${{ !cancelled() && inputs.test && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
         with:
-          path: dist-newstyle
-          key: ${{ steps.cache.outputs.cache-primary-key }}
+          name: parun-${{ inputs.ref }}-bench
+          path: bench.json
   # The web client (#8007) ready to serve, and the Manabrew engine.
   wasm:
     name: Wasm
@@ -250,13 +228,6 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - uses: nixbuild/nix-quick-install-action@v36
-      # Optimized, unlike CI's Wasm job, so it keeps a cache of its own.
-      - id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: dist-wasm
-          key: wasm-optimized-${{ hashFiles('flake.lock', 'flake.nix') }}-${{ inputs.ref }}
-          restore-keys: wasm-optimized-${{ hashFiles('flake.lock', 'flake.nix') }}-
       - run: nix develop .#wasm --command script/build-web.sh artifact/web
       - run: nix develop .#wasm --command script/build-manabrew.sh artifact/manabrew
       # The Wasm GHC uses the native big-integer backend (flake.nix), so
@@ -265,11 +236,6 @@ jobs:
       - run: |
           grep --files-with-matches --fixed-strings 'GNU MP' artifact/web/parun-*.wasm artifact/manabrew/parun.wasm || status=$?
           test "${status:-0}" -eq 1
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: dist-wasm
-          key: ${{ steps.cache.outputs.cache-primary-key }}
       - run: tar --create --file artifact.tar --verbose artifact
       - uses: actions/upload-artifact@v7
         with:
