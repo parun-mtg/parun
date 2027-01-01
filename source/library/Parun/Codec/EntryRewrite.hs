@@ -61,6 +61,7 @@ codec abilityCodec effectCodec =
       Arm.payload "EntersWith" (EntersWith.codec abilityCodec) EntryRewrite.EntersWith (\x -> case x of EntryRewrite.EntersWith y -> Just y; _ -> Nothing),
       Arm.payload "UnderControlOf" PlayerRelation.codec EntryRewrite.UnderControlOf (\x -> case x of EntryRewrite.UnderControlOf y -> Just y; _ -> Nothing),
       Arm.nullary "ReadAhead" EntryRewrite.ReadAhead,
+      Arm.payload "NameIt" Common.natural EntryRewrite.NameIt (\x -> case x of EntryRewrite.NameIt y -> Just y; _ -> Nothing),
       Arm.nullary "Riot" EntryRewrite.Riot,
       Arm.nullary "Unleash" EntryRewrite.Unleash,
       Arm.nullary "Sunburst" EntryRewrite.Sunburst,
@@ -118,6 +119,7 @@ tagOf x = case x of
   EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First _ True -> "SecretlyChoosePlayer"
   EntryRewrite.ChoosePlayer {} -> "ChooseAnotherPlayer"
   EntryRewrite.ChooseCardNames {} -> "ChooseCardNames"
+  EntryRewrite.NameIt {} -> "NameIt"
   EntryRewrite.EntersWith {} -> "EntersWith"
   EntryRewrite.UnderControlOf {} -> "UnderControlOf"
   EntryRewrite.ReadAhead {} -> "ReadAhead"

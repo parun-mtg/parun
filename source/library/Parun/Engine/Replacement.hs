@@ -1301,6 +1301,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.ChooseQuality {} -> True
   EntryRewrite.ChoosePlayer {} -> True
   EntryRewrite.ChooseCardNames _ -> True
+  EntryRewrite.NameIt _ -> True
   EntryRewrite.WithCounters {} -> True
   EntryRewrite.ChoiceOfCounters _ -> True
   EntryRewrite.WithCounterOfEachKind _ -> True
@@ -1390,6 +1391,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ChooseQuality {} -> Nothing
   EntryRewrite.ChoosePlayer {} -> Nothing
   EntryRewrite.ChooseCardNames _ -> Nothing
+  EntryRewrite.NameIt _ -> Nothing
   EntryRewrite.WithCounters _ -> Nothing
   EntryRewrite.ChoiceOfCounters _ -> Nothing
   EntryRewrite.WithCounterOfEachKind _ -> Nothing
@@ -2065,6 +2067,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.NameIt _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounterOfEachKind _)) -> ReplacementBucket.Other
@@ -2165,6 +2168,7 @@ readsApplier re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer {})) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.NameIt _)) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> False
   -- The kinds are the source's, not the applier's (`placedCounters`).
@@ -2888,6 +2892,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.ChooseQuality {} -> seeingEverything
         EntryRewrite.ChoosePlayer {} -> mempty
         EntryRewrite.ChooseCardNames _ -> seeingEverything
+        EntryRewrite.NameIt _ -> mempty
         EntryRewrite.WithCounters counters -> countsFrom (Just counters)
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
         -- The kinds are read as a count of the permanents bearing them is.
@@ -3276,6 +3281,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.AsCopy _ -> False
     EntryRewrite.ChoiceOf _ -> False
     EntryRewrite.ChoiceByCoinFlip _ -> False
+    EntryRewrite.NameIt _ -> False
     EntryRewrite.WithCounters {} -> False
     EntryRewrite.ChoiceOfCounters _ -> False
     EntryRewrite.WithCounterOfEachKind _ -> False
@@ -3436,7 +3442,20 @@ affectedChooserOf gs event = case event of
 -- on both halves (CR 710.2) (data/scenarios/displaced-dinosaurs' cr-701-27c and
 -- cr-710-2 cases).
 applyEntryOption :: ObjectId.ObjectId -> ObjectId.ObjectId -> EntryOption.EntryOption -> GameState.GameState -> GameState.GameState
-applyEntryOption source oid option gs =
+applyEntryOption source oid option =
+  applyEntryShape
+    source
+    oid
+    (EntryOption.keywords option)
+    [ CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (EntryOption.power option) (EntryOption.toughness option))),
+      CopyException.CardTypes ChangeMode.InAddition (EntryOption.cardTypes option),
+      CopyException.AddSubtypes (EntryOption.subtypes option)
+    ]
+
+-- applyEntryOption's write for any characteristics, a name among them
+-- (EntryRewrite.NameIt).
+applyEntryShape :: ObjectId.ObjectId -> ObjectId.ObjectId -> Set.Set Keyword.Type.Keyword -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> GameState.GameState -> GameState.GameState
+applyEntryShape source oid keywords shape gs =
   let shaped base =
         -- Recorded as settled exceptions, so a Room's rebuild keeps them (CR
         -- 709.5). The keywords are not, being no copy exception's for CR
@@ -3445,16 +3464,11 @@ applyEntryOption source oid option gs =
           { -- The option's keywords are one card's printed text (CR 208.2b), so
             -- each arrives once; unionWith (+) adds them to whatever the copy
             -- snapshot already carries rather than absorbing a repeat.
-            PC.keywords = Map.unionWith (+) (PC.keywords base) (Map.fromSet (const 1) (EntryOption.keywords option)),
+            PC.keywords = Map.unionWith (+) (PC.keywords base) (Map.fromSet (const 1) keywords),
             -- CR 707.9d strips the ability for a copy effect alone, so it stays
             -- and applies in layer 7a, over this (CR 613.4a, Master of Etherium).
             PC.characteristicPT = PC.characteristicPT base
           }
-      shape =
-        [ CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (EntryOption.power option) (EntryOption.toughness option))),
-          CopyException.CardTypes ChangeMode.InAddition (EntryOption.cardTypes option),
-          CopyException.AddSubtypes (EntryOption.subtypes option)
-        ]
       readOn board =
         (shaped (Projection.copiableCharacteristicsFaceUp oid (Game.withFlipped False oid board)))
           { PC.flipped = if Game.hasFlipHalf oid board then Just (shaped (Projection.copiableCharacteristicsFlipped oid board)) else Nothing

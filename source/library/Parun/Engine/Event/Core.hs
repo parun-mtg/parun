@@ -890,6 +890,10 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         State.modify' $ \g -> Game.recordChoice Chosen.Names (Game.acquisitionOf oid g) (const (Just picked)) oid g
         pure (Just event)
+      -- CR 614.1c: an as-enters name, written to the copiable snapshot.
+      EntryRewrite.NameIt letters -> do
+        Choice.nameEntrantAs candidate letters oid
+        pure (Just event)
       -- CR 306.5b via CR 614.1c: this permanent enters with N counters. Every
       -- kind in one application, since CR 614.5 gives a scaling replacement one
       -- opportunity over the whole entry (data/scenarios/entry-replacement's "a

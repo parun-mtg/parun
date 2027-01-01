@@ -847,7 +847,7 @@ effectPlayerRefs effect = case effect of
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease ref _ _) -> [ref]
-  Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _) -> [creator]
+  Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _ _) -> [creator]
   Effect.Conjure x -> Conjure.conjurer x : Foldable.toList (Conjure.owner x)
   Effect.CreateCopy x -> [CreateCopy.creator x]
   Effect.BecomeCopy x -> foldMap durationPlayerRefs (BecomeCopy.duration x)
@@ -1592,6 +1592,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.ChooseQuality _ quality -> (chosenQualityReads quality, [])
   EntryRewrite.ChoosePlayer {} -> ([], [])
   EntryRewrite.ChooseCardNames restriction -> ([restriction], [])
+  EntryRewrite.NameIt _ -> ([], [])
   -- CR 614.1c's counts are evaluated as the row applies, against the ROW's
   -- Context, so a Quantity.InSlot in one reads the captured map.
   EntryRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
@@ -1845,6 +1846,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.ChooseQuality {} -> []
   EntryRewrite.ChoosePlayer {} -> []
   EntryRewrite.ChooseCardNames _ -> []
+  EntryRewrite.NameIt _ -> []
   EntryRewrite.WithCounters _ -> []
   EntryRewrite.ChoiceOfCounters _ -> []
   EntryRewrite.WithCounterOfEachKind _ -> []
@@ -2551,7 +2553,7 @@ boundSlots effect = case effect of
   Effect.SetOwner {} -> Set.empty
   Effect.ExchangeOwnership {} -> Set.empty
   -- The tokens this Create minted (CR 603.7c).
-  Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
+  Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
   -- The conjured cards.
   Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _ _ _) -> foldMap Set.singleton mSlot
   -- The copy tokens minted.

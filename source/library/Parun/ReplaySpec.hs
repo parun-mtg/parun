@@ -19,8 +19,10 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.MadeUpName as MadeUpName
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Monarch as Monarch
+import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.TextWord as TextWord.Engine
@@ -1958,6 +1960,20 @@ combatReplaySpec s =
           -- Discriminating: a decode that ignored the response and answered the
           -- short transcript's first word would pass one leg by accident.
           Spec.assertEqWith s "Khans round trips" (Replay.decode p (Replay.encode p khans)) (Just khans)
+        -- A made-up name too: a name no form admits is off the offer, and the
+        -- fallback, the token's first subtype, never is.
+        Spec.it s "NameToken round-trips through the transcript, and its default is a name a token may have" $ do
+          let named = CardName.MkCardName . Text.pack
+              asked letters subtypes = Prompt.NameToken decider S.alice oid letters (MadeUpName.suggested letters subtypes)
+              free = asked Nothing [Subtype.Listed ListedSubtype.AssemblyWorker]
+              short = asked (Just 4) [Subtype.Listed ListedSubtype.AssemblyWorker]
+              short3 = asked (Just 4) [Subtype.Listed ListedSubtype.Dog]
+              untyped = asked Nothing []
+          Spec.assertEqWith s "a name round trips" (Replay.decode free (Replay.encode free (named "Sgt. Pepper"))) (Just (named "Sgt. Pepper"))
+          Spec.assertEqWith s "the defaults" (fmap Replay.defaultAnswer [free, short, short3, untyped]) (fmap named ["Assembly-Worker", "Asse", "Dog", "Token"])
+          Spec.assertEqWith s "the defaults are on offer" (fmap (\p -> Offered.withinOffer p (Replay.defaultAnswer p)) [free, short, short3, untyped]) [True, True, True, True]
+          Spec.assertEqWith s "no limit: 60 characters, no control character, not blank" (fmap (Offered.withinOffer free . named) [replicate 60 'x', replicate 61 'x', "a\tb", "  ", "Isamaru, Hound of Konda"]) [True, False, False, False, True]
+          Spec.assertEqWith s "four letters, of any script" (fmap (Offered.withinOffer short . named) ["Zo\xEB", " Abe ", "\x72AC", "Gideo", "A-b", "R2"]) [True, True, True, False, False, False]
         -- CR 701.48a: so is which branch of learning the learner took, declining
         -- included.
         Spec.it s "ChooseLearn round-trips through the transcript" $ do

@@ -261,6 +261,8 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- CR 201.4: any name handed over, the caller holding the reference CR
   -- 201.4a's restriction is judged in (Parun.Play.Game.bot).
   Prompt.ChooseCardName {} -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) names
+  -- Any name is on offer, so the token's own type.
+  Prompt.NameToken _ _ _ _ suggested -> pure suggested
   -- Each offer is what the caller found legal: CR 118.13's payable routes,
   -- every total or half CR 601.2f / 118.7e allows, every candidate.
   Prompt.AnnounceHybridHalf _ _ _ _ offers -> Generator.pick offers

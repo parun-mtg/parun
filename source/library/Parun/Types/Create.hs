@@ -42,10 +42,17 @@ data Create card ability = MkCreate
     -- A second "create" is its own Create
     -- (docs/decisions/whether-two-create-instructions-joined-by-and-are-one-creation.md).
     --
-    -- Unprinted: further kinds beside `investigate`, `individually`, `die`,
-    -- `triggeredAbilitiesOf`, or riders that define characteristics or name a
-    -- host, which Parun.Codec.Create refuses.
-    also :: [CreatePart.CreatePart card]
+    -- Unprinted: further kinds beside `investigate`, `individually`, `named`,
+    -- `die`, `triggeredAbilitiesOf`, or riders that define characteristics or
+    -- name a host, which Parun.Codec.Create refuses.
+    also :: [CreatePart.CreatePart card],
+    -- | CR 111.3: the creator makes up the token's name before it is made ("and name it").
+    --
+    -- (docs/decisions/when-a-token-its-creator-names-is-named.md)
+    --
+    -- Unprinted: several tokens named by one instruction, which
+    -- Parun.Codec.Create refuses.
+    named :: Bool
   }
   deriving (Eq, Ord, Show)
 

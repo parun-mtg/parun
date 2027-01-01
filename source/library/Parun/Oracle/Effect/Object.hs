@@ -133,12 +133,12 @@ copied context c
 
 -- | "Create [tokens]" (CR 111.1). A token that IS a die (Create.die), or one
 -- lent triggered abilities (Create.triggeredAbilitiesOf), or made one at a time
--- (Create.individually) has no wording yet, so it renders nothing. Several
+-- (Create.individually), or named by its creator (Create.named) has no wording yet, so it renders nothing. Several
 -- kinds are one list: "create a Clue token, a Food token, and a Treasure token"
 -- (Fae Offering).
 created :: Target.Context -> Create.Create Card.Card Continuous.Ability -> [Predicate.Predicate]
 created context c
-  | Create.riders c == EntryRiders.defaultValue && Maybe.isNothing (Create.die c) && Maybe.isNothing (Create.triggeredAbilitiesOf c) && not (Create.individually c) = do
+  | Create.riders c == EntryRiders.defaultValue && Maybe.isNothing (Create.die c) && Maybe.isNothing (Create.triggeredAbilitiesOf c) && not (Create.individually c) && not (Create.named c) = do
       let kind (CreatePart.MkCreatePart quantity card) = do
             (one, many) <- Face.Oracle.token (Target.keyword context) card
             a <- Target.amounts context quantity

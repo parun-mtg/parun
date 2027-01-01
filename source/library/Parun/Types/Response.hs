@@ -321,6 +321,8 @@ data Response
     ChoseCardType CardType.CardType
   | -- | CR 201.4 / 614.1c: the card name a player chose as an object entered.
     ChoseCardName CardName.CardName
+  | -- | CR 111.4: the name a player made up for a token, as they gave it.
+    NamedToken CardName.CardName
   | -- | CR 608.2c: a guesser's answer to a Parun.Types.Guess.
     ChoseGuess GuessAnswer.GuessAnswer
   | -- | CR 614.12a / 702.174a: the opponent chosen for an as-enters choice, or promised a gift.

@@ -379,6 +379,8 @@ spec s registry = Spec.describe s "Protocol" $ do
         swap = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) families (NewWord.Another forbidden))
     Spec.assertEqWith s "CR 201.4a a name's restriction, beside its source" (field "source" naming, fmap Codec.Reply.toValue (field "filter" naming)) (Just (PromptOffer.object Protocol.namer o7), Just (Codec.encode (Codec.Filter.codec Codec.Keyword.codec) restriction))
     Spec.assertEqWith s "CR 101.4b the names earlier choosers chose" (field "earlier" naming) (Just (R.Array [R.Array [R.Text (Text.pack "1"), R.Text (Text.pack "Hill Giant")]]))
+    let token letters = PromptOffer.offerOf Protocol.namer gs (Prompt.NameToken alice S.alice o7 letters (CardName.MkCardName (Text.pack "Dog")))
+    Spec.assertEqWith s "a token's name: one to fall back on, and the letters allowed" (fmap (\offer -> (field "suggested" offer, field "letters" offer)) [token Nothing, token (Just 4)]) [(Just (R.Text (Text.pack "Dog")), Nothing), (Just (R.Text (Text.pack "Dog")), Just (R.Number 4))]
     Spec.assertEqWith s "CR 305.6 the basic land types" (options basic) (Right [Subtype.Listed ListedSubtype.Forest, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Swamp])
     Spec.assertEqWith s "CR 205.3m every creature type" (fmap Set.fromList (options creature)) (Right Engine.Subtype.everyCreatureType)
     Spec.assertEqWith s "CR 205.3j every planeswalker type" (fmap Set.fromList (options walker)) (Right (Set.fromList (filter Engine.Subtype.isPlaneswalkerType Subtype.everyListed)))
