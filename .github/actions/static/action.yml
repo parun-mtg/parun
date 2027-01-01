@@ -1,0 +1,49 @@
+name: Static build
+description: >-
+  Configures the optimized, fully static Linux build that CI, Nightly and
+  Release share. One set of flags and one cache key, so a build starts from the
+  objects CI compiled for a commit on main.
+outputs:
+  cache-hit:
+    description: Whether the cache held this very commit's build.
+    value: ${{ steps.cache.outputs.cache-hit }}
+  cache-primary-key:
+    description: The key to save this commit's build under.
+    value: ${{ steps.cache.outputs.cache-primary-key }}
+runs:
+  using: composite
+  steps:
+    # Linux links fully statically, against musl, with the integer-native GHC
+    # of the flake's ci shell: glibc does not link statically, and ghcup's
+    # GHC loads libgmp dynamically. The native big-integer backend keeps GMP
+    # (LGPL) out of the binary. The empty cabal config names no package
+    # repository, which every dependency shipping with GHC allows.
+    - shell: bash
+      run: |
+        sha=$(git rev-parse HEAD)
+        {
+          echo "CABAL_CONFIG=/dev/null"
+          echo "STATIC=nix develop .#ci --command"
+          echo "STATIC_SHA=$sha"
+        } >> "$GITHUB_ENV"
+    - uses: nixbuild/nix-quick-install-action@v36
+    # Keyed by the commit checked out, which a release's is its input. A new
+    # version recompiles everything whatever is restored: it is in the
+    # package's unit ID, which GHC's recompilation check covers.
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: dist-newstyle
+        key: static-${{ hashFiles('flake.lock') }}-${{ env.STATIC_SHA }}
+        restore-keys: static-${{ hashFiles('flake.lock') }}-
+    # No --semaphore: the shell's cabal links glibc and its GHC musl, whose
+    # sem_open names differ (/dev/shm/sem.NAME against /dev/shm/NAME), so
+    # GHC cannot open cabal's semaphore. Only parun builds, so GHC's own -j
+    # parallelizes as much.
+    - shell: bash
+      run: |
+        $STATIC cabal configure \
+          --enable-executable-static \
+          --enable-optimization \
+          --flags=pedantic \
+          --ghc-options='-j +RTS -A64m -RTS'

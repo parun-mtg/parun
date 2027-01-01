@@ -24,22 +24,28 @@ linux=$work/parun-$version-Linux-X64/artifact
 cp "$linux/parun-$version.tar.gz" "$linux/schema.json" "$out/"
 mkdir "$work/sdist"
 tar --extract --gzip --file "$linux/parun-$version.tar.gz" --directory "$work/sdist"
-data=$work/sdist/parun-$version/data
-node "$(dirname "$0")/minify-json.js" "$out/schema.json" "$data"
-mkdir "$work/stage"
+sdist=$work/sdist/parun-$version
+node "$(dirname "$0")/minify-json.js" "$out/schema.json" "$sdist/data"
+# An archive in OUT of tar's remaining arguments, its members' names rewritten
+# by a sed expression. That puts them under the archive's one directory without
+# a copy laid out so: copying the data's tens of thousands of files for each
+# platform, and deleting the copies, was most of this script's time.
+pack() {
+  local file=$1 rename=$2
+  shift 2
+  tar --create --use-compress-program='gzip -9' --file "$out/$file" --transform "$rename" "$@"
+}
+packing=()
 for dir in "$work/parun-$version"-*/; do
   platform=$(basename "$dir")
   platform=${platform#"parun-$version-"}
   if test "$platform" = wasm; then
-    asset=parun-$version-wasm
-    mkdir "$work/stage/$asset"
-    cp -R "$dir/artifact/web" "$work/stage/$asset/"
-    tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
+    pack "parun-$version-wasm.tar.gz" "s,^,parun-$version-wasm/," --directory "$dir/artifact" web &
+    packing+=($!)
     # npm reads a package from the archive's one directory, and installs it by
     # the asset's URL.
-    mkdir "$work/npm"
-    cp -R "$dir/artifact/manabrew" "$work/npm/package"
-    tar --create --use-compress-program='gzip -9' --file "$out/parun-manabrew-$version.tgz" --directory "$work/npm" package
+    pack "parun-manabrew-$version.tgz" 's,^manabrew,package,' --directory "$dir/artifact" manabrew &
+    packing+=($!)
     continue
   fi
   os=${platform%-*}
@@ -49,13 +55,13 @@ for dir in "$work/parun-$version"-*/; do
     *) echo "unknown architecture: $platform" >&2; exit 1 ;;
   esac
   asset=parun-$version-$(echo "$os" | tr "[:upper:]" "[:lower:]")-$arch
-  mkdir "$work/stage/$asset"
-  for binary in parun parun.exe; do
-    if test -e "$dir/artifact/$binary"; then cp "$dir/artifact/$binary" "$work/stage/$asset/"; fi
-  done
-  cp -R "$data" "$work/stage/$asset/data"
+  binary=parun
+  if test "$os" = Windows; then binary=parun.exe; fi
   # Windows too: a zip compresses each of the data's files alone, which
   # triples the data's size.
-  tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
+  pack "$asset.tar.gz" "s,^,$asset/," --directory "$dir/artifact" "$binary" --directory "$sdist" data &
+  packing+=($!)
 done
+# One at a time: waiting on several reports only the last one's failure.
+for pid in "${packing[@]}"; do wait "$pid"; done
 ls -l "$out"

@@ -13,25 +13,10 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    env:
-      CABAL_CONFIG: /dev/null
-      STATIC: nix develop .#ci --command
     steps:
       - uses: actions/checkout@v7
-      - uses: nixbuild/nix-quick-install-action@v36
-      - id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: dist-newstyle
-          key: static-${{ hashFiles('flake.lock') }}-${{ github.sha }}
-          restore-keys: static-${{ hashFiles('flake.lock') }}-
-      # No --semaphore: the musl GHC cannot open the glibc cabal's (flake.nix).
-      - run: |
-          $STATIC cabal configure \
-            --enable-executable-static \
-            --enable-optimization \
-            --flags=pedantic \
-            --ghc-options='-j +RTS -A64m -RTS'
+      - id: static
+        uses: ./.github/actions/static
       - run: $STATIC cabal build all
       # Asked for once, since each entry to the shell takes seconds. A path that
       # cannot be had fails here, where the checks below would pass over it.
@@ -64,11 +49,11 @@ jobs:
           path: test-results.json
           if-no-files-found: warn
       # A cache saved from a queue's temporary ref could never be restored.
-      - if: github.event_name != 'merge_group' && steps.cache.outputs.cache-hit != 'true'
+      - if: github.event_name != 'merge_group' && steps.static.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: dist-newstyle
-          key: ${{ steps.cache.outputs.cache-primary-key }}
+          key: ${{ steps.static.outputs.cache-primary-key }}
   # The web client's target (#8007): Int is 32 bits and there is no threaded RTS.
   wasm:
     name: Wasm
