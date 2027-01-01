@@ -22,6 +22,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.MadeUpName as MadeUpName
 import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
@@ -33,6 +34,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Announced as Announced
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
@@ -44,6 +46,7 @@ import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Game as Game.Type
@@ -142,6 +145,27 @@ chooseEntryOptionAs candidate options oid = do
               pure (Replacement.at options answer first)
       Replacement.consume (ReplacementCandidate.identity candidate)
       State.modify' (Replacement.applyEntryOption (ReplacementCandidate.source candidate) oid picked)
+
+-- CR 614.1c: an "as this enters, name it" name, its controller's, stamped into
+-- its COPIABLE snapshot as a token's name is (CR 111.3).
+nameEntrantAs :: ReplacementCandidate.ReplacementCandidate -> Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game ()
+nameEntrantAs candidate letters oid = do
+  gs <- State.get
+  -- Unreachable without a controller, as in chooseEntryOptionAs.
+  named <- Traversable.for (Projection.controllerOf oid gs) $ \controller ->
+    makeUpName controller oid (Just letters) (Set.toList (Projection.subtypesOf oid gs))
+  Replacement.consume (ReplacementCandidate.identity candidate)
+  Foldable.for_ named $ \name ->
+    State.modify' (Replacement.applyEntryShape (ReplacementCandidate.source candidate) oid Set.empty [CopyException.SetName name])
+
+-- The name `chooser` makes up for a token of these subtypes, `oid` being the
+-- token or what makes it. An answer no name can be is read as the fallback.
+makeUpName :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Natural.Type.Natural -> [Subtype.Subtype] -> Game.Type.Game CardName.CardName
+makeUpName chooser oid letters subtypes = do
+  gs <- State.get
+  let suggested = MadeUpName.suggested letters subtypes
+  answer <- Game.choose (Prompt.NameToken (Decide.deciderFor chooser gs) chooser oid letters suggested)
+  pure (Maybe.fromMaybe suggested (MadeUpName.accepted letters answer))
 
 -- CR 614.1c / 607.2d / 608.2d: `chooser` chooses `quality` for `oid`, written
 -- to it under `acquisition` and NOT to the copiable snapshot, replacing any

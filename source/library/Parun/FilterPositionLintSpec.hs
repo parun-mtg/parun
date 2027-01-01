@@ -29,9 +29,11 @@ import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
 import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator.Codec
 import qualified Parun.Codec.KeywordTally as KeywordTally.Codec
+import qualified Parun.Codec.ManaSymbol as ManaSymbol.Codec
 import qualified Parun.Codec.Modification as Modification.Codec
 import qualified Parun.Codec.Operand as Operand.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
+import qualified Parun.Codec.ProductionTag as ProductionTag.Codec
 import qualified Parun.Codec.RulePermission as RulePermission.Codec
 import qualified Parun.Codec.RuleWaiver as RuleWaiver.Codec
 import qualified Parun.Codec.Subtype as Subtype.Codec
@@ -212,6 +214,7 @@ import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordTally as KeywordTally
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
@@ -311,6 +314,7 @@ import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
+import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
@@ -3035,6 +3039,15 @@ productionTagPayloads key =
         Value.Number _ -> []
    in go . CardSpec.surveyedEncoding
 
+-- Whether a face writes {L} or {Z}, or asks about mana such a source made.
+asksQuality :: SourceQuality.SourceQuality -> CardSpec.Surveyed -> Bool
+asksQuality quality face =
+  let needles =
+        [ Codec.encode ManaSymbol.Codec.codec (ManaSymbol.FromSource quality),
+          Codec.encode ProductionTag.Codec.codec (Production.qualityTag quality)
+        ]
+   in Foldable.any (\needle -> occurrences needle (CardSpec.surveyedEncoding face) > 0) needles
+
 -- A face naming ManaSpecification.ProducedBy or NoMana anywhere but a spend rule
 -- on casting it: an alternative cost's, or its own CastingRestriction.SpendOnly.
 castOnlySpendRuleOffends :: Face.Face Card.Type.Card -> Bool
@@ -3569,6 +3582,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Homing Lightning", 1), -- its damage's object, against its target
         ("Cylian Sunsinger", 1), -- its pump's object, against its source
         ("Liara of the Flaming Fist", 2), -- its pump's object, at AnyOtherPermanent and AnyGraveyardCard
+        ("Naming Screen", 1), -- its static pump's affected set, negated, at AnyOtherPermanent
         ("Unexpected Allies", 2), -- its first strike's if, two counts against its target
         ("Izzet Staticaster", 1), -- its activated damage's object, against its target
         ("Rat King, Verminister", 1), -- its return's object
@@ -6834,7 +6848,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.die = Nothing,
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
-                              Create.also = []
+                              Create.also = [],
+                              Create.named = False
                             }
                       ]
                       Map.empty
@@ -6988,7 +7003,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.die = Nothing,
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
-                              Create.also = []
+                              Create.also = [],
+                              Create.named = False
                             }
                       ]
                       Map.empty
@@ -7490,7 +7506,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "every production-tag supertype, subtype and card type is stamped" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Imperiosaur's basic, Bat Colony's Cave and Shadow the
     -- Hedgehog's artifact are seen and accepted, and the same count over a
-    -- legendary source, a Forest or an enchantment is rejected.
+    -- world source, a Forest or an enchantment is rejected.
     imperiosaur <- S.printingOf s registry "Imperiosaur"
     Spec.assertBool s (not (Foldable.null (productionTagPayloads "Supertype" (CardSpec.survey (S.combinedFace imperiosaur))))) "Imperiosaur's basic tag is seen"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (S.combinedFace imperiosaur)))) "and accepted"
@@ -7506,12 +7522,35 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing Nothing Nothing False)))
             }
-    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Legendary))))) "a count of mana from a legendary source is an offence"
+    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype (Supertype.Listed ListedSupertype.World))))) "a count of mana from a world source is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)))))) "and the same count from a snow source is not"
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Forest))))) "a count of mana from a Forest is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Cave)))))) "and the same count from a Cave is not"
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Enchantment)))) "a count of mana from an enchantment is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Creature))))) "and the same count from a creature is not"
+  -- Production.productionTagsGiven stamps {L}'s and {Z}'s tags only where
+  -- KnownPrintings.qualitiesAsked finds a symbol asking for them.
+  Spec.it s "no card asks for a source quality only where KnownPrintings does not look" $ do
+    let offends (printing, faces) = Foldable.any (\quality -> Set.notMember quality (KnownPrintings.qualitiesIn (Printing.card printing)) && Foldable.any (asksQuality quality) faces) [SourceQuality.Legendary, SourceQuality.Rainbow]
+    Spec.assertEqWith s "every card asking has a symbol in a mana cost or an activation cost" (fmap (S.nameOf . Printing.card . fst) (filter offends pool)) []
+    -- Not vacuous: the symbols are seen where the pool writes them, and a
+    -- count of either tag on a card with neither is rejected.
+    five <- S.printingOf s registry "Experiment Five"
+    Spec.assertBool s (asksQuality SourceQuality.Rainbow (CardSpec.survey (S.combinedFace five))) "Experiment Five's {Z} is seen"
+    Spec.assertEqWith s "and found" (KnownPrintings.qualitiesIn (Printing.card five)) (Set.singleton SourceQuality.Rainbow)
+    keeper <- S.printingOf s registry "Keeper of the Crown"
+    Spec.assertBool s (asksQuality SourceQuality.Legendary (CardSpec.survey (S.combinedFace keeper))) "Keeper of the Crown's {L} is seen"
+    Spec.assertEqWith s "and found" (KnownPrintings.qualitiesIn (Printing.card keeper)) (Set.singleton SourceQuality.Legendary)
+    piker <- S.printingOf s registry "Goblin Piker"
+    let counting tag =
+          CardSpec.survey
+            (S.combinedFace piker)
+              { Face.spell =
+                  Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing Nothing Nothing False)))
+              }
+        rejected quality = offends (piker, [counting (Production.qualityTag quality)])
+    Spec.assertBool s (rejected SourceQuality.Legendary) "a count of legendary sources' mana alone is an offence"
+    Spec.assertBool s (rejected SourceQuality.Rainbow) "and so is one of rainbow mana"
   -- Unprinted: ManaSpecification.ProducedBy and NoMana are spent only by a spend
   -- rule on casting a spell, an alternative cost's (Security Rhox) or the
   -- spell's own (Myr Superion, Hogaak); a mana trigger's

@@ -551,6 +551,12 @@ data Prompt r where
   --
   -- The Seq is the names earlier choosers chose (CR 101.4b).
   ChooseCardName :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Filter Keyword.Keyword -> Seq.Seq (PlayerId.PlayerId, CardName.CardName) -> Prompt CardName.CardName
+  -- | CR 111.4: the name a player makes up for a token, up to this many letters where limited.
+  --
+  -- Any name of the form Parun.Engine.MadeUpName.accepted takes, a card's
+  -- included. The ObjectId is the token, or the source where the token isn't
+  -- made yet; the CardName is a name to fall back on, the token's own type.
+  NameToken :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Natural.Natural -> CardName.CardName -> Prompt CardName.CardName
   -- | CR 608.2c: whether the Filter holds of cards hidden from the guesser (CR 400.2).
   --
   -- The ObjectId is the guess's source and never a card.

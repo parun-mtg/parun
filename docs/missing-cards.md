@@ -17,7 +17,6 @@ section 6 says what is out of scope and why.
 | Card | Sets | Status | Why not, or what it needs | Issue |
 | --- | --- | --- | --- | --- |
 | A Container of Booster Packs | UNK | Impossible | Opening a booster pack |  |
-| A Girl and Her Dogs | MB2 | Not yet | A token its creator names | #16673 |
 | A Good Thing | CMB1, CMB2 | Not yet | Spells and abilities you control can't destroy, exile or target it, or make you sacrifice it | #16663 |
 | A Real Handful | UNF | Impossible | What a player says, does, knows or is |  |
 | Abbot of the Sacred Meeple | MB2 | Impossible | Another board game's rules |  |
@@ -209,7 +208,6 @@ section 6 says what is out of scope and why.
 | Evil Presents | HHO | Not yet | A creature that attacks its own controller | #16646 |
 | Evy, Fang Keeper | UNK | Impossible | What a player says, does, knows or is |  |
 | Exit Through the Grift Shop | UNF | Impossible | What a player says, does, knows or is |  |
-| Experiment Five | CMB1, CMB2 | Not yet | {Z}, one mana from a source that could produce two or more colors | #16663 |
 | Explore the Local Scene | OUNK | Impossible | What a player says, does, knows or is |  |
 | Eye to Eye | UNH | Impossible | What a player says, does, knows or is |  |
 | Faerie Dragon | PAST | Impossible | Random effects no published list names |  |
@@ -255,7 +253,6 @@ section 6 says what is out of scope and why.
 | Ghazbán Ogress | UGL | Impossible | Games won that day |  |
 | Giant Fan | UGL | Not yet | A moved counter becomes a kind "the second permanent refers to" | #16669 |
 | Gift Shop | UNF | Not yet | A pink token | #16628 |
-| Gigi Wellplayed | UNK | Not yet | Experiment Five's {Z} | #16663 |
 | Gimme Five | UST | Impossible | What a player says, does, knows or is |  |
 | Glade of the Pump Spells | MB2 | Not yet | A land whose mana cost is paid to play it | #16673 |
 | Gleemox | PRM | Not yet | "This card is banned", which card data has no way to say |  |
@@ -355,7 +352,6 @@ section 6 says what is out of scope and why.
 | Just Desserts | UST | Impossible | π damage; every amount is a finite whole number |  |
 | Kallist Rhoka | UNK | Not yet | A spell and a permanent that become copies of each other at once | #16714 |
 | Kaya, Ghost Haunter | CMB1, CMB2 | Not yet | Exiled haunting a creature until it leaves, and a filter for a haunted creature | #16663 |
-| Keeper of the Crown // Coronation of the Wilds | MB2 | Not yet | {L}, one mana from a legendary source | #16673 |
 | Keeper of the Sacred Word | UNH | Impossible | What a player says, does, knows or is |  |
 | Keeper of the Secret Lair | PH19 | Not yet | Secret Lair spells | #16682 |
 | Kharis & the Beholder | PH18 | Not yet | One d20 read both with its modifiers and as a natural 20 | #16697 |
@@ -443,7 +439,6 @@ section 6 says what is out of scope and why.
 | Myntasha, Honored One | PH19 | Impossible | Opens a sealed pack as an additional cost, onto a booster pile, a deck that is no player's library, which booster cascade exiles from |  |
 | Mysterious Hero | UNK | Impossible | A physical act or object (another card hidden in its sleeve) |  |
 | Name Dropping | UNH | Impossible | What a player says, does, knows or is |  |
-| Naming Screen | UNK | Not yet | A token its creator names, in up to four letters | #16673 |
 | National Museum | OUNK | Impossible | What a player says, does, knows or is (their favorite art, and a curator's voice) |  |
 | Naturalize 2 | MB2 | Not yet | Destroying an emblem, a dungeon, the monarchy, the city's blessing, day and night, or the initiative | #16691 |
 | Navigator (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
@@ -503,7 +498,7 @@ section 6 says what is out of scope and why.
 | Pin Collector's Booth | OUNK | Impossible | What a player says, does, knows or is |  |
 | Pin Trading | OUNK | Impossible | What a player says, does, knows or is |  |
 | Pinkie Pie | SLD | Impossible | Its art |  |
-| Pirk, Heroic Captain | UNK | Not yet | A token its creator names (A Girl and Her Dogs on #16673), and a trigger on a Spacecraft reaching its highest station number | #16727 |
+| Pirk, Heroic Captain | UNK | Not yet | A trigger on a Spacecraft reaching its highest station number | #16727 |
 | Pithing Spyglass | CMB1, CMB2 | Not yet | Naming a keyword or an ability word, and removing its abilities from every card in every zone | #16678 |
 | Plant a Sapling // Fully-Grown Treefolk | MB2 | Impossible | A physical act or object (a card turned over in its sleeve) |  |
 | Plate Spinning | UNF | Impossible | A physical act or object |  |
@@ -674,7 +669,6 @@ section 6 says what is out of scope and why.
 | Temple of Khonshu | MDD | Not yet | Its release: the set is not out yet |  |
 | That Which Was Compleated | UNK | Not yet | {C/P}, colorless Phyrexian mana | #16731 |
 | The Actualizer | UNK | Impossible | What a player says, does, knows or is (a lie told) |  |
-| The Alien Spellslayer | UNK | Not yet | Experiment Five's {Z} | #16663 |
 | The Ancient Dingus | UNK | Impossible | The players' surroundings or belongings (a stack of unsleeved cards brought) |  |
 | The Archenemy's Charm | UNK | Not yet | A named scheme set in motion that is in no scheme deck | #16731 |
 | The Art of Magic | OUNK | Impossible | What a player says, does, knows or is (their favorite art) |  |
@@ -761,13 +755,11 @@ section 6 says what is out of scope and why.
 | The Sad Creaturez | UNK | Not yet | A mark that a creature shared its feelings | #16731 |
 | The Salubrious Philosopher | UNK | Not yet | Cards sorted by what they do: mana base, removal or win condition | #16731 |
 | The Savant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Sayer of Don't | UNK | Not yet | Experiment Five's {Z}, and whether it was spent to cast a spell | #16663 |
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |
 | The Slayer | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Snapstone Wielder | UNK | Not yet | A deck rule without lands, counters spent as mana, and a random card cast with random targets | #16731 |
 | The Sprinkler of Stardust | UNK | Not yet | An instant or sorcery card on the battlefield, which CR 304.4 and 307.4 forbid | #16731 |
 | The Strixhaven-Lorwyn Rover | UNK | Not yet | A college and a creature type chosen before the game, the college giving its color identity | #16705 |
-| The Stylish Spellslayer | UNK | Not yet | Experiment Five's {Z} | #16663 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
 | The Tale of Jimothy | UNK | Not yet | A token that is your commander | #16731 |
 | The Tokenator | UNK | Not yet | A token whose creator chooses its color, type and how a sum divides between power and toughness | #16731 |

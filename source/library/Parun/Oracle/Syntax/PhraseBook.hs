@@ -2763,7 +2763,7 @@ recorded shape fs = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InHis
 
 -- | One such token, created by you.
 created :: Card.Card -> Create.Create Card.Card (GrantedAbility.GrantedAbility Card.Card)
-created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.card = card, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = you, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = []}
+created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.card = card, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = you, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = [], Create.named = False}
 
 -- | One token that is a copy of that (CR 707.2), created by whom.
 copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)

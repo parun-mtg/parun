@@ -9,9 +9,11 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Damage as Damage
+import qualified Parun.Engine.MadeUpName as MadeUpName
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Target as Target
@@ -235,6 +237,7 @@ withinOffer prompt chosen = case prompt of
   -- Any card name, an open class the prompt does not list (its
   -- interpreter's question).
   Prompt.ChooseCardName {} -> True
+  Prompt.NameToken _ _ _ letters _ -> Maybe.isJust (MadeUpName.accepted letters chosen)
   -- CR 706.2b: one of the dice shown, moved a way the modifier offers.
   Prompt.AdjustDieRoll _ _ results _ ways _ -> Foldable.all (\(index, way) -> indexInto (Foldable.toList results) index && Foldable.elem way ways) chosen
   -- A distribution rather than a pick from a list, judged whole by the engine.

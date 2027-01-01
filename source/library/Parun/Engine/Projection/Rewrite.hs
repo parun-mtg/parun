@@ -457,7 +457,7 @@ rewriteXConfinement pairs confinement = case confinement of
     ManaSymbol.MonocoloredHybrid _ -> symbol
     ManaSymbol.Phyrexian _ -> symbol
     ManaSymbol.HybridPhyrexian _ -> symbol
-    ManaSymbol.Snow -> symbol
+    ManaSymbol.FromSource _ -> symbol
     ManaSymbol.Variable -> symbol
     ManaSymbol.ConfinedX _ -> symbol
     ManaSymbol.Endless _ -> symbol

@@ -161,6 +161,7 @@ data PromptKind
   | ChooseManaType
   | ChooseCardType
   | ChooseCardName
+  | NameToken
   | ChooseGuess
   | ChooseOpponent
   | ChooseProtector

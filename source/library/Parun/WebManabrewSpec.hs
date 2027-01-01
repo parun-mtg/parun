@@ -264,9 +264,9 @@ corpusSpec s scan registry = Spec.describe s "WebManabrew" $ do
         _ -> pure []
       Spec.assertEqWith s "refused" (ListUtils.nubOrd (Foldable.concat refusals)) []
 
--- | The names a prompt to name a card allows, as a match works them out.
+-- | The names a prompt for a name lists, as a match works them out.
 nameable :: (Monad m) => Registry.Registry m -> Asked.Asked GameState.GameState r -> m [CardName.CardName]
-nameable registry asked = foldMap fst <$> Except.runExceptT (State.runStateT (Play.Game.nameable registry asked) (S.seeded 1))
+nameable registry asked = foldMap fst <$> Except.runExceptT (State.runStateT (Play.Game.offeredNames registry asked) (S.seeded 1))
 
 -- | A question the engine asks, as alice's or bob's prompt, allowing these
 -- card names.

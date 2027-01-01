@@ -766,6 +766,12 @@ offerOf namer gs prompt = case prompt of
         ("filter", Reply.encode (Reply.viaCodec (Codec.Filter.codec Codec.Keyword.codec)) namer restriction),
         ("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.viaCodec Codec.CardName.codec))) namer earlier)
       ]
+  -- Any name, of no more than "letters" letters and nothing else where there is
+  -- such a limit, and one to fall back on.
+  Prompt.NameToken _ _ source letters suggested ->
+    fields $
+      [("source", object namer source), ("suggested", Reply.encode (Reply.viaCodec Codec.CardName.codec) namer suggested)]
+        <> foldMap (\n -> [("letters", R.Number (toInteger n))]) letters
   -- CR 205.3: every member of the family, or of the card's list of them.
   Prompt.ChooseSubtype _ _ source family among -> choosing namer prompt "options" (Just source) [] (filter (Subtype.offered family among) Subtype.Type.every)
   -- CR 612.2: the families the swap is drawn from and the words the new one

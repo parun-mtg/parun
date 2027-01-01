@@ -1037,25 +1037,25 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 2) card plain Nothing you False False Nothing Nothing False []))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 2) card plain Nothing you False False Nothing Nothing False [] False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Goblin Piker\"}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain (Just slot) you False False Nothing Nothing False []))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain (Just slot) you False False Nothing Nothing False [] False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Goblin Piker\",\"slot\":\"token\"}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 2) card attacking Nothing you False False Nothing Nothing False []))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 2) card attacking Nothing you False False Nothing Nothing False [] False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Goblin Piker\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}}}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card attacking (Just slot) you False False Nothing Nothing False []))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card attacking (Just slot) you False False Nothing Nothing False [] False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Goblin Piker\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}},\"slot\":\"token\"}} "
     -- CR 111.2's creator, the one key of the three that is not a card's own
     -- name: Rampage of the Clans writes the controller of the permanent the
@@ -1064,7 +1064,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain Nothing (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "victim"))) False False Nothing Nothing False []))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain Nothing (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "victim"))) False False Nothing Nothing False [] False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Goblin Piker\",\"creator\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"victim\"}}}} "
   -- The count elided at one and the destination stated, which is what "conjure a
   -- card named Ornithopter into your hand" prints.

@@ -1711,7 +1711,7 @@ symbolValue symbol = case symbol of
   -- 107.4f).
   ManaSymbol.HybridPhyrexian _ -> 1
   -- CR 202.3: CR 107.4h makes {S} payable with one mana.
-  ManaSymbol.Snow -> 1
+  ManaSymbol.FromSource _ -> 1
   -- CR 202.3e: off the stack. On it,
   -- Parun.Engine.Projection.View.withAnnouncedX.
   ManaSymbol.Variable -> 0

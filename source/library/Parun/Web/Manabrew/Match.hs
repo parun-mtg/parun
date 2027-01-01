@@ -65,7 +65,7 @@ data Setup = MkSetup
   }
 
 -- | A question, beside the game as it was asked and the card names it allows
--- (Game.nameable).
+-- (Game.offeredNames).
 data Pending = MkPending
   { game :: GameState.GameState,
     nameable :: [CardName.CardName],
@@ -130,7 +130,7 @@ play registry s blank = do
       chosen <- Trans.lift (Protocol.playOrDraw (fmap (Just . Right) . asking blank []) chooser seats)
       pure (Maybe.fromMaybe chooser chosen, Just chooser)
   let seat = Answerer.MkAnswerer $ \asked -> do
-        allowed <- Game.nameable reference asked
+        allowed <- Game.offeredNames reference asked
         Answerer.unwrap (Protocol.over (Game.judgingNames reference) (fmap Right . Game.underneath . asking (Asked.game asked) allowed) Chance.chance) asked
       (before, after) = NonEmpty.break ((== leader) . fst) (decks s)
       matchup = Maybe.fromMaybe (decks s) (NonEmpty.nonEmpty (after <> before))

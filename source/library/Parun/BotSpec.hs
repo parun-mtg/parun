@@ -638,6 +638,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "halves" (drawn (Prompt.ChooseHalf decider S.alice oid names)) (every names)
     let anchors = fmap Text.pack ("Khans" :| ["Dragons"])
     Spec.assertEqWith s "words" (drawn (Prompt.ChooseWord decider S.alice oid anchors)) (every anchors)
+    Spec.assertEqWith s "a token's name" (drawn (Prompt.NameToken decider S.alice oid (Just 4) (CardName.MkCardName (Text.pack "Hero")))) (Set.singleton (CardName.MkCardName (Text.pack "Hero")))
     Spec.assertEqWith s "legends" (drawn (Prompt.ChooseLegend decider S.alice Nothing objects Seq.empty)) (every objects)
     Spec.assertEqWith s "name positions" (drawn (Prompt.ChooseNamePosition decider S.alice oid (0 :| [1, 2]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "opponents" (drawn (Prompt.ChooseOpponent decider S.alice oid Nothing players)) (every players)

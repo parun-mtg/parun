@@ -2525,6 +2525,7 @@ library
     Parun.Engine.LinkReaders
     Parun.Engine.LoopTally
     Parun.Engine.Loyalty
+    Parun.Engine.MadeUpName
     Parun.Engine.Mana
     Parun.Engine.ManaAbility
     Parun.Engine.ManaCount
@@ -4252,6 +4253,7 @@ library
     Parun.Types.SourceChoices
     Parun.Types.SourceDealtDamage
     Parun.Types.SourcePlayer
+    Parun.Types.SourceQuality
     Parun.Types.SpecialAction
     Parun.Types.Specialize
     Parun.Types.SpecializeCondition

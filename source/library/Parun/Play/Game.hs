@@ -18,6 +18,7 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Driver as Driver
+import qualified Parun.Engine.MadeUpName as MadeUpName
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Interpreter as Interpreter
@@ -30,6 +31,7 @@ import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -62,6 +64,15 @@ nameable :: (Monad m) => Registry.Registry m -> Asked.Asked GameState.GameState 
 nameable registry asked = case Asked.prompt asked of
   Prompt.ChooseCardName _ chooser _ restriction _ -> Interpreter.fetched halted (Interpreter.cardNames (reference registry) (Asked.game asked) chooser restriction)
   _ -> pure []
+
+-- | The names to list for a seat that can't type one: 'nameable', and for a
+-- token's made-up name the one suggested, then every card name it could be.
+offeredNames :: (Monad m) => Registry.Registry m -> Asked.Asked GameState.GameState r -> Play m [CardName.CardName]
+offeredNames registry asked = case Asked.prompt asked of
+  Prompt.NameToken _ chooser _ letters suggested -> do
+    names <- Interpreter.fetched halted (Interpreter.cardNames (reference registry) (Asked.game asked) chooser (Filter.And []))
+    pure (suggested : filter (\name -> name /= suggested && MadeUpName.accepted letters name == Just name) names)
+  _ -> nameable registry asked
 
 -- | The goldfish: passes priority every time and takes the least eventful
 -- answer to every other prompt its seat decides (Script.passing), naming a

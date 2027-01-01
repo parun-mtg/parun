@@ -28,6 +28,7 @@ import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.ManaUnit as Codec.ManaUnit
 import qualified Parun.Codec.Phase as Codec.Phase
 import qualified Parun.Codec.Reply as Codec.Reply
+import qualified Parun.Engine.MadeUpName as MadeUpName
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -39,6 +40,7 @@ import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
@@ -1132,6 +1134,12 @@ step naming request picked event typed =
           | Just asked <- review -> within (\n -> Map.member n (stops asked)) (maybe 0 fst (Map.lookupMax (stops asked)))
           | Question.kind (Request.question request) == Text.pack "ChooseCardName" ->
               if Text.null (Text.strip typed) then MkRefused (Text.pack "Type the name of a card.") else MkReplied . R.Text $ Text.strip typed
+          | Question.kind (Request.question request) == Text.pack "NameToken" ->
+              let letters = lettersOf request
+               in maybe
+                    (MkRefused (maybe (Text.pack ("Type a name of 1 to " <> show MadeUpName.longest <> " characters.")) (\n -> Text.pack ("Type a name of 1 to " <> show n <> " letters, and nothing else.")) letters))
+                    (MkReplied . R.Text . CardName.unwrap)
+                    (MadeUpName.accepted letters (CardName.MkCardName typed))
         MkTyped -> either (MkRefused . (Text.pack "That reply does not read: " <>)) MkReplied $ Common.parse typed >>= Codec.Reply.fromValue
         MkReady -> MkPicking picked
         -- The page leaves the game before the step (Parun.Browser.Hotseat).
@@ -1827,6 +1835,12 @@ form naming request texts picked focused typed =
                              primary MkSubmit (Text.pack (if Set.null picked then "Keep all on top" else "Done")) : (Monad.guard (not (Set.null picked)) *> [button MkClear (Text.pack "Start over")])
                          ]
         "ChooseCardName" -> [heading "Name a card.", Html.element (Text.pack "input") [Attribute.MkProperty (Text.pack "placeholder") (Text.pack "A card's name"), Attribute.MkProperty (Text.pack "data-clear") Text.empty, Attribute.MkOn (Text.pack "change") MkTyped] []]
+        -- A name made up for a token, or its own type at a tap.
+        "NameToken" ->
+          foldMap (pure . Html.element (Text.pack "h2") [] . Mana.rich) (Request.view request >>= \shown -> headingOf naming shown request)
+            <> [ Html.element (Text.pack "input") [Attribute.MkProperty (Text.pack "placeholder") (Text.pack "A name"), Attribute.MkProperty (Text.pack "aria-label") (Text.pack "The token's name"), Attribute.MkProperty (Text.pack "data-clear") Text.empty, Attribute.MkOn (Text.pack "change") MkTyped] [],
+                 Element.el "div" ["passes"] [] (foldMap (\name -> [button (MkAnswer (R.Text name)) (Text.pack "Name it " <> name)]) (Protocol.field "suggested" offer >>= Offer.textOf))
+               ]
         -- A yes or no about paying a cost (CR 118.12), Channel's life for mana
         -- (CR 116.2c), where combat damage goes (CR 510.1b-c), a guess (CR
         -- 608.2c), or a commander's move to the command zone (CR 903.9a-b).
@@ -2214,6 +2228,10 @@ yesOrNo naming shown request =
         _ -> Nothing
 
 -- | A question's heading in words, where its kind's name says too little.
+-- | How many letters a token's name may have, where its card says.
+lettersOf :: Request.Request -> Maybe Natural.Type.Natural
+lettersOf request = Protocol.field "letters" (Question.offer (Request.question request)) >>= Protocol.naturalOf
+
 headingOf :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe Text.Text
 headingOf naming shown request =
   let question = Request.question request
@@ -2221,6 +2239,7 @@ headingOf naming shown request =
       named key = foldMap (Offer.objectName shown) (Protocol.field key offer)
       self = named "source"
    in case Text.unpack (Question.kind question) of
+        "NameToken" -> Just (self <> Text.pack ": name the token" <> foldMap (\n -> Text.pack (", in up to " <> show n <> " letters")) (lettersOf request) <> Text.pack ".")
         "ChooseLegend" -> Just $ case Protocol.field "source" offer of
           Nothing -> Text.pack "Legend rule: choose the legend to keep. The rest go to the graveyard."
           Just _ -> self <> Text.pack ": choose the commander to keep in the command zone. The rest go to the graveyard."

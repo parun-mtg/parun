@@ -96,7 +96,6 @@ import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLossCause as LifeLossCause
-import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
@@ -144,7 +143,6 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StoredEffects as StoredEffects
-import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
@@ -754,11 +752,11 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
         context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Just controller) source)
         sourceHere = Projection.project source gs
         reached (_, _, clause) = if Foldable.all (Condition.holds (Projection.fullView gs) context gs source) (Clause.condition clause) then Foldable.toList (Clause.effects clause) else []
-        unitOf addition manaType =
+        unitOf answer addition manaType =
           Replacement.resolutionUnit gs controller source $
             ManaUnit.MkManaUnit
               { ManaUnit.manaType = manaType,
-                ManaUnit.tags = Production.productionTagsGiven sourceHere source gs,
+                ManaUnit.tags = Production.productionTagsGiven (Production.typesAdding controller source gs answer) sourceHere source gs,
                 ManaUnit.retention = ManaAddition.retention addition,
                 ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
                 ManaUnit.rider = ManaAddition.rider addition,
@@ -772,10 +770,11 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
           | Foldable.notElem pid (Maybe.fromMaybe [] (Players.named resolutionReads gs (ManaAddition.player addition))) = [[]]
           | otherwise =
               let howMany = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.fullView gs) context gs source (ManaAddition.count addition))))
-               in case Production.produced (Just controller) bound (Game.acquisitionOf source gs) source gs (ManaAddition.production addition) of
-                    Production.Settles run -> [Foldable.concat (replicate howMany (fmap (unitOf addition) run))]
-                    Production.Offers spread offered -> fmap (fmap (unitOf addition)) (Production.choicesOf howMany spread offered)
-                    Production.PerSymbol symbols -> fmap (fmap (unitOf addition)) (Production.symbolRuns howMany symbols)
+                  answer = Production.produced (Just controller) bound (Game.acquisitionOf source gs) source gs (ManaAddition.production addition)
+               in case answer of
+                    Production.Settles run -> [Foldable.concat (replicate howMany (fmap (unitOf answer addition) run))]
+                    Production.Offers spread offered -> fmap (fmap (unitOf answer addition)) (Production.choicesOf howMany spread offered)
+                    Production.PerSymbol symbols -> fmap (fmap (unitOf answer addition)) (Production.symbolRuns howMany symbols)
      in case Modal.forcedSelection every (Modal.Type.selection modal) of
           Nothing -> [[]]
           Just selection -> fmap Foldable.concat (traverse adds (Foldable.concatMap (Maybe.mapMaybe ManaAbility.manaProduced . reached) (Modal.modesClauses selection modal)))
@@ -1561,7 +1560,7 @@ waysOf symbol = case symbol of
   ManaSymbol.Generic n -> [(Nothing, n, 0)]
   -- CR 107.4h: ONE way, and a typed demand rather than a generic count, since
   -- generic-mana reductions don't affect {S} costs.
-  ManaSymbol.Snow -> [(Just ((ofTypes everyManaType) {demandTags = Set.singleton (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow))}), 0, 0)]
+  ManaSymbol.FromSource quality -> [(Just ((ofTypes everyManaType) {demandTags = Set.singleton (Production.qualityTag quality)}), 0, 0)]
   -- Unreachable in payment: substituteX removes every Variable before canPay.
   ManaSymbol.Variable -> [(Nothing, 0, 0)]
   -- CR 601.2h / 609.4b: generic mana, which only mana actually of these types
