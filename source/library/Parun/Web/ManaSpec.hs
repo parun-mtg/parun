@@ -59,6 +59,18 @@ spec s = Spec.describe s "Parun.Web.Mana" $ do
     Spec.it s "names each part" $
       Spec.assertEq s (fmap (Mana.spoken . Text.pack) ["T", "3", "W/U", "2/G", "B/P", "R/W/P", "H", "P", "HR", "TK"]) (fmap Text.pack ["tap", "3 generic", "white or blue", "2 generic or green", "Phyrexian black", "Phyrexian red or white", "Phyrexian", "pawprint", "half red", "ticket"])
 
+  Spec.describe s "oracle" $ do
+    let drawn reveal = foldMap Html.toText . Mana.oracle reveal [] . fmap Text.pack
+        says wanted got = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) got) (wanted <> " in " <> Text.unpack got)
+    Spec.it s "CR 207.2a a reminder is hidden behind the last sentence before it" $ do
+      says "<p>Draw a card. <span class=\"reminded\" role=\"button\" tabindex=\"0\"><span class=\"term\">Scry 1.</span><span class=\"reminder\"> (Look.)</span></span></p>" (drawn Mana.MkEach ["Draw a card. Scry 1. (Look.)"])
+      says "<p>\x2022 <span class=\"reminded\" role=\"button\" tabindex=\"0\"><span class=\"term\">Investigate.</span>" (drawn Mana.MkEach ["\x2022 Investigate. (Make a Clue.)"])
+      says "a token with &quot;Flying.&quot; <span class=\"reminded\" role=\"button\" tabindex=\"0\"><span class=\"term\">It fights.</span>" (drawn Mana.MkEach ["Create a token with \"Flying.\" It fights. (Each deals damage.)"])
+    Spec.it s "a preview's or a button's text is marked and takes no focus" $
+      says "<p><span class=\"reminded\"><span class=\"term\">Flying</span><span class=\"reminder\"> (It soars.)</span></span></p>" (drawn Mana.MkHeld ["Flying (It soars.)"])
+    Spec.it s "CR 305.6 a mana ability inside a longer line's reminder is still a reminder" $
+      says "<span class=\"term\">It's a Forest.</span><span class=\"reminder\"> (" (drawn Mana.MkEach ["It's a Forest. ({T}: Add {G}.)"])
+
   Spec.describe s "rich" $ do
     let page = foldMap Html.toText . Mana.rich . Text.pack
     Spec.it s "draws a hybrid symbol's two halves from the sprite" $ do

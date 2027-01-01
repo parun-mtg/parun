@@ -338,6 +338,7 @@ button {
 
 #app button:focus-visible,
 #app summary:focus-visible,
+#app .reminded:focus-visible,
 #app input:focus-visible,
 #app textarea:focus-visible,
 .chrome button:focus-visible,
@@ -5939,13 +5940,30 @@ body.dragging .sheet-backdrop {
   color: var(--muted);
 }
 
-/* Reminder text (Parun.Web.Mana's oracle), italic as printed, which the
-   settings menu can hide. */
+/* Reminder text (Parun.Web.Mana's oracle), italic as printed and hidden
+   until the words it explains are hovered (page.js's "shown") or focused, or
+   the draft's card holding it is selected. A marker stands in for it where it
+   explains no words of its line. */
 .reminder {
+  display: none;
   font-style: italic;
 }
 
-:root[data-reminder="hide"] .reminder {
+.reminded > .term {
+  text-decoration: underline dotted;
+}
+
+.reminded[tabindex] {
+  cursor: help;
+}
+
+.reminded:is(.shown, :focus) > .reminder,
+[data-choose][aria-pressed="true"] .reminder {
+  display: inline;
+}
+
+.reminded:is(.shown, :focus) > .marker,
+[data-choose][aria-pressed="true"] .marker {
   display: none;
 }
 

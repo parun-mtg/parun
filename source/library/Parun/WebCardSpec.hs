@@ -75,7 +75,7 @@ spec s registry = Spec.describe s "WebCard" $ do
     Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "First strike", Text.pack "Protection from red and from green"]]
     Spec.assertBool s (pressed "Rendered" html && has "<p>Protection from red and from green</p>" html) "opens rendered"
     (_, picked) <- sheetOf "Paladin en-Vec" [] sleight True (Just Side.MkOracle)
-    Spec.assertBool s (pressed "Oracle" picked && has "<p>First strike, protection from black and from red" picked && not (has "<p>Protection from" picked)) "picked, the Oracle text"
+    Spec.assertBool s (pressed "Oracle" picked && has "<span class=\"term\">First strike, protection from black and from red</span>" picked && not (has "<p>Protection from" picked)) "picked, the Oracle text"
     Spec.assertBool s (not (has note picked)) "no note"
 
   Spec.it s "CR 613.1f Humility strips Serra Angel's rendered text and not its Oracle text" $ do
@@ -84,6 +84,13 @@ spec s registry = Spec.describe s "WebCard" $ do
     Spec.assertEqWith s "Oracle" (textsIn Side.MkOracle reading) angel
     Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "It has no abilities."]]
     Spec.assertBool s (pressed "Rendered" html && has "It has no abilities." html) "opens rendered"
+
+  Spec.it s "CR 207.2a a preview's reminder text takes no focus, as the sheet's does" $ do
+    let stops = has "class=\"reminded\" role=\"button\" tabindex=\"0\""
+    (_, sheet) <- sheetOf "Serra Angel" [] still True (Just Side.MkOracle)
+    (_, preview) <- sheetOf "Serra Angel" [] still False (Just Side.MkOracle)
+    Spec.assertEqWith s "sheet, preview" (fmap stops [sheet, preview]) [True, False]
+    Spec.assertBool s (has "<span class=\"reminded\"><span class=\"term\">Vigilance</span>" preview) "marked all the same"
 
   Spec.it s "an unchanged creature opens rendered, its Oracle text offered for its reminder text alone" $ do
     (reading, html) <- sheetOf "Serra Angel" [] still True Nothing

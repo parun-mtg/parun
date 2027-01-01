@@ -1267,7 +1267,7 @@ sheet naming texts view o reading actions switch close =
               <> ( do
                      text <- Maybe.maybeToList (Side.textIn shown x)
                      Monad.guard (not (Foldable.null text))
-                     [Element.el "div" ["oracle"] [] (Mana.oracle [] text)]
+                     [Element.el "div" ["oracle"] [] (Mana.oracle (if pinned reading then Mana.MkEach else Mana.MkHeld) [] text)]
                  )
               <> under
               <> ( let corner = foldMap badges lively <> maybe (foldMap printedStats (Side.face x)) stats (Monad.guard (shown /= Side.MkPrinted) *> lively)

@@ -120,11 +120,11 @@ view shown =
                   "button"
                   (["pack-card", classes] <> (Monad.guard on *> ["on"]))
                   [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.attr "data-choose" Text.empty, Element.on "click" (MkTap i), Element.on "choose" (MkSelect i)]
-                  (printed identity)
+                  (printed Mana.MkHeld identity)
               ]
-      printed identity = maybe [Element.text (PrintingIdentity.number identity)] (Packs.face "strong" "strong" (Map.lookup identity (rarities shown))) (cardOf shown identity)
+      printed reveal identity = maybe [Element.text (PrintingIdentity.number identity)] (Packs.face reveal "strong" "strong" (Map.lookup identity (rarities shown))) (cardOf shown identity)
       -- A card shown and not chosen from.
-      plain identity = Element.el "li" [] [] [Element.el "div" ["pack-card", maybe "c-none" Packs.colour (cardOf shown identity)] [] (printed identity)]
+      plain identity = Element.el "li" [] [] [Element.el "div" ["pack-card", maybe "c-none" Packs.colour (cardOf shown identity)] [] (printed Mana.MkEach identity)]
       buttons = do
         asked <- Maybe.maybeToList asking
         (i, chosen) <- zip [0 ..] (Draft.options asked)
