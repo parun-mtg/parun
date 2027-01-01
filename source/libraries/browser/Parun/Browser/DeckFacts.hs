@@ -17,8 +17,9 @@ import qualified Parun.Trustworthy.Wasm as Prim
 import qualified Parun.Web.DeckFacts as DeckFacts
 import qualified Parun.Web.Lobby as Lobby
 
--- | DeckFacts.pack's bundle.
-type Packed = Prim.JSString
+-- | DeckFacts.pack's bundle, a JavaScript string: a foreign export may not say
+-- JSString, whose constructor is not in scope.
+type Packed = Prim.JSVal
 
 packed :: (Stack.HasCallStack) => IO Packed
 packed = do
@@ -28,4 +29,7 @@ packed = do
       facts = DeckFacts.factsOf (Registry.rootIn Browser.dataRoot) (LazyMap.fromList loaded) registry checks
   files <- Lobby.playableIn deckRoot <$> Decks.listRoot deckRoot
   texts <- traverse (fmap Encoding.Extra.decodeUtf8Lenient . ByteString.readFile) files
-  pure (Prim.toJSString (Text.unpack (DeckFacts.pack (fmap facts texts))))
+  asValue (Prim.toJSString (Text.unpack (DeckFacts.pack (fmap facts texts))))
+
+foreign import javascript unsafe "$1"
+  asValue :: Prim.JSString -> IO Packed
