@@ -2,6 +2,7 @@
 
 module Parun.Web.CardSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -25,6 +26,8 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventExpiry as EventExpiry
@@ -34,6 +37,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
@@ -235,6 +239,39 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       Spec.assertEqWith s "one ability twice" (lines' [entry (Just spell) [Layer.ModifyPT] (Just (perpetual 7)), entry (Just spell) [Layer.Color] (Just (perpetual 9))]) [Text.pack "Affected by Giant Growth: color, power and toughness (perpetually)"]
       Spec.assertEqWith s "two cards of a name" (lines' [entry (Just spell) [Layer.Color] Nothing, entry (Just cast) [Layer.Color] Nothing]) (replicate 2 (Text.pack "Affected by Giant Growth: color"))
       Spec.assertEqWith s "two hidden cards" (lines' [hidden [Layer.Color], hidden [Layer.Color]]) (replicate 2 (Text.pack "Affected by a hidden card: color"))
+
+  -- The page folds the badges a tile's foot has no room for, so what reads the
+  -- tile aloud, and the sheet, say each of them.
+  Spec.it s "a tile read aloud, and its sheet, say what its badges do" $ do
+    let naming = Naming.MkNaming Map.empty
+        spoken = Text.splitOn (Text.pack ", ") . Html.spoken . Web.Card.tile naming fought (Web.Card.MkCue [] () Nothing Nothing [])
+        says o words' = Spec.assertEqWith s (show words') (filter (\w -> Foldable.notElem (Text.pack w) (spoken o)) words') []
+        named oid name = ObjectViewSpec.hidden {ObjectView.object = oid, ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics {ProjectedCharacteristics.names = Set.singleton (CardName.MkCardName (Text.pack name))}}
+        attacker =
+          (named permanent "Bear")
+            { ObjectView.damage = 1,
+              ObjectView.counters = Map.fromList [(CounterKind.PlusOnePlusOne, 2), (CounterKind.Stun, 1)],
+              ObjectView.designations = Set.singleton Designation.Monstrous
+            }
+        walker =
+          ObjectViewSpec.hidden
+            { ObjectView.object = cast,
+              ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics {ProjectedCharacteristics.loyalty = Just (Loyalty.Literal 3)},
+              ObjectView.counters = Map.fromList [(CounterKind.Loyalty, 5), (CounterKind.Stun, 2)]
+            }
+        aimed = (named spell "Shock") {ObjectView.targets = [Recipient.ToCreature permanent]}
+        fought =
+          view
+            { PlayerView.battlefield = [attacker, named cast "Jace"],
+              PlayerView.stack = [aimed],
+              PlayerView.attackers = Map.singleton permanent (AttackTarget.OfPlaneswalker cast)
+            }
+    says attacker ["attacking Jace", "targeted by Shock", "Monstrous", "1 damage", "2 +1/+1 counters", "1 stun counter"]
+    -- The corner's number is its counters (CR 306.5c), so they are said once.
+    says walker ["loyalty 5", "2 stun counters"]
+    Spec.assertEqWith s "its loyalty once" (filter (Text.isInfixOf (Text.pack "loyalty")) (spoken walker)) [Text.pack "loyalty 5"]
+    let sheet = Web.Card.status False naming Map.empty fought attacker
+    Spec.assertEqWith s "the sheet" (filter (\w -> Foldable.notElem (Text.pack w) sheet) ["Attacking Jace", "Targeted by Shock", "Monstrous"]) []
 
   Spec.describe s "artName" $ do
     let quiet = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []}

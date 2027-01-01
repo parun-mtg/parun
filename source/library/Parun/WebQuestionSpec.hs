@@ -3034,7 +3034,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "no blocker focused" (current Nothing) []
     Spec.assertEqWith s "the focused blocker's section" (current (Just 1)) (fmap (\heading -> heading <> Text.pack ": choose the attacker it blocks") (take 1 (drop 1 (fmap Html.content (Html.elements (Text.pack "h3") (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed blocking Map.empty Set.empty Nothing Text.empty)))))))
     let shown = PlayerView.viewFor (Viewpoint.Seat S.alice) gs
-    Spec.assertBool s (maybe False (Text.isSuffixOf (Text.pack "blocking with it: choose the attacker it blocks") . Card.summary shown (Card.MkCue ["focused"] () Nothing Nothing [])) (Wording.recalled shown blocker)) "the focused blocker's tile"
+    Spec.assertBool s (maybe False (Text.isSuffixOf (Text.pack "blocking with it: choose the attacker it blocks") . Card.summary Wording.unnamed shown (Card.MkCue ["focused"] () Nothing Nothing [])) (Wording.recalled shown blocker)) "the focused blocker's tile"
 
   Spec.it s "CR 510.1c-d combat damage without trample is pre-filled to kill as many recipients as it can" $ do
     let offer lethals hints total = R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "lethal", R.Array (fmap (\(n, t) -> R.Array [R.Text (Text.pack ("$" <> show n)), R.Number t]) (zip [1 :: Int ..] lethals))), (Text.pack "paid", R.Array []), (Text.pack "hint", R.Array (fmap (\(n, t) -> R.Array [R.Text (Text.pack ("$" <> show n)), R.Number t]) (zip [1 :: Int ..] hints))), (Text.pack "total", R.Number total)]
@@ -3898,7 +3898,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         hounds = filter (\o -> Wording.nameOf board o == Text.pack "Isamaru, Hound of Konda") (PlayerView.Type.battlefield board)
         cue = Card.MkCue [] () Nothing Nothing []
         crowned = Text.isInfixOf (Text.pack "<span class=\"legend\"") . Html.toText . Card.tile Wording.unnamed board cue
-        readAloud = Text.isInfixOf (Text.pack ", legendary, ") . Card.summary board cue
+        readAloud = Text.isInfixOf (Text.pack ", legendary, ") . Card.summary Wording.unnamed board cue
     Spec.assertEqWith s "the Hound and the Planet copying it" (Foldable.length hounds) 2
     Spec.assertEqWith s "only the Hound is crowned" (Foldable.length (filter crowned hounds)) 1
     Spec.assertEqWith s "only the Hound is read aloud as legendary" (Foldable.length (filter readAloud hounds)) 1

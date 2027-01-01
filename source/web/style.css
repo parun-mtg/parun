@@ -4336,7 +4336,7 @@ details.pile.phased .card {
 }
 
 #app .group > .card + .card {
-  min-height: 0;
+  height: auto;
   margin-top: -8px;
   padding-top: 12px;
   border-top-width: 1px;
@@ -4347,7 +4347,7 @@ details.pile.phased .card {
 
 .group > .card + .card .type,
 .group > .card + .card .keywords,
-.group > .card + .card .foot:empty {
+.group > .card + .card .tile-foot:empty {
   display: none;
 }
 
@@ -4549,10 +4549,6 @@ body.dragging .sheet-backdrop {
     flex-wrap: wrap;
   }
 
-  .hand-cards {
-    align-items: stretch;
-  }
-
   /* The seat's chips count the hand already; its heading stays for a
      screen reader, unseen. */
   .hand .zone-title {
@@ -4566,6 +4562,8 @@ body.dragging .sheet-backdrop {
 
   #app .hand-cards > .card {
     --tile: max(64px, min(var(--card-w-size), calc((100% - (var(--n) - 1) * var(--gap)) / var(--n))));
+    /* Room for a name of two lines and the cost under it. */
+    height: calc(var(--card-h-size) + 2.3em);
     padding-inline: 0.3em;
   }
 
@@ -4639,10 +4637,9 @@ body.dragging .sheet-backdrop {
   justify-content: flex-start;
   gap: 0.15em;
   width: var(--card-w-size);
-  /* One height for every tile, land or spell (Parun.Web.Card's tile): its
-     share of the width, or its four lines where those are taller. Only a
-     foot of badges too many for one row makes a tile taller. */
-  min-height: var(--card-h-size);
+  /* One height for every tile, whatever is on it (Parun.Web.Card's tile): its
+     share of the width, or its four lines where those are taller. */
+  height: var(--card-h-size);
   padding: 0.35em 0.45em 0.3em;
   border: 1px solid var(--cline);
   border-top: 4px solid var(--c);
@@ -4774,7 +4771,7 @@ body.dragging .sheet-backdrop {
 .card .top,
 .card .type,
 .card .keywords,
-.card .foot,
+.card .tile-foot,
 .stack-item .who,
 .stack-item .name,
 .stack-item .detail {
@@ -4836,14 +4833,46 @@ body.dragging .sheet-backdrop {
   vertical-align: -0.125em;
 }
 
-/* At the tile's bottom, however few lines above it are filled. */
-.card .foot {
+/* At the tile's bottom, however few lines above it are filled, and one line:
+   page.js's fold holds back the badges past its width, which it reads off the
+   overflow, so the line starts at its start once too long. */
+.card .tile-foot {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: safe flex-end;
   align-items: flex-end;
   gap: 0.2em;
   margin-top: auto;
+  white-space: nowrap;
+}
+
+.card .tile-foot > * {
+  flex: none;
+}
+
+.card .tile-foot > [data-folded] {
+  display: none;
+}
+
+/* How many badges are held back, after those shown and before the corner's
+   numbers. */
+.card .tile-foot[data-more]::after {
+  content: "+" attr(data-more);
+  flex: none;
+  order: 1;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+.card .tile-foot > .pt {
+  order: 2;
+}
+
+/* The one badge left, cut short. */
+.card .tile-foot[data-tight] > .badge {
+  flex: 0 1 auto;
+  min-width: 2.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pt {
@@ -4910,10 +4939,6 @@ body.dragging .sheet-backdrop {
 
 /* An attacker's says whom it attacks, whose name can be long. */
 .badge.attack {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   letter-spacing: 0;
   text-transform: none;
   background: var(--danger);

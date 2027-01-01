@@ -862,6 +862,7 @@ function apply(json) {
   }
   holdDock(docked);
   showSeat();
+  foldFeet();
   syncSheet();
   // A preview the view no longer shows previews again when its card is next
   // focused.
@@ -895,6 +896,49 @@ function apply(json) {
   } else if (!sheet && hadSheet) {
     if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     returnTo = null;
+  }
+}
+
+// A tile's foot (Parun.Web.Card's tile) keeps to one line: the badges it has
+// no room for, last first, are held back (data-folded) and counted after the
+// rest (style.css's data-more). One left alone is cut short (data-tight)
+// before it goes too. Every foot is measured, then every one changed, so a
+// board of them lays out once for each badge held back.
+function fold(feet) {
+  const measured = Array.from(feet, (foot) => ({ foot, badges: Array.from(foot.querySelectorAll(":scope > .badge")), held: 0 })).filter(({ badges }) => badges.length > 0);
+  for (const { foot, badges } of measured) {
+    foot.removeAttribute("data-more");
+    foot.removeAttribute("data-tight");
+    for (const badge of badges) badge.removeAttribute("data-folded");
+  }
+  let over = measured;
+  for (;;) {
+    over = over.filter(({ foot, badges, held }) => held < badges.length && foot.scrollWidth > foot.clientWidth);
+    if (over.length === 0) return;
+    for (const entry of over) {
+      const { foot, badges } = entry;
+      if (entry.held === badges.length - 1 && !foot.hasAttribute("data-tight")) {
+        foot.setAttribute("data-tight", "");
+        continue;
+      }
+      foot.removeAttribute("data-tight");
+      entry.held += 1;
+      badges[badges.length - entry.held].setAttribute("data-folded", "");
+      foot.setAttribute("data-more", entry.held);
+    }
+  }
+}
+// A foot folds again when its width changes: the window's or the cards' size,
+// or a pile or a seat hidden until now.
+const footWidths = new ResizeObserver((entries) => fold(entries.map(({ target }) => target)));
+const feetWatched = new WeakSet();
+function foldFeet() {
+  const feet = root.querySelectorAll(".card > .tile-foot");
+  fold(feet);
+  for (const foot of feet) {
+    if (feetWatched.has(foot)) continue;
+    feetWatched.add(foot);
+    footWidths.observe(foot);
   }
 }
 
