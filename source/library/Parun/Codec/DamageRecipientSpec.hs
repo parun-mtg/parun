@@ -11,6 +11,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
@@ -44,5 +45,5 @@ spec s = Spec.describe s "Parun.Codec.DamageRecipient" $ do
     CommonSpec.assertCodec
       s
       (DamageRecipient.codec Keyword.codec)
-      (DamageRecipient.Permanent CardType.Creature (Filter.Not (Filter.HasSubtype Subtype.Wall)))
+      (DamageRecipient.Permanent CardType.Creature (Filter.Not (Filter.HasSubtype (Subtype.Listed ListedSubtype.Wall))))
       " {\"type\":\"Permanent\",\"value\":{\"cardType\":\"Creature\",\"matching\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Wall\"}}}} "

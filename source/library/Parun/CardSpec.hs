@@ -410,6 +410,8 @@ import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
@@ -814,7 +816,7 @@ splitCard =
 -- Forest, which is what makes CR 709.3a's per-half pricing observable there.
 waxFace :: Face.Face Card.Type.Card
 waxFace =
-  (vanillaFace "Wax" (spellLine CardType.Instant Set.empty [Subtype.Arcane]))
+  (vanillaFace "Wax" (spellLine CardType.Instant Set.empty [Subtype.Listed ListedSubtype.Arcane]))
     { Face.manaCost = costOf [ManaSymbol.OfType (ManaType.Colored Color.Green)],
       Face.keywords = Map.singleton Keyword.Flying 1,
       Face.staticAbilities = [grantsItself Keyword.Flying],
@@ -827,7 +829,7 @@ waxFace =
 -- a different number of cards so the concatenation's ORDER is checkable too.
 waneFace :: Face.Face Card.Type.Card
 waneFace =
-  (vanillaFace "Wane" (spellLine CardType.Sorcery (Set.singleton Supertype.Snow) [Subtype.Trap]))
+  (vanillaFace "Wane" (spellLine CardType.Sorcery (Set.singleton (Supertype.Listed ListedSupertype.Snow)) [Subtype.Listed ListedSubtype.Trap]))
     { Face.manaCost = costOf [ManaSymbol.OfType (ManaType.Colored Color.White)],
       Face.keywords = Map.singleton Keyword.Trample 1,
       Face.staticAbilities = [grantsItself Keyword.Trample],
@@ -889,11 +891,11 @@ cardSpec s = Spec.describe s "Card" $ do
     -- CR 709.4: the rest of the type line is combined for the reason 709.4c's
     -- card types are -- a supertype and a subtype are characteristics (CR 109.3)
     -- and no subrule narrows them. See Parun.Engine.Card.unionTypeLines.
-    Spec.assertEqWith s "each subtype" (TypeLine.subtypes (Face.typeLine c)) [Subtype.Arcane, Subtype.Trap]
+    Spec.assertEqWith s "each subtype" (TypeLine.subtypes (Face.typeLine c)) [Subtype.Listed ListedSubtype.Arcane, Subtype.Listed ListedSubtype.Trap]
     -- One-sided on purpose: only Wane is snow. A merge line replaced by the LEFT
     -- half's value -- which is what a record update over `l` already does -- would
     -- leave this empty.
-    Spec.assertEqWith s "the right half's supertype" (TypeLine.supertypes (Face.typeLine c)) (Set.singleton Supertype.Snow)
+    Spec.assertEqWith s "the right half's supertype" (TypeLine.supertypes (Face.typeLine c)) (Set.singleton (Supertype.Listed ListedSupertype.Snow))
     -- CR 709.4c again: a keyword is the printed NAME of an ability (CR 702.1).
     Spec.assertEqWith s "each keyword" (Face.keywordSet c) (Set.fromList [Keyword.Flying, Keyword.Trample])
     -- CR 709.4c reaches CR 113.6g's clause too -- "this spell can't be countered"
@@ -1060,7 +1062,7 @@ playerRefPositions =
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
         ("scry", Effect.Scry (playerQuantity "sc"), [plantedPlayer "sc"]),
         ("surveil", Effect.Surveil (Surveil.MkSurveil (plantedPlayer "su") one Nothing), [plantedPlayer "su"]),
-        ("amass", Effect.Amass (Amass.MkAmass (plantedPlayer "as") one (AmassKind.Army Subtype.Goblin Color.Black) Nothing), [plantedPlayer "as"]),
+        ("amass", Effect.Amass (Amass.MkAmass (plantedPlayer "as") one (AmassKind.Army (Subtype.Listed ListedSubtype.Goblin) Color.Black) Nothing), [plantedPlayer "as"]),
         ("fateseal", Effect.Fateseal (playerQuantity "fs"), [plantedPlayer "fs"]),
         ("clash", Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing, Clash.winner = Nothing, Clash.winningCard = Nothing, Clash.with = Just (plantedPlayer "cl")}, [plantedPlayer "cl"]),
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
@@ -2351,7 +2353,7 @@ cardBearersOverreach =
       dungeon filter' = case filter' of
         Filter.Type.IsInZone zone -> zone /= Zone.Command
         Filter.Type.HasCardType _ -> True
-        Filter.Type.HasSubtype subtype -> subtype /= Subtype.Undercity
+        Filter.Type.HasSubtype subtype -> subtype /= Subtype.Listed ListedSubtype.Undercity
         _ -> False
       -- A spell is named by its zone, and is never a Dungeon (CR 309.2c).
       spell filter' = case filter' of
@@ -2569,7 +2571,7 @@ costlessCostsZero face =
   let typeLine = Face.typeLine face
       costless =
         Set.member CardType.Land (TypeLine.types typeLine)
-          || Foldable.any (\subtype -> Foldable.elem subtype (TypeLine.subtypes typeLine)) [Subtype.Attraction, Subtype.Contraption]
+          || Foldable.any (\subtype -> Foldable.elem subtype (TypeLine.subtypes typeLine)) [Subtype.Listed ListedSubtype.Attraction, Subtype.Listed ListedSubtype.Contraption]
    in costless
         && maybe False ((== Filter.manaCostKey (ManaCost.MkManaCost [])) . Filter.manaCostKey) (Face.manaCost face)
 
@@ -3232,7 +3234,7 @@ namedTokens =
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
 tokenNameOffends token
-  | Set.member Supertype.Legendary (TypeLine.supertypes (Face.typeLine token)) = False
+  | Set.member (Supertype.Listed ListedSupertype.Legendary) (TypeLine.supertypes (Face.typeLine token)) = False
   | Set.member (Face.name token) namedTokens = False
   | otherwise =
       Foldable.notElem
@@ -6801,7 +6803,7 @@ investigateMisflagged card =
       flaggedClue effect = case effect of
         Effect.Create c | Create.investigate c -> Just (Create.card c)
         _ -> Nothing
-      makesClue token = Foldable.any (Foldable.elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
+      makesClue token = Foldable.any (Foldable.elem (Subtype.Listed ListedSubtype.Clue) . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
    in Foldable.sum (fmap abilities (filter says paragraphs)) /= Foldable.length (filter (not . Foldable.null) flagged) || not (Foldable.all (Foldable.all makesClue) flagged)
 
 -- CR 205.1a / 205.1b: does a face write the type change one of its Oracle
@@ -7516,7 +7518,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     jailer <- S.printingOf s registry "Yixlid Jailer"
     let face = S.combinedFace jailer
         reaching affected = face {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.affected = affected}) (Face.staticAbilities face)}
-        landSubtype = face {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.affected = Affected.MatchingAnywhere (Filter.Type.And []), StaticAbility.modifications = pure (Modification.LandSubtype ChangeMode.Replace Subtype.Swamp)}) (Face.staticAbilities face)}
+        landSubtype = face {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.affected = Affected.MatchingAnywhere (Filter.Type.And []), StaticAbility.modifications = pure (Modification.LandSubtype ChangeMode.Replace (Subtype.Listed ListedSubtype.Swamp))}) (Face.staticAbilities face)}
     Spec.assertBool s (not (stripsHandAbilities face)) "the real Yixlid Jailer is accepted"
     Spec.assertBool s (stripsHandAbilities (reaching (Affected.MatchingOffBattlefield (Filter.Type.IsInZone Zone.Hand) Nothing Nothing))) "cards in hands losing all abilities is rejected"
     Spec.assertBool s (stripsHandAbilities (reaching (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Land)))) "lands in every zone losing all abilities is rejected"
@@ -7617,7 +7619,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.RestrictTargeting restriction)) <- cardAuthoredEffects face
           pure restriction
     Spec.assertBool s (not (Foldable.null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
-    Spec.assertBool s (Foldable.all (\restriction -> narrowing (PlayerEffect.RestrictTargeting restriction {TargetRestriction.canTargetOnly = Just (Filter.Type.HasSubtype Subtype.Wall)})) restrictions) "its prohibition narrowed to what can target only Walls is rejected"
+    Spec.assertBool s (Foldable.all (\restriction -> narrowing (PlayerEffect.RestrictTargeting restriction {TargetRestriction.canTargetOnly = Just (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Wall))})) restrictions) "its prohibition narrowed to what can target only Walls is rejected"
   -- Unprinted: a shroud waiver reaching players, which
   -- Parun.Engine.PlayerEffect.ignoresPlayerHexproof would drop. Scryfall
   -- o:"as though it didn't have shroud" and o:"as though they didn't have
@@ -8470,7 +8472,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardBearersOverreach (S.combinedFace echoes))) "Echoes of Eternity's spells and permanents are accepted"
     Spec.assertBool s (not (cardBearersOverreach (doctored Filter.Type.IsCommander))) "its bearers changed to commanders are accepted"
     Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.And []))) "its bearers widened to every object are rejected"
-    Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.HasSubtype Subtype.Wizard))) "its bearers widened to every Wizard are rejected"
+    Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Wizard)))) "its bearers widened to every Wizard are rejected"
     Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.IsInZone Zone.Command))) "its bearers moved to the command zone are rejected"
   -- Unprinted: a counter bar on a permanent: the corpus half.
   Spec.it s "barsAdditional only on a player pattern" $ do
@@ -8772,7 +8774,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 701.53a every Create of several Incubators makes them individually" $ do
     glissa <- S.printingOf s registry "Glissa, Herald of Predation"
     let batched c =
-          Foldable.any (Foldable.elem Subtype.Incubator . TypeLine.subtypes . Face.typeLine) (Card.Type.faces (Create.card c))
+          Foldable.any (Foldable.elem (Subtype.Listed ListedSubtype.Incubator) . TypeLine.subtypes . Face.typeLine) (Card.Type.faces (Create.card c))
             && Create.quantity c /= Quantity.Type.Literal 1
             && not (Create.individually c)
         creates face = Maybe.mapMaybe (\effect -> case effect of Effect.Create c -> Just c; _ -> Nothing) (cardResolutionEffects face)
@@ -9498,7 +9500,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       ) of
       [token] -> do
         let typeLine = Face.typeLine token
-            mundane = token {Face.typeLine = typeLine {TypeLine.supertypes = Set.delete Supertype.Legendary (TypeLine.supertypes typeLine)}}
+            mundane = token {Face.typeLine = typeLine {TypeLine.supertypes = Set.delete (Supertype.Listed ListedSupertype.Legendary) (TypeLine.supertypes typeLine)}}
         Spec.assertEqWith s "it is The Atropal" (Face.name token) (CardName.MkCardName (Text.pack "The Atropal"))
         Spec.assertBool s (not (tokenNameOffends token)) "the legendary token passes"
         Spec.assertBool s (tokenNameOffends mundane) "and the same face without Legendary does not"

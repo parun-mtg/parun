@@ -25,6 +25,8 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
@@ -32,6 +34,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
 import qualified Parun.Types.Zone as Zone
 
 -- | A description in three parts, in the order English puts them: words
@@ -183,10 +186,10 @@ phraseJoining joining f named = case f of
   Filter.IsToken -> [noun (Text.pack "token") (Just (Text.pack "tokens"))]
   -- Free: "enchanted creatures you control" (A Tale for the Ages) or
   -- "creatures you control that are enchanted" (Fencer's Magemark).
-  Filter.HasAttached (Filter.HasSubtype Subtype.Aura) -> [adjective (Text.pack "enchanted"), qualifier (Text.pack "that's enchanted") (Text.pack "that are enchanted")]
+  Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) -> [adjective (Text.pack "enchanted"), qualifier (Text.pack "that's enchanted") (Text.pack "that are enchanted")]
   -- Free: "equipped creatures you control" (Blacksmith's Talent) or "creatures
   -- you control that are equipped" (Hexgold Hoverwings).
-  Filter.HasAttached (Filter.HasSubtype Subtype.Equipment) -> [adjective (Text.pack "equipped"), qualifier (Text.pack "that's equipped") (Text.pack "that are equipped")]
+  Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)) -> [adjective (Text.pack "equipped"), qualifier (Text.pack "that's equipped") (Text.pack "that are equipped")]
   -- Second Guess's "spell that's the second spell cast this turn".
   Filter.Measures (Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly (Operand.Literal n)) -> do
     nth <- Prose.ordinal n
@@ -327,21 +330,21 @@ outlawFilter :: Filter.Filter k
 outlawFilter = Filter.Or (fmap Filter.HasSubtype outlaws)
 
 outlaws :: [Subtype.Subtype]
-outlaws = [Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue, Subtype.Warlock]
+outlaws = [Subtype.Listed ListedSubtype.Assassin, Subtype.Listed ListedSubtype.Mercenary, Subtype.Listed ListedSubtype.Pirate, Subtype.Listed ListedSubtype.Rogue, Subtype.Listed ListedSubtype.Warlock]
 
 -- | CR 700.8's creature types, which Alchemy's "party card" is one of. No card
 -- lists them in this order, so that a list written out is not taken for the word.
 partyFilter :: Filter.Filter k
-partyFilter = Filter.Or (fmap Filter.HasSubtype [Subtype.Wizard, Subtype.Warrior, Subtype.Rogue, Subtype.Cleric])
+partyFilter = Filter.Or (fmap Filter.HasSubtype [Subtype.Listed ListedSubtype.Wizard, Subtype.Listed ListedSubtype.Warrior, Subtype.Listed ListedSubtype.Rogue, Subtype.Listed ListedSubtype.Cleric])
 
 -- | CR 700.6's "historic": legendary, artifact or Saga.
 historicFilter :: Filter.Filter k
-historicFilter = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasSupertype Supertype.Legendary, Filter.HasSubtype Subtype.Saga]
+historicFilter = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary), Filter.HasSubtype (Subtype.Listed ListedSubtype.Saga)]
 
 -- | CR 700.9's "modified": with a counter, an Equipment, or an Aura its
 -- controller controls.
 modifiedFilter :: Filter.Filter k
-modifiedFilter = Filter.Or [Filter.HasCountersOfAnyKind, Filter.HasAttached (Filter.HasSubtype Subtype.Equipment), Filter.HasAttached (Filter.And [Filter.HasSubtype Subtype.Aura, Filter.Shares Trait.Controller Anchor.Host])]
+modifiedFilter = Filter.Or [Filter.HasCountersOfAnyKind, Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)), Filter.HasAttached (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.Shares Trait.Controller Anchor.Host])]
 
 -- | Whether a disjunction is 'historicFilter', in any order.
 historic :: [Filter.Filter k] -> Bool
@@ -350,17 +353,17 @@ historic fs =
         Filter.HasCardType CardType.Artifact -> True
         _ -> False
       isLegendary f = case f of
-        Filter.HasSupertype Supertype.Legendary -> True
+        Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary) -> True
         _ -> False
       isSaga f = case f of
-        Filter.HasSubtype Subtype.Saga -> True
+        Filter.HasSubtype (Subtype.Listed ListedSubtype.Saga) -> True
         _ -> False
    in Foldable.length fs == 3 && Foldable.all (\p -> Foldable.any p fs) [isArtifact, isLegendary, isSaga]
 
 -- | Whether a disjunction names every basic land type, CR 305.6's "a basic
 -- land type" (Perilous Forays).
 basicLandType :: [Filter.Filter k] -> Bool
-basicLandType fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
+basicLandType fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest])
 
 -- | The subtype a filter names, if that is all it names.
 subtypeOf :: Filter.Filter k -> Maybe Subtype.Subtype
@@ -478,12 +481,12 @@ supertype = Text.toLower . supertypeWord
 -- | CR 205.4a: a supertype's word as a type line prints it.
 supertypeWord :: Supertype.Supertype -> Text.Text
 supertypeWord s = Text.pack $ case s of
-  Supertype.Basic -> "Basic"
-  Supertype.Host -> "Host"
-  Supertype.Legendary -> "Legendary"
-  Supertype.Ongoing -> "Ongoing"
-  Supertype.Snow -> "Snow"
-  Supertype.World -> "World"
+  Supertype.Listed ListedSupertype.Basic -> "Basic"
+  Supertype.Unlisted UnlistedSupertype.Host -> "Host"
+  Supertype.Listed ListedSupertype.Legendary -> "Legendary"
+  Supertype.Listed ListedSupertype.Ongoing -> "Ongoing"
+  Supertype.Listed ListedSupertype.Snow -> "Snow"
+  Supertype.Listed ListedSupertype.World -> "World"
 
 -- | A subtype's name as a type line prints it (CR 205.3).
 subtype :: Subtype.Subtype -> [Text.Text]

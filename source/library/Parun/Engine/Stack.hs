@@ -67,6 +67,7 @@ import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
@@ -485,7 +486,7 @@ resolveCardBacked runSubgame oid rest printingId = do
                       -- 400.7a and CR 400.7c. The move itself performs the re-key,
                       -- before the CR 614.1c entry loop reads the entering
                       -- permanent's own rows (CR 614.12).
-                      if not (Set.member Subtype.Aura (Projection.subtypesOf oid gs1))
+                      if not (Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf oid gs1))
                         then -- CR 708.4's last sentence: "the permanent the spell becomes
                         -- will be a face-down permanent". A STATUS CR 400.7
                         -- otherwise forgets, so it is handed to the move.

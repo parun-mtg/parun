@@ -14,6 +14,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Subtype as Subtype
@@ -32,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.Sacrifice" $ do
       codec
       ( Sacrifice.MkSacrifice
           { Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 2),
-            Sacrifice.whichPermanents = Filter.HasSubtype Subtype.Mountain,
+            Sacrifice.whichPermanents = Filter.HasSubtype (Subtype.Listed ListedSubtype.Mountain),
             Sacrifice.differentIn = Set.empty
           }
       )

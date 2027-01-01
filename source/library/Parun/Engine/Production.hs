@@ -82,6 +82,8 @@ import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -1179,7 +1181,7 @@ productionTagsGiven here oid gs =
 -- which {S} asks about (CR 107.4h), and basic, Imperiosaur's. Only the ones a
 -- card asks about, for taggedSubtypes's reason and under its lint.
 taggedSupertypes :: Set.Set Supertype.Supertype
-taggedSupertypes = Set.fromList [Supertype.Basic, Supertype.Snow]
+taggedSupertypes = Set.fromList [Supertype.Listed ListedSupertype.Basic, Supertype.Listed ListedSupertype.Snow]
 
 -- The subtypes a unit's ProductionTag.Subtype records of its source: the ones a
 -- card asks about, Forsworn Paladin's Treasure, Bat Colony's Cave and Cataclysmic
@@ -1188,7 +1190,7 @@ taggedSupertypes = Set.fromList [Supertype.Basic, Supertype.Snow]
 -- Parun.FilterPositionLintSpec's "no card asks about mana from a supertype,
 -- subtype or card type the engine does not stamp".
 taggedSubtypes :: Set.Set Subtype.Subtype
-taggedSubtypes = Set.fromList [Subtype.Cave, Subtype.Desert, Subtype.Treasure]
+taggedSubtypes = Set.fromList [Subtype.Listed ListedSubtype.Cave, Subtype.Listed ListedSubtype.Desert, Subtype.Listed ListedSubtype.Treasure]
 
 -- The card types a unit's ProductionTag.CardType records of its source: only
 -- those a card asks about, for taggedSubtypes's reason and under its lint.

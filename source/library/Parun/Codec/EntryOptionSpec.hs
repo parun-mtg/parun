@@ -10,6 +10,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 
 -- CR 208.2b / 614.1c: one of the shapes an as-enters choice offers. EntryOption
@@ -34,12 +35,12 @@ spec s = Spec.describe s "Parun.Codec.EntryOption" $ do
     CommonSpec.assertCodec
       s
       EntryOption.codec
-      (EntryOption.MkEntryOption {EntryOption.power = 1, EntryOption.toughness = 6, EntryOption.keywords = Set.singleton Keyword.Defender, EntryOption.subtypes = Set.singleton Subtype.Wall, EntryOption.cardTypes = Set.empty})
+      (EntryOption.MkEntryOption {EntryOption.power = 1, EntryOption.toughness = 6, EntryOption.keywords = Set.singleton Keyword.Defender, EntryOption.subtypes = Set.singleton (Subtype.Listed ListedSubtype.Wall), EntryOption.cardTypes = Set.empty})
       " {\"power\":1,\"toughness\":6,\"keywords\":[{\"type\":\"Defender\"}],\"subtypes\":[\"Wall\"]} "
   -- Displaced Dinosaurs' "7/7 Dinosaur creature in addition to its other types".
   Spec.it s "MkEntryOption round-trips with its card type set" $
     CommonSpec.assertCodec
       s
       EntryOption.codec
-      (EntryOption.MkEntryOption {EntryOption.power = 7, EntryOption.toughness = 7, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.singleton Subtype.Dinosaur, EntryOption.cardTypes = Set.singleton CardType.Creature})
+      (EntryOption.MkEntryOption {EntryOption.power = 7, EntryOption.toughness = 7, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.singleton (Subtype.Listed ListedSubtype.Dinosaur), EntryOption.cardTypes = Set.singleton CardType.Creature})
       " {\"power\":7,\"toughness\":7,\"subtypes\":[\"Dinosaur\"],\"cardTypes\":[\"Creature\"]} "

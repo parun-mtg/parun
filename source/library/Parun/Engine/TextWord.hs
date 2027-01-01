@@ -51,12 +51,12 @@ swappable families newWord (from, to) =
       -- or Cat".
       NewWord.Exactly word -> to == word
 
--- `swappable`'s family test, apart from the pair (Subtype.printedOnly's are in
--- no CR 205.3 list).
+-- `swappable`'s family test, apart from the pair (an unlisted subtype is
+-- in no CR 205.3 list).
 choosable :: WordFamily.WordFamily -> TextWord.TextWord -> Bool
 choosable family word = case (family, word) of
   (WordFamily.BasicLandType, TextWord.SubtypeWord s) -> Subtype.isBasicLandType s
-  (_, TextWord.SubtypeWord s) -> Subtype.inRules s && inFamily family word
+  (_, TextWord.SubtypeWord (Subtype.Type.Unlisted _)) -> False
   _ -> inFamily family word
 
 -- | The first `swappable` pair in TextWord's order: what a swap prompt's
@@ -77,8 +77,9 @@ swaps families newWord =
             pure (from, to)
         )
 
+-- Every word `choosable` can accept.
 everyWord :: [TextWord.TextWord]
-everyWord = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord [minBound ..] <> fmap TextWord.CardTypeWord [minBound ..]
+everyWord = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord Subtype.Type.everyListed <> fmap TextWord.CardTypeWord [minBound ..]
 
 -- | The subtype a table of swaps leaves this one as: an exact lookup, so the
 -- family a word is used AS is the family it belongs to (CR 612.2).

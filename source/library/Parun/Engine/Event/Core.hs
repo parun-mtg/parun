@@ -170,6 +170,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.Milled as Milled
@@ -3924,7 +3925,7 @@ changeZoneWithCause settle seat relocation = do
           -- copy choice (CR 614.12a).
           let showing = Attach.showingFace entryFace oid (batchBoard oid asOf gs)
           settledSeed <-
-            if dest == Zone.Battlefield && entryFacing == Facing.FaceUp && Maybe.isNothing seed && Seq.null defining && Set.member Subtype.Aura (Projection.subtypesOf oid showing)
+            if dest == Zone.Battlefield && entryFacing == Facing.FaceUp && Maybe.isNothing seed && Seq.null defining && Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf oid showing)
               then do
                 -- CR 303.4f's "that player" is CR 110.2a's entry controller.
                 let chooser = Maybe.fromMaybe pid under

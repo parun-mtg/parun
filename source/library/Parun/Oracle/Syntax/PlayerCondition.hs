@@ -49,6 +49,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
@@ -233,7 +234,7 @@ ofYou =
         _ -> Nothing
       -- As the spell was cast, whatever became of them since (CR 601.2i).
       asCast f = Comparing.least 1 (Quantity.AsCast (Quantity.Count (permanents (Noun.conjunction (Noun.conjuncts f <> [yours])))))
-      dragon = Condition.Any [Comparing.least 1 (Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatRevealedCard"))), asCast (Filter.HasSubtype Subtype.Dragon)]
+      dragon = Condition.Any [Comparing.least 1 (Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatRevealedCard"))), asCast (Filter.HasSubtype (Subtype.Listed ListedSubtype.Dragon))]
       -- "You control five or more lands with different names".
       alike = alikeAs ""
       alikeAs before aggregation words_ =

@@ -23,6 +23,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Subtype as Subtype
@@ -135,7 +136,7 @@ entryOf c =
                 folded = Text.toCaseFold (Text.unlines (fmap faceName printed <> fmap faceType printed <> foldMap faceText printed)),
                 buildable = not (Foldable.any (\x -> Set.member x kindsOf) outside),
                 choices = choicesOf c,
-                basic = Set.member Supertype.Basic (TypeLine.supertypes (Face.typeLine front)) && Set.member CardType.Land (TypeLine.types (Face.typeLine front))
+                basic = Set.member (Supertype.Listed ListedSupertype.Basic) (TypeLine.supertypes (Face.typeLine front)) && Set.member CardType.Land (TypeLine.types (Face.typeLine front))
               }
 
 -- | 'entryOf' from the card's printed parts (Registry.parsePrinted), which

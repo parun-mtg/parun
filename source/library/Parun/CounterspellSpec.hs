@@ -46,6 +46,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KickerDecision as KickerDecision
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
@@ -156,7 +157,7 @@ hackBoard mountain island magicalHack cancel =
 -- a Mountain alone, so a test can tell an honoured answer from the fallback.
 hackToIsland :: Prompt.Prompt r -> r
 hackToIsland p = case p of
-  Prompt.ChooseWordSwap {} -> (TextWord.SubtypeWord Subtype.Mountain, TextWord.SubtypeWord Subtype.Island)
+  Prompt.ChooseWordSwap {} -> (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Mountain), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Island))
   _ -> S.identityAnswer p
 
 -- The basic-land-type answers in a transcript, in order.
@@ -187,11 +188,11 @@ magicalHackTimingSpec s registry = Spec.describe s "MagicalHackTiming" $ do
       s
       "the resolution asked exactly once"
       (basicLandTypeResponses resolveTranscript)
-      [Response.ChoseWordSwap (TextWord.SubtypeWord Subtype.Mountain, TextWord.SubtypeWord Subtype.Island)]
+      [Response.ChoseWordSwap (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Mountain), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Island))]
     -- CR 612 / 305.6: the answer is honoured, so the choice did not go missing
     -- when it moved. Mountain -> Island, not identityAnswer's Forest ->
     -- Island, is what tells the two apart.
-    Spec.assertEqWith s "the hacked Mountain projects Island" (Projection.subtypesOf mountainId resolved) (Set.singleton Subtype.Island)
+    Spec.assertEqWith s "the hacked Mountain projects Island" (Projection.subtypesOf mountainId resolved) (Set.singleton (Subtype.Listed ListedSubtype.Island))
     -- Determinism: the prompt moved, so the recorded stream has to still
     -- feed a replay of the same run back to the same state.
     let ((_, replayed), desync) = Replay.replay resolveTranscript cast Stack.resolveTop
@@ -224,7 +225,7 @@ theftChain s registry islands swamps = do
       (pikerId, g1) = S.addPermanent piker S.bob lands
       (_instructorId, g2) = S.addPermanent bladeInstructor S.alice g1
       (theftId, g3) = S.addHandCard theft S.alice g2
-      onStack = S.runPure (hackAt pikerId Subtype.Swamp Subtype.Island) g3 (S.cast S.alice theftId)
+      onStack = S.runPure (hackAt pikerId (Subtype.Listed ListedSubtype.Swamp) (Subtype.Listed ListedSubtype.Island)) g3 (S.cast S.alice theftId)
       after = S.runPure S.identityAnswer onStack Stack.resolveTop
   pure (pikerId, after)
 
@@ -283,10 +284,10 @@ textSwapLegalitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n 
 textSwapLegalitySpec s registry = Spec.describe s "TextSwapLegality" $ do
   -- "The new creature type can't be Wall."
   Spec.it s "CR 612 an Evolution answered with Wall makes nothing a Wall" $ do
-    (refusedId, refused) <- turnToFrogChain s registry Subtype.Frog Subtype.Wall
-    (honouredId, honoured) <- turnToFrogChain s registry Subtype.Frog Subtype.Elf
-    Spec.assertEqWith s "the Wall answer leaves a Frog" (Projection.subtypesOf refusedId refused) (Set.singleton Subtype.Frog)
-    Spec.assertEqWith s "the Elf answer makes an Elf" (Projection.subtypesOf honouredId honoured) (Set.singleton Subtype.Elf)
+    (refusedId, refused) <- turnToFrogChain s registry (Subtype.Listed ListedSubtype.Frog) (Subtype.Listed ListedSubtype.Wall)
+    (honouredId, honoured) <- turnToFrogChain s registry (Subtype.Listed ListedSubtype.Frog) (Subtype.Listed ListedSubtype.Elf)
+    Spec.assertEqWith s "the Wall answer leaves a Frog" (Projection.subtypesOf refusedId refused) (Set.singleton (Subtype.Listed ListedSubtype.Frog))
+    Spec.assertEqWith s "the Elf answer makes an Elf" (Projection.subtypesOf honouredId honoured) (Set.singleton (Subtype.Listed ListedSubtype.Elf))
   -- Both cards' ruling: "It can't change a word to the same word."
   Spec.it s "CR 612 a swap of a word for itself is never stored" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -294,7 +295,7 @@ textSwapLegalitySpec s registry = Spec.describe s "TextSwapLegality" $ do
     magicalHack <- S.printingOf s registry "Magical Hack"
     cancel <- S.printingOf s registry "Cancel"
     let (mountainId, hackId, _cancelId, gs) = hackBoard mountain island magicalHack cancel
-        swaps = Projection.textChangesAffecting mountainId (S.runPure (hackAt mountainId Subtype.Mountain Subtype.Mountain) gs (S.cast S.alice hackId >> Stack.resolveTop))
+        swaps = Projection.textChangesAffecting mountainId (S.runPure (hackAt mountainId (Subtype.Listed ListedSubtype.Mountain) (Subtype.Listed ListedSubtype.Mountain)) gs (S.cast S.alice hackId >> Stack.resolveTop))
     Spec.assertEqWith s "no stored swap names one word twice" (filter (uncurry (==)) swaps) []
     Spec.assertEqWith s "the Hack still stored one swap" (Foldable.length swaps) 1
 
@@ -463,7 +464,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     (tokens, after) <- syntheticTokenChain s registry "Synthetic Ursine Rite"
     Spec.assertEqWith s "one token" (Foldable.length tokens) 1
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Bearer of the Wilds" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Bearer of the Wilds")))) tokens
-    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Bear" (Projection.subtypesOf oid after) (Set.singleton Subtype.Bear)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Bear" (Projection.subtypesOf oid after) (Set.singleton (Subtype.Listed ListedSubtype.Bear))) tokens
 
   -- CR 205.3m's one two-word creature type, which is why the boundary test cannot
   -- be a whitespace tokenizer: Synthetic Temporal Summons ({1}{U} Sorcery, "Create
@@ -474,7 +475,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     (tokens, after) <- syntheticTokenChain s registry "Synthetic Temporal Summons"
     Spec.assertEqWith s "one token" (Foldable.length tokens) 1
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Time Lord Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Time Lord Token")))) tokens
-    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Time Lord" (Projection.subtypesOf oid after) (Set.singleton Subtype.TimeLord)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Time Lord" (Projection.subtypesOf oid after) (Set.singleton (Subtype.Listed ListedSubtype.TimeLord))) tokens
 
   -- CR 612.2a through a keyword's own word: Into the Flood Maw prints the
   -- gift's creature type ("Gift a tapped Fish"), so an Evolution at the spell
@@ -486,12 +487,12 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   Spec.it s "CR 702.174f an unevolved promised Into the Flood Maw gives bob a tapped Fish Token" $ do
     (tokens, after) <- floodMawChain s registry Nothing
     Spec.assertEqWith s "one token, bob's" (fmap (\x -> Projection.controllerOf x after) tokens) [Just S.bob]
-    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Fish" (Projection.subtypesOf oid after) (Set.singleton Subtype.Fish)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Fish" (Projection.subtypesOf oid after) (Set.singleton (Subtype.Listed ListedSubtype.Fish))) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Fish Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Fish Token")))) tokens
   Spec.it s "CR 612.2a an Evolution swapping Fish for Elf on a promised Into the Flood Maw gives bob a tapped 1/1 blue Elf Token" $ do
-    (tokens, after) <- floodMawChain s registry (Just (Subtype.Fish, Subtype.Elf))
+    (tokens, after) <- floodMawChain s registry (Just (Subtype.Listed ListedSubtype.Fish, Subtype.Listed ListedSubtype.Elf))
     Spec.assertEqWith s "one token, bob's" (fmap (\x -> Projection.controllerOf x after) tokens) [Just S.bob]
-    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Elf" (Projection.subtypesOf oid after) (Set.singleton Subtype.Elf)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Elf" (Projection.subtypesOf oid after) (Set.singleton (Subtype.Listed ListedSubtype.Elf))) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Elf Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Elf Token")))) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "tapped" (fmap Object.tapped (Game.lookupObject oid after)) (Just TapState.Tapped)) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "blue" (Projection.colorsOf oid after) (Set.singleton Color.Blue)) tokens
@@ -540,7 +541,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- exemption, so a shield built from the printed text produces the control's
   -- board -- both a different event list and a different life total.
   Spec.it s "CR 612.1 an evolved Moonmist's shield spares Goblins instead, so the Werewolf's damage is the prevented one" $ do
-    (wolf, _, piker, shielded, after) <- moonmistShieldChain s registry (Just (Subtype.Werewolf, Subtype.Goblin))
+    (wolf, _, piker, shielded, after) <- moonmistShieldChain s registry (Just (Subtype.Listed ListedSubtype.Werewolf, Subtype.Listed ListedSubtype.Goblin))
     Spec.assertEqWith s "the Wolf's 3 and the Piker's 2 landed and the Werewolf's 3 did not" (fmap DamageEvent.source (S.damageEventsOf after)) [wolf, piker]
     Spec.assertEqWith s "so alice is on 15" (S.lifeOf S.alice after) (Just 15)
     Spec.assertEqWith s "supporting: the Moonmist left one floating shield" (Foldable.length (StoredEffects.replacements (GameState.stored shielded))) 1
@@ -630,7 +631,7 @@ erodeTheWardingChain s registry = do
   piker <- S.printingOf s registry "Goblin Piker"
   erode <- S.printingOf s registry "Synthetic Erode the Warding"
   let (pikerId, g1) = S.addPermanent piker S.alice (S.landsInPlay island 1)
-      g2 = S.addCounter (counterKindWard Subtype.Goblin) 1 pikerId g1
+      g2 = S.addCounter (counterKindWard (Subtype.Listed ListedSubtype.Goblin)) 1 pikerId g1
       (erodeId, g3) = S.addHandCard erode S.alice g2
       onStack = S.runPure (aimAtCreature pikerId) g3 (S.cast S.alice erodeId)
   pure (pikerId, S.runPure S.identityAnswer onStack Stack.resolveTop)
@@ -651,8 +652,8 @@ counterKindTextChangeSpec s registry = Spec.describe s "CounterKindTextChange" $
       Just pikerId -> do
         reaches <- tarfireReaches s registry pikerId after
         Spec.assertEqWith s "CR 702.11d bob's Goblin Tarfire may target it" reaches (Just True)
-        Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard Subtype.Zombie) pikerId after) 1
-        Spec.assertEqWith s "and no hexproof from Goblins counter" (S.counterOf (counterKindWard Subtype.Goblin) pikerId after) 0
+        Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard (Subtype.Listed ListedSubtype.Zombie)) pikerId after) 1
+        Spec.assertEqWith s "and no hexproof from Goblins counter" (S.counterOf (counterKindWard (Subtype.Listed ListedSubtype.Goblin)) pikerId after) 0
   -- The control: unhacked, the two qualities stay two kinds at their printed
   -- counts, so a merge is the swap's doing and not the card's.
   Spec.it s "CR 122.6 unhacked, the two riders stay two kinds at one and two" $ do
@@ -660,19 +661,19 @@ counterKindTextChangeSpec s registry = Spec.describe s "CounterKindTextChange" $
     case entered of
       Nothing -> Spec.assertFailure s "the Goblin Piker did not return to the battlefield"
       Just pikerId -> do
-        Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard Subtype.Zombie) pikerId after) 1
-        Spec.assertEqWith s "two hexproof from Skeletons counters" (S.counterOf (counterKindWard Subtype.Skeleton) pikerId after) 2
+        Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard (Subtype.Listed ListedSubtype.Zombie)) pikerId after) 1
+        Spec.assertEqWith s "two hexproof from Skeletons counters" (S.counterOf (counterKindWard (Subtype.Listed ListedSubtype.Skeleton)) pikerId after) 2
   Spec.it s "CR 122.1b unhacked, PutCounters puts the printed hexproof from Zombies counter on" $ do
     (pikerId, after) <- wardingSigilChain s registry
     reaches <- tarfireReaches s registry pikerId after
     Spec.assertEqWith s "CR 702.11d bob's Goblin Tarfire may target it" reaches (Just True)
-    Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard Subtype.Zombie) pikerId after) 1
-    Spec.assertEqWith s "and no hexproof from Goblins counter" (S.counterOf (counterKindWard Subtype.Goblin) pikerId after) 0
+    Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard (Subtype.Listed ListedSubtype.Zombie)) pikerId after) 1
+    Spec.assertEqWith s "and no hexproof from Goblins counter" (S.counterOf (counterKindWard (Subtype.Listed ListedSubtype.Goblin)) pikerId after) 0
   Spec.it s "CR 122.1b unhacked, RemoveCounters names a kind the creature does not have and takes nothing" $ do
     (pikerId, after) <- erodeTheWardingChain s registry
     reaches <- tarfireReaches s registry pikerId after
     Spec.assertEqWith s "CR 702.11d bob's Goblin Tarfire still may NOT target it" reaches (Just False)
-    Spec.assertEqWith s "the hexproof from Goblins counter is still there" (S.counterOf (counterKindWard Subtype.Goblin) pikerId after) 1
+    Spec.assertEqWith s "the hexproof from Goblins counter is still there" (S.counterOf (counterKindWard (Subtype.Listed ListedSubtype.Goblin)) pikerId after) 1
 
 -- THE PROVING TEST for CR 202.3a's 0 on an ability on the stack (an object, CR
 -- 109.1). Synthetic Weigh the Trigger ({1}{U} Instant, "Counter target

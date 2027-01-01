@@ -7,6 +7,8 @@ import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -17,13 +19,13 @@ spec s = Spec.describe s "Parun.Codec.ProductionTag" $ do
     CommonSpec.assertCodec
       s
       ProductionTag.codec
-      (ProductionTag.Supertype Supertype.Snow)
+      (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow))
       " {\"Supertype\":\"Snow\"} "
   Spec.it s "Subtype" $
     CommonSpec.assertCodec
       s
       ProductionTag.codec
-      (ProductionTag.Subtype Subtype.Cave)
+      (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Cave))
       " {\"Subtype\":\"Cave\"} "
   Spec.it s "CardType" $
     CommonSpec.assertCodec

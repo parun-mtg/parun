@@ -83,6 +83,7 @@ import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaCost as ManaCost
@@ -711,7 +712,7 @@ provided = Grammar.partial (\(c, x) -> Just c {Clause.condition = Just x}) (\c -
 -- of yours has attacked this turn (CR 508.1a, CR 608.2i).
 raided :: Grammar [Effect]
 raided =
-  let attacked = PhraseBook.recorded (EventShape.AttackerDeclared AttackWindow.ThisTurn) [Filter.Or [Filter.HasSubtype Subtype.Wolf, Filter.HasSubtype Subtype.Werewolf], PhraseBook.yours]
+  let attacked = PhraseBook.recorded (EventShape.AttackerDeclared AttackWindow.ThisTurn) [Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Wolf), Filter.HasSubtype (Subtype.Listed ListedSubtype.Werewolf)], PhraseBook.yours]
       taken = PhraseBook.seeking (PlayerRef.InSlot Trigger.thatPlayer) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1)
    in Grammar.exactly
         "exile a nonland card from their library at random. during any turn you attacked with a Wolf or Werewolf, you may cast that card and mana of any type can be spent to cast it"

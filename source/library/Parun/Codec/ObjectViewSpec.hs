@@ -23,6 +23,7 @@ import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Layer as Layer
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ModeIndex as ModeIndex
@@ -101,7 +102,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
       ( hidden
           { ObjectView.chosen =
               ObjectChoices.empty
-                { ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Merfolk)),
+                { ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) (Subtype.Listed ListedSubtype.Merfolk))),
                   ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.SecretChooser (PlayerId.MkPlayerId 0))
                 }
           }

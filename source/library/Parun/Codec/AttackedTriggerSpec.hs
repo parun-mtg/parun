@@ -13,6 +13,7 @@ import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
@@ -40,5 +41,5 @@ spec s = Spec.describe s "Parun.Codec.AttackedTrigger" $ do
     CommonSpec.assertCodec
       s
       AttackedTrigger.codec
-      (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) (Just (AttackCount.MkAttackCount AttackMeasure.Creatures 1 (Filter.HasSubtype Subtype.Merfolk))))
+      (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) (Just (AttackCount.MkAttackCount AttackMeasure.Creatures 1 (Filter.HasSubtype (Subtype.Listed ListedSubtype.Merfolk)))))
       " {\"attacker\":\"You\",\"attacked\":{\"type\":\"Related\",\"value\":{\"relation\":\"AnyPlayer\"}},\"attackers\":{\"floor\":1,\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Merfolk\"}}} "

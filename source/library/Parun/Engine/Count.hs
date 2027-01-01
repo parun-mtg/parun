@@ -103,6 +103,7 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana
@@ -2088,7 +2089,7 @@ insetFramesOf pc =
   Set.fromList
     ( ( do
           half <- Maybe.maybeToList (PC.alternativeSpell pc)
-          (spellType, layout) <- [(Subtype.Type.Adventure, Layout.Adventure), (Subtype.Type.Omen, Layout.Omen)]
+          (spellType, layout) <- [(Subtype.Type.Listed ListedSubtype.Adventure, Layout.Adventure), (Subtype.Type.Listed ListedSubtype.Omen, Layout.Omen)]
           Monad.guard (Foldable.elem spellType (TypeLine.subtypes (Face.typeLine half)))
           pure layout
       )

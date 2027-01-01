@@ -23,6 +23,8 @@ import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -120,9 +122,9 @@ mountainCard =
           (bareFace (CardName.MkCardName (Text.pack "Mountain")))
             { Face.typeLine =
                 TypeLine.MkTypeLine
-                  (Set.singleton Supertype.Basic)
+                  (Set.singleton (Supertype.Listed ListedSupertype.Basic))
                   (Set.singleton CardType.Land)
-                  [Subtype.Mountain]
+                  [Subtype.Listed ListedSubtype.Mountain]
             }
     }
 

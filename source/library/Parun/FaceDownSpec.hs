@@ -62,6 +62,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -243,7 +244,7 @@ turnedFaceDownSpec s registry = Spec.describe s "Turned face down" $ do
         after = castAtAndSettle cyber spell dfc gs
         control = castAtAndSettle cyber spell bystander gs
     Spec.assertEqWith s "CR 712.13 the Gargoyle is still face up" (fmap Object.facing (Game.lookupObject dfc after)) (Just Facing.FaceUp)
-    Spec.assertEqWith s "CR 712.13 and still a Gargoyle, not a Cyberman" (Projection.subtypesOf dfc after) (Set.singleton Subtype.Gargoyle)
+    Spec.assertEqWith s "CR 712.13 and still a Gargoyle, not a Cyberman" (Projection.subtypesOf dfc after) (Set.singleton (Subtype.Listed ListedSubtype.Gargoyle))
     Spec.assertEqWith s "nothing turned, so nothing drawn" (libraryCount gs - libraryCount after) 0
     Spec.assertBool s (isFaceDown bystander control) "the Conversion turns the Piker face down"
 
@@ -433,7 +434,7 @@ castSpec s registry = Spec.describe s "Cast" $ do
       Just permanent -> do
         Spec.assertEqWith s "the printed 3/3" (S.powerToughnessOf permanent after) (Just (3, 3))
         Spec.assertEqWith s "the printed name" (Projection.namesOf permanent after) (Set.singleton (S.printingName ainok))
-        Spec.assertEqWith s "the printed subtypes" (Projection.subtypesOf permanent after) (Set.fromList [Subtype.Dog, Subtype.Scout])
+        Spec.assertEqWith s "the printed subtypes" (Projection.subtypesOf permanent after) (Set.fromList [Subtype.Listed ListedSubtype.Dog, Subtype.Listed ListedSubtype.Scout])
         Spec.assertBool s (Projection.hasKeyword Keyword.FirstStrike permanent after) "and first strike"
         Spec.assertEqWith s "face up" (fmap Object.facing (Game.lookupObject permanent after)) (Just Facing.FaceUp)
 
@@ -474,7 +475,7 @@ turnFaceUpSpec s registry = Spec.describe s "Turning face up" $ do
         let after = S.runPure S.identityAnswer before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent)
         Spec.assertEqWith s "CR 708.8 the printed 3/3 after" (S.powerToughnessOf permanent after) (Just (3, 3))
         Spec.assertEqWith s "CR 708.8 the printed name after" (Projection.namesOf permanent after) (Set.singleton (S.printingName ainok))
-        Spec.assertEqWith s "CR 708.8 the printed subtypes after" (Projection.subtypesOf permanent after) (Set.fromList [Subtype.Dog, Subtype.Scout])
+        Spec.assertEqWith s "CR 708.8 the printed subtypes after" (Projection.subtypesOf permanent after) (Set.fromList [Subtype.Listed ListedSubtype.Dog, Subtype.Listed ListedSubtype.Scout])
         Spec.assertBool s (Projection.hasKeyword Keyword.FirstStrike permanent after) "CR 708.8 first strike after"
         Spec.assertEqWith s "CR 110.5 face up after" (fmap Object.facing (Game.lookupObject permanent after)) (Just Facing.FaceUp)
         -- CR 702.37e: "pay that cost". Five more Mountains went down for the

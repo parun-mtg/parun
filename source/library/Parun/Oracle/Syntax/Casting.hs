@@ -79,6 +79,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -331,7 +332,7 @@ flashing =
 -- 303.4a).
 aimed :: Grammar Condition.Type.Condition
 aimed =
-  let slot s = SlotName.MkSlotName (Text.pack (if Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s) then "enchant" else "target"))
+  let slot s = SlotName.MkSlotName (Text.pack (if Set.member (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) (Scope.kinds s) then "enchant" else "target"))
       asked s f = Comparing.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Filter.IsBound (slot s) : Noun.conjuncts f)))) Comparison.AtLeast 1
       unasked s c = case c of
         Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (_ : fs) <- Count.Type.filter n, c == asked s (Noun.conjunction fs) -> Just (Noun.conjunction fs)

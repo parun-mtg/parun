@@ -44,6 +44,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -99,7 +100,7 @@ personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
       [tokenId] -> do
         Spec.assertEqWith s "the Person is suspected, the Detective is not" (suspectedOf poiId gs, suspectedOf tokenId gs) (Just True, Just False)
         Spec.assertEqWith s "the token is a 2/2" (S.powerToughnessOf tokenId gs) (Just (2, 2))
-        Spec.assertEqWith s "a Detective creature" (Projection.cardTypesOf tokenId gs, Projection.subtypesOf tokenId gs) (Set.singleton CardType.Creature, Set.singleton Subtype.Detective)
+        Spec.assertEqWith s "a Detective creature" (Projection.cardTypesOf tokenId gs, Projection.subtypesOf tokenId gs) (Set.singleton CardType.Creature, Set.singleton (Subtype.Listed ListedSubtype.Detective))
         Spec.assertEqWith s "white and blue" (Projection.colorsOf tokenId gs) (Set.fromList [Color.White, Color.Blue])
         Spec.assertEqWith s "CR 111.2: alice created it, so alice controls it" (Projection.controllerOf tokenId gs) (Just S.alice)
       other -> Spec.assertFailure s ("expected exactly one token, got " <> show (Foldable.length other))

@@ -2,10 +2,10 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Subtype's families, Parun.Types.CardType,
--- Parun.Types.Supertype and Parun.Types.AbilityWord against the closed lists
--- data/comprehensive-rules.txt names, so a rules update that adds a type or
+-- Parun.Types.ListedSupertype and Parun.Types.AbilityWord against the closed
+-- lists data/comprehensive-rules.txt names, so a rules update that adds a type or
 -- an ability word turns the suite red until the enum has it; and the printed
--- words Parun.Types.Subtype.subtypeWord and Parun.Oracle.Filter give each
+-- words Parun.Types.ListedSubtype.word and Parun.Oracle.Filter give each
 -- type and colour against the same lists, so none ships without its word.
 module Parun.SubtypeSpec where
 
@@ -28,21 +28,24 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityWord as AbilityWord
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.UnlistedSubtype as UnlistedSubtype
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> n ()
 spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
   Spec.it s "CR 205.2a the card types are exactly CardType" $
     agrees dataRoot s "205.2a" ["The card types are "] (named (enumerate :: [CardType.CardType]))
-  Spec.it s "CR 205.4a the supertypes are exactly Supertype" $
-    agrees dataRoot s "205.4a" ["The supertypes are "] (named ruled)
+  Spec.it s "CR 205.4a the supertypes are exactly ListedSupertype" $
+    agrees dataRoot s "205.4a" ["The supertypes are "] (named (enumerate :: [ListedSupertype.ListedSupertype]))
   Spec.it s "CR 207.2c the ability words are exactly AbilityWord" $
     agrees dataRoot s "207.2c" ["The ability words are "] (named (enumerate :: [AbilityWord.AbilityWord]))
   Spec.it s "CR 205.2a each card type's word is the one the CR prints" $
     printed dataRoot s "205.2a" ["The card types are "] (fmap (Text.toLower . Oracle.Filter.cardTypeWord) enumerate)
   Spec.it s "CR 205.4a each supertype's word is the one the CR prints" $
-    printed dataRoot s "205.4a" ["The supertypes are "] (fmap (Text.toLower . Oracle.Filter.supertypeWord) ruled)
+    printed dataRoot s "205.4a" ["The supertypes are "] (fmap (Text.toLower . Oracle.Filter.supertypeWord . Supertype.Listed) enumerate)
   Spec.it s "CR 105.1 each colour's word is the one the CR prints" $
     printed dataRoot s "105.1." ["There are five colors in the Magic game: "] (fmap (Text.toLower . Oracle.Filter.colorWord) enumerate)
   Foldable.traverse_
@@ -54,7 +57,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
   Foldable.traverse_
     ( \(rule, markers, cardTypes) ->
         Spec.it s ("CR " <> rule <> " each subtype's word is the one the list prints") $
-          printed dataRoot s rule markers (fmap Subtype.subtypeWord (filter (inFamily cardTypes) enumerate))
+          printed dataRoot s rule markers (fmap ListedSubtype.word (filter (inFamily cardTypes) enumerate))
     )
     families
   Spec.it s "a subtype in no CR 205.3 list has its printed word" $
@@ -62,7 +65,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
     Spec.assertEqWith
       s
       "words"
-      (List.sort (fmap Subtype.subtypeWord (Set.toList Subtype.Engine.printedOnly)))
+      (List.sort (fmap UnlistedSubtype.word enumerate))
       ( List.sort
           ( fmap
               Text.pack
@@ -155,15 +158,9 @@ families =
     ("205.3q", ["That battle type is "], [CardType.Battle])
   ]
 
--- A subtype whose correlated card types include all of these, bar
--- Subtype.Engine.printedOnly.
-inFamily :: [CardType.CardType] -> Subtype.Subtype -> Bool
-inFamily cardTypes subtype =
-  Set.isSubsetOf (Set.fromList cardTypes) (Subtype.Engine.correlatedCardTypes subtype) && Subtype.Engine.inRules subtype
-
--- The supertypes but Host, which only an un-card prints.
-ruled :: [Supertype.Supertype]
-ruled = filter (/= Supertype.Host) enumerate
+-- A subtype whose correlated card types include all of these.
+inFamily :: [CardType.CardType] -> ListedSubtype.ListedSubtype -> Bool
+inFamily cardTypes = Set.isSubsetOf (Set.fromList cardTypes) . Subtype.Engine.correlatedCardTypes . Subtype.Listed
 
 enumerate :: (Bounded a, Enum a) => [a]
 enumerate = [minBound .. maxBound]

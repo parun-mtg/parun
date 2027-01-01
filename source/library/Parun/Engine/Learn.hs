@@ -24,6 +24,7 @@ import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LearnMode as LearnMode
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PlayerId as PlayerId
@@ -42,7 +43,7 @@ lessonFromOutside =
     { FromOutsideTheGame.count = 1,
       FromOutsideTheGame.upTo = False,
       FromOutsideTheGame.destination = OutsideDestination.Hand,
-      FromOutsideTheGame.filter = Filter.HasSubtype Subtype.Lesson :: Filter.Filter Keyword.Keyword,
+      FromOutsideTheGame.filter = Filter.HasSubtype (Subtype.Listed ListedSubtype.Lesson) :: Filter.Filter Keyword.Keyword,
       FromOutsideTheGame.reveal = True,
       FromOutsideTheGame.differentIn = Set.empty,
       FromOutsideTheGame.pick = Nothing

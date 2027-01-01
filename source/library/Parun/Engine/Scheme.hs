@@ -10,6 +10,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TypeLine as TypeLine
@@ -25,4 +26,4 @@ isScheme oid gs = maybe False isSchemeFace (Game.faceOf oid gs)
 
 -- | CR 205.4h: is this scheme ongoing?
 isOngoing :: ObjectId.ObjectId -> GameState.GameState -> Bool
-isOngoing oid gs = maybe False (Set.member Supertype.Ongoing . TypeLine.supertypes . Face.typeLine) (Game.faceOf oid gs)
+isOngoing oid gs = maybe False (Set.member (Supertype.Listed ListedSupertype.Ongoing) . TypeLine.supertypes . Face.typeLine) (Game.faceOf oid gs)

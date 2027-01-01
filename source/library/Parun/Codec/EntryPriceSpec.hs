@@ -10,6 +10,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -20,13 +21,13 @@ spec s = Spec.describe s "Parun.Codec.EntryPrice" $ do
     CommonSpec.assertCodec
       s
       EntryPrice.codec
-      (EntryPrice.Reveal (Filter.HasSubtype Subtype.Kithkin))
+      (EntryPrice.Reveal (Filter.HasSubtype (Subtype.Listed ListedSubtype.Kithkin)))
       " {\"type\":\"Reveal\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Kithkin\"}} "
   Spec.it s "Behold (Theorist's Sanctum)" $
     CommonSpec.assertCodec
       s
       EntryPrice.codec
-      (EntryPrice.Behold (Filter.HasSubtype Subtype.Jace))
+      (EntryPrice.Behold (Filter.HasSubtype (Subtype.Listed ListedSubtype.Jace)))
       " {\"type\":\"Behold\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Jace\"}} "
   Spec.it s "ReturnToHand (Rescuer Sphinx)" $
     CommonSpec.assertCodec

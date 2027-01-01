@@ -39,6 +39,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -168,7 +169,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.EachCard (Filter.HasSubtype Subtype.Mountain))
+      (ObjectRef.EachCard (Filter.HasSubtype (Subtype.Listed ListedSubtype.Mountain)))
       " {\"type\":\"EachCard\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Mountain\"}} "
   -- No player, for a rule: CR 607.2a's set is defined by which object exiled the
   -- card. The record carries the pile and the filter (Parun.Codec.EachCardInExiledPileSpec).
@@ -355,7 +356,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) (Filter.HasSubtype Subtype.Zombie) (Quantity.Literal 1)))
+      (ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) (Filter.HasSubtype (Subtype.Listed ListedSubtype.Zombie)) (Quantity.Literal 1)))
       " {\"type\":\"RandomCardInGraveyard\",\"value\":{\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Zombie\"}}} "
   -- Make a Wish's "two cards at random from your graveyard": the count narrows
   -- and the defaulted filter writes no key, the arm above's other half.
@@ -454,7 +455,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "target")) (Filter.HasSubtype Subtype.Equipment) Zone.Battlefield))
+      (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "target")) (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)) Zone.Battlefield))
       " {\"type\":\"AttachedToBound\",\"value\":{\"slot\":\"target\",\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}}} "
   -- CR 607.2a: a granted ability's reference, unbaked and baked.
   Spec.it s "AtGrant" $
@@ -494,7 +495,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "self")) (Filter.HasSubtype Subtype.Equipment) Zone.Battlefield)))
+      (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "self")) (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)) Zone.Battlefield)))
       " {\"type\":\"OneChosenAmong\",\"value\":{\"type\":\"AttachedToBound\",\"value\":{\"slot\":\"self\",\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}}}} "
   -- A tag the decoder does not know is an error rather than a silent slot. The
   -- tag has to be one no arm will ever claim -- @EachOpponent@ stood here until

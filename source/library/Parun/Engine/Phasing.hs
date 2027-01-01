@@ -56,6 +56,7 @@ import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -177,9 +178,9 @@ closeOver candidates hosts gs =
 isAttachment :: GameState.GameState -> ObjectId.ObjectId -> Bool
 isAttachment gs oid =
   let subtypes = Projection.subtypesOf oid gs
-   in Set.member Subtype.Aura subtypes
-        || Set.member Subtype.Equipment subtypes
-        || Set.member Subtype.Fortification subtypes
+   in Set.member (Subtype.Listed ListedSubtype.Aura) subtypes
+        || Set.member (Subtype.Listed ListedSubtype.Equipment) subtypes
+        || Set.member (Subtype.Listed ListedSubtype.Fortification) subtypes
 
 -- CR 702.26e: phasing out ends the live answer. `pid` is an unreachable
 -- fallback.

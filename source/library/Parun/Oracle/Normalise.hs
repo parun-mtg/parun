@@ -20,6 +20,7 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityWord as AbilityWord
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TypeLine as TypeLine
@@ -93,13 +94,13 @@ givenNames line full =
         [word, _] -> [word]
         _ -> []
       own = if planeswalker then fmap subtypeName (TypeLine.subtypes line) else []
-   in if (planeswalker || Set.member Supertype.Legendary (TypeLine.supertypes line)) && not (Text.any (== ',') full)
+   in if (planeswalker || Set.member (Supertype.Listed ListedSupertype.Legendary) (TypeLine.supertypes line)) && not (Text.any (== ',') full)
         then filter (\word -> Set.notMember word ordinaryWords || Foldable.elem word own) (stem : first)
         else []
 
 -- | The lowercase words 'givenNames' leaves alone.
 ordinaryWords :: Set.Set Text.Text
-ordinaryWords = Set.fromList (fmap Text.pack ["a", "an", "the", "space"] <> fmap subtypeName [minBound .. maxBound])
+ordinaryWords = Set.fromList (fmap Text.pack ["a", "an", "the", "space"] <> fmap subtypeName Subtype.every)
 
 -- | A subtype's word in lowercase.
 subtypeName :: Subtype.Subtype -> Text.Text

@@ -75,6 +75,8 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -316,9 +318,9 @@ mountainFace =
   minimalFace
     { Face.typeLine =
         TypeLine.MkTypeLine
-          (Set.singleton Supertype.Basic)
+          (Set.singleton (Supertype.Listed ListedSupertype.Basic))
           (Set.singleton CardType.Land)
-          [Subtype.Mountain]
+          [Subtype.Listed ListedSubtype.Mountain]
     }
 
 baseFaceJson :: String
@@ -354,7 +356,7 @@ populatedFace =
       Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless Affected.Attached Nothing Nothing Nothing)],
       Face.objectRestrictions = [ObjectRestriction.MkObjectRestriction RestrictedAction.Sacrifice Affected.Attached Nothing],
       Face.untapRestrictions = [UntapRestriction.MkUntapRestriction Affected.Attached UntapHold.Forbidden Nothing],
-      Face.attachRestrictions = [AttachRestriction.MkAttachRestriction Affected.Attached (Filter.HasSubtype Subtype.Aura) Nothing Nothing],
+      Face.attachRestrictions = [AttachRestriction.MkAttachRestriction Affected.Attached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) Nothing Nothing],
       Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put Affected.Attached (Just CounterKind.MinusOneMinusOne)],
       Face.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached Filter.Codec.everyActivation {ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility} Nothing],
       Face.entryRestrictions = [EntryRestriction.MkEntryRestriction Affected.Attached (Set.singleton Zone.Graveyard)],
@@ -571,7 +573,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.attachRestrictions = [AttachRestriction.MkAttachRestriction Affected.Attached (Filter.HasSubtype Subtype.Aura) Nothing Nothing]}
+        baseFace {Face.attachRestrictions = [AttachRestriction.MkAttachRestriction Affected.Attached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) Nothing Nothing]}
         (CommonSpec.withMembers baseFaceJson "\"attachRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}}]")
     Spec.it s "counterRestrictions" $
       CommonSpec.assertJsonCodec

@@ -169,6 +169,7 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -1741,7 +1742,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- the Goblins it devoured, which it can (Voracious Dragon).
     chomper <- S.printingOf s registry "Marrow Chomper"
     let drawingBy quantity = (S.combinedFace chomper) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) quantity Nothing Nothing Nothing Nothing False))]}
-        goblins = Filter.Type.HasSubtype Subtype.Goblin
+        goblins = Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Goblin)
         countOf scope filter_ = Quantity.Type.Count (Count.Type.MkCount scope filter_ Aggregation.Members)
         battlefield = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
     Spec.assertBool s (not (cardOffends (drawingBy (countOf (Scope.OverBound BoundReading.AsBound Binding.devoured) goblins)))) "a devour trigger counting the Goblins it devoured is accepted"

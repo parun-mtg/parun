@@ -12,6 +12,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -31,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.Splice" $ do
       s
       codec
       ( Splice.MkSplice
-          { Splice.onto = Filter.HasSubtype Subtype.Arcane,
+          { Splice.onto = Filter.HasSubtype (Subtype.Listed ListedSubtype.Arcane),
             Splice.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Red)]), Cost.components = []}
           }
       )

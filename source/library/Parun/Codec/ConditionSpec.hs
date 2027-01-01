@@ -20,6 +20,7 @@ import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.NumberClass as NumberClass
 import qualified Parun.Types.Phase as Phase
@@ -120,5 +121,5 @@ zeroSwamps :: Count.Count Quantity.Quantity
 zeroSwamps =
   Count.MkCount
     (Scope.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.Opponent)))
-    (Filter.HasSubtype Subtype.Swamp)
+    (Filter.HasSubtype (Subtype.Listed ListedSubtype.Swamp))
     Aggregation.Members

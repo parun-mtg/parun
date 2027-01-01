@@ -55,6 +55,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.KickerDecision as KickerDecision
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpponentPurpose as OpponentPurpose
@@ -241,7 +242,7 @@ copySpellSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
         (mimicryId, board) = S.addHandCard mimicry S.alice withCrumb
         cast1 = snd (Engine.runGamePure S.identityAnswer board (S.cast S.alice divinationId))
         cast2 = snd (Engine.runGamePure promisesCarol cast1 (S.cast S.alice crumbId))
-        foods gs = Foldable.length (filter (\o -> Set.member Subtype.Food (Projection.subtypesOf o gs)) (Game.zoneMembers Zone.Battlefield S.carol gs))
+        foods gs = Foldable.length (filter (\o -> Set.member (Subtype.Listed ListedSubtype.Food) (Projection.subtypesOf o gs)) (Game.zoneMembers Zone.Battlefield S.carol gs))
     case (topOfStack cast1, topOfStack cast2) of
       (Just divinationSpell, Just crumbSpell) | divinationSpell /= crumbSpell -> do
         let cast3 = snd (Engine.runGamePure (aimMimicry divinationSpell crumbSpell) cast2 (S.cast S.alice mimicryId))

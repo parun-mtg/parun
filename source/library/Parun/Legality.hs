@@ -56,6 +56,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Legality as Legality
 import qualified Parun.Types.LegalityTable as LegalityTable
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.Printing as Printing
@@ -569,7 +570,7 @@ cardsIn deck =
 basicLand :: Card.Type.Card -> Bool
 basicLand card =
   let typeLine = Face.typeLine (Card.combined card)
-   in Set.member Supertype.Basic (TypeLine.supertypes typeLine) && Set.member CardType.Land (TypeLine.types typeLine)
+   in Set.member (Supertype.Listed ListedSupertype.Basic) (TypeLine.supertypes typeLine) && Set.member CardType.Land (TypeLine.types typeLine)
 
 -- | Everything wrong with a deck list, as lines a person can read: its bad
 -- lines, then its deck's violations of the format asked for or its header

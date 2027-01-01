@@ -96,6 +96,7 @@ import qualified Parun.Types.LearnMode as LearnMode
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -347,13 +348,13 @@ spec s registry = Spec.describe s "Bot" $ do
     let creatureTypes = drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType Nothing)
     Spec.assertBool s (Foldable.all Engine.Subtype.isCreatureType creatureTypes) "every creature type drawn is one"
     Spec.assertGtWith s "creature types" (Set.size creatureTypes) 100
-    Spec.assertEqWith s "basic land types" (drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.BasicLandType Nothing)) (Set.fromList [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
+    Spec.assertEqWith s "basic land types" (drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.BasicLandType Nothing)) (Set.fromList [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest])
     -- CR 205.3i: March from Velis Vel names a land type that is not basic.
     let nonbasicLandTypes = drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.NonbasicLandType Nothing)
     Spec.assertBool s (Foldable.all (\t -> Engine.Subtype.isLandType t && not (Engine.Subtype.isBasicLandType t)) nonbasicLandTypes) "every nonbasic land type drawn is one"
     Spec.assertGtWith s "nonbasic land types" (Set.size nonbasicLandTypes) 1
     -- CR 614.12a: Eclipsed Realms lists its types, and only those are drawn.
-    Spec.assertEqWith s "listed creature types" (drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType (Just (Subtype.Kithkin :| [Subtype.Treefolk])))) (Set.fromList [Subtype.Kithkin, Subtype.Treefolk])
+    Spec.assertEqWith s "listed creature types" (drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType (Just (Subtype.Listed ListedSubtype.Kithkin :| [Subtype.Listed ListedSubtype.Treefolk])))) (Set.fromList [Subtype.Listed ListedSubtype.Kithkin, Subtype.Listed ListedSubtype.Treefolk])
 
   -- CR 118.1 / 601.2h / 608.2d: Zameck Guildmage's counter from any bearer;
   -- Novijen Sages' two from among bearers of 2 and 1, any way that adds up;

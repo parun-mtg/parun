@@ -75,6 +75,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
@@ -166,7 +167,7 @@ attachedWord face =
       becomes = do
         Effect.Type.ModifyTarget m <- Foldable.concatMap (Foldable.concatMap (Foldable.toList . Mode.allEffects) . Modal.modes . ActivatedAbility.modal) (Face.activatedAbilities face)
         Modification.Subtype _ subtype <- [ModifyTarget.modification m]
-        Monad.guard (subtype == Subtype.Equipment && ModifyTarget.ref m == ObjectRef.InSlot Target.selfSlot)
+        Monad.guard (subtype == Subtype.Listed ListedSubtype.Equipment && ModifyTarget.ref m == ObjectRef.InSlot Target.selfSlot)
         [subtype]
    in Continuous.attachedWord (Set.fromList (TypeLine.subtypes (Face.typeLine face) <> becomes)) bestowed
 

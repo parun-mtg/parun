@@ -39,6 +39,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
@@ -196,7 +197,7 @@ chamberAnswer opponent pick p = case p of
 -- card name", which is a supertype and a card type together (CR 205.4a: a basic
 -- land card is the one carrying both).
 nonBasicLandName :: Filter.Type.Filter Keyword.Keyword
-nonBasicLandName = Filter.Type.Not (Filter.Type.And [Filter.Type.HasSupertype Supertype.Basic, Filter.Type.HasCardType CardType.Land])
+nonBasicLandName = Filter.Type.Not (Filter.Type.And [Filter.Type.HasSupertype (Supertype.Listed ListedSupertype.Basic), Filter.Type.HasCardType CardType.Land])
 
 -- The one object that reached the battlefield between two states -- the Chamber
 -- itself, whose id the cast never handed back (CR 400.7 mints a new one).

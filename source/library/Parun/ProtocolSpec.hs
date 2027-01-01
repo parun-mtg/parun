@@ -113,6 +113,7 @@ import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LearnMode as LearnMode
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.ManaCost as ManaCost
@@ -177,6 +178,7 @@ import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.Undoing as Undoing
+import qualified Parun.Types.UnlistedSubtype as UnlistedSubtype
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 
@@ -371,21 +373,21 @@ spec s registry = Spec.describe s "Protocol" $ do
         basic = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.BasicLandType Nothing
         creature = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.CreatureType Nothing
         walker = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.PlaneswalkerType Nothing
-        listed = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.CreatureType (Just (Subtype.Treefolk :| [Subtype.Kithkin]))
+        listed = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.CreatureType (Just (Subtype.Listed ListedSubtype.Treefolk :| [Subtype.Listed ListedSubtype.Kithkin]))
         families = Set.fromList [WordFamily.BasicLandType, WordFamily.Color]
         forbidden = Set.singleton (TextWord.ColorWord Color.Black)
         swap = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) families (NewWord.Another forbidden))
     Spec.assertEqWith s "CR 201.4a a name's restriction, beside its source" (field "source" naming, fmap Codec.Reply.toValue (field "filter" naming)) (Just (PromptOffer.object Protocol.namer o7), Just (Codec.encode (Codec.Filter.codec Codec.Keyword.codec) restriction))
     Spec.assertEqWith s "CR 101.4b the names earlier choosers chose" (field "earlier" naming) (Just (R.Array [R.Array [R.Text (Text.pack "1"), R.Text (Text.pack "Hill Giant")]]))
-    Spec.assertEqWith s "CR 305.6 the basic land types" (options basic) (Right [Subtype.Forest, Subtype.Island, Subtype.Mountain, Subtype.Plains, Subtype.Swamp])
+    Spec.assertEqWith s "CR 305.6 the basic land types" (options basic) (Right [Subtype.Listed ListedSubtype.Forest, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Swamp])
     Spec.assertEqWith s "CR 205.3m every creature type" (fmap Set.fromList (options creature)) (Right Engine.Subtype.everyCreatureType)
-    Spec.assertEqWith s "CR 205.3j every planeswalker type" (fmap Set.fromList (options walker)) (Right (Set.fromList (filter Engine.Subtype.isPlaneswalkerType Engine.Subtype.everyInRules)))
+    Spec.assertEqWith s "CR 205.3j every planeswalker type" (fmap Set.fromList (options walker)) (Right (Set.fromList (filter Engine.Subtype.isPlaneswalkerType Subtype.everyListed)))
     Spec.assertBool s (either (const False) (Foldable.all (Offered.withinOffer creature)) (options creature)) "every creature type within the offer"
-    Spec.assertBool s (not (Foldable.any (Offered.withinOffer creature) [Subtype.Clamfolk, Subtype.Die])) "CR 205.3m no un-set creature type within the offer"
-    Spec.assertBool s (not (Foldable.any (Offered.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Another Set.empty))) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
-    Spec.assertEqWith s "CR 612.2 a swap to the one word a card names, any creature type replaced" (fmap (Offered.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire)))) [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Vampire, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Elf), (TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Vampire)]) [True, True, False, False]
-    Spec.assertEqWith s "CR 614.12a only the creature types a card lists" (options listed) (Right [Subtype.Kithkin, Subtype.Treefolk])
-    Spec.assertBool s (not (Offered.withinOffer listed Subtype.Goblin)) "a creature type off the list is outside the offer"
+    Spec.assertBool s (not (Foldable.any (Offered.withinOffer creature) [Subtype.Unlisted UnlistedSubtype.Clamfolk, Subtype.Unlisted UnlistedSubtype.Die])) "CR 205.3m no un-set creature type within the offer"
+    Spec.assertBool s (not (Foldable.any (Offered.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Another Set.empty))) [(TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Elf), TextWord.SubtypeWord (Subtype.Unlisted UnlistedSubtype.Clamfolk)), (TextWord.SubtypeWord (Subtype.Unlisted UnlistedSubtype.Die), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Elf))])) "CR 612.2 nor a word a creature-type swap may name"
+    Spec.assertEqWith s "CR 612.2 a swap to the one word a card names, any creature type replaced" (fmap (Offered.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire))))) [(TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Goblin), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire)), (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire)), (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Goblin), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Elf)), (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Island), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire))]) [True, True, False, False]
+    Spec.assertEqWith s "CR 614.12a only the creature types a card lists" (options listed) (Right [Subtype.Listed ListedSubtype.Kithkin, Subtype.Listed ListedSubtype.Treefolk])
+    Spec.assertBool s (not (Offered.withinOffer listed (Subtype.Listed ListedSubtype.Goblin))) "a creature type off the list is outside the offer"
     Spec.assertEqWith s "CR 612.2 a swap's families and forbidden words, beside its source and slot" (fmap (\key -> field key swap) ["source", "slot", "families", "forbidden"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Text (Text.pack "target")), Just (R.Array [R.Text (Text.pack "BasicLandType"), R.Text (Text.pack "Color")]), Just (Reply.encode (Reply.list Reply.textWord) Protocol.namer [TextWord.ColorWord Color.Black])]
 
   Spec.it s "CR 117.1 only an action on the menu is within a priority prompt's offer" $ do
@@ -923,12 +925,12 @@ spec s registry = Spec.describe s "Protocol" $ do
     let oid = ObjectId.MkObjectId 1
         creature = Prompt.ChooseSubtype (Decider.MkDecider S.alice) S.alice oid SubtypeFamily.CreatureType Nothing
         basicLand = Prompt.ChooseSubtype (Decider.MkDecider S.alice) S.alice oid SubtypeFamily.BasicLandType Nothing
-        replies = [Protocol.encodeAnswer creature Subtype.Island, Protocol.encodeAnswer creature Subtype.Goblin, Protocol.encodeAnswer basicLand Subtype.Goblin, Protocol.encodeAnswer basicLand Subtype.Swamp]
+        replies = [Protocol.encodeAnswer creature (Subtype.Listed ListedSubtype.Island), Protocol.encodeAnswer creature (Subtype.Listed ListedSubtype.Goblin), Protocol.encodeAnswer basicLand (Subtype.Listed ListedSubtype.Goblin), Protocol.encodeAnswer basicLand (Subtype.Listed ListedSubtype.Swamp)]
         ((chosen, _), sent) = overTheLine replies gs ((,) <$> Game.choose creature <*> Game.choose basicLand)
         refused = Just (Text.pack "not an answer the prompt offers")
     Spec.assertEqWith s "CR 205.3m creature type problems" (problemsOf "ChooseCreatureType" sent) [Nothing, refused]
     Spec.assertEqWith s "CR 305.6 basic land type problems" (problemsOf "ChooseBasicLandType" sent) [Nothing, refused]
-    Spec.assertEqWith s "the second answers stand" chosen (Subtype.Goblin, Subtype.Swamp)
+    Spec.assertEqWith s "the second answers stand" chosen (Subtype.Listed ListedSubtype.Goblin, Subtype.Listed ListedSubtype.Swamp)
 
   Spec.it s "CR 601.2h counters removed past the cost are refused and asked again" $ do
     gs <- started s registry

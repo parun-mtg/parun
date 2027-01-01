@@ -96,6 +96,7 @@ import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
@@ -1560,7 +1561,7 @@ waysOf symbol = case symbol of
   ManaSymbol.Generic n -> [(Nothing, n, 0)]
   -- CR 107.4h: ONE way, and a typed demand rather than a generic count, since
   -- generic-mana reductions don't affect {S} costs.
-  ManaSymbol.Snow -> [(Just ((ofTypes everyManaType) {demandTags = Set.singleton (ProductionTag.Supertype Supertype.Snow)}), 0, 0)]
+  ManaSymbol.Snow -> [(Just ((ofTypes everyManaType) {demandTags = Set.singleton (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow))}), 0, 0)]
   -- Unreachable in payment: substituteX removes every Variable before canPay.
   ManaSymbol.Variable -> [(Nothing, 0, 0)]
   -- CR 601.2h / 609.4b: generic mana, which only mana actually of these types

@@ -64,6 +64,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -164,7 +165,7 @@ apart a b =
 -- | One thing said of the copy.
 excepted :: Grammar [Modification] -> Voice -> Grammar [Exception]
 excepted quotation voice =
-  let legendary = Set.singleton Supertype.Legendary
+  let legendary = Set.singleton (Supertype.Listed ListedSupertype.Legendary)
       its = case number voice of
         Oracle.Filter.Singular -> "its"
         Oracle.Filter.Plural -> "their"

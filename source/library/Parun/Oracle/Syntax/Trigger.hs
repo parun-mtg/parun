@@ -127,6 +127,8 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaSpecification as ManaSpecification
@@ -413,8 +415,8 @@ qualified =
         TriggerCondition.Leaves t | LeavingPermanent.Matching g <- LeavesTrigger.permanent t -> fmap ((,) (TriggerCondition.Leaves t {LeavesTrigger.permanent = LeavingPermanent.Self})) (ofOwn g)
         _ -> Nothing
       wearing words_ kinds = Grammar.exactly words_ (Filter.HasAttached kinds)
-      aura = Filter.HasSubtype Subtype.Aura
-      equipment = Filter.HasSubtype Subtype.Equipment
+      aura = Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)
+      equipment = Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)
       kind = Cost.single Noun.Permanent
       denied :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
       denied = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)
@@ -752,11 +754,11 @@ once =
       turnedUp verb rest = Grammar.exactly ("you " <> verb <> Reference.self <> rest) (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self)
       -- Any permanent "dies" (CR 700.4), but of a source's own death Oracle
       -- text says so only for a creature or a Vehicle.
-      said wanted g = g {Grammar.render = \s a -> Monad.guard (Foldable.any (\f -> Set.member f (Scope.kinds s)) [Filter.HasCardType CardType.Creature, Filter.HasSubtype Subtype.Vehicle] == wanted) *> Grammar.render g s a}
+      said wanted g = g {Grammar.render = \s a -> Monad.guard (Foldable.any (\f -> Set.member f (Scope.kinds s)) [Filter.HasCardType CardType.Creature, Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle)] == wanted) *> Grammar.render g s a}
    in Grammar.choice
         [ Befalling.own "enters" enters,
           -- What an Aura enters attached to is one anyway (CR 303.4g).
-          Grammar.admitting (\scope _ -> Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds scope)) (Befalling.about [Target.hostSlot] (Befalling.own "enters attached to a creature" enters)),
+          Grammar.admitting (\scope _ -> Set.member (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) (Scope.kinds scope)) (Befalling.about [Target.hostSlot] (Befalling.own "enters attached to a creature" enters)),
           Scope.rarely (Befalling.own "enter" enters),
           said True (left "dies" dying),
           said False (left "is put into a graveyard from the battlefield" dying),
@@ -1480,7 +1482,7 @@ acting =
             (" a spell", [StackObjectKind.Spell], Nothing),
             (" an ability", [StackObjectKind.ActivatedAbility, StackObjectKind.TriggeredAbility], Nothing),
             (" an instant or sorcery spell", [StackObjectKind.Spell], Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery])),
-            (" an Aura spell", [StackObjectKind.Spell], Just (Filter.HasSubtype Subtype.Aura))
+            (" an Aura spell", [StackObjectKind.Spell], Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)))
           ]
         (whose, relation) <- [("", PlayerRelation.AnyPlayer), (" you control", PlayerRelation.You), (" an opponent controls", PlayerRelation.Opponent)]
         (often, frequency) <- [("", TriggerFrequency.EveryTime), (" for the first time each turn", TriggerFrequency.FirstTimeEachTurn)]
@@ -2071,7 +2073,7 @@ doing =
       played_ = Befalling.noting (\s -> s {Scope.called = [Text.pack "card"]}) . Befalling.about [Trigger.castSpell]
       land = Filter.HasCardType CardType.Land
       -- "An Island" is a land (CR 205.3i).
-      landed = Foldable.any (\g -> case g of Filter.HasSubtype t -> Foldable.elem t [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest, Subtype.Desert]; _ -> False) . Noun.conjuncts
+      landed = Foldable.any (\g -> case g of Filter.HasSubtype t -> Foldable.elem t [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest, Subtype.Listed ListedSubtype.Desert]; _ -> False) . Noun.conjuncts
       played = playedBy PlayerRelation.You
       playedBy relation from f = TriggerCondition.PlayerPlaysLand PlaysLand.MkPlaysLand {PlaysLand.player = relation, PlaysLand.from = from, PlaysLand.filter = f, PlaysLand.thisWay = False}
       cast zone f = TriggerCondition.SpellCast (SpellCast.matching f) {SpellCast.zone = zone}
@@ -2088,7 +2090,7 @@ doing =
           (Grammar.before who (Cost.articled Noun.Permanent))
       -- CR 601.1a: played or cast, a card and no copy of one.
       card zone = TriggerCondition.AnyOf [played zone (Filter.And []), cast zone (Filter.And [Filter.IsCard, yours])]
-      legendary = Filter.HasSupertype Supertype.Legendary
+      legendary = Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary)
       -- CR 111.2: a token is created under its owner's control.
       created batching f = TriggerCondition.Enters (EntersTrigger.matching (Noun.conjunction (Noun.conjuncts f <> [owned]))) {EntersTrigger.excluding = Set.singleton Zone.Stack, EntersTrigger.batching = batching}
       owned = Filter.HeldBy Holder.Owner you

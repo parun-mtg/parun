@@ -15,6 +15,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
@@ -69,7 +70,7 @@ keywords face =
    in min 2 (toInteger (Set.size (Set.intersection good (Face.keywordSet face))))
 
 isBasic :: Face.Face Card.Card -> Bool
-isBasic face = EngineCard.isLand face && Set.member Supertype.Basic (TypeLine.supertypes (Face.typeLine face))
+isBasic face = EngineCard.isLand face && Set.member (Supertype.Listed ListedSupertype.Basic) (TypeLine.supertypes (Face.typeLine face))
 
 isOf :: CardType.CardType -> Face.Face Card.Card -> Bool
 isOf cardType = Set.member cardType . TypeLine.types . Face.typeLine

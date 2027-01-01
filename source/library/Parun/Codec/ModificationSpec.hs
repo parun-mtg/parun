@@ -47,6 +47,8 @@ import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
@@ -192,7 +194,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.LandSubtype ChangeMode.Replace Subtype.Mountain)
+      (Modification.LandSubtype ChangeMode.Replace (Subtype.Listed ListedSubtype.Mountain))
       " {\"type\":\"LandSubtype\",\"value\":{\"mode\":\"Replace\",\"subtype\":\"Mountain\"}} "
   -- The mode and family only: the subtype is read from the effect's source at
   -- projection time, so it is not on the wire.
@@ -213,21 +215,21 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.LandSubtype ChangeMode.InAddition Subtype.Swamp)
+      (Modification.LandSubtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Swamp))
       " {\"type\":\"LandSubtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Swamp\"}} "
   -- layer 4, CR 205.1a set (Turn to Frog -> Frog).
   Spec.it s "CreatureSubtype Replace" $
     CommonSpec.assertCodec
       s
       codec
-      (Modification.CreatureSubtype ChangeMode.Replace Subtype.Frog)
+      (Modification.CreatureSubtype ChangeMode.Replace (Subtype.Listed ListedSubtype.Frog))
       " {\"type\":\"CreatureSubtype\",\"value\":{\"mode\":\"Replace\",\"subtype\":\"Frog\"}} "
   -- layer 4, CR 205.1b add (Life and Limb -> Saproling).
   Spec.it s "CreatureSubtype InAddition" $
     CommonSpec.assertCodec
       s
       codec
-      (Modification.CreatureSubtype ChangeMode.InAddition Subtype.Saproling)
+      (Modification.CreatureSubtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Saproling))
       " {\"type\":\"CreatureSubtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Saproling\"}} "
   -- layer 4, CR 205.1b add over the whole of CR 205.3m (Wings of Velis Vel).
   Spec.it s "AddEverySubtype" $
@@ -257,14 +259,14 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.Subtype ChangeMode.InAddition Subtype.Food)
+      (Modification.Subtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Food))
       " {\"type\":\"Subtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Food\"}} "
   -- layer 4, CR 205.1a set outside the land and creature families.
   Spec.it s "Subtype Replace" $
     CommonSpec.assertCodec
       s
       codec
-      (Modification.Subtype ChangeMode.Replace Subtype.Gideon)
+      (Modification.Subtype ChangeMode.Replace (Subtype.Listed ListedSubtype.Gideon))
       " {\"type\":\"Subtype\",\"value\":{\"mode\":\"Replace\",\"subtype\":\"Gideon\"}} "
   -- layer 4, CR 205.1a removal (Haunted Plate Mail). A different subtype from
   -- the add above, so a codec that crossed the two cannot pass both.
@@ -272,7 +274,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.RemoveSubtype Subtype.Equipment)
+      (Modification.RemoveSubtype (Subtype.Listed ListedSubtype.Equipment))
       " {\"type\":\"RemoveSubtype\",\"value\":\"Equipment\"} "
   -- layer 4, CR 205.1a set (Song of the Dryads -> land). A different card type
   -- from the add below, so a codec that crossed the two modes cannot pass both.
@@ -301,21 +303,21 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.AddSupertype Supertype.Legendary)
+      (Modification.AddSupertype (Supertype.Listed ListedSupertype.Legendary))
       " {\"type\":\"AddSupertype\",\"value\":\"Legendary\"} "
   -- layer 4, CR 205.4b removal (Arcum's Weathervane -> no longer snow).
   Spec.it s "RemoveSupertype" $
     CommonSpec.assertCodec
       s
       codec
-      (Modification.RemoveSupertype Supertype.Snow)
+      (Modification.RemoveSupertype (Supertype.Listed ListedSupertype.Snow))
       " {\"type\":\"RemoveSupertype\",\"value\":\"Snow\"} "
   -- layer 3, CR 612 (Magical Hack: from -> to).
   Spec.it s "ChangeWord" $
     CommonSpec.assertCodec
       s
       codec
-      (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Mountain) (TextWord.SubtypeWord Subtype.Island)))
+      (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Mountain)) (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Island))))
       " {\"type\":\"ChangeWord\",\"value\":{\"from\":{\"type\":\"Mountain\"},\"to\":{\"type\":\"Island\"}}} "
   -- layer 3, CR 612.1 (Swirl the Mists: every colour word -> the chosen one).
   Spec.it s "ChosenColorWord" $
@@ -426,7 +428,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.AddNamesMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype Supertype.Legendary)]))
+      (Modification.AddNamesMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary))]))
       " {\"type\":\"AddNamesMatching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"Not\",\"value\":{\"type\":\"HasSupertype\",\"value\":\"Legendary\"}}]}} "
   -- layer 3, CR 612.6: Volrath's Shapeshifter's "full text of that card",
   -- here with no text of its own beside it.
@@ -493,7 +495,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle), (TapKeyword.Saddle, Filter.HasSubtype Subtype.Mount)]) (TapCount.GreaterBy 2))
+      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle)), (TapKeyword.Saddle, Filter.HasSubtype (Subtype.Listed ListedSubtype.Mount))]) (TapCount.GreaterBy 2))
       " {\"type\":\"TapsCounting\",\"value\":{\"keywords\":[{\"keyword\":\"Crew\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"}},{\"keyword\":\"Saddle\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Mount\"}}],\"count\":{\"type\":\"GreaterBy\",\"value\":2}}} "
   -- Interface Ace's "saddles Mounts and crews Vehicles using its toughness
   -- rather than its power".
@@ -501,7 +503,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle), (TapKeyword.Saddle, Filter.HasSubtype Subtype.Mount)]) TapCount.UsingToughness)
+      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle)), (TapKeyword.Saddle, Filter.HasSubtype (Subtype.Listed ListedSubtype.Mount))]) TapCount.UsingToughness)
       " {\"type\":\"TapsCounting\",\"value\":{\"keywords\":[{\"keyword\":\"Crew\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"}},{\"keyword\":\"Saddle\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Mount\"}}],\"count\":{\"type\":\"UsingToughness\"}}} "
   -- CR 702.184a: Sulu, Heroic Helmsman's "stations Spacecraft and crews
   -- Vehicles as though his power were tripled".
@@ -509,7 +511,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle), (TapKeyword.Station, Filter.HasSubtype Subtype.Spacecraft)]) (TapCount.Multiplied 3))
+      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle)), (TapKeyword.Station, Filter.HasSubtype (Subtype.Listed ListedSubtype.Spacecraft))]) (TapCount.Multiplied 3))
       " {\"type\":\"TapsCounting\",\"value\":{\"keywords\":[{\"keyword\":\"Crew\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"}},{\"keyword\":\"Station\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Spacecraft\"}}],\"count\":{\"type\":\"Multiplied\",\"value\":3}}} "
   -- Alchemy's "intensifies by 1" (Static Discharge).
   Spec.it s "Intensify" $

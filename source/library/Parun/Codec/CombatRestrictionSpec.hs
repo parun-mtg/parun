@@ -29,6 +29,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
@@ -169,7 +170,7 @@ anotherGiant =
         ( Quantity.Count
             ( Count.MkCount
                 (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-                (Filter.And [Filter.HasSubtype Subtype.Giant, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+                (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Giant), Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
                 Aggregation.Members
             )
         )

@@ -53,6 +53,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
@@ -139,7 +140,7 @@ seatEnteringAura seat batch oid = do
   gs <- State.get
   let unattached = Maybe.isNothing (Game.lookupObject oid gs >>= Object.attachedTo)
   case Projection.controllerOf oid gs of
-    Just controller | unattached && Set.member Subtype.Aura (Projection.subtypesOf oid gs) -> do
+    Just controller | unattached && Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf oid gs) -> do
       let -- CR 608.2f: nor is what entered beside this one attached yet. Proved
           -- by the scenario
           -- aura/cr-303-4f-a-copy-of-daybreak-coronet-cannot-enchant-what-only-a-returning-aura-enchants.

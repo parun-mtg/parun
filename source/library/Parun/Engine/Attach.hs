@@ -36,6 +36,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -144,7 +145,7 @@ attachmentBySubtype equippable subtypes src destination gs =
             Just oid | Set.member CardType.Land (Projection.cardTypesOf oid gs) -> Just (Recipient.ToObject oid)
             _ -> Nothing
       answers = do
-        (subtype, answer) <- [(Subtype.Aura, asAura), (Subtype.Equipment, asEquipment), (Subtype.Fortification, asFortification)]
+        (subtype, answer) <- [(Subtype.Listed ListedSubtype.Aura, asAura), (Subtype.Listed ListedSubtype.Equipment, asEquipment), (Subtype.Listed ListedSubtype.Fortification, asFortification)]
         Monad.guard (Set.member subtype subtypes)
         pure answer
    in Traversable.sequenceA answers >>= Maybe.listToMaybe
@@ -196,7 +197,7 @@ attachableWithLastKnown player src host before =
         Nothing -> Maybe.isJust (attachmentFor src (Recipient.ToObject host) gs)
         Just _ ->
           src /= host
-            && Set.member Subtype.Aura (Projection.subtypesOf src gs)
+            && Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf src gs)
             && not (Projection.isCreatureOf src gs)
             && Maybe.maybe
               False

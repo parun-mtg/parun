@@ -56,6 +56,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.Measures as Measures
@@ -149,7 +150,7 @@ picks =
       among = Grammar.partial (Just . made) (\ps -> Monad.mfilter ((== ps) . made) (apart ps))
       swapped = Grammar.partial (\(a, b) -> Just (b, a)) (\(a, b) -> Just (b, a))
       -- CR 305.6, CR 110.4.
-      lands = fmap Filter.HasSubtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
+      lands = fmap Filter.HasSubtype [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest]
       permanents = fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker]
       of_ fs words_ = Grammar.partial (\base -> Just (base, fs)) (\(base, gs) -> Monad.guard (gs == fs) *> Just base) (Grammar.before "a " (Grammar.after one words_))
       -- "Up to one permanent with mana value 3 or greater from among permanents your
@@ -160,7 +161,7 @@ picks =
           (\ps -> case ps of [((n, f), Nothing)] | (base@(_ : _), rest@(_ : _)) <- List.partition Noun.isHeld (Noun.conjuncts f) -> Just ((n, Noun.conjunction rest), Noun.conjunction base); _ -> Nothing)
           (Grammar.both Picking.numbers (Grammar.before " from among " every))
       -- CR 700.8: up to one of each.
-      party base = fmap (\t -> ((HowMany.UpTo (Just (Quantity.Literal 1)), Noun.conjunction (Noun.conjuncts base <> [Filter.HasSubtype t])), Nothing)) [Subtype.Cleric, Subtype.Rogue, Subtype.Warrior, Subtype.Wizard] :: [Pick]
+      party base = fmap (\t -> ((HowMany.UpTo (Just (Quantity.Literal 1)), Noun.conjunction (Noun.conjuncts base <> [Filter.HasSubtype t])), Nothing)) [Subtype.Listed ListedSubtype.Cleric, Subtype.Listed ListedSubtype.Rogue, Subtype.Listed ListedSubtype.Warrior, Subtype.Listed ListedSubtype.Wizard] :: [Pick]
    in Grammar.choice
         [ Grammar.mentioning "a party from " (Grammar.partial (Just . party) (\ps -> Monad.guard (party (common ps) == ps) *> Just (common ps)) (Grammar.before "a party from among " every)),
           among (swapped (Grammar.both types (Grammar.before " from among the " every))),

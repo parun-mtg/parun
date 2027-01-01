@@ -15,6 +15,7 @@ import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PreventAllDamage as PreventAllDamage
@@ -129,7 +130,7 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
           { PreventAllDamage.duration = Duration.UntilEndOfTurn,
             PreventAllDamage.kind = Just DamageKind.Combat,
             PreventAllDamage.ref = Nothing,
-            PreventAllDamage.whatRecipient = Just (Filter.HasSubtype Subtype.Dog),
+            PreventAllDamage.whatRecipient = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Dog)),
             PreventAllDamage.whoRecipient = Nothing,
             PreventAllDamage.direction = DamageDirection.DealtTo,
             PreventAllDamage.chosenSource = Nothing,
@@ -150,7 +151,7 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
           { PreventAllDamage.duration = Duration.UntilEndOfTurn,
             PreventAllDamage.kind = Nothing,
             PreventAllDamage.ref = Nothing,
-            PreventAllDamage.whatRecipient = Just (Filter.HasSubtype Subtype.Dog),
+            PreventAllDamage.whatRecipient = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Dog)),
             PreventAllDamage.whoRecipient = Just PlayerRelation.You,
             PreventAllDamage.direction = DamageDirection.DealtTo,
             PreventAllDamage.chosenSource = Nothing,

@@ -7,4 +7,4 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Subtype as Subtype
 
 codec :: Codec.Codec Subtype.Subtype
-codec = Arm.enum
+codec = Arm.enumWith Subtype.name Subtype.every

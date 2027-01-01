@@ -21,6 +21,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
@@ -49,7 +50,7 @@ controlledOf subtype pid gs =
 -- numbers lit up on the printings (data/scenarios/attraction's
 -- cr-701-52a-an-attraction-that-is-no-longer-an-artifact-is-not-visited).
 visited :: PlayerId.PlayerId -> Natural.Natural -> GameState.GameState -> Set.Set ObjectId.ObjectId
-visited pid result gs = Set.fromList (filter (\oid -> Set.member result (Game.lightsOf oid gs)) (controlledOf Subtype.Attraction pid gs))
+visited pid result gs = Set.fromList (filter (\oid -> Set.member result (Game.lightsOf oid gs)) (controlledOf (Subtype.Listed ListedSubtype.Attraction) pid gs))
 
 -- | CR 701.51b: move the top card of this player's Attraction deck onto the
 -- battlefield under their control. GameEvent.PlayerActed is recorded only when

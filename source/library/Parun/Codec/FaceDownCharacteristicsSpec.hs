@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TypeLine as TypeLine
 
@@ -34,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.FaceDownCharacteristics" $ do
             TypeLine.MkTypeLine
               { TypeLine.supertypes = Set.empty,
                 TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature],
-                TypeLine.subtypes = [Subtype.Cyberman]
+                TypeLine.subtypes = [Subtype.Listed ListedSubtype.Cyberman]
               }
         }
       " {\"typeLine\":{\"subtypes\":[\"Cyberman\"],\"types\":[\"Artifact\",\"Creature\"]}} "

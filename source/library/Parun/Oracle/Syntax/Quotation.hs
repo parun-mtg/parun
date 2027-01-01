@@ -57,6 +57,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
@@ -206,7 +207,7 @@ within s =
           Scope.spellbook = Scope.spellbook s,
           Scope.permanent = True,
           Scope.kinds = kinds,
-          Scope.host = (Monad.guard (attached Subtype.Equipment) *> [Text.pack "equipped creature"]) <> (Monad.guard (attached Subtype.Aura) *> [Text.pack "enchanted creature"]),
+          Scope.host = (Monad.guard (attached (Subtype.Listed ListedSubtype.Equipment)) *> [Text.pack "equipped creature"]) <> (Monad.guard (attached (Subtype.Listed ListedSubtype.Aura)) *> [Text.pack "enchanted creature"]),
           Scope.granter = Monad.guard (Set.disjoint (Set.fromList [Filter.IsToken, Filter.IsEmblem]) kinds) *> Just Target.grantingSlot
         }
 

@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttachmentEnd as AttachmentEnd
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -20,5 +21,5 @@ spec s = Spec.describe s "Parun.Codec.AttachmentEnd" $ do
     CommonSpec.assertCodec
       s
       AttachmentEnd.codec
-      (AttachmentEnd.Neither (Filter.HasSubtype Subtype.Aura))
+      (AttachmentEnd.Neither (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)))
       " {\"type\":\"Neither\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "

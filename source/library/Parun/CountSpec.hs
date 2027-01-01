@@ -54,6 +54,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -88,7 +89,7 @@ swampsYouControl :: Count.Type.Count Quantity.Type.Quantity
 swampsYouControl =
   Count.Type.MkCount
     (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-    (Filter.Type.And [Filter.Type.HasSubtype Subtype.Swamp, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+    (Filter.Type.And [Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp), Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
     Aggregation.Members
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -101,7 +102,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         (a1, gs1) = S.addPermanent swampPrinting S.alice gs0
         (a2, gs2) = S.addPermanent swampPrinting S.alice gs1
         (b1, gs) = S.addPermanent swampPrinting S.bob gs2
-        swamp = Set.singleton Subtype.Swamp
+        swamp = Set.singleton (Subtype.Listed ListedSubtype.Swamp)
         land = Set.singleton CardType.Land
         viewOf =
           S.stubView
@@ -191,7 +192,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         (a1, gs1) = S.addGraveyardCard swampPrinting S.alice gs0
         (b1, gs) = S.addGraveyardCard swampPrinting S.bob gs1
-        swamp = Set.singleton Subtype.Swamp
+        swamp = Set.singleton (Subtype.Listed ListedSubtype.Swamp)
         land = Set.singleton CardType.Land
         -- CR 108.4: a card in a graveyard has no controller, so the stub answers
         -- Nothing for one. The filter below asks about a subtype, not about a
@@ -200,7 +201,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         count =
           Count.Type.MkCount
             (Scope.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.Opponent)))
-            (Filter.Type.HasSubtype Subtype.Swamp)
+            (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp))
             Aggregation.Members
     Spec.assertEqWith s "Alice's one" (S.countOf viewOf (Filter.contextFor Teams.none (Just S.bob) Nothing) gs count) $ Just 1
 
@@ -216,7 +217,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         (b1, gs2) = S.addGraveyardCard swampPrinting S.bob gs1
         (c1, gs3) = S.addGraveyardCard swampPrinting S.carol gs2
         (c2, gs) = S.addGraveyardCard swampPrinting S.carol gs3
-        swamp = Set.singleton Subtype.Swamp
+        swamp = Set.singleton (Subtype.Listed ListedSubtype.Swamp)
         land = Set.singleton CardType.Land
         viewOf =
           S.stubView
@@ -228,7 +229,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         count =
           Count.Type.MkCount
             (Scope.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.Opponent)))
-            (Filter.Type.HasSubtype Subtype.Swamp)
+            (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp))
             Aggregation.Members
     Spec.assertEqWith s "bob's one plus carol's two, and none of alice's" (S.countOf viewOf (Filter.contextFor Teams.none (Just S.alice) Nothing) gs count) $ Just 3
 
@@ -306,13 +307,13 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         (x, gs1) = S.addPermanent bearsPrinting S.alice gs0
         (y, gs2) = S.addPermanent bearsPrinting S.alice gs1
         declared oid subtypes = GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared oid S.bob (AttackTarget.OfPlayer S.bob) 1 S.alice ((S.permanentSnapshot oid S.alice 2) {ObjectSnapshot.characteristics = S.emptyCharacteristics {PC.subtypes = subtypes}}))
-        logged = S.withEvents [declared x (Set.singleton Subtype.Vehicle), declared y Set.empty, declared x Set.empty] gs2
+        logged = S.withEvents [declared x (Set.singleton (Subtype.Listed ListedSubtype.Vehicle)), declared y Set.empty, declared x Set.empty] gs2
         turn = GameState.turn logged
         gs = logged {GameState.turn = turn {TurnRegisters.combat = (TurnRegisters.combat turn) {Combat.declaredAttackers = Set.singleton x}}}
         viewOf = S.stubView [(x, Set.empty, Set.empty, Just S.alice), (y, Set.empty, Set.empty, Just S.alice)]
         countOver window filter' = S.countOf viewOf (Filter.contextFor Teams.none (Just S.alice) Nothing) gs (Count.Type.MkCount (Scope.InHistory (EventShape.AttackerDeclared window)) filter' Aggregation.Members)
     Spec.assertEqWith s "this combat declared one attacker" (countOver AttackWindow.ThisCombat (Filter.Type.And [])) (Just 1)
-    Spec.assertEqWith s "and not as a Vehicle" (countOver AttackWindow.ThisCombat (Filter.Type.HasSubtype Subtype.Vehicle)) (Just 0)
+    Spec.assertEqWith s "and not as a Vehicle" (countOver AttackWindow.ThisCombat (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Vehicle))) (Just 0)
     Spec.assertEqWith s "this turn declared two, x once" (countOver AttackWindow.ThisTurn (Filter.Type.And [])) (Just 2)
 
   Spec.it s "Relative AnyPlayer folds every player's copy" $ do
@@ -323,7 +324,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         (a1, gs1) = S.addPermanent swampPrinting S.alice gs0
         (a2, gs2) = S.addPermanent swampPrinting S.alice gs1
         (b1, gs) = S.addPermanent swampPrinting S.bob gs2
-        swamp = Set.singleton Subtype.Swamp
+        swamp = Set.singleton (Subtype.Listed ListedSubtype.Swamp)
         land = Set.singleton CardType.Land
         viewOf =
           S.stubView
@@ -334,7 +335,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         count =
           Count.Type.MkCount
             (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-            (Filter.Type.HasSubtype Subtype.Swamp)
+            (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp))
             Aggregation.Members
     Spec.assertEqWith s "three" (S.countOf viewOf (Filter.contextFor Teams.none (Just S.alice) Nothing) gs count) $ Just 3
 
@@ -346,7 +347,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         (a1, gs1) = S.addPermanent swampPrinting S.alice gs0
         (a2, gs2) = S.addPermanent swampPrinting S.alice gs1
         (b1, gs) = S.addPermanent swampPrinting S.bob gs2
-        swamp = Set.singleton Subtype.Swamp
+        swamp = Set.singleton (Subtype.Listed ListedSubtype.Swamp)
         land = Set.singleton CardType.Land
         viewOf =
           S.stubView
@@ -382,11 +383,11 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         (b1, gs) = S.addPermanent swampPrinting S.bob gs0
         land = Set.singleton CardType.Land
-        viewOf = S.stubView [(b1, land, Set.singleton Subtype.Swamp, Just S.bob)]
+        viewOf = S.stubView [(b1, land, Set.singleton (Subtype.Listed ListedSubtype.Swamp), Just S.bob)]
         count =
           Count.Type.MkCount
             (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-            (Filter.Type.And [Filter.Type.HasSubtype Subtype.Swamp, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+            (Filter.Type.And [Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp), Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
             (Aggregation.Greatest (Quantity.Type.Measure Measure.ManaValue))
     -- Alice keeps none of Bob's one Swamp, so the fold has no members.
     Spec.assertEqWith s "the maximum of nothing" (S.countOf viewOf (Filter.contextFor Teams.none (Just S.alice) Nothing) gs count) (Just 0)
@@ -428,7 +429,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
             (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
             (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))
             (Aggregation.Greatest (Quantity.Type.Measure Measure.Power))
-        viewOf = S.stubView [(a1, Set.singleton CardType.Land, Set.singleton Subtype.Swamp, Just S.alice)]
+        viewOf = S.stubView [(a1, Set.singleton CardType.Land, Set.singleton (Subtype.Listed ListedSubtype.Swamp), Just S.alice)]
     Spec.assertEqWith s "the Swamp's 0" (S.countOf viewOf (Filter.contextFor Teams.none (Just S.alice) Nothing) gs count) (Just 0)
 
   charnelTallySpec s registry

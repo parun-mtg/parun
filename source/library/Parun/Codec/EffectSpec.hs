@@ -177,6 +177,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeExchange as LifeExchange
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
@@ -396,7 +397,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
+      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Wall)))) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
       " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"CreatureType\"],\"newWord\":{\"type\":\"Another\",\"value\":[{\"type\":\"Wall\"}]},\"slot\":\"target\"}} "
   Spec.it s "AddMana, a fixed type and any color" $ do
     CommonSpec.assertJsonCodec
@@ -2966,7 +2967,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Amass (Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) (AmassKind.Army Subtype.Zombie Color.Black) Nothing))
+      (Effect.Amass (Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) (AmassKind.Army (Subtype.Listed ListedSubtype.Zombie) Color.Black) Nothing))
       " {\"type\":\"Amass\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3},\"kind\":{\"type\":\"Army\",\"value\":\"Zombie\"}}} "
   -- CR 701.47c: Surrounded by Orcs names the Army it amassed in its next clause.
   Spec.it s "Amass, binding the amassed Army" $
@@ -2974,7 +2975,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Amass (Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) (AmassKind.Army Subtype.Orc Color.Black) (Just (SlotName.MkSlotName (Text.pack "army")))))
+      (Effect.Amass (Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) (AmassKind.Army (Subtype.Listed ListedSubtype.Orc) Color.Black) (Just (SlotName.MkSlotName (Text.pack "army")))))
       " {\"type\":\"Amass\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3},\"kind\":{\"type\":\"Army\",\"value\":\"Orc\"},\"slot\":\"army\"}} "
   -- CR 701.47a: Azog, Moria's Ruin has the destroyed creature's controller amass.
   Spec.it s "Amass, by another player" $
@@ -2982,7 +2983,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Amass (Amass.MkAmass (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 2) (AmassKind.Army Subtype.Goblin Color.Black) Nothing))
+      (Effect.Amass (Amass.MkAmass (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 2) (AmassKind.Army (Subtype.Listed ListedSubtype.Goblin) Color.Black) Nothing))
       " {\"type\":\"Amass\",\"value\":{\"player\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"target\"}},\"quantity\":{\"type\":\"Literal\",\"value\":2},\"kind\":{\"type\":\"Army\",\"value\":\"Goblin\"}}} "
   -- CR 701.71a: empower Jace N prints only the count.
   Spec.it s "Amass, empowering Jace" $
@@ -3319,7 +3320,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Venture (Just Subtype.Undercity))
+      (Effect.Venture (Just (Subtype.Listed ListedSubtype.Undercity)))
       " {\"type\":\"Venture\",\"value\":\"Undercity\"} "
   Spec.it s "PlayerSacrifices" $
     CommonSpec.assertJsonCodec

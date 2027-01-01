@@ -50,6 +50,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -106,9 +107,9 @@ bearing fs s =
         Filter.HasCardType _ -> [f]
         Filter.HasSubtype subtype
           | Maybe.isJust (Subtype.creatureTypeWord subtype) -> [Filter.HasCardType CardType.Creature]
-          | subtype == Subtype.Equipment -> [f, Filter.HasCardType CardType.Artifact]
-          | subtype == Subtype.Aura -> [f, Filter.HasCardType CardType.Enchantment]
-          | Foldable.elem subtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest] -> [Filter.HasCardType CardType.Land]
+          | subtype == Subtype.Listed ListedSubtype.Equipment -> [f, Filter.HasCardType CardType.Artifact]
+          | subtype == Subtype.Listed ListedSubtype.Aura -> [f, Filter.HasCardType CardType.Enchantment]
+          | Foldable.elem subtype [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest] -> [Filter.HasCardType CardType.Land]
         Filter.And gs -> foldMap kind gs
         Filter.Or (g : gs) | Foldable.all ((== kind g) . kind) gs -> kind g
         _ -> []
@@ -610,7 +611,7 @@ otherwise_ buried g =
             -- What the source has become is another object (CR 400.7).
             unmoved = Foldable.notElem Target.selfSlot (Scope.antecedent s) || Foldable.null bound
             -- An Aura's "other creatures" are other than the one it enchants.
-            itself = Monad.guard (Scope.permanent s && Set.notMember (Filter.HasSubtype Subtype.Aura) (Scope.kinds s) && unmoved && Foldable.all (\slot -> Foldable.elem slot [Target.becameSlot, Trigger.attackingCreature]) bound) *> [Filter.IsSource]
+            itself = Monad.guard (Scope.permanent s && Set.notMember (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) (Scope.kinds s) && unmoved && Foldable.all (\slot -> Foldable.elem slot [Target.becameSlot, Trigger.attackingCreature]) bound) *> [Filter.IsSource]
          in (fmap (Filter.Not . unlike) bound, fmap Filter.Not itself)
       -- That slot is filled only as the damage is dealt, after targets are chosen.
       unlike slot = if slot == hostDealer then Filter.HasAttached Filter.IsSource else Filter.IsBound slot
@@ -1526,7 +1527,7 @@ widowed = Foldable.elem Trigger.departedCard . Scope.befallen
 
 -- | An Aura by name once its host has died, the card it became (CR 400.7f).
 remains :: Grammar SlotName.SlotName
-remains = Grammar.admitting (\s _ -> widowed s && Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)) (Grammar.exactly self Target.becameSlot)
+remains = Grammar.admitting (\s _ -> widowed s && Set.member (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) (Scope.kinds s)) (Grammar.exactly self Target.becameSlot)
 
 -- | "The sacrificed creature", "the exiled card", which paid the cost and is
 -- then what "it" means (CR 608.2c).

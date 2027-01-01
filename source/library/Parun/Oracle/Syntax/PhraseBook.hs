@@ -245,6 +245,8 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoopMembers as LoopMembers
@@ -566,7 +568,7 @@ entries =
             ( fmap
                 become
                 [ Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.singleton Color.Black),
-                  Modification.CreatureSubtype ChangeMode.InAddition Subtype.Bird,
+                  Modification.CreatureSubtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Bird),
                   Modification.GainKeyword Keyword.Flying,
                   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 1)) (Just (Quantity.Literal 1)))
                 ]
@@ -690,7 +692,7 @@ entries =
               playing Duration.UntilEndOfYourNextTurn you (ObjectRef.InSlot exiled) ManaSpending.AsProduced
             ],
     entry "exile all Mountain cards from your library. when you do, ~ deals that much damage to target creature or planeswalker an opponent controls" $
-      let mountains = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Just (Filter.HasSubtype Subtype.Mountain)}
+      let mountains = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Mountain))}
        in Instructed
             [ placing mountains Zone.Exile (Just exiled) EntryRiders.defaultValue,
               Reflexive.arm (toward [(slot "target", opposed)] [dealing (ObjectRef.InSlot (slot "target")) (Quantity.BoundCount exiled)])
@@ -731,7 +733,7 @@ entries =
             ],
     entry "you may put any number of Aura cards from your graveyard and/or hand onto the battlefield attached to it" $
       Told
-        [ (clause [Effect.Search searching {Search.zones = Set.fromList [Zone.Hand, Zone.Graveyard], Search.quantity = Nothing, Search.filter = Filter.And [Filter.HasSubtype Subtype.Aura, Filter.CanAttachToSubject], Search.upTo = True, Search.destination = SearchDestination.BattlefieldAttached, Search.andOr = True}])
+        [ (clause [Effect.Search searching {Search.zones = Set.fromList [Zone.Hand, Zone.Graveyard], Search.quantity = Nothing, Search.filter = Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.CanAttachToSubject], Search.upTo = True, Search.destination = SearchDestination.BattlefieldAttached, Search.andOr = True}])
             { Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst
             }
         ],
@@ -910,8 +912,8 @@ entries =
           (fast, temple) = (slot "asked", slot "asked2")
           none held = Condition.Compares (Compares.MkCompares (Quantity.InSlot held) Comparison.Exactly (Quantity.Literal 0))
           lacking = Just (Condition.Any [none fast, none temple])
-          line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Vampire, Subtype.Demon]}
-          face = (Predefined.face CardType.Creature Subtype.Vampire [Keyword.Flying] []) {Face.name = CardName.MkCardName (Text.pack "Vampire Demon Token"), Face.typeLine = line, Face.colorIndicator = Set.fromList [Color.White, Color.Black], Face.power = Just (Power.MkPower (Quantity.Literal 4)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 3))}
+          line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Vampire, Subtype.Listed ListedSubtype.Demon]}
+          face = (Predefined.face CardType.Creature (Subtype.Listed ListedSubtype.Vampire) [Keyword.Flying] []) {Face.name = CardName.MkCardName (Text.pack "Vampire Demon Token"), Face.typeLine = line, Face.colorIndicator = Set.fromList [Color.White, Color.Black], Face.power = Just (Power.MkPower (Quantity.Literal 4)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 3))}
           demon = Predefined.card Layout.Normal (face :| [])
        in Told
             [ clause [Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Enchantment "Arguel's Blood Fast") fast), Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Land "Temple of Aclazotz") temple)],
@@ -959,13 +961,13 @@ entries =
     entry "you may have ~ enter tapped. if you do, you get two rad counters" . replacing . entering Filter.IsSource $
       EntryRewrite.InOrder True (EntryRewrite.EntersTapState TapState.Tapped :| [EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = you, PlayerCounters.kind = PlayerCounterKind.Rad, PlayerCounters.quantity = Quantity.Literal 2, PlayerCounters.also = []}))]),
     entry "you may have ~ enter as a copy of any artifact or creature on the battlefield, except it isn't legendary. if you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it" . replacing . entering Filter.IsSource . EntryRewrite.AsCopy $
-      copying (Filter.Or (fmap Filter.HasCardType [CardType.Artifact, CardType.Creature])) [(excepting [CopyException.RemoveSupertypes (Set.singleton Supertype.Legendary)]) {CopyClause.copiedCounters = True}],
+      copying (Filter.Or (fmap Filter.HasCardType [CardType.Artifact, CardType.Creature])) [(excepting [CopyException.RemoveSupertypes (Set.singleton (Supertype.Listed ListedSupertype.Legendary))]) {CopyClause.copiedCounters = True}],
     -- CR 707.9f: as the copy would be.
     entry "you may have ~ enter as a copy of a permanent you control, except it's legendary and snow in addition to its other types and, if it's a creature, it enters with two additional +1/+1 counters on it and has changeling" . replacing . entering Filter.IsSource . EntryRewrite.AsCopy $
       let there = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [Filter.IsSource, Filter.HasCardType CardType.Creature], Count.aggregation = Aggregation.Members}
-       in copying yours [excepting [CopyException.AddSupertypes (Set.fromList [Supertype.Legendary, Supertype.Snow])], (excepting [CopyException.GainKeywords (Set.singleton Keyword.Changeling)]) {CopyClause.condition = Just (least 1 there), CopyClause.counters = Just (WithCounters.MkWithCounters (Map.singleton CounterKind.PlusOnePlusOne (Quantity.Literal 2)))}],
+       in copying yours [excepting [CopyException.AddSupertypes (Set.fromList [Supertype.Listed ListedSupertype.Legendary, Supertype.Listed ListedSupertype.Snow])], (excepting [CopyException.GainKeywords (Set.singleton Keyword.Changeling)]) {CopyClause.condition = Just (least 1 there), CopyClause.counters = Just (WithCounters.MkWithCounters (Map.singleton CounterKind.PlusOnePlusOne (Quantity.Literal 2)))}],
     entry "you may have ~ enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast ~, except it's a Bird in addition to its other types and it has flying" . replacing . entering Filter.IsSource . EntryRewrite.AsCopy $
-      (copying (Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost Operand.EnclosingAmount)]) [excepting [CopyException.AddSubtypes (Set.singleton Subtype.Bird), CopyException.GainKeywords (Set.singleton Keyword.Flying)]]) {AsCopy.amount = Just (Quantity.ManaSpent ManaSpent.Total)},
+      (copying (Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost Operand.EnclosingAmount)]) [excepting [CopyException.AddSubtypes (Set.singleton (Subtype.Listed ListedSubtype.Bird)), CopyException.GainKeywords (Set.singleton Keyword.Flying)]]) {AsCopy.amount = Just (Quantity.ManaSpent ManaSpent.Total)},
     -- The other of the two is whoever is chosen but the source's controller.
     entry "if a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead" . replacing $
       let either_ = ControllerRelation.NamedBySource SourcePlayer.Chosen
@@ -1062,7 +1064,7 @@ entries =
                     Search.zones = Set.singleton Zone.Library,
                     Search.outsideTheGame = False,
                     Search.quantity = Just (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer), Count.filter = held, Count.aggregation = Aggregation.Members}),
-                    Search.filter = Filter.Or [Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype Supertype.Basic], Filter.HasSubtype Subtype.Desert],
+                    Search.filter = Filter.Or [Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)], Filter.HasSubtype (Subtype.Listed ListedSubtype.Desert)],
                     Search.descriptions = Seq.empty,
                     Search.upTo = False,
                     Search.destination = SearchDestination.BattlefieldTapped,
@@ -1093,7 +1095,7 @@ entries =
       let picker = slot "picker"
           taken = slot "taken"
           away = Filter.IsInZone Zone.Exile
-          one = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = exiled, ChosenCardFromAmong.filter = Filter.And [away, Filter.Or [Filter.HasSubtype Subtype.Aura, Filter.CanEnterBattlefield]], ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = PlayerRef.InSlot picker, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
+          one = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = exiled, ChosenCardFromAmong.filter = Filter.And [away, Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.CanEnterBattlefield]], ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = PlayerRef.InSlot picker, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
           turn =
             [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong one, BindObjects.slot = taken, BindObjects.act = Nothing},
               placing (ObjectRef.InSlot taken) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.under = EntryController.Instructed (PlayerRef.InSlot picker)}
@@ -1162,14 +1164,14 @@ entries =
           CausedBy.condition =
             TriggerCondition.Leaves
               LeavesTrigger.defaultValue
-                { LeavesTrigger.permanent = LeavingPermanent.Matching (Filter.HasSubtype Subtype.Faerie),
+                { LeavesTrigger.permanent = LeavingPermanent.Matching (Filter.HasSubtype (Subtype.Listed ListedSubtype.Faerie)),
                   LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Exile PlayerRelation.AnyPlayer)
                 }
         },
     entry "an Employee enters under your control" . Happens . TriggerCondition.Enters . EntersTrigger.matching $
-      Filter.And [Filter.HasSubtype Subtype.Employee, yours],
+      Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Employee), yours],
     entry "an Assassin crewed it this turn" . Asked . least 1 $
-      recorded EventShape.TappedToPay [Filter.HasSubtype Subtype.Assassin, Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Crew) Nothing],
+      recorded EventShape.TappedToPay [Filter.HasSubtype (Subtype.Listed ListedSubtype.Assassin), Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Crew) Nothing],
     entry "create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn" $
       Instructed
         [ foreach
@@ -1189,7 +1191,7 @@ entries =
     entry "draw a card for each Locus and/or Sphere in your graveyard" $
       Instructed
         [ drawing you . Quantity.Count $
-            (standing (Filter.Or (fmap Filter.HasSubtype [Subtype.Locus, Subtype.Sphere]))) {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Graveyard you)}
+            (standing (Filter.Or (fmap Filter.HasSubtype [Subtype.Listed ListedSubtype.Locus, Subtype.Listed ListedSubtype.Sphere]))) {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Graveyard you)}
         ],
     entry "draw a card for each opponent who drew two or more cards this turn" $
       Instructed
@@ -1313,7 +1315,7 @@ entries =
     entry "put all commanders you own from the command zone and from your graveyard into your hand" (Instructed [Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ObjectRef.EachCard (Filter.And [Filter.IsCommander, owned, Filter.Or (fmap Filter.IsInZone [Zone.Command, Zone.Graveyard])]), MoveToZone.zone = Zone.Hand, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = Nothing, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}]),
     entry "the mana value of a commander you own on the battlefield or in the command zone" (Amount (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot chosenCommander (Quantity.Measure Measure.ManaValue)))),
     -- CR 608.2i.
-    entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype Subtype.Spider, Filter.IsInZone Zone.Battlefield, yours])) False)),
+    entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Spider), Filter.IsInZone Zone.Battlefield, yours])) False)),
     entry "for each opponent, choose a creature with the greatest power among creatures that player controls. destroy those creatures" $
       Instructed
         [ Effect.ForEach
@@ -1411,7 +1413,7 @@ entries =
           },
     entry "prevent all combat damage that would be dealt this turn except combat damage that would be dealt by enchanted creatures and enchantment creatures" $
       let creature = Filter.HasCardType CardType.Creature
-          spared = Filter.Or [Filter.And [Filter.HasAttached (Filter.HasSubtype Subtype.Aura), creature], Filter.And [Filter.HasCardType CardType.Enchantment, creature]]
+          spared = Filter.Or [Filter.And [Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)), creature], Filter.And [Filter.HasCardType CardType.Enchantment, creature]]
        in Instructed
             [ Effect.Replace
                 Replace.MkReplace
@@ -1445,7 +1447,7 @@ entries =
         [Filter.IsCard, Filter.HeldBy Holder.Owner (ControllerRelation.NamedBySource SourcePlayer.Enchanted)],
     entry "+1/+1 for each creature you control and +1/+1 for each Aura you control" $
       let counting f = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [f, yours]) Aggregation.Members)
-          both_ = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (counting (Filter.HasCardType CardType.Creature)) (counting (Filter.HasSubtype Subtype.Aura))))
+          both_ = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (counting (Filter.HasCardType CardType.Creature)) (counting (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)))))
        in Resized (ModifyPowerToughness.MkModifyPowerToughness both_ both_),
     entry "untap the creature" (Instructed [Effect.Untap (ObjectRef.InSlot Target.hostSlot)]),
     entry "it's the first time that creature has become tapped this turn" . Asked . Condition.Compares $
@@ -1458,7 +1460,7 @@ entries =
     entry "one or more other cards are put into exile from anywhere" . Happens $
       TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Exile) {PutIntoZoneTrigger.card = ActingPermanent.Matching (Filter.And [Filter.IsCard, Filter.Not Filter.IsSource]), PutIntoZoneTrigger.batching = Batching.OneOrMore},
     entry "put a 0/1 colorless Egg artifact creature token onto the battlefield" $
-      let egg = Predefined.face CardType.Artifact Subtype.Egg [] []
+      let egg = Predefined.face CardType.Artifact (Subtype.Listed ListedSubtype.Egg) [] []
           line = (Face.typeLine egg) {TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature]}
           sized = egg {Face.typeLine = line, Face.power = Just (Power.MkPower (Quantity.Literal 0)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 1))}
        in Instructed [Effect.Create (created (Predefined.card Layout.Normal (sized :| [])))],
@@ -1466,11 +1468,11 @@ entries =
     entry "bathe in Dragonfire" $
       Titled Mode.MkMode {Mode.clauses = Seq.singleton (clause [dealing (ObjectRef.InSlot (slot "target")) (Quantity.Literal 4)]), Mode.targetSlots = Map.singleton (slot "target") (TargetSlot.required Pool.Creatures Nothing)},
     entry "hordeling Outburst" $
-      let goblin = Predefined.face CardType.Creature Subtype.Goblin [] []
+      let goblin = Predefined.face CardType.Creature (Subtype.Listed ListedSubtype.Goblin) [] []
           sized = goblin {Face.colorIndicator = Set.singleton Color.Red, Face.power = Just (Power.MkPower (Quantity.Literal 1)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 1))}
        in Titled Mode.MkMode {Mode.clauses = Seq.singleton (clause [Effect.Create (created (Predefined.card Layout.Normal (sized :| []))) {Create.quantity = Quantity.Literal 3}]), Mode.targetSlots = Map.empty},
     entry "sarkhan's Triumph" $
-      Titled Mode.MkMode {Mode.clauses = Seq.singleton (clause [Effect.Search searching {Search.filter = Filter.And [Filter.HasSubtype Subtype.Dragon, Filter.HasCardType CardType.Creature], Search.destination = SearchDestination.RevealThenHand}]), Mode.targetSlots = Map.empty},
+      Titled Mode.MkMode {Mode.clauses = Seq.singleton (clause [Effect.Search searching {Search.filter = Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Dragon), Filter.HasCardType CardType.Creature], Search.destination = SearchDestination.RevealThenHand}]), Mode.targetSlots = Map.empty},
     entry "put any of those cards you didn't play into your graveyard" $
       Instructed [moving Zone.Graveyard (ObjectRef.InSlot (slot "exiled")) (Just Zone.Exile) LibraryPlacement.defaultValue],
     entry "put the exiled instant and sorcery cards that weren't cast this way into your hand and the rest on the bottom of your library in a random order" $
@@ -1532,7 +1534,7 @@ entries =
       Quantity.Count
         Count.MkCount
           { Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent),
-            Count.filter = Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.Or [Filter.IsSource, Filter.HasSubtype Subtype.Dragon])) False 1 Lookback.ThisTurn,
+            Count.filter = Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.Or [Filter.IsSource, Filter.HasSubtype (Subtype.Listed ListedSubtype.Dragon)])) False 1 Lookback.ThisTurn,
             Count.aggregation = Aggregation.Members
           },
     entry "you cast a spell, if it's the second creature spell you cast this turn" . Happens . TriggerCondition.SpellCast $
@@ -1547,7 +1549,7 @@ entries =
         (\(pool, whose) -> Filter.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.AnyMember pool SelfInclusion.IncludesCandidate (Filter.And [Filter.HasCardType CardType.Creature, whose])))
         [(AnchorPool.Permanents, yours), (AnchorPool.GraveyardCards, owned)],
     -- CR 106.3.
-    entry "that mana from a Treasure was spent to cast" (Described (Filter.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))),
+    entry "that mana from a Treasure was spent to cast" (Described (Filter.TagWasSpent (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Treasure)))),
     -- CR 500.9.
     entry "that player gets an additional upkeep step after this step" (Instructed [Effect.AddStep (Phase.Beginning BeginningStep.Upkeep)]),
     -- CR 903.3.
@@ -1562,7 +1564,7 @@ entries =
       Count.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "chosen")) (Filter.HeldByRecipient Holder.Controller) (Aggregation.Total (Quantity.Measure Measure.Power)),
     entry "they each get +1/+1 until end of turn for each card in your hand" $
       let held = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Hand you), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}
-          wizards = ObjectRef.EachMatching (Filter.And [Filter.HasSubtype Subtype.Wizard, yours])
+          wizards = ObjectRef.EachMatching (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Wizard), yours])
        in Instructed [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness held held), ModifyTarget.ref = wizards, ModifyTarget.each = Nothing}],
     entry "they may play those cards until the end of their next turn" $
       Instructed
@@ -1684,7 +1686,7 @@ entries =
     entry "the number of words in the name with the most words among permanents you control" . Amount . Quantity.Count $
       Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = yours, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.NameWords)},
     entry "the result is equal to or less than the number of Robots you control" . Asked . Condition.Compares $
-      Compares.MkCompares (Quantity.InSlot (slot "result")) Comparison.AtMost (underYou (Filter.HasSubtype Subtype.Robot)),
+      Compares.MkCompares (Quantity.InSlot (slot "result")) Comparison.AtMost (underYou (Filter.HasSubtype (Subtype.Listed ListedSubtype.Robot))),
     entry "that creature's controller loses 1 life for each unique vowel in the creature's name" $
       let has letter = Quantity.AtMost (AtMost.MkAtMost (Quantity.LettersInName (Just (Text.singleton letter))) (Quantity.Literal 1 :| []))
           plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
@@ -1779,7 +1781,7 @@ entries =
     entry "chooses a nonlegendary creature card in your graveyard. you return that card to the battlefield with an additional +1/+1 counter on it. the creature is a Vampire in addition to its other types" $
       Does
         (PlayerRef.InSlot (slot "thatPlayer"))
-        [ placing (buried (Chooser.BoundInSlot (slot "thatPlayer")) (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) HowMany.one (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype Supertype.Legendary)])) Zone.Battlefield Nothing (EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.MkEntryCounter CounterKind.PlusOnePlusOne Nothing) (Quantity.Literal 1), EntryRiders.characteristics = Seq.singleton (Modification.CreatureSubtype ChangeMode.InAddition Subtype.Vampire)})
+        [ placing (buried (Chooser.BoundInSlot (slot "thatPlayer")) (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) HowMany.one (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary))])) Zone.Battlefield Nothing (EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.MkEntryCounter CounterKind.PlusOnePlusOne Nothing) (Quantity.Literal 1), EntryRiders.characteristics = Seq.singleton (Modification.CreatureSubtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Vampire))})
         ],
     entry "chooses a permanent for each card in their graveyard, then untaps those permanents" $
       Does
@@ -1873,7 +1875,7 @@ entries =
           clause [Effect.Shuffle (PlayerRef.InSlot (slot "thatPlayer"))]
         ],
     entry "search your library for a Praetor card, reveal it, and put it into your hand. Then shuffle" $
-      Instructed [Effect.Search searching {Search.filter = Filter.HasSubtype Subtype.Praetor, Search.destination = SearchDestination.RevealThenHand}],
+      Instructed [Effect.Search searching {Search.filter = Filter.HasSubtype (Subtype.Listed ListedSubtype.Praetor), Search.destination = SearchDestination.RevealThenHand}],
     entry "search your library for up to three monocolored cards with different names and exile them. an opponent chooses one of those cards. shuffle that card into your library. you may cast the other cards without paying their mana costs" $
       Instructed
         [ Effect.Search searching {Search.quantity = Just (Quantity.Literal 3), Search.filter = Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 1)), Search.upTo = True, Search.slot = Just (slot "found"), Search.differentIn = Set.singleton DifferentIn.Names},
@@ -1934,7 +1936,7 @@ entries =
           (clause [Effect.PhaseOut (PhaseOut.MkPhaseOut {PhaseOut.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Artifact, Filter.Not Filter.IsToken]), PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly (Quantity.Literal 1)))},
           (clause [Effect.PhaseOut (PhaseOut.MkPhaseOut {PhaseOut.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not Filter.IsToken]), PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly (Quantity.Literal 2)))},
           (clause [Effect.PhaseOut (PhaseOut.MkPhaseOut {PhaseOut.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Land, Filter.Not Filter.IsToken]), PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly (Quantity.Literal 3)))},
-          (clause [Effect.PhaseOut (PhaseOut.MkPhaseOut {PhaseOut.ref = ObjectRef.EachMatching (Filter.And [Filter.And [Filter.HasCardType CardType.Enchantment, Filter.Not (Filter.HasSubtype Subtype.Aura)], Filter.Not Filter.IsToken]), PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly (Quantity.Literal 4)))}
+          (clause [Effect.PhaseOut (PhaseOut.MkPhaseOut {PhaseOut.ref = ObjectRef.EachMatching (Filter.And [Filter.And [Filter.HasCardType CardType.Enchantment, Filter.Not (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura))], Filter.Not Filter.IsToken]), PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly (Quantity.Literal 4)))}
         ],
     entry "that player chooses draw step, main phase, or combat phase. the player skips each instance of the chosen step or phase this turn" $
       Told
@@ -2085,7 +2087,7 @@ entries =
       let dragon = slot "dragon"
           placed = slot "placed"
           hues = [(Color.White, slot "white"), (Color.Blue, slot "blue"), (Color.Black, slot "black"), (Color.Red, slot "red"), (Color.Green, slot "green")]
-          pick (color, to) = Effect.ChoosePermanents (choice you HowMany.one Zone.Battlefield (Filter.And [Filter.HasSubtype Subtype.Dragon, yours, Filter.HasColor color]) to) {ChoosePermanents.act = Just (PickedAct.PutCounter CounterKind.PlusOnePlusOne)}
+          pick (color, to) = Effect.ChoosePermanents (choice you HowMany.one Zone.Battlefield (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Dragon), yours, Filter.HasColor color]) to) {ChoosePermanents.act = Just (PickedAct.PutCounter CounterKind.PlusOnePlusOne)}
           -- A Dragon of two colors may be picked for each.
           picked to = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound dragon, Count.filter = Filter.IsBound to, Count.aggregation = Aggregation.Members}
           times = Foldable.foldl1 (\a b -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))) (fmap (picked . snd) hues)
@@ -2127,7 +2129,7 @@ entries =
           surplus = less (lands (Filter.HeldByBound Holder.Controller opponent)) (lands yours)
        in Told
             [ clause [Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Just (Filter.Controls (ControlMargin.MoreThanYou 1) land), ChoosePlayer.slot = opponent, ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you})],
-              clause [Effect.Search searching {Search.quantity = Just surplus, Search.filter = Filter.HasSubtype Subtype.Plains, Search.destination = SearchDestination.Reveal, Search.slot = Just found}],
+              clause [Effect.Search searching {Search.quantity = Just surplus, Search.filter = Filter.HasSubtype (Subtype.Listed ListedSubtype.Plains), Search.destination = SearchDestination.Reveal, Search.slot = Just found}],
               clause [placing (ObjectRef.ChosenCardFromAmong (amongst found HowMany.one (Filter.And []))) Zone.Battlefield (Just put) EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped}],
               (clause [moving Zone.Hand (ObjectRef.InSlot found) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (least 1 (Quantity.WasBound put))},
               clause [Effect.Shuffle you]
@@ -2161,14 +2163,14 @@ entries =
           life = Quantity.LifeTotal PlayerRef.Candidate
           greatest = among (Aggregation.Greatest life)
           apart = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus greatest (less greatest (among (Aggregation.Total life)))))
-          line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature], TypeLine.subtypes = [Subtype.Horror]}
+          line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature], TypeLine.subtypes = [Subtype.Listed ListedSubtype.Horror]}
           horror = Oracle.Face.bare (CardName.MkCardName (Text.pack "Horror Token")) Nothing Nothing Set.empty line (Just (Power.MkPower apart)) (Just (Toughness.MkToughness apart)) Map.empty
        in Told [(clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = horror :| []})]) {Clause.condition = Just (least 2 (among Aggregation.Members))}],
     -- Asked of the card in exile, or of a library with no card to exile.
     after [exiled] "if it's a permanent card, you may put it onto the battlefield under your control. if you don't, create a 1/1 blue Fish creature token" $
       let held fs = least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And (Filter.IsBound exiled : fs)) Aggregation.Members))
           lasting = Filter.Or (fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker])
-          line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Fish]}
+          line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Fish]}
           fish = Oracle.Face.bare (CardName.MkCardName (Text.pack "Fish Token")) Nothing Nothing (Set.singleton Color.Blue) line (Just (Power.MkPower (Quantity.Literal 1))) (Just (Toughness.MkToughness (Quantity.Literal 1))) Map.empty
           none = Condition.Compares (Compares.MkCompares (Quantity.WasBound exiled) Comparison.Exactly (Quantity.Literal 0))
        in Told
@@ -2177,7 +2179,7 @@ entries =
             ],
     -- The color ahead of the size.
     entry "create a white 2/2 Cat creature token with flying" $
-      let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Cat]}
+      let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Cat]}
           cat = Oracle.Face.bare (CardName.MkCardName (Text.pack "Cat Token")) Nothing Nothing (Set.singleton Color.White) line (Just (Power.MkPower (Quantity.Literal 2))) (Just (Toughness.MkToughness (Quantity.Literal 2))) (Map.singleton Keyword.Flying 1)
        in Instructed [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = cat :| []})],
     entry "put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield" $
@@ -2194,7 +2196,7 @@ entries =
               moving Zone.Hand (ObjectRef.InSlot returned) Nothing LibraryPlacement.defaultValue,
               growing (Quantity.InSlot power) (ObjectRef.InSlot Target.selfSlot)
             ],
-    entry "that are Oozes or are named ~" (Described (Filter.Or [Filter.HasSubtype Subtype.Ooze, Filter.HasName (CardName.MkCardName (Text.pack "Slime Against Humanity"))])),
+    entry "that are Oozes or are named ~" (Described (Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Ooze), Filter.HasName (CardName.MkCardName (Text.pack "Slime Against Humanity"))])),
     -- Whether any was there to remove, which what mana it could make is told by (CR
     -- 106.7).
     entry "remove all flood counters from ~. if no counters were removed this way, put a flood counter on ~ and draw a card. otherwise, add {C}{G}{U}" $
@@ -2231,7 +2233,7 @@ entries =
         ],
     entry "double the number of each kind of counter on each Spider and legendary creature you control" $
       let each = slot "creature"
-          kinds = Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.HasSubtype Subtype.Spider, Filter.HasSupertype Supertype.Legendary], yours]
+          kinds = Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.HasSubtype (Subtype.Listed ListedSubtype.Spider), Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary)], yours]
        in Instructed [loop (ObjectRef.EachMatching kinds) each False [Effect.PutCountersFrom PutCountersFrom.MkPutCountersFrom {PutCountersFrom.from = each, PutCountersFrom.kind = Nothing, PutCountersFrom.ref = ObjectRef.InSlot each, PutCountersFrom.putter = Nothing}]],
     entry "that creature has base power and toughness 3/1 and has flying for as long as it has a feather counter on it" $
       let feathered = Filter.And [Filter.IsBound (slot "target"), bearing (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "feather")))]
@@ -2250,7 +2252,7 @@ entries =
               }
         ],
     entry "for each non-Saga permanent, choose a counter on it. you may put an additional counter of that kind on that permanent" $
-      case loop (ObjectRef.EachMatching (Filter.And [Filter.Not (Filter.HasSubtype Subtype.Saga), Filter.HasCountersOfAnyKind])) permanent False [Effect.Proliferate (Just (AnotherCounter.ChosenKind (SlotStep.MkSlotStep permanent KindStep.Another)))] of
+      case loop (ObjectRef.EachMatching (Filter.And [Filter.Not (Filter.HasSubtype (Subtype.Listed ListedSubtype.Saga)), Filter.HasCountersOfAnyKind])) permanent False [Effect.Proliferate (Just (AnotherCounter.ChosenKind (SlotStep.MkSlotStep permanent KindStep.Another)))] of
         Effect.ForEach f -> Instructed [Effect.ForEach f {ForEach.members = LoopMembers.AnyNumber}]
         e -> Instructed [e],
     entry "choose a kind of counter at random that ~ doesn't have on it from among flying, first strike, deathtouch, hexproof, lifelink, menace, reach, trample, vigilance, and +1/+1. put a counter of that kind on ~" $
@@ -2312,7 +2314,7 @@ entries =
             PlayerStaticAbility.name = Nothing,
             PlayerStaticAbility.effect =
               PlayerEffect.CantPlayLands $
-                Filter.And [Filter.Not (Filter.HasSupertype Supertype.Basic), Filter.Shares Trait.Name (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Not Filter.IsToken))]
+                Filter.And [Filter.Not (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)), Filter.Shares Trait.Name (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Not Filter.IsToken))]
           },
     entry "~ and each other creature with the same name as it get +3/+3 until end of turn" $
       let alike = Filter.Or [Filter.IsBound Target.selfSlot, Filter.Shares Trait.Name (Anchor.Bound Nothing Target.selfSlot)]
@@ -2361,7 +2363,7 @@ entries =
         ],
     entry "for each Aura attached to you, attach it to an opponent of your choice" $
       let aura = slot "aura"
-          worn = Filter.And [Filter.HasSubtype Subtype.Aura, Filter.IsAttachedTo (Anchor.Bound Nothing Target.youSlot)]
+          worn = Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura), Filter.IsAttachedTo (Anchor.Bound Nothing Target.youSlot)]
        in Instructed
             [ loop
                 (ObjectRef.EachMatching worn)
@@ -2401,7 +2403,7 @@ entries =
         ],
     entry "search your library for a Curse card that doesn't have the same name as a Curse attached to enchanted player, put it onto the battlefield attached to that player, then shuffle" $
       let player = slot "enchantedPlayer"
-          curse = Filter.HasSubtype Subtype.Curse
+          curse = Filter.HasSubtype (Subtype.Listed ListedSubtype.Curse)
           worn = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.And [curse, Filter.IsAttachedTo (Anchor.Bound Nothing player)])
        in Instructed
             [ Effect.BindPlayers (BindPlayers.MkBindPlayers (PlayerRef.PlayerHostOfBound Target.selfSlot) player),
@@ -2580,7 +2582,7 @@ moving zone ref origin placement = Effect.MoveToZone MoveToZone.MkMoveToZone {Mo
 
 -- | Whom Done for the Day counts.
 staff :: [Subtype.Subtype]
-staff = [Subtype.Employee, Subtype.Performer, Subtype.Robot]
+staff = [Subtype.Listed ListedSubtype.Employee, Subtype.Listed ListedSubtype.Performer, Subtype.Listed ListedSubtype.Robot]
 
 -- | How many permanents of a description you control.
 underYou :: Filter.Filter Keyword.Keyword -> Quantity.Quantity

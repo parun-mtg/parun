@@ -36,6 +36,7 @@ import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Power as Power
@@ -65,7 +66,7 @@ soldierToken =
                 TypeLine.MkTypeLine
                   Set.empty
                   (Set.singleton CardType.Creature)
-                  [Subtype.Human, Subtype.Soldier],
+                  [Subtype.Listed ListedSubtype.Human, Subtype.Listed ListedSubtype.Soldier],
               Face.power = Just (Power.MkPower (Quantity.Literal 1)),
               Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 1)),
               Face.loyalty = Nothing,

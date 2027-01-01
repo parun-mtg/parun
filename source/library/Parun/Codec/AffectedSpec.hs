@@ -11,6 +11,7 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -66,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.Affected" $ do
       ( Affected.Matching
           ( Filter.And
               [ Filter.HasCardType CardType.Enchantment,
-                Filter.Not (Filter.HasSubtype Subtype.Mountain),
+                Filter.Not (Filter.HasSubtype (Subtype.Listed ListedSubtype.Mountain)),
                 Filter.Not Filter.IsSource
               ]
           )

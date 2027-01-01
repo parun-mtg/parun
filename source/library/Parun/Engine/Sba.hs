@@ -66,6 +66,8 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LossCause as LossCause
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
@@ -275,8 +277,8 @@ becomesUnattached pcs grants gs oid = case Game.lookupObject oid gs of
       let subtypeOf subtype = case Map.lookup oid pcs of
             Nothing -> False
             Just pc -> Set.member subtype (PC.subtypes pc)
-          isEquipment = subtypeOf Subtype.Equipment
-          isFortification = subtypeOf Subtype.Fortification
+          isEquipment = subtypeOf (Subtype.Listed ListedSubtype.Equipment)
+          isFortification = subtypeOf (Subtype.Listed ListedSubtype.Fortification)
           hostCardType cardType = case Recipient.objectOf host >>= (\h -> Map.lookup h pcs) of
             Nothing -> False
             Just pc -> Set.member cardType (PC.cardTypes pc)
@@ -322,9 +324,9 @@ cannotBeAttached pcs gs oid = case Game.lookupObject oid gs of
       Just pc ->
         let isBattle = Set.member CardType.Battle (PC.cardTypes pc)
             isCreature = Set.member CardType.Creature (PC.cardTypes pc)
-            isAura = Set.member Subtype.Aura (PC.subtypes pc)
-            isEquipment = Set.member Subtype.Equipment (PC.subtypes pc)
-            isFortification = Set.member Subtype.Fortification (PC.subtypes pc)
+            isAura = Set.member (Subtype.Listed ListedSubtype.Aura) (PC.subtypes pc)
+            isEquipment = Set.member (Subtype.Listed ListedSubtype.Equipment) (PC.subtypes pc)
+            isFortification = Set.member (Subtype.Listed ListedSubtype.Fortification) (PC.subtypes pc)
          in -- Written as the rule's two sentences, though
             -- `isBattle || isCreature || not (isAura || isEquipment || isFortification)`
             -- is equivalent, so each can be checked against the CR on its own.
@@ -368,7 +370,7 @@ fallsOff pools oid =
   let Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.grants = grants} = Target.board pools
    in case Map.lookup oid pcs of
         Nothing -> False
-        Just pc | Set.notMember Subtype.Aura (PC.subtypes pc) -> False
+        Just pc | Set.notMember (Subtype.Listed ListedSubtype.Aura) (PC.subtypes pc) -> False
         Just pc -> case Card.foldEnchant (PC.enchant pc) of
           -- CR 303.4 / 702.5a: with no enchant ability it can legally enchant
           -- nothing (Immovable Rod's ruling, 2021-07-23;
@@ -446,7 +448,7 @@ legendGroups pcs gs =
       legendary oid = case Map.lookup oid pcs of
         Nothing -> []
         Just pc
-          | Set.member Supertype.Legendary (PC.supertypes pc) ->
+          | Set.member (Supertype.Listed ListedSupertype.Legendary) (PC.supertypes pc) ->
               case Projection.controllerOf oid gs of
                 Nothing -> []
                 Just controller
@@ -505,7 +507,7 @@ askInTurn questions answered = do
 sampleWorldSince :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game ()
 sampleWorldSince pcs = do
   gs <- State.get
-  let isWorld oid = maybe False (Set.member Supertype.World . PC.supertypes) (Map.lookup oid pcs)
+  let isWorld oid = maybe False (Set.member (Supertype.Listed ListedSupertype.World) . PC.supertypes) (Map.lookup oid pcs)
       isStamped oid = Maybe.isJust (Game.lookupObject oid gs >>= Object.worldSince)
       ids = Set.toList (GameState.battlefield gs)
       toStamp = filter (\oid -> isWorld oid && not (isStamped oid)) ids
@@ -541,7 +543,7 @@ worldVictims pcs gs =
   let stamped oid = case Map.lookup oid pcs of
         Nothing -> Nothing
         Just pc
-          | Set.member Supertype.World (PC.supertypes pc) ->
+          | Set.member (Supertype.Listed ListedSupertype.World) (PC.supertypes pc) ->
               fmap (\ts -> (ts, oid)) (Game.lookupObject oid gs >>= Object.worldSince)
           | otherwise -> Nothing
       worlds = Maybe.mapMaybe stamped (Set.toList (GameState.battlefield gs))
@@ -566,7 +568,7 @@ roleVictims pcs grants gs =
   let exempt = PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.RoleRule gs
       keyed oid = do
         pc <- Map.lookup oid pcs
-        Monad.guard (Set.member Subtype.Role (PC.subtypes pc))
+        Monad.guard (Set.member (Subtype.Listed ListedSubtype.Role) (PC.subtypes pc))
         obj <- Game.lookupObject oid gs
         host <- Recipient.objectOf =<< Object.attachedTo obj
         controller <- Projection.controllerOfGiven grants oid gs

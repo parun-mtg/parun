@@ -13,6 +13,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -50,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.CounterTrigger" $ do
     CommonSpec.assertCodec
       s
       CounterTrigger.codec
-      (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.You) (CounterHolder.Permanent (Filter.HasSubtype Subtype.Army) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+      (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.You) (CounterHolder.Permanent (Filter.HasSubtype (Subtype.Listed ListedSubtype.Army)) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"kind\":{\"type\":\"OfAnyKind\"},\"motion\":{\"type\":\"Put\",\"value\":\"You\"},\"holder\":{\"type\":\"Permanent\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Army\"}}} "
   -- Stalwart Successor's "the first time counters have been put on that
   -- creature this turn".

@@ -23,6 +23,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -115,13 +116,13 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.among = Just (Subtype.Elf :| [Subtype.Goblin])})
+      (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.among = Just (Subtype.Listed ListedSubtype.Elf :| [Subtype.Listed ListedSubtype.Goblin])})
       " {\"type\":\"Subtype\",\"value\":{\"among\":[\"Elf\",\"Goblin\"],\"family\":\"CreatureType\"}} "
   Spec.it s "Subtype other than the listed ones (Imagecrafter)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.except = [Subtype.Wall]})
+      (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.except = [Subtype.Listed ListedSubtype.Wall]})
       " {\"type\":\"Subtype\",\"value\":{\"except\":[\"Wall\"],\"family\":\"CreatureType\"}} "
   Spec.it s "Subtype second and distinct (Illusionary Terrain)" $
     CommonSpec.assertCodec

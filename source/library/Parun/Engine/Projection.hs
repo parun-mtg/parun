@@ -153,6 +153,7 @@ import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaCost as ManaCost
@@ -2311,10 +2312,10 @@ anyCopiableKeyword p oid gs = case View.copiableOrFaceOf oid gs of
 copiableMintsType :: ObjectId.ObjectId -> GameState.GameState -> Bool
 copiableMintsType oid gs =
   let fromFace face =
-        Foldable.elem Subtype.Type.Saga (TypeLine.subtypes (Face.typeLine face))
+        Foldable.elem (Subtype.Type.Listed ListedSubtype.Saga) (TypeLine.subtypes (Face.typeLine face))
           || Foldable.any mintingCardType (TypeLine.types (Face.typeLine face))
    in case View.copiableOrFaceOf oid gs of
-        Right snapshot -> Set.member Subtype.Type.Saga (PC.subtypes snapshot) || Foldable.any mintingCardType (PC.cardTypes snapshot)
+        Right snapshot -> Set.member (Subtype.Type.Listed ListedSubtype.Saga) (PC.subtypes snapshot) || Foldable.any mintingCardType (PC.cardTypes snapshot)
         Left printed -> Foldable.any fromFace printed
 
 -- CR 613.3 / 613.1e: the object's own colour-defining ability, applied at the
@@ -2629,9 +2630,9 @@ setsLandSubtype m = case m of
   -- A type chosen as the source entered (CR 614.1c) strips rules text as a
   -- printed one does.
   Modification.ChosenSubtype _ mode family -> case family of
-    SubtypeFamily.BasicLandType -> setsLandSubtype (Modification.LandSubtype mode Subtype.Type.Forest)
-    SubtypeFamily.LandType -> setsLandSubtype (Modification.LandSubtype mode Subtype.Type.Forest)
-    SubtypeFamily.NonbasicLandType -> setsLandSubtype (Modification.LandSubtype mode Subtype.Type.Desert)
+    SubtypeFamily.BasicLandType -> setsLandSubtype (Modification.LandSubtype mode (Subtype.Type.Listed ListedSubtype.Forest))
+    SubtypeFamily.LandType -> setsLandSubtype (Modification.LandSubtype mode (Subtype.Type.Listed ListedSubtype.Forest))
+    SubtypeFamily.NonbasicLandType -> setsLandSubtype (Modification.LandSubtype mode (Subtype.Type.Listed ListedSubtype.Desert))
     SubtypeFamily.CreatureType -> False
     SubtypeFamily.PlaneswalkerType -> False
   Modification.GainAbility _ -> False
@@ -4417,7 +4418,7 @@ honeAffected =
   Affected.Matching
     ( Filter.Type.And
         [ Filter.Type.HasCardType CardType.Creature,
-          Filter.Type.HasAttached (Filter.Type.And [Filter.Type.IsSource, Filter.Type.HasSubtype Subtype.Type.Equipment])
+          Filter.Type.HasAttached (Filter.Type.And [Filter.Type.IsSource, Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Equipment)])
         ]
     )
 
@@ -4459,7 +4460,7 @@ stickerGathered gs =
         Affected.MatchingAnywhere
           ( Filter.Type.And
               [ Filter.Type.IsSource,
-                Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.HasSubtype Subtype.Type.Vehicle]
+                Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Vehicle)]
               ]
           )
       parts oid placement = case Game.stickerContent (StickerPlacement.sticker placement) gs of
@@ -5492,7 +5493,7 @@ modificationWrites m = case m of
   Modification.LandSubtype mode _ -> case mode of
     ChangeMode.Replace -> Set.fromList [Subtypes, Keywords]
     ChangeMode.InAddition -> Set.singleton Subtypes
-  Modification.ChosenSubtype _ mode family -> modificationWrites (chosenSubtypeAs mode family Subtype.Type.Forest)
+  Modification.ChosenSubtype _ mode family -> modificationWrites (chosenSubtypeAs mode family (Subtype.Type.Listed ListedSubtype.Forest))
   Modification.CreatureSubtype {} -> Set.singleton Subtypes
   Modification.AddEverySubtype _ -> Set.singleton Subtypes
   -- No card type (CR 205.1a's last sentence). A regression fence: no board in
@@ -7827,9 +7828,9 @@ grantsKeywordWhere p m = case m of
 -- False loses a rule 614.1c row.
 grantsMintingType :: Rewrite.Modification -> Bool
 grantsMintingType m = case m of
-  Modification.Subtype _ subtype -> subtype == Subtype.Type.Saga
+  Modification.Subtype _ subtype -> subtype == Subtype.Type.Listed ListedSubtype.Saga
   Modification.RemoveSubtype _ -> False
-  Modification.ChangeWord (ChangeWord.MkChangeWord _ to) -> to == TextWord.SubtypeWord Subtype.Type.Saga
+  Modification.ChangeWord (ChangeWord.MkChangeWord _ to) -> to == TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Saga)
   -- Every word it writes is a colour word.
   Modification.ChosenColorWord -> False
   Modification.CardType _ cardType -> mintingCardType cardType

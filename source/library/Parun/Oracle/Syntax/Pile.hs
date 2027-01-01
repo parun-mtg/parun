@@ -61,6 +61,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
@@ -1205,7 +1206,7 @@ spendable =
             : worded ManaSpending.AnyType ", and mana of any type can be spent to cast "
               <> colored ", and you may spend mana as though it were mana of any color to cast "
               <> worded (ManaSpending.AnyColor (ManaFilter.OfType ManaType.Colorless)) ", and you may spend colorless mana as though it were mana of any color to cast "
-              <> worded (ManaSpending.AnyColor (ManaFilter.Produced (ProductionTag.Supertype Supertype.Snow))) ", and you may spend mana from snow sources as though it were mana of any color to cast "
+              <> worded (ManaSpending.AnyColor (ManaFilter.Produced (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)))) ", and you may spend mana from snow sources as though it were mana of any color to cast "
               <> fmap (Scope.rarely . uncurry Grammar.exactly) separately
               <> fmap Scope.rarely (colored " and you may spend mana as though it were mana of any color to cast " <> worded ManaSpending.AnyType " and mana of any type can be spent to cast " <> worded ManaSpending.AnyType ", and you may spend mana as though it were mana of any type to cast ")
         )

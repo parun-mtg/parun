@@ -86,6 +86,7 @@ import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.Mana as Mana
@@ -292,7 +293,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (AnnouncedChoice.MkSubtype Subtype.Merfolk)) (Set.fromList [PlayerId.MkPlayerId 0, PlayerId.MkPlayerId 2]) (Set.fromList [AnnouncedChoice.MkSubtype Subtype.Merfolk, AnnouncedChoice.MkNumber 3])))
+      (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (AnnouncedChoice.MkSubtype (Subtype.Listed ListedSubtype.Merfolk))) (Set.fromList [PlayerId.MkPlayerId 0, PlayerId.MkPlayerId 2]) (Set.fromList [AnnouncedChoice.MkSubtype (Subtype.Listed ListedSubtype.Merfolk), AnnouncedChoice.MkNumber 3])))
       " {\"type\":\"ChoseSecretly\",\"value\":{\"choice\":{\"player\":0,\"object\":7,\"choice\":{\"type\":\"Subtype\",\"value\":\"Merfolk\"}},\"audience\":[0,2],\"among\":[{\"type\":\"Subtype\",\"value\":\"Merfolk\"},{\"type\":\"Number\",\"value\":3}]}} "
   Spec.it s "Announced" $
     CommonSpec.assertCodec
@@ -304,7 +305,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (AnnouncedChoice.MkSubtype Subtype.Merfolk)))
+      (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (AnnouncedChoice.MkSubtype (Subtype.Listed ListedSubtype.Merfolk))))
       " {\"type\":\"ChoiceRevealed\",\"value\":{\"player\":0,\"object\":7,\"choice\":{\"type\":\"Subtype\",\"value\":\"Merfolk\"}}} "
   -- Two ballots, so a codec that reordered them would fail.
   Spec.it s "VoteFinished" $

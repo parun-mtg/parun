@@ -9,8 +9,8 @@
 -- Kept apart from Parun.Engine.Sba, which owns WHEN a state-based action is
 -- checked, not what any one of them means.
 --
--- Casing on Subtype.Siege here is casing on the RULEBOOK (CR 310.12), never on
--- an EFFECT.
+-- Casing on ListedSubtype.Siege here is casing on the RULEBOOK (CR 310.12),
+-- never on an EFFECT.
 --
 -- Imports no Parun.Engine.Projection: Projection imports THIS module, for
 -- `protectorOf` (CR 310.9, CR 506.4e), so every function here takes the
@@ -52,6 +52,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.Object as Object
@@ -113,7 +114,7 @@ isBeingAttacked oid gs =
 -- permanent that is a battle and a creature has creature types too, and CR
 -- 310.9a asks only about the battle ones. A second battle type lands here.
 battleTypes :: PC.ProjectedCharacteristics -> Set.Set Subtype.Subtype
-battleTypes = Set.intersection (Set.singleton Subtype.Siege) . PC.subtypes
+battleTypes = Set.intersection (Set.singleton (Subtype.Listed ListedSubtype.Siege)) . PC.subtypes
 
 -- CR 310.9a / 310.12a. `playing` is Game.stillPlaying, a departed protector
 -- being no candidate (CR 704.5x); the controller is filtered against it too.
@@ -234,7 +235,7 @@ siegeDefeat =
 -- projection (CR 613.1d). A CR 613.1f wipe takes them (PC.lostAbilities;
 -- data/scenarios/battle/cr-613-1f-a-stripped-siege-at-defense-0-is-buried-with-no-offer.json).
 triggeredAbilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-triggeredAbilitiesOf pc = if Set.member Subtype.Siege (battleTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc)) then [siegeDefeat] else []
+triggeredAbilitiesOf pc = if Set.member (Subtype.Listed ListedSubtype.Siege) (battleTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc)) then [siegeDefeat] else []
 
 -- CR 122.1g / 310.4c. Zero for an object the game does not hold.
 defenseOn :: ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
@@ -288,7 +289,7 @@ defeated pcs pending gs =
         Just pc
           | isBattle pc,
             defenseOn oid gs == 0,
-            not (Set.member Subtype.Siege (battleTypes pc) && awaitingAbility pending gs oid) ->
+            not (Set.member (Subtype.Listed ListedSubtype.Siege) (battleTypes pc) && awaitingAbility pending gs oid) ->
               Just oid
           | otherwise -> Nothing
    in Maybe.mapMaybe gone (Set.toAscList (GameState.battlefield gs))

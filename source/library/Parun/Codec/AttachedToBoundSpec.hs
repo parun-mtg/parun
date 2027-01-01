@@ -12,6 +12,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
@@ -26,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.AttachedToBound" $ do
       AttachedToBound.codec
       ( AttachedToBound.MkAttachedToBound
           { AttachedToBound.slot = SlotName.MkSlotName (Text.pack "target"),
-            AttachedToBound.filter = Filter.HasSubtype Subtype.Equipment,
+            AttachedToBound.filter = Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment),
             AttachedToBound.zone = Zone.Battlefield
           }
       )
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.AttachedToBound" $ do
       AttachedToBound.codec
       ( AttachedToBound.MkAttachedToBound
           { AttachedToBound.slot = SlotName.MkSlotName (Text.pack "target"),
-            AttachedToBound.filter = Filter.HasSubtype Subtype.Aura,
+            AttachedToBound.filter = Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura),
             AttachedToBound.zone = Zone.Graveyard
           }
       )

@@ -3747,6 +3747,8 @@ library
     Parun.Types.Limits
     Parun.Types.LimitUnless
     Parun.Types.Links
+    Parun.Types.ListedSubtype
+    Parun.Types.ListedSupertype
     Parun.Types.LoggedEvent
     Parun.Types.LookAt
     Parun.Types.Lookback
@@ -4371,6 +4373,8 @@ library
     Parun.Types.Unblocking
     Parun.Types.Undesignate
     Parun.Types.Undoing
+    Parun.Types.UnlistedSubtype
+    Parun.Types.UnlistedSupertype
     Parun.Types.UntapHold
     Parun.Types.UntapR
     Parun.Types.UntapRestriction

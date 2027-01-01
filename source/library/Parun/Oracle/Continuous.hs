@@ -42,6 +42,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
@@ -354,7 +355,7 @@ static context attached enchants a =
       -- Glaivemaster's "As long as this creature is equipped, it gets +1/+1
       -- and has first strike."), which then calls it "it".
       selfEquipped = do
-        Affected.Matching (Filter.Type.And [Filter.Type.IsSource, Filter.Type.HasAttached (Filter.Type.HasSubtype Subtype.Equipment)]) <- [StaticAbility.affected a]
+        Affected.Matching (Filter.Type.And [Filter.Type.IsSource, Filter.Type.HasAttached (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Equipment))]) <- [StaticAbility.affected a]
         Monad.guard (Maybe.isNothing attached)
         (verb, defined) <- modifications Static Filter.Singular False context (Foldable.toList (StaticAbility.modifications a))
         [Prose.sentence (Text.pack "as long as " <> Target.self context <> Text.pack " is equipped, it " <> verb <> defined)]
@@ -690,6 +691,6 @@ affected context attached enchants a =
 -- 702.103b), and "equipped" for an Equipment's.
 attachedWord :: Set.Set Subtype.Subtype -> Bool -> Maybe Text.Text
 attachedWord subtypes bestowed
-  | Set.member Subtype.Aura subtypes || bestowed = Just (Text.pack "enchanted")
-  | Set.member Subtype.Equipment subtypes = Just (Text.pack "equipped")
+  | Set.member (Subtype.Listed ListedSubtype.Aura) subtypes || bestowed = Just (Text.pack "enchanted")
+  | Set.member (Subtype.Listed ListedSubtype.Equipment) subtypes = Just (Text.pack "equipped")
   | otherwise = Nothing

@@ -3356,7 +3356,7 @@ bakeProducedColors :: Map.Map SlotName.SlotName (Set.Set Color.Color) -> Filter.
 bakeProducedColors produced predicate = case predicate of
   Filter.ProducesColorOf slot ->
     let landTypes cs = do
-          t <- [minBound .. maxBound]
+          t <- Subtype.everyListed
           Just (ManaType.Colored c) <- [Subtype.Engine.subtypeMana t]
           Monad.guard (Set.member c cs)
           pure (Filter.HasSubtype t)

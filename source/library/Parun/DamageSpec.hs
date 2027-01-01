@@ -67,6 +67,8 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
@@ -796,7 +798,7 @@ worldRuleSpec s registry =
       forest <- S.printingOf s registry "Forest"
       let (a, g0) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
           (b, g1) = S.addPermanent forest S.alice g0
-          gs = S.withEffect b (Modification.AddSupertype Supertype.World) (S.withEffect a (Modification.AddSupertype Supertype.World) g1)
+          gs = S.withEffect b (Modification.AddSupertype (Supertype.Listed ListedSupertype.World)) (S.withEffect a (Modification.AddSupertype (Supertype.Listed ListedSupertype.World)) g1)
           sampled = S.runPure S.identityAnswer gs (Sba.sampleWorldSince =<< State.gets Projection.projectAll)
           after = S.runPure S.identityAnswer gs Engine.settleForPriority
       Spec.assertBool s (Maybe.isJust (worldSinceOf a sampled)) "both were stamped at all"
@@ -831,7 +833,7 @@ worldRuleSpec s registry =
     Spec.it s "CR 704.5k the clock is cleared when the permanent stops being world" $ do
       forest <- S.printingOf s registry "Forest"
       let (land, g0) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
-          gs = S.withEffect land (Modification.AddSupertype Supertype.World) g0
+          gs = S.withEffect land (Modification.AddSupertype (Supertype.Listed ListedSupertype.World)) g0
           stamped = S.runPure S.identityAnswer gs Engine.settleForPriority
           after = S.runPure S.identityAnswer (Expiry.dropAtCleanup stamped) Engine.settleForPriority
       Spec.assertBool s (Maybe.isJust (worldSinceOf land stamped)) "world, and stamped"
@@ -880,11 +882,11 @@ damageEventSpec s registry =
           Spec.assertEqWith s "two events" (Foldable.length events) 2
           Spec.assertBool
             s
-            (Foldable.elem (DamageEvent.MkDamageEvent a (Recipient.ToCreature b) 2 1 False False False 0 Nothing (Just S.alice) (Set.fromList [Subtype.Goblin, Subtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty (Set.singleton CardType.Creature) (Just S.bob) (Just 1) DamageKind.Combat False) events)
+            (Foldable.elem (DamageEvent.MkDamageEvent a (Recipient.ToCreature b) 2 1 False False False 0 Nothing (Just S.alice) (Set.fromList [Subtype.Listed ListedSubtype.Goblin, Subtype.Listed ListedSubtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty (Set.singleton CardType.Creature) (Just S.bob) (Just 1) DamageKind.Combat False) events)
             "attacker hit blocker for 2"
           Spec.assertBool
             s
-            (Foldable.elem (DamageEvent.MkDamageEvent b (Recipient.ToCreature a) 2 1 False False False 0 Nothing (Just S.bob) (Set.fromList [Subtype.Goblin, Subtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty (Set.singleton CardType.Creature) (Just S.alice) (Just 1) DamageKind.Combat False) events)
+            (Foldable.elem (DamageEvent.MkDamageEvent b (Recipient.ToCreature a) 2 1 False False False 0 Nothing (Just S.bob) (Set.fromList [Subtype.Listed ListedSubtype.Goblin, Subtype.Listed ListedSubtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty (Set.singleton CardType.Creature) (Just S.alice) (Just 1) DamageKind.Combat False) events)
             "blocker hit attacker for 2"
         _ -> Spec.assertFailure s "fixture should have one creature per side"
 
@@ -898,7 +900,7 @@ damageEventSpec s registry =
             s
             "one player event"
             (S.damageEventsOf after)
-            [DamageEvent.MkDamageEvent a (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing (Just S.alice) (Set.fromList [Subtype.Goblin, Subtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty Set.empty Nothing Nothing DamageKind.Combat False]
+            [DamageEvent.MkDamageEvent a (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing (Just S.alice) (Set.fromList [Subtype.Listed ListedSubtype.Goblin, Subtype.Listed ListedSubtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty Set.empty Nothing Nothing DamageKind.Combat False]
         _ -> Spec.assertFailure s "fixture should have an attacker"
 
 deathtouchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()

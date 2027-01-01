@@ -17,6 +17,7 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -36,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.Count" $ do
       (Count.codec Common.integer)
       ( Count.MkCount
           (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-          (Filter.And [Filter.HasSubtype Subtype.Swamp, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+          (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Swamp), Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
           Aggregation.Members
       )
       " {\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Battlefield\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Swamp\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}]},\"aggregation\":{\"type\":\"Members\"}} "

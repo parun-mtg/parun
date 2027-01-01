@@ -7,6 +7,7 @@ import qualified Parun.Codec.PayToEnter as PayToEnter
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PayToEnterBy as PayToEnterBy
 import qualified Parun.Types.Subtype as Subtype
@@ -19,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.PayToEnter" $ do
       PayToEnter.codec
       ( PayToEnter.MkPayToEnter
           { PayToEnter.count = 1,
-            PayToEnter.filter = Filter.HasSubtype Subtype.Forest,
+            PayToEnter.filter = Filter.HasSubtype (Subtype.Listed ListedSubtype.Forest),
             PayToEnter.by = PayToEnterBy.Sacrificing
           }
       )

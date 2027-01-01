@@ -195,6 +195,8 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
@@ -1661,7 +1663,7 @@ transfigure cost = searchForSameManaValue (cost {Cost.components = Cost.componen
 specialize :: Specialize.Specialize Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 specialize spec =
   let forms = Map.toAscList (Specialize.forms spec)
-      associated color = fmap Filter.HasSubtype (filter ((== Just (ManaType.Colored color)) . Subtype.Engine.subtypeMana) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
+      associated color = fmap Filter.HasSubtype (filter ((== Just (ManaType.Colored color)) . Subtype.Engine.subtypeMana) [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest])
       discarding (color, _) =
         Cost.MkCost
           { Cost.mana = Just (ManaCost.MkManaCost []),
@@ -1952,7 +1954,7 @@ embalm =
   graveyardTokenCopy
     [ CopyException.SetColors ChangeMode.Replace (Set.singleton Color.White),
       CopyException.NoManaCost,
-      CopyException.AddSubtypes (Set.singleton Subtype.Zombie)
+      CopyException.AddSubtypes (Set.singleton (Subtype.Listed ListedSubtype.Zombie))
     ]
 
 -- CR 702.128b: a token created by a resolving embalm ability is embalmed. No
@@ -1973,7 +1975,7 @@ eternalize =
       -- Lazotep Archway's ruling (2024-11-08): the token of a land card is a
       -- creature too. Every other card with eternalize is one already.
       CopyException.CardTypes ChangeMode.InAddition (Set.singleton CardType.Creature),
-      CopyException.AddSubtypes (Set.singleton Subtype.Zombie)
+      CopyException.AddSubtypes (Set.singleton (Subtype.Listed ListedSubtype.Zombie))
     ]
 
 -- The ability CR 702.128a and CR 702.129a share.
@@ -2894,7 +2896,7 @@ reconfigureOff costs =
 -- 115.10a).
 auraSwap :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 auraSwap cost =
-  let chosen = ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.HasSubtype Subtype.Aura) HowMany.one Nothing
+  let chosen = ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) HowMany.one Nothing
       effect = Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (ObjectRef.InSlot Binding.triggerSource) (ObjectRef.ChosenCardInHand chosen))
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -3345,7 +3347,7 @@ bestowEnchant = TargetSlot.required Pool.Creatures Nothing
 bestowModifications :: [Modification.Modification ability]
 bestowModifications =
   [ Modification.CardType ChangeMode.Replace CardType.Enchantment,
-    Modification.Subtype ChangeMode.InAddition Subtype.Aura,
+    Modification.Subtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Aura),
     Modification.GainEnchant bestowEnchant
   ]
 
@@ -3365,7 +3367,7 @@ mutateTarget :: TargetSlot.TargetSlot
 mutateTarget =
   TargetSlot.required
     Pool.Creatures
-    (Just (Filter.And [Filter.Not (Filter.HasSubtype Subtype.Human), Filter.Shares Trait.Owner Anchor.Source]))
+    (Just (Filter.And [Filter.Not (Filter.HasSubtype (Subtype.Listed ListedSubtype.Human)), Filter.Shares Trait.Owner Anchor.Source]))
 
 -- CR 702.37a / 702.37e: the MORPH costs -- what a face-down permanent's
 -- controller pays to turn it face up as CR 116.2b's special action. NOT the
@@ -5244,7 +5246,7 @@ keywordCount n = case n of
 
 -- | CR 702.181a's token: 1\/1 red Warrior creature, named by CR 111.4.
 warriorToken :: Card.Card
-warriorToken = creatureToken (Text.pack "Warrior Token") [Subtype.Warrior] (Set.singleton Color.Red) 1 1
+warriorToken = creatureToken (Text.pack "Warrior Token") [Subtype.Listed ListedSubtype.Warrior] (Set.singleton Color.Red) 1 1
 
 -- CR 702.189a.
 --
@@ -6081,7 +6083,7 @@ offspring copies = paidTokenCopies (Keyword.Offspring copies) (Quantity.Literal 
 
 -- CR 707.9b / 205.4b: "Tokens created this way aren't legendary."
 unlegendary :: PaidCopies.PaidCopies Keyword.Keyword -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)]
-unlegendary copies = Monad.guard (PaidCopies.nonlegendary copies) *> [CopyException.RemoveSupertypes (Set.singleton Supertype.Legendary)]
+unlegendary copies = Monad.guard (PaidCopies.nonlegendary copies) *> [CopyException.RemoveSupertypes (Set.singleton (Supertype.Listed ListedSupertype.Legendary))]
 
 -- CR 702.174b's triggered ability on a permanent. Effect.GiveGift follows the
 -- gift's effect: CR 702.174c's "gives a gift" is this ability resolving,
@@ -6174,8 +6176,8 @@ blueCreatureToken subtype =
 -- and read under; paymentKey below is the same erasure over a whole keyword.
 printedGift :: Gift.Gift -> Gift.Gift
 printedGift something = case something of
-  Gift.TappedFish _ -> Gift.TappedFish Subtype.Fish
-  Gift.Octopus _ -> Gift.Octopus Subtype.Octopus
+  Gift.TappedFish _ -> Gift.TappedFish (Subtype.Listed ListedSubtype.Fish)
+  Gift.Octopus _ -> Gift.Octopus (Subtype.Listed ListedSubtype.Octopus)
   Gift.Card -> something
   Gift.Food -> something
   Gift.Treasure -> something
@@ -6251,7 +6253,7 @@ afterlife n =
 spiritToken :: Card.Card
 spiritToken =
   let withFlying face = face {Face.keywords = Map.singleton Keyword.Flying 1}
-      plain = creatureToken (Text.pack "Spirit Token") [Subtype.Spirit] (Set.fromList [Color.White, Color.Black]) 1 1
+      plain = creatureToken (Text.pack "Spirit Token") [Subtype.Listed ListedSubtype.Spirit] (Set.fromList [Color.White, Color.Black]) 1 1
    in plain {Card.faces = fmap withFlying (Card.faces plain)}
 
 -- CR 702.156a's second half. X is CR 107.3m's announced one, read as
@@ -6403,7 +6405,7 @@ servoToken :: Card.Card
 servoToken =
   tokenCard
     (Text.pack "Servo Token")
-    (TypeLine.MkTypeLine Set.empty (Set.fromList [CardType.Artifact, CardType.Creature]) [Subtype.Servo])
+    (TypeLine.MkTypeLine Set.empty (Set.fromList [CardType.Artifact, CardType.Creature]) [Subtype.Listed ListedSubtype.Servo])
     Set.empty
     (Just (1, 1))
     []
@@ -6452,15 +6454,15 @@ attachedTokenSlot = SlotName.MkSlotName (Text.pack "the token")
 -- | CR 702.92a's token. Phyrexian is a creature TYPE here rather than a
 -- supertype, so both words are subtypes and part of CR 111.4's name.
 germToken :: Card.Card
-germToken = creatureToken (Text.pack "Phyrexian Germ Token") [Subtype.Phyrexian, Subtype.Germ] (Set.singleton Color.Black) 0 0
+germToken = creatureToken (Text.pack "Phyrexian Germ Token") [Subtype.Listed ListedSubtype.Phyrexian, Subtype.Listed ListedSubtype.Germ] (Set.singleton Color.Black) 0 0
 
 -- | CR 702.163a's token: 2/2 red Rebel creature.
 rebelToken :: Card.Card
-rebelToken = creatureToken (Text.pack "Rebel Token") [Subtype.Rebel] (Set.singleton Color.Red) 2 2
+rebelToken = creatureToken (Text.pack "Rebel Token") [Subtype.Listed ListedSubtype.Rebel] (Set.singleton Color.Red) 2 2
 
 -- | CR 702.182a's token: 1/1 colorless Hero creature.
 heroToken :: Card.Card
-heroToken = creatureToken (Text.pack "Hero Token") [Subtype.Hero] Set.empty 1 1
+heroToken = creatureToken (Text.pack "Hero Token") [Subtype.Listed ListedSubtype.Hero] Set.empty 1 1
 
 -- A vanilla creature token: CR 111.3's characteristics and nothing else, for the
 -- rules whose token has no ability of its own.
@@ -6482,13 +6484,13 @@ vanillaCreatureToken token =
 -- | CR 111.10b's Food.
 foodToken :: Card.Card
 foodToken =
-  predefinedArtifactToken (Text.pack "Food Token") Subtype.Food (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) $
+  predefinedArtifactToken (Text.pack "Food Token") (Subtype.Listed ListedSubtype.Food) (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) $
     Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3))
 
 -- | CR 111.10a's Treasure.
 treasureToken :: Card.Card
 treasureToken =
-  predefinedArtifactToken (Text.pack "Treasure Token") Subtype.Treasure (Just (ManaCost.MkManaCost [])) $
+  predefinedArtifactToken (Text.pack "Treasure Token") (Subtype.Listed ListedSubtype.Treasure) (Just (ManaCost.MkManaCost [])) $
     Effect.AddMana
       ManaAddition.MkManaAddition
         { ManaAddition.player = PlayerRef.Relative PlayerRelation.You,
@@ -6703,7 +6705,7 @@ soulshift n =
       slot =
         TargetSlot.required
           (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)))
-          (Just (Filter.And [Filter.HasSubtype Subtype.Spirit, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost bound)]))
+          (Just (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Spirit), Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost bound)]))
       back =
         Effect.MoveToZone
           ( MoveToZone.MkMoveToZone

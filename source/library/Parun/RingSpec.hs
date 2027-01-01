@@ -24,6 +24,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -53,7 +54,7 @@ castAndResolve answer pid spellId gs =
 -- 613.1d's layer 4 writes a granted supertype -- never off the printed type line,
 -- which for the two cases below says nothing about it either way.
 isLegendary :: ObjectId.ObjectId -> GameState.GameState -> Bool
-isLegendary oid gs = Set.member Supertype.Legendary (Projection.supertypesOf oid gs)
+isLegendary oid gs = Set.member (Supertype.Listed ListedSupertype.Legendary) (Projection.supertypesOf oid gs)
 
 spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Ring" $ do

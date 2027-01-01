@@ -19,6 +19,7 @@ import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -68,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.BlockPermission" $ do
               ( Quantity.Count
                   Count.MkCount
                     { Count.scope = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)),
-                      Count.filter = Filter.And [Filter.HasSubtype Subtype.Equipment, Filter.IsAttachedTo Anchor.Source],
+                      Count.filter = Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment), Filter.IsAttachedTo Anchor.Source],
                       Count.aggregation = Aggregation.Members
                     }
               )

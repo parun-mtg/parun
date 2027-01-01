@@ -12,6 +12,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TypeLine as TypeLine
@@ -22,7 +24,7 @@ spec s = Spec.describe s "Parun.Codec.TypeLine" $ do
     CommonSpec.assertCodec
       s
       TypeLine.codec
-      (TypeLine.MkTypeLine (Set.singleton Supertype.Basic) (Set.singleton CardType.Land) [Subtype.Mountain])
+      (TypeLine.MkTypeLine (Set.singleton (Supertype.Listed ListedSupertype.Basic)) (Set.singleton CardType.Land) [Subtype.Listed ListedSubtype.Mountain])
       " {\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"Mountain\"]} "
   -- CR 308.1/308.2: the kindred shape -- two card types, and a CREATURE subtype
   -- on a card that is not a creature.
@@ -30,21 +32,21 @@ spec s = Spec.describe s "Parun.Codec.TypeLine" $ do
     CommonSpec.assertCodec
       s
       TypeLine.codec
-      (TypeLine.MkTypeLine Set.empty (Set.fromList [CardType.Kindred, CardType.Enchantment]) [Subtype.Faerie])
+      (TypeLine.MkTypeLine Set.empty (Set.fromList [CardType.Kindred, CardType.Enchantment]) [Subtype.Listed ListedSubtype.Faerie])
       " {\"types\":[\"Enchantment\",\"Kindred\"],\"subtypes\":[\"Faerie\"]} "
   -- CR 306.3 / 205.3j: a type line whose subtype is a planeswalker type.
   Spec.it s "MkTypeLine (planeswalker)" $
     CommonSpec.assertCodec
       s
       TypeLine.codec
-      (TypeLine.MkTypeLine (Set.singleton Supertype.Legendary) (Set.singleton CardType.Planeswalker) [Subtype.Jace])
+      (TypeLine.MkTypeLine (Set.singleton (Supertype.Listed ListedSupertype.Legendary)) (Set.singleton CardType.Planeswalker) [Subtype.Listed ListedSubtype.Jace])
       " {\"supertypes\":[\"Legendary\"],\"types\":[\"Planeswalker\"],\"subtypes\":[\"Jace\"]} "
   -- CR 205.3a: subtypes keep their printed order, Llanowar Elves's Elf Druid.
   Spec.it s "MkTypeLine (printed order)" $
     CommonSpec.assertCodec
       s
       TypeLine.codec
-      (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) [Subtype.Elf, Subtype.Druid])
+      (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) [Subtype.Listed ListedSubtype.Elf, Subtype.Listed ListedSubtype.Druid])
       " {\"types\":[\"Creature\"],\"subtypes\":[\"Elf\",\"Druid\"]} "
   Spec.it s "rejects a repeated subtype" $
     Spec.assertBool

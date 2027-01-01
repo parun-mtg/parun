@@ -59,6 +59,8 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -120,18 +122,18 @@ tokens =
       artifact subtype = named CardType.Artifact subtype []
       named kind subtype keywords abilities = (Subtype.subtypeWord subtype, card Layout.Normal (face kind subtype keywords abilities :| []))
       sorcery a = a {ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed]}
-   in [ artifact Subtype.Treasure [ability 0 sacrificed [[anyColor]]],
-        artifact Subtype.Food [ability 2 sacrificed [[Effect.GainLife (PlayerQuantity.MkPlayerQuantity you (Quantity.Literal 3))]]],
-        artifact Subtype.Gold [ability 0 [CostComponent.SacrificeThis] [[anyColor]]],
-        named CardType.Enchantment Subtype.Shard [] [ability 2 [CostComponent.SacrificeThis] [[Effect.Scry (PlayerQuantity.MkPlayerQuantity you (Quantity.Literal 1))], [draw]]],
-        (Subtype.subtypeWord Subtype.Clue, clue),
-        artifact Subtype.Blood [ability 1 [CostComponent.TapThis, discard, CostComponent.SacrificeThis] [[draw]]],
-        artifact Subtype.Powerstone [ability 0 [CostComponent.TapThis] [[notForSpells]]],
-        artifact Subtype.Map [sorcery (targeting (Just yours) (ability 1 sacrificed [[Effect.Explore (ObjectRef.InSlot target)]]))],
-        artifact Subtype.Junk [sorcery (ability 0 sacrificed [[exileTop, playExiled]])],
-        artifact Subtype.Lander [ability 2 sacrificed [[fetch]]],
-        artifact Subtype.Mutagen [sorcery (targeting Nothing (ability 1 sacrificed [[grow]]))],
-        named CardType.Artifact Subtype.Vibranium [Keyword.Indestructible] [ability 0 [CostComponent.TapThis] [[notForSpells]]],
+   in [ artifact (Subtype.Listed ListedSubtype.Treasure) [ability 0 sacrificed [[anyColor]]],
+        artifact (Subtype.Listed ListedSubtype.Food) [ability 2 sacrificed [[Effect.GainLife (PlayerQuantity.MkPlayerQuantity you (Quantity.Literal 3))]]],
+        artifact (Subtype.Listed ListedSubtype.Gold) [ability 0 [CostComponent.SacrificeThis] [[anyColor]]],
+        named CardType.Enchantment (Subtype.Listed ListedSubtype.Shard) [] [ability 2 [CostComponent.SacrificeThis] [[Effect.Scry (PlayerQuantity.MkPlayerQuantity you (Quantity.Literal 1))], [draw]]],
+        (Subtype.subtypeWord (Subtype.Listed ListedSubtype.Clue), clue),
+        artifact (Subtype.Listed ListedSubtype.Blood) [ability 1 [CostComponent.TapThis, discard, CostComponent.SacrificeThis] [[draw]]],
+        artifact (Subtype.Listed ListedSubtype.Powerstone) [ability 0 [CostComponent.TapThis] [[notForSpells]]],
+        artifact (Subtype.Listed ListedSubtype.Map) [sorcery (targeting (Just yours) (ability 1 sacrificed [[Effect.Explore (ObjectRef.InSlot target)]]))],
+        artifact (Subtype.Listed ListedSubtype.Junk) [sorcery (ability 0 sacrificed [[exileTop, playExiled]])],
+        artifact (Subtype.Listed ListedSubtype.Lander) [ability 2 sacrificed [[fetch]]],
+        artifact (Subtype.Listed ListedSubtype.Mutagen) [sorcery (targeting Nothing (ability 1 sacrificed [[grow]]))],
+        named CardType.Artifact (Subtype.Listed ListedSubtype.Vibranium) [Keyword.Indestructible] [ability 0 [CostComponent.TapThis] [[notForSpells]]],
         (Text.pack "Walker", walker)
       ]
         <> roles
@@ -139,7 +141,7 @@ tokens =
 -- | The Roles (CR 111.10j and those after it), whose names say what they are.
 roles :: [(Text.Text, Card.Card)]
 roles =
-  let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Enchantment, TypeLine.subtypes = [Subtype.Aura, Subtype.Role]}
+  let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Enchantment, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Aura, Subtype.Listed ListedSubtype.Role]}
       enchanted = Affected.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HasAttached Filter.IsSource])
       role name modifications =
         ( Text.pack (name <> " Role"),
@@ -187,19 +189,19 @@ whenever condition intervening effect =
 -- | CR 111.10d's Walker.
 walker :: Card.Card
 walker =
-  let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Zombie]}
+  let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Zombie]}
       name = CardName.MkCardName (Text.pack "Walker")
    in card Layout.Normal (Face.bare name Nothing Nothing (Set.singleton Color.Black) line (Just (Power.MkPower (Quantity.Literal 2))) (Just (Toughness.MkToughness (Quantity.Literal 2))) Map.empty :| [])
 
 -- | What investigating creates (CR 701.16a, CR 111.10f).
 clue :: Card.Card
-clue = card Layout.Normal (face CardType.Artifact Subtype.Clue [] [ability 2 [CostComponent.SacrificeThis] [[draw]]] :| [])
+clue = card Layout.Normal (face CardType.Artifact (Subtype.Listed ListedSubtype.Clue) [] [ability 2 [CostComponent.SacrificeThis] [[draw]]] :| [])
 
 -- | What incubating creates (CR 701.53a, CR 111.10i).
 incubator :: Card.Card
 incubator =
-  let front = face CardType.Artifact Subtype.Incubator [] [ability 2 [] [[Effect.Transform (ObjectRef.InSlot Target.selfSlot)]]]
-      line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature], TypeLine.subtypes = [Subtype.Phyrexian]}
+  let front = face CardType.Artifact (Subtype.Listed ListedSubtype.Incubator) [] [ability 2 [] [[Effect.Transform (ObjectRef.InSlot Target.selfSlot)]]]
+      line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature], TypeLine.subtypes = [Subtype.Listed ListedSubtype.Phyrexian]}
       back = Face.bare (CardName.MkCardName (Text.pack "Phyrexian Token")) Nothing Nothing Set.empty line (Just (Power.MkPower (Quantity.Literal 0))) (Just (Toughness.MkToughness (Quantity.Literal 0))) Map.empty
    in card Layout.Transforming (front :| [back])
 
@@ -300,7 +302,7 @@ fetch =
         Search.zones = Set.singleton Zone.Library,
         Search.outsideTheGame = False,
         Search.quantity = Just (Quantity.Literal 1),
-        Search.filter = Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype Supertype.Basic],
+        Search.filter = Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)],
         Search.descriptions = Seq.empty,
         Search.upTo = False,
         Search.destination = SearchDestination.BattlefieldTapped,

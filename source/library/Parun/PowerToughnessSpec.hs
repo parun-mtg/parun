@@ -42,6 +42,7 @@ import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ObjectId as ObjectId
@@ -311,7 +312,7 @@ woodElementalSpec s registry = Spec.describe s "Wood Elemental" $ do
 -- Wood Elemental's characteristicPT holds. Spelled out here rather than imported
 -- from the engine so the assertion is against the NAME the card data commits to.
 sacrificedForests :: Quantity.Type.Quantity
-sacrificedForests = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound (SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered"))) (Filter.Type.HasSubtype Subtype.Forest) Aggregation.Members)
+sacrificedForests = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound (SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered"))) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Forest)) Aggregation.Members)
 
 -- Brightspear Zealot's "+2/+0 as long as you've cast two or more spells this
 -- turn": a Count over Scope.InHistory SpellCast, read live by CR 604.2. bob's

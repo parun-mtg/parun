@@ -62,6 +62,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
@@ -339,7 +340,7 @@ theRingIsLegendary =
       StaticAbility.lingers = Nothing,
       StaticAbility.name = Nothing,
       StaticAbility.characteristicDefining = False,
-      StaticAbility.modifications = NonEmpty.singleton (Modification.AddSupertype Supertype.Legendary)
+      StaticAbility.modifications = NonEmpty.singleton (Modification.AddSupertype (Supertype.Listed ListedSupertype.Legendary))
     }
 
 -- | CR 701.54c's "and can't be blocked by creatures with greater power". The

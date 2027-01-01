@@ -17,6 +17,7 @@ import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Hybrid as Hybrid
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -80,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
         { AlternativeCost.condition = Nothing,
           AlternativeCost.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []},
           AlternativeCost.payingManaValue = Nothing,
-          AlternativeCost.spendOnly = Just (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure)))
+          AlternativeCost.spendOnly = Just (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Treasure))))
         }
       " {\"cost\":{\"mana\":[]},\"spendOnly\":{\"type\":\"ProducedBy\",\"value\":[{\"Subtype\":\"Treasure\"}]}} "
   -- Sarkhan, Wanderer to Shiv's "You may pay {X} rather than pay this spell's

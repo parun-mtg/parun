@@ -20,6 +20,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
@@ -42,7 +43,7 @@ borgArtifactCreature :: [Modification.Modification ability]
 borgArtifactCreature =
   [ Modification.CardType ChangeMode.InAddition CardType.Artifact,
     Modification.CardType ChangeMode.InAddition CardType.Creature,
-    Modification.CreatureSubtype ChangeMode.Replace Subtype.Borg
+    Modification.CreatureSubtype ChangeMode.Replace (Subtype.Listed ListedSubtype.Borg)
   ]
 
 -- | CR 701.72a over the permanents bound to Binding.assimilatedPermanents, in

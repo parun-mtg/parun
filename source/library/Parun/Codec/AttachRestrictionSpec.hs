@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AttachRestriction as AttachRestriction
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -25,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.AttachRestriction" $ do
           { AttachRestriction.affected = Affected.Attached,
             AttachRestriction.attachers =
               Filter.And
-                [ Filter.HasSubtype Subtype.Aura,
+                [ Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura),
                   Filter.Not Filter.IsSource
                 ],
             AttachRestriction.while = Nothing,
@@ -41,9 +42,9 @@ spec s = Spec.describe s "Parun.Codec.AttachRestriction" $ do
       AttachRestriction.codec
       ( AttachRestriction.MkAttachRestriction
           { AttachRestriction.affected = Affected.Attached,
-            AttachRestriction.attachers = Filter.HasSubtype Subtype.Aura,
+            AttachRestriction.attachers = Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura),
             AttachRestriction.while = Nothing,
-            AttachRestriction.spares = Just (Filter.HasSubtype Subtype.Aura)
+            AttachRestriction.spares = Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura))
           }
       )
       " {\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"spares\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "

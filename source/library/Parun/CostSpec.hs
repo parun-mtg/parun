@@ -93,6 +93,7 @@ import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaActivation as ManaActivation
@@ -298,9 +299,9 @@ doorSpec s registry =
     Spec.it s "CR 118.3 a Sacrifice component counts matching permanents this player controls" $ do
       mountain <- S.printingOf s registry "Mountain"
       let gs = S.landsInPlay mountain 2
-          two = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.Type.HasSubtype Subtype.Mountain) Set.empty)
-          three = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 3)) (Filter.Type.HasSubtype Subtype.Mountain) Set.empty)
-          islands = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasSubtype Subtype.Island) Set.empty)
+          two = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Mountain)) Set.empty)
+          three = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 3)) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Mountain)) Set.empty)
+          islands = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Island)) Set.empty)
       Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource two gs) "two Mountains pay for two"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource three gs)) "but not for three"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource islands gs)) "and not for an Island"
@@ -912,7 +913,7 @@ hatredSpec s registry =
     Spec.it s "a return cost's and a mana-amount cost's announced counts are slots the Children walk visits" $ do
       let slot = SlotName.MkSlotName (Text.pack "N")
           visit = Functor.getConst . Children.costComponentChildren Children.costLeaves {Children.costSlot = \named -> Functor.Const [named]}
-      Spec.assertEqWith s "the walk visits a return's announced count" (visit (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced slot) (Filter.Type.HasSubtype Subtype.Swamp)))) [slot]
+      Spec.assertEqWith s "the walk visits a return's announced count" (visit (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced slot) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp))))) [slot]
       Spec.assertEqWith s "the walk visits a mana amount's announced count" (visit (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot)))) [slot]
 
 -- Champion of the Weird, "As an additional cost to cast this spell, behold a
@@ -1560,7 +1561,7 @@ unattachSpec s registry = Spec.describe s "Unattach" . Spec.it s "CR 701.3d / 11
   let (bearsId, gs0) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
       (splitterId, unattached) = S.addPermanent bonesplitter S.alice gs0
       attached = S.attach splitterId bearsId unattached
-      component = CostComponent.Unattach (Filter.Type.HasSubtype Subtype.Equipment)
+      component = CostComponent.Unattach (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Equipment))
   Spec.assertBool s (Cost.canPayComponent Map.empty S.alice bearsId component attached) "the attached Bonesplitter pays it"
   Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice bearsId component unattached)) "the same Bonesplitter unattached does not"
 

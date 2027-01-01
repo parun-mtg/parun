@@ -6,6 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaSpending as ManaSpending
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -36,5 +37,5 @@ spec s = Spec.describe s "Parun.Codec.ManaSpending" $ do
     CommonSpec.assertCodec
       s
       ManaSpending.codec
-      (ManaSpending.AnyColor (ManaFilter.Produced (ProductionTag.Supertype Supertype.Snow)))
+      (ManaSpending.AnyColor (ManaFilter.Produced (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow))))
       " {\"AnyColor\":{\"type\":\"Produced\",\"value\":{\"Supertype\":\"Snow\"}}} "

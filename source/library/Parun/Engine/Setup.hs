@@ -590,7 +590,7 @@ beginGame = State.modify' (Game.overTurn Turn.clearTallies . Event.recordEvent G
 -- outside it too (CR 730.4).
 notePools :: GameState.GameState -> GameState.GameState
 notePools gs =
-  let basics = Set.fromList (fmap (CardName.MkCardName . Subtype.subtypeWord) (filter (Maybe.isJust . Subtype.Engine.subtypeMana) [minBound .. maxBound]))
+  let basics = Set.fromList (fmap (CardName.MkCardName . Subtype.subtypeWord) (filter (Maybe.isJust . Subtype.Engine.subtypeMana) Subtype.everyListed))
       drafted printingId = maybe False (Set.disjoint basics . Game.namesFor Nothing) (Game.cardOfPrinting printingId gs)
       sideboard = Foldable.any drafted . Map.keys . Map.filter (> 0) . Player.outsideTheGame
       exiled pid = Foldable.any (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) (Map.keys (Links.exiledBeforeGame (GameState.links gs)))

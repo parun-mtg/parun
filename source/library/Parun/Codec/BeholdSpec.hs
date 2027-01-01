@@ -14,6 +14,7 @@ import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Zone as Zone
@@ -30,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.Behold" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Behold.MkBehold {Behold.count = 3, Behold.whichObjects = Filter.HasSubtype Subtype.Elemental, Behold.chosenType = Nothing, Behold.cardZone = Zone.Hand})
+      (Behold.MkBehold {Behold.count = 3, Behold.whichObjects = Filter.HasSubtype (Subtype.Listed ListedSubtype.Elemental), Behold.chosenType = Nothing, Behold.cardZone = Zone.Hand})
       " {\"count\":3,\"whichObjects\":{\"type\":\"HasSubtype\",\"value\":\"Elemental\"}} "
   -- Celestial Reunion's two creatures of a type the payer chooses.
   Spec.it s "MkBehold choosing a type" $

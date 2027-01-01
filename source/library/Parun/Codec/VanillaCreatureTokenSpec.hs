@@ -8,6 +8,7 @@ import qualified Parun.Codec.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 
@@ -20,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.VanillaCreatureToken" $ do
       VanillaCreatureToken.codec
       VanillaCreatureToken.MkVanillaCreatureToken
         { VanillaCreatureToken.colors = Set.singleton Color.Green,
-          VanillaCreatureToken.subtypes = [Subtype.Plant],
+          VanillaCreatureToken.subtypes = [Subtype.Listed ListedSubtype.Plant],
           VanillaCreatureToken.power = 0,
           VanillaCreatureToken.toughness = 1
         }
@@ -31,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.VanillaCreatureToken" $ do
       VanillaCreatureToken.codec
       VanillaCreatureToken.MkVanillaCreatureToken
         { VanillaCreatureToken.colors = Set.empty,
-          VanillaCreatureToken.subtypes = [Subtype.Thopter],
+          VanillaCreatureToken.subtypes = [Subtype.Listed ListedSubtype.Thopter],
           VanillaCreatureToken.power = 1,
           VanillaCreatureToken.toughness = 1
         }

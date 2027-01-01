@@ -50,6 +50,7 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
@@ -145,7 +146,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.HasSubtype Subtype.Mountain) Set.empty))
+      (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.HasSubtype (Subtype.Listed ListedSubtype.Mountain)) Set.empty))
       " {\"type\":\"Sacrifice\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":2},\"whichPermanents\":{\"type\":\"HasSubtype\",\"value\":\"Mountain\"}}} "
   -- The THRESHOLD and the Filter ride the payload positionally, Sacrifice's
   -- shape -- but the Natural means something else here (CR 702.122a's total
@@ -183,7 +184,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.Unattach (Filter.HasSubtype Subtype.Equipment))
+      (CostComponent.Unattach (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)))
       " {\"type\":\"Unattach\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}} "
   Spec.it s "DiscardCards" $
     CommonSpec.assertCodec
@@ -358,7 +359,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.CreateToken (VanillaCreatureToken.MkVanillaCreatureToken (Set.singleton Color.Red) [Subtype.Survivor] 1 1)) (PlayerRef.Relative PlayerRelation.Opponent) GroupQuantifier.AnyMember))
+      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.CreateToken (VanillaCreatureToken.MkVanillaCreatureToken (Set.singleton Color.Red) [Subtype.Listed ListedSubtype.Survivor] 1 1)) (PlayerRef.Relative PlayerRelation.Opponent) GroupQuantifier.AnyMember))
       " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"CreateToken\",\"value\":{\"colors\":[\"Red\"],\"subtypes\":[\"Survivor\"],\"power\":1,\"toughness\":1}},\"players\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantifier\":\"AnyMember\"}} "
   -- Tresserhorn's Lord, Returned's "have target opponent draw three cards".
   Spec.it s "PlayersAct drawing cards" $

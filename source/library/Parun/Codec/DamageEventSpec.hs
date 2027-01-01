@@ -14,6 +14,8 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
@@ -45,10 +47,10 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.dealtByToxic = 2,
           DamageEvent.dealtByLifelink = Nothing,
           DamageEvent.dealtByController = Just (PlayerId.MkPlayerId 4),
-          DamageEvent.dealtByCreatureTypes = Set.singleton Subtype.Rogue,
+          DamageEvent.dealtByCreatureTypes = Set.singleton (Subtype.Listed ListedSubtype.Rogue),
           DamageEvent.dealtByCommander = True,
           DamageEvent.dealtByCardTypes = Set.singleton CardType.Artifact,
-          DamageEvent.dealtBySupertypes = Set.singleton Supertype.Legendary,
+          DamageEvent.dealtBySupertypes = Set.singleton (Supertype.Listed ListedSupertype.Legendary),
           DamageEvent.dealtByColors = Set.singleton Color.Red,
           DamageEvent.dealtByNames = Set.singleton (CardName.MkCardName (Text.pack "Blazing Effigy")),
           DamageEvent.dealtFromZone = Nothing,

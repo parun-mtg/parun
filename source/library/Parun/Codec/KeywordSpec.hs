@@ -38,6 +38,8 @@ import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -153,16 +155,16 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Landwalk (Filter.HasSubtype Subtype.Swamp))
+      (Keyword.Landwalk (Filter.HasSubtype (Subtype.Listed ListedSubtype.Swamp)))
       " {\"type\":\"Landwalk\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Swamp\"}} "
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Landwalk (Filter.HasSubtype Subtype.Island))
+      (Keyword.Landwalk (Filter.HasSubtype (Subtype.Listed ListedSubtype.Island)))
       " {\"type\":\"Landwalk\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Island\"}} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Landwalk (Filter.HasSubtype Subtype.Swamp)) /= Codec.encode Keyword.codec (Keyword.Landwalk (Filter.HasSubtype Subtype.Island)))
+      (Codec.encode Keyword.codec (Keyword.Landwalk (Filter.HasSubtype (Subtype.Listed ListedSubtype.Swamp))) /= Codec.encode Keyword.codec (Keyword.Landwalk (Filter.HasSubtype (Subtype.Listed ListedSubtype.Island))))
       "swampwalk and islandwalk encode differently"
   -- The other three shapes CR 702.14c names, which a bare Subtype could not
   -- say: a codec that flattened the criterion back to a subtype would
@@ -172,13 +174,13 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Landwalk (Filter.Not (Filter.HasSupertype Supertype.Basic)))
+      (Keyword.Landwalk (Filter.Not (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic))))
       " {\"type\":\"Landwalk\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSupertype\",\"value\":\"Basic\"}}} "
     -- With both the specified type or supertype and the specified subtype.
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Landwalk (Filter.And [Filter.HasSupertype Supertype.Snow, Filter.HasSubtype Subtype.Swamp]))
+      (Keyword.Landwalk (Filter.And [Filter.HasSupertype (Supertype.Listed ListedSupertype.Snow), Filter.HasSubtype (Subtype.Listed ListedSubtype.Swamp)]))
       " {\"type\":\"Landwalk\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSupertype\",\"value\":\"Snow\"},{\"type\":\"HasSubtype\",\"value\":\"Swamp\"}]}} "
     -- With the specified type or supertype: artifact landwalk, which no
     -- creature prints -- it is only ever granted.
@@ -302,7 +304,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.BandsWithOther (Filter.HasSupertype Supertype.Legendary))
+      (Keyword.BandsWithOther (Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary)))
       " {\"type\":\"BandsWithOther\",\"value\":{\"type\":\"HasSupertype\",\"value\":\"Legendary\"}} "
   -- CR 702.25a: nullary, because the rule takes no parameter -- its "without
   -- flanking" is a Filter over the blocker in the ability this mints, not a
@@ -561,7 +563,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- arm, so a missing arm compiles.
   Spec.it s "Equip carries its cost and its quality" $ do
     let equip n = Keyword.Equip (Equip.MkEquip (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) [] Nothing Nothing EquipTarget.Creature Nothing)
-        equipHuman n = Keyword.Equip (Equip.MkEquip (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) [] Nothing (Just (Filter.HasSubtype Subtype.Human)) EquipTarget.Creature Nothing)
+        equipHuman n = Keyword.Equip (Equip.MkEquip (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) [] Nothing (Just (Filter.HasSubtype (Subtype.Listed ListedSubtype.Human))) EquipTarget.Creature Nothing)
     CommonSpec.assertCodec
       s
       Keyword.codec
@@ -923,17 +925,17 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Champion (Filter.HasSubtype Subtype.Merfolk))
+      (Keyword.Champion (Filter.HasSubtype (Subtype.Listed ListedSubtype.Merfolk)))
       " {\"type\":\"Champion\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Merfolk\"}} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Champion (Filter.HasSubtype Subtype.Merfolk)) /= Codec.encode Keyword.codec (Keyword.Champion (Filter.HasSubtype Subtype.Island)))
+      (Codec.encode Keyword.codec (Keyword.Champion (Filter.HasSubtype (Subtype.Listed ListedSubtype.Merfolk))) /= Codec.encode Keyword.codec (Keyword.Champion (Filter.HasSubtype (Subtype.Listed ListedSubtype.Island))))
       "champion a Merfolk and champion an Island encode differently"
   Spec.it s "Offering carries its quality" $
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Offering (Filter.HasSubtype Subtype.Goblin))
+      (Keyword.Offering (Filter.HasSubtype (Subtype.Listed ListedSubtype.Goblin)))
       " {\"type\":\"Offering\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Goblin\"}} "
   -- CR 702.112a's N is written like every other keyword's, so the TAG is what
   -- keeps them apart: `Renown 2` and `Poisonous 2` differ only by it on the wire.
@@ -1709,7 +1711,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Affinity\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Affinity (Filter.HasCardType CardType.Artifact)) /= Codec.encode Keyword.codec (Keyword.Affinity (Filter.HasSubtype Subtype.Island)))
+      (Codec.encode Keyword.codec (Keyword.Affinity (Filter.HasCardType CardType.Artifact)) /= Codec.encode Keyword.codec (Keyword.Affinity (Filter.HasSubtype (Subtype.Listed ListedSubtype.Island))))
       "affinity for artifacts and affinity for Islands encode differently"
   Spec.it s "Undaunted" $
     CommonSpec.assertCodec
@@ -1816,7 +1818,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Splice (Splice.MkSplice (Filter.HasSubtype Subtype.Arcane) cost))
+      (Keyword.Splice (Splice.MkSplice (Filter.HasSubtype (Subtype.Listed ListedSubtype.Arcane)) cost))
       " {\"type\":\"Splice\",\"value\":{\"onto\":{\"type\":\"HasSubtype\",\"value\":\"Arcane\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}]}}} "
   Spec.it s "Scavenge carries its cost" $ do
     CommonSpec.assertCodec

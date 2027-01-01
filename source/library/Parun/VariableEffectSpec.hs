@@ -40,6 +40,7 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -177,7 +178,7 @@ amassSpec s registry = Spec.describe s "Amass" $ do
         Spec.assertEqWith s "three counters and then one more" (plusCountersOn army after) (Just 4)
         -- CR 205.1b: "in addition to its other types", so the Zombie survives the
         -- Orc rather than being replaced by it.
-        Spec.assertEqWith s "an Orc Zombie Army" (Projection.subtypesOf army after) (Set.fromList [Subtype.Orc, Subtype.Zombie, Subtype.Army])
+        Spec.assertEqWith s "an Orc Zombie Army" (Projection.subtypesOf army after) (Set.fromList [Subtype.Listed ListedSubtype.Orc, Subtype.Listed ListedSubtype.Zombie, Subtype.Listed ListedSubtype.Army])
         Spec.assertEqWith s "0/0 plus four counters" (S.powerToughnessOf army after) (Just (4, 4))
       other -> Spec.assertFailure s ("expected exactly one token, got " <> show (Foldable.length other))
 

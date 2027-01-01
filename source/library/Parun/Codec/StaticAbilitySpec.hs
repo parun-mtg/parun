@@ -27,6 +27,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -80,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           ( Just
               ( Condition.Compares
                   ( Compares.MkCompares
-                      (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.HasSubtype Subtype.Forest) Aggregation.Members))
+                      (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.HasSubtype (Subtype.Listed ListedSubtype.Forest)) Aggregation.Members))
                       Comparison.AtLeast
                       (Quantity.Literal 1)
                   )
@@ -140,7 +141,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           Nothing
           Nothing
           True
-          (NonEmpty.singleton (Modification.CreatureSubtype ChangeMode.InAddition Subtype.Cleric))
+          (NonEmpty.singleton (Modification.CreatureSubtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Cleric)))
       )
       " {\"affected\":{\"type\":\"MatchingAnywhere\",\"value\":{\"type\":\"IsSource\"}},\"characteristicDefining\":true,\"modifications\":[{\"type\":\"CreatureSubtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Cleric\"}}]} "
   -- CR 613.1f: the name a LoseNamedAbility removal joins to. Optional for the

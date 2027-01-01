@@ -10,6 +10,7 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.PermissionLimit as PermissionLimit
@@ -68,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
                     [ CostComponent.TapPermanents
                         TapPermanents.MkTapPermanents
                           { TapPermanents.count = CostAmount.Fixed 1,
-                            TapPermanents.whichPermanents = Filter.HasSubtype Subtype.Wall,
+                            TapPermanents.whichPermanents = Filter.HasSubtype (Subtype.Listed ListedSubtype.Wall),
                             TapPermanents.sharing = Nothing,
                             TapPermanents.becoming = TapState.Tapped
                           }

@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
 
@@ -19,8 +20,8 @@ spec s = Spec.describe s "Parun.Codec.ChangeWord" $ do
       s
       ChangeWord.codec
       ( ChangeWord.MkChangeWord
-          { ChangeWord.from = TextWord.SubtypeWord Subtype.Wall,
-            ChangeWord.to = TextWord.SubtypeWord Subtype.Bird
+          { ChangeWord.from = TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Wall),
+            ChangeWord.to = TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Bird)
           }
       )
       " {\"from\":{\"type\":\"Wall\"},\"to\":{\"type\":\"Bird\"}} "

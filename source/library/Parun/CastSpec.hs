@@ -68,6 +68,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -804,7 +805,7 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
         (_, stocked) = S.addLibraryCard mountain S.carol bobStocked
         (gs, spellId) = S.handOne rally stocked
         (_, after) = castAndResolve promisesByGift gs spellId
-        foods pid = Foldable.length (filter (\o -> Set.member Subtype.Food (Projection.subtypesOf o after)) (Game.zoneMembers Zone.Battlefield pid after))
+        foods pid = Foldable.length (filter (\o -> Set.member (Subtype.Listed ListedSubtype.Food) (Projection.subtypesOf o after)) (Game.zoneMembers Zone.Battlefield pid after))
     Spec.assertEqWith s "CR 702.174e carol, promised the card, drew it" (S.handSize S.carol after) 1
     Spec.assertEqWith s "CR 702.174d bob, promised the Food, created it" (foods S.bob) 1
     Spec.assertEqWith s "and bob drew nothing" (S.handSize S.bob after) 0
@@ -843,7 +844,7 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
     (gs, spellId, ringId) <- floodMawBoard s registry False
     let (_, after) = castAndResolve (floodMaws 1 ringId) gs spellId
     Spec.assertEqWith s "the Sol Ring is in bob's hand" (handSize S.bob after) 1
-    Spec.assertEqWith s "and bob has the tapped Fish" (Foldable.length (filter (\o -> Set.member Subtype.Fish (Projection.subtypesOf o after)) (Game.zoneMembers Zone.Battlefield S.bob after))) 1
+    Spec.assertEqWith s "and bob has the tapped Fish" (Foldable.length (filter (\o -> Set.member (Subtype.Listed ListedSubtype.Fish) (Projection.subtypesOf o after)) (Game.zoneMembers Zone.Battlefield S.bob after))) 1
   Spec.it s "CR 601.2c unpromised Into the Flood Maw returns bob's Grizzly Bears, not the Sol Ring" $ do
     (gs, spellId, bearsId) <- floodMawBoard s registry True
     let (_, after) = castAndResolve (floodMaws 0 bearsId) gs spellId

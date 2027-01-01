@@ -52,6 +52,8 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -399,8 +401,8 @@ printed self keyword = case keyword of
     rider <- case (Set.toList (Casualty.copyLoses c), Casualty.copyLoyalty c) of
       ([], Nothing) -> [[]]
       ([], Just loyalty) -> [[startingLoyalty loyalty]]
-      ([Supertype.Legendary], Nothing) -> [[Text.pack "isn't legendary"]]
-      ([Supertype.Legendary], Just loyalty) -> [[Text.pack "isn't legendary", startingLoyalty loyalty]]
+      ([Supertype.Listed ListedSupertype.Legendary], Nothing) -> [[Text.pack "isn't legendary"]]
+      ([Supertype.Listed ListedSupertype.Legendary], Just loyalty) -> [[Text.pack "isn't legendary", startingLoyalty loyalty]]
       _ -> []
     let amount = maybe (Text.pack "Casualty X") (numbered "Casualty") (Casualty.amount c)
     [if Foldable.null rider then amount else amount <> Text.pack ". The copy " <> Text.intercalate (Text.pack " and ") rider <> Text.pack "."]
@@ -735,20 +737,20 @@ standalone =
 -- name: one per basic land type (CR 702.14a, CR 305.6). Apart from
 -- 'standalone', which holds the keywords the codec writes as a bare tag.
 landwalks :: [Keyword.Keyword]
-landwalks = fmap (Keyword.Landwalk . Filter.Type.HasSubtype) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
+landwalks = fmap (Keyword.Landwalk . Filter.Type.HasSubtype) [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest]
 
 -- | The keywords 'printed' answers for whose payload is one of a few words.
 worded :: [Keyword.Keyword]
 worded =
   Keyword.Hexproof (Just Filter.Type.IsAbility)
     : fmap Keyword.PartnerText [minBound .. maxBound]
-      <> fmap Keyword.Gift [Gift.Card, Gift.Food, Gift.TappedFish Subtype.Fish, Gift.Octopus Subtype.Octopus, Gift.Treasure, Gift.ExtraTurn, Gift.Conjured (CardName.MkCardName (Text.pack "Rhystic Study"))]
+      <> fmap Keyword.Gift [Gift.Card, Gift.Food, Gift.TappedFish (Subtype.Listed ListedSubtype.Fish), Gift.Octopus (Subtype.Listed ListedSubtype.Octopus), Gift.Treasure, Gift.ExtraTurn, Gift.Conjured (CardName.MkCardName (Text.pack "Rhystic Study"))]
 
 -- | What a typecycling ability may search for (CR 702.29e).
 typecyclings :: [Filter.Type.Filter Keyword.Keyword]
 typecyclings =
   let land = Filter.Type.HasCardType CardType.Land
-   in fmap Filter.Type.HasSubtype [minBound .. maxBound] <> [land, Filter.Type.And [land, Filter.Type.HasSupertype Supertype.Basic], Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, land]]
+   in fmap Filter.Type.HasSubtype Subtype.every <> [land, Filter.Type.And [land, Filter.Type.HasSupertype (Supertype.Listed ListedSupertype.Basic)], Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, land]]
 
 -- | The keywords 'printed' answers for with a number alone, each as the
 -- function from it: "Crew 3". Backup is not among them: which keywords it

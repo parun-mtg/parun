@@ -79,6 +79,7 @@ import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.Milled as Milled
@@ -621,7 +622,7 @@ delayedSpec s registry =
 -- every assertion below pass with the grant deleted entirely.
 singleTokenSlotReadSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 singleTokenSlotReadSpec s registry =
-  let thopters gs = filter (\oid -> Set.member Subtype.Thopter (Projection.subtypesOf oid gs)) (Set.toList (GameState.battlefield gs))
+  let thopters gs = filter (\oid -> Set.member (Subtype.Listed ListedSubtype.Thopter) (Projection.subtypesOf oid gs)) (Set.toList (GameState.battlefield gs))
       -- alice, active, sitting in her own beginning of combat step with the
       -- Dronesmith and a Goblin Piker both SETTLED (S.addPermanent stamps
       -- Sickness.Settled), so neither of the two creatures she already had is
@@ -916,7 +917,7 @@ secondPlacementPassSpec s registry =
           case S.tokensOf resolved of
             [token] -> do
               Spec.assertEqWith s "4/4" (S.powerToughnessOf token resolved) (Just (4, 4))
-              Spec.assertEqWith s "an Angel" (Projection.subtypesOf token resolved) (Set.singleton Subtype.Angel)
+              Spec.assertEqWith s "an Angel" (Projection.subtypesOf token resolved) (Set.singleton (Subtype.Listed ListedSubtype.Angel))
               Spec.assertBool s (Map.member Keyword.Type.Flying (Projection.keywordsOf token resolved)) "with flying"
               Spec.assertBool s (Map.member Keyword.Type.Vigilance (Projection.keywordsOf token resolved)) "and vigilance"
             other -> Spec.assertFailure s ("expected exactly one token, got " <> show (Foldable.length other))

@@ -43,6 +43,8 @@ import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PayToEnter as PayToEnter
@@ -162,7 +164,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ChooseCardNames (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land])))
+      (EntryRewrite.ChooseCardNames (Filter.Not (Filter.And [Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic), Filter.HasCardType CardType.Land])))
       " {\"type\":\"ChooseCardNames\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSupertype\",\"value\":\"Basic\"},{\"type\":\"HasCardType\",\"value\":\"Land\"}]}}} "
   -- CR 614.1c / 201.4a: the one-chooser twin, whose restriction Runed Halo
   -- leaves empty.
@@ -380,14 +382,14 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And [Filter.HasSubtype Subtype.Forest, Filter.Not Filter.IsTapped]) Nothing (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing))
+      (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Forest), Filter.Not Filter.IsTapped]) Nothing (Quantity.Literal 1) (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing))
       " {\"type\":\"ActOnPermanents\",\"value\":{\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Forest\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsTapped\"}}]},\"kind\":null}} "
   -- CR 614.1a / 614.12: Heart of Yavimaya's "sacrifice a Forest instead".
   Spec.it s "PayToEnter (Heart of Yavimaya)" $
     CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter 1 (Filter.HasSubtype Subtype.Forest) PayToEnterBy.Sacrificing))
+      (EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter 1 (Filter.HasSubtype (Subtype.Listed ListedSubtype.Forest)) PayToEnterBy.Sacrificing))
       " {\"type\":\"PayToEnter\",\"value\":{\"by\":\"Sacrificing\",\"count\":1,\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Forest\"}}} "
   -- CR 614.1c / 614.14: an as-enters exile, carrying the criterion the exiled
   -- card must match -- Living Lore's "an instant or sorcery card".

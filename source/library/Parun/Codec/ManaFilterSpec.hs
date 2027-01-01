@@ -7,6 +7,7 @@ import qualified Parun.Codec.ManaFilter as ManaFilter
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -48,5 +49,5 @@ spec s = Spec.describe s "Parun.Codec.ManaFilter" $ do
     CommonSpec.assertCodec
       s
       ManaFilter.codec
-      (ManaFilter.Produced (ProductionTag.Supertype Supertype.Snow))
+      (ManaFilter.Produced (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)))
       " {\"type\":\"Produced\",\"value\":{\"Supertype\":\"Snow\"}} "

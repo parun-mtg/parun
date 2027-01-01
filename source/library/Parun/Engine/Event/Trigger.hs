@@ -138,6 +138,7 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
@@ -2223,7 +2224,7 @@ conditionZones subtypes delayed ability
   | not (Set.null (TriggeredAbility.functionsFrom ability)) = const (TriggeredAbility.functionsFrom ability)
   | otherwise =
       let pinned = foldMap (EffectZone.zonesFunctionedFrom (selfNamingSlots (TriggeredAbility.condition ability)) (Binding.delayedAsRead (TriggeredAbility.name ability) delayed)) (Modal.allEffects (TriggeredAbility.modal ability))
-          exempted c zone = (Set.member Subtype.Aura subtypes && enchantedObjectLeaves c) || conditionPutsSelfInto c zone
+          exempted c zone = (Set.member (Subtype.Listed ListedSubtype.Aura) subtypes && enchantedObjectLeaves c) || conditionPutsSelfInto c zone
           zonesOf c = case c of
             -- The empty list keeps zonesTriggeredFrom's own reading.
             TriggerCondition.AnyOf cs@(_ : _) -> Set.unions (fmap zonesOf cs)

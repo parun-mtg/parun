@@ -31,6 +31,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -104,7 +105,7 @@ reassemble gainControl pid oids = Foldable.for_ oids $ \oid -> do
 -- on none.
 unassembled :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 unassembled pcs gs =
-  filter (\oid -> maybe False (Set.member Subtype.Contraption . PC.subtypes) (Map.lookup oid pcs) && maybe False (not . Foldable.any Sector.isSprocket . Object.designations) (Game.lookupObject oid gs)) (Set.toList (GameState.battlefield gs))
+  filter (\oid -> maybe False (Set.member (Subtype.Listed ListedSubtype.Contraption) . PC.subtypes) (Map.lookup oid pcs) && maybe False (not . Foldable.any Sector.isSprocket . Object.designations) (Game.lookupObject oid gs)) (Set.toList (GameState.battlefield gs))
 
 crankCounterOf :: PlayerId.PlayerId -> GameState.GameState -> Designation.Designation
 crankCounterOf pid gs = maybe (NonEmpty.last Sector.sprockets) Player.crankCounter (Map.lookup pid (GameState.players gs))
@@ -123,7 +124,7 @@ crank pid = do
   State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.crankCounter = next}) pid (GameState.players g)})
   moved <- State.get
   let onIt oid = maybe False (Set.member next . Object.designations) (Game.lookupObject oid moved)
-      candidates = filter (\oid -> onIt oid && Set.member Subtype.Contraption (Projection.subtypesOf oid moved)) (Projection.controls pid moved)
+      candidates = filter (\oid -> onIt oid && Set.member (Subtype.Listed ListedSubtype.Contraption) (Projection.subtypesOf oid moved)) (Projection.controls pid moved)
   case candidates of
     [] -> pure ()
     -- The prompt's object is the first Contraption offered: the upkeep's

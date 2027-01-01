@@ -15,18 +15,18 @@ import qualified Parun.Types.TextWord as TextWord
 -- and CR 205.2a's card types share no spelling, so the tag says which family
 -- without a wrapper, and a land type written before colour words were swappable
 -- decodes unchanged. Dungeon Master's planeswalker type Dungeon, in no
--- such list, is Subtype.DungeonType for that reason.
+-- such list, is UnlistedSubtype.DungeonType for that reason.
 codec :: Codec.Codec TextWord.TextWord
 codec =
   Arm.taggedWith
     (Common.nullary . tagOf)
     ( fmap (\c -> Arm.nullary (show c) (TextWord.ColorWord c)) [minBound :: Color.Color ..]
-        <> fmap (\s -> Arm.nullary (show s) (TextWord.SubtypeWord s)) [minBound :: Subtype.Subtype ..]
+        <> fmap (\s -> Arm.nullary (Subtype.name s) (TextWord.SubtypeWord s)) Subtype.every
         <> fmap (\t -> Arm.nullary (show t) (TextWord.CardTypeWord t)) [minBound :: CardType.CardType ..]
     )
 
 tagOf :: TextWord.TextWord -> String
 tagOf word = case word of
   TextWord.ColorWord c -> show c
-  TextWord.SubtypeWord s -> show s
+  TextWord.SubtypeWord s -> Subtype.name s
   TextWord.CardTypeWord t -> show t

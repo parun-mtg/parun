@@ -42,6 +42,8 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Protection as Protection
@@ -73,8 +75,8 @@ halfReadings oid gs =
   )
 
 normalHalf, alternativeHalf :: (Set.Set CardName.CardName, Maybe (Integer, Integer), Set.Set Subtype.Subtype, Set.Set Supertype.Supertype, Bool)
-normalHalf = (Set.singleton akkiName, Just (1, 1), Set.fromList [Subtype.Goblin, Subtype.Warrior], Set.empty, False)
-alternativeHalf = (Set.singleton tokTokName, Just (2, 2), Set.fromList [Subtype.Goblin, Subtype.Shaman], Set.singleton Supertype.Legendary, True)
+normalHalf = (Set.singleton akkiName, Just (1, 1), Set.fromList [Subtype.Listed ListedSubtype.Goblin, Subtype.Listed ListedSubtype.Warrior], Set.empty, False)
+alternativeHalf = (Set.singleton tokTokName, Just (2, 2), Set.fromList [Subtype.Listed ListedSubtype.Goblin, Subtype.Listed ListedSubtype.Shaman], Set.singleton (Supertype.Listed ListedSupertype.Legendary), True)
 
 -- CR 710.2's Example: "search your library for a legendary card" and "legendary
 -- creatures get +2/+2" both evaluate the supertype the object HAS. Asked as the
@@ -85,7 +87,7 @@ isLegendary oid gs =
   Filter.matches
     (Filter.contextIn gs (Just S.alice) Nothing)
     (Projection.viewOfObject oid gs)
-    (Filter.Type.HasSupertype Supertype.Legendary)
+    (Filter.Type.HasSupertype (Supertype.Listed ListedSupertype.Legendary))
 
 -- alice's Akki alone against bob, with combat about to start. Nothing else is on
 -- the battlefield, so the only thing that can deal bob combat damage is the

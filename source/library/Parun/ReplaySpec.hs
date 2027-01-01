@@ -73,6 +73,8 @@ import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LearnMode as LearnMode
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaOption as ManaOption
@@ -185,8 +187,8 @@ combatReplaySpec s =
       -- CR 601.2h: Jarad, Golgari Lich Lord's two halves, the printed cost whose
       -- payment order is the payer's.
       orderComponents =
-        [ CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasSubtype Subtype.Swamp) Set.empty),
-          CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasSubtype Subtype.Forest) Set.empty)
+        [ CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp)) Set.empty),
+          CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Forest)) Set.empty)
         ]
    in Spec.describe s "CombatReplay" $ do
         Spec.it s "attackers round-trip through the transcript" $
@@ -587,16 +589,16 @@ combatReplaySpec s =
         -- back to, so an undistinguished Mountain would hide the bug.
         Spec.it s "ChooseSubtype records and replays a basic land type" $ do
           let p = Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.BasicLandType Nothing
-          Foldable.for_ [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest] $ \subtype ->
+          Foldable.for_ [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest] $ \subtype ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p subtype)) (Just subtype)
         -- CR 305.6: a transcript that runs short still answers with one of the
         -- five.
         Spec.it s "defaultAnswer chooses Mountain" $
-          Spec.assertEqWith s "Mountain" (Replay.defaultAnswer (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.BasicLandType Nothing)) Subtype.Mountain
+          Spec.assertEqWith s "Mountain" (Replay.defaultAnswer (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.BasicLandType Nothing)) (Subtype.Listed ListedSubtype.Mountain)
         -- CR 614.12a: a printed list (Eclipsed Realms) admits only its own, so
         -- the family's Goblin is no answer to one without it.
         Spec.it s "defaultAnswer chooses a listed subtype's first" $
-          Spec.assertEqWith s "Kithkin" (Replay.defaultAnswer (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType (Just (Subtype.Kithkin :| [Subtype.Treefolk])))) Subtype.Kithkin
+          Spec.assertEqWith s "Kithkin" (Replay.defaultAnswer (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType (Just (Subtype.Listed ListedSubtype.Kithkin :| [Subtype.Listed ListedSubtype.Treefolk])))) (Subtype.Listed ListedSubtype.Kithkin)
         -- CR 702.155b / 715.3b: the chapter a Saga with read ahead enters on.
         -- Round-tripped at 2 and 3 rather than at 1, since 1 is what
         -- defaultAnswer falls back to and a collapsing codec would hide behind
@@ -640,7 +642,7 @@ combatReplaySpec s =
         Spec.it s "the CR 612 swap prompt records and replays both kinds of word" $ do
           let slot = SlotName.MkSlotName (Text.pack "target")
               prompt = Prompt.ChooseWordSwap decider S.alice oid slot (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) (NewWord.Another Set.empty)
-              lands = (TextWord.SubtypeWord Subtype.Mountain, TextWord.SubtypeWord Subtype.Island)
+              lands = (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Mountain), TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Island))
               colors = (TextWord.ColorWord Color.Black, TextWord.ColorWord Color.Blue)
           Spec.assertEqWith s "land round trip" (Replay.decode prompt (Replay.encode prompt lands)) (Just lands)
           Spec.assertEqWith s "colour round trip" (Replay.decode prompt (Replay.encode prompt colors)) (Just colors)
@@ -648,12 +650,12 @@ combatReplaySpec s =
         -- swap its card allows, Wall forbidden for the creature types.
         Spec.it s "defaultAnswer answers every CR 612 swap prompt with a legal swap" $ do
           let slot = SlotName.MkSlotName (Text.pack "target")
-              wall = NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))
+              wall = NewWord.Another (Set.singleton (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Wall)))
               legal families newWord = TextWord.Engine.swappable families newWord (Replay.defaultAnswer (Prompt.ChooseWordSwap decider S.alice oid slot families newWord))
           Spec.assertEqWith s "a basic land swap" (legal (Set.singleton WordFamily.BasicLandType) (NewWord.Another Set.empty)) True
           Spec.assertEqWith s "a creature swap to no Wall" (legal (Set.singleton WordFamily.CreatureType) wall) True
           Spec.assertEqWith s "an enchantment swap" (legal (Set.singleton WordFamily.EnchantmentType) (NewWord.Another Set.empty)) True
-          Spec.assertEqWith s "a creature swap to Vampire" (legal (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire))) True
+          Spec.assertEqWith s "a creature swap to Vampire" (legal (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Vampire)))) True
           Spec.assertEqWith s "a colour swap" (legal (Set.singleton WordFamily.Color) (NewWord.Another Set.empty)) True
         Spec.it s "DeclareMulligan records and replays a MulliganDecision" $ do
           let offer = MulliganOffer.MkMulliganOffer {MulliganOffer.taken = 0, MulliganOffer.bottomCount = 1}
@@ -1244,7 +1246,7 @@ combatReplaySpec s =
         -- returning the head would pass one leg by accident.
         Spec.it s "ChooseManaToSpend round-trips through the transcript" $ do
           let plain = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
-              snow = plain {ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow)}
+              snow = plain {ManaUnit.tags = Set.singleton (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow))}
               p = Prompt.ChooseManaToSpend decider S.alice (plain :| [snow])
           Spec.assertEqWith s "the plain one round trips" (Replay.decode p (Replay.encode p plain)) (Just plain)
           Spec.assertEqWith s "the snow one round trips" (Replay.decode p (Replay.encode p snow)) (Just snow)

@@ -135,6 +135,7 @@ import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1904,7 +1905,7 @@ legendaryRestrictionOk spell pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just _ ->
     let types = PC.cardTypes spell
-     in not (Set.member Supertype.Legendary (PC.supertypes spell) && (Set.member CardType.Instant types || Set.member CardType.Sorcery types))
+     in not (Set.member (Supertype.Listed ListedSupertype.Legendary) (PC.supertypes spell) && (Set.member CardType.Instant types || Set.member CardType.Sorcery types))
           || controlsLegendaryCreatureOrPlaneswalker pid gs
 
 -- CR 205.4e's condition, read through the PROJECTION.
@@ -1912,7 +1913,7 @@ controlsLegendaryCreatureOrPlaneswalker :: PlayerId.PlayerId -> GameState.GameSt
 controlsLegendaryCreatureOrPlaneswalker pid gs =
   let qualifies oid =
         Projection.controllerOf oid gs == Just pid
-          && Set.member Supertype.Legendary (Projection.supertypesOf oid gs)
+          && Set.member (Supertype.Listed ListedSupertype.Legendary) (Projection.supertypesOf oid gs)
           && ( Projection.isCreatureOf oid gs
                  || Set.member CardType.Planeswalker (Projection.cardTypesOf oid gs)
              )

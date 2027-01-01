@@ -37,6 +37,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
@@ -84,13 +85,13 @@ snowCost = ManaCost.MkManaCost [ManaSymbol.Snow]
 -- build a pool out of them directly, because `Mana.spend` is a pure function of
 -- one.
 snowRed :: ManaUnit.ManaUnit
-snowRed = basicRed {ManaUnit.tags = Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow, ProductionTag.CardType CardType.Land]}
+snowRed = basicRed {ManaUnit.tags = Set.fromList [ProductionTag.Supertype (Supertype.Listed ListedSupertype.Basic), ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow), ProductionTag.CardType CardType.Land]}
 
 basicRed :: ManaUnit.ManaUnit
 basicRed =
   ManaUnit.MkManaUnit
     { ManaUnit.manaType = ManaType.Colored Color.Red,
-      ManaUnit.tags = Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.CardType CardType.Land],
+      ManaUnit.tags = Set.fromList [ProductionTag.Supertype (Supertype.Listed ListedSupertype.Basic), ProductionTag.CardType CardType.Land],
       ManaUnit.retention = ManaRetention.Ordinary,
       ManaUnit.restrictions = Set.empty,
       ManaUnit.rider = Nothing,

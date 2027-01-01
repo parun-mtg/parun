@@ -92,6 +92,8 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
@@ -422,7 +424,7 @@ prevents rs t =
 -- basic land cards."
 building :: Grammar (Set.Set DeckRule.DeckRule)
 building =
-  let basic = Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]
+  let basic = Filter.And [Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic), Filter.HasCardType CardType.Land]
       lands = Foldable.elem (Filter.HasCardType CardType.Land) . Noun.conjuncts
       cards = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
       exempt =
@@ -553,7 +555,7 @@ awakening =
               : fmap
                 changed
                 [ Modification.CardType ChangeMode.InAddition CardType.Creature,
-                  Modification.CreatureSubtype ChangeMode.InAddition Subtype.Elemental,
+                  Modification.CreatureSubtype ChangeMode.InAddition (Subtype.Listed ListedSubtype.Elemental),
                   Modification.SetBasePowerToughness SetBasePowerToughness.MkSetBasePowerToughness {SetBasePowerToughness.power = Just (Quantity.Literal 0), SetBasePowerToughness.toughness = Just (Quantity.Literal 0)},
                   Modification.GainKeyword Keyword.Haste
                 ]

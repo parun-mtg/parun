@@ -34,6 +34,7 @@ import qualified Parun.Types.PlayerCountersAre as PlayerCountersAre
 import qualified Parun.Types.PowerToughnessIs as PowerToughnessIs
 import qualified Parun.Types.Reply as Reply
 import qualified Parun.Types.Scenario as Scenario
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypesAre as SubtypesAre
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedIs as TappedIs
@@ -110,7 +111,7 @@ perturb seats check = case check of
   Check.Damage x -> fmap (\n -> Check.Damage x {DamageIs.damage = n}) (naturals (DamageIs.damage x))
   Check.Tapped x -> [Check.Tapped x {TappedIs.tapped = flipped (TappedIs.tapped x)}]
   Check.Counters x -> fmap (\n -> Check.Counters x {CountersAre.count = n}) (naturals (CountersAre.count x))
-  Check.Types x -> fmap (\t -> Check.Types x {TypesAre.types = t}) (enumSets (TypesAre.types x))
+  Check.Types x -> fmap (\t -> Check.Types x {TypesAre.types = t}) (enumSets [minBound ..] (TypesAre.types x))
   Check.Attackers x -> fmap (Check.Attackers . AttackersAre.MkAttackersAre) (dropOne (AttackersAre.attackers x))
   Check.Blockers x ->
     let changed = case BlockersAre.blockers x of
@@ -131,7 +132,7 @@ perturb seats check = case check of
       Check.PowerToughness x {PowerToughnessIs.toughness = PowerToughnessIs.toughness x + 1}
     ]
   Check.PlayerCounters x -> fmap (\n -> Check.PlayerCounters x {PlayerCountersAre.count = n}) (naturals (PlayerCountersAre.count x))
-  Check.Subtypes x -> fmap (\t -> Check.Subtypes x {SubtypesAre.subtypes = t}) (enumSets (SubtypesAre.subtypes x))
+  Check.Subtypes x -> fmap (\t -> Check.Subtypes x {SubtypesAre.subtypes = t}) (enumSets Subtype.every (SubtypesAre.subtypes x))
   Check.Names x ->
     let names = NamesAre.names x
      in fmap (\n -> Check.Names x {NamesAre.names = n}) (dropMin names <> [Set.insert perturbedName names])
@@ -154,8 +155,8 @@ flipped state = case state of
 
 -- | A set of an enumeration with its least member dropped, and with the least
 -- value it lacks added.
-enumSets :: (Bounded a, Enum a, Ord a) => Set.Set a -> [Set.Set a]
-enumSets set = dropMin set <> fmap (\x -> Set.insert x set) (take 1 (filter (\x -> Set.notMember x set) [minBound .. maxBound]))
+enumSets :: (Ord a) => [a] -> Set.Set a -> [Set.Set a]
+enumSets every set = dropMin set <> fmap (\x -> Set.insert x set) (take 1 (filter (\x -> Set.notMember x set) every))
 
 dropMin :: Set.Set a -> [Set.Set a]
 dropMin set = foldMap (\(_, rest) -> [rest]) (Set.minView set)

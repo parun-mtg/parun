@@ -117,7 +117,7 @@ judged asked =
           Prompt.ReturnCommander {} -> Just CommandZoneDecision.Returns
           Prompt.ChooseColor _ pid oid colors -> chosenColor pid oid colors gs
           Prompt.ChooseManaType _ pid oid types -> chosenManaType pid oid types gs
-          Prompt.ChooseSubtype _ pid oid family among -> chosenSubtype pid oid family (filter (Subtype.offered family among) [minBound ..]) gs
+          Prompt.ChooseSubtype _ pid oid family among -> chosenSubtype pid oid family (filter (Subtype.offered family among) Subtype.Type.every) gs
           Prompt.ChooseLibraryEnd _ pid oid _ -> Just (if fmap Object.owner (Game.lookupObject oid gs) == Just pid && wants pid gs oid then LibraryPosition.Top else LibraryPosition.Bottom)
           Prompt.ChooseDamageSource _ pid _ candidates -> menacing pid candidates gs
           Prompt.ChooseDefender _ _ players -> Just (Foldable.minimumBy (Ord.comparing (\player -> lifeOf player gs)) players)

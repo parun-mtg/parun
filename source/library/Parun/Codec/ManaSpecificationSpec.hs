@@ -8,6 +8,8 @@ import qualified Parun.Codec.ManaSpecification as ManaSpecification
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -44,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.ManaSpecification" $ do
     CommonSpec.assertCodec
       s
       ManaSpecification.codec
-      (ManaSpecification.ProducedBy (Set.fromList [ProductionTag.Subtype Subtype.Treasure, ProductionTag.Supertype Supertype.Basic]))
+      (ManaSpecification.ProducedBy (Set.fromList [ProductionTag.Subtype (Subtype.Listed ListedSubtype.Treasure), ProductionTag.Supertype (Supertype.Listed ListedSupertype.Basic)]))
       " {\"type\":\"ProducedBy\",\"value\":[{\"Supertype\":\"Basic\"},{\"Subtype\":\"Treasure\"}]} "
   Spec.it s "NoMana" $
     CommonSpec.assertCodec

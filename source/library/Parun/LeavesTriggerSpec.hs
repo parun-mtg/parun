@@ -78,6 +78,7 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -1260,7 +1261,7 @@ fabricateSpec s registry =
                       Just (1, 1),
                       Set.empty,
                       Set.fromList [CardType.Artifact, CardType.Creature],
-                      Set.singleton Subtype.Servo,
+                      Set.singleton (Subtype.Listed ListedSubtype.Servo),
                       Just S.alice
                     )
                 other -> Spec.assertFailure s ("expected exactly one token, got " <> show (Foldable.length other))
@@ -1823,7 +1824,7 @@ kindredSpec s registry =
         Map.findWithDefault
           Set.empty
           slot
-          (Target.legalSets StackObjectKind.Spell Nothing [] (Just S.alice) False Map.empty S.noSource (Map.singleton slot (TargetSlot.required pool (Just (Filter.Type.HasSubtype Subtype.Faerie)))) gs)
+          (Target.legalSets StackObjectKind.Spell Nothing [] (Just S.alice) False Map.empty S.noSource (Map.singleton slot (TargetSlot.required pool (Just (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Faerie))))) gs)
    in Spec.describe s "Kindred" $ do
         -- The proving test for CR 308. CR 308.2 makes the kindred subtypes
         -- "the same as the set of creature subtypes", so the ENCHANTMENT
@@ -1837,7 +1838,7 @@ kindredSpec s registry =
           let (blossomId, _, after) = board bitterblossom
               permanents = faeriesIn Pool.Permanents after
               creatures = faeriesIn Pool.Creatures after
-          Spec.assertBool s (Set.member Subtype.Faerie (Projection.subtypesOf blossomId after)) "the enchantment carries the creature type Faerie"
+          Spec.assertBool s (Set.member (Subtype.Listed ListedSubtype.Faerie) (Projection.subtypesOf blossomId after)) "the enchantment carries the creature type Faerie"
           Spec.assertBool s (not (Projection.isCreatureOf blossomId after)) "and is not a creature"
           Spec.assertBool s (Set.member (Recipient.ToObject blossomId) permanents) "so \"target Faerie permanent\" offers it"
           Spec.assertEqWith s "alongside the token it made, and nothing else" (Set.size permanents) 2
@@ -1991,8 +1992,8 @@ widowedBladeSpec s registry =
           let face = S.combinedFace blade
               zonesWith subtypes = fmap (Event.zonesFunctionedIn subtypes (Face.delayedAbilities face)) (Face.triggeredAbilities face)
           Spec.assertEqWith s "as an Equipment the ability functions only in the graveyard" (zonesWith (Set.fromList (TypeLine.subtypes (Face.typeLine face)))) [Set.singleton Zone.Graveyard]
-          Spec.assertEqWith s "as an Aura the exception applies and it functions on the battlefield" (zonesWith (Set.insert Subtype.Aura (Set.fromList (TypeLine.subtypes (Face.typeLine face))))) [Set.singleton Zone.Battlefield]
-          Spec.assertBool s (not (Set.member Subtype.Aura (Set.fromList (TypeLine.subtypes (Face.typeLine face))))) "and the printed card really is no Aura"
+          Spec.assertEqWith s "as an Aura the exception applies and it functions on the battlefield" (zonesWith (Set.insert (Subtype.Listed ListedSubtype.Aura) (Set.fromList (TypeLine.subtypes (Face.typeLine face))))) [Set.singleton Zone.Battlefield]
+          Spec.assertBool s (not (Set.member (Subtype.Listed ListedSubtype.Aura) (Set.fromList (TypeLine.subtypes (Face.typeLine face))))) "and the printed card really is no Aura"
 
 -- Heirloom Blade: CR 205.3m's comparison against a BOUND slot,
 -- Binding.departedPermanent, read as the equipped creature last existed (CR

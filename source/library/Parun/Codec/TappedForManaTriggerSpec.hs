@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Supertype as Supertype
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.TappedForManaTrigger" $ do
       s
       TappedForManaTrigger.codec
       ( TappedForManaTrigger.MkTappedForManaTrigger
-          { TappedForManaTrigger.permanent = TappedPermanent.Matching (Filter.HasSupertype Supertype.Basic),
+          { TappedForManaTrigger.permanent = TappedPermanent.Matching (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)),
             TappedForManaTrigger.player = PlayerRelation.AnyPlayer,
             TappedForManaTrigger.mana = ManaSpecification.ChosenColor
           }

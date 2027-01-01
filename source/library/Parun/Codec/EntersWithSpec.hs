@@ -15,6 +15,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.WithCounters as WithCounters
@@ -55,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.EntersWith" $ do
     CommonSpec.assertCodec
       s
       (EntersWith.codec Common.text)
-      (EntersWith.MkEntersWith (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 2))) Set.empty Seq.empty (Set.singleton Subtype.Mutant))
+      (EntersWith.MkEntersWith (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 2))) Set.empty Seq.empty (Set.singleton (Subtype.Listed ListedSubtype.Mutant)))
       " {\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":2}}],\"creatureTypes\":[\"Mutant\"]} "
   -- A clause granting nothing is EntryRewrite.WithCounters, so this arm's
   -- empty grant is a decode failure rather than a second spelling of that row

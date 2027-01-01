@@ -16,6 +16,7 @@ import qualified Parun.Types.Casting as Casting.Type
 import qualified Parun.Types.ChangeWord as ChangeWord.Type
 import qualified Parun.Types.Choices as Choices.Type
 import qualified Parun.Types.Label as Label.Type
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Move as Move.Type
 import qualified Parun.Types.OptionalDecision as OptionalDecision.Type
 import qualified Parun.Types.Paying as Paying.Type
@@ -62,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.Move" $ do
   Spec.it s "Answer" $
     CommonSpec.assertCodec s Move.codec (Move.Type.Answer (Answer.Type.MkAnswer (Text.pack "ChooseDiscard") (Reply.Type.Array [Reply.Type.Text (Text.pack "@card")]) False)) " {\"Answer\":{\"prompt\":\"ChooseDiscard\",\"with\":[\"@card\"]}} "
   Spec.it s "ChooseWordSwap" $
-    CommonSpec.assertCodec s Move.codec (Move.Type.ChooseWordSwap (ChangeWord.Type.MkChangeWord (TextWord.Type.SubtypeWord Subtype.Type.Goblin) (TextWord.Type.SubtypeWord Subtype.Type.Elf))) " {\"ChooseWordSwap\":{\"from\":{\"type\":\"Goblin\"},\"to\":{\"type\":\"Elf\"}}} "
+    CommonSpec.assertCodec s Move.codec (Move.Type.ChooseWordSwap (ChangeWord.Type.MkChangeWord (TextWord.Type.SubtypeWord (Subtype.Type.Listed ListedSubtype.Goblin)) (TextWord.Type.SubtypeWord (Subtype.Type.Listed ListedSubtype.Elf)))) " {\"ChooseWordSwap\":{\"from\":{\"type\":\"Goblin\"},\"to\":{\"type\":\"Elf\"}}} "
   Spec.it s "Take" $
     CommonSpec.assertCodec s Move.codec (Move.Type.Take (Taking.Type.MkTaking (Text.pack "TurnFaceUp $piker Manifest") Choices.Type.none)) " {\"Take\":{\"action\":\"TurnFaceUp $piker Manifest\"}} "
 

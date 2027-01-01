@@ -58,6 +58,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaProducer as ManaProducer
@@ -292,14 +293,14 @@ spec s =
           CommonSpec.assertCodec
             s
             codec
-            (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Connive (Filter.HasSubtype Subtype.Rigger) (InstructionRewrite.PerformFirst PlayerInstruction.DrawCards)))
+            (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Connive (Filter.HasSubtype (Subtype.Listed ListedSubtype.Rigger)) (InstructionRewrite.PerformFirst PlayerInstruction.DrawCards)))
             " {\"type\":\"PerformerR\",\"value\":{\"instruction\":\"Connive\",\"performer\":{\"type\":\"HasSubtype\",\"value\":\"Rigger\"},\"rewrite\":{\"type\":\"PerformFirst\",\"value\":\"DrawCards\"}}} "
         -- CR 106.12b: Naked Singularity's Plains.
         Spec.it s "ManaR (Naked Singularity)" $
           CommonSpec.assertCodec
             s
             codec
-            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red) ColorWording.Unwritten)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any))
+            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype (Subtype.Listed ListedSubtype.Plains)) (Just (ManaInstead.OfType (ManaType.Colored Color.Red) ColorWording.Unwritten)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any))
             " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"}}}}} "
         -- CR 701.6a / 614.1a: Guile, its effects left out.
         Spec.it s "CounteringR (Guile)" $

@@ -222,6 +222,8 @@ import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -2414,7 +2416,7 @@ leavesHostOffends :: Face.Face Card.Type.Card -> Bool
 leavesHostOffends face =
   let subtypes = TypeLine.subtypes (Face.typeLine face)
       enchantsCreatures = not (Foldable.null (Face.enchant face)) && Foldable.all ((== Pool.Creatures) . TargetSlot.pool) (Face.enchant face)
-   in leavesAsksHost face && Foldable.notElem Subtype.Equipment subtypes && not (Foldable.elem Subtype.Aura subtypes && enchantsCreatures)
+   in leavesAsksHost face && Foldable.notElem (Subtype.Listed ListedSubtype.Equipment) subtypes && not (Foldable.elem (Subtype.Listed ListedSubtype.Aura) subtypes && enchantsCreatures)
 
 -- The CR 303.4b tag, spelled once.
 hostOfSourceTag :: Text.Text
@@ -3150,7 +3152,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The lint's own proof: the same trigger on an Aura, by what it enchants.
     scythe <- S.printingOf s registry "Unscythe, Killer of Kings"
     let face = S.combinedFace scythe
-        aura pool_ = face {Face.typeLine = (Face.typeLine face) {TypeLine.subtypes = [Subtype.Aura]}, Face.enchant = [TargetSlot.required pool_ Nothing]}
+        aura pool_ = face {Face.typeLine = (Face.typeLine face) {TypeLine.subtypes = [Subtype.Listed ListedSubtype.Aura]}, Face.enchant = [TargetSlot.required pool_ Nothing]}
     Spec.assertBool s (not (leavesHostOffends face)) "the control: the Equipment is accepted"
     Spec.assertBool s (not (leavesHostOffends (aura Pool.Creatures))) "the same trigger on an Aura that enchants a creature is accepted"
     Spec.assertBool s (leavesHostOffends (aura Pool.Permanents)) "the same trigger on an Aura that enchants a permanent offends"
@@ -3223,7 +3225,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool
       s
       ( Foldable.elem
-          (CardSpec.KeywordFramed, Filter.Type.And [Filter.Type.HasCardType CardType.Land, Filter.Type.HasSupertype Supertype.Basic])
+          (CardSpec.KeywordFramed, Filter.Type.And [Filter.Type.HasCardType CardType.Land, Filter.Type.HasSupertype (Supertype.Listed ListedSupertype.Basic)])
           (CardSpec.cardFilters (S.combinedFace barrens))
       )
       "CR 702.29e landcycling's filter is a position the sweep walks"
@@ -3458,7 +3460,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "and arrives framed as a minted target slot"
-      (fmap fst (filter ((==) (Filter.Type.HasSubtype Subtype.Human) . snd) (CardSpec.cardFilters (S.combinedFace blade))))
+      (fmap fst (filter ((==) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Human)) . snd) (CardSpec.cardFilters (S.combinedFace blade))))
       [CardSpec.MintedTargetSlot]
     -- The other half of what that framing promises, one atom over: the minted
     -- ability announces nothing, so CR 115.10a's bound object is as unanswerable
@@ -5521,7 +5523,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     lithophage <- S.printingOf s registry "Lithophage"
     Spec.assertBool
       s
-      (Foldable.elem (CardSpec.SlotPoolFramed, Filter.Type.HasSubtype Subtype.Mountain) (CardSpec.cardFilters (S.combinedFace lithophage)))
+      (Foldable.elem (CardSpec.SlotPoolFramed, Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Mountain)) (CardSpec.cardFilters (S.combinedFace lithophage)))
       "CR 118.12 a gate cost's own filter reaches cardFilters, tagged for the resolution's slots it reads"
   -- The batch-bound slot lint used to answer two ways about one piece of text.
   -- filterSlotsReadSingly deliberately does not descend into Filter.HasKeyword or
@@ -6579,7 +6581,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (not . Foldable.all (Foldable.null . filteredWaivers . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no rule permission carries one" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Saddlebrute's waiver narrowed to Jaces is seen.
-    let narrow permission = permission {RulePermission.against = fmap (\aimed -> aimed {AimedAt.permanents = Just (Filter.Type.HasSubtype Subtype.Jace)}) (RulePermission.against permission)}
+    let narrow permission = permission {RulePermission.against = fmap (\aimed -> aimed {AimedAt.permanents = Just (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Jace))}) (RulePermission.against permission)}
         base = S.combinedFace saddlebrute
         planted = base {Face.rulePermissions = fmap narrow (Face.rulePermissions base)}
     Spec.assertEqWith s "a planted filter is seen" (Foldable.length (found planted)) 1
@@ -7500,10 +7502,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing Nothing Nothing False)))
             }
-    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Legendary)))) "a count of mana from a legendary source is an offence"
-    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Snow))))) "and the same count from a snow source is not"
-    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Forest)))) "a count of mana from a Forest is an offence"
-    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Cave))))) "and the same count from a Cave is not"
+    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Legendary))))) "a count of mana from a legendary source is an offence"
+    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow)))))) "and the same count from a snow source is not"
+    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Forest))))) "a count of mana from a Forest is an offence"
+    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Cave)))))) "and the same count from a Cave is not"
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Enchantment)))) "a count of mana from an enchantment is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Creature))))) "and the same count from a creature is not"
   -- Unprinted: ManaSpecification.ProducedBy and NoMana are spent only by a spend
@@ -7527,7 +7529,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let spending specified ability = ability {ActivatedAbility.restrictions = [ActivationRestriction.SpendOnly specified]}
         doctored specified = (S.combinedFace throne) {Face.activatedAbilities = fmap (spending specified) (Face.activatedAbilities (S.combinedFace throne))}
     Spec.assertBool s (not (castOnlySpendRuleOffends (S.combinedFace throne))) "Throne of Eldraine's chosen colour is accepted"
-    Spec.assertBool s (castOnlySpendRuleOffends (doctored (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure))))) "and the same ability spending only Treasures' mana is an offence"
+    Spec.assertBool s (castOnlySpendRuleOffends (doctored (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype (Subtype.Listed ListedSubtype.Treasure)))))) "and the same ability spending only Treasures' mana is an offence"
     Spec.assertBool s (castOnlySpendRuleOffends (doctored ManaSpecification.NoMana)) "and the same ability spending no mana is an offence"
   -- CR 613.6: see earlyTypedHostOffends.
   Spec.it s "CR 613.6 no card asks its host's card type for an effect that starts below layer 4" $ do

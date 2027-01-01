@@ -91,6 +91,7 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -486,7 +487,7 @@ dirtied pid object =
       Object.chosen =
         (Object.chosen object)
           { ObjectChoices.colors = Map.singleton Acquisition.Own (Set.singleton Color.Blue),
-            ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid Subtype.Forest)),
+            ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid (Subtype.Listed ListedSubtype.Forest))),
             ObjectChoices.names = Map.singleton Acquisition.Own (Map.singleton pid (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
             ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid)
           },
