@@ -11,9 +11,15 @@ build_wasm() {
 }
 
 # The module, its JavaScript FFI glue and the WASI shim, into $out.
+# Optimizing it takes minutes, so the result stays beside the module for the
+# next script to copy, until a build replaces the module.
 put_wasm() {
   put_glue
-  wasm-opt -Oz --strip-debug "$wasm" -o "$out/parun.wasm"
+  if ! test "$wasm.opt" -nt "$wasm"; then
+    wasm-opt -Oz --strip-debug "$wasm" -o "$wasm.opt.part"
+    mv "$wasm.opt.part" "$wasm.opt"
+  fi
+  cp "$wasm.opt" "$out/parun.wasm"
 }
 
 # What the module needs beside it, into $out.
