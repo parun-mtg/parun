@@ -126,6 +126,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
                 "Omenpath",
                 "Pigeon",
                 "Pony",
+                "Realm",
                 "Schoolyard",
                 "Scotsman",
                 "Scrap",
