@@ -408,6 +408,7 @@ manaProduced effect = case effect of
   Effect.ChaosEnsues {} -> Nothing
   Effect.RollPlanarDie -> Nothing
   Effect.Abandon -> Nothing
+  Effect.ResetModes -> Nothing
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
@@ -631,6 +632,7 @@ playerChoice effect = case effect of
   Effect.ChaosEnsues {} -> Nothing
   Effect.RollPlanarDie -> Nothing
   Effect.Abandon -> Nothing
+  Effect.ResetModes -> Nothing
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
@@ -861,6 +863,7 @@ settles effect = case effect of
   Effect.ChaosEnsues {} -> Nothing
   Effect.RollPlanarDie -> Nothing
   Effect.Abandon -> Nothing
+  Effect.ResetModes -> Nothing
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
@@ -1148,6 +1151,7 @@ movesLibraryCard effect = case effect of
   Effect.ChaosEnsues {} -> False
   Effect.RollPlanarDie -> False
   Effect.Abandon -> False
+  Effect.ResetModes -> False
   Effect.SetInMotion _ -> False
   Effect.ClaimPrize -> False
   Effect.Forage -> False

@@ -335,12 +335,13 @@ leastOf selection = case selection of
   ModeSelection.ChooseUpTo _ -> 0
   ModeSelection.ChooseOptionally _ -> 0
   ModeSelection.ChooseExactlyAtRandom n -> n
-  ModeSelection.ChoosePawprintsWithRepeats _ -> 0
+  ModeSelection.ChoosePawprints _ -> 0
 
 -- CR 700.2: the MOST modes a selection satisfying this instruction may name.
--- Nothing for an unsettled ChooseUpTo or ChooseExactlyWithRepeats, which could
--- still compute any number. CR 700.2i's budget for a pawprint selection, every
--- mode being worth at least one (Parun.Types.ChoosePawprints).
+-- Nothing for an unsettled ChooseUpTo, ChooseExactlyWithRepeats or
+-- ChoosePawprints, which could still compute any number. CR 700.2i's budget for
+-- a pawprint selection, every mode being worth at least one
+-- (Parun.Types.ChoosePawprints).
 mostOf :: ModeSelection.ModeSelection -> Maybe Natural.Type.Natural
 mostOf selection = case selection of
   ModeSelection.ChooseExactly n -> Just n
@@ -351,7 +352,7 @@ mostOf selection = case selection of
   ModeSelection.ChooseUpTo _ -> Nothing
   ModeSelection.ChooseOptionally inner -> mostOf inner
   ModeSelection.ChooseExactlyAtRandom n -> Just n
-  ModeSelection.ChoosePawprintsWithRepeats cp -> Just (ChoosePawprints.most cp)
+  ModeSelection.ChoosePawprints cp -> settledCount (ChoosePawprints.most cp)
 
 -- CR 700.2d: does this instruction print "You may choose the same mode more than
 -- once"?
@@ -365,7 +366,7 @@ allowsRepeatsIn selection = case selection of
   ModeSelection.ChooseUpTo _ -> False
   ModeSelection.ChooseOptionally inner -> allowsRepeatsIn inner
   ModeSelection.ChooseExactlyAtRandom _ -> False
-  ModeSelection.ChoosePawprintsWithRepeats _ -> True
+  ModeSelection.ChoosePawprints cp -> ChoosePawprints.repeats cp
 
 -- Every size a selection satisfying the printed instruction may have, ascending.
 -- `ceiling_` stands in for a most the instruction does not fix (mostOf), and is
@@ -377,20 +378,32 @@ selectionSizes ceiling_ selection = case selection of
   _ -> [leastOf selection .. Maybe.fromMaybe ceiling_ (mostOf selection)]
 
 -- CR 601.4: the instruction an unsettled ChooseInstead stands for once its
--- condition can be read, `holds` reading it, and the size or range an
--- unsettled ChooseExactlyWithRepeats or ChooseUpTo stands for once its number
--- can be, `counting` answering Nothing while it cannot. Until then, every
--- other function here reads a ChooseInstead as EITHER instruction, a
--- ChooseUpTo as having no ceiling and a ChooseExactlyWithRepeats as fixing no
--- size: the announcement is judged once the choices it depends on are made
--- (Parun.Engine.Cast).
+-- condition can be read, `holds` reading it, and the size, range or budget an
+-- unsettled ChooseExactlyWithRepeats, ChooseUpTo or ChoosePawprints stands for
+-- once its number can be, `counting` answering Nothing while it cannot. Until
+-- then, every other function here reads a ChooseInstead as EITHER instruction, a
+-- ChooseUpTo or ChoosePawprints as having no ceiling and a
+-- ChooseExactlyWithRepeats as fixing no size: the announcement is judged once
+-- the choices it depends on are made (Parun.Engine.Cast).
 settle :: (Condition.Condition -> Bool) -> (Quantity.Quantity -> Maybe Natural.Type.Natural) -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
 settle holds counting selection = case selection of
   ModeSelection.ChooseInstead ci -> settle holds counting (if holds (ChooseInstead.condition ci) then ChooseInstead.instead ci else ChooseInstead.ordinary ci)
+  ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (settle holds counting inner)
+  _ -> settleCounts counting selection
+
+-- CR 601.2b: settle's numbers alone, a ChooseInstead still standing for either
+-- instruction.
+settleCounts :: (Quantity.Quantity -> Maybe Natural.Type.Natural) -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
+settleCounts counting selection = case selection of
+  ModeSelection.ChooseInstead ci -> ModeSelection.ChooseInstead ci {ChooseInstead.ordinary = settleCounts counting (ChooseInstead.ordinary ci), ChooseInstead.instead = settleCounts counting (ChooseInstead.instead ci)}
   ModeSelection.ChooseExactlyWithRepeats q -> maybe selection (ModeSelection.ChooseExactlyWithRepeats . Quantity.Literal . toInteger) (counting q)
   ModeSelection.ChooseUpTo q -> maybe selection (\most -> ModeSelection.ChooseBetween ChooseBetween.MkChooseBetween {ChooseBetween.least = 0, ChooseBetween.most = most}) (counting q)
-  ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (settle holds counting inner)
-  _ -> selection
+  ModeSelection.ChoosePawprints cp -> maybe selection (\most -> ModeSelection.ChoosePawprints cp {ChoosePawprints.most = Quantity.Literal (toInteger most)}) (counting (ChoosePawprints.most cp))
+  ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (settleCounts counting inner)
+  ModeSelection.ChooseExactly _ -> selection
+  ModeSelection.ChooseBetween _ -> selection
+  ModeSelection.ChooseBetweenWithRepeats _ -> selection
+  ModeSelection.ChooseExactlyAtRandom _ -> selection
 
 -- CR 702.120a: the instruction narrowed to the fewest modes it admits. Every
 -- escalate card prints a range; any other instruction is left as it is.
@@ -411,7 +424,7 @@ unsettled selection = case selection of
   ModeSelection.ChooseBetween _ -> False
   ModeSelection.ChooseBetweenWithRepeats _ -> False
   ModeSelection.ChooseExactlyAtRandom _ -> False
-  ModeSelection.ChoosePawprintsWithRepeats _ -> False
+  ModeSelection.ChoosePawprints cp -> Maybe.isNothing (settledCount (ChoosePawprints.most cp))
 
 -- CR 601.4: an unsettled instruction narrowed to the one size these answers
 -- have, where they agree on one; any other instruction is left as it is.
@@ -498,12 +511,12 @@ selectionSatisfiedBy legal selection chosen = case selection of
           && (allowsRepeatsIn selection || Set.size distinct == Seq.length chosen)
           && withinPawprints selection chosen
 
--- CR 700.2i: do these modes' pawprints total no more than the budget? Always
--- for any other selection. A mode with no listed weight is not printed, so
--- never fits.
+-- CR 700.2i: do these modes' pawprints total no more than the budget, any while
+-- it is unsettled? Always for any other selection. A mode with no listed weight
+-- is not printed, so never fits.
 withinPawprints :: ModeSelection.ModeSelection -> Seq.Seq ModeIndex.ModeIndex -> Bool
 withinPawprints selection chosen = case selection of
-  ModeSelection.ChoosePawprintsWithRepeats cp -> maybe False ((<= ChoosePawprints.most cp) . Foldable.sum) (traverse (pawprintsOf selection) chosen)
+  ModeSelection.ChoosePawprints cp -> maybe False (\weights -> Foldable.all (Foldable.sum weights <=) (settledCount (ChoosePawprints.most cp))) (traverse (pawprintsOf selection) chosen)
   ModeSelection.ChooseOptionally inner -> withinPawprints inner chosen
   _ -> True
 
@@ -511,7 +524,7 @@ withinPawprints selection chosen = case selection of
 -- Nothing for any other selection, or a mode it does not list.
 pawprintsOf :: ModeSelection.ModeSelection -> ModeIndex.ModeIndex -> Maybe Natural.Type.Natural
 pawprintsOf selection idx = case selection of
-  ModeSelection.ChoosePawprintsWithRepeats cp -> Seq.lookup (Natural.toIntSaturating (ModeIndex.unwrap idx)) (ChoosePawprints.pawprints cp)
+  ModeSelection.ChoosePawprints cp -> Seq.lookup (Natural.toIntSaturating (ModeIndex.unwrap idx)) (ChoosePawprints.pawprints cp)
   ModeSelection.ChooseOptionally inner -> pawprintsOf inner idx
   _ -> Nothing
 

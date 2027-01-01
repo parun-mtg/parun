@@ -175,6 +175,7 @@ import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
+import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
@@ -1944,7 +1945,7 @@ selectionReadsX selection = case selection of
   ModeSelection.ChooseUpTo quantity -> Set.member Binding.variableX (QuantitySlot.slots quantity)
   ModeSelection.ChooseOptionally inner -> selectionReadsX inner
   ModeSelection.ChooseExactlyAtRandom _ -> False
-  ModeSelection.ChoosePawprintsWithRepeats _ -> False
+  ModeSelection.ChoosePawprints cp -> Set.member Binding.variableX (QuantitySlot.slots (ChoosePawprints.most cp))
 
 -- CR 601.2c with CR 601.2b: does this slot's COUNT read the announced X?
 countReadsX :: SlotCount.SlotCount -> Bool
@@ -5993,6 +5994,7 @@ effectFilters effect = case effect of
   Effect.ChaosEnsues ref -> foldMap (frame SourceHostFramed . objectRefFilters) ref
   Effect.RollPlanarDie -> []
   Effect.Abandon -> []
+  Effect.ResetModes -> []
   Effect.SetInMotion ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ClaimPrize -> []
   Effect.Forage -> []

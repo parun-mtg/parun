@@ -4224,6 +4224,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.RollPlanarDie -> False
         -- CR 701.33a: only a face-up ongoing scheme may be abandoned.
         Effect.Abandon -> not (Archenemy.canAbandon (Resolution.source resolution) gs)
+        Effect.ResetModes -> False
         -- CR 101.2 / 614.17c: All in Good Time's prohibition is observed as the
         -- effect runs (Parun.Engine.Archenemy.setInMotion), not here.
         Effect.SetInMotion _ -> False

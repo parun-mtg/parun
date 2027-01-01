@@ -214,6 +214,7 @@ codec cardCodec abilityCodec =
           Arm.nullary "RollPlanarDie" Effect.RollPlanarDie,
           Arm.optionalPayload "ChaosEnsues" ObjectRef.codec Effect.ChaosEnsues (\x -> case x of Effect.ChaosEnsues y -> Just y; _ -> Nothing),
           Arm.nullary "Abandon" Effect.Abandon,
+          Arm.nullary "ResetModes" Effect.ResetModes,
           Arm.payload "SetInMotion" ObjectRef.codec Effect.SetInMotion (\x -> case x of Effect.SetInMotion y -> Just y; _ -> Nothing),
           Arm.nullary "ClaimPrize" Effect.ClaimPrize,
           Arm.nullary "Forage" Effect.Forage,
@@ -424,6 +425,7 @@ tagOf x = case x of
   Effect.ChaosEnsues {} -> "ChaosEnsues"
   Effect.RollPlanarDie -> "RollPlanarDie"
   Effect.Abandon {} -> "Abandon"
+  Effect.ResetModes {} -> "ResetModes"
   Effect.SetInMotion {} -> "SetInMotion"
   Effect.ClaimPrize {} -> "ClaimPrize"
   Effect.Forage {} -> "Forage"

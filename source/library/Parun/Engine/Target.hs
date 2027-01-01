@@ -2593,6 +2593,13 @@ rememberModes ability modal source chosen gs
             source
             gs
 
+-- CR 700.2a/b: every mode of `ability` may be chosen again, as if none had been.
+forgetModes :: (Acquisition.Acquisition, StackedAbility.StackedAbility) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+forgetModes ability =
+  Game.overLiveOrLastKnown
+    (\o -> o {Object.chosenModes = Map.delete ability (Object.chosenModes o)})
+    (\lk -> lk {LastKnown.chosenModes = Map.delete ability (LastKnown.chosenModes lk)})
+
 -- CR 700.2a: the mode indices every one of whose target slots can be filled.
 -- Each slot is asked against slotCapacities, its own POOL's half, and then the
 -- mode as a whole against jointlyFillableGiven, the FILTER and BOUND halves.

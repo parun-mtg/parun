@@ -26,6 +26,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
 
@@ -113,6 +114,6 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
       ( either
           (const True)
           (const False)
-          (fromJson (Value.object [Value.pair "modes" (Value.array [Value.object []]), Value.pair "selection" (Codec.encode ModeSelection.codec (ModeSelection.ChoosePawprintsWithRepeats (ChoosePawprints.MkChoosePawprints 5 (Seq.fromList [1, 2]))))]))
+          (fromJson (Value.object [Value.pair "modes" (Value.array [Value.object []]), Value.pair "selection" (Codec.encode ModeSelection.codec (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2]) True)))]))
       )
       "left"

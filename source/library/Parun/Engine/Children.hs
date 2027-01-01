@@ -131,6 +131,7 @@ import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
+import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
@@ -1692,6 +1693,7 @@ effectChildren c effect = case effect of
   Effect.ChaosEnsues ref -> fmap Effect.ChaosEnsues (traverse (onObjectRef c) ref)
   Effect.RollPlanarDie -> pure effect
   Effect.Abandon -> pure effect
+  Effect.ResetModes -> pure effect
   Effect.SetInMotion ref -> fmap Effect.SetInMotion (onObjectRef c ref)
   Effect.ClaimPrize -> pure effect
   Effect.Forage -> pure effect
@@ -3562,7 +3564,7 @@ modeSelectionChildren c selection = case selection of
   ModeSelection.ChooseUpTo quantity -> ModeSelection.ChooseUpTo <$> modalQuantity c quantity
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally <$> modeSelectionChildren c inner
   ModeSelection.ChooseExactlyAtRandom _ -> pure selection
-  ModeSelection.ChoosePawprintsWithRepeats _ -> pure selection
+  ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints most pawprints repeats) -> fmap (\counted -> ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints counted pawprints repeats)) (modalQuantity c most)
 
 -- | A mode's children. Slots a visitor renames together merge.
 modeChildren :: (Applicative f) => ModalChildren card ability f -> Mode.Mode card ability -> f (Mode.Mode card ability)

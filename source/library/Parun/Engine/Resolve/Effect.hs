@@ -854,6 +854,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.ChaosEnsues ref -> Counters.chaosEnsues resolution ref
   Effect.RollPlanarDie -> Counters.rollPlanarDie (throwRecorded runSubgame) (Resolution.controller resolution)
   Effect.Abandon -> Counters.abandon (Resolution.source resolution)
+  Effect.ResetModes -> Counters.resetModes (Resolution.resolving resolution)
   Effect.SetInMotion ref -> Counters.setInMotion resolution ref
   Effect.ClaimPrize -> Counters.claimPrize (Resolution.controller resolution)
   Effect.Forage -> Counters.forage (settleWith runSubgame) resolution

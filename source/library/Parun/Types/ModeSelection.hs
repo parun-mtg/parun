@@ -9,14 +9,14 @@ import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 700.2: the instruction preceding the bulleted list. The WithRepeats arms
--- let one mode be chosen more than once (CR 700.2d).
+-- let one mode be chosen more than once (CR 700.2d), as 'ChoosePawprints' may.
 --
 -- 'ChooseExactly' 1 is every non-modal card's too. 'ChooseBetween' is inclusive
 -- at both ends. 'ChooseExactlyWithRepeats' and 'ChooseUpTo' take a number
 -- computed as the modes are chosen, and fix no size until then.
 -- 'ChooseOptionally' is no mode at all or a selection the wrapped instruction
 -- allows, never anything between (Shadrix Silverquill's ruling, 2021-04-16).
--- 'ChoosePawprintsWithRepeats' bounds a weighted total (CR 700.2i).
+-- 'ChoosePawprints' bounds a weighted total (CR 700.2i).
 --
 -- 'ChooseInstead' is one instruction replaced by another while a condition
 -- holds, read as either until announced costs (CR 601.4, 602.2b) or a trigger's
@@ -40,5 +40,5 @@ data ModeSelection
   | ChooseUpTo Quantity.Quantity
   | ChooseOptionally ModeSelection
   | ChooseExactlyAtRandom Natural.Natural
-  | ChoosePawprintsWithRepeats ChoosePawprints.ChoosePawprints
+  | ChoosePawprints ChoosePawprints.ChoosePawprints
   deriving (Eq, Ord, Show)

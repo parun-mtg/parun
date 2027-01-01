@@ -12,6 +12,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
+import qualified Parun.Types.Quantity as Quantity
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChoosePawprints" $ do
@@ -20,10 +21,17 @@ spec s = Spec.describe s "Parun.Codec.ChoosePawprints" $ do
     CommonSpec.assertCodec
       s
       ChoosePawprints.codec
-      (ChoosePawprints.MkChoosePawprints 5 (Seq.fromList [1, 2, 3]))
-      " {\"most\":5,\"pawprints\":[1,2,3]} "
+      (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True)
+      " {\"most\":{\"type\":\"Literal\",\"value\":5},\"pawprints\":[1,2,3],\"repeats\":true} "
+  -- CR 700.2d (data/cards/blustering-barnyard.json).
+  Spec.it s "elides repeats" $
+    CommonSpec.assertCodec
+      s
+      ChoosePawprints.codec
+      (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) False)
+      " {\"most\":{\"type\":\"Literal\",\"value\":5},\"pawprints\":[1,2,3]} "
   Spec.it s "rejects a mode worth no pawprints" $
     Spec.assertBool
       s
-      (Either.isLeft (Common.parse (Text.pack " {\"most\":5,\"pawprints\":[1,0]} ") >>= Codec.decode ChoosePawprints.codec))
+      (Either.isLeft (Common.parse (Text.pack " {\"most\":{\"type\":\"Literal\",\"value\":5},\"pawprints\":[1,0]} ") >>= Codec.decode ChoosePawprints.codec))
       "expected a decode failure"

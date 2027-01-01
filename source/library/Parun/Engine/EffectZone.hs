@@ -151,6 +151,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.ChaosEnsues {} -> Set.empty
         Effect.RollPlanarDie -> Set.empty
         Effect.Abandon -> Set.empty
+        Effect.ResetModes -> Set.empty
         Effect.SetInMotion _ -> Set.empty
         Effect.ClaimPrize -> Set.empty
         Effect.Forage -> Set.empty
