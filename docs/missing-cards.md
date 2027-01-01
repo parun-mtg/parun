@@ -16,7 +16,7 @@ section 6 says what is out of scope and why.
 
 | Card | Sets | Status | Why not, or what it needs | Issue |
 | --- | --- | --- | --- | --- |
-| 17-Year Cicadas | UNK | Not yet | Nothing known: the pool says each of its clauses (Lotus Bloom, Arc Blade, Deep-Sea Kraken), and nobody tried it |#16777 |
+| 17-Year Cicadas | UNK | Not yet | Nothing known: the pool says each of its clauses (Lotus Bloom, Arc Blade, Deep-Sea Kraken), and nobody tried it | #16777 |
 | A Container of Booster Packs | UNK | Impossible | Opening a booster pack |  |
 | A Girl and Her Dogs | MB2 | Not yet | A token its creator names | #16673 |
 | A Good Thing | CMB1, CMB2 | Not yet | Spells and abilities you control can't destroy, exile or target it, or make you sacrifice it | #16663 |
