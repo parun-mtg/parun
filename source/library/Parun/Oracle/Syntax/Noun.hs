@@ -783,7 +783,7 @@ qualifiers kind number =
       -- CR 106.3.
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
       produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource, Grammar.exactly " cast from a graveyard" (Filter.WasCastFrom (Just Zone.Graveyard))]
-      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, rooted, equalled, decorated, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Grammar.before " that " (fought number), Engaged.clause number, titled number, excepting] <> native)))
+      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, equalled, decorated, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Grammar.before " that " (fought number), Engaged.clause number, titled number, excepting] <> native)))
       -- CR 123.9.
       decorated :: Grammar.Grammar Scope.Scope Conjunct
       decorated = Grammar.exactly " with an art sticker" (Filter.HasSticker StickerKind.Art)
@@ -799,9 +799,6 @@ qualifiers kind number =
          in likened " with the same mana value as " worth bound (const (Grammar.choice []))
       prevalent :: Grammar.Grammar Scope.Scope Conjunct
       prevalent = Grammar.exactly " of the most prevalent creature type in your library" (Filter.Shares Trait.CreatureType (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.LibraryCards SelfInclusion.IncludesCandidate (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))))
-      -- CR 305.6.
-      rooted :: Grammar.Grammar Scope.Scope Conjunct
-      rooted = Grammar.exactly " with a basic land type" (Filter.Or (fmap (Filter.HasSubtype . Subtype.Listed) [ListedSubtype.Forest, ListedSubtype.Island, ListedSubtype.Mountain, ListedSubtype.Plains, ListedSubtype.Swamp]))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =

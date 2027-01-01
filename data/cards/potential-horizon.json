@@ -36,7 +36,7 @@
                                 "value": [
                                   {
                                     "type": "HasSubtype",
-                                    "value": "Forest"
+                                    "value": "Plains"
                                   },
                                   {
                                     "type": "HasSubtype",
@@ -44,15 +44,15 @@
                                   },
                                   {
                                     "type": "HasSubtype",
+                                    "value": "Swamp"
+                                  },
+                                  {
+                                    "type": "HasSubtype",
                                     "value": "Mountain"
                                   },
                                   {
                                     "type": "HasSubtype",
-                                    "value": "Plains"
-                                  },
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Swamp"
+                                    "value": "Forest"
                                   }
                                 ]
                               }
