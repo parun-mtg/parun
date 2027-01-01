@@ -47,8 +47,8 @@ same build.
 Run `cabal` in the foreground with a generous timeout and split long runs by
 pattern; a run at 0% CPU for ten minutes is wedged.
 
-The timeout catches infinite loops, not slowness: use the one budget in
-`.github/workflows/ci.yml` and `.github/workflows/build.yml`, which must agree. A
+Use a pull request's per-case timeout (`.github/workflows/ci.yml`);
+`docs/agents/performance.md` says how the limits differ. A
 lone TIMEOUT on a shared machine is noise until it repeats unloaded.
 
 ### Reading code

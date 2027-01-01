@@ -41,10 +41,12 @@ jobs:
       # every thread's backtrace, the step's timeout backing the watchdog.
       # The larger nursery trades a gigabyte of the runner's memory for fewer
       # collections.
+      # A case too slow fails on the pull request adding it (#16780): the queue's
+      # limit is looser, so that a slow runner fails nobody else's.
       - id: test
         if: github.event_name != 'push'
         timeout-minutes: 25
-        run: script/watchdog.sh 20 "$($STATIC cabal list-bin -v0 parun-test-suite)" --timeout=60s --json=test-results.json +RTS -A256m
+        run: script/watchdog.sh 20 "$($STATIC cabal list-bin -v0 parun-test-suite)" --timeout=${{ github.event_name == 'pull_request' && '30s' || '60s' }} --json=test-results.json +RTS -A256m
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7

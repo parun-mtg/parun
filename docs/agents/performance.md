@@ -20,10 +20,13 @@ the incidents behind them are in git history.
   repos/parun-mtg/parun/actions/runs/<id>/artifacts`, and `jq '.cases |
   sort_by(-.nanoseconds) | .[:20]' test-results.json` lists the 20 slowest.
 
-- CI fails a test case that runs past 60 seconds, in an optimized build. For a
-  case that walks the whole pool, time it as CI does before the push: `cabal
-  run --enable-optimization --builddir=DIR parun-test-suite --
-  --timeout=60s -p PATTERN`, DIR outside the checkout.
+- CI fails a test case that runs past 30 seconds on a pull request, in an
+  optimized build, and past 60 in the merge queue and the nightly and release
+  builds, so a slow case fails on the PR that adds it. Keep a case under 15,
+  a slow runner taking near twice a fast one's time. For a case that walks the
+  whole pool, time it as CI does before the push: `cabal run
+  --enable-optimization --builddir=DIR parun-test-suite -- --timeout=30s
+  -p PATTERN`, DIR outside the checkout.
 
 - GHC keeps only the last `-with-rtsopts`, so one flag carries every option;
   `parun +RTS --info` prints what the binary was linked with, and `+RTS -s`
