@@ -69,6 +69,10 @@ the incidents behind them are in git history.
   `OracleReadingSpec.surveyed`'s verdicts, never `Oracle.readings` of its own:
   a part's readings are the suite's largest cost. A verdict holds no reading.
 
+- Cases registered one per entry of a list, each looking over the pool, share
+  what does not depend on the entry: bind it outside the loop. The phrase book's
+  cases each lowering every card's text were 8% of a run.
+
 - A lint takes a survey, or a face it doctored, by `CardSpec.Surveyable`, and
   a walk of a face's encoding goes through `CardSpec.encodingWith` the tags it
   looks for, every one of them: a face writing none is not walked.
