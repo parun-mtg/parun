@@ -90,7 +90,6 @@ import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -208,6 +207,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
+import qualified Parun.Types.SpecializeInto as SpecializeInto
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -2041,10 +2041,15 @@ counterAndMark controller legal (PermanentActed.MkPermanentActed action slot () 
     placed <- Event.putCounters (CounterCause.ByEffect controller) target CounterKind.PlusOnePlusOne 1
     Monad.when (placed > 0) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action target Nothing Nothing [] Nothing))))
 
--- Alchemy's "this creature perpetually specializes". The card is looked up by
--- name (CR 108.1), and an interpreter that has none leaves the creature as it is.
-specialize :: Resolution.Resolution -> CardName.CardName -> Game.Type.Game ()
-specialize resolution name = Game.lookUpCard name >>= Foldable.traverse_ (Event.specialize (Resolution.source resolution))
+-- Alchemy's "this creature perpetually specializes" and "it unspecializes". The
+-- card is looked up by name (CR 108.1), and an interpreter that has none leaves
+-- the creature as it is.
+specialize :: Resolution.Resolution -> SpecializeInto.SpecializeInto -> Game.Type.Game ()
+specialize resolution into = do
+  named <- State.gets (\gs -> Slots.objectRefObjects resolution gs (SpecializeInto.ref into))
+  case SpecializeInto.form into of
+    Nothing -> Foldable.traverse_ Event.unspecialize named
+    Just name -> Game.lookUpCard name >>= Foldable.traverse_ (\form -> Foldable.traverse_ (\oid -> Event.specialize oid form) named)
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters

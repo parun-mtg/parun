@@ -15,11 +15,19 @@
   names a change to the card. Leaving a copy effect in place, which would hide
   the form. Making the whole merged permanent the form, which would take the
   other cards' abilities away.
+- **Undone**: "It unspecializes" puts that change aside, so the card is again
+  what is printed on it, a Clone that specialized being Clone. A card that never
+  specialized has nothing to undo, so a Clone that was only a copy of a form
+  isn't returned "if it unspecializes this way". Rejected: making every card
+  the first form, which a Clone never was.
 - **Site**: `Parun.Engine.Event.Specialize`, proved by the scenarios in
   `data/scenarios/specialize/`:
   `alora-specializes-and-stays-the-same-permanent`,
   `alora-keeps-a-perpetual-bonus-as-she-specializes`,
   `a-clone-of-alora-becomes-the-form-itself`,
-  `a-cursed-mirror-that-specializes-as-alora-stays-the-form-next-turn` and
-  `a-cubwarden-mutated-under-alora-keeps-its-place-as-she-specializes`.
-- **Issue**: #16474.
+  `a-cursed-mirror-that-specializes-as-alora-stays-the-form-next-turn`,
+  `a-cubwarden-mutated-under-alora-keeps-its-place-as-she-specializes`,
+  `lukamina-hawk-form-dies-and-returns-tapped-as-the-moon-druid`,
+  `a-clone-of-lukaminas-hawk-form-stays-in-the-graveyard` and
+  `a-clone-that-specialized-as-lukamina-unspecializes-into-clone`.
+- **Issue**: #16474, #16754.

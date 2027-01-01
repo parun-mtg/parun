@@ -1,0 +1,82 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "FirstStrike"
+        },
+        {
+          "type": "Specialize",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 6
+                }
+              ]
+            },
+            "forms": [
+              {
+                "key": "White",
+                "value": "Karlach, Tiefling Zealot"
+              },
+              {
+                "key": "Blue",
+                "value": "Karlach, Tiefling Spellrager"
+              },
+              {
+                "key": "Black",
+                "value": "Karlach, Tiefling Punisher"
+              },
+              {
+                "key": "Red",
+                "value": "Karlach, Tiefling Berserker"
+              },
+              {
+                "key": "Green",
+                "value": "Karlach, Tiefling Guardian"
+              }
+            ],
+            "fromGraveyard": true
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Karlach, Raging Tiefling",
+      "oracleText": "First strike\nRage Beyond Death — Specialize {6}. You may also activate this ability if this card is in your graveyard.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Tiefling",
+          "Barbarian"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

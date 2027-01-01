@@ -504,11 +504,13 @@ activated =
       pricing = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Pricing.activation (Pricing.named itself))]
    in Grammar.embed make match (Chance.interrupted (Quotation.activatedBeside pricing Effect.activated))
 
--- | "Equip {4}. This ability costs {3} less to activate if you're the monarch."
+-- | "Equip {4}. This ability costs {3} less to activate if you're the monarch",
+-- and likewise of specialize.
 equipping :: Grammar Ability
 equipping =
   let equips k = case k of
         Keyword.Equip _ -> True
+        Keyword.Specialize _ -> True
         _ -> False
    in Grammar.depending
         (Grammar.after (Grammar.admitting (const equips) Syntax.Keyword.keyword) ".")

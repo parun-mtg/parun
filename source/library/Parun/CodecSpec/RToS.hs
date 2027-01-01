@@ -105,6 +105,8 @@ import qualified Parun.Codec.SourceChoicesSpec
 import qualified Parun.Codec.SourceDealtDamageSpec
 import qualified Parun.Codec.SourcePlayerSpec
 import qualified Parun.Codec.SpecialActionSpec
+import qualified Parun.Codec.SpecializeConditionSpec
+import qualified Parun.Codec.SpecializeIntoSpec
 import qualified Parun.Codec.SpecializeSpec
 import qualified Parun.Codec.SpeedDecreaseSpec
 import qualified Parun.Codec.SpellCastSpec
@@ -247,6 +249,8 @@ spec s = do
   Parun.Codec.SourceDealtDamageSpec.spec s
   Parun.Codec.SourcePlayerSpec.spec s
   Parun.Codec.SpecialActionSpec.spec s
+  Parun.Codec.SpecializeConditionSpec.spec s
+  Parun.Codec.SpecializeIntoSpec.spec s
   Parun.Codec.SpecializeSpec.spec s
   Parun.Codec.SpeedDecreaseSpec.spec s
   Parun.Codec.SpellCastSpec.spec s

@@ -34,7 +34,6 @@ import qualified Parun.Codec.BindObjects as BindObjects
 import qualified Parun.Codec.BindPlayers as BindPlayers
 import qualified Parun.Codec.Blight as Blight
 import qualified Parun.Codec.Bolster as Bolster
-import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.ChangeTargets as ChangeTargets
 import qualified Parun.Codec.ChangeText as ChangeText
@@ -153,6 +152,7 @@ import qualified Parun.Codec.SetX as SetX
 import qualified Parun.Codec.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Codec.SkipPhase as SkipPhase
 import qualified Parun.Codec.SlotName as SlotName
+import qualified Parun.Codec.SpecializeInto as SpecializeInto
 import qualified Parun.Codec.SpeedDecrease as SpeedDecrease
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.Surveil as Surveil
@@ -342,7 +342,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Undesignate" Undesignate.codec Effect.Undesignate (\x -> case x of Effect.Undesignate y -> Just y; _ -> Nothing),
           Arm.payload "SetHalfLocked" SetHalfLocked.codec Effect.SetHalfLocked (\x -> case x of Effect.SetHalfLocked y -> Just y; _ -> Nothing),
           Arm.payload "CounterAndMark" (PermanentActed.codec (pure ()) (pure ()) (pure ()) (pure ()) SlotName.codec) Effect.CounterAndMark (\x -> case x of Effect.CounterAndMark y -> Just y; _ -> Nothing),
-          Arm.payload "Specialize" CardName.codec Effect.Specialize (\x -> case x of Effect.Specialize y -> Just y; _ -> Nothing),
+          Arm.payload "Specialize" SpecializeInto.codec Effect.Specialize (\x -> case x of Effect.Specialize y -> Just y; _ -> Nothing),
           Arm.payload "BecomeProtector" SlotName.codec Effect.BecomeProtector (\x -> case x of Effect.BecomeProtector y -> Just y; _ -> Nothing),
           Arm.payload "Mentor" SlotName.codec Effect.Mentor (\x -> case x of Effect.Mentor y -> Just y; _ -> Nothing),
           Arm.nullary "Exploit" Effect.Exploit,
