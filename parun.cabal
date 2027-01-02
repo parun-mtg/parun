@@ -311,6 +311,8 @@ library
     Parun.Codec.AttackWindowSpec
     Parun.Codec.Audience
     Parun.Codec.AudienceSpec
+    Parun.Codec.Augment
+    Parun.Codec.AugmentSpec
     Parun.Codec.AwaitedEvent
     Parun.Codec.AwaitedEventSpec
     Parun.Codec.AwaitedRoll
@@ -1008,6 +1010,7 @@ library
     Parun.Codec.EntryRidersSpec
     Parun.Codec.EntryRSpec
     Parun.Codec.EntrySpec
+    Parun.Codec.EntrySticker
     Parun.Codec.EntryTriggering
     Parun.Codec.EntryTriggeringSpec
     Parun.Codec.EntryWindow
@@ -1885,6 +1888,8 @@ library
     Parun.Codec.RemoveCountersSpec
     Parun.Codec.RemoveFromCombat
     Parun.Codec.RemoveFromCombatSpec
+    Parun.Codec.RemoveFromGame
+    Parun.Codec.RemoveFromGameSpec
     Parun.Codec.RemovePlayerCounters
     Parun.Codec.RemovePlayerCountersSpec
     Parun.Codec.Repeat
@@ -2476,6 +2481,7 @@ library
     Parun.Engine.BlockRequirement
     Parun.Engine.BoundSlots
     Parun.Engine.Card
+    Parun.Engine.CardAdvantage
     Parun.Engine.Cast
     Parun.Engine.Children
     Parun.Engine.ChoiceOrdinal
@@ -2626,6 +2632,7 @@ library
     Parun.Engine.Rad
     Parun.Engine.Recruit
     Parun.Engine.Referent
+    Parun.Engine.Removal
     Parun.Engine.Replacement
     Parun.Engine.Replay
     Parun.Engine.Requirement
@@ -2979,6 +2986,8 @@ library
     Parun.Play.Protocol
     Parun.Play.Rating
     Parun.Play.Record
+    Parun.Play.Removed
+    Parun.Play.RemovedSpec
     Parun.Play.Sealed
     Parun.Play.Search
     Parun.Play.Search.Aim
@@ -3215,6 +3224,7 @@ library
     Parun.Types.AttackTrigger
     Parun.Types.AttackWindow
     Parun.Types.Audience
+    Parun.Types.Augment
     Parun.Types.AwaitedEvent
     Parun.Types.AwaitedRoll
     Parun.Types.Backup
@@ -3641,6 +3651,7 @@ library
     Parun.Types.EntryRewrite
     Parun.Types.EntryRiders
     Parun.Types.EntryRun
+    Parun.Types.EntrySticker
     Parun.Types.EntryTriggering
     Parun.Types.EntryWindow
     Parun.Types.EntwineDecision
@@ -3913,6 +3924,7 @@ library
     Parun.Types.ManifestDread
     Parun.Types.ManifestedDread
     Parun.Types.MatchOptions
+    Parun.Types.MatchRemovals
     Parun.Types.MatchScope
     Parun.Types.MayPass
     Parun.Types.Measure
@@ -4222,6 +4234,7 @@ library
     Parun.Types.RemoveCounters
     Parun.Types.RemoveCountersAmong
     Parun.Types.RemoveFromCombat
+    Parun.Types.RemoveFromGame
     Parun.Types.RemovePlayerCounters
     Parun.Types.Repeat
     Parun.Types.RepeatIf

@@ -35,6 +35,7 @@ import qualified Parun.Engine.Mulligan as Mulligan
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PregameExile as PregameExile.Engine
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.RuleFamily as RuleFamily
 import qualified Parun.Engine.Scheme as Scheme
@@ -70,6 +71,7 @@ import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.LoopTrail as LoopTrail
+import qualified Parun.Types.MatchRemovals as MatchRemovals
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -270,7 +272,8 @@ newMatch settings =
       MatchScope.subgamesThisMatch = 0,
       MatchScope.gamesThisMatch = 1,
       MatchScope.gameNumber = 1,
-      MatchScope.limits = Limits.standard
+      MatchScope.limits = Limits.standard,
+      MatchScope.removals = MatchRemovals.none
     }
 
 -- CR 728.1 / 730.2 / 800.2: a game of `match` nothing has happened in yet, with
@@ -1409,8 +1412,10 @@ followHome before after =
 -- The guard is on the card's OWNER, not on the id merely being missing from
 -- `finalSub`: CR 400.7 mints a fresh id on every zone change, so a missing
 -- `movedIds` id is the ordinary case for a card that is alive under a new id.
--- Nothing but objectsLeaveWith deletes a real card's object outright, so its
--- firing is the only thing that can need recovering.
+-- Nothing but objectsLeaveWith deletes every card a player owns, so its firing
+-- is the only thing that can need recovering. An effect that removes cards
+-- (Parun.Engine.Removal) leaves its owner others, and a ban that did not is
+-- applied to the main game too (Removal.afterSubgame).
 --
 -- Owner-absence rather than `Departure.continuesAfterDeparture finalSub`: that
 -- reads seating at the END of the subgame, which an in-subgame restart
@@ -1532,10 +1537,10 @@ funnelBack finalSub parent =
       --
       -- Only that field and Player.commander, an attribute of the card
       -- (docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md),
-      -- by CR 730.1b. Event.spendFromPool is the pool's only writer once a game
-      -- is under way, so what the subgame hands back differs from the parent's by
-      -- exactly the cards it spent, and `conspiraciesBack` refunds
-      -- chooseConspiracies'.
+      -- by CR 730.1b. Event.spendFromPool and Removal.removeNamed are the pool's
+      -- only writers once a game is under way, so what the subgame hands back
+      -- differs from the parent's by exactly the cards it spent or removed from
+      -- the match, and `conspiraciesBack` refunds chooseConspiracies'.
       --
       -- A player who DEPARTED inside the subgame keeps the parent's pool
       -- instead, less what survived it (below): CR 800.4a's departure took
@@ -1580,7 +1585,11 @@ funnelBack finalSub parent =
       carryPool pid player = case Map.lookup pid (GameState.players finalSub) of
         Nothing -> player
         Just inSub -> case Player.status inSub of
-          Status.Departed _ -> player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.filter (> 0) (Map.mapWithKey (spendKept pid (Player.outsideTheGame inSub)) (Player.outsideTheGame player))}
+          Status.Departed _ ->
+            -- What the subgame took out of the match stays out of it.
+            let taken printingId = Map.findWithDefault 0 printingId (Removal.takenSince parent finalSub pid)
+                kept printingId n = Natural.minusSaturating (spendKept pid (Player.outsideTheGame inSub) printingId n) (taken printingId)
+             in player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.filter (> 0) (Map.mapWithKey kept (Player.outsideTheGame player))}
           Status.Playing -> player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
       -- CR 730.5 / 400.11a: a conspiracy this player put into the subgame's
       -- command zone from their sideboard goes back to it. Only the sideboard can
@@ -1647,6 +1656,8 @@ funnelBack finalSub parent =
                 MatchScope.subgamesThisMatch = max (MatchScope.subgamesThisMatch (GameState.match parent)) (MatchScope.subgamesThisMatch (GameState.match finalSub)),
                 -- CR 730.1a: the main game resumes as itself (its gameNumber), with
                 -- the games the subgame began on the match's books.
-                MatchScope.gamesThisMatch = max (MatchScope.gamesThisMatch (GameState.match parent)) (MatchScope.gamesThisMatch (GameState.match finalSub))
+                MatchScope.gamesThisMatch = max (MatchScope.gamesThisMatch (GameState.match parent)) (MatchScope.gamesThisMatch (GameState.match finalSub)),
+                -- The subgame began with the parent's.
+                MatchScope.removals = MatchScope.removals (GameState.match finalSub)
               }
         }

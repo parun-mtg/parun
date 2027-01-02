@@ -383,9 +383,9 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- CR 701.32b: the scheme set in motion.
   (TriggerCondition.TurnedUpOffDeck (ActingPermanent.Matching _), GameEvent.TurnedUpOffDeck e) ->
     Binding.setBecame (TurnedUpOffDeck.card e) Map.empty
-  -- CR 123.3: the object the sticker went on.
+  -- CR 123.3: the object the sticker went on, if it is in the game.
   (TriggerCondition.PlacesSticker _, GameEvent.StickerPut put) ->
-    Binding.setBecame (StickerPut.object put) Map.empty
+    maybe id Binding.setBecame (StickerPut.object put) Map.empty
   -- CR 701.9a's discarder, and CR 400.7e's new incarnation of the card. A batch
   -- (CR 603.2c) stamps 1 per event, which batchBindings sums, and its card as a
   -- one-member `became` GROUP, which batchBindings joins.

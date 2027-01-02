@@ -1,0 +1,17 @@
+{
+  "description": "CR 106.5: with no hybrid symbol on alice's permanents, Southport Keep's second ability taps it and adds nothing",
+  "note": "Bob's Boros Recruit is the control: its {R/W} is on no permanent of alice's.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Southport Keep", "label": "keep"}, {"card": "Grizzly Bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Boros Recruit"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $keep", "yields": [[]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$keep", "tapped": true}}}
+  ]
+}

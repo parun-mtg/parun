@@ -21,6 +21,7 @@ import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.CardAdvantage as CardAdvantage
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
@@ -4955,7 +4956,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                                   )
                               Foldable.for_ [1 .. stickerKicks] $ \_ -> do
                                 Event.putPlayerCounters [(pid, Map.singleton (CounterCause.ByPayment pid) (Map.singleton PlayerCounterKind.Ticket 1))]
-                                Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False Nothing)
+                                Monad.void (Sticker.place False True pid sid (Set.fromList [minBound .. maxBound]) Nothing False Nothing)
                               -- CR 700.14: the mana each payer spent, against
                               -- their own running total. The spell's record
                               -- holds both payers' (CR 400.7d), so an assisting
@@ -4982,6 +4983,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- First, the board the spell's "as you cast this
                               -- spell" quantities read.
                               State.modify' (fileCastBoard sid)
+                              State.modify' (CardAdvantage.noteCast before sid)
                               -- CR 601.2c's object targets, snapshotted off
                               -- `pricedGs`, the board they were fixed on, so a
                               -- cost that sacrificed one still leaves it

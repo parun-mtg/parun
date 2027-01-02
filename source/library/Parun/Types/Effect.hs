@@ -125,6 +125,7 @@ import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -272,6 +273,8 @@ data Effect card ability
     ResetCommanderTax PlayerRef.PlayerRef
   | -- | CR 903.10a: the damage these commanders have dealt the players named is counted no more.
     RemoveCommanderDamage RemoveCommanderDamage.RemoveCommanderDamage
+  | -- | Un-cards: cards are removed from this game, or from the match (CR 100.6a), to no zone.
+    RemoveFromGame RemoveFromGame.RemoveFromGame
   | -- | CR 104.4c / 801.15: the game is a draw for the controller and each player in range.
     DrawGame
   | -- | CR 119.7 / 119.8: redistribute any number of players' life totals, picked on resolution.

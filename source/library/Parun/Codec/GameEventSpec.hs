@@ -959,7 +959,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.StickerPut (StickerPut.MkStickerPut (PlayerId.MkPlayerId 9) (ObjectId.MkObjectId 3) StickerKind.Art))
+      (GameEvent.StickerPut (StickerPut.MkStickerPut (PlayerId.MkPlayerId 9) (Just (ObjectId.MkObjectId 3)) StickerKind.Art))
       " {\"type\":\"StickerPut\",\"value\":{\"placer\":9,\"object\":3,\"kind\":\"Art\"}} "
   -- CR 608.2n. The source object and the ability, in that order, which is the
   -- pair CR 707.10b counts by: a swap would file the resolution under the

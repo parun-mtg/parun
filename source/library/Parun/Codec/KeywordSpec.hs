@@ -12,6 +12,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
@@ -535,6 +536,18 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (plot 3)
       " {\"type\":\"Plot\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}} "
     Spec.assertBool s (Codec.encode Keyword.codec (plot 3) /= Codec.encode Keyword.codec (flashbackOf 3)) "the same cost under two keywords encodes differently"
+  Spec.it s "ReverseMiracle and Scrycast carry their costs" $ do
+    let costing n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.ReverseMiracle (costing 3))
+      " {\"type\":\"ReverseMiracle\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}} "
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Scrycast (costing 2))
+      " {\"type\":\"Scrycast\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
   -- CR 702.143a's payload names a cost too, and must not share Plot's tag: the
   -- two name costs of opposite halves -- plot's is CR 116.2k's special action
   -- and foretell's is the later cast, where CR 116.2h fixes the action at {2}.
@@ -625,8 +638,8 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Augment (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
-      " {\"type\":\"Augment\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
+      (Keyword.Augment (Augment.MkAugment (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []) False))
+      " {\"type\":\"Augment\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}}} "
   Spec.it s "Motivate carries its cost" $
     CommonSpec.assertCodec
       s
