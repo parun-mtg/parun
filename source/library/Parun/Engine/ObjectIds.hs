@@ -92,6 +92,7 @@ response f answer = case answer of
   Response.PickedRandomNumber _ -> pure answer
   Response.LookedUpCard _ -> pure answer
   Response.ReferenceCardNames _ -> pure answer
+  Response.WatermarksInTable _ -> pure answer
   Response.FlippedCoin _ -> pure answer
   Response.CalledCoin _ -> pure answer
   Response.ChoseCoinResult _ -> pure answer
@@ -386,8 +387,8 @@ mana :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Mana.Ma
 mana f (Mana.MkMana units) = Mana.MkMana <$> traverse (manaUnit f) units
 
 manaUnit :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> ManaUnit.ManaUnit -> f ManaUnit.ManaUnit
-manaUnit f (ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger sourceChoices sourceLastExiled producer undecided) =
-  (\spendTrigger' sourceChoices' sourceLastExiled' producer' -> ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger' sourceChoices' sourceLastExiled' producer' undecided)
+manaUnit f (ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger sourceChoices sourceLastExiled sourceWatermark producer undecided) =
+  (\spendTrigger' sourceChoices' sourceLastExiled' producer' -> ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger' sourceChoices' sourceLastExiled' sourceWatermark producer' undecided)
     <$> traverse (spendTriggered f) spendTrigger
     <*> traverse (chosenBySource f) sourceChoices
     <*> traverse f sourceLastExiled
@@ -398,8 +399,8 @@ spendTriggered f (SpendTrigger.MkSpendTrigger casts activations spender ability 
   (\casts' source' -> SpendTrigger.MkSpendTrigger casts' activations spender ability source' controller) <$> criterion f casts <*> f source <*> traverse (expiry f) duration
 
 chosenBySource :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> SourceChoices.SourceChoices -> f SourceChoices.SourceChoices
-chosenBySource f (SourceChoices.MkSourceChoices names colors subtype cardType number acquired resolution) =
-  SourceChoices.MkSourceChoices names colors subtype cardType number <$> acquisition f acquired <*> traverse f resolution
+chosenBySource f (SourceChoices.MkSourceChoices names colors subtype cardType number watermark acquired resolution) =
+  SourceChoices.MkSourceChoices names colors subtype cardType number watermark <$> acquisition f acquired <*> traverse f resolution
 
 acquisition :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Acquisition.Acquisition -> f Acquisition.Acquisition
 acquisition f acquired = case acquired of

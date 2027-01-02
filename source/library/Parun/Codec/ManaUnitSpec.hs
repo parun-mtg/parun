@@ -5,6 +5,7 @@ module Parun.Codec.ManaUnitSpec where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.Codec.ManaUnit as ManaUnit
@@ -48,6 +49,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
+          ManaUnit.sourceWatermark = Nothing,
           ManaUnit.producer = Nothing,
           ManaUnit.undecided = False
         }
@@ -67,12 +69,13 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.restrictions = Set.singleton (ManaRestriction.onlyCasts (Filter.HasCardType CardType.Creature)),
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger = Nothing,
-          ManaUnit.sourceChoices = Just SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.singleton Color.Red, SourceChoices.subtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) (Subtype.Listed ListedSubtype.Goblin))), SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
+          ManaUnit.sourceChoices = Just SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.singleton Color.Red, SourceChoices.subtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) (Subtype.Listed ListedSubtype.Goblin))), SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.watermark = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
           ManaUnit.sourceLastExiled = Just (ObjectId.MkObjectId 7),
+          ManaUnit.sourceWatermark = Just (Text.pack "boros"),
           ManaUnit.producer = Nothing,
           ManaUnit.undecided = False
         }
-      " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[{\"Supertype\":\"Snow\"}],\"retention\":\"UntilEndOfTurn\",\"restriction\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"rider\":null,\"sourceChoices\":{\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"}]},\"sourceLastExiled\":7} "
+      " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[{\"Supertype\":\"Snow\"}],\"retention\":\"UntilEndOfTurn\",\"restriction\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"rider\":null,\"sourceChoices\":{\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"}]},\"sourceLastExiled\":7,\"sourceWatermark\":\"boros\"} "
   -- Cultivator Drone's {C} tapped under Piracy: the grant's restriction beside
   -- the producer's, the second written only when set.
   Spec.it s "mana taken under a grant carrying its restriction" $
@@ -88,6 +91,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
+          ManaUnit.sourceWatermark = Nothing,
           ManaUnit.producer = Nothing,
           ManaUnit.undecided = False
         }
@@ -116,6 +120,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
                 },
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
+          ManaUnit.sourceWatermark = Nothing,
           ManaUnit.producer = Nothing,
           ManaUnit.undecided = False
         }
@@ -137,6 +142,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
+          ManaUnit.sourceWatermark = Nothing,
           ManaUnit.producer = Just (ObjectId.MkObjectId 3),
           ManaUnit.undecided = False
         }

@@ -1,0 +1,142 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Watermarket",
+            "label": "market",
+            "printing": {
+              "number": "166",
+              "set": "UST"
+            }
+          }
+        ],
+        "hand": [
+          {
+            "card": "Despondent Killbot",
+            "label": "killbot",
+            "printing": {
+              "number": "145c",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Curious Killbot",
+            "label": "unprinted"
+          },
+          {
+            "card": "Mind Stone",
+            "label": "stone",
+            "printing": {
+              "number": "335",
+              "set": "10E"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6: Watermarket's {C}{C} casts a spell with any watermark and no other",
+  "note": "All three cost {2}: Despondent Killbot has a watermark, Mind Stone's printing has none, and the Curious Killbot has no printing to be asked. The second Watermarket is for the refusals to be of an untapped board.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$stone"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$unprinted"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$market"
+          ],
+          "object": "$killbot"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Despondent Killbot",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

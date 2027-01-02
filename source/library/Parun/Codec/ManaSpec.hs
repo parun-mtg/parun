@@ -50,6 +50,7 @@ spec s = Spec.describe s "Parun.Codec.Mana" $ do
                 ManaUnit.spendTrigger = Nothing,
                 ManaUnit.sourceChoices = Nothing,
                 ManaUnit.sourceLastExiled = Nothing,
+                ManaUnit.sourceWatermark = Nothing,
                 ManaUnit.producer = Nothing,
                 ManaUnit.undecided = False
               }

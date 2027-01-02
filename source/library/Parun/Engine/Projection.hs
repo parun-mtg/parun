@@ -2131,6 +2131,7 @@ withCharacteristicsFrom view object gs context =
       Filter.sourceCounters = Filter.counters <$> view,
       Filter.sourceColors = foldMap Filter.colors view,
       Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
+      Filter.sourceWatermarks = foldMap Filter.watermarks view,
       Filter.sourceNames = foldMap Filter.names view,
       Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
       Filter.sourceAttacked = foldMap Filter.attackTargets view,
@@ -5032,6 +5033,8 @@ traitReads trait = case trait of
   Trait.ManaValue -> Set.empty
   -- IsAttackingPlaneswalker's, and likewise a regression fence.
   Trait.Attacked -> Set.fromList [Controller, Types]
+  -- CR 109.3: no Modification writes a printing.
+  Trait.Watermark -> Set.empty
 
 -- Which aspects a Filter reads. Exhaustive on purpose, not over
 -- Parun.Engine.Children: a new arm reading a projected characteristic must be
@@ -5114,6 +5117,8 @@ filterReads f = case f of
   Filter.Type.HasChosenSubtype _ -> Set.singleton Subtypes
   -- The chosen half arrives on the Context.
   Filter.Type.HasChosenCardType _ -> Set.singleton Types
+  -- Printed's reason.
+  Filter.Type.HasChosenWatermark -> Set.empty
   Filter.Type.IsExiledWithSource _ -> Set.empty
   Filter.Type.IsLastExiledWithSource -> Set.empty
   Filter.Type.IsChosenObject -> Set.empty
@@ -5460,6 +5465,7 @@ filterReadsPeers f = case f of
   Filter.Type.Noted _ -> False
   Filter.Type.HasChosenSubtype _ -> False
   Filter.Type.HasChosenCardType _ -> False
+  Filter.Type.HasChosenWatermark -> False
   Filter.Type.IsExiledWithSource _ -> False
   Filter.Type.IsLastExiledWithSource -> False
   Filter.Type.IsChosenObject -> False

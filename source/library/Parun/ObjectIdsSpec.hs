@@ -284,10 +284,12 @@ manaUnit =
               SourceChoices.subtype = Nothing,
               SourceChoices.cardType = Nothing,
               SourceChoices.number = Nothing,
+              SourceChoices.watermark = Nothing,
               SourceChoices.acquisition = Acquisition.Lent (ObjectId.MkObjectId 5 :| [ObjectId.MkObjectId 6]),
               SourceChoices.resolution = Just (ObjectId.MkObjectId 7)
             },
       ManaUnit.sourceLastExiled = Just (ObjectId.MkObjectId 8),
+      ManaUnit.sourceWatermark = Nothing,
       ManaUnit.producer = Just (ObjectId.MkObjectId 9)
     }
 

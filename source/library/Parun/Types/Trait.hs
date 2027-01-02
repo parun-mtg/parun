@@ -34,4 +34,6 @@ data Trait
     ManaValue
   | -- | CR 508.1b: the player or planeswalker it is attacking, a battle being neither.
     Attacked
+  | -- | Its printing's watermark, no characteristic (CR 109.3).
+    Watermark
   deriving (Eq, Ord, Show)

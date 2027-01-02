@@ -19,6 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Binding as Binding
@@ -57,6 +58,7 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
@@ -123,6 +125,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -811,6 +814,7 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
               spendTriggerOf Nothing Map.empty reader controller oid gs whenSpent,
             ManaUnit.sourceChoices = sourceChoicesOf (ManaAddition.restriction addition) (Game.acquisitionFor reader oid gs) oid gs,
             ManaUnit.sourceLastExiled = lastExiledWith (ManaAddition.restriction addition) reader (Game.acquisitionFor reader oid gs) oid gs,
+            ManaUnit.sourceWatermark = sourceWatermarkOf (ManaAddition.restriction addition) oid gs,
             ManaUnit.producer = producerOf here oid gs,
             ManaUnit.undecided = False
           }
@@ -1171,6 +1175,14 @@ lastExiledWith restriction reader acquisition oid gs = do
   let departed = Set.difference (Game.everExiled reader acquisition ExiledPile.OwnAbilities oid gs) (GameState.exile gs)
   Monad.guard (Foldable.all (< card) departed)
   pure card
+
+-- CR 106.6: the watermark of the mana's source, for a restriction asking what
+-- spell shares it (Secret Base). Nothing where none asks, sourceChoicesOf's
+-- reason.
+sourceWatermarkOf :: Maybe ManaRestriction.ManaRestriction -> ObjectId.ObjectId -> GameState.GameState -> Maybe Text.Text
+sourceWatermarkOf restriction oid gs = do
+  Monad.guard (Foldable.any (restrictionReads (Filter.carries (Filter.Type.Shares Trait.Watermark Anchor.Source))) restriction)
+  Set.lookupMin . Filter.watermarks =<< Projection.viewWithLastKnownAnywhere gs oid
 
 -- The production-time tags (Parun.Types.ProductionTag) every mana this object
 -- adds will carry. The one place they are decided, for the payment path and a

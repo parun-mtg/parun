@@ -258,6 +258,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.LookUpCard {} -> True
   Prompt.ReferenceCards {} -> True
   Prompt.ReferenceNames {} -> True
+  Prompt.ReferenceWatermarks -> True
 
 indexInto :: [a] -> Natural.Type.Natural -> Bool
 indexInto offered i = toInteger i < toInteger (Foldable.length offered)
