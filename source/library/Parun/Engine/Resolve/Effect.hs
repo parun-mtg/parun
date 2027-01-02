@@ -1151,7 +1151,8 @@ runEntryEffect runSubgame pending = do
 -- `instead`). The queue is empty at every priority window.
 runReplacementEffects :: Game.Type.Game Result.Result -> Game.Type.Game ()
 runReplacementEffects runSubgame = do
-  -- What the event did to a loyalty that counts permanents comes before it.
+  -- A loyalty that counts permanents pays them out first, for damage before any
+  -- state-based action (B.O.B.'s ruling of 2020-02-29).
   Event.settleLoyalty (settleWith runSubgame)
   queued <- State.gets (StoredEffects.pendingReplacementEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = Seq.empty}})

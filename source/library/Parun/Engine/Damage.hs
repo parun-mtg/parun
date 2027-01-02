@@ -27,7 +27,6 @@ import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Deal as Event
 import qualified Parun.Engine.Event.Life as Event
-import qualified Parun.Engine.Event.Loyalty as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Status as Event
@@ -1038,9 +1037,6 @@ applyDamage settle events = Event.holdingDraws settle $ do
   (dealt, gains) <- Event.simultaneously (processDamage settle events)
   recordLifelinkGains gains
   payLinks settle dealt
-  -- Beebles sacrificed for lost loyalty go before any state-based action
-  -- (B.O.B.'s ruling of 2020-02-29).
-  Event.settleLoyalty settle
   pure dealt
 
 -- applyDamage minus lifelink's gain RECORDS, returning the events dealt and the

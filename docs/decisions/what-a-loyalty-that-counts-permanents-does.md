@@ -26,6 +26,6 @@
   and Doubling Season has a sentence for each.
 - **Site**: `Parun.Engine.Count.countersGiven`;
   `Parun.Engine.Event.Counters.oweLoyalty`, paid by
-  `Parun.Engine.Event.Loyalty.settleLoyalty`. Proved by the scenarios under
-  `data/scenarios/b-o-b-bevy-of-beebles/`.
+  `Parun.Engine.Event.Loyalty.settleLoyalty`. Proved by the scenarios
+  `data/scenarios/b-o-b-*`.
 - **Issue**: #16900.
