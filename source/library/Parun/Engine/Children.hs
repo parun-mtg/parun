@@ -758,7 +758,7 @@ filterChildren children predicate = case predicate of
   Filter.CouldProduceTypeOf (ProducedType.OfSlot name) -> fmap (Filter.CouldProduceTypeOf . ProducedType.OfSlot) (slot children SlotArity.One name)
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
-  Filter.NameContains _ -> pure predicate
+  Filter.NameContains _ _ -> pure predicate
   Filter.NameAlliterates -> pure predicate
   Filter.NameHasChosenLetter _ -> pure predicate
   Filter.NameBeginsWithAny _ -> pure predicate
@@ -1946,7 +1946,7 @@ namedCopySourceChildren c names = case names of
 
 -- | CR 108.1: a reference pick's filter and the bound it reads.
 fromReferenceChildren :: (Applicative f) => EffectChildren card ability f -> FromReference.FromReference -> f FromReference.FromReference
-fromReferenceChildren c (FromReference.MkFromReference predicate amount set) = FromReference.MkFromReference <$> onFilter c predicate <*> traverse (onQuantity c) amount <*> pure set
+fromReferenceChildren c (FromReference.MkFromReference predicate amount set pool) = FromReference.MkFromReference <$> onFilter c predicate <*> traverse (onQuantity c) amount <*> pure set <*> pure pool
 
 -- | A stack copy's targets: CR 707.10d's candidates, where a ref names them.
 copyTargetsChildren :: (Applicative f) => EffectChildren card ability f -> CopyTargets.CopyTargets -> f CopyTargets.CopyTargets

@@ -1526,6 +1526,8 @@ library
     Parun.Codec.NamedCopySourceSpec
     Parun.Codec.NameInsertion
     Parun.Codec.NameLikeness
+    Parun.Codec.NamePlace
+    Parun.Codec.NamePlaceSpec
     Parun.Codec.NamesAre
     Parun.Codec.NamesAreSpec
     Parun.Codec.NameSource
@@ -4048,6 +4050,7 @@ library
     Parun.Types.NamedHosts
     Parun.Types.NameInsertion
     Parun.Types.NameLikeness
+    Parun.Types.NamePlace
     Parun.Types.NameReading
     Parun.Types.NamesAre
     Parun.Types.NameSource

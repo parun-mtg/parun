@@ -145,6 +145,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.KeywordsAre as KeywordsAre
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.LifeIs as LifeIs
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -264,6 +265,8 @@ data Rehearsal = MkRehearsal
     -- | The printings a ReferenceCards prompt naming a set reads
     -- (Registry.printings); empty for a run holding no `reference`.
     printingTable :: PrintingTable.PrintingTable,
+    -- | The legalities one naming a pool reads (Registry.legalities), likewise.
+    legalityTable :: LegalityTable.LegalityTable,
     -- | Whether the run replays a game from its decks, which ends at the
     -- game's result or where its recording stops.
     replaying :: Bool,
@@ -495,7 +498,7 @@ fresh registry kept stop scenario =
                 Nothing -> do
                   (board, opening) <- either (MkHalted . Failed) pure staging
                   pure ((rehearsalOf (Scenario.timeline scenario) board) {replaying = fromDecks}, opening >>= onward 0)
-              (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, printingTable = Registry.printings registry, stopAt = pausing, stepsKept = steps}
+              (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, printingTable = Registry.printings registry, legalityTable = Registry.legalities registry, stopAt = pausing, stepsKept = steps}
               let final = Maybe.fromMaybe reached (ended rehearsal)
               either (MkHalted . Failed) pure (settle rehearsal final)
               State.evalStateT (Foldable.traverse_ (expect Nothing final Nothing) (Scenario.final scenario)) rehearsal {depth = 0}
@@ -571,7 +574,7 @@ branch catchLeaving registry at halting onward scenario =
         case staging of
           Left failure -> pure (Left failure)
           Right (board, matchup) ->
-            let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, printingTable = Registry.printings registry, replaying = Maybe.isJust matchup, stopAt = Just at}
+            let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, printingTable = Registry.printings registry, legalityTable = Registry.legalities registry, replaying = Maybe.isJust matchup, stopAt = Just at}
                 dealt = maybe (pure (Staged.state board)) (\seated -> fmap snd (folded (answerBranch registry onward) (State.runStateT (Setup.newGame (Resolve.performHandAction Engine.runner) seated) (Staged.state board)))) matchup
              in Bifunctor.first (Either.fromRight strayLeaving) <$> Except.runExceptT (State.evalStateT (dealt >>= Driver.drive folded [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget stopping) (MkScripted first))
 
@@ -678,6 +681,7 @@ rehearsalOf timeline board =
           reference = Nothing,
           catalogue = Map.empty,
           printingTable = PrintingTable.empty,
+          legalityTable = LegalityTable.empty,
           replaying = False,
           ended = Nothing,
           promptsAsked = Seq.empty,
@@ -1344,9 +1348,10 @@ answerDedicated decider asked =
         Prompt.Type.ChooseAction who _ actions -> answerActionPrompt gs (Decider.unwrap who) actions prompt
         -- CR 108.1: the interpreter's question, answered from the reference.
         Prompt.Type.LookUpCard name -> lookUp name
-        Prompt.Type.ReferenceCards predicate amount set -> do
+        Prompt.Type.ReferenceCards predicate amount set pool -> do
           table <- State.gets printingTable
-          fmap (Interpreter.referenceCards table gs predicate amount set) (referenceWhole Whole)
+          legalities <- State.gets legalityTable
+          fmap (Interpreter.referenceCards table legalities gs predicate amount set pool) (referenceWhole Whole)
         Prompt.Type.ReferenceNames reading predicate -> fmap (Interpreter.referenceNames gs reading predicate) (referenceWhole (if Engine.Filter.readsCharacteristicsOnly predicate then Characteristics else Whole))
         Prompt.Type.ReferencePrinted quality -> State.gets (PrintingTable.choosable quality . printingTable)
         -- CR 724.6: keyed on the conceding player, whom no one decides for.

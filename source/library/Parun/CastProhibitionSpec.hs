@@ -39,6 +39,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -384,7 +385,7 @@ runedHaloSpec s registry =
       curse <- S.printingOf s registry "Curse of Vitality"
       let (haloId, _, board) = runedHaloBoard plains halo curse
           corpus = InvalidCorpus.MkInvalidCorpus "cards" ["cards/goblin-piker.json: unreadable"]
-          answering found = Registry.MkRegistry {Registry.fetchCard = const (pure found), Registry.cards = pure (fmap (const []) found), Registry.characteristics = pure (fmap (const []) found), Registry.printings = PrintingTable.empty, Registry.firstPrinted = const Nothing, Registry.printedIn = const Set.empty, Registry.stickerSheets = Map.empty}
+          answering found = Registry.MkRegistry {Registry.fetchCard = const (pure found), Registry.cards = pure (fmap (const []) found), Registry.characteristics = pure (fmap (const []) found), Registry.printings = PrintingTable.empty, Registry.legalities = LegalityTable.empty, Registry.firstPrinted = const Nothing, Registry.printedIn = const Set.empty, Registry.stickerSheets = Map.empty}
           naming reference = fmap snd (Engine.runGameAsked (Interpreter.lookingUpCards reference Left (namingAnswer (CardName.MkCardName (Text.pack "Goblin Piker")))) board (S.cast S.alice haloId >> Stack.resolveTop))
       case naming (answering (Left corpus)) of
         Left reached -> Spec.assertEqWith s "the registry's failure reaches the handler" reached corpus
