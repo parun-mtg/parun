@@ -1087,6 +1087,7 @@ playerActed naming reader pid action =
         PlayerAction.Conjure -> does "conjures"
         PlayerAction.Seek -> does "seeks"
         PlayerAction.LoseUnspentMana -> does "loses unspent mana"
+        PlayerAction.Donate -> does "donates a permanent"
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made
@@ -1340,7 +1341,7 @@ lasting naming view oid expiry =
           PhaseSelector.CombatPhase -> say ["until end of combat"]
           PhaseSelector.EndingPhase -> say ["until the end of the ending phase"]
         Expiry.AtEndOfCombatOn after -> say ("until end of combat" : if begun after then [] else "on" : turnOf after)
-        Expiry.WhenPaid paid -> say ["until", Text.unpack (objective naming reader (PaidExpiry.player paid)), Text.unpack (conjugated reader (PaidExpiry.player paid) "pays to end it")]
+        Expiry.WhenPaid paid -> say ["until", Text.unpack (objective naming reader (PaidExpiry.player paid)), Text.unpack (conjugated reader (PaidExpiry.player paid) "pays to end it") <> if Maybe.isJust (PaidExpiry.orEvent paid) then " or its event happens" else ""]
         Expiry.WhenUsed _ limit -> say ["until it is used" <> if limit == WhileLimit.UntilEndOfTurn then " or the turn ends" else ""]
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ _ WhileLimit.UntilEndOfTurn) -> say ["until end of turn or its event happens"]
         Expiry.OnEvent _ -> say ["until its event happens"]

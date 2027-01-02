@@ -214,6 +214,7 @@ import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 
@@ -1690,6 +1691,16 @@ bindLeaders resolution (BindLeaders.MkBindLeaders among measure slot) = do
       leaders = if Map.null measured then Set.empty else Map.keysSet (Map.filter (== Foldable.maximum measured) measured)
   State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) slot leaders)
 
+-- CR 608.2c: the player an instruction tells to tap or untap, the controller
+-- where it names nobody. One who has left the game credits the controller
+-- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
+--
+-- Implementation-defined: so does a reference naming nobody, or several.
+instructedTo :: Resolution.Resolution -> Maybe PlayerRef.PlayerRef -> GameState.GameState -> PlayerId.PlayerId
+instructedTo resolution named gs = case foldMap (Slots.playerRefPlayers resolution gs) named of
+  [one] -> one
+  _ -> Resolution.controller resolution
+
 -- CR 701.26a: tap each named permanent. The victims are enumerated ONCE
 -- (CR 608.2f), before any of them is tapped, through askingObjects, since "tap X
 -- creatures" is a CR 608.2d choice, and go through Event.tap rather than a
@@ -1698,19 +1709,13 @@ bindLeaders resolution (BindLeaders.MkBindLeaders among measure slot) = do
 -- The `tapped` slot binds what this turned sideways, in sweep order; no test
 -- observes the exclusion of one already tapped.
 --
--- The tapper is the player the instruction tells to tap (CR 608.2c). A tapper
--- who has left the game credits the controller
--- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
---
--- Implementation-defined: so does a tapper naming nobody, or several.
+-- The tapper is `instructedTo`'s.
 tap :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Tap.Tap -> Game.Type.Game ()
 tap resolution chosen (Tap.MkTap ref mTapped mTapper) = do
   victims <- fmap (ListUtils.nubOrd . Foldable.toList) (Common.askingObjects Common.Present Nothing resolution chosen ref)
   gs <- State.get
   let tappedIn g oid = fmap Object.tapped (Game.lookupObject oid g) == Just TapState.Tapped
-      tapper = case foldMap (Slots.playerRefPlayers resolution gs) mTapper of
-        [one] -> one
-        _ -> Resolution.controller resolution
+      tapper = instructedTo resolution mTapper gs
   Event.simultaneously (Foldable.for_ victims (Event.tap TapCause.OtherTap tapper))
   after <- State.get
   Foldable.for_ mTapped $ \slot -> do
@@ -1726,10 +1731,11 @@ tap resolution chosen (Tap.MkTap ref mTapped mTapper) = do
 -- would need these untaps bracketed as one event group, as Effect.Tap's are.
 -- Parun.FilterPositionLintSpec's "no card writes a batched untap trigger
 -- outside the untap step" keeps it out of card data.
-untap :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-untap resolution chosen ref = do
+untap :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Untap.Untap -> Game.Type.Game ()
+untap resolution chosen (Untap.MkUntap ref named) = do
   victims <- Common.askingObjects Common.Present Nothing resolution chosen ref
-  Foldable.for_ victims Event.untap
+  untapper <- State.gets (instructedTo resolution named)
+  Foldable.for_ victims (Event.untap untapper)
 
 detain :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 detain resolution ref =
@@ -2051,8 +2057,20 @@ gainControl :: Resolution.Resolution -> GainControl.GainControl -> Game.Type.Gam
 gainControl resolution (GainControl.MkGainControl duration ref mSlot to) = do
   board <- Common.actionBoard (Resolution.resolving resolution) (Resolution.source resolution)
   State.modify' $ \gs -> case Slots.playerRefPlayers resolution gs to of
-    [recipient] -> Common.installControl resolution recipient duration ref mSlot board gs
+    [recipient] -> donating resolution gs (Common.installControl resolution recipient duration ref mSlot board gs)
     _ -> gs
+
+-- What a resolving spell or ability donates, `after` being `before` with the
+-- control effect it makes: each permanent its controller controlled and another
+-- player now does, one act each, all at once (CR 608.2f):
+-- docs/decisions/what-donating-a-permanent-is.md.
+donating :: Resolution.Resolution -> GameState.GameState -> GameState.GameState -> GameState.GameState
+donating resolution before after =
+  let donor = Resolution.controller resolution
+      given = filter (\oid -> Foldable.any (/= donor) (Projection.controllerOf oid after)) (Projection.controls donor before)
+   in if Foldable.null given
+        then after
+        else Event.simultaneouslyPure (\gs -> Foldable.foldl' (\g _ -> Event.recordAct PlayerAction.Donate donor g) gs given) after
 
 -- CR 701.12b: each of the two sides goes to the other's controller. TWO stored
 -- effects, one per side, both reading the PROJECTED controller off the same
@@ -2063,21 +2081,22 @@ exchangeControl resolution sides =
     -- CR 701.12a: all or nothing.
     Nothing -> gs
     Just ((ones, first), (twos, second)) ->
-      let (ts, gs1) = Game.freshTimestamp gs
-          -- CR 611.2c / 613.1b: both at the one timestamp: they affect disjoint
-          -- objects, so no CR 613.7 order between them is observable.
-          swap oids pid =
-            ContinuousEffect.MkContinuousEffect
-              { ContinuousEffect.source = Resolution.source resolution,
-                ContinuousEffect.timestamp = ts,
-                ContinuousEffect.expiry = Expiry.Type.Never,
-                ContinuousEffect.modification = Modification.SetController pid,
-                ContinuousEffect.textBoxes = Nothing,
-                ContinuousEffect.affected = Affected.TheseObjects (Set.fromList oids)
+      donating resolution gs $
+        let (ts, gs1) = Game.freshTimestamp gs
+            -- CR 611.2c / 613.1b: both at the one timestamp: they affect disjoint
+            -- objects, so no CR 613.7 order between them is observable.
+            swap oids pid =
+              ContinuousEffect.MkContinuousEffect
+                { ContinuousEffect.source = Resolution.source resolution,
+                  ContinuousEffect.timestamp = ts,
+                  ContinuousEffect.expiry = Expiry.Type.Never,
+                  ContinuousEffect.modification = Modification.SetController pid,
+                  ContinuousEffect.textBoxes = Nothing,
+                  ContinuousEffect.affected = Affected.TheseObjects (Set.fromList oids)
+                }
+         in gs1
+              { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap ones second : swap twos first : StoredEffects.continuousEffects (GameState.stored gs1)}
               }
-       in gs1
-            { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap ones second : swap twos first : StoredEffects.continuousEffects (GameState.stored gs1)}
-            }
 
 -- CR 101.4 with Aeon Engine's rulings: a second reversal restores the order.
 -- Seating, TurnRegisters.turnAnchor and the extra turns already waiting are

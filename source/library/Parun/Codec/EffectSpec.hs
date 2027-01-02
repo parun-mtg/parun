@@ -310,6 +310,7 @@ import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
@@ -1769,7 +1770,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Tap (Tap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
-          /= toJson (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+          /= toJson (Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       )
       "Tap and Untap of the same slot encode differently"
   Spec.it s "Untap round-trips both ObjectRef arms" $ do
@@ -1777,14 +1778,22 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+      (Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       " {\"type\":\"Untap\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Untap (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
+      (Effect.Untap (Untap.plain (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))))
       " {\"type\":\"Untap\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  -- Hokori, Dust Drinker's "that player untaps".
+  Spec.it s "Untap naming who untaps round-trips" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Untap (Untap.MkUntap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))))))
+      " {\"type\":\"UntapBy\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"untapper\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}}} "
   -- CR 701.35a. Both ObjectRef arms, since the pool prints one of each: Azorius
   -- Arrester's "detain target creature an opponent controls" is the slot, and
   -- Lavinia of the Tenth's "detain each nonland permanent your opponents control"
@@ -1940,7 +1949,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) 1))
-          /= toJson (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+          /= toJson (Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       )
       "DoesNotUntapNext and Untap of the same slot encode differently"
     Spec.assertBool
@@ -3223,7 +3232,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Heal (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
-          /= toJson (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+          /= toJson (Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       )
       "Heal and Untap of the same slot encode differently"
   -- CR 115.7d: Redirect's "you may choose new targets for target spell", and

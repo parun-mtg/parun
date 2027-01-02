@@ -433,6 +433,7 @@ import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Unblocking as Unblocking
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -1438,7 +1439,7 @@ entries =
       let player = slot "player"
           attackers = PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers PlayerRelation.Opponent Trigger.thatPlayer)
           theirs = Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.HeldByBound Holder.Controller player]
-       in Instructed [loop (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = attackers, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}) player False [Effect.Untap (ObjectRef.EachMatching theirs)]],
+       in Instructed [loop (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = attackers, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}) player False [Effect.Untap (Untap.plain (ObjectRef.EachMatching theirs)) {Untap.untapper = Just (PlayerRef.InSlot player)}]],
     entry "enchanted permanent is a creature with the greatest power among creatures on the battlefield" . Asked $
       let creature = Filter.HasCardType CardType.Creature
           counting f aggregation = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f aggregation)
@@ -1545,7 +1546,7 @@ entries =
       let counting f = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [f, yours]) Aggregation.Members)
           both_ = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (counting (Filter.HasCardType CardType.Creature)) (counting (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)))))
        in Resized (ModifyPowerToughness.MkModifyPowerToughness both_ both_),
-    entry "untap the creature" (Instructed [Effect.Untap (ObjectRef.InSlot Target.hostSlot)]),
+    entry "untap the creature" (Instructed [Effect.Untap (Untap.plain (ObjectRef.InSlot Target.hostSlot))]),
     entry "it's the first time that creature has become tapped this turn" . Asked . Condition.Compares $
       Compares.MkCompares
         (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Trigger.tappedPermanent (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped WhichTurn.ThisTurn))))
@@ -1888,7 +1889,7 @@ entries =
     entry "chooses a permanent for each card in their graveyard, then untaps those permanents" $
       Does
         (PlayerRef.InSlot (slot "thatPlayer"))
-        [ Effect.Untap (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = Filter.And [], ChosenPermanents.chooser = PlayerRef.InSlot (slot "thatPlayer"), ChosenPermanents.count = HowMany.Exactly (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.InSlot (slot "thatPlayer")))) (Filter.And []) Aggregation.Members)), ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}))
+        [ Effect.Untap (Untap.plain (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = Filter.And [], ChosenPermanents.chooser = PlayerRef.InSlot (slot "thatPlayer"), ChosenPermanents.count = HowMany.Exactly (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.InSlot (slot "thatPlayer")))) (Filter.And []) Aggregation.Members)), ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}))) {Untap.untapper = Just (PlayerRef.InSlot (slot "thatPlayer"))}
         ],
     entry "chooses one of the top two cards of your graveyard. exile that card and put the other one into your hand" $
       Does
@@ -1946,7 +1947,7 @@ entries =
       Instructed
         [ loop (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing (Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest (Just PlayerRef.Candidate)) Comparison.Exactly (Quantity.Literal 1)))))) (slot "famous") False [picking you HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldByBound Holder.Controller (slot "famous")]) (slot "taken")],
           Effect.GainControl (GainControl.MkGainControl {GainControl.duration = Duration.UntilEndOfTurn, GainControl.ref = ObjectRef.InSlot (slot "taken"), GainControl.slot = Nothing, GainControl.to = you}),
-          Effect.Untap (ObjectRef.InSlot (slot "taken")),
+          Effect.Untap (Untap.plain (ObjectRef.InSlot (slot "taken"))),
           Effect.ModifyTarget (ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.GainKeyword Keyword.Haste, ModifyTarget.ref = ObjectRef.InSlot (slot "taken"), ModifyTarget.each = Nothing})
         ],
     aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "if your library has ten or more cards in it, target opponent looks at the top ten cards of your library and separates them into two face-down piles. exile one of those piles. search the other pile for a card, put it into your hand, then shuffle the rest of that pile into your library" $
@@ -2267,7 +2268,7 @@ entries =
           apart = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus greatest (less greatest (among (Aggregation.Total life)))))
           line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature], TypeLine.subtypes = [Subtype.Listed ListedSubtype.Horror]}
           horror = Oracle.Face.bare (CardName.MkCardName (Text.pack "Horror Token")) Nothing Nothing Set.empty line (Just (Power.MkPower apart)) (Just (Toughness.MkToughness apart)) Map.empty
-       in Told [(clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = horror :| []})]) {Clause.condition = Just (least 2 (among Aggregation.Members))}],
+       in Told [(clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = horror :| []})]) {Clause.condition = Just (least 2 (among Aggregation.Members))}],
     -- Asked of the card in exile, or of a library with no card to exile.
     after [exiled] "if it's a permanent card, you may put it onto the battlefield under your control. if you don't, create a 1/1 blue Fish creature token" $
       let held fs = least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And (Filter.IsBound exiled : fs)) Aggregation.Members))
@@ -2277,13 +2278,13 @@ entries =
           none = Condition.Compares (Compares.MkCompares (Quantity.WasBound exiled) Comparison.Exactly (Quantity.Literal 0))
        in Told
             [ (clause [moving Zone.Battlefield (ObjectRef.InSlot exiled) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (held [lasting]), Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
-              (clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = fish :| []})]) {Clause.condition = Just (Condition.Any [held [], none])}
+              (clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = fish :| []})]) {Clause.condition = Just (Condition.Any [held [], none])}
             ],
     -- The color ahead of the size.
     entry "create a white 2/2 Cat creature token with flying" $
       let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Cat]}
           cat = Oracle.Face.bare (CardName.MkCardName (Text.pack "Cat Token")) Nothing Nothing (Set.singleton Color.White) line (Just (Power.MkPower (Quantity.Literal 2))) (Just (Toughness.MkToughness (Quantity.Literal 2))) (Map.singleton Keyword.Flying 1)
-       in Instructed [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = cat :| []})],
+       in Instructed [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = cat :| []})],
     entry "put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield" $
       let cheaper = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.OfBound (BoundMeasure.MkBoundMeasure (slot "thatDepartedPermanent") Measure.ManaValue)))
           kin = (anyOne (Filter.And [Filter.IsCard, Filter.HasCardType CardType.Creature, owned, cheaper])) {ChosenPermanents.zone = Zone.Command, ChosenPermanents.ownZones = Set.singleton Zone.Hand}

@@ -4853,7 +4853,7 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                       (if Foldable.any ((== Just (Binding.sacrificedPermanent, ClaimAxis.Removal Zone.Battlefield)) . Mana.pricedChoice) components then Binding.paidObjects Binding.sacrificedPermanent (Set.fromList (fmap Recipient.ToObject taken)) else Map.empty)
                   paying = do
                     Monad.when (Foldable.elem CostComponent.TapThis components) (Event.tap TapCause.OtherTap pid source)
-                    Monad.when (Foldable.elem CostComponent.UntapThis components) (Event.untap source)
+                    Monad.when (Foldable.elem CostComponent.UntapThis components) (Event.untap pid source)
                     Foldable.for_ taken leave
                   made paid option = do
                     (offered, priced) <- Production.manaRepricingsGiven Production.Activating (Just pid) slots (Just paid) Map.empty source board
@@ -4863,14 +4863,14 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                     -- CR 605.4a: with what the mana triggers it fires add.
                     bonus <- Mana.triggeredYields watch (Set.intersection (Mana.watchHolders watch) (Set.fromList taken)) pid Map.empty source priced (Mana.Type.MkMana units) board
                     let resolving = do
-                          State.modify' (Mana.addMana pid (units <> Production.unitsOf bonus))
+                          State.modify' (Mana.addMana pid units . Mana.poolMana pid (Production.unitsOf bonus))
                           ambient <- State.gets (Scratch.ambientAmounts . GameState.scratch)
                           let setAmbient amounts = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.ambientAmounts = amounts}})
                           setAmbient (Map.union (Map.mapMaybe Binding.Type.amount slots) ambient)
                           livesMoved pid source (fmap fst (ManaOption.steps priced))
                           setAmbient ambient
                           Foldable.for_ (ManaOption.ability option) (State.modify' . ActivationRestriction.recordActivation source)
-                    ((), after) <- Maybe.maybeToList (Mana.foreseen resolving paid)
+                    ((), after) <- Maybe.maybeToList (Mana.foreseen (Mana.producing resolving) paid)
                     Monad.guard (not lifeBarred || PlayerEffect.prohibitsPayingLife subject pid after)
                     pure (after, sweep after)
               ((), paid) <- Maybe.maybeToList (Mana.foreseen paying charged)
@@ -5859,7 +5859,7 @@ lifeForManaOffers effects pid gs = filter (Event.lifePayable pid gs . fst) (fmap
 -- watching the mana reaches the stack through CR 117.5's scan. Answers the
 -- entry CR 734.1 keeps for it where a window took it (ManaActivation.reversible).
 payLifeForMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Natural.Type.Natural -> ManaType.ManaType -> Game.Type.Game ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
-payLifeForMana perform pid life manaType = do
+payLifeForMana perform pid life manaType = Mana.setApart $ do
   start <- State.get
   case ( do
            (oid, price, mana) <- PlayerEffect.lifeForMana (PlayerEffect.applying pid start)
@@ -9352,7 +9352,7 @@ tapForMana perform pid oid = fmap (\(produced, _, _, _) -> produced) (tapForMana
 -- cost: the nested activations that stand (`payActivation`) and the mana it
 -- took from the pool.
 tapForManaWith :: ManaAbilityPerformer.ManaAbilityPerformer -> (Mana.Capacity -> Mana.Capacity) -> (ObjectId.ObjectId -> Bool) -> Mana.InFlight -> Mana.InFlight -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Bool, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit], Mana.InFlight)
-tapForManaWith perform window singled inFlight refused activator oid = do
+tapForManaWith perform window singled inFlight refused activator oid = Mana.producing $ do
   gs <- State.get
   -- Every route of this permanent, which is what a source with no route left to
   -- choose answers as refused. A FENCE: the offer and the filter below agree,
@@ -9534,12 +9534,15 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                                   (picked : _, _) -> pure (settle picked)
                                   ([], []) -> pure (offeredShare, pricedShares)
                                   ([], route : routes) -> settle <$> settleManaYield ownAt controller oid (route :| routes) gsNow
-                      step (answers, bound, filled, made) (cIdx, (i, (clause, offeredShare))) = do
+                      step (answers, before, filled, made) (cIdx, (i, (clause, offeredShare))) = do
                         holds <- happens clause
                         (admitted, answers2) <- if holds then gated cIdx answers clause else pure (False, answers)
-                        if not admitted
-                          then pure (answers2, bound, filled, made)
-                          else do
+                        -- CR 608.2d: the "may" after the gate, as
+                        -- Resolve.mayAndGate has them.
+                        taken <- if admitted then ManaAbilityPerformer.optional perform oid controller before cIdx clause else pure Nothing
+                        case taken of
+                          Nothing -> pure (answers2, before, filled, made)
+                          Just bound -> do
                             let (leading, trailing) = List.break (Maybe.isJust . ManaAbility.manaProduced) (Foldable.toList (Clause.effects clause))
                                 followed = Foldable.concatMap (Foldable.toList . Clause.effects . fst) (take i (ManaOption.steps pricedChosen)) <> leading
                             bound1 <- ManaAbilityPerformer.effects perform oid reader controller bound leading
@@ -9853,12 +9856,16 @@ uncausedAt moment = case moment of
 -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 payingToward :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> Game.Type.Game a -> Game.Type.Game a
 payingToward pid subject = case subject of
-  PaymentSubject.Casting oid _ -> Event.payingFor (Just (Cause.MkCause pid oid Nothing (Just StackObjectKind.Spell)))
+  PaymentSubject.Casting oid _ -> Mana.setApart . Event.payingFor (Just (Cause.MkCause pid oid Nothing (Just StackObjectKind.Spell)))
   PaymentSubject.Activating source kind _ keyword _ ->
     let stacked = case kind of
           AbilityKind.NonManaAbility -> Just StackObjectKind.ActivatedAbility
           AbilityKind.ManaAbility -> Nothing
-     in Event.payingFor (Just (Cause.MkCause pid source (Keyword.familyOf =<< keyword) stacked))
+        -- CR 106.3: a mana ability's own cost counts toward its mana.
+        framed = case kind of
+          AbilityKind.NonManaAbility -> Mana.setApart
+          AbilityKind.ManaAbility -> id
+     in framed . Event.payingFor (Just (Cause.MkCause pid source (Keyword.familyOf =<< keyword) stacked))
   PaymentSubject.ForNeither _ _ -> id
   PaymentSubject.Unlocking _ -> id
   PaymentSubject.TurningFaceUp {} -> id
@@ -10011,7 +10018,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- and sheds a counter (CR 122.1d). The payment is still MADE then: CR 614.6
   -- replaces the EVENT the paying produces, and that is no unpayable part.
   CostComponent.UntapThis -> do
-    Event.untap oid
+    Event.untap pid oid
     pure bindsNothing
   -- Through Event.exert, the CR 701.43a write CR 508.1g's exert also makes, but
   -- through no CR 701.43d paragraph (CR 607.2h).
@@ -10188,7 +10195,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     let candidates = turnCandidatesGiven (Snapshot.each gs) slots pid oid tap
         turn = case becoming of
           TapState.Tapped -> tapObject pid
-          TapState.Untapped -> Event.untap
+          TapState.Untapped -> Event.untap pid
         decider = Decide.deciderFor pid gs
     chosen <-
       if n == 0 || Natural.length candidates <= n

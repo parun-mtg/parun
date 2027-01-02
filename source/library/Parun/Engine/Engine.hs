@@ -69,6 +69,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Monarch as Monarch
+import qualified Parun.Engine.Motivate as Motivate
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
@@ -110,6 +111,7 @@ import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
@@ -337,6 +339,10 @@ untapAll settle begun actives = do
       -- One step each, whether held as the step began, now (phased in since), or
       -- both.
       spent = Set.fromList (begun <> Foldable.concatMap (\(_, x, _) -> x) determined)
+      -- CR 502.3: the active player who determined it, the first of them where
+      -- a rule reached into the step from outside:
+      -- docs/decisions/who-untaps-a-permanent.md.
+      untapperOf oid = Foldable.asum (fmap (\(pid, (x, _, _)) -> if Foldable.elem oid x then Just pid else Nothing) (zip actives determined) <> fmap Just (take 1 actives))
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       returning = do
         oid <- Foldable.concatMap (\pid -> Projection.controls pid gs) (GameState.seating gs)
@@ -359,7 +365,7 @@ untapAll settle begun actives = do
                   then Map.map unexert untapped
                   else untapped
             }
-    Foldable.for_ survivors (State.modify' . Event.recordEvent . GameEvent.BecameUntapped)
+    Foldable.for_ survivors $ \oid -> Foldable.for_ (untapperOf oid) (State.modify' . Event.recordEvent . GameEvent.BecameUntapped . BecameUntapped.MkBecameUntapped oid)
     -- Spent before the move, so a move a replacement leaves on the battlefield
     -- does not return it again a step later, and on every object, so a permanent
     -- phased out through the step has missed it (CR 702.26b).
@@ -2136,6 +2142,10 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- effects run without the stack.
                         Action.Type.PerformAsASorcery oid -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSorcerySpeedAction playSubgame p oid
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
+                        -- Lazier Goblin's ruling: a special action.
+                        Action.Type.Motivate oid -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Motivate.motivate performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c / 116.3: Channel's life for mana.
                         Action.Type.PayLifeForMana life mana -> do

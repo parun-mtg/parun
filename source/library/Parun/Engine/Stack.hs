@@ -31,6 +31,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LoopTally as LoopTally
+import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
@@ -170,7 +171,7 @@ outlivesResolution stack =
 -- THE INVARIANT: this dispatches on a CLASSIFICATION -- is-it-a-permanent, read
 -- off the type line -- and never on the card's identity.
 resolveOneWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
-resolveOneWith runSubgame = do
+resolveOneWith runSubgame = Mana.producing $ do
   State.modify' rereadCastX
   gs <- State.get
   case TurnRegisters.stack (GameState.turn gs) of
@@ -541,11 +542,15 @@ resolveCardBacked runSubgame oid rest printingId = do
 -- Only a grant `functionsOnBattlefield` passes is stored (Parun.PlanechaseSpec's
 -- "CR 400.7b a Ridgetop Raptor keeps The Caldaia's blitz and not Hunting
 -- Velociraptor's prowl").
+--
+-- Nor is one from an Aura with Commander enchantment on the spell, which goes on
+-- making it from the permanent (Event.keepEnchanted).
 carryGrants :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 carryGrants oid gs =
   let subtypes = Projection.subtypesOf oid gs
       stored = StoredEffects.continuousEffects (GameState.stored gs)
-      isNew row = functionsOnBattlefield subtypes (ContinuousEffect.modification row) && Foldable.notElem row stored
+      staying = Event.commanderEnchantments oid gs
+      isNew row = Set.notMember (ContinuousEffect.source row) staying && functionsOnBattlefield subtypes (ContinuousEffect.modification row) && Foldable.notElem row stored
       rows = filter isNew (Event.staticGrantsTo oid gs)
    in if Foldable.null rows then gs else gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = stored <> rows}}
 

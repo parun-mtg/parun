@@ -109,6 +109,8 @@ data Keyword
     Nimble
   | -- | Thoughtweft (Brigid, Who's Seen Some Stuff): has each keyword ability printed on its controller's other creatures with thoughtweft.
     Thoughtweft
+  | -- | Commander enchantment (Taught by Serra): an Aura that stays on a commander between face-up zones.
+    CommanderEnchantment
   | Vigilance -- 702.20
   | -- | 702.21a: ward [cost]; CR 702.21b's X rides the payload's second field.
     Ward (Ward.Ward Keyword)
@@ -425,6 +427,12 @@ data Keyword
     Specialize (Specialize.Specialize Keyword)
   | -- | Augment [cost], in no CR rule: from hand, this card combines with target host.
     Augment (Cost.Cost Keyword)
+  | -- | Motivate [cost], in no CR rule: it can't attack or block until its controller has paid once.
+    Motivate (Cost.Cost Keyword)
+  | -- | Ransom--[cost], in no CR rule: what ends the effect UntilPaid offers to end for it.
+    Ransom (Cost.Cost Keyword)
+  | -- | Spark, in no CR rule: also written on the abilities it lets be activated, one each turn.
+    Spark
   | -- | 702.168a: disguise; the Cost is what CR 702.168d charges to turn it face up.
     Disguise (Cost.Cost Keyword)
   | -- | 702.170a: plot [cost], CR 116.2k's special action, for a free later cast (CR 702.170d).

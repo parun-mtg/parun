@@ -29,6 +29,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.CounterCause as CounterCause
@@ -64,11 +65,11 @@ import qualified Parun.Types.ThrowKind as ThrowKind
 -- and event stay simultaneous.
 --
 -- A permanent that ENTERS untapped never comes through here (CR 603.2e).
-untap :: ObjectId.ObjectId -> Game.Type.Game ()
-untap oid = do
+untap :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+untap untapper oid = do
   survives <- proposeUntap oid
   Monad.when survives . State.modify' $ \gs ->
-    Record.recordEvent (GameEvent.BecameUntapped oid) gs {GameState.objects = Status.writeUntappedIn oid (GameState.objects gs)}
+    Record.recordEvent (GameEvent.BecameUntapped (BecameUntapped.MkBecameUntapped oid untapper)) gs {GameState.objects = Status.writeUntappedIn oid (GameState.objects gs)}
 
 -- `untap`'s replacement half, split out so CR 502.3's simultaneous untap can
 -- run it over a whole set before writing any of them.
