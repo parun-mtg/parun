@@ -2398,11 +2398,16 @@ pickReferenceCards :: Resolution.Resolution -> ([CardName.CardName] -> Game.Type
 pickReferenceCards resolution pick from = do
   gs <- State.get
   let predicate = FromReference.filter from
-      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
-      amount = FromReference.amount from >>= evaluateForRecipient (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution)
+      amount = referenceAmount resolution from gs
   names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
   picked <- pick (ListUtils.nubOrd names)
   Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) picked
+
+-- The bound a reference pick's filter reads.
+referenceAmount :: Resolution.Resolution -> FromReference.FromReference -> GameState.GameState -> Maybe Integer
+referenceAmount resolution from gs =
+  let context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+   in FromReference.amount from >>= evaluateForRecipient (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution)
 
 -- | CR 201.4: the names chosen for the resolution's source, by whoever chose.
 chosenNames :: Resolution.Resolution -> GameState.GameState -> [CardName.CardName]

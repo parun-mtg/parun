@@ -285,7 +285,7 @@ viewOfCardLapsed lapsed face =
           Filter.transformed = False,
           -- CR 712.1 asks about the CARD, and this builder holds one printed
           -- face of it: each reader holding the card overlays the answer
-          -- (referenceAdmits below).
+          -- (viewOfReference below).
           --
           -- Unprinted: a card asking it of a token lot (Parun.Engine.Replacement)
           -- or of CR 612.7's reference faces would need the card here.
@@ -407,11 +407,27 @@ printedAbilitiesOf face =
 -- is the bound an EnclosingAmount operand reads. The conjure asks this again of
 -- the card Parun.Interpreter.lookingUpCards hands back rather than trusting it.
 referenceAdmits :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keyword.Type.Keyword -> Card.Type.Card -> Bool
-referenceAdmits teams amount predicate card =
-  Filter.matches
-    ((Filter.contextFor teams Nothing Nothing) {Filter.slotAmount = const amount})
-    ((viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card})
-    predicate
+referenceAdmits teams amount predicate card = referenceViewAdmits teams amount predicate (viewOfReference card)
+
+-- CR 712.6a: is this reference card one the filter admits only for its back face
+-- (Filter.RepresentedByCard over CardSide.Back)?
+referenceAdmitsByBack :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keyword.Type.Keyword -> Card.Type.Card -> Bool
+referenceAdmitsByBack teams amount predicate card =
+  let view = viewOfReference card
+   in referenceViewAdmits teams amount predicate view
+        && not (referenceViewAdmits teams amount predicate view {Filter.representedCard = Map.delete CardSide.Back (Filter.representedCard view)})
+
+-- What the two above share.
+referenceViewAdmits :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.View -> Bool
+referenceViewAdmits teams amount predicate view =
+  Filter.matches ((Filter.contextFor teams Nothing Nothing) {Filter.slotAmount = const amount}) view predicate
+
+-- viewOfCard for a card of the reference, with what only the card answers: that
+-- it is double-faced (CR 712.1), and its back face.
+viewOfReference :: Card.Type.Card -> Filter.View
+viewOfReference card =
+  let sided face = (viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card}
+   in (sided (Game.resolveFaceFor Nothing card)) {Filter.representedCard = foldMap (Map.singleton CardSide.Back . sided) (Card.backFace card)}
 
 -- CR 208.1's PRINTED power box, for a card off the battlefield. Nothing for a
 -- face with no power box (CR 208.3).

@@ -4173,12 +4173,12 @@ copyOriginalFilters original = case original of
   CopyOriginal.Named _ -> []
   CopyOriginal.ChosenName -> []
   CopyOriginal.Defined _ -> []
-  CopyOriginal.AtRandom _ -> []
+  CopyOriginal.AtRandom {} -> []
 
 -- A copy's reference pick's own Filters, conjureReferenceFilters' reading.
 copyOriginalReferenceFilters :: CopyOriginal.CopyOriginal card -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 copyOriginalReferenceFilters original = case original of
-  CopyOriginal.AtRandom from -> (Unframed, FromReference.filter from) : foldMap quantityFilters (FromReference.amount from)
+  CopyOriginal.AtRandom _ from -> (Unframed, FromReference.filter from) : foldMap quantityFilters (FromReference.amount from)
   CopyOriginal.OfObject _ -> []
   CopyOriginal.Named _ -> []
   CopyOriginal.ChosenName -> []

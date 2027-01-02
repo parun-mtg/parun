@@ -3421,6 +3421,7 @@ library
     Parun.Types.CopyDomain
     Parun.Types.CopyException
     Parun.Types.CopyOriginal
+    Parun.Types.CopyPart
     Parun.Types.CopyPowerToughness
     Parun.Types.CopyRecipient
     Parun.Types.CopyStackObject
