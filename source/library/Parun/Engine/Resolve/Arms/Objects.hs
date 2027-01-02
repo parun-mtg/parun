@@ -182,6 +182,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
@@ -2158,21 +2159,24 @@ specialize resolution into = do
 -- Augment's "combine it with target host". Nothing enters the battlefield, but
 -- the card leaves its zone, as CR 731.2b has a merge. A card that left the zone
 -- it was activated from is a new object (CR 400.7), so there is nothing to
--- combine.
+-- combine. Nor is there with a permanent that has left, phased out (CR 702.26b)
+-- or is no host any more.
+-- (data/scenarios/augment/dr-julius-jumblemorph-combines-nothing-with-a-creature-no-longer-a-host.json)
 -- (data/scenarios/augment/cr-731-2b-zombified-leaves-the-graveyard-without-anything-entering.json)
 combine :: Resolution.Resolution -> Combine.Combine -> Game.Type.Game ()
 combine resolution (Combine.MkCombine card host _) = do
   gs <- State.get
   let named ref = Maybe.listToMaybe (Slots.objectRefObjects resolution gs ref)
+      hosts onto = Set.member onto (GameState.battlefield gs) && Projection.isHost (Projection.project onto gs)
   Foldable.for_ ((,) <$> named card <*> named host) $ \(joining, onto) ->
-    Monad.unless (Set.member joining (GameState.battlefield gs)) $ do
+    Monad.when (hosts onto && Set.notMember joining (GameState.battlefield gs)) $ do
       -- Two hosts combined into one creature have an ability each, and the
       -- player augmenting it says which the card covers (Grusilda, Monster
       -- Masher's rulings, 2018-01-19).
       let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
       place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
       let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
-      merged <- Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over
+      merged <- Event.merge (Projection.withAugment covered) PermanentAction.Augment (Resolution.controller resolution) joining onto MutateSide.Over
       -- Seen by all: it is now a face-up part of a permanent (CR 400.2).
       Monad.when merged . Foldable.for_ (Game.lookupObject joining gs) $ \left ->
         State.modify' (Event.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame joining (Object.zone left) GameExit.IntoPermanent True)))
