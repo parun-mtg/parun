@@ -990,7 +990,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = perInstance [fabricate n]
       }
   -- CR 702.124a: deck-construction abilities, which function before the game
-  -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
+  -- begins and mint nothing in it. Parun.Engine.Commander.Designation.designations reads them.
   Keyword.Partner -> mempty
   Keyword.PartnerText _ -> mempty
   Keyword.PartnerWith name ->
@@ -7076,7 +7076,7 @@ soulshiftX :: SlotName.SlotName
 soulshiftX = SlotName.MkSlotName (Text.pack "soulshift X")
 
 -- CR 702.124j's SECOND ability. The rule's first ability is deck construction,
--- read by Parun.Engine.Commander.designations.
+-- read by Parun.Engine.Commander.Designation.designations.
 --
 -- The searcher and the library are the SAME target slot, rule 702.124j's "their
 -- library" being the targeted player's (Parun.Types.Search.owner). The "may"

@@ -5,12 +5,19 @@
         {
           "type": "AlsoCommander",
           "value": {
-            "subtypes": [
-              "Knight"
-            ],
-            "supertypes": [
-              "Legendary"
-            ]
+            "matching": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasSubtype",
+                  "value": "Knight"
+                },
+                {
+                  "type": "HasSupertype",
+                  "value": "Legendary"
+                }
+              ]
+            }
           }
         }
       ],
