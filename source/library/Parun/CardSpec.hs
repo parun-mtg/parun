@@ -502,6 +502,7 @@ import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -2852,6 +2853,7 @@ reservedSlots =
         Binding.combatDamager,
         Binding.combatDamagers,
         Binding.damagedPlayers,
+        Binding.counterTakers,
         Binding.votedWithYou,
         Binding.votedOtherwise,
         Binding.mentoredCreature,
@@ -3870,6 +3872,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Persist -> []
   Keyword.Undying -> []
   Keyword.Soulbond -> []
+  Keyword.Battlebond -> []
   -- CR 702.63a names no quality: the time counters and the upkeep are written
   -- into the replacement effect and the two abilities Parun.Engine.Keyword mints,
   -- not into the keyword.
@@ -6356,7 +6359,7 @@ effectFilters effect = case effect of
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.TriggerAbilityOf payload -> frame SourceHostFramed (objectRefFilters (TriggerAbilityOf.ref payload))
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Pair x -> frame SourceHostFramed (objectRefFilters (Pair.partner x))
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChangeCommander x -> frame SourceHostFramed (objectRefFilters (ChangeCommander.objects x))

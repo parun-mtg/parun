@@ -102,6 +102,7 @@ import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.Phase as Phase
@@ -363,7 +364,7 @@ data Effect card ability
   | -- | Each object's controller puts it to the left or right of the source (Problematic Volcano).
     ChooseSides ObjectRef.ObjectRef
   | -- | CR 702.95a: pair the source with the permanent named, if CR 702.95c and CR 702.95d allow.
-    Pair ObjectRef.ObjectRef
+    Pair Pair.Pair
   | -- | CR 502.3: the permanents named don't untap in their controller's next untap step or steps.
     DoesNotUntapNext DoesNotUntapNext.DoesNotUntapNext
   | -- | CR 502.3: return those named to hand in your next untap step, whoever controls them.

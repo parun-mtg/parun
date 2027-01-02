@@ -54,7 +54,6 @@ section 6 says what is out of scope and why.
 | Avatar of Me | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Awoken Nephilim | UNK | Not yet | A name or a number chosen in deck building and written on the card | #16705 |
 | Axe of the Warmonger | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Azra Matchthrower | UNK | Not yet | Battlebond, soulbond with a battle | #16705 |
 | Bad Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Bad Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
 | Bag Check | UNF | Impossible | People outside the game |  |
@@ -369,8 +368,6 @@ section 6 says what is out of scope and why.
 | Noxious Hydra Breath | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Noyd, Keeper of the Void | UNK | Impossible | The players' surroundings or belongings (a 30-minute timer) |  |
 | Number Crunch | UNH | Impossible | What a player says, does, knows or is |  |
-| Occupation of Kulrath | UNK | Not yet | The battle type Control Point, a battle its controller protects, which returns under the control of the opponent who defeats it | #16727 |
-| Occupation of Llanowar | UNK | Not yet | The battle type Control Point, a battle its controller protects, which returns under the control of the opponent who defeats it | #16727 |
 | Octo Opus | UNF | Impossible | A physical act or object (a token folded in half) |  |
 | Ol' Buzzbark | ULST, UST | Impossible | A physical act or object |  |
 | Old-Fashioned Vampire | UST | Impossible | The players' surroundings or belongings (whether it is dark outdoors) |  |

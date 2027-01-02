@@ -1683,6 +1683,9 @@ countersMoved context motion kind view =
         CounterMotion.Put relation -> moved (either (const False) (related relation))
         CounterMotion.Removed Nothing -> moved Either.isLeft
         CounterMotion.Removed (Just relation) -> moved (either (maybe False (related relation)) (const False))
+        -- Unprinted: counting what a player's damage took off, which the field
+        -- doesn't hold. Parun.Codec.Filter.countersMovedThisTurn refuses it.
+        CounterMotion.TakenOff _ -> 0
 
 -- | PlayerRelation.holds over the context's teams, the relation as
 -- 'readRelation' reads it.

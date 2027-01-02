@@ -915,7 +915,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     giant <- S.printingOf s registry "Hill Giant"
     let (w, g1) = S.addPermanent wolfir S.alice (Setup.emptyGame S.bothPlayers)
         (g, g2) = S.addPermanent giant S.alice g1
-        pair partner = Map.adjust (\o -> o {Object.paired = Just (Pairing.MkPairing partner S.alice)})
+        pair partner = Map.adjust (\o -> o {Object.paired = Just (Pairing.MkPairing partner S.alice CardType.Creature)})
         gs = g2 {GameState.objects = pair g w (pair w g (GameState.objects g2))}
         sheet oid = foldMap (Web.Card.status False Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)) (Map.lookup oid (Wording.objects (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)))
         pairings oid = filter (Text.isPrefixOf (Text.pack "Paired")) (sheet oid)

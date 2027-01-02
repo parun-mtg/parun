@@ -234,6 +234,7 @@ codec =
       Arm.payload "Reconfigure" (Common.nonEmpty (Cost.codec codec)) Keyword.Reconfigure (\x -> case x of Keyword.Reconfigure y -> Just y; _ -> Nothing),
       Arm.payload "Miracle" (KeywordCost.codec codec) Keyword.Miracle (\x -> case x of Keyword.Miracle y -> Just y; _ -> Nothing),
       Arm.nullary "Soulbond" Keyword.Soulbond,
+      Arm.nullary "Battlebond" Keyword.Battlebond,
       Arm.nullary "ReadAhead" Keyword.ReadAhead,
       Arm.nullary "BedtimeStory" Keyword.BedtimeStory,
       Arm.payload "Prototype" Prototype.codec Keyword.Prototype (\x -> case x of Keyword.Prototype y -> Just y; _ -> Nothing),
@@ -462,6 +463,7 @@ tagOf x = case x of
   Keyword.Reconfigure {} -> "Reconfigure"
   Keyword.Miracle {} -> "Miracle"
   Keyword.Soulbond {} -> "Soulbond"
+  Keyword.Battlebond {} -> "Battlebond"
   Keyword.ReadAhead {} -> "ReadAhead"
   Keyword.BedtimeStory {} -> "BedtimeStory"
   Keyword.Prototype {} -> "Prototype"

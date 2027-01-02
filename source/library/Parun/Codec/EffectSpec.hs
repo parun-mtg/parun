@@ -221,6 +221,7 @@ import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -1930,29 +1931,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChooseSides (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
       " {\"type\":\"ChooseSides\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  -- CR 702.95a, which shares Goad's wire shape for Goad's reason: a bare
-  -- ObjectRef, the rulebook fixing everything else. data/cards prints the chosen
-  -- arm (Wolfir Silverheart's soulbond mints it); the slot arm is the second
-  -- ability's.
-  Spec.it s "Pair round-trips both ObjectRef arms, and is not Goad" $ do
+  -- CR 702.95a's second ability, over the entrant's slot.
+  Spec.it s "Pair" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Pair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
-      " {\"type\":\"Pair\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}} "
-    CommonSpec.assertJsonCodec
-      s
-      toJson
-      fromJson
-      (Effect.Pair (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
-      " {\"type\":\"Pair\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-    Spec.assertBool
-      s
-      ( toJson (Effect.Pair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
-          /= toJson (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
-      )
-      "Pair and Goad of the same slot encode differently"
+      (Effect.Pair (Pair.MkPair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))) CardType.Creature))
+      " {\"type\":\"Pair\",\"value\":{\"partner\":{\"type\":\"InSlot\",\"value\":\"became\"},\"partnerType\":\"Creature\"}} "
   -- CR 502.3's one-shot prohibition, which must not collapse into Tap or
   -- Untap: a card printing "tap target creature. That creature doesn't untap
   -- ..." writes two effects over the same slot.

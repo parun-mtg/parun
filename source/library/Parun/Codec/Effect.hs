@@ -114,6 +114,7 @@ import qualified Parun.Codec.NoteKind as NoteKind
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.OfferCast as OfferCast
 import qualified Parun.Codec.OfferNamedCopy as OfferNamedCopy
+import qualified Parun.Codec.Pair as Pair
 import qualified Parun.Codec.PayAny as PayAny
 import qualified Parun.Codec.PermanentActed as PermanentActed
 import qualified Parun.Codec.Phase as Phase
@@ -329,7 +330,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
           Arm.payload "TriggerAbilityOf" TriggerAbilityOf.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
-          Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
+          Arm.payload "Pair" Pair.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
           Arm.payload "ReturnDuringNextUntap" ObjectRef.codec Effect.ReturnDuringNextUntap (\x -> case x of Effect.ReturnDuringNextUntap y -> Just y; _ -> Nothing),
           Arm.payload "Transform" ObjectRef.codec Effect.Transform (\x -> case x of Effect.Transform y -> Just y; _ -> Nothing),

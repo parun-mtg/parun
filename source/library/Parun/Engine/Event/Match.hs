@@ -599,8 +599,10 @@ countersMoved gs you counterTrigger event =
           | wanted kind && ObjectSnapshot.zone snapshot == Zone.Battlefield && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Right oid, before, after)
         (CounterMotion.Put relation, GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced putter pid kind before after))
           | admitsPlayerKind (CounterTrigger.kind counterTrigger) kind && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Left pid, before, after)
-        (CounterMotion.Removed relation, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _ remover))
+        (CounterMotion.Removed relation, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _ remover _))
           | wanted kind && Foldable.all (\admitted -> maybe False (PlayerRelation.holds (Game.teams gs) admitted you) remover) relation -> Just (Right oid, before, after)
+        (CounterMotion.TakenOff relation, GameEvent.CountersRemoved change)
+          | wanted (CounterChange.kind change) && not (Set.null (Event.Binding.counterTakers gs you relation event)) -> Just (Right (CounterChange.object change), CounterChange.before change, CounterChange.after change)
         _ -> Nothing
 
 -- CR 110.1: whether counters removed came off a permanent. A placement is
@@ -1748,6 +1750,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (CounterMotion.Put _, Just n, Right oid) -> Saga.chapterTriggers (Saga.readAheadRestricted (Projection.project oid atEvent) gs oid) before after n
                 (CounterMotion.Put _, Just n, Left _) -> before < n && n <= after
                 (CounterMotion.Removed _, Just n, _) -> after <= n && n < before
+                (CounterMotion.TakenOff _, Just n, _) -> after <= n && n < before
               -- An "if it's the first time ... this turn" (CR 603.4) asks about
               -- the triggering event, so it reads the same on resolution and is
               -- matched here (CR 603.2): an id names one object (CR 400.7), and

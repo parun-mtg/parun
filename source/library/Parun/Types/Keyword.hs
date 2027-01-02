@@ -270,6 +270,8 @@ data Keyword
     Miracle (KeywordCost.KeywordCost Keyword)
   | -- | 702.95a: two entry triggers that may pair this creature with another.
     Soulbond
+  | -- | Azra Matchthrower's battlebond: soulbond with a battle (CR 702.95a).
+    Battlebond
   | -- | 702.96a: overload [cost], an alternative cost turning "target" into "each" (CR 612.1).
     --
     -- A card states its "each" reading as a clause gated on Quantity.CastUsing,

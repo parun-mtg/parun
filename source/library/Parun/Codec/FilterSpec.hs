@@ -787,6 +787,11 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.CountersMovedThisTurn (CounterMotion.Removed Nothing) Nothing)
       " {\"type\":\"CountersMovedThisTurn\",\"value\":{\"motion\":{\"type\":\"Removed\"}}} "
+  Spec.it s "CountersMovedThisTurn refuses a motion counting damage" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"CountersMovedThisTurn\",\"value\":{\"motion\":{\"type\":\"TakenOff\",\"value\":\"You\"}}}")))
+      "no tally holds what damage took off"
   Spec.it s "DealtDamageTo" $
     CommonSpec.assertCodec
       s

@@ -1178,6 +1178,12 @@ combatDamagers = SlotName.MkSlotName (Text.pack "thoseDamagers")
 damagedPlayers :: SlotName.SlotName
 damagedPlayers = SlotName.MkSlotName (Text.pack "thoseDamagedPlayers")
 
+-- CR 120.3h / 122.1: the players who took a CounterMotion.TakenOff trigger's
+-- counters off, themselves or through damage. SEVERAL where their damage was
+-- dealt at once (CR 510.2), read as `damagedPlayers` is.
+counterTakers :: SlotName.SlotName
+counterTakers = SlotName.MkSlotName (Text.pack "thoseWhoTookCounters")
+
 -- CR 603.2 / 701.38a: the opponents who voted for a choice a finished vote
 -- trigger's controller voted for. SEVERAL players or none, read as
 -- `damagedPlayers` is.
@@ -1394,6 +1400,9 @@ setCombatDamagers oids = Map.insert combatDamagers (toObjects oids)
 
 setDamagedPlayers :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDamagedPlayers pids = Map.insert damagedPlayers (toPlayers pids)
+
+setCounterTakers :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setCounterTakers pids = Map.insert counterTakers (toPlayers pids)
 
 setVotedWithYou :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setVotedWithYou pids = Map.insert votedWithYou (toPlayers pids)

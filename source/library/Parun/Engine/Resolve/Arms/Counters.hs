@@ -166,6 +166,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.Phase as Phase
@@ -1770,14 +1771,14 @@ chooseSides resolution ref = do
     gs <- State.get
     Foldable.for_ (Projection.controllerOf creature gs) $ \controller -> Side.choose (Resolution.source resolution) controller creature
 
-pair :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-pair resolution chosen ref = do
+pair :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Pair.Pair -> Game.Type.Game ()
+pair resolution chosen payload = do
   -- CR 702.95a: pair this effect's SOURCE with the permanent the ObjectRef
   -- names. A ref that named none, or several, pairs nothing (CR 101.3).
   -- CR 702.95c's recheck and CR 702.95d's limit are Soulbond.pair's.
-  partners <- Common.askingObjects Common.Present Nothing resolution chosen ref
+  partners <- Common.askingObjects Common.Present Nothing resolution chosen (Pair.partner payload)
   State.modify' $ \gs -> case partners of
-    [partner] -> Soulbond.pair (Resolution.controller resolution) (Resolution.source resolution) partner gs
+    [partner] -> Soulbond.pair (Resolution.controller resolution) (Pair.partnerType payload) (Resolution.source resolution) partner gs
     _ -> gs
 
 doesNotUntapNext :: Resolution.Resolution -> DoesNotUntapNext.DoesNotUntapNext -> Game.Type.Game ()

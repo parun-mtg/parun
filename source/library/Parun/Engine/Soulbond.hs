@@ -1,6 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.95: soulbond, and the record that pairing leaves on both creatures.
+-- CR 702.95: soulbond, and the record that pairing leaves on both permanents.
+-- Battlebond is soulbond with a battle, its partner's card type the difference.
 -- Rule 702.95a's two triggered abilities are minted by Parun.Engine.Keyword.
 --
 -- A SWEEP AND NOT A LIVE READ: CR 702.95b makes the pairing a record rather
@@ -36,19 +37,22 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 -- The triggers' intervening "if" (CR 603.4) already asks the `paired` test; it
 -- is asked again because Effect.Pair is reachable from any card that states
 -- one.
-pair :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-pair under one other gs =
+--
+-- `one` is the creature whose ability pairs them; `partnerType` is what `other`
+-- must be.
+pair :: PlayerId.PlayerId -> CardType.CardType -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+pair under partnerType one other gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
-      eligible oid =
+      eligible cardType oid =
         Set.member oid (GameState.battlefield gs)
-          && maybe False (Set.member CardType.Creature . PC.cardTypes) (Map.lookup oid pcs)
+          && maybe False (Set.member cardType . PC.cardTypes) (Map.lookup oid pcs)
           && Projection.controllerOfGiven grants oid gs == Just under
           && maybe True (Maybe.isNothing . Object.paired) (Game.lookupObject oid gs)
-      mark partner = Map.adjust (\o -> o {Object.paired = Just (Pairing.MkPairing {Pairing.partner = partner, Pairing.under = under})})
-   in if one == other || not (eligible one) || not (eligible other)
+      mark partner cardType = Map.adjust (\o -> o {Object.paired = Just (Pairing.MkPairing {Pairing.partner = partner, Pairing.under = under, Pairing.cardType = cardType})})
+   in if one == other || not (eligible CardType.Creature one) || not (eligible partnerType other)
         then gs
-        else gs {GameState.objects = mark other one (mark one other (GameState.objects gs))}
+        else gs {GameState.objects = mark other CardType.Creature one (mark one partnerType other (GameState.objects gs))}
 
 -- CR 702.95b read backwards: drop this permanent's half of a pairing. Only ever
 -- CLEARS: no rule restores a pairing that has ended.
@@ -61,11 +65,11 @@ unpair = Map.adjust (\o -> o {Object.paired = Nothing})
 --
 -- "Another player gains control" is a comparison against `under`, the seat the
 -- pairing was made under, and not against the partner's controller: an effect
--- that takes BOTH creatures at once leaves the two controllers equal and the
+-- that takes BOTH permanents at once leaves the two controllers equal and the
 -- pairing ended.
 --
 -- The leaver arrives unpaired by Object.newIncarnation (CR 400.7); this clears
--- the row of the creature left behind. The projection is forced only if any
+-- the row of the permanent left behind. The projection is forced only if any
 -- permanent is paired.
 endWhenBroken :: Game.Type.Game Bool
 endWhenBroken = do
@@ -79,12 +83,14 @@ endWhenBroken = do
     else do
       let pcs = Projection.projectAll gs
           grants = Projection.controlGrants gs
-          holds under oid =
+          holds (oid, pairing) =
             Set.member oid (GameState.battlefield gs)
-              && maybe False (Set.member CardType.Creature . PC.cardTypes) (Map.lookup oid pcs)
-              && Projection.controllerOfGiven grants oid gs == Just under
+              && maybe False (Set.member (Pairing.cardType pairing) . PC.cardTypes) (Map.lookup oid pcs)
+              && Projection.controllerOfGiven grants oid gs == Just (Pairing.under pairing)
+          -- Each half judged by its own row, for the card type it must keep.
           lapsed (oid, pairing) =
-            not (holds (Pairing.under pairing) oid && holds (Pairing.under pairing) (Pairing.partner pairing))
+            let partner = Pairing.partner pairing
+             in not (holds (oid, pairing) && maybe False (holds . (,) partner) (Game.lookupObject partner gs >>= Object.paired))
           broken = fmap fst (filter lapsed marked)
       Monad.unless (Foldable.null broken) $
         State.put gs {GameState.objects = Foldable.foldr unpair (GameState.objects gs) broken}
