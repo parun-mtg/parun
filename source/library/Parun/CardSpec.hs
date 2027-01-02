@@ -34,6 +34,7 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.Event.Binding as Event
+import qualified Parun.Engine.Event.Match as Match
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as KeywordEngine
@@ -1940,7 +1941,7 @@ entersTargetFilterReadsX face =
   Foldable.or
     ( do
         ability <- Face.triggeredAbilities face
-        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) <- [TriggeredAbility.condition ability]
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _ _) <- [TriggeredAbility.condition ability]
         slot <- Map.elems (Modal.allTargetSlots (TriggeredAbility.modal ability))
         f <- Maybe.maybeToList (TargetSlot.filter slot)
         pure (Set.member Binding.variableX (BoundSlots.boundSlots f))
@@ -7991,6 +7992,29 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.motion = CounterMotion.Removed Nothing})))) "a removal is rejected"
     Spec.assertBool s (offending (doctor (\c -> TriggerCondition.AnyOf [selfHeld c]))) "one inside an AnyOf is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: one ability watching both a token's creation and a permanent's
+  -- entry, which Parun.Engine.Event.Match.watchesCreation would take for the
+  -- creation alone. Mirkwood Bats' creation and sacrifice is accepted.
+  Spec.it s "no card watches a creation and an entry in one ability" $ do
+    ps <- S.allPrintings s corpus
+    bats <- S.printingOf s registry "Mirkwood Bats"
+    let face = S.combinedFace bats
+        conditions f = fmap TriggeredAbility.condition (Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f)
+        watchesEntry condition = case condition of
+          TriggerCondition.Enters t -> not (EntersTrigger.created t)
+          TriggerCondition.PutIntoZone t -> PutIntoZoneTrigger.to t == Zone.Battlefield && not (Match.watchesCreation condition)
+          TriggerCondition.LeavesZone _ -> True
+          TriggerCondition.AnyOf disjuncts -> Foldable.any watchesEntry disjuncts
+          _ -> False
+        mixes condition = Match.watchesCreation condition && watchesEntry condition
+        offending = Foldable.any mixes . conditions
+        beside condition = case condition of
+          TriggerCondition.AnyOf disjuncts -> TriggerCondition.AnyOf (TriggerCondition.Enters EntersTrigger.defaultValue : disjuncts)
+          _ -> condition
+        doctored = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.condition = beside (TriggeredAbility.condition a)}) (Face.triggeredAbilities face)}
+    Spec.assertBool s (Foldable.any Match.watchesCreation (conditions face) && not (offending face)) "Mirkwood Bats is accepted"
+    Spec.assertBool s (offending doctored) "its creation beside an entry is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
   -- CR 701.46a: an adapting face writes Effect.Adapt, the one arm reading
   -- PlayerEffect.AdaptIgnoringCounters (Biomancer's Familiar), never a
   -- PutCounters gated on its own +1/+1 counters. Benthic Biomancer doctored to

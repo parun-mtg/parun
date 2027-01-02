@@ -428,7 +428,7 @@ manaCost cost =
         ManaSymbol.OfType t -> manaType t
         ManaSymbol.Hybrid h -> manaType (Hybrid.left h) <> Text.pack "/" <> manaType (Hybrid.right h)
         ManaSymbol.MonocoloredHybrid t -> Text.pack "2/" <> manaType t
-        ManaSymbol.Phyrexian c -> manaType (ManaType.Colored c) <> Text.pack "/P"
+        ManaSymbol.Phyrexian t -> manaType t <> Text.pack "/P"
         ManaSymbol.HybridPhyrexian h -> manaType (ManaType.Colored (HybridPhyrexian.left h)) <> Text.pack "/" <> manaType (ManaType.Colored (HybridPhyrexian.right h)) <> Text.pack "/P"
         ManaSymbol.FromSource quality -> Text.pack $ case quality of
           SourceQuality.Snow -> "S"

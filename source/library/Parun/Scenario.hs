@@ -79,6 +79,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Ingest as Ingest
 import qualified Parun.Interpreter as Interpreter
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -172,6 +173,8 @@ import qualified Parun.Types.PlayerCountersAre as PlayerCountersAre
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PowerToughnessIs as PowerToughnessIs
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -1061,8 +1064,11 @@ placeAll registry zone deck owner placements board = case placements of
       -- its name alone.
       Right (Just card) | not (Set.null (Placement.options placement)) && not (DeckOption.admits card (Placement.options placement)) -> pure (Left (Failure.MkUnknownOptions (Placement.card placement) (Placement.options placement)))
       Right (Just _) | Maybe.isJust (Placement.exiledWith placement) && zone /= Zone.Exile -> pure (Left (Failure.MkExiledWithOutsideExile (Placement.card placement)))
+      Right (Just card) | Just identity <- Placement.printing placement, Maybe.isNothing (printedThere registry card identity) -> pure (Left (Failure.MkUnknownPrinting (Placement.card placement) identity))
       Right (Just card) -> do
-        let (printingId, interned) = Game.intern ((DeckOption.choose (Placement.options placement) (Printing.ofCard card)) {Printing.lights = Placement.lights placement, Printing.circled = Placement.circled placement}) (Staged.state board)
+        let printed = Maybe.fromMaybe (Printing.ofCard card) (Placement.printing placement >>= printedThere registry card)
+            lit = if Set.null (Placement.lights placement) then Printing.lights printed else Placement.lights placement
+            (printingId, interned) = Game.intern (DeckOption.choose (Placement.options placement) printed) {Printing.lights = lit, Printing.circled = Placement.circled placement} (Staged.state board)
             (oid, inZone) = Setup.placeCard zone owner printingId interned
             placedCard = maybe inZone (\kind -> Setup.intoSideDeck kind owner oid inZone) deck
             -- CR 903.3: a commander is designated by its card identity, which
@@ -1102,6 +1108,14 @@ placeAll registry zone deck owner placements board = case placements of
                   Staged.objects = Foldable.foldr (\label -> Map.insert label oid) (Staged.objects board) (Placement.label placement)
                 }
         placeAll registry zone deck owner rest next
+
+-- | This card as the printing at this set code and collector number, if the
+-- registry's table has the card there.
+printedThere :: Registry.Registry m -> Card.Card -> PrintingIdentity.PrintingIdentity -> Maybe Printing.Printing
+printedThere registry card identity = do
+  entry <- Registry.printingAt registry identity
+  Monad.guard (PrintingEntry.card entry == Ingest.cardKey card)
+  pure (Registry.printedAs card identity entry)
 
 -- | CR 708.2: a placed face-down permanent's status, listing what the rules
 -- that allowed it list -- CR 702.168b's and CR 701.58a's ward {2}, else CR
@@ -2781,6 +2795,7 @@ render failure = case failure of
   Failure.MkIllegalEmperor label -> Label.unwrap label <> Text.pack " is an emperor on no team, or not its team's only one"
   Failure.MkUnsharedLife label -> Label.unwrap label <> Text.pack "'s life differs from a teammate's, but the team shares one total"
   Failure.MkMisseated label -> Label.unwrap label <> Text.pack " sits where the board's teams and emperors don't allow"
+  Failure.MkUnknownPrinting name (PrintingIdentity.MkPrintingIdentity set number) -> CardName.unwrap name <> Text.pack " has no printing (" <> set <> Text.pack ") " <> number
   Failure.MkTokenOffBattlefield name -> Text.pack "a token " <> CardName.unwrap name <> Text.pack " placed off the battlefield"
   Failure.MkExiledWithOutsideExile name -> CardName.unwrap name <> Text.pack " exiled with cards of a name, placed outside exile"
   Failure.MkUnknownMonarch label -> Label.unwrap label <> Text.pack " holds a crown or the initiative but has no seat"

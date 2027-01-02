@@ -7,6 +7,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
 data Printing = MkPrinting
@@ -32,13 +33,15 @@ data Printing = MkPrinting
     chosenColor :: Maybe Color.Color,
     -- | Which printing it is, Nothing for a token, an emblem or a card made by name alone.
     --
-    -- No rule reads it (CR 109.3, CR 707.2), but two printings are two options
-    -- to a player
+    -- Not a characteristic (CR 109.3) nor copiable (CR 707.2), and two
+    -- printings are two options to a player
     -- (docs/decisions/whether-two-printings-of-a-card-are-one-option.md).
-    identity :: Maybe PrintingIdentity.PrintingIdentity
+    identity :: Maybe PrintingIdentity.PrintingIdentity,
+    -- | What Filter.Printed reads of it beside `identity`, Nothing where that is.
+    facts :: Maybe PrintingFacts.PrintingFacts
   }
   deriving (Eq, Ord, Show)
 
 -- | A card made by name alone.
 ofCard :: Card.Card -> Printing
-ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, options = Set.empty, chosenColor = Nothing, identity = Nothing}
+ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, options = Set.empty, chosenColor = Nothing, identity = Nothing, facts = Nothing}

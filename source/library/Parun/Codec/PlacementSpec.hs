@@ -17,6 +17,7 @@ import qualified Parun.Types.FaceDownReason as FaceDownReason.Type
 import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.PlacedSticker as PlacedSticker.Type
 import qualified Parun.Types.Placement as Placement.Type
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Readiness as Readiness.Type
 import qualified Parun.Types.StickerKind as StickerKind.Type
 import qualified Parun.Types.TapState as TapState.Type
@@ -47,9 +48,10 @@ spec s = Spec.describe s "Parun.Codec.Placement" $ do
           Placement.Type.options = Set.fromList [Text.pack "reach", Text.pack "ward"],
           Placement.Type.exiledWith = Just (CardName.Type.MkCardName (Text.pack "Arcane Savant")),
           Placement.Type.designations = Set.singleton Designation.Type.Sprocket2,
+          Placement.Type.printing = Just (PrintingIdentity.MkPrintingIdentity (Text.pack "M10") (Text.pack "142")),
           Placement.Type.stickers = [PlacedSticker.Type.MkPlacedSticker {PlacedSticker.Type.owner = Label.Type.MkLabel (Text.pack "alice"), PlacedSticker.Type.sheet = 1, PlacedSticker.Type.kind = StickerKind.Type.Name, PlacedSticker.Type.index = 0, PlacedSticker.Type.position = Just 2}]
         }
-      " {\"card\":\"Goblin Piker\",\"label\":\"piker\",\"tapped\":true,\"ready\":true,\"damage\":1,\"counters\":[{\"key\":{\"type\":\"PlusOnePlusOne\"},\"value\":2}],\"token\":true,\"controller\":\"bob\",\"attached\":\"bear\",\"commander\":true,\"face\":\"Nightfall Predator\",\"faceDown\":\"Manifested\",\"protector\":\"carol\",\"lights\":[2,3,6],\"circled\":[\"Blue\",\"Black\"],\"options\":[\"reach\",\"ward\"],\"exiledWith\":\"Arcane Savant\",\"designations\":[\"Sprocket2\"],\"stickers\":[{\"owner\":\"alice\",\"sheet\":1,\"kind\":\"Name\",\"index\":0,\"position\":2}]} "
+      " {\"card\":\"Goblin Piker\",\"label\":\"piker\",\"tapped\":true,\"ready\":true,\"damage\":1,\"counters\":[{\"key\":{\"type\":\"PlusOnePlusOne\"},\"value\":2}],\"token\":true,\"controller\":\"bob\",\"attached\":\"bear\",\"commander\":true,\"face\":\"Nightfall Predator\",\"faceDown\":\"Manifested\",\"protector\":\"carol\",\"lights\":[2,3,6],\"printing\":{\"set\":\"M10\",\"number\":\"142\"},\"circled\":[\"Blue\",\"Black\"],\"options\":[\"reach\",\"ward\"],\"exiledWith\":\"Arcane Savant\",\"designations\":[\"Sprocket2\"],\"stickers\":[{\"owner\":\"alice\",\"sheet\":1,\"kind\":\"Name\",\"index\":0,\"position\":2}]} "
 
 plain :: String -> Placement.Type.Placement
 plain name =
@@ -68,6 +70,7 @@ plain name =
       Placement.Type.faceDown = Nothing,
       Placement.Type.protector = Nothing,
       Placement.Type.lights = Set.empty,
+      Placement.Type.printing = Nothing,
       Placement.Type.circled = Set.empty,
       Placement.Type.options = Set.empty,
       Placement.Type.exiledWith = Nothing,

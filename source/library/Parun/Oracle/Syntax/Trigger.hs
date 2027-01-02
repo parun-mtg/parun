@@ -2105,7 +2105,7 @@ doing =
       card zone = TriggerCondition.AnyOf [played zone (Filter.And []), cast zone (Filter.And [Filter.IsCard, yours])]
       legendary = Filter.HasSupertype (Supertype.Listed ListedSupertype.Legendary)
       -- CR 111.2: a token is created under its owner's control.
-      created batching f = TriggerCondition.Enters (EntersTrigger.matching (Noun.conjunction (Noun.conjuncts f <> [owned]))) {EntersTrigger.excluding = Set.singleton Zone.Stack, EntersTrigger.batching = batching}
+      created batching f = TriggerCondition.Enters (EntersTrigger.matching (Noun.conjunction (Noun.conjuncts f <> [owned]))) {EntersTrigger.created = True, EntersTrigger.batching = batching}
       owned = Filter.HeldBy Holder.Owner you
       creating batching g =
         Grammar.partial

@@ -72,6 +72,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -219,7 +220,7 @@ nightShiftSpec s registry = Spec.describe s "Shift" $ do
     (spell, _, _, board) <- endeavorBoard s registry
     shift <- S.cardOf s registry "Night Shift of the Living Dead"
     maiden <- S.printingOf s registry "Bird Maiden"
-    let waterbent = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.Phyrexian Color.White]), Cost.Type.components = [CostComponent.Waterbend (CostAmount.Fixed 1)]}
+    let waterbent = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.Phyrexian (ManaType.Colored Color.White)]), Cost.Type.components = [CostComponent.Waterbend (CostAmount.Fixed 1)]}
         recost effect = case effect of
           PlayerEffect.ModifyDieRoll offer -> PlayerEffect.ModifyDieRoll offer {ModifiedRoll.cost = Just waterbent}
           other -> other

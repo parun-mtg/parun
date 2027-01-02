@@ -20,7 +20,7 @@ data KeywordCount keyword
     Power
   | -- | How many objects in the scope the filter keeps.
     Tally (KeywordTally.KeywordTally keyword)
-  | -- | CR 122.1: how many counters of a kind, or of every kind, a player has.
+  | -- | CR 122.1: how many counters of a kind, or of every kind, the players named have, summed.
     PlayerCounters PlayerCounterTally.PlayerCounterTally
   | -- | CR 119.1: a player's life total.
     LifeTotal PlayerRef.PlayerRef

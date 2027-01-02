@@ -25,7 +25,6 @@ section 6 says what is out of scope and why.
 | Abyssal Lotus | NAU | Not yet | Its release: the set is not out yet |  |
 | "Ach! Hans, Run!" | UNH | Impossible | What a player says, does, knows or is |  |
 | Acornelia, Fashionable Filcher | ULST, UND | Impossible | Its art |  |
-| Across the Multiverse | UNK | Not yet | What is printed on the card's printings | #16705 |
 | Advanced Tactics | UNK | Impossible | A 5x5 grid of creatures, moved a space at a time, and blocks only between neighbours |  |
 | Adventurer Beguiler | UNK | Not yet | A target card on an adventure, which is then on an adventure for another player instead | #16705 |
 | Aesthetic Consultation | UNH | Not yet | A card's artist | #16625 |
@@ -354,7 +353,6 @@ section 6 says what is out of scope and why.
 | Knight of the Hokey Pokey | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Knight of the Kitchen Sink | UST | Not yet | A way to tell the variants apart (a collector number, say); variants read borders, collector numbers and watermarks, and one an open mouth in a card's art | #16689 |
 | Knight of the Widget | UST | Not yet | Watermarks | #16689 |
-| Kozilek, Compleated | MB2 | Not yet | {C/P}. `ManaSymbol.Phyrexian` takes a `Color` | #16673 |
 | Labro Bot | UST | Not yet | Whether a card has augment | #16624 |
 | Ladies' Knight | UNH | Impossible | What a player says, does, knows or is |  |
 | Land Aid '04 | UNH | Impossible | What a player says, does, knows or is |  |
@@ -424,7 +422,6 @@ section 6 says what is out of scope and why.
 | Multiversal Field Trip | OUNK | Impossible | What a player says, does, knows or is |  |
 | Multiversal High Council | OUNK | Impossible | Which universe a card is from |  |
 | Muraganda Eldrazi | MB2 | Not yet | Deworded, a card with abilities that counts as having none, everywhere; and a counter whose creature loses all abilities and can't gain any | #16691 |
-| Must Be Knights | UNK | Not yet | Whether a permanent is an Enchanting Tale (WOT), the set the card was printed in, as Across the Multiverse | #16705 |
 | My First Tome | UNH | Impossible | What a player says, does, knows or is |  |
 | Myntasha, Honored One | PH19 | Impossible | Opens a sealed pack as an additional cost, onto a booster pile, a deck that is no player's library, which booster cascade exiles from |  |
 | Mysterious Hero | UNK | Impossible | A physical act or object (another card hidden in its sleeve) |  |
@@ -512,7 +509,6 @@ section 6 says what is out of scope and why.
 | Ral's Vanguard | CMB1, CMB2 | Not yet | A requirement on the starting deck, and one more card or damage where a spell would draw or deal any | #16678 |
 | Rampant, Growth | UNK | Not yet | One slug with Lava Axe, Rampant Growth and Ransack the Lab | #16705 |
 | Ransack, the Lab | UNK | Not yet | One slug with Lava Axe, Rampant Growth and Ransack the Lab | #16705 |
-| Rare-B-Gone | UNH | Not yet | Rarity, which `Parun.Registry` knows and `Printing` doesn't carry | #16682 |
 | Rarity | PTG | Impossible | What a player says, does, knows or is |  |
 | Rat in the Hat | UNF | Impossible | Its art |  |
 | R&D's Secret Lair | UNH | Impossible | Every permanent as its own printing words it |  |
@@ -617,7 +613,6 @@ section 6 says what is out of scope and why.
 | Starting Town NPC | MB2 | Not yet | Creature cards in a hand given an Adventure, and a counter on a creature cast from exile | #16691 |
 | Stet, Draconic Proofreader | UND | Not yet | The letters of a name | #16632 |
 | Sticker sheet | SLD | Impossible | Stickers published nowhere |  |
-| Stika, Playtestress | UNK | Not yet | Whether a card is a playtest card | #16727 |
 | Stocking Tiger | HHO | Impossible | Opening a booster pack |  |
 | Stone-Cold Basilisk | UNH | Impossible | What a player says, does, knows or is |  |
 | Stop That | UNH | Impossible | What a player says, does, knows or is |  |
@@ -656,7 +651,6 @@ section 6 says what is out of scope and why.
 | Team Perseverance | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Tecton, Malignant Ruin | NAU | Not yet | Its release: the set is not out yet |  |
 | Temple of Khonshu | MDD | Not yet | Its release: the set is not out yet |  |
-| That Which Was Compleated | UNK | Not yet | {C/P}, colorless Phyrexian mana | #16731 |
 | The Actualizer | UNK | Impossible | What a player says, does, knows or is (a lie told) |  |
 | The Ancient Dingus | UNK | Impossible | The players' surroundings or belongings (a stack of unsleeved cards brought) |  |
 | The Archenemy's Charm | UNK | Not yet | A named scheme set in motion that is in no scheme deck | #16731 |
@@ -825,7 +819,6 @@ section 6 says what is out of scope and why.
 | Watermarket | ULST, UST | Not yet | Watermarks | #16689 |
 | Weaponized Scrap | CMB1, CMB2 | Impossible | Upgrade, a card that moves onto a permanent without entering and stays joined to it |  |
 | Welcome to Australia | UNK | Not yet | Libraries flipped over, and every power and toughness switched by a static ability | #16731 |
-| Well Done | UNF | Not yet | Rarity | #16682 |
 | Werewhat | MB2 | Not yet | A card exiled as it enters becomes its back face, and the two are one double-faced permanent until it leaves | #16691 |
 | Wet Willie of the Damned | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Whammy Burn | CMB1, CMB2 | Not yet | A whammy deck, and revealing cards one at a time until its owner stops | #16678 |

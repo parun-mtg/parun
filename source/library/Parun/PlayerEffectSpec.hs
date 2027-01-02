@@ -151,7 +151,7 @@ colorless = ManaSymbol.OfType ManaType.Colorless
 -- CR 107.4f's {G/P}. A Color rather than a ManaType, since every Phyrexian
 -- symbol is coloured.
 phyrexianGreen :: ManaSymbol.ManaSymbol
-phyrexianGreen = ManaSymbol.Phyrexian Color.Green
+phyrexianGreen = ManaSymbol.Phyrexian (ManaType.Colored Color.Green)
 
 -- CR 601.2f's adjustments as this suite's assertions state them: the increases,
 -- the reductions each floored at zero and each SPILLING what the cost cannot use

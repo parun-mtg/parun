@@ -677,7 +677,7 @@ printingNamed text = case List.reverse (Text.words text) of
 -- the key MTGJSON names it by.
 printingOf :: PrintingTable.PrintingTable -> (Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry)) -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
 printingOf table first number name at card =
-  let being (identity, entry) = (Printing.ofCard card) {Printing.lights = PrintingEntry.lights entry, Printing.identity = Just identity}
+  let being (identity, entry) = Registry.printedAs card identity entry
    in case at of
         Nothing -> Right (maybe (Printing.ofCard card) being (first (Ingest.cardKey card)))
         Just (set, collector) -> case Map.lookup set (PrintingTable.printings table) >>= Map.lookup collector of

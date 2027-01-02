@@ -79,6 +79,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlacedSticker as PlacedSticker
 import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Readiness as Readiness
 import qualified Parun.Types.Recipient as Recipient
@@ -185,6 +186,18 @@ spec s registry = Spec.describe s "Scenario" $ do
         setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "unknown face" result (Left (ScenarioFailure.MkUnknownFace (CardName.MkCardName (Text.pack "Goblin Piker")) (CardName.MkCardName (Text.pack "Nightfall Predator"))))
+
+  Spec.it s "a placement naming a printing of another card, or of none, is rejected" $ do
+    let angel = PrintingIdentity.MkPrintingIdentity (Text.pack "10E") (Text.pack "39")
+        nowhere = PrintingIdentity.MkPrintingIdentity (Text.pack "10E") (Text.pack "999")
+        placing name identity =
+          let alice = (S.playerSetup S.alice) {Seat.hand = Seq.singleton ((S.permanent name) {Placement.printing = Just identity})}
+           in S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
+        rejected name = Left . ScenarioFailure.MkUnknownPrinting (CardName.MkCardName (Text.pack name))
+    another <- Scenario.stage registry (placing "Goblin Piker" angel)
+    Spec.assertEqWith s "Serra Angel's" another (rejected "Goblin Piker" angel)
+    unprinted <- Scenario.stage registry (placing "Serra Angel" nowhere)
+    Spec.assertEqWith s "no card's" unprinted (rejected "Serra Angel" nowhere)
 
   Spec.it s "CR 310.9 a protector naming no seat is rejected" $ do
     let battle = (S.permanent "Invasion of Dominaria") {Placement.protector = Just (Label.MkLabel (Text.pack "carol"))}

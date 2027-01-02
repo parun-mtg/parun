@@ -19,4 +19,5 @@ codec =
       <$> Fields.defaulted "permanent" (EntersTrigger.permanent EntersTrigger.defaultValue) ActingPermanent.codec EntersTrigger.permanent
       <*> Fields.defaulted "batching" (EntersTrigger.batching EntersTrigger.defaultValue) Batching.codec EntersTrigger.batching
       <*> Fields.defaulted "excluding" (EntersTrigger.excluding EntersTrigger.defaultValue) (Common.set Zone.codec) EntersTrigger.excluding
+      <*> Fields.defaulted "created" (EntersTrigger.created EntersTrigger.defaultValue) Common.boolean EntersTrigger.created
       <*> Fields.defaulted "transformed" (EntersTrigger.transformed EntersTrigger.defaultValue) Common.boolean EntersTrigger.transformed

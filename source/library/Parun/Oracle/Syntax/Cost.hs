@@ -125,7 +125,7 @@ symbol =
         b <- colours
         Monad.guard (a /= b)
         pure (ManaSymbol.Hybrid Hybrid.MkHybrid {Hybrid.left = a, Hybrid.right = b})
-      known = [ManaSymbol.Variable] <> fmap ManaSymbol.FromSource [minBound .. maxBound] <> fmap ManaSymbol.OfType types <> fmap ManaSymbol.Phyrexian [minBound .. maxBound] <> fmap ManaSymbol.MonocoloredHybrid colours <> hybrids
+      known = [ManaSymbol.Variable] <> fmap ManaSymbol.FromSource [minBound .. maxBound] <> fmap ManaSymbol.OfType types <> fmap ManaSymbol.Phyrexian types <> fmap ManaSymbol.MonocoloredHybrid colours <> hybrids
       generic =
         Grammar.embed
           (ManaSymbol.Generic . Integer.toNaturalSaturating)

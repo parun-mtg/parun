@@ -1767,15 +1767,19 @@ library
     Parun.Codec.PreventNextDamageSpec
     Parun.Codec.PrintedCard
     Parun.Codec.PrintedCardSpec
+    Parun.Codec.PrintedFact
     Parun.Codec.PrintedReplacement
     Parun.Codec.PrintedReplacementSpec
     Parun.Codec.PrintedTexts
     Parun.Codec.PrintedTextsSpec
     Parun.Codec.Printing
+    Parun.Codec.PrintingBorder
     Parun.Codec.PrintingEntry
+    Parun.Codec.PrintingFacts
     Parun.Codec.PrintingId
     Parun.Codec.PrintingIdentity
     Parun.Codec.PrintingIdSpec
+    Parun.Codec.PrintingMark
     Parun.Codec.PrintingSpec
     Parun.Codec.PrintingTable
     Parun.Codec.PrintingTableSpec
@@ -1999,6 +2003,7 @@ library
     Parun.Codec.SetBasePowerToughnessSpec
     Parun.Codec.SetClassLevel
     Parun.Codec.SetClassLevelSpec
+    Parun.Codec.SetEntry
     Parun.Codec.SetHalfLocked
     Parun.Codec.SetHalfLockedSpec
     Parun.Codec.SetOwner
@@ -4087,12 +4092,16 @@ library
     Parun.Types.PreventionRider
     Parun.Types.PreventNextDamage
     Parun.Types.PrintedCard
+    Parun.Types.PrintedFact
     Parun.Types.PrintedReplacement
     Parun.Types.PrintedTexts
     Parun.Types.Printing
+    Parun.Types.PrintingBorder
     Parun.Types.PrintingEntry
+    Parun.Types.PrintingFacts
     Parun.Types.PrintingId
     Parun.Types.PrintingIdentity
+    Parun.Types.PrintingMark
     Parun.Types.PrintingTable
     Parun.Types.PriorityWindow
     Parun.Types.ProducedType
@@ -4233,6 +4242,7 @@ library
     Parun.Types.SequentialTest
     Parun.Types.SetBasePowerToughness
     Parun.Types.SetClassLevel
+    Parun.Types.SetEntry
     Parun.Types.SetHalfLocked
     Parun.Types.SetOwner
     Parun.Types.SetPowerToughness

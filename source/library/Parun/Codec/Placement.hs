@@ -12,6 +12,7 @@ import qualified Parun.Codec.FaceDownReason as FaceDownReason
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Label as Label
 import qualified Parun.Codec.PlacedSticker as PlacedSticker
+import qualified Parun.Codec.PrintingIdentity as PrintingIdentity
 import qualified Parun.Codec.Readiness as Readiness
 import qualified Parun.Codec.TapState as TapState
 import qualified Parun.JsonCodec.Codec as Codec
@@ -42,6 +43,7 @@ fields =
     <*> Fields.defaulted "faceDown" Nothing (Common.maybe FaceDownReason.codec) Placement.faceDown
     <*> Fields.defaulted "protector" Nothing (Common.maybe Label.codec) Placement.protector
     <*> Fields.defaulted "lights" Set.empty (Common.set Common.natural) Placement.lights
+    <*> Fields.defaulted "printing" Nothing (Common.maybe PrintingIdentity.codec) Placement.printing
     <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) Placement.circled
     <*> Fields.defaulted "options" Set.empty (Common.set Common.text) Placement.options
     <*> Fields.defaulted "exiledWith" Nothing (Common.maybe CardName.codec) Placement.exiledWith

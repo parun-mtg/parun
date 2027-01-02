@@ -78,7 +78,7 @@ withPool dataRoot label action =
 -- them.
 printings :: PrintingTable.PrintingTable
 printings =
-  let entry name lights = PrintingEntry.MkPrintingEntry (Text.pack name) Rarity.MkCommon (Set.fromList lights)
+  let entry name lights = (PrintingEntry.plain (Text.pack name) Rarity.MkCommon) {PrintingEntry.lights = Set.fromList lights}
    in PrintingTable.MkPrintingTable
         (Text.pack "2026-11-07")
         ( Map.fromList
@@ -86,6 +86,7 @@ printings =
               (Text.pack "UNF", Map.fromList [(Text.pack "202a", entry "Bumper Cars" [2, 3, 6]), (Text.pack "202f", entry "Bumper Cars" [4, 5, 6])])
             ]
         )
+        Map.empty
 
 -- The lights of each printing in a deck's Attraction deck, by count.
 attractionLights :: Deck.Deck -> [(Set.Set Natural.Natural, Natural.Natural)]

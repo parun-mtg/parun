@@ -17,6 +17,7 @@ import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlacedSticker as PlacedSticker
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.When as When
@@ -47,6 +48,8 @@ data ScenarioFailure
     MkUnknownFace CardName.CardName CardName.CardName
   | -- | A placement chooses options its card does not offer (Parun.Types.DeckOptions), card first.
     MkUnknownOptions CardName.CardName (Set.Set Text.Text)
+  | -- | A placement names a printing that isn't its card's, or that no set holds.
+    MkUnknownPrinting CardName.CardName PrintingIdentity.PrintingIdentity
   | -- | A placement attached to a label naming nothing, or where CR 301.5 / 303.4 forbid it.
     MkIllegalAttachment Label.Label
   | -- | A token placed off the battlefield, where CR 111.7 says it would not exist.

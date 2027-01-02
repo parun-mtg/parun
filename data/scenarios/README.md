@@ -39,7 +39,10 @@ subdirectory named for that spec.
   shows (CR 712.6d, `"Nightfall Predator"`), `faceDown` with the reason it is
   (CR 708.2a / 708.6, `"Manifested"`), a battle's `protector`
   seat (CR 310.9), the numbers its printing has `lights` up on, an
-  Attraction's (CR 718.1, `[2, 3, 6]`), the colours `circled` on it, a
+  Attraction's (CR 718.1, `[2, 3, 6]`), the `printing` of its card it is,
+  which brings that printing's lights unless `lights` is given (`{ "set":
+  "10E", "number": "39" }`; a card placed without one has no rarity, set or
+  mark to be asked for), the colours `circled` on it, a
   Cryptic Spires' (CR 207.5, `["Blue", "Black"]`), the `options` chosen for it as its deck was built, a Built Bear's (`["ward", "+1/+1"]`), and the `designations` it
   carries, a battlefield Contraption's sprocket (`["Sprocket1"]`), and the `stickers` already on it (CR 123.1), each `{ "owner": "alice", "sheet": 0, "kind": "Ability", "index": 0 }` naming a sticker its owner seat's `stickerSheets` print (CR 123.3a, a name sticker's `position` too, CR 123.6b), put as a placement puts one but with no "whenever you place a sticker" event. `stack` lists the
   spells on the stack, top first, each a placement with its `owner` seat

@@ -443,13 +443,13 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- Spell Snare is here printed twice, and Ashling is keyed by both its faces.
   Spec.it s "CR 108.1 a reference pick from one set is answered with the cards printed in it, reprints included" $ do
     let files = ["ashling-rekindled-ashling-rimebound.json", "lightning-bolt.json", "spell-snare.json"]
-        printed set number card = Map.singleton (Text.pack set) (Map.singleton (Text.pack number) (PrintingEntry.MkPrintingEntry (Text.pack card) Rarity.MkCommon Set.empty))
+        printed set number card = Map.singleton (Text.pack set) (Map.singleton (Text.pack number) (PrintingEntry.plain (Text.pack card) Rarity.MkCommon))
         table = Map.unionsWith Map.union [printed "DIS" "33" "Spell Snare", printed "ECL" "71" "Spell Snare", printed "ECL" "124" "Ashling, Rekindled // Ashling, Rimebound", printed "LEA" "161" "Lightning Bolt"]
     contents <- traverse (S.committedJson dataRoot) files
     S.withCorpusDir "reference-set" (zip files contents) $ \root -> do
       loaded <- Registry.loadRoot root
       let registry :: Registry.Registry IO
-          registry = Registry.withPrintings (PrintingTable.MkPrintingTable Text.empty table) (Registry.registryOver root loaded)
+          registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table}) (Registry.registryOver root loaded)
           picked set = do
             names <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceCards (Filter.And []) Nothing (fmap Text.pack set)}
             pure (List.sort (fmap (Text.unpack . CardName.unwrap) names))
@@ -505,7 +505,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         printings = record "LEA" "{\"161\":{\"card\":\"Lightning Bolt\"}}" <> record "M10" "{oh no"
         firsts = record "Lightning Bolt" "{\"set\":\"LEA\",\"number\":\"161\"}"
         at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
-        bolt = PrintingEntry.MkPrintingEntry (Text.pack "Lightning Bolt") Rarity.MkCommon Set.empty
+        bolt = PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon
     S.withCorpusDir "bundled" [] $ \root -> do
       Directory.createDirectoryIfMissing True (root <> "/sticker-sheets")
       ByteString.writeFile (root <> "/printings.bundle") printings
