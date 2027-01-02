@@ -172,7 +172,6 @@ section 6 says what is out of scope and why.
 | Eye to Eye | UNH | Impossible | What a player says, does, knows or is |  |
 | Faerie Dragon | PAST | Impossible | Random effects no published list names |  |
 | Falling Star | LEG | Not yet | A flip that can miss, and the creatures it lands on | #250 |
-| Far Out | UNF | Not yet | "you may choose one or more modes" in place of the number printed | #16708 |
 | Farewell to Arms | UNH | Impossible | What a player says, does, knows or is |  |
 | Fascist Art Director | UNH | Not yet | A card's artist | #16625 |
 | Fat Ass | UNH | Impossible | What a player says, does, knows or is |  |
@@ -661,7 +660,6 @@ section 6 says what is out of scope and why.
 | You, Magic Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |
 | Your Favorite Missing Character | UNK | Not yet | Colors, creature types, a name and an ability chosen in deck building | #16705 |
-| Your Wish Is My Command | MB2 | Not yet | An additional mode for a modal spell cast this way | #16691 |
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
 | Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zone of Flame | MB2 | Not yet | An Aura enchanting a zone | #16691 |

@@ -971,7 +971,7 @@ modesChosenOf oid pc controller gs = case Game.lookupObject oid gs of
   Just o
     | Game.zoneOf oid gs == Just Zone.Stack,
       not (Game.isAbility oid gs),
-      Modal.modeCount (PC.spell pc) >= 2 ->
+      Modal.isModal (PC.spell pc) ->
         Just
           ( if Foldable.any ((/= controller) . Just) (Map.lookup Binding.modeChooser (Binding.playerSlots (Object.bindings o)))
               then 0
@@ -2905,7 +2905,7 @@ modesOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Seq.Seq ModeIn
 modesOfStackObject gs oid = Maybe.fromMaybe Seq.empty $ do
   obj <- Game.lookupObject oid gs
   modal <- stackModal gs oid
-  Monad.guard (Object.zone obj == Zone.Stack && Modal.modeCount modal >= 2)
+  Monad.guard (Object.zone obj == Zone.Stack && Modal.isModal modal)
   pure (Binding.modesOf (Object.bindings obj))
 
 -- | CR 601.2b / 602.2b: the X announced for a spell or activated ability on the

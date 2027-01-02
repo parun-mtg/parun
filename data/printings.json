@@ -53475,6 +53475,7 @@
       "555": {"card":"Yawgmoth's Day Planner","rarity":"rare","marks":"rp","artists":[2071]},
       "94": {"card":"Yorion, Sky Nomad","rarity":"rare","border":"white","artists":[428]},
       "556": {"card":"You Compleat Me","rarity":"rare","marks":"p","artists":[2072]},
+      "540": {"card":"Your Wish Is My Command","rarity":"rare","marks":"p","artists":[2066]},
       "188": {"card":"Zombie Master","rarity":"rare","marks":"f","artists":[52]}
     },
     "MBC": {
@@ -106449,6 +106450,8 @@
       "423": {"card":"Embiggen","marks":"fb","artists":[606]},
       "331": {"card":"Exchange of Words","rarity":"rare","marks":"fb","artists":[436]},
       "45": {"card":"Exchange of Words","rarity":"rare","marks":"f","artists":[436]},
+      "294": {"card":"Far Out","rarity":"mythic","marks":"fba","artists":[456]},
+      "8": {"card":"Far Out","rarity":"mythic","marks":"fa","artists":[456]},
       "210": {"card":"Ferris Wheel","rarity":"rare","lights":[4,5,6],"marks":"fa","artists":[917]},
       "138": {"card":"Fight the _____ Fight","rarity":"uncommon","artists":[282]},
       "424": {"card":"Fight the _____ Fight","rarity":"uncommon","marks":"b","artists":[282]},

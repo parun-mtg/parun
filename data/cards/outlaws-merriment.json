@@ -49,6 +49,7 @@
             }
           },
           "modal": {
+            "listing": "Combined",
             "modes": [
               {
                 "clauses": [
