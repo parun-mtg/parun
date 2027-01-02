@@ -254,11 +254,14 @@ spec s registry = Spec.describe s "Ante" $ do
     mountain <- S.printingOf s registry "Mountain"
     let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         (land, fresh) = S.addPermanent mountain S.bob (stock S.carol (stock S.bob (stock S.alice (Setup.gameWith GameSettings.plain S.threePlayers))))
-        lent = Ante.lend land S.alice fresh
+        -- Under alice's control, so that it outlasts bob (CR 800.4a).
+        lent = Ante.lend land S.alice fresh {GameState.objects = Map.adjust (\obj -> obj {Object.enteredUnder = Just S.alice}) land (GameState.objects fresh)}
         restart gs = S.runPure S.identityAnswer gs (Setup.restartGame S.performer (Set.singleton land) S.alice)
         standing gs = (GameState.battlefield gs, fmap Object.owner (Game.lookupObject land gs))
+        alone = S.departs Departure.Type.Conceded S.bob lent
     Spec.assertEqWith s "bob owns it" (standing (restart lent)) (Set.singleton land, Just S.bob)
-    Spec.assertEqWith s "it left with him" (standing (restart (S.departs Departure.Type.Conceded S.bob lent))) (Set.empty, Nothing)
+    Spec.assertEqWith s "alice has it after he leaves" (standing alone) (Set.singleton land, Just S.alice)
+    Spec.assertEqWith s "it left with him" (standing (restart alone)) (Set.empty, Nothing)
   -- The same ruling as a subgame ends (CR 730.5), alice and bob each holding a
   -- card of the other's.
   Spec.it s "CR 730.5 a card lent for the rest of a subgame goes home to its owner" $ do
