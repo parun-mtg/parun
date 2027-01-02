@@ -304,6 +304,7 @@ withoutAnnouncement before entry between closed =
         loopGroups <- mapOf (Bookkeeping.loopGroups . GameState.bookkeeping)
         turnOrderReversedByStatic <- one (Bookkeeping.turnOrderReversedByStatic . GameState.bookkeeping)
         landsPlayed <- mapOf GameState.landsPlayed
+        landPlaysGivenUp <- mapOf GameState.landPlaysGivenUp
         cardsPlayed <- mapOf (Links.cardsPlayed . GameState.links)
         drawsThisTurn <- mapOf (TurnRegisters.drawsThisTurn . GameState.turn)
         keptFaceDown <- one (Scratch.keptFaceDown . GameState.scratch)
@@ -569,6 +570,7 @@ withoutAnnouncement before entry between closed =
               GameState.loopInvolvement = loopInvolvement,
               GameState.drewFromEmpty = drewFromEmpty,
               GameState.landsPlayed = landsPlayed,
+              GameState.landPlaysGivenUp = landPlaysGivenUp,
               GameState.revealedTops = revealedTops,
               GameState.departedThisTurn = departedThisTurn,
               GameState.history =
@@ -680,6 +682,7 @@ objectWith before entry between closed =
         chosenNumber <- field (ObjectChoices.number . Object.chosen)
         chosenNumberBy <- field (ObjectChoices.numberBy . Object.chosen)
         chosenObjects <- field (ObjectChoices.objects . Object.chosen)
+        chosenKeyword <- field (ObjectChoices.keyword . Object.chosen)
         timestamp <- field Object.timestamp
         face <- field Object.face
         turnedOverAt <- field Object.turnedOverAt
@@ -768,7 +771,8 @@ objectWith before entry between closed =
                     ObjectChoices.players = chosenPlayers,
                     ObjectChoices.number = chosenNumber,
                     ObjectChoices.numberBy = chosenNumberBy,
-                    ObjectChoices.objects = chosenObjects
+                    ObjectChoices.objects = chosenObjects,
+                    ObjectChoices.keyword = chosenKeyword
                   },
               Object.timestamp = timestamp,
               Object.face = face,

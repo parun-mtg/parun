@@ -3988,6 +3988,19 @@ protectionCarriers gs =
 defaultLandPlays :: Natural.Type.Natural
 defaultLandPlays = 1
 
+-- CR 305.2a / 305.3: whether `pid` has a land play left now, to make (a play
+-- during a resolution included, CR 305.2b) or to give up for a
+-- CostComponent.GiveUpLandPlay, those given up counting against the allowance
+-- (Boulder Jockey's ruling).
+--
+-- CR 305.2: strictly less, since the allowance can fall below the tally
+-- (Exploration destroyed after the second land). An allowance raised without
+-- bound (Naya's "any number") refuses nothing.
+landDropOpen :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> Bool
+landDropOpen effects pid gs =
+  let used = Map.findWithDefault 0 pid (GameState.landsPlayed gs) + Map.findWithDefault 0 pid (GameState.landPlaysGivenUp gs)
+   in Turn.isActive gs pid && Foldable.all (used <) (landPlaysAllowed effects pid gs)
+
 -- CR 305.2 / 305.2a: how many lands `pid` may play this turn.
 --
 -- A SUM over every applicable grant, added to CR 305.2's normal one, and not a

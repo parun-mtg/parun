@@ -558,6 +558,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       CostComponent.DrawCard
       " {\"type\":\"DrawCard\"} "
+  -- CR 305.2a, nullary: Boulder Jockey's {D}.
+  Spec.it s "GiveUpLandPlay" $
+    CommonSpec.assertCodec
+      s
+      codec
+      CostComponent.GiveUpLandPlay
+      " {\"type\":\"GiveUpLandPlay\"} "
   -- CR 702.174a as a cost: the gift whose promise it is -- Scrapshooter's.
   Spec.it s "ChooseOpponent" $
     CommonSpec.assertCodec

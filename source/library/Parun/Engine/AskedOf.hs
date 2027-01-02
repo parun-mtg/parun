@@ -139,6 +139,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseDesignation _ pid _ _ -> Just pid
   Prompt.ChooseManaType _ pid _ _ -> Just pid
   Prompt.ChooseCardType _ pid _ _ -> Just pid
+  Prompt.ChooseKeyword _ pid _ _ -> Just pid
   Prompt.ChooseCardName _ pid _ _ _ -> Just pid
   Prompt.NameToken _ pid _ _ _ -> Just pid
   Prompt.ChooseGuess _ pid _ _ -> Just pid
@@ -170,7 +171,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseCounterRemovalUpTo _ pid _ _ _ -> Just pid
   Prompt.ChooseDistribution _ pid _ _ _ _ -> Just pid
   Prompt.ChooseDivision _ pid _ _ _ -> Just pid
-  Prompt.ChooseMixedCounterRemoval _ pid _ _ _ _ -> Just pid
+  Prompt.ChooseMixedCounterRemoval _ pid _ _ _ _ _ -> Just pid
   Prompt.ChoosePlayerCounterRemoval _ pid _ _ _ _ -> Just pid
   Prompt.ChooseAttachment _ pid _ _ -> Just pid
   Prompt.ChooseTurnUpAttachment _ pid _ -> Just pid
@@ -269,7 +270,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseCounterRemovalUpTo decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDistribution decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDivision decider _ _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseMixedCounterRemoval decider _ _ _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseMixedCounterRemoval decider _ _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePlayerCounterRemoval decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseVote decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCounterKind decider _ _ _ -> Just (Decider.unwrap decider)
@@ -354,6 +355,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseDesignation decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseManaType decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardType decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseKeyword decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardName decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.NameToken decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseGuess decider _ _ _ -> Just (Decider.unwrap decider)

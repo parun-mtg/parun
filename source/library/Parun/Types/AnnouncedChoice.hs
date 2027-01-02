@@ -26,6 +26,8 @@ data AnnouncedChoice
     MkSubtype Subtype.Subtype
   | -- | A card type (CR 205.2a).
     MkCardType CardType.CardType
+  | -- | A keyword ability (CR 607.2d).
+    MkKeyword Keyword.Keyword
   | -- | A kind of counter (CR 122.1).
     MkCounterKind (CounterKind.CounterKind Keyword.Keyword)
   | -- | A number (CR 107.1).

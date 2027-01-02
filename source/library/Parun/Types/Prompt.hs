@@ -549,6 +549,8 @@ data Prompt r where
   ChooseManaType :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaType.ManaType -> Prompt ManaType.ManaType
   -- | CR 205.2a: which of the offered card types a player chooses.
   ChooseCardType :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardType.CardType -> Prompt CardType.CardType
+  -- | CR 607.2d: which of the offered keyword abilities a player chooses.
+  ChooseKeyword :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Keyword.Keyword -> Prompt Keyword.Keyword
   -- | CR 201.4: the card name a player chooses, the Filter being CR 201.4a's restriction.
   --
   -- No candidate list: every card in the Oracle card reference is on offer,
@@ -689,8 +691,9 @@ data Prompt r where
   -- | CR 122.1 / 601.2h / 608.2d: how many counters of EACH kind come off each permanent.
   --
   -- The Map is what each candidate carries, and the CounterSpread how the
-  -- Natural binds the answer.
-  ChooseMixedCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
+  -- Natural binds the answer. The Seq is what the players before this one chose
+  -- to remove where several do at once (CR 101.4b).
+  ChooseMixedCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) -> Seq.Seq (PlayerId.PlayerId, Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)) -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
   -- | CR 122.1 / 608.2d: ChooseMixedCounterRemoval for the counters players carry.
   ChoosePlayerCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural) -> Prompt (Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural))
   -- | CR 701.3a: where an attached permanent is moved to, its current host left out (CR 701.3b).

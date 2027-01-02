@@ -1267,7 +1267,7 @@ rekeyChoices from to =
    in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
-everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects
+everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword
 
 choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
 choicesIn field = case field of
@@ -1280,6 +1280,7 @@ choicesIn field = case field of
   Chosen.Number -> ObjectChoices.number
   Chosen.NumberBy -> ObjectChoices.numberBy
   Chosen.Objects -> ObjectChoices.objects
+  Chosen.Keyword -> ObjectChoices.keyword
 
 overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
 overChoicesIn field f o = case field of
@@ -1292,6 +1293,7 @@ overChoicesIn field f o = case field of
   Chosen.Number -> o {ObjectChoices.number = f (ObjectChoices.number o)}
   Chosen.NumberBy -> o {ObjectChoices.numberBy = f (ObjectChoices.numberBy o)}
   Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
+  Chosen.Keyword -> o {ObjectChoices.keyword = f (ObjectChoices.keyword o)}
 
 -- CR 509.1g.
 isBlocking :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -1312,6 +1314,10 @@ blockingOf oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       blocked = Map.keysSet (Map.filter (Set.member oid) (Combat.blockers c))
    in if Set.null blocked && not (Set.member oid (Combat.blockingNothing c)) then Nothing else Just blocked
+
+-- blockingOf through CR 608.2h: for an object that has left, as it left.
+blockingWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Set.Set ObjectId.ObjectId)
+blockingWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (blockingOf oid gs)) LastKnown.blocking oid gs)
 
 -- CR 702.22f: each announced band's creatures still attacking.
 standingBands :: Combat.Combat -> [Set.Set ObjectId.ObjectId]
@@ -3494,6 +3500,7 @@ castOf event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -3788,6 +3795,7 @@ abilityResolved event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -3886,6 +3894,7 @@ discardOf event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -4258,6 +4267,7 @@ movedChange event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -4366,6 +4376,7 @@ damageDealt event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -4577,6 +4588,7 @@ lifeChangeOf direction event =
         GameEvent.Plotted _ -> Nothing
         GameEvent.BecameAttacked _ -> Nothing
         GameEvent.AttackersDeclared _ -> Nothing
+        GameEvent.BandDeclared _ -> Nothing
         GameEvent.BecameTapped _ -> Nothing
         GameEvent.TappedToPay _ -> Nothing
         GameEvent.BecameUntapped _ -> Nothing

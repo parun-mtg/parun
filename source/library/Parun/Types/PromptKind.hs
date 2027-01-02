@@ -162,6 +162,7 @@ data PromptKind
   | ChooseDesignation
   | ChooseManaType
   | ChooseCardType
+  | ChooseKeyword
   | ChooseCardName
   | NameToken
   | ChooseGuess

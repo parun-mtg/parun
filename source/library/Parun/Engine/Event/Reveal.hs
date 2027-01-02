@@ -143,6 +143,7 @@ revealOf event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing

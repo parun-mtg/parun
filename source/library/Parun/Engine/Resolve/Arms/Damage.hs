@@ -400,8 +400,12 @@ modified board resolution (ModifyTarget.MkModifyTarget duration modification ref
   -- (CR 613.11's layer) keeps a described group live, so it is stored even
   -- while nothing matches. One frozen value serves every member, so a
   -- per-object `each` keeps the frozen sets.
+  --
+  -- A game-start action's EachAnywhere is live whatever it modifies: no spell
+  -- or ability resolves to fix its set.
   let live = case (ref, each) of
-        (ObjectRef.EachMatching f, Nothing) | Projection.layer modification == Layer.Rules -> Just f
+        (ObjectRef.EachMatching f, Nothing) | Projection.layer modification == Layer.Rules -> Just (Affected.Matching, f)
+        (ObjectRef.EachAnywhere f, Nothing) -> Just (Affected.MatchingAnywhere, f)
         _ -> Nothing
    in case (live, Common.frozenAffected gs affected) of
         (Nothing, []) -> gs
@@ -451,7 +455,7 @@ modified board resolution (ModifyTarget.MkModifyTarget duration modification ref
                             ContinuousEffect.expiry = expiry,
                             ContinuousEffect.modification = m,
                             ContinuousEffect.textBoxes = Projection.exchangedTextBoxes m objs g,
-                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (Affected.Matching . Common.liveClass resolution gs) live
+                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (\(reach, f) -> reach (Common.liveClass resolution gs f)) live
                           }
                    in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
                 -- CR 608.2h: a granted ability's AtGrant seats and objects are

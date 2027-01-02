@@ -1767,7 +1767,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- ahead of both, and what it can't is asked of each.
   Spec.it s "reads an \"instead\" as decided once" $ do
     let asked = Quantity.InSlot (SlotName.MkSlotName (Text.pack "asked"))
-        kicked = Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker)
+        kicked = Quantity.TimesPaid (KeywordDesignator.Printed (Just KeywordFamily.Kicker))
     Spec.assertEqWith s "a board" (gates "Draw a card. If you control an artifact, draw two cards instead.") [[Nothing, asks asked Comparison.Exactly 0, asks asked Comparison.AtLeast 1]]
     Spec.assertEqWith s "a cost paid" (gates "Draw a card. If ~ was kicked, draw two cards instead.") [[asks kicked Comparison.Exactly 0, asks kicked Comparison.AtLeast 1]]
     Spec.assertEqWith s "otherwise" (gates "If you control an artifact, draw two cards. Otherwise, draw a card.") [[Nothing, asks asked Comparison.AtLeast 1, asks asked Comparison.Exactly 0]]

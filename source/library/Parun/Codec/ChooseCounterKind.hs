@@ -19,5 +19,5 @@ codec =
   Fields.object $
     ChooseCounterKind.MkChooseCounterKind
       <$> Fields.required "slot" SlotName.codec ChooseCounterKind.slot
-      <*> Fields.required "among" (Common.nonEmpty (CounterKind.codec Keyword.codec)) ChooseCounterKind.among
+      <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty (CounterKind.codec Keyword.codec))) ChooseCounterKind.among
       <*> Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec ChooseCounterKind.chooser
