@@ -20,6 +20,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.AddedPhases as AddedPhases
 import qualified Parun.Engine.Airbend as Airbend
 import qualified Parun.Engine.Amass as Amass
 import qualified Parun.Engine.Archenemy as Archenemy
@@ -43,7 +44,6 @@ import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Counters as Event
 import qualified Parun.Engine.Event.Counterspell as Event
-import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Meld as Event
 import qualified Parun.Engine.Event.Outside as Event
@@ -1805,20 +1805,14 @@ phaseOut resolution payload = do
         | otherwise = g {GameState.links = (GameState.links g) {Links.phasedOutWith = Map.unionWith Set.union (Map.fromSet (const (Set.singleton source)) left) (Links.phasedOutWith (GameState.links g))}}
   State.put (linked (maybe after (\slot -> Common.bindAmountSlot (Resolution.resolving resolution) slot tally after) (PhaseOut.slot payload)))
 
--- CR 500.8: add the phases directly after the specified phase, or none when the
--- turn holds no such phase, or when "you get" them on another player's turn
--- (CR 500.10a). A combat phase already named by its place in the schedule keeps
--- its name (Turn.recountCombatPhase).
+-- CR 500.8: AddedPhases.splice, or nothing when "you get" the phases on another
+-- player's turn (CR 500.10a).
 addPhases :: PlayerId.PlayerId -> AddPhases.AddPhases -> Game.Type.Game ()
 addPhases controller added =
   State.modify' $ \gs ->
-    let turn = GameState.turn gs
-        elsewhere = AddPhases.grant added == PhaseGrant.YouGet && TurnRegisters.activePlayer turn /= controller
-        begun = Turn.stepsBegun gs
-        spliced = Turn.splicePhases added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
-        recount = Turn.recountCombatPhase added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
-        extended phases = Event.recountCombatPhases recount (Expiry.recountCombatPhases recount gs {GameState.turn = turn {TurnRegisters.remaining = phases}})
-     in if elsewhere then gs else maybe gs extended spliced
+    if AddPhases.grant added == PhaseGrant.YouGet && TurnRegisters.activePlayer (GameState.turn gs) /= controller
+      then gs
+      else AddedPhases.splice added gs
 
 -- CR 500.9: directly after the step this is resolving in, the head of
 -- `remaining`.
@@ -1979,7 +1973,8 @@ endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame = do
             -- combat" mana retention rides the UNIT and carries no Expiry, so
             -- the phase ending here has to end it too. The mana goes with this
             -- step's own CR 500.5 sweep in Engine.endStep.
-            Mana.endRetentionAtEndOf PhaseSelector.CombatPhase (Expiry.dropAtEndOf PhaseSelector.CombatPhase skipped)
+            -- Aggressive reads this end of the phase as any other.
+            AddedPhases.aggressive (Mana.endRetentionAtEndOf PhaseSelector.CombatPhase (Expiry.dropAtEndOf PhaseSelector.CombatPhase skipped))
       -- CR 725.2f: the SAME signal CR 725.1f raises. Engine.runStep lowers it
       -- at whichever step heads the schedule: the cleanup step under CR 725.1d,
       -- the following phase under CR 725.2d.

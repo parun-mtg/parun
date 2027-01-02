@@ -885,6 +885,7 @@ event naming reader view logged =
         GameEvent.CardArrived {} -> Nothing
         GameEvent.KeptDrawUnrevealed {} -> Nothing
         GameEvent.AttackersDeclared {} -> Nothing
+        GameEvent.BandDeclared {} -> Nothing
         GameEvent.BecameAttacked {} -> Nothing
         GameEvent.AttackerBlocked {} -> Nothing
         GameEvent.AttackerUnblocked {} -> Nothing

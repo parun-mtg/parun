@@ -213,6 +213,7 @@ printed self keyword = case keyword of
   Keyword.Ward w -> case (Ward.perEach w, Ward.cost w) of
     (Nothing, costs) -> choosing self (Text.pack "Ward") costs
     (Just _, _) -> []
+  Keyword.Aggressive -> [Text.pack "Aggressive"]
   Keyword.Banding -> [Text.pack "Banding"]
   Keyword.BandsWithOther f -> fmap (Text.pack "Bands with other " <>) (Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Plural (Filter.MkNoun (Text.pack "creature") (Just (Text.pack "creatures"))))
   Keyword.Rampage n -> [numbered "Rampage" n]
@@ -465,6 +466,7 @@ printed self keyword = case keyword of
   Keyword.Mobilize c -> counted "Mobilize" c
   Keyword.Firebending c -> counted "Firebending" c
   Keyword.Transmute c -> Cost.keyworded self (keywordWord self) (Text.pack "Transmute") c
+  Keyword.Ustujnin c -> Cost.keyworded self (keywordWord self) (Text.pack "Ustujnin") c
   Keyword.Transfigure c -> Cost.keyworded self (keywordWord self) (Text.pack "Transfigure") c
   -- CR 602.5b, CR 113.6b: what is printed after it, a sentence of its own.
   Keyword.Specialize s -> do
@@ -659,6 +661,7 @@ standalone =
     Keyword.Trample,
     Keyword.TrampleOverPlaneswalkers,
     Keyword.Vigilance,
+    Keyword.Aggressive,
     Keyword.Banding,
     Keyword.Flanking,
     Keyword.Phasing,
@@ -862,6 +865,7 @@ costedKeywords =
     Keyword.Sneak,
     Keyword.Transmute,
     Keyword.Transfigure,
+    Keyword.Ustujnin,
     Keyword.Warp,
     Keyword.Disturb,
     Keyword.Harmonize,

@@ -1302,6 +1302,7 @@ representativeEvents cond =
           -- CR 508.3d's once-per-DECLARATION event, naming the player who
           -- declared, which is the ONLY thing it carries.
           AttackTrigger.Declaration _ -> one (GameEvent.AttackersDeclared S.carol)
+          AttackTrigger.Banded _ -> one (GameEvent.BandDeclared (Set.singleton departed))
           -- The declaration's unblocked branch, which carries the attacker and
           -- CR 508.5's defending player. A batch reads the attacker's
           -- controller instead, so the attacker is one with a view.
@@ -1808,6 +1809,7 @@ everyTriggerCondition =
     TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.AnyPlayer (Just (AttackCount.MkAttackCount AttackMeasure.Creatures 2 (Filter.Type.And []))) TriggerFrequency.EveryTime Nothing Batching.EachOccurrence)),
     TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You (Just (AttackCount.MkAttackCount AttackMeasure.TotalPower 12 (Filter.Type.And []))) TriggerFrequency.FirstTimeEachTurn Nothing Batching.EachOccurrence)),
     TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime (Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))) Batching.EachOccurrence)),
+    TriggerCondition.Attacks (AttackTrigger.Banded (AttackCount.MkAttackCount AttackMeasure.Creatures 2 (Filter.Type.And []))),
     TriggerCondition.Attacks (AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger (Filter.Type.And []) Batching.EachOccurrence)),
     TriggerCondition.Attacks (AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger (Filter.Type.And []) Batching.OneOrMore)),
     TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing),

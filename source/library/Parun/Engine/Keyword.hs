@@ -151,6 +151,7 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntryAct as EntryAct
 import qualified Parun.Types.EntryAttack as EntryAttack
+import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryExtent as EntryExtent
@@ -457,6 +458,7 @@ expansionOf keyword = case keyword of
       { -- CR 702.21a, one ability per instance (CR 113.2c).
         KeywordExpansion.triggered = perInstance [ward w]
       }
+  Keyword.Aggressive -> mempty
   Keyword.Banding -> mempty
   Keyword.BandsWithOther _ -> mempty
   Keyword.Rampage n -> mempty {KeywordExpansion.triggered = perInstance [rampage n]}
@@ -623,6 +625,11 @@ expansionOf keyword = case keyword of
     mempty
       { KeywordExpansion.fromHand = [ninjutsu payload],
         -- CR 702.49a functions from a HAND, so handAbilitiesFor mints it.
+        KeywordExpansion.onBattlefield = const []
+      }
+  Keyword.Ustujnin cost ->
+    mempty
+      { KeywordExpansion.fromHand = [ustujnin cost],
         KeywordExpansion.onBattlefield = const []
       }
   Keyword.Epic -> mempty
@@ -1803,29 +1810,51 @@ searchForSameManaValue cost filter_ destination =
 -- (Binding.returnedPermanent) through CR 608.2h's last known information.
 ninjutsu :: Ninjutsu.Ninjutsu Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
+  swappingIn
+    cost
+    [Filter.IsAttacking Nothing, Filter.HasBlockStatus BlockStatus.Unblocked]
+    EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just (EntryAttack.SameAs Binding.returnedPermanent)}
+    ( case variant of
+        NinjutsuVariant.Plain -> Just Zone.Hand
+        NinjutsuVariant.Commander -> Nothing
+        NinjutsuVariant.FixedCommander -> Nothing
+    )
+
+-- Reverse Ninja's ustujnin, built as ninjutsu is: a blocking creature you
+-- control goes home, and this enters blocking what it was blocking as it left.
+-- Untapped, its text saying nothing else.
+ustujnin :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+ustujnin cost =
+  swappingIn
+    cost
+    [Filter.IsBlocking Nothing]
+    EntryRiders.defaultValue {EntryRiders.blocking = Just (EntryBlock.SameAs Binding.returnedPermanent)}
+    (Just Zone.Hand)
+
+-- "[Cost], Reveal this card, Return a creature you control, which `fighting`
+-- describes, to its owner's hand: Put this card onto the battlefield from
+-- `origin`", with these riders.
+swappingIn :: Cost.Cost Keyword.Keyword -> [Filter.Filter Keyword.Keyword] -> EntryRiders.EntryRiders Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card) -> Maybe Zone.Zone -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+swappingIn cost fighting riders origin =
   let returned =
         ReturnPermanents.MkReturnPermanents
           { ReturnPermanents.count = CostAmount.Fixed 1,
             ReturnPermanents.whichPermanents =
               Filter.And
-                [ Filter.HasCardType CardType.Creature,
-                  Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You),
-                  Filter.IsAttacking Nothing,
-                  Filter.HasBlockStatus BlockStatus.Unblocked
-                ]
+                ( [ Filter.HasCardType CardType.Creature,
+                    Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+                  ]
+                    <> fighting
+                )
           }
       effect =
         Effect.MoveToZone
           MoveToZone.MkMoveToZone
             { MoveToZone.ref = ObjectRef.InSlot Binding.triggerSource,
               MoveToZone.zone = Zone.Battlefield,
-              MoveToZone.riders =
-                EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just (EntryAttack.SameAs Binding.returnedPermanent)},
+              MoveToZone.riders = riders,
               MoveToZone.slot = Nothing,
-              MoveToZone.origin = case variant of
-                NinjutsuVariant.Plain -> Just Zone.Hand
-                NinjutsuVariant.Commander -> Nothing
-                NinjutsuVariant.FixedCommander -> Nothing,
+              MoveToZone.origin = origin,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
               MoveToZone.piling = Piling.Unpiled
@@ -2305,6 +2334,7 @@ numberOf keyword = case keyword of
   Keyword.Fortify _ -> Nothing
   Keyword.AuraSwap _ -> Nothing
   Keyword.Ninjutsu _ -> Nothing
+  Keyword.Ustujnin _ -> Nothing
   Keyword.Splice _ -> Nothing
   Keyword.Hexproof _ -> Nothing
   Keyword.Landwalk _ -> Nothing
@@ -2369,6 +2399,7 @@ numberOf keyword = case keyword of
   Keyword.TrampleOverPlaneswalkers -> Nothing
   Keyword.Vigilance -> Nothing
   Keyword.Ward _ -> Nothing
+  Keyword.Aggressive -> Nothing
   Keyword.Banding -> Nothing
   Keyword.BandsWithOther _ -> Nothing
   Keyword.Flanking -> Nothing
@@ -4413,6 +4444,7 @@ statedZones keyword = case keyword of
     NinjutsuVariant.Plain -> Set.singleton Zone.Hand
     NinjutsuVariant.Commander -> Set.fromList [Zone.Hand, Zone.Command]
     NinjutsuVariant.FixedCommander -> Set.fromList [Zone.Hand, Zone.Command]
+  Keyword.Ustujnin _ -> Set.singleton Zone.Hand
   Keyword.Specialize spec | Specialize.fromGraveyard spec -> Set.fromList [Zone.Battlefield, Zone.Graveyard]
   _ -> Set.empty
 
@@ -4439,6 +4471,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Ascend -> True
   Keyword.AuraSwap _ -> True
   Keyword.Backup _ -> True
+  Keyword.Aggressive -> True
   Keyword.Banding -> True
   Keyword.BandsWithOther _ -> True
   Keyword.BattleCry -> True
@@ -4630,6 +4663,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Mayhem _ -> False
   Keyword.Miracle _ -> False
   Keyword.Ninjutsu _ -> False
+  Keyword.Ustujnin _ -> False
   Keyword.Plot _ -> False
   Keyword.Recover _ -> False
   Keyword.Reinforce {} -> False
@@ -4858,6 +4892,7 @@ familyOf keyword = case keyword of
   Keyword.Fortify _ -> Just KeywordFamily.Fortify
   Keyword.AuraSwap _ -> Just KeywordFamily.AuraSwap
   Keyword.Ninjutsu _ -> Just KeywordFamily.Ninjutsu
+  Keyword.Ustujnin _ -> Just KeywordFamily.Ustujnin
   Keyword.Splice _ -> Just KeywordFamily.Splice
   Keyword.Hexproof _ -> Just KeywordFamily.Hexproof
   Keyword.Landwalk _ -> Just KeywordFamily.Landwalk
@@ -4952,6 +4987,7 @@ familyOf keyword = case keyword of
   Keyword.TrampleOverPlaneswalkers -> Just KeywordFamily.Trample
   Keyword.Vigilance -> Nothing
   Keyword.Ward _ -> Just KeywordFamily.Ward
+  Keyword.Aggressive -> Nothing
   Keyword.Banding -> Nothing
   Keyword.BandsWithOther _ -> Just KeywordFamily.BandsWithOther
   Keyword.Flanking -> Nothing

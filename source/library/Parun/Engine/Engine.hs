@@ -21,6 +21,7 @@ import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
+import qualified Parun.Engine.AddedPhases as AddedPhases
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Binding as Binding
@@ -2907,7 +2908,7 @@ endPhase ending = do
   -- CR 511.3, at the END of the end of combat step and not in
   -- runTurnBasedActions: creatures stay attacking for the whole step, its
   -- priority round included.
-  Monad.when (ending == PhaseSelector.CombatPhase) (State.modify' Combat.clearCombat)
+  Monad.when (ending == PhaseSelector.CombatPhase) (State.modify' (AddedPhases.aggressive . Combat.clearCombat))
 
 runStepThatBegan :: Phase.Phase -> Game.Type.Game ()
 runStepThatBegan phase = startStep phase >>= finishBegunStep

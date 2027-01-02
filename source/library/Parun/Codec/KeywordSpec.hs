@@ -293,6 +293,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (ward 2)
       " {\"type\":\"Ward\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}} "
     Spec.assertBool s (Codec.encode Keyword.codec (ward 2) /= Codec.encode Keyword.codec (flashbackOf 2)) "the same cost under two keywords encodes differently"
+  Spec.it s "Aggressive" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Aggressive
+      " {\"type\":\"Aggressive\"} "
   Spec.it s "Banding" $
     CommonSpec.assertCodec
       s
@@ -1855,6 +1861,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Keyword.Transfigure cost)
       " {\"type\":\"Transfigure\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
     Spec.assertBool s (Codec.encode Keyword.codec (Keyword.Transmute cost) /= Codec.encode Keyword.codec (Keyword.Transfigure cost)) "CR 702.53a is not CR 702.71a"
+  Spec.it s "Ustujnin carries its cost" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Ustujnin (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []))
+      " {\"type\":\"Ustujnin\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   Spec.it s "Specialize carries its cost and the card for each color" $
     CommonSpec.assertCodec
       s
