@@ -523,7 +523,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         table = Map.fromList [(Text.pack "GK1", Map.fromList [marked "76" (Just "golgari"), marked "127" (Just "selesnya")]), (Text.pack "RAV", Map.fromList [marked "1" (Just "golgari"), marked "2" Nothing])]
         registry :: Registry.Registry IO
         sets = Map.fromList [(Text.pack "RAV", SetEntry.MkSetEntry (Text.pack "Ravnica: City of Guilds") (Text.pack "2005-10-07") (Text.pack "expansion") False), (Text.pack "UNH", SetEntry.MkSetEntry (Text.pack "Unhinged") (Text.pack "2004-11-19") (Text.pack "funny") False)]
-        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table, PrintingTable.sets = sets, PrintingTable.art = PrintingArt.empty {PrintingArt.credits = Seq.fromList (fmap (Set.fromList . fmap Text.pack) [["Zoltan Boros", "Gabor Szikszai"], ["Zoltan Boros"]])}}) (Registry.registryOver "" [])
+        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table, PrintingTable.sets = sets, PrintingTable.art = PrintingArt.empty {PrintingArt.credits = Seq.fromList (fmap (Set.fromList . fmap Text.pack) [["Zoltan Boros", "Gabor Szikszai"], ["Gabor Szikszai"]])}}) (Registry.registryOver "" [])
         offered quality = Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferencePrinted quality}
         known = Map.fromList . fmap (Bifunctor.bimap Text.pack Text.pack)
     watermarks <- offered PrintedQuality.Watermark
