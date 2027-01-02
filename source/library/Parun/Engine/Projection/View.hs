@@ -2748,9 +2748,13 @@ totalPT base donor pc =
 -- other two as withTotal does.
 withCombined :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withCombined donor base
-  | isUncombined base && isHost donor = withAugment 0 donor base
-  | isUncombined donor && isHost base = withAugment 0 base donor
+  | augments base donor = withAugment 0 donor base
+  | augments donor base = withAugment 0 base donor
   | otherwise = withTotal donor base
+
+-- Is the first a card with augment for the second, a host, to take?
+augments :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> Bool
+augments card host = isUncombined card && isHost host
 
 isHost :: PC.ProjectedCharacteristics -> Bool
 isHost = Set.member (Supertype.Unlisted UnlistedSupertype.Host) . PC.supertypes

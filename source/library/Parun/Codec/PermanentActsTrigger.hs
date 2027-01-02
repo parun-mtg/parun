@@ -27,8 +27,8 @@ import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 -- Refuses TurnFaceUp, which Parun.Types.TriggerCondition's TurnedFaceUp
 -- watches.
 --
--- Unprinted: a payer beside an action nobody pays for, which no event would
--- match.
+-- Unprinted: a payer beside an action no player is named for, which no event
+-- would match.
 codec :: Codec.Codec PermanentActsTrigger.PermanentActsTrigger
 codec =
   Fields.objectWith (payerOnPayment Monad.>=> notTurnedFaceUp) $
@@ -48,8 +48,8 @@ codec =
 payerOnPayment :: PermanentActsTrigger.PermanentActsTrigger -> Either Text.Text PermanentActsTrigger.PermanentActsTrigger
 payerOnPayment watched =
   let acted = PermanentActsTrigger.acted watched
-   in if Maybe.isJust (PermanentActed.payer acted) && Foldable.notElem (PermanentActed.action acted) [PermanentAction.Type.PayEcho, PermanentAction.Type.PayCumulativeUpkeep]
-        then Left (Text.pack "PermanentActs: a payer beside an action nobody pays for is unprinted and not supported")
+   in if Maybe.isJust (PermanentActed.payer acted) && Foldable.notElem (PermanentActed.action acted) [PermanentAction.Type.PayEcho, PermanentAction.Type.PayCumulativeUpkeep, PermanentAction.Type.Mutate, PermanentAction.Type.Augment]
+        then Left (Text.pack "PermanentActs: a payer beside an action no player is named for is unprinted and not supported")
         else Right watched
 
 notTurnedFaceUp :: PermanentActsTrigger.PermanentActsTrigger -> Either Text.Text PermanentActsTrigger.PermanentActsTrigger

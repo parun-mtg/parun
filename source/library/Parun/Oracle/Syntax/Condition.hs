@@ -115,6 +115,7 @@ import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnsSince as TurnsSince
+import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -872,7 +873,10 @@ ofNamed =
         _ -> Monad.mfilter (token . snd) (past c)
       -- One that has left was no token all the same (CR 603.4).
       token f = f == Filter.Not Filter.IsToken
-      standing_ = Grammar.choice [described "" (Reference.pronoun "it's "), described " is " Reference.that, denying "" (Reference.pronoun "it isn't "), Syntax.Scope.rarely (denying "" (Reference.pronoun "it's not ")), denying " isn't " Reference.that, akin]
+      standing_ = Grammar.choice [described "" (Reference.pronoun "it's "), described " is " Reference.that, denying "" (Reference.pronoun "it isn't "), Syntax.Scope.rarely (denying "" (Reference.pronoun "it's not ")), denying " isn't " Reference.that, akin, augmentable]
+      -- Success!, Really Epic Punch: the one "or" across a supertype and a keyword.
+      augmentable :: Grammar (SlotName.SlotName, Filter.Filter Keyword.Keyword)
+      augmentable = Grammar.both (another (Reference.pronoun "it's ")) (Grammar.exactly "a host or has augment" (Filter.Or [Filter.HasSupertype (Supertype.Unlisted UnlistedSupertype.Host), Filter.HasKeywordFamily KeywordFamily.Augment]))
       -- Nothing is said to share with itself.
       akin = Grammar.admitting (const (\(slot, f) -> Foldable.notElem (Noun.likenessOf f) [Nothing, Just (Anchor.Bound Nothing slot)])) (Grammar.both (another (Grammar.choice [Reference.pronoun "it", Reference.that])) (Noun.akinAs " shares " " doesn't share "))
       denying verb = Grammar.embed (fmap Filter.Not) (traverse (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)) . described verb
