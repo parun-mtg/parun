@@ -30,4 +30,6 @@ data FaceDownReason
     CastFaceDown
   | -- | CR 702.106a: a hidden agenda's conspiracy card, whose own way back up is CR 702.106c.
     HiddenAgenda
+  | -- | Command From the Shadows: a commander secret in the command zone until first cast or revealed.
+    SecretCommander
   deriving (Bounded, Enum, Eq, Ord, Show)

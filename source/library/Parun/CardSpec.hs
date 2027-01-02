@@ -748,6 +748,7 @@ vanillaFace name typeLine =
       Face.canBeYourCommander = False,
       Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
+      Face.hidesCommanders = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
@@ -1068,7 +1069,7 @@ objectRefPositions =
         ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (plantedRef "ps") (Set.singleton StickerKind.Art) Nothing False Nothing False (Just (plantedRef "ps-from"))), [plantedRef "ps", plantedRef "ps-from"]),
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (PlayerRef.Relative PlayerRelation.You) (plantedRef "so")), [plantedRef "so"]),
         ("exchange-ownership", Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership (plantedRef "eo") (plantedRef "ep")), [plantedRef "eo", plantedRef "ep"]),
-        ("exchange-card-zones", Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (plantedRef "ec") (ObjectRef.ChosenCardInHand handChoice)), [plantedRef "ec", ObjectRef.ChosenCardInHand handChoice]),
+        ("exchange-card-zones", Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (plantedRef "ec") (ObjectRef.ChosenCardInHand handChoice) False), [plantedRef "ec", ObjectRef.ChosenCardInHand handChoice]),
         ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc")) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False False Nothing Nothing), [plantedRef "oc"]),
         ("offer-cast-targeting", Effect.OfferCast (OfferCast.MkOfferCast (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "oct")))) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False False (Just (plantedRef "oct-aim")) Nothing), [plantedRef "oct", plantedRef "oct-aim"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedRef "gp"]),
@@ -4539,6 +4540,7 @@ domainFilters domain = case domain of
   CopyDomain.InZone _ -> []
   CopyDomain.InPile pile -> [Filter.Type.IsExiledWithSource pile]
   CopyDomain.InSlot _ -> []
+  CopyDomain.FlipHalf -> []
 
 -- CR 601.3's pool as the atom selecting the same cards: none for the whole zone,
 -- nor for ExiledByYou or TopCard, which no Filter atom states.
@@ -6285,7 +6287,7 @@ effectFilters effect = case effect of
   Effect.ExchangeLifeTotals _ -> []
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) -> frame Unframed (durationFilters duration) <> frame SourceHostFramed (foldMap objectRefFilters (foldMap Resolve.exchangedObjectRefs [one, other]))
   Effect.ExchangeZones _ -> []
-  Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> frame SourceHostFramed (objectRefFilters one <> objectRefFilters other)
+  Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other _) -> frame SourceHostFramed (objectRefFilters one <> objectRefFilters other)
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.LoseGame {} -> []
   Effect.WinGame {} -> []

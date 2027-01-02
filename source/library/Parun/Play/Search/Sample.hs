@@ -21,6 +21,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Choice as Event
@@ -84,9 +85,10 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- what the viewer remembers, the viewer, the world so far and the owner, the
 -- world with every printing the deal names interned and the contents to deal
 -- onto that owner's 'unseen' objects, in their order, any object past the
--- last keeping its own; and the conspiracies with a hidden agenda any owner may
--- have face down (CR 315.2), Nothing where each owner's list is known.
-data Prior = MkPrior (forall m. (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])) (Maybe [Printing.Printing])
+-- last keeping its own; and the conspiracies with a hidden agenda (CR 315.2) and
+-- the commanders any owner may have face down, Nothing where each owner's list
+-- is known.
+data Prior = MkPrior (forall m. (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])) (Maybe ([Printing.Printing], [Printing.Printing]))
 
 -- | What a card object is, apart from where it sits: the card behind it and
 -- its identity (CR 108.3).
@@ -110,10 +112,11 @@ known =
 -- own cards dealt as 'known' deals them, and each other owner's from one deck
 -- drawn by its 'posterior' given what the viewer 'seen' of theirs, less those
 -- cards, with the 'loose' ones, shuffled, and once that runs short from
--- the whole deck shuffled. `conspiracies` are those with a hidden agenda, which
--- no meta's deck says it plays.
+-- the whole deck shuffled. `concealed` are the cards that may lie face down in a
+-- command zone: conspiracies with a hidden agenda, which no meta's deck says it
+-- plays, and commanders.
 inferred :: [Printing.Printing] -> NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck) -> Prior
-inferred conspiracies meta =
+inferred concealed meta =
   let deal :: (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])
       deal memory viewer gs owner =
         let MkPrior ownList _ = known
@@ -127,7 +130,7 @@ inferred conspiracies meta =
                 rest <- Generator.shuffle (spread (remainder (Deck.cards deck) shown) <> spread loosened)
                 whole <- Generator.shuffle (spread (Deck.cards deck))
                 pure (dealtAs gs (zip dealtOnto (rest <> foldMap (NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty whole))))
-   in MkPrior deal (Just conspiracies)
+   in MkPrior deal (Just (List.partition (Maybe.isJust . agendaNames) concealed))
 
 -- | A format's pool, for lists not known and no meta to infer them from, each
 -- candidate a printing in it or Nothing for one not: the viewer's own cards
@@ -135,9 +138,9 @@ inferred conspiracies meta =
 -- shuffled, then each a printing of the pool drawn evenly and independently,
 -- blind to what they showed and to any copy limit. A candidate drawn that is
 -- not one is drawn again, so a candidate is read only once drawn. Nothing
--- when no candidate is a printing. `conspiracies` are as 'inferred' has them.
+-- when no candidate is a printing. `concealed` are as 'inferred' has them.
 pooled :: [Printing.Printing] -> Seq.Seq (Maybe Printing.Printing) -> Maybe Prior
-pooled conspiracies candidates =
+pooled concealed candidates =
   let draw :: (Monad m) => State.StateT Generator.Type.Generator m Printing.Printing
       draw = Generator.between 0 (Natural.length candidates - 1) >>= maybe draw pure . Seq.index candidates . Natural.toIntSaturating
       deal :: (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])
@@ -150,7 +153,7 @@ pooled conspiracies candidates =
                 rest <- Generator.shuffle (spread (Map.findWithDefault Map.empty owner (loose memory)))
                 drawn <- Monad.replicateM (Foldable.length dealtOnto - Foldable.length rest) draw
                 pure (dealtAs gs (zip dealtOnto (rest <> drawn)))
-   in if Foldable.any Maybe.isJust candidates then Just (MkPrior deal (Just conspiracies)) else Nothing
+   in if Foldable.any Maybe.isJust candidates then Just (MkPrior deal (Just (List.partition (Maybe.isJust . agendaNames) concealed))) else Nothing
 
 -- | The world with each printing dealt interned, and the contents to deal
 -- onto each object, its identity kept.
@@ -377,17 +380,18 @@ remembering keep =
 
 -- | A world `viewer` cannot tell from `gs`: each owner's unseen objects dealt
 -- the prior's contents, one each, every id staying where it is, their face-down
--- conspiracies ('agendasDealt') and secret choices ('secretsDealt',
--- 'listsDealt', 'marksDealt') dealt anew,
--- and each ability on the stack it is not shown ('blanked') doing nothing. Following
+-- conspiracies ('agendasDealt'), secret commanders ('commandersDealt') and
+-- secret choices ('secretsDealt', 'listsDealt', 'marksDealt') dealt anew, and
+-- each ability on the stack it is not shown ('blanked') doing nothing. Following
 -- Magarena's showRandomizedHiddenCards (docs/prior-art-lessons.md, 10.3).
 -- Parun.SearchSampleSpec proves the viewer's view is unchanged.
 sample :: (Monad m) => Prior -> Memory -> PlayerId.PlayerId -> GameState.GameState -> State.StateT Generator.Type.Generator m GameState.GameState
-sample (MkPrior prior conspiracies) memory viewer gs =
+sample (MkPrior prior concealed) memory viewer gs =
   Foldable.foldlM
     ( \world owner -> do
         (dealing, dealt) <- prior memory viewer world owner
-        agendasDealt conspiracies memory viewer (holding (zip (unseen memory viewer world owner) dealt) dealing) owner
+        agendasDealt (fmap fst concealed) memory viewer (holding (zip (unseen memory viewer world owner) dealt) dealing) owner
+          >>= \world' -> commandersDealt (fmap snd concealed) memory viewer world' owner
     )
     -- CR 733.2a: a playout proposes no shortcut, so none is looked for.
     (blanked viewer (Limit.under ((MatchScope.limits (GameState.match gs)) {Limits.repeats = 0}) gs))
@@ -400,20 +404,35 @@ sample (MkPrior prior conspiracies) memory viewer gs =
 holding :: [(ObjectId.ObjectId, Contents)] -> GameState.GameState -> GameState.GameState
 holding dealt gs = gs {GameState.objects = Foldable.foldl' (\objects (oid, contents) -> Map.adjust (\target -> target {Object.source = fst contents, Object.identity = snd contents}) oid objects) (GameState.objects gs) dealt}
 
--- | CR 315.7: `owner`'s face-down conspiracies `viewer` may not look at and does
--- not remember.
-agendas :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
-agendas memory viewer gs owner =
+-- | `owner`'s cards face down in the command zone in this way that `viewer` may
+-- not look at and does not remember.
+concealedFrom :: (ObjectId.ObjectId -> GameState.GameState -> Bool) -> Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+concealedFrom way memory viewer gs owner =
   filter
-    (\oid -> Conspiracy.isFaceDownConspiracy oid gs && Map.notMember oid (remembered memory) && Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible)
+    (\oid -> way oid gs && Map.notMember oid (remembered memory) && Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible)
     (Engine.Game.zoneMembers Zone.Command owner gs)
 
--- | The world with `owner`'s 'agendas' dealt anew: each one of `conspiracies`,
--- evenly, or with Nothing their own, shuffled with those with a hidden agenda
--- left in their sideboard (CR 315.2); and each naming nonland cards drawn from
--- the owner's in that world, none twice (CR 702.106f).
+-- | The world with `owner`'s secret commanders dealt anew, each still their
+-- commander: each one of `commanders`, evenly, or with Nothing their own
+-- shuffled.
+commandersDealt :: (Monad m) => Maybe [Printing.Printing] -> Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m GameState.GameState
+commandersDealt commanders memory viewer gs owner = case concealedFrom Commander.isSecret memory viewer gs owner of
+  [] -> pure gs
+  oids -> do
+    let own = Maybe.mapMaybe (\oid -> fmap (\object -> (Object.source object, Object.identity object)) (Engine.Game.lookupObject oid gs)) oids
+    case commanders >>= NonEmpty.nonEmpty of
+      Nothing -> fmap (\contents -> holding (zip oids contents) gs) (Generator.shuffle own)
+      Just candidates -> do
+        dealt <- traverse (const (Generator.pick candidates)) oids
+        let (dealing, contents) = dealtAs gs (zip oids dealt)
+        pure (holding (zip oids contents) dealing)
+
+-- | The world with `owner`'s face-down conspiracies (CR 315.7) dealt anew:
+-- each one of `conspiracies`, evenly, or with Nothing their own, shuffled with
+-- those with a hidden agenda left in their sideboard (CR 315.2); and each naming
+-- nonland cards drawn from the owner's in that world, none twice (CR 702.106f).
 agendasDealt :: (Monad m) => Maybe [Printing.Printing] -> Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m GameState.GameState
-agendasDealt conspiracies memory viewer gs owner = case agendas memory viewer gs owner of
+agendasDealt conspiracies memory viewer gs owner = case concealedFrom Conspiracy.isFaceDownConspiracy memory viewer gs owner of
   [] -> pure gs
   oids -> do
     let own = Maybe.mapMaybe (\oid -> Engine.Game.lookupObject oid gs >>= \object -> printingOf object gs) oids

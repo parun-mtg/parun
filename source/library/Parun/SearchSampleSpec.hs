@@ -28,6 +28,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Choice as Event
@@ -265,13 +266,36 @@ spec s registry =
               either' card = [([card], Set.singleton (named "Grizzly Bears")), ([card], Set.singleton (named "Centaur Courser"))]
           fromList <- dealt Sample.known Sample.blank viewer
           Spec.assertEqWith s "their list known, it or the agenda in their sideboard, naming their nonland cards" fromList (Set.fromList (([bond], Set.fromList [named "Grizzly Bears", named "Centaur Courser"]) : either' favor))
-          prior <- maybe (Spec.assertFailure s "a pool") pure (Sample.pooled (Command.agendasAmong (fmap (Just . Printing.card) [action, backup, courser])) (Seq.singleton (Just bears)))
+          prior <- maybe (Spec.assertFailure s "a pool") pure (Sample.pooled (Command.concealableAmong (fmap (Just . Printing.card) [action, backup, courser])) (Seq.singleton (Just bears)))
           fromPool <- dealt prior Sample.blank viewer
           Spec.assertEqWith s "their list not known, any agenda, naming the cards that world deals them" fromPool (Set.singleton ([action], Set.singleton (named "Grizzly Bears")))
           toOwner <- dealt Sample.known Sample.blank S.bob
           Spec.assertEqWith s "its own to its controller" toOwner kept
           remembering <- dealt Sample.known Sample.blank {Sample.remembered = Map.singleton oid (S.bob, Zone.Command, favor)} viewer
           Spec.assertEqWith s "and to a viewer who saw it" remembering kept
+
+        Spec.it s "a sampled world deals an opponent's secret commanders anew, each still their commander" $ do
+          let printing = S.printingOf s registry
+          isamaru <- printing "Isamaru, Hound of Konda"
+          rograkh <- printing "Rograkh, Son of Rohgahh"
+          edgar <- printing "Edgar Markov"
+          bears <- printing "Grizzly Bears"
+          let (one, g1) = S.addObjectIn Zone.Command isamaru S.bob (Setup.emptyGame S.bothPlayers)
+              (two, g2) = S.addObjectIn Zone.Command rograkh S.bob g1
+              gs = Commander.hideAll (Commander.promote two (Commander.promote one g2))
+              dealt prior pid = do
+                worlds <- sampledFor s prior Sample.blank pid gs
+                Foldable.for_ worlds $ \world -> do
+                  Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat pid) world) (PlayerView.viewFor (Viewpoint.Seat pid) gs)
+                  Spec.assertEqWith s "both secret commanders" (Foldable.length (Commander.secretsOf S.bob world)) 2
+                pure (Set.fromList (fmap (\world -> printingsOf world [one, two]) worlds))
+          fromList <- dealt Sample.known viewer
+          Spec.assertEqWith s "their list known, either way round" fromList (Set.fromList [[isamaru, rograkh], [rograkh, isamaru]])
+          prior <- maybe (Spec.assertFailure s "a pool") pure (Sample.pooled (Command.concealableAmong (fmap (Just . Printing.card) [edgar, bears])) (Seq.singleton (Just bears)))
+          fromPool <- dealt prior viewer
+          Spec.assertEqWith s "their list not known, any card that can be a commander" fromPool (Set.singleton [Printing.ofCard (Printing.card edgar), Printing.ofCard (Printing.card edgar)])
+          toOwner <- dealt Sample.known S.bob
+          Spec.assertEqWith s "its own to its owner" toOwner (Set.singleton [isamaru, rograkh])
 
         Spec.it s "a meta's posterior moves to the deck playing a card the opponent showed, once they show it" $ do
           (bear, meta) <- bearsOrCoursers s registry

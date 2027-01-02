@@ -44,6 +44,7 @@ import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Switch as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
@@ -577,12 +578,15 @@ exchangeZones settle resolution (ExchangeZones.MkExchangeZones player exchanged)
 -- zone (CR 400.11), it is brought in where `other` was, and `other` is put
 -- outside the game (the scenarios named wizened-arbiter-*).
 --
+-- `inPlace` is Mary O'Kill's switch (Event.switch), which asks for no one owner
+-- and moves the permanent nowhere.
+--
 -- Implementation-defined: a library card from neither end of its library, which
 -- LibraryPosition cannot name, sends the other card to the bottom. CR 701.12d
 -- names no position, and no printed card exchanges with a card inside a
 -- library.
 exchangeCardZones :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeCardZones.ExchangeCardZones -> Game.Type.Game ()
-exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZones one other) = do
+exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZones one other inPlace) = do
   ones <- Common.askingObjects Common.Present Nothing resolution chosen one
   current <- State.get
   case ListUtils.nubOrd ones of
@@ -619,6 +623,7 @@ exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZone
           outside = Map.member a (GameState.outsideFinds before)
       case ListUtils.nubOrd others of
         [b]
+          | inPlace -> Monad.when (zoneOf a == Just Zone.Battlefield && zoneOf b == Just Zone.Hand) (Event.switch a b)
           | a /= b,
             Common.exchangeable b before,
             Just zoneA <- zoneOf a,
@@ -1723,7 +1728,8 @@ reveal resolution chosen (Reveal.MkReveal ref mSlot revealer) = do
   named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   let -- A named revealer shows every card: Prophecy's "reveal the top card of
       -- target opponent's library" is its controller's reveal (CR 608.2c).
-      -- Unnamed, a card in a hand or a library is shown by its owner; one
+      -- Unnamed, a card in a hand or a library, or a player's commander, is
+      -- shown by its owner; one
       -- picked "from among them" by the resolving controller
       -- (data/scenarios/aven-windreader-reveals-the-top-card-of-target-players-library.json,
       -- data/scenarios/prophecy-reveals-an-opponents-top-land-gains-one-and-draws-at-the-next-upkeep.json).
@@ -1731,6 +1737,7 @@ reveal resolution chosen (Reveal.MkReveal ref mSlot revealer) = do
       shower oid = case (stated, ref, Game.lookupObject oid gs) of
         (pid : _, _, _) -> pid
         (_, ObjectRef.ChosenCardFromAmong {}, _) -> Resolution.controller resolution
+        (_, ObjectRef.EachCommander _, Just obj) -> Object.owner obj
         (_, _, Just obj) | Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Library] -> Object.owner obj
         _ -> Resolution.controller resolution
   Foldable.traverse_ (\oid -> Event.revealResolving (Resolution.resolving resolution) (shower oid) oid) named

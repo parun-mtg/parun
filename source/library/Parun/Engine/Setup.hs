@@ -17,6 +17,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Bank as Bank
+import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Commander.Designation as Designation
@@ -82,6 +83,7 @@ import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PregameExile as PregameExile
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RestartSignal as RestartSignal
@@ -566,7 +568,12 @@ newGame perform matchup = Restart.untilDecided $ do
   -- replay starts, shows every library.
   communal <- State.gets (GameSettings.singlePlanarDeck . MatchScope.settings . GameState.match)
   let ownDecks = filter (\kind -> not (communal && kind == SideDeck.Planar)) [minBound .. maxBound]
-  Foldable.for_ (NonEmpty.toList matchup) (\(pid, deck) -> Restart.forPlayer pid () (createDeck pid deck))
+  -- Command From the Shadows, whoever brought it: a commander is turned down
+  -- before the next player is asked anything.
+  let secretly = Foldable.any (Foldable.any (Face.hidesCommanders . Engine.Card.frontFace . Printing.card) . Map.keys . Deck.conspiracies . snd) matchup
+  Foldable.for_ (NonEmpty.toList matchup) $ \(pid, deck) -> Restart.forPlayer pid () $ do
+    createDeck pid deck
+    Monad.when secretly (State.modify' Commander.hideAll)
   State.modify' commandStartingLife
   -- CR 809.4 and CR 808.4, ahead of CR 103.1c's claim.
   randomEmperorFirst
@@ -834,6 +841,8 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
               TurnRegisters.stackedIn = Map.empty
             }
       }
+  -- Secret again until first cast in this game, as a hidden agenda is.
+  State.modify' Conspiracy.keepCommandersSecret
   -- CR 728.1 / 103.2e / 315.2: the new game places its conspiracies again,
   -- before decks are shuffled, so one turned face up in the restarted game goes
   -- back face down and CR 702.106a asks a fresh name
@@ -841,6 +850,7 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
   Foldable.for_ owners $ \pid -> do
     Foldable.for_ (filter (\oid -> fmap Object.owner (Map.lookup oid rebuilt) == Just pid) (Set.toAscList conspiracyIds)) (Restart.forPlayer pid () . Conspiracy.hideAgenda pid)
     Restart.forPlayer pid () (chooseConspiracies pid)
+    State.modify' Conspiracy.keepCommandersSecret
     Restart.forPlayer pid () (exileBeforeShuffling pid)
   -- CR 103.1c after CR 728.1a's determination: a conspiracy stays in the
   -- command zone through a restart (CR 315.3), so it claims again.

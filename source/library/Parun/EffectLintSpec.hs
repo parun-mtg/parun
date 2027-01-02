@@ -2004,8 +2004,8 @@ effectObjectRefs effect =
         Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other _) -> read_ (foldMap Resolve.exchangedObjectRefs [one, other])
         Effect.ExchangeZones {} -> []
         -- The aura swap's hand card (CR 702.65a) is the one question a gameplay
-        -- test asks there, and only on the second side.
-        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> [([], one), ([CardInHand], other)]
+        -- test asks on the second side, and Mary O'Kill's permanent on the first.
+        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other inPlace) -> [(if inPlace then [OnePermanent] else [], one), ([CardInHand], other)]
         Effect.SetLifeTotal {} -> []
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
