@@ -130,6 +130,10 @@ spec s =
           Spec.it s "leaves out a synthetic card" $ do
             Spec.assertEq s (fmap CardIndex.name (CardIndex.entryOf (card True "Instant"))) Nothing
 
+          Spec.it s "names a variant by its key, which a deck list finds it by" $ do
+            let json = "{\"faces\":[{\"name\":\"Probe\",\"typeLine\":{\"types\":[\"Instant\"]}}],\"variant\":\"playtest\"}"
+            Spec.assertEq s (fmap (Text.unpack . CardName.unwrap . CardIndex.name) (CardIndex.entryOf (decoded json))) (Just "Probe (playtest)")
+
           Spec.it s "CR 309.2 / 313.1 / 314.1 / 315.2 marks the cards the builder does not offer" $ do
             let marked kind = fmap CardIndex.buildable (CardIndex.entryOf (card False kind))
             Spec.assertEqWith s "not offered" (fmap marked ["Dungeon", "Vanguard", "Scheme"]) (replicate 3 (Just False))

@@ -739,6 +739,7 @@ vanillaFace name typeLine =
       Face.circles = 0,
       Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
+      Face.banned = False,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
@@ -834,6 +835,7 @@ splitCard =
     { Card.Type.layout = Layout.Split,
       Card.Type.synthetic = False,
       Card.Type.unCard = False,
+      Card.Type.variant = Nothing,
       Card.Type.faces = waxFace :| [waneFace]
     }
 
@@ -884,6 +886,7 @@ cardSpec s = Spec.describe s "Card" $ do
             { Card.Type.layout = Layout.Normal,
               Card.Type.synthetic = False,
               Card.Type.unCard = False,
+              Card.Type.variant = Nothing,
               Card.Type.faces = wax :| [wane]
             }
         named = CardName.MkCardName . Text.pack
@@ -6879,7 +6882,7 @@ faceFilters surveyed =
 -- A lint fixture built as a FACE, put back into the one-face card an
 -- Effect.Create's token payload has to be.
 oneFaced :: Face.Face Card.Type.Card -> Card.Type.Card
-oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
+oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.variant = Nothing, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
 
 -- CR 701.16a: do a face's Oracle text and its Create.investigate flags
 -- disagree, ability by ability? As many abilities outside reminder text say
