@@ -2590,6 +2590,7 @@ library
     Parun.Engine.Setup
     Parun.Engine.Shortcut
     Parun.Engine.Shown
+    Parun.Engine.Side
     Parun.Engine.Snapshot
     Parun.Engine.Soulbond
     Parun.Engine.SourceContext

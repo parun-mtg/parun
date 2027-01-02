@@ -875,6 +875,7 @@ filterChildren children predicate = case predicate of
   Filter.IsBlockPartnerOf anchor role -> fmap (\x -> Filter.IsBlockPartnerOf x role) (anchorChildren children anchor)
   Filter.BandmateOfSource -> pure predicate
   Filter.HasDesignation _ -> pure predicate
+  Filter.OnSideOfSource _ -> pure predicate
   Filter.HasCounters comparison operand kind -> Filter.HasCounters comparison <$> operandChildren children operand <*> counterKindChildren children kind
   Filter.HasCountersOfAnyKind -> pure predicate
   Filter.HasSticker _ -> pure predicate
@@ -1553,6 +1554,7 @@ effectChildren c effect = case effect of
   Effect.Untap ref -> fmap Effect.Untap (onObjectRef c ref)
   Effect.Detain ref -> fmap Effect.Detain (onObjectRef c ref)
   Effect.Goad ref -> fmap Effect.Goad (onObjectRef c ref)
+  Effect.ChooseSides ref -> fmap Effect.ChooseSides (onObjectRef c ref)
   Effect.Pair ref -> fmap Effect.Pair (onObjectRef c ref)
   Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext ref steps) -> fmap (\rewritten -> Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext rewritten steps)) (onObjectRef c ref)
   Effect.ReturnDuringNextUntap ref -> fmap Effect.ReturnDuringNextUntap (onObjectRef c ref)
@@ -3070,6 +3072,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.Riot -> pure rewrite
   EntryRewrite.ReadAhead -> pure rewrite
   EntryRewrite.Unleash -> pure rewrite
+  EntryRewrite.ChooseSide -> pure rewrite
   EntryRewrite.Sunburst -> pure rewrite
   EntryRewrite.ModularSunburst -> pure rewrite
   -- CR 702.54a: bloodthirst reads whether an opponent was dealt damage this turn.

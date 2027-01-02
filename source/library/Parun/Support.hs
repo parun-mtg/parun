@@ -2062,6 +2062,7 @@ stubView table oid =
                 Filter.paired = Nothing,
                 Filter.designations = Set.empty,
                 Filter.designationValues = Map.empty,
+                Filter.sides = Map.empty,
                 Filter.storedResults = Map.empty,
                 Filter.dieResult = Nothing,
                 Filter.classLevel = Nothing,

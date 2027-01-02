@@ -268,6 +268,7 @@ viewOfCardLapsed lapsed face =
           Filter.ringBearerFor = Nothing,
           Filter.paired = Nothing,
           Filter.designations = Set.empty,
+          Filter.sides = Map.empty,
           Filter.designationValues = Map.empty,
           Filter.storedResults = Map.empty,
           Filter.dieResult = Nothing,
@@ -762,6 +763,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.ringBearerFor = Game.lookupObject oid gs >>= Object.ringBearerFor,
       Filter.paired = Game.lookupObject oid gs >>= Object.paired,
       Filter.designations = maybe Set.empty Object.designations (Game.lookupObject oid gs),
+      Filter.sides = foldMap Object.sides (Game.lookupObject oid gs),
       -- CR 701.37c.
       Filter.designationValues = foldMap Object.designationValues (Game.lookupObject oid gs),
       -- CR 607.5: the results stored for the abilities layer 1a leaves it, so a

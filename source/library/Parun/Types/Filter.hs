@@ -59,6 +59,7 @@ import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
@@ -440,6 +441,8 @@ data Filter keyword
     BandmateOfSource
   | -- | It has this designation.
     HasDesignation Designation.Designation
+  | -- | It was put to this side of the source, which no rule defines (Object.sides).
+    OnSideOfSource SeatSide.SeatSide
   | -- | CR 122.1: its count of counters of this kind relates thus to the operand.
     --
     -- Unprinted: an operand other than Literal, EnclosingAmount or Own; a

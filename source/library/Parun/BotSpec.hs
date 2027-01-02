@@ -140,6 +140,7 @@ import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
@@ -781,6 +782,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "forages" (drawn (Prompt.ChooseForage decider S.alice oid)) (Set.fromList [ForageMode.ExileCards, ForageMode.SacrificeFood])
     Spec.assertEqWith s "parities" (drawn (Prompt.ChooseParity decider S.alice oid)) (Set.fromList [Parity.Even, Parity.Odd])
     Spec.assertEqWith s "mutate sides" (drawn (Prompt.ChooseMutateSide decider S.alice oid (ObjectId.MkObjectId 8))) (Set.fromList [MutateSide.Over, MutateSide.Under])
+    Spec.assertEqWith s "sides of a permanent" (drawn (Prompt.ChooseSide decider S.alice oid (ObjectId.MkObjectId 8))) (Set.fromList [SeatSide.Leftward, SeatSide.Rightward])
     Spec.assertEqWith s "library ends" (drawn (Prompt.ChooseLibraryEnd decider S.alice oid 0)) ends
     Spec.assertEqWith s "clashes" (drawn (Prompt.ChooseClash decider S.alice oid (ObjectId.MkObjectId 8) ((S.alice, ObjectId.MkObjectId 8) :| []) Seq.empty)) ends
     Spec.assertEqWith s "commanders" (drawn (Prompt.ReturnCommander decider S.alice oid Seq.empty)) (Set.fromList [CommandZoneDecision.Leaves, CommandZoneDecision.Returns])

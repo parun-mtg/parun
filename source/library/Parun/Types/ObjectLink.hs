@@ -3,6 +3,7 @@
 module Parun.Types.ObjectLink where
 
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.SeatSide as SeatSide
 
 -- | A relation from an object a seat sees to another, carried on the dependent
 -- end only (Parun.Types.ObjectView.links), but for a pairing, which each end
@@ -22,4 +23,6 @@ data ObjectLink
     PreparedCopyOf ObjectId.ObjectId
   | -- | CR 607.1d / 201.5a: an emblem or token that object's ability created.
     CreatedBy ObjectId.ObjectId
+  | -- | Put to this side of that permanent (Problematic Volcano).
+    SideOf SeatSide.SeatSide ObjectId.ObjectId
   deriving (Eq, Ord, Show)

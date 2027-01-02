@@ -2247,6 +2247,7 @@ headingOf naming shown request =
         "ChooseDungeon" -> Just (Text.pack "Choose a dungeon to venture into.")
         "ChooseAttackTarget" -> Just (Text.pack "Choose what " <> self <> Text.pack " attacks.")
         "ChooseMutateSide" -> Just (Text.pack "Put " <> self <> Text.pack " over or under " <> named "onto" <> Text.pack "?")
+        "ChooseSide" -> Just (Text.pack "Put " <> self <> Text.pack " to the left or right of " <> named "onto" <> Text.pack "?")
         "ChooseModes" -> Just (Text.pack "Choose modes for " <> self)
         "ChooseVote" -> Just $ case Protocol.field "voter" offer of
           Just voter | Offer.playerOf voter /= Just (Question.seat question) -> Text.pack "Choose " <> Offer.playerName naming voter <> Text.pack "'s vote for " <> self <> Text.pack "."

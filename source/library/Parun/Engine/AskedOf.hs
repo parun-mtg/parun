@@ -109,6 +109,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseX _ pid _ _ _ _ -> Just pid
   Prompt.ChooseEntwine _ pid _ _ -> Just pid
   Prompt.ChooseMutateSide _ pid _ _ -> Just pid
+  Prompt.ChooseSide _ pid _ _ -> Just pid
   Prompt.ChooseForage _ pid _ -> Just pid
   Prompt.ChooseLearn _ pid _ _ -> Just pid
   Prompt.ChooseTimeTravel _ pid _ _ -> Just pid
@@ -312,6 +313,7 @@ deciderOf prompt = case prompt of
   Prompt.CastWhileSearching decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseX decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseMutateSide decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseSide decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseForage decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseLearn decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseTimeTravel decider _ _ _ -> Just (Decider.unwrap decider)

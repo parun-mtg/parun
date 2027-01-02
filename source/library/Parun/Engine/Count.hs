@@ -2282,6 +2282,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- 608.2h's record.
       Filter.designations = Set.empty,
       Filter.designationValues = Map.empty,
+      -- Read only as blockers are declared, of permanents on the battlefield.
+      Filter.sides = Map.empty,
       Filter.storedResults = Map.empty,
       -- Object.die, no characteristic.
       Filter.dieResult = Nothing,

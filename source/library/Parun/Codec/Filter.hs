@@ -60,6 +60,7 @@ import qualified Parun.Codec.PlayerRole as PlayerRole
 import qualified Parun.Codec.ProducedType as ProducedType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
+import qualified Parun.Codec.SeatSide as SeatSide
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.StickerKind as StickerKind
 import qualified Parun.Codec.Subtype as Subtype
@@ -255,6 +256,7 @@ codec keywordCodec =
       Arm.nullary "BandmateOfSource" Filter.BandmateOfSource,
       Arm.payload "IsBlockPartnerOf" (blockPartnerOf (codec keywordCodec)) (uncurry Filter.IsBlockPartnerOf) (\x -> case x of Filter.IsBlockPartnerOf a r -> Just (a, r); _ -> Nothing),
       Arm.payload "HasDesignation" Designation.codec Filter.HasDesignation (\x -> case x of Filter.HasDesignation y -> Just y; _ -> Nothing),
+      Arm.payload "OnSideOfSource" SeatSide.codec Filter.OnSideOfSource (\x -> case x of Filter.OnSideOfSource y -> Just y; _ -> Nothing),
       Arm.payload "HasCounters" (hasCounters keywordCodec) (\(c, o, k) -> Filter.HasCounters c o k) (\x -> case x of Filter.HasCounters c o k -> Just (c, o, k); _ -> Nothing),
       Arm.nullary "HasCountersOfAnyKind" Filter.HasCountersOfAnyKind,
       Arm.payload "HasSticker" StickerKind.codec Filter.HasSticker (\x -> case x of Filter.HasSticker y -> Just y; _ -> Nothing),
@@ -570,6 +572,7 @@ tagOf x = case x of
   Filter.IsBlockPartnerOf {} -> "IsBlockPartnerOf"
   Filter.BandmateOfSource {} -> "BandmateOfSource"
   Filter.HasDesignation {} -> "HasDesignation"
+  Filter.OnSideOfSource {} -> "OnSideOfSource"
   Filter.HasCounters {} -> "HasCounters"
   Filter.HasCountersOfAnyKind {} -> "HasCountersOfAnyKind"
   Filter.HasSticker {} -> "HasSticker"

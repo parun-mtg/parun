@@ -95,6 +95,7 @@ import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
@@ -442,6 +443,10 @@ data Prompt r where
   -- The ObjectIds are the resolving spell and the creature. Never elided:
   -- CR 731.2a makes the two answers differ.
   ChooseMutateSide :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt MutateSide.MutateSide
+  -- | Which side of a permanent a creature goes to (Problematic Volcano).
+  --
+  -- The ObjectIds are the creature and the permanent.
+  ChooseSide :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt SeatSide.SeatSide
   -- | CR 701.61a: which half of forage the forager takes.
   --
   -- The ObjectId is the spell or ability resolving, or the one whose CR 602.1a

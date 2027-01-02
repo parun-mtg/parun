@@ -761,7 +761,9 @@ objectLinks gs oid =
       --   what is recorded is a value, a card's name or printing, a player or an
       --   amount, and no other object.
       Links.MkLinks _movedUntil haunting encoded _exiledWith _enteredWith _counteredWith _exilePiles _exiledBeforeGame _notes _notedCards _namedCopyChoices _cardsPlayed _damagePreventedBy = GameState.links gs
-   in Seq.fromList . Maybe.catMaybes $
+      -- The sides of each permanent still on the battlefield (Problematic Volcano).
+      sides = fmap (\(x, side) -> Just (ObjectLink.SideOf side x)) (filter (onBattlefield . fst) (Map.toList (foldMap Object.sides object)))
+   in Seq.fromList . Maybe.catMaybes . (<> sides) $
         [ fmap ObjectLink.ExiledWith (Exile.exiledWith oid gs),
           -- CR 610.3 / 610.4: the object returns the moment the permanent
           -- leaves, which its phasing out is not (CR 702.26d).

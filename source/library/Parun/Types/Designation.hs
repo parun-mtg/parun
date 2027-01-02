@@ -41,4 +41,6 @@ data Designation
     Sprocket2
   | -- | The Unstable FAQ's third sprocket, where the CRANK! counter starts.
     Sprocket3
+  | -- | It shared its feelings, which no rule defines (The Sad Creaturez).
+    SharedFeelings
   deriving (Bounded, Enum, Eq, Ord, Show)
