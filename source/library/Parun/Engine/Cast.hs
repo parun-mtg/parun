@@ -1433,7 +1433,7 @@ proposedUnder held pid oid castAs gs =
 -- cannot enumerate (CR 601.2b's X): a player who announced a prohibited
 -- candidate would lose the whole casting at CR 601.2e's check.
 --
--- The X search is told its candidate because CR 107.3b fixes X at 0 for one
+-- The X search is told its candidate because CR 107.3b fixes X for one
 -- that pays neither the mana cost nor an alternative cost including X. That
 -- also withholds such a candidate from a face printing a floor on X (CR 101.1,
 -- Face.minimumX; Mind Grind).
@@ -1464,7 +1464,7 @@ candidateChoice pid oid board candidate = case Cost.castChoice pid oid board of
 
 -- CR 601.3 / 601.2e: does the permission `way` (a castWays option) admit the
 -- spell `candidate` makes, on the board its choice produces? At the X `x` where
--- one is named, else at every X the candidate leaves; CR 107.3b's fixed 0
+-- one is named, else at every X the candidate leaves; CR 107.3b's fixed X
 -- either way
 -- (cr-601-3-molten-disaster-cast-through-fist-of-suns-is-not-cast-under-glarb).
 --
@@ -1539,7 +1539,7 @@ seededX mX oid board = case mX of
 -- the ones its targets fill at (data/scenarios/cast's "Stir the Grave is not
 -- offered where no X pays the cost and names a target"). `costXs` unchanged
 -- otherwise. The bound's are asked only of an X the caster announces: CR
--- 107.3b's fixed 0 and CR 107.3c's defined X are `costXs` already.
+-- 107.3b's fixed X and CR 107.3c's defined X are `costXs` already.
 --
 -- So where a permanent's protection or hexproof names a quality the X may give
 -- the spell (CR 702.16b / 202.3e): `aimedXs` samples it. Proved by
@@ -4465,9 +4465,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- Then CR 107.3c: an X the face's text defines is read here and
               -- once, and is the announcement, as is an X the chosen cost says
               -- (Cost.variableIs;
-              -- bringer-of-green-zeniths-twilight-cast-for-wubrg-*). Nor is "Choose X" asked
-              -- (Doomsday Confluence): the number of modes chosen is the only X
-              -- there is (Modal.announcedX).
+              -- bringer-of-green-zeniths-twilight-cast-for-wubrg-*). Nor is
+              -- "Choose X" asked (Doomsday Confluence): the number of modes
+              -- chosen is the only X there is (Modal.announcedX).
               announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid sid Nothing (Players.offer pid bestowedGs (PlayerSlot.players each))) (Face.chosenPlayer face)
               let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
                   defined = Foldable.asum [Cost.spellDefinedX (sequenceA =<< announcedPlayer) pid sid face bestowedGs, Cost.variableIs chargedCost]

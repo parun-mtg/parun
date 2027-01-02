@@ -357,9 +357,9 @@ insteadOfManaCost mana face =
       }
 
 -- CR 107.3b: `cost`, laid in place of the face's mana cost, with the X its kept
--- additional costs carry fixed, at 0 or at what the cost says X is
--- (variableIs), where the face's mana cost has an {X} and
--- `cost`'s mana has none (the scenario
+-- additional costs carry fixed, at 0 or at what the cost says X is (variableIs,
+-- a regression fence), where the face's mana cost has an {X} and `cost`'s mana
+-- has none (the scenario
 -- bond-of-agony-cast-free-under-omniscience-pays-no-life). A face without {X}
 -- keeps its X, and so does a face whose text defines it (CR 107.3c;
 -- permissionCost names the proof).
@@ -367,12 +367,15 @@ fixedXUnlessPaid :: Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cos
 fixedXUnlessPaid face cost = if choosesX face && not (manaHasVariable cost) then CostAmount.Engine.substituteAnnounced Binding.variableX (Maybe.fromMaybe 0 (variableIs cost)) cost else cost
 
 -- CR 107.3b: the optional additional cost `extra` as a cast paying `paying`
--- owes it, its X fixed at 0, or at what `paying` says X is, where the face's mana cost has an {X} and `paying`
--- has none anywhere. An X the paid cost names outside its mana (Conflagrate's
--- flashback discard) is announced and shared (CR 107.3a). The scenarios
--- a-blaze-cast-free-under-djinn-illuminatus-replicates-for-red-alone and
+-- owes it, its X fixed at 0, or at what `paying` says X is (variableIs), where
+-- the face's mana cost has an {X} and `paying` has none anywhere. An X the paid
+-- cost names outside its mana (Conflagrate's flashback discard) is announced
+-- and shared (CR 107.3a). The scenarios
+-- a-blaze-cast-free-under-djinn-illuminatus-replicates-for-red-alone,
+-- twenty-lessons-casts-fractal-summoning-replicated-at-x-3-through-djinn-illuminatus
+-- and
 -- conflagrate-flashed-back-under-djinn-illuminatus-replicates-at-the-announced-x
--- prove both.
+-- prove all three.
 additionalAtX :: Maybe (Face.Face card) -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 additionalAtX face paying extra = if maybe False choosesX face && not (hasVariable paying) then substituteX (Maybe.fromMaybe 0 (variableIs paying)) extra else extra
 
@@ -2432,9 +2435,9 @@ hasVariable cost = manaHasVariable cost || Foldable.any CostAmount.Engine.compon
 
 -- CR 107.3b, asked of ONE of CR 601.2b's candidates: whether announcing this
 -- cost leaves X the caster's to name or fixes it, at 0 or at what the cost says
--- it is (variableIs). The predicate
--- Cast.castProposed asks before raising Prompt.ChooseX, so a gate that reads
--- this and the announcement itself cannot disagree about which cost has an X.
+-- it is (variableIs). The predicate Cast.castProposed asks before raising
+-- Prompt.ChooseX, so a gate that reads this and the announcement itself cannot
+-- disagree about which cost has an X.
 variableChoice :: Cost.Cost Keyword.Type.Keyword -> VariableChoice.VariableChoice
 variableChoice cost = case variableIs cost of
   Just x -> VariableChoice.FixedAt x
