@@ -261,7 +261,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Unattach _ -> Set.empty
         Effect.Host _ -> Set.empty
         Effect.Detain _ -> Set.empty
-        Effect.Goad _ -> Set.empty
+        Effect.Goad {} -> Set.empty
         Effect.TriggerAbilityOf _ -> Set.empty
         Effect.ChooseSides _ -> Set.empty
         Effect.Pair _ -> Set.empty

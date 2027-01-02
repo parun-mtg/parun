@@ -25,6 +25,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.CardSpec as CardSpec
+import qualified Parun.Codec.Affected as Affected.Codec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.ManaInstead as ManaInstead.Codec
@@ -76,6 +77,7 @@ import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Again as Again
 import qualified Parun.Types.AgainstSlot as AgainstSlot
@@ -409,6 +411,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -2061,7 +2064,7 @@ effectObjectRefs effect =
         Effect.Unattach ref -> [(permanentQuestions, ref)]
         Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
-        Effect.Goad ref -> read_ [ref]
+        Effect.Goad ref _ -> read_ [ref]
         Effect.TriggerAbilityOf ref -> read_ [ref]
         Effect.ChooseSides ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
@@ -2538,6 +2541,31 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let aimed = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.paidMana (Quantity.Type.Literal 1))
     Spec.assertBool s (misaimedAtPaidMana (Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Type.Literal 1) aimed)))) "a literal aimed at a payment's mana offends"
     Spec.assertBool s (misaimedAtPaidMana (Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.producedMana (Quantity.Type.ManaSpent ManaSpent.Total)))) "a count of a tap's mana offends"
+  -- Affected.SharedByHost is Parun.Engine.Projection's own (sharingBonuses); the
+  -- codec round-trips it, so a card could write one.
+  Spec.it s "no card writes a set shared by a host" $ do
+    let offends = (/= 0) . FilterPositionLintSpec.jsonAtoms (Text.pack "SharedByHost")
+        offenders = fmap fst (filter (Foldable.any (offends . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "a set shared by a host is the gather's, never card data" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertBool s (offends (Codec.encode Affected.Codec.codec (Affected.SharedByHost (Filter.Type.And []) (Filter.Type.And []) (Filter.Type.And [])))) "a planted one offends"
+  -- CR 611.3a. Projection.sharersAmong reads the first sharing ability a host
+  -- has, over a battlefield Filter.
+  Spec.it s "a card that shares its attachments' bonuses writes one such ability, over a battlefield filter" $ do
+    let shares m = case m of
+          Modification.SharesBonuses _ -> True
+          _ -> False
+        sharing = filter (Foldable.any shares . StaticAbility.modifications) . Face.staticAbilities
+        offends face = case sharing face of
+          [] -> False
+          [ability] | Affected.Matching _ <- StaticAbility.affected ability -> False
+          _ -> True
+        offenders = fmap fst (filter (Foldable.any offends . Card.Type.faces . Printing.card . fst) pool)
+    Spec.assertEqWith s "no card writes another shape" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: The Kami Knight has one and passes, and a doubled one offends.
+    knight <- S.printingOf s registry "The Kami Knight"
+    let face = S.combinedFace knight
+    Spec.assertEqWith s "The Kami Knight has one" (Foldable.length (sharing face)) 1
+    Spec.assertBool s (not (offends face) && offends face {Face.staticAbilities = Face.staticAbilities face <> Face.staticAbilities face}) "two offend"
   Spec.it s "no card writes a baked goader (CR 608.2h)" $ do
     let offenders = fmap fst (filter (Foldable.any (bakesGoader . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "a goader is the resolving controller, never card data" (fmap (S.nameOf . Printing.card) offenders) []

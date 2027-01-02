@@ -134,6 +134,10 @@ data Face card = MkFace
     --
     -- Read off the projection, since a layer-6 wipe empties it.
     countsAsNamedFor :: Set.Set CardName.CardName,
+    -- | CR 113.3d: how many creatures it is to what counts creatures (Five Kids in a Trenchcoat); Nothing is one.
+    --
+    -- Read off the projection, as countsAsNamedFor is.
+    countsAsCreatures :: Maybe Natural.Natural,
     -- | CR 702: each keyword with its number of instances, which trigger separately (CR 702.85c).
     --
     -- An absent keyword is an absent key, never zero. The closed half must read

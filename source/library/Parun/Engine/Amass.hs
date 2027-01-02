@@ -125,6 +125,7 @@ armyToken subtype color =
               Face.pregameExile = Nothing,
               Face.draftAbilities = [],
               Face.countsAsNamedFor = Set.empty,
+              Face.countsAsCreatures = Nothing,
               Face.keywords = Map.empty,
               Face.colorIndicator = Set.singleton color,
               Face.characteristicPT = Nothing,

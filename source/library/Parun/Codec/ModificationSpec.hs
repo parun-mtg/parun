@@ -542,6 +542,18 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.IncreaseCost (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
       " {\"type\":\"IncreaseCost\",\"value\":[{\"type\":\"Generic\",\"value\":1}]} "
+  Spec.it s "CantBeGoaded" $
+    CommonSpec.assertCodec
+      s
+      (Modification.codec Common.text)
+      Modification.CantBeGoaded
+      " {\"type\":\"CantBeGoaded\"} "
+  Spec.it s "SharesBonuses" $
+    CommonSpec.assertCodec
+      s
+      (Modification.codec Common.text)
+      (Modification.SharesBonuses (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)))
+      " {\"type\":\"SharesBonuses\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}} "
   -- Planeswalkerificate's "its toughness becomes its loyalty".
   Spec.it s "NotesExiled" $
     CommonSpec.assertCodec

@@ -174,6 +174,7 @@ viewOfCardLapsed lapsed face =
           -- which has an id to ask Game.namesOf about.
           Filter.names = Set.singleton (Face.name face),
           Filter.countsAsNamedFor = Face.countsAsNamedFor face,
+          Filter.countsAsCreatures = Face.countsAsCreatures face,
           Filter.cardTypes = TypeLine.types typeLine,
           Filter.supertypes = TypeLine.supertypes typeLine,
           -- CR 604.3 / 702.114a: this view enters no CR 613 fold, so devoid is
@@ -478,6 +479,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
     { -- CR 201.1 / 709.4a, copiable (CR 707.2).
       Filter.names = PC.names pc,
       Filter.countsAsNamedFor = PC.countsAsNamedFor pc,
+      Filter.countsAsCreatures = PC.countsAsCreatures pc,
       Filter.cardTypes = PC.cardTypes pc,
       -- CR 205.4 / 613.1d: layer 4 writes supertypes too.
       Filter.supertypes = PC.supertypes pc,
@@ -1902,6 +1904,7 @@ noCharacteristics =
       PC.countersExchanged = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
+      PC.cantBeGoaded = False,
       PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
       PC.actsBeforeGame = False,
@@ -1921,6 +1924,7 @@ noCharacteristics =
       PC.circled = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
+      PC.countsAsCreatures = Nothing,
       PC.flipped = Nothing
     }
 
@@ -2098,6 +2102,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.countersExchanged = False,
               PC.lethalDamage = Set.empty,
               PC.notesExiled = False,
+              PC.cantBeGoaded = False,
               -- CR 707.2: copiable, so a card carrying a copy stamp or a
               -- conjured duplicate's values is cast with them
               -- (Game.castingFaceOf).
@@ -2139,6 +2144,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.characteristicColors = Face.characteristicColors face,
               -- CR 707.2: copiable.
               PC.countsAsNamedFor = Face.countsAsNamedFor face,
+              PC.countsAsCreatures = Face.countsAsCreatures face,
               -- CR 707.3: stamped by Parun.Engine.Event.Copy.copiedSnapshot. A
               -- printed flip card's alternative half is its card's, read at
               -- Game.resolveFaceFor.
@@ -2279,6 +2285,8 @@ withMergedAbilities donor base =
           PC.characteristicColors = characteristicColors,
           PC.colors = definedColorsOr Nothing (PC.underlyingColors base) characteristicColors,
           PC.countsAsNamedFor = Set.union (PC.countsAsNamedFor base) (PC.countsAsNamedFor donor),
+          -- Base first is arbitrary: one card has such an ability.
+          PC.countsAsCreatures = Foldable.asum [PC.countsAsCreatures base, PC.countsAsCreatures donor],
           -- CR 702.140e / 118.8 / 118.9: a cost line in a component's rules
           -- text is one of its abilities too, so a duplicate of the merged
           -- permanent owes every component's (data/scenarios/conjure's "a
@@ -2961,6 +2969,9 @@ controlNames ctrl gs source a = case a of
   -- A rider is stored against the object it names (Event.permissionRiders), and
   -- the template names nothing.
   Affected.PlayedThisWay _ -> Set.empty
+  -- Written by the gather, never here. Unprinted: an Equipment that changes who
+  -- controls the equipped creature.
+  Affected.SharedByHost {} -> Set.empty
   -- CR 303.4b / 303.4m through a PLAYER: what the enchanted player controls in
   -- the running table. Another control effect that moves a candidate applies
   -- first (CR 613.8a; data/scenarios/aura's "already stolen from the enchanted

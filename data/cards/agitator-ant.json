@@ -129,8 +129,10 @@
                       {
                         "type": "Goad",
                         "value": {
-                          "type": "InSlot",
-                          "value": "countered"
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "countered"
+                          }
                         }
                       }
                     ]

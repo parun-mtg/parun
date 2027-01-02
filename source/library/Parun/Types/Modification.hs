@@ -183,6 +183,15 @@ data Modification ability
     AssignCombatDamageAs CombatDamageObligation.CombatDamageObligation CombatDamageOption.CombatDamageOption
   | -- | CR 701.15b: goaded by this player; card data writes Nothing, for the source's controller.
     Goaded (Maybe PlayerId.PlayerId)
+  | -- | CR 101.2 / 701.15a: can't be goaded; a goad already on it stays (Parun.Engine.Goad).
+    CantBeGoaded
+  | -- | CR 611.3a: gains what the matching attachments of this effect's source confer on their host.
+    --
+    -- What is conferred is a static ability's effect on "equipped creature"
+    -- (docs/decisions/which-bonuses-the-kami-knight-shares.md). The host is not
+    -- this ability's to name: Parun.Engine.Projection widens the attachment's
+    -- own affected set (Affected.SharedByHost).
+    SharesBonuses (Filter.Filter Keyword.Keyword)
   | -- | CR 702.184c / 702.179d: while its controller controls it, that player has the grant.
     GrantsController ControllerGrant.ControllerGrant
   | -- | CR 613.11: counts toward each named keyword that taps it, on a match, as the TapCount says.

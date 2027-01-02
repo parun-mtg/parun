@@ -348,7 +348,9 @@ data Effect card ability
   | -- | CR 701.35a: detain the permanents the ObjectRef names.
     Detain ObjectRef.ObjectRef
   | -- | CR 701.15a: goad the permanents named, until this resolution's controller's next turn.
-    Goad ObjectRef.ObjectRef
+    --
+    -- The slot names the creatures this goaded, "goaded this way".
+    Goad ObjectRef.ObjectRef (Maybe SlotName.SlotName)
   | -- | CR 603.2: a triggered ability chosen of the permanent named triggers, under your control.
     TriggerAbilityOf ObjectRef.ObjectRef
   | -- | Each object's controller puts it to the left or right of the source (Problematic Volcano).

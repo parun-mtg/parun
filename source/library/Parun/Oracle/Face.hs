@@ -130,6 +130,7 @@ bare n t c i l p x k =
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
       Face.countsAsNamedFor = Set.empty,
+      Face.countsAsCreatures = Nothing,
       Face.keywords = k,
       Face.colorIndicator = i,
       Face.characteristicPT = Nothing,

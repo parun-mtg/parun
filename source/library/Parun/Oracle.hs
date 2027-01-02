@@ -527,7 +527,7 @@ describedBy heard named =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a), defense (CR 310.4a) or vanguard modifier
       -- (CR 313.6, CR 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.deckRules = Set.empty, Face.startingIntensity = Nothing, Face.minimumX = 0, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = if priced then Map.empty else Face.modeCosts face, Face.modeChooser = PlayerRelation.You, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
+      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.deckRules = Set.empty, Face.startingIntensity = Nothing, Face.minimumX = 0, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = if priced then Map.empty else Face.modeCosts face, Face.modeChooser = PlayerRelation.You, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.countsAsCreatures = Nothing, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell && Foldable.null awakened) *> [if priced then worded (Ability.spelling face) else if bounded then headed (worded (limited (Face.spell face))) else spellText]
@@ -751,6 +751,7 @@ describedBy heard named =
           <> each Static (worded . Ability.Opening) (Face.openingHandActions face)
           <> each DeckLimit (worded . Ability.Limited) (Maybe.maybeToList (Face.deckLimit face))
           <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
+          <> each Static (countsAs self) (Maybe.maybeToList (Face.countsAsCreatures face))
           <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
 
 -- | The face without an ability a section comes to, where it has it.
@@ -825,6 +826,12 @@ countsAsNamed :: CardName.CardName -> [Text.Text]
 countsAsNamed n =
   let named = CardName.unwrap n
    in [Text.pack "If this card is in a graveyard, effects from spells named " <> named <> Text.pack " count it as a card named " <> named <> Text.pack "."]
+
+-- | CR 113.3d: the line by which a creature is `n` of them to what counts them
+-- (Five Kids in a Trenchcoat).
+countsAs :: Text.Text -> Natural.Natural -> [Text.Text]
+countsAs self n =
+  [self <> Text.pack " counts as " <> Prose.cardinal (toInteger n) <> Text.pack " creatures for spells and effects that count the number of creatures you control."]
 
 -- | What an ability of the card named `self` renders in, `host` being what an
 -- aura's or equipment's ability calls the object it is attached to.
