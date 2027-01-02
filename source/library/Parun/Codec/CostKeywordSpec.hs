@@ -38,6 +38,12 @@ spec s = Spec.describe s "Parun.Codec.CostKeyword" $ do
       CostKeyword.codec
       CostKeyword.Equip
       " \"Equip\" "
+  Spec.it s "Fossilize takes off a mana cost" $
+    CommonSpec.assertCodec
+      s
+      CostKeyword.codec
+      (CostKeyword.Fossilize (ManaCost.MkManaCost [ManaSymbol.Generic 2]))
+      " {\"Fossilize\":[{\"type\":\"Generic\",\"value\":2}]} "
   Spec.it s "Unearth" $
     CommonSpec.assertCodec
       s

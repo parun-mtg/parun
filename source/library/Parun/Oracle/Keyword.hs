@@ -247,11 +247,13 @@ printed self keyword = case keyword of
   Keyword.Multikicker c -> Cost.keyworded self (keywordWord self) (Text.pack "Multikicker") c
   Keyword.StickerKicker {} -> []
   Keyword.Flashback c -> Cost.keyworded self (keywordWord self) (Text.pack "Flashback") c
+  Keyword.Flashforward c -> Cost.keyworded self (keywordWord self) (Text.pack "Flashforward") c
   Keyword.Fear -> [Text.pack "Fear"]
   Keyword.Morph m -> case Morph.variant m of
     MorphVariant.Plain -> Cost.keyworded self (keywordWord self) (Text.pack "Morph") (Morph.cost m)
     MorphVariant.Mega -> Cost.keyworded self (keywordWord self) (Text.pack "Megamorph") (Morph.cost m)
     MorphVariant.Nega -> Cost.keyworded self (keywordWord self) (Text.pack "Negamorph") (Morph.cost m)
+    MorphVariant.Spell -> Cost.keyworded self (keywordWord self) (Text.pack "Spellmorph") (Morph.cost m)
   Keyword.Amplify n -> [numbered "Amplify" n]
   Keyword.Provoke -> [Text.pack "Provoke"]
   Keyword.Storm -> [Text.pack "Storm"]
@@ -326,6 +328,7 @@ printed self keyword = case keyword of
     (_, DevourCount.Devoured) -> []
   Keyword.Exalted -> [Text.pack "Exalted"]
   Keyword.Unearth c -> Cost.keyworded self (keywordWord self) (Text.pack "Unearth") c
+  Keyword.Fossilize c -> Cost.keyworded self (keywordWord self) (Text.pack "Fossilize") c
   Keyword.Cascade -> [Text.pack "Cascade"]
   Keyword.Annihilator n -> counted "Annihilator" n
   Keyword.LevelUp x -> Cost.keyworded self (keywordWord self) (Text.pack (if LevelUp.splitSecond x then "Split second level up" else "Level up")) (LevelUp.cost x)
@@ -853,9 +856,11 @@ costedKeywords =
     Keyword.Kicker,
     Keyword.Multikicker,
     Keyword.Flashback,
+    Keyword.Flashforward,
     \c -> Keyword.Morph Morph.MkMorph {Morph.cost = c, Morph.variant = MorphVariant.Plain},
     \c -> Keyword.Morph Morph.MkMorph {Morph.cost = c, Morph.variant = MorphVariant.Mega},
     \c -> Keyword.Morph Morph.MkMorph {Morph.cost = c, Morph.variant = MorphVariant.Nega},
+    \c -> Keyword.Morph Morph.MkMorph {Morph.cost = c, Morph.variant = MorphVariant.Spell},
     Keyword.Entwine,
     Keyword.Replicate,
     Keyword.Recover,
@@ -864,6 +869,7 @@ costedKeywords =
     Keyword.Evoke,
     Keyword.Prowl,
     Keyword.Unearth,
+    Keyword.Fossilize,
     \c -> Keyword.LevelUp LevelUp.MkLevelUp {LevelUp.cost = c, LevelUp.splitSecond = False},
     \c -> Keyword.LevelUp LevelUp.MkLevelUp {LevelUp.cost = c, LevelUp.splitSecond = True},
     Keyword.Miracle . KeywordCost.Stated,

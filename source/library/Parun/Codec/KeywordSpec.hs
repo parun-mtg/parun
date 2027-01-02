@@ -626,6 +626,10 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Spec.assertBool s (Codec.encode Keyword.codec (ninjutsu 2 NinjutsuVariant.Plain) /= Codec.encode Keyword.codec (ninjutsu 2 NinjutsuVariant.Commander)) "and so is the variant"
   -- CR 702.84a's payload is a Cost, LevelUp's shape below: the cost is the whole of
   -- what the card writes, rule 702.84a supplying the rest of the ability.
+  Spec.it s "Flashforward and Fossilize carry their costs" $ do
+    let cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Flashforward cost) " {\"type\":\"Flashforward\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+    CommonSpec.assertCodec s Keyword.codec (Keyword.Fossilize cost) " {\"type\":\"Fossilize\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   Spec.it s "Unearth carries its cost" $ do
     let unearth n = Keyword.Unearth (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
     CommonSpec.assertCodec

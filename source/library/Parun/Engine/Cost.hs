@@ -247,6 +247,8 @@ import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.Morph as Morph
+import qualified Parun.Types.MorphVariant as MorphVariant
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
@@ -516,10 +518,26 @@ permitsFromZone zone permission = case permission of
   CastingPermission.CastAsThoughItHadFlash {} -> False
 
 -- CR 601.3 / 109.5: does a permission the card carries for itself open `zone`
--- to `pid`, its owner?
+-- to `pid`, its owner, whatever the cast costs? One naming a family
+-- (flashforward's) opens it to that family's cost alone: familyPermissionOpens.
 ownPermissionOpens :: Zone.Zone -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 ownPermissionOpens zone pid oid face gs =
-  fmap Object.owner (Game.lookupObject oid gs) == Just pid && Foldable.any (permitsFromZone zone) (permissionsOf pid (Projection.project oid gs) oid face gs)
+  fmap Object.owner (Game.lookupObject oid gs) == Just pid && Foldable.any (\permission -> permitsFromZone zone permission && Maybe.isNothing (familyOfPermission permission)) (permissionsOf pid (Projection.project oid gs) oid face gs)
+
+-- CR 601.3: does a permission the card carries open `zone` for the cost of a
+-- keyword of `family` alone? Whose card it is is the caller's question:
+-- flashforward's is its owner, spellmorph's the permanent's controller.
+familyPermissionOpens :: KeywordFamily.KeywordFamily -> Zone.Zone -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
+familyPermissionOpens family zone pid oid face gs =
+  Foldable.any (\permission -> permitsFromZone zone permission && familyOfPermission permission == Just family) (permissionsOf pid (Projection.project oid gs) oid face gs)
+
+-- CR 601.3: the family a permission confines its cast's cost to, if it does.
+familyOfPermission :: CastingPermission.CastingPermission -> Maybe KeywordFamily.KeywordFamily
+familyOfPermission permission = case permission of
+  CastingPermission.CastFrom own -> ZonePermission.using own
+  CastingPermission.PlayFromGraveyard -> Nothing
+  CastingPermission.CastFromLibraryWhileSearching -> Nothing
+  CastingPermission.CastAsThoughItHadFlash {} -> Nothing
 
 -- CR 118.8 / 118.9 / 614.1d: a graveyard permission the card carries for itself
 -- that prices or adds to a cast made under it, and so is a way of its own
@@ -1175,6 +1193,16 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   offer@(price, _, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
                   let free = permissionCost price face
                   pure ((untagged (free {Cost.components = grantedComponents (Just offer) <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
+              -- Flashforward is the OWNER's, and never part of a cast an effect
+              -- offers (CR 608.2g), for `yours`' reason.
+              flashforwarded =
+                if not permitted && fmap Object.owner (Game.lookupObject oid gs) == Just pid
+                  then fmap (\cost -> CandidateCost.plain (Just (Keyword.Type.Flashforward cost)) (withAdditional cost)) (Keyword.flashforwardCosts keywords)
+                  else []
+              spellmorphed =
+                fmap
+                  (\cost -> CandidateCost.plain (Just (Keyword.Type.Morph (Morph.MkMorph cost MorphVariant.Spell))) (withAdditional cost))
+                  (Keyword.spellmorphCosts keywords)
               ordinary = untagged printed : alternatives <> bestowed <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
               -- costs, so the expansion wraps the whole list. The zone is
@@ -1327,7 +1355,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- or on an adventure, never both.
                 Just Zone.Exile
                   | permitsCastPlotted pid oid gs ->
-                      (untagged (withoutPayingManaCost face)) {CandidateCost.alternative = True} : (if opensAnyCost face then ordinary else [])
+                      (untagged (withoutPayingManaCost face)) {CandidateCost.alternative = True} : (if opensAnyCost face then ordinary else []) <> flashforwarded
                 -- CR 702.143a: a FORETOLD card is cast for its foretell cost
                 -- INSTEAD of the printed cost, and only while CR 702.143a
                 -- permits the cast. That gate is a regression fence: every
@@ -1363,6 +1391,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                           pure (CandidateCost.plain (Just (Keyword.Type.Foretell payload)) (withAdditional cost))
                       )
                         <> (if opensAnyCost face then ordinary else [])
+                        <> flashforwarded
                 -- CR 118.9b: a CR 601.3 permission stating an alternative cost
                 -- REPLACES the printed cost, being the only thing making this
                 -- cast legal.
@@ -1375,7 +1404,13 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 Just Zone.Exile
                   | permission : _ <- openHeld,
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
-                      [(untagged (permissionCost alternative face)) {CandidateCost.alternative = True}]
+                      (untagged (permissionCost alternative face)) {CandidateCost.alternative = True} : flashforwarded
+                -- Where flashforward alone opens the card, the printed cost is
+                -- withheld by Parun.Engine.Cast.candidateInZone
+                -- (boltfire-in-exile-is-cast-for-its-flashforward-cost-alone).
+                Just Zone.Exile -> ordinary <> flashforwarded
+                -- Nothing but spellmorph casts a card from the battlefield.
+                Just Zone.Battlefield -> spellmorphed
                 -- CR 702.185a: warp names "your hand" (the scenario
                 -- sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand).
                 Just Zone.Hand | Game.pileHolderOf oid gs == Just pid -> ordinary <> warped

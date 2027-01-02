@@ -3681,8 +3681,9 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- hidden ones (CR 400.2) and exile. So this arm asks `statesZone` rather
       -- than `functionsFromZone`: an ability that states no zone gathered here
       -- would have every creature card in a library pumping the board. CR
-      -- 113.6f gets no limb: Keyword.permissionsFor can only name the
-      -- graveyard.
+      -- 113.6f gets no limb: of Keyword.permissionsFor's zones only the
+      -- graveyard is one a static grants a keyword from, flashforward's exile
+      -- being printed alone.
       --
       -- CR 406.3a: a card exiled face down has no ability to function.
       -- Object.exiledFaceDown is distinct from CR 110.5's face-down permanent,

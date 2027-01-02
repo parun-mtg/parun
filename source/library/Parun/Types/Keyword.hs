@@ -149,6 +149,8 @@ data Keyword
     StickerKicker (Cost.Cost Keyword)
   | -- | 702.34a: the cost to cast this card from its owner's graveyard.
     Flashback (Cost.Cost Keyword)
+  | -- | The cost to cast this card from exile (Boltfire's rulings, 2024-08-02; no CR 702 rule).
+    Flashforward (Cost.Cost Keyword)
   | Fear -- 702.36
   | -- | 702.37a: morph; the Cost is CR 702.37e's turn-up action, CR 702.37b's a MorphVariant.
     Morph (Morph.Morph Keyword)
@@ -253,6 +255,8 @@ data Keyword
     Exalted
   | -- | 702.84a: unearth [cost], functioning in a graveyard.
     Unearth (Cost.Cost Keyword)
+  | -- | Fossilize [cost], functioning in a graveyard (Sue, Everlasting Dinosaur; no CR 702 rule).
+    Fossilize (Cost.Cost Keyword)
   | -- | 702.85a: a cast trigger, a cheaper card off the library cast for free.
     Cascade
   | -- | 702.86a: annihilator N, sacrifices by the defending player (CR 508.5).

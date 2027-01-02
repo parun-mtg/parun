@@ -103,6 +103,10 @@ data PlayerEffect
     OneCommanderInCommandZone
   | -- | CR 702.166a: this player may sacrifice any permanent to bargain.
     BargainsAnyPermanent
+  | -- | CR 702.133a / 613.11: a spell this player cast using jump-start isn't exiled by it.
+    --
+    -- Asked as the spell would leave the stack.
+    KeepsJumpStartSpells
   | -- | CR 119.3: this player's life total can't go above this number by a gain (You Compleat Me).
     MaximumLifeTotal Natural.Natural
   | -- | CR 500.5 / 703.4q: this player keeps matching unspent mana as a step or phase ends.
