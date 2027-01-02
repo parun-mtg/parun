@@ -1,0 +1,163 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Wizard from Beyond",
+            "commander": true,
+            "label": "beyond"
+          },
+          {
+            "card": "Memnite",
+            "commander": true,
+            "label": "memnite"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "card": "Cabal Evangel"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Fugitive Wizard"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Elvish Visionary",
+            "label": "visionary"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ],
+        "manaPool": "GG",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.2d, 700.8b: Wizard from Beyond makes the commander Memnite a Cleric, Rogue, Warrior and Wizard, completing a full party, so Elvish Visionary's ability triggers an additional time",
+  "final": [
+    {
+      "Count": {
+        "card": "Wastes",
+        "count": 2,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$memnite",
+          "subtypes": [
+            "Cleric",
+            "Construct",
+            "Rogue",
+            "Warrior",
+            "Wizard"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$giant",
+          "subtypes": [
+            "Giant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$visionary"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

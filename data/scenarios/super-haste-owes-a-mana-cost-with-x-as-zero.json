@@ -1,0 +1,146 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Need for Speed (Not the Odyssey One)",
+            "label": "need",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Endless One",
+            "label": "one"
+          }
+        ],
+        "library": [
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          }
+        ],
+        "name": "alice",
+        "speed": 4
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "A creature put in with super haste owes its mana cost with X as 0",
+  "note": "Endless One's {X} is 0 (CR 107.3g), so {0} is owed and paid with no mana, and it died as a 0/0 at once (CR 704.5f). Unpaid, alice loses.",
+  "timeline": [
+    {
+      "do": {
+        "Take": {
+          "action": "SuperHaste $one"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Endless One",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "MakeLaterPayment departed Endless One#2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "MakeLaterPayment departed Endless One#2",
+          "mana": []
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": null,
+          "of": "Result"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 4
+    }
+  ]
+}

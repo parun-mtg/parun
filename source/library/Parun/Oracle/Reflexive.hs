@@ -36,6 +36,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Onset as Onset
@@ -190,6 +191,7 @@ taking es =
     { Modal.modes = Seq.singleton Mode.MkMode {Mode.clauses = Seq.singleton Clause.MkClause {Clause.optionality = Optionality.Mandatory, Clause.condition = Nothing, Clause.payGate = Nothing, Clause.orElse = Nothing, Clause.ifTaken = Nothing, Clause.simultaneous = False, Clause.effects = Seq.fromList es}, Mode.targetSlots = Map.empty},
       Modal.selection = ModeSelection.ChooseExactly 1,
       Modal.memory = ModeMemory.NoMemory,
+      Modal.listing = ModeListing.Bulleted,
       Modal.shared = Seq.empty
     }
 

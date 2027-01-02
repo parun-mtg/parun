@@ -3,6 +3,7 @@
 module Parun.Types.PlayerEffect where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
@@ -10,6 +11,7 @@ import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Color as Color
@@ -103,6 +105,10 @@ data PlayerEffect
     OneCommanderInCommandZone
   | -- | CR 702.166a: this player may sacrifice any permanent to bargain.
     BargainsAnyPermanent
+  | -- | CR 700.2 / 613.11: may choose one or more different modes rather than the number printed.
+    MayChooseOneOrMoreModes
+  | -- | CR 701.21a: a sacrifice asking for one of these card types takes any of them (Slobad).
+    SacrificesInterchangeably (Set.Set CardType.CardType)
   | -- | CR 119.3: this player's life total can't go above this number by a gain (You Compleat Me).
     MaximumLifeTotal Natural.Natural
   | -- | CR 500.5 / 703.4q: this player keeps matching unspent mana as a step or phase ends.

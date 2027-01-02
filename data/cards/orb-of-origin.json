@@ -1,0 +1,93 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "AnyColor"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 0
+        }
+      ],
+      "name": "Orb of Origin",
+      "oracleText": "{2}: Add one mana of any color.\nOther noncreature artifacts are mono and continuous. (Each activated ability of mono artifacts costs an additional {T} to activate if its cost doesn't already include {T}. As long as a continuous artifact is tapped, it loses all abilities.)",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "Not",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                },
+                {
+                  "type": "Not",
+                  "value": {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  }
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Artifact"
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "AddSupertype",
+              "value": "Mono"
+            },
+            {
+              "type": "AddSupertype",
+              "value": "Continuous"
+            }
+          ]
+        }
+      ],
+      "typeLine": {
+        "supertypes": [
+          "Poly"
+        ],
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

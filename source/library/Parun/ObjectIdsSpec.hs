@@ -237,6 +237,7 @@ actions =
     Action.MakeLaterPayment o1 (Timestamp.MkTimestamp 9),
     Action.PerformAsASorcery o1,
     Action.Motivate o1,
+    Action.SuperHaste o1,
     Action.RerollShownDie o1 o2
   ]
 

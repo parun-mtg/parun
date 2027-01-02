@@ -73,6 +73,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -240,7 +241,7 @@ instructions :: [[Effect]] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbili
 instructions clauses =
   let clause effects = Clause.MkClause {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing, Clause.simultaneous = False, Clause.effects = Seq.fromList effects}
       mode = Mode.MkMode {Mode.clauses = Seq.fromList (fmap clause clauses), Mode.targetSlots = Map.empty}
-   in Modal.MkModal {Modal.modes = Seq.singleton mode, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.shared = Seq.empty}
+   in Modal.MkModal {Modal.modes = Seq.singleton mode, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.listing = ModeListing.Bulleted, Modal.shared = Seq.empty}
 
 -- | The ability with one target creature.
 targeting :: Maybe (Filter.Filter Keyword.Keyword) -> Ability -> Ability

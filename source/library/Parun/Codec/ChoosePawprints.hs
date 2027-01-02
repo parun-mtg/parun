@@ -23,3 +23,4 @@ codec =
           <$> Fields.required "most" Quantity.codec ChoosePawprints.most
           <*> Fields.required "pawprints" (Common.seq Common.natural) ChoosePawprints.pawprints
           <*> Fields.defaulted "repeats" False Common.boolean ChoosePawprints.repeats
+          <*> Fields.defaulted "uncounted" 0 Common.natural ChoosePawprints.uncounted

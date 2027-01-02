@@ -54,6 +54,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -555,6 +556,18 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.IncreaseCost (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
       " {\"type\":\"IncreaseCost\",\"value\":[{\"type\":\"Generic\",\"value\":1}]} "
+  Spec.it s "CantBeGoaded" $
+    CommonSpec.assertCodec
+      s
+      (Modification.codec Common.text)
+      Modification.CantBeGoaded
+      " {\"type\":\"CantBeGoaded\"} "
+  Spec.it s "SharesBonuses" $
+    CommonSpec.assertCodec
+      s
+      (Modification.codec Common.text)
+      (Modification.SharesBonuses (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment)))
+      " {\"type\":\"SharesBonuses\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}} "
   -- Planeswalkerificate's "its toughness becomes its loyalty".
   Spec.it s "NotesExiled" $
     CommonSpec.assertCodec
@@ -608,7 +621,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
                   []
                   []
                   Nothing
-                  (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+                  (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
                   []
                   (Activator.Related PlayerRelation.You)
                   Nothing

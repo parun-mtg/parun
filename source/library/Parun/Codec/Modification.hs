@@ -167,6 +167,8 @@ codec abilityCodec =
           Arm.nullary "ExchangeCounterBonuses" Modification.ExchangeCounterBonuses,
           Arm.payload "LethalDamage" LethalDamage.codec Modification.LethalDamage (\x -> case x of Modification.LethalDamage y -> Just y; _ -> Nothing),
           Arm.nullary "NotesExiled" Modification.NotesExiled,
+          Arm.nullary "CantBeGoaded" Modification.CantBeGoaded,
+          Arm.payload "SharesBonuses" (Filter.codec Keyword.codec) Modification.SharesBonuses (\x -> case x of Modification.SharesBonuses y -> Just y; _ -> Nothing),
           Arm.optionalPayload "Goaded" PlayerId.codec Modification.Goaded (\x -> case x of Modification.Goaded y -> Just y; _ -> Nothing)
         ]
 
@@ -229,5 +231,7 @@ tagOf x = case x of
   Modification.LoyaltyIsToughness {} -> "LoyaltyIsToughness"
   Modification.ExchangeCounterBonuses {} -> "ExchangeCounterBonuses"
   Modification.NotesExiled -> "NotesExiled"
+  Modification.CantBeGoaded -> "CantBeGoaded"
+  Modification.SharesBonuses {} -> "SharesBonuses"
   Modification.LethalDamage {} -> "LethalDamage"
   Modification.Goaded {} -> "Goaded"

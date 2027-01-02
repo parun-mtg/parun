@@ -73,6 +73,7 @@ afterWalk discoverer n =
             CastOffer.reduction = 0,
             CastOffer.additionalMana = Nothing,
             CastOffer.x = Nothing,
+            CastOffer.additionalModes = 0,
             CastOffer.withoutExtraTurns = False
           }
    in Seq.fromList

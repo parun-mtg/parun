@@ -54,6 +54,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
@@ -136,6 +137,10 @@ data Face card = MkFace
     --
     -- Read off the projection, since a layer-6 wipe empties it.
     countsAsNamedFor :: Set.Set CardName.CardName,
+    -- | CR 113.3d: how many creatures it is to what counts creatures (Five Kids in a Trenchcoat); Nothing is one.
+    --
+    -- Read off the projection, as countsAsNamedFor is.
+    countsAsCreatures :: Maybe Natural.Natural,
     -- | CR 702: each keyword with its number of instances, which trigger separately (CR 702.85c).
     --
     -- An absent keyword is an absent key, never zero. The closed half must read
@@ -335,6 +340,7 @@ defaultSpell =
     (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
     (ModeSelection.ChooseExactly 1)
     ModeMemory.NoMemory
+    ModeListing.Bulleted
     Seq.empty
 
 -- | The keywords a face prints, for a membership question. The count matters to

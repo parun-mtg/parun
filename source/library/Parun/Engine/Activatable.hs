@@ -768,7 +768,7 @@ activatableAt instead pools sources pid srcId ability =
 announceableGiven :: Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [Maybe ObjectId.ObjectId]
 announceableGiven instead pools sources pid srcId ability =
   let gs = Snapshot.state (Target.board pools)
-      modal = ActivatedAbility.modal ability
+      modal = PlayerEffect.withModeEffects pid gs (ActivatedAbility.modal ability)
       -- CR 700.2a's fillable modes and CR 601.2c's candidate targets under a
       -- seed: one choice's (unattachSeed), with one X or none (see `legalAt`).
       -- The candidates are what the cost conjunct is measured against

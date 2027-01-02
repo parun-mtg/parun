@@ -56,6 +56,11 @@ chosenModes = SlotName.MkSlotName (Text.pack "modes")
 modeChooser :: SlotName.SlotName
 modeChooser = SlotName.MkSlotName (Text.pack "modeChooser")
 
+-- CR 700.2: how many more modes than printed the offer a spell is cast under
+-- lets its caster choose (CastOffer.additionalModes). Stamped only where any.
+additionalModes :: SlotName.SlotName
+additionalModes = SlotName.MkSlotName (Text.pack "additionalModes")
+
 -- CR 707.5: an object's copy snapshot.
 copySource :: SlotName.SlotName
 copySource = SlotName.MkSlotName (Text.pack "copySource")
@@ -1715,6 +1720,15 @@ setEntryShape turned pc m =
           | Map.member turnedCopySource m -> Nothing
           | otherwise -> Just (Binding.empty {Binding.copy = Binding.copy =<< Map.lookup ownCopySource m})
    in Map.alter (const beneath) beneathShape (setTurnedCopy turned (setOwnCopy pc m))
+
+-- CR 111.3: the values a token copy was created with, its front face's where
+-- `frontUp` says which is showing, beneath any copy effect and as-enters shape;
+-- Nothing for an object whose printing holds them.
+createdAs :: Bool -> Map.Map SlotName.SlotName Binding.Binding -> Maybe ProjectedCharacteristics.ProjectedCharacteristics
+createdAs frontUp m =
+  let created = withoutEntryShape m
+      own = Binding.copy =<< Map.lookup ownCopySource created
+   in if frontUp then own else Foldable.asum [turnedCopyOf created, own]
 
 -- Undoes `setEntryShape`.
 withoutEntryShape :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
