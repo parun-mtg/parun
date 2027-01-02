@@ -705,8 +705,9 @@ flashConditionHolds :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -
 flashConditionHolds aiming pid oid face gs =
   let atZero o = o {Object.bindings = Map.union (Object.bindings o) (Binding.fromChoices Map.empty (Just 0) Seq.empty)}
       board = Game.withoutBeingCast gs
-      -- A mana cost an effect set has lost the {X} it printed, and X is still 0
-      -- (thought-partition-leaves-silver-scrutiny-x-0-and-its-flash).
+      -- A mana cost an effect set has lost the {X} it printed. Its X is asked
+      -- at 0 too, the least its caster may yet announce (CR 107.3f;
+      -- thought-partition-lets-silver-scrutiny-have-flash-at-x-3-and-not-at-x-4).
       reset = Maybe.isJust (PC.setManaCost (Projection.project oid gs))
    in ActivationRestriction.onlyIfHolds aiming pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) || reset then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
 
@@ -2556,9 +2557,7 @@ hasVariable cost = manaHasVariable cost || Foldable.any CostAmount.Engine.compon
 
 -- CR 107.3b, asked of ONE of CR 601.2b's candidates: whether announcing this
 -- cost leaves X the caster's to name or fixes it, at 0 or at what the cost says
--- it is (variableIs). The predicate Cast.castProposed asks before raising
--- Prompt.ChooseX, so a gate that reads this and the announcement itself cannot
--- disagree about which cost has an X.
+-- it is (variableIs). An X no cost has is Cast.freeX's.
 variableChoice :: Cost.Cost Keyword.Type.Keyword -> VariableChoice.VariableChoice
 variableChoice cost = case variableIs cost of
   Just x -> VariableChoice.FixedAt x

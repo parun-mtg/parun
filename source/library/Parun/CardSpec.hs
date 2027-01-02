@@ -26,6 +26,7 @@ import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Face as Face.Codec
 import qualified Parun.Engine.AbilityZone as AbilityZone
+import qualified Parun.Engine.AnnouncedX as AnnouncedX
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
@@ -181,10 +182,8 @@ import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
-import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
-import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
@@ -1557,29 +1556,12 @@ turnedUpTriggers = filter ((== TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger
 -- Killing Wave's "unless they pay X life" spend the value their own {X}
 -- announced (CR 107.3a), which is what Parun.Engine.Resolve.Common.announcedXOn
 -- substitutes in -- unless the gate names its X itself (PayGate.x, CR 107.3f),
--- which `announcedGateCostsOf` leaves out.
+-- which `AnnouncedX.announcedGateCosts` leaves out.
 payGateCostsOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Cost.Type.Cost Keyword.Keyword]
-payGateCostsOf = Foldable.concatMap gateCosts . payGatesOf
-
--- The CR 118.12 costs whose {X} reads the announcement (CR 107.3a): every gate
--- but one naming its own X (PayGate.x).
-announcedGateCostsOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Cost.Type.Cost Keyword.Keyword]
-announcedGateCostsOf = Foldable.concatMap gateCosts . filter (Maybe.isNothing . PayGate.x) . payGatesOf
+payGateCostsOf = Foldable.concatMap gateCosts . AnnouncedX.gatesOf
 
 gateCosts :: PayGate.PayGate -> [Cost.Type.Cost Keyword.Keyword]
 gateCosts = NonEmpty.toList . CostChoice.unwrap . PayGate.cost
-
--- Every CR 118.12 gate this payload offers, over every mode and clause and every
--- CR 608.2f loop's per-member offer.
-payGatesOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [PayGate.PayGate]
-payGatesOf modal =
-  let loopGates effect = case effect of
-        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> Foldable.concatMap loopGates (Children.loopBodies loop)
-        Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifDone loop <> Repeat.ifAgain loop)
-        Effect.ForEachNumber loop -> Maybe.maybeToList (ForEachNumber.payGate loop) <> Foldable.concatMap loopGates (ForEachNumber.body loop)
-        _ -> []
-   in Foldable.concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
-        <> Foldable.concatMap loopGates (Modal.allEffects modal)
 
 -- The reserved slot a CR 118.12 cost this payload offers binds onto the
 -- resolving object as it is paid (Parun.Engine.Resolve.Common.foldPaid), so
@@ -1601,7 +1583,7 @@ payGateBound modal =
         -- Prophet of the Planeswalker's "it".
         <> (Monad.guard (Foldable.any (Foldable.any (\component -> case component of CostComponent.Behold {} -> True; _ -> False) . Cost.Type.components) (payGateCostsOf modal)) *> [Binding.beheldObject])
         <> ( do
-               gate <- payGatesOf modal
+               gate <- AnnouncedX.gatesOf modal
                Just (GateX.Chosen slot _) <- [PayGate.x gate]
                [slot]
            )
@@ -1965,16 +1947,6 @@ excludesHand f = case f of
   Filter.Type.Or fs -> Foldable.all excludesHand fs
   _ -> False
 
--- Does this modal read the announced X (CR 601.2b) somewhere Resolve.hasRead
--- cannot see, that one walking effects: a target slot's count (CR 601.2c,
--- Rot-Curse Rakshasa), a slot's CR 202.3 computed BOUND (Stir the Grave), CR
--- 601.2d's divided TOTAL (Rolling Thunder), or CR 700.2's mode count (Doomsday
--- Confluence)?
-modalReadsAnnouncedX :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-modalReadsAnnouncedX modal =
-  selectionReadsX (Modal.selection modal)
-    || Foldable.any (\slot -> countReadsX (TargetSlot.count slot) || Foldable.any (Set.member Binding.variableX . QuantitySlot.slots) (TargetSlot.amount slot) || Foldable.any (Set.member Binding.variableX . QuantitySlot.slots) (TargetSlot.divided slot) || Foldable.any (Set.member Binding.variableX . QuantitySlot.slots) (Resolve.totalCapQuantities (TargetSlot.total slot))) (Modal.allTargetSlots modal)
-
 -- CR 107.3m / 603.3d: does a "when this enters" trigger's target filter read X
 -- through Operand.AmountInSlot? TriggerPlacement.placeBorne's CR 700.2b mode
 -- gate judges the trigger's own bindings, which lack the inherited X, so such a
@@ -1990,30 +1962,6 @@ entersTargetFilterReadsX face =
         f <- Maybe.maybeToList (TargetSlot.filter slot)
         pure (Set.member Binding.variableX (BoundSlots.boundSlots f))
     )
-
--- CR 700.2: does this mode count read the announced X?
-selectionReadsX :: ModeSelection.ModeSelection -> Bool
-selectionReadsX selection = case selection of
-  ModeSelection.ChooseExactly _ -> False
-  ModeSelection.ChooseExactlyWithRepeats quantity -> Set.member Binding.variableX (QuantitySlot.slots quantity)
-  ModeSelection.ChooseBetween _ -> False
-  ModeSelection.ChooseBetweenWithRepeats _ -> False
-  ModeSelection.ChooseInstead ci -> selectionReadsX (ChooseInstead.ordinary ci) || selectionReadsX (ChooseInstead.instead ci)
-  ModeSelection.ChooseUpTo quantity -> Set.member Binding.variableX (QuantitySlot.slots quantity)
-  ModeSelection.ChooseOptionally inner -> selectionReadsX inner
-  ModeSelection.ChooseExactlyAtRandom _ -> False
-  ModeSelection.ChoosePawprints cp -> Set.member Binding.variableX (QuantitySlot.slots (ChoosePawprints.most cp))
-
--- CR 601.2c with CR 601.2b: does this slot's COUNT read the announced X?
-countReadsX :: SlotCount.SlotCount -> Bool
-countReadsX count = case count of
-  SlotCount.Printed _ -> False
-  SlotCount.AnnouncedX -> True
-  SlotCount.UpToAnnouncedX -> True
-  -- A computed count reads X only where the number it counts by does -- Mogis's
-  -- Marauder's devotion does not, and a count reading CR 107.3m's inherited X
-  -- would.
-  SlotCount.Computed howMany -> Foldable.any (Set.member Binding.variableX . QuantitySlot.slots) (HowMany.quantity howMany)
 
 -- Every ReplacementEffect a card AUTHORS: the ones it PRINTS
 -- (Face.replacementEffects, Eon Hub's) and the ones an effect of its own
@@ -2595,7 +2543,7 @@ gateMixesX =
   let mixed gate =
         let xs = fmap Cost.manaHasVariable (NonEmpty.toList (CostChoice.unwrap (PayGate.cost gate)))
          in Foldable.or xs && not (Foldable.and xs)
-   in Foldable.any (Foldable.any mixed . payGatesOf) . faceModals
+   in Foldable.any (Foldable.any mixed . AnnouncedX.gatesOf) . faceModals
 
 -- Does a face name the option paid (PayBranch.IfPaid's Just) anywhere but a
 -- CR 608.2f loop's per-member offer -- a clause's or an instruction's gate, or
@@ -2613,7 +2561,7 @@ namesPaidOptionOutsideLoop =
         _ -> []
       offends modal =
         let perMember = Foldable.concatMap loopGates (Modal.allEffects modal)
-         in Foldable.any (\gate -> named (PayGate.branch gate) || marked gate) (filter (\gate -> Foldable.notElem gate perMember) (payGatesOf modal)) || Foldable.any marked perMember
+         in Foldable.any (\gate -> named (PayGate.branch gate) || marked gate) (filter (\gate -> Foldable.notElem gate perMember) (AnnouncedX.gatesOf modal)) || Foldable.any marked perMember
    in Foldable.any offends . faceModals
 
 -- Unprinted: a joint offer (PayerGrouping.Jointly) the team cannot split --
@@ -2631,7 +2579,7 @@ cardJointUnsplittable =
   let gatesIn = Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses
       clauseGates = Foldable.concatMap gatesIn . Modal.modes
       chosen mode = Foldable.any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) && Foldable.any joint (gatesIn mode)
-      loopGates modal = filter (\y -> Foldable.notElem y (clauseGates modal)) (payGatesOf modal)
+      loopGates modal = filter (\y -> Foldable.notElem y (clauseGates modal)) (AnnouncedX.gatesOf modal)
       joint gate = PayGate.grouping gate == PayerGrouping.Jointly
       refused gate = case CostChoice.unwrap (PayGate.cost gate) of
         option :| [] -> Maybe.isNothing (Resolve.Common.jointComponent option)
@@ -5363,13 +5311,6 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- them are reached as ordinary effect filters, through cardResolutionEffects.
   EntryRewrite.RunEffects _ _ -> []
   EntryRewrite.InOrder _ rewrites -> foldMap entryRewriteFilters rewrites
-
--- A row with CR 614.1c's sequence of rewrites, as one row per member, for a
--- reader asking what any member holds.
-entryMembers :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-entryMembers replacement = case replacement of
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.concatMap (entryMembers . ReplacementEffect.EntryR . EntryR.MkEntryR matching) (NonEmpty.toList rewrites)
-  _ -> [replacement]
 
 -- The Filter a TurnUpRewrite carries. CR 303.4k's destination text -- Gift of
 -- Doom's "you may attach it to a creature" -- and NOT framed, even though an
@@ -8628,7 +8569,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- vacuously by the pool's joint offers, My Forces Are Innumerable's and Bow
   -- to My Command's.
   Spec.it s "no card writes a joint offer the team cannot split" $ do
-    let joint f = Foldable.any (Foldable.any ((== PayerGrouping.Jointly) . PayGate.grouping) . payGatesOf) (faceModals f)
+    let joint f = Foldable.any (Foldable.any ((== PayerGrouping.Jointly) . PayGate.grouping) . AnnouncedX.gatesOf) (faceModals f)
     Spec.assertBool s (Foldable.any (Foldable.any joint . snd) pool) "the pool has a joint offer"
     Spec.assertEqWith s "no unsplittable joint offer" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any cardJointUnsplittable . snd) pool)) []
   -- And the rejecting direction, against My Forces Are Innumerable misauthored
@@ -9439,82 +9380,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- count too: a printed loyalty of X (CR 306.5b, 107.3m, Nissa, Steward of
   -- Elements), a CR 118.12 cost (`payGateCostsOf`, Clash of Wills), and a
   -- target slot whose count (CR 601.2c) or CR 202.3 computed bound names X
-  -- (modalReadsAnnouncedX).
+  -- (AnnouncedX.modalReads).
   Spec.it s "every printing that reads X declares X, and vice versa" $ do
     ps <- S.allPrintings s corpus
-    let -- CR 107.3m's other reader, one CR 614.1c row over from the printed
-        -- loyalty above: "this creature enters with X +1/+1 counters on it"
-        -- (Protean Hydra). The amount is a Quantity on an
-        -- EntryRewrite.WithCounters row rather than an effect, so Card.allEffects
-        -- cannot see this one either.
-        -- Parametric in what the amount reads: X here, the total mana spent in
-        -- spellReadsSpent below.
-        entryCountersRead readsOff rows =
-          Foldable.or $ do
-            rewrite <- do
-              ReplacementEffect.EntryR (EntryR.MkEntryR _ r) <- rows
-              pure r
-            -- CR 707.9e's additional counters are the same reader one rewrite
-            -- over: Altered Ego's "except it enters with X additional +1/+1
-            -- counters on it" announces X on the spell and reads it at the entry.
-            wc <- case rewrite of
-              EntryRewrite.WithCounters w -> [w]
-              EntryRewrite.ChoiceOfCounters choice -> [ChoiceOfCounters.from choice]
-              -- The counter half of a grant-bearing sentence takes the same
-              -- funnel (Parun.Engine.Event's placeEntryCounters), so an X in it is
-              -- read at the entry too.
-              EntryRewrite.EntersWith e -> Maybe.maybeToList (EntersWith.counters e)
-              EntryRewrite.OrTapped o -> Maybe.maybeToList (OrTapped.counters o)
-              EntryRewrite.AsCopy asCopy -> Maybe.mapMaybe CopyClause.counters (AsCopy.clauses asCopy)
-              _ -> []
-            q <- Map.elems (WithCounters.counters wc)
-            pure (readsOff q)
-        entryCountersReadX = entryCountersRead (Set.member Binding.variableX . QuantitySlot.slots)
-        -- The same rule's reader in a CR 614.1c row that RUNS effects rather than
-        -- placing counters: Neverwinter Hydra's "roll X d6", which
-        -- Parun.Engine.Resolve.Effect.runEntryEffect answers with the announcement.
-        entryEffectsReadX rows =
-          Foldable.or $ do
-            effects <- do
-              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ e)) <- rows
-              pure e
-            pure (Resolve.hasRead StaticRead.ReadsX (Foldable.toList effects))
-        -- The same rule's reader in a CR 614.1c as-enters exile: Frankenstein's
-        -- Monster's "exile X creature cards", through the count or the counters
-        -- each card buys.
-        entryExileReadsX rows =
-          Foldable.or $ do
-            exile <- do
-              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard e)) <- rows
-              pure e
-            q <- Foldable.toList (HowMany.quantity (ExileFromGraveyard.count exile)) <> [ExileFromGraveyard.each exile]
-            pure (Set.member Binding.variableX (QuantitySlot.slots q))
-        -- CR 107.3m's enters-the-battlefield TRIGGER reads the X announced for
-        -- the spell, through a target slot (Lost in the Maze) or an effect (Pin
-        -- Collection, bound by TriggerPlacement.placeBorne's enteredX). Only this
-        -- condition does. Parametric in what the modal reads: X here, the mana
-        -- spent in spellReadsSpent below.
-        entersTriggerReads readsOff c =
-          Foldable.any
-            (\ability -> TriggeredAbility.condition ability == TriggerCondition.Enters EntersTrigger.defaultValue && readsOff (TriggeredAbility.modal ability))
-            (Face.triggeredAbilities c)
-        entersTriggerReadsX = entersTriggerReads (\modal -> modalReadsAnnouncedX modal || Resolve.hasRead StaticRead.ReadsX (Modal.allEffects modal))
-        -- CR 107.3i's reader: a "when you cast this spell" trigger (CR 113.6k)
-        -- reading the X of the spell that is its source (Photon Blast Barrage's
-        -- "copy it X times").
-        castTriggerReadsX c =
-          Foldable.any
-            (\ability -> isSelfCast (TriggeredAbility.condition ability) && Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (TriggeredAbility.modal ability)))
-            (Face.triggeredAbilities c)
-        isSelfCast condition = case condition of
-          TriggerCondition.SpellCast cast -> SpellCast.spell cast == ActingPermanent.Self
-          _ -> False
-        -- CR 107.3m's reader that no card writes: a KEYWORD whose minted CR 614.1c
-        -- row carries the announcement (ravenous, CR 702.156a, on Jacked Rabbit).
-        -- Read off the mint rather than named here, so the next such keyword owes
-        -- this lint no arm.
-        mintedCountersReadX c = Foldable.any (entryCountersReadX . flip KeywordEngine.mintedReplacementsFor 1) (Map.keys (Face.keywords c))
-        -- CR 702.153a's reader: the copy's loyalty is the X its casualty cost
+    let -- CR 702.153a's reader: the copy's loyalty is the X its casualty cost
         -- announced (Ob Nixilis, the Adversary's "Casualty X").
         casualtyCopyReadsX c =
           Foldable.or
@@ -9523,47 +9392,21 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 pure (Casualty.copyLoyalty casualty == Just Loyalty.Variable)
             )
         readsX c =
-          Resolve.hasRead StaticRead.ReadsX (Card.allEffects c)
-            || Face.loyalty c == Just Loyalty.Variable
-            || entryCountersReadX (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || entryEffectsReadX (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || entryExileReadsX (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || asCopyAmountRead (Quantity.hasRead StaticRead.ReadsX) (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || mintedCountersReadX c
+          AnnouncedX.readBy c
             || casualtyCopyReadsX c
-            || Foldable.any declaresVariable (announcedGateCostsOf (Face.spell c))
-            || modalReadsAnnouncedX (Face.spell c)
-            || entersTriggerReadsX c
-            || castTriggerReadsX c
             || turnedUpReadsX c
-            || selfReductionReadsX c
-            || filterReadsX c
-            || clauseGateReadsX c
             || costReadsDefinedX c
         -- CR 107.3c's reader: an additional cost whose X the face's own text
         -- defines (Face.definedX), which no effect need read: Tectonic Split's
         -- "sacrifice half the lands you control, rounded up".
         costReadsDefinedX c = Maybe.isJust (Face.definedX c) && Foldable.any CostAmount.Engine.componentHasVariable (CastingCosts.additionalCosts (Face.castingCosts c))
-        -- A clause's own "if" reading X (Clause.condition), which Modal.allEffects
-        -- drops: Multiple Choice's "If X is 1". The spell's own clauses only,
-        -- filterReadsX's reason.
-        clauseGateReadsX c = Foldable.any (Resolve.conditionHasRead StaticRead.ReadsX) (modalClauseConditions (Face.spell c))
-        -- A Filter comparing against X itself (Operand.AmountInSlot), which no
-        -- Quantity holds: Punishment's "with mana value X". The spell's own
-        -- filters only: an activated ability's X is its own cost's (Citanul
-        -- Flute), the CR 602.2b lint below.
-        filterReadsX c = Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots . snd) (modalFilters (Face.spell c))
-        -- CR 601.2f's reader: the spell's own reduction counting the X its
-        -- additional cost announced (Torgaar, Famine Incarnate's "for each
-        -- creature sacrificed this way").
-        selfReductionReadsX c = Foldable.any (Quantity.hasRead StaticRead.ReadsX . CostReduction.perEach) (CastingCosts.costReductions (Face.castingCosts c))
         -- CR 702.37f / 702.168e's reader: a turned-face-up ability reading the X
         -- chosen for the morph or disguise cost, through its effects (Warbreak
         -- Trumpeter's X Goblins) or its target count (Aurelia's Vindicator). Its
         -- declarer is that cost rather than a spell cost, so the pair is also
         -- checked on its own below: a turn-up X declared and never read, or read
         -- and never declared, is an offender whatever the spell costs say.
-        turnedUpReadsX c = Foldable.any (\t -> Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (TriggeredAbility.modal t)) || modalReadsAnnouncedX (TriggeredAbility.modal t)) (turnedUpTriggers c)
+        turnedUpReadsX c = Foldable.any (\t -> Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (TriggeredAbility.modal t)) || AnnouncedX.modalReads (TriggeredAbility.modal t)) (turnedUpTriggers c)
         turnUpDeclaresX c = Foldable.any declaresVariable (turnUpCostsOf c)
         -- CR 601.2h's reader of a declared X: the "amount of mana spent to cast
         -- this spell", which X's mana is part of (Molten Note), read by the
@@ -9575,9 +9418,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         spellReadsSpent c =
           Resolve.hasRead StaticRead.ReadsManaSpent (Modal.allEffects (Face.spell c))
             || Foldable.any (Foldable.any conditionReadsSpent . Foldable.concatMap (Maybe.maybeToList . Clause.condition) . Mode.clauses) (Modal.modes (Face.spell c))
-            || entersTriggerReads (Resolve.hasRead StaticRead.ReadsManaSpent . Modal.allEffects) c
-            || entryCountersRead (Quantity.hasRead StaticRead.ReadsManaSpent) (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || asCopyAmountRead (Quantity.hasRead StaticRead.ReadsManaSpent) (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+            || AnnouncedX.entersTriggerReads (Resolve.hasRead StaticRead.ReadsManaSpent . Modal.allEffects) c
+            || AnnouncedX.entryCountersRead (Quantity.hasRead StaticRead.ReadsManaSpent) (Foldable.concatMap (AnnouncedX.entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+            || AnnouncedX.asCopyAmountRead (Quantity.hasRead StaticRead.ReadsManaSpent) (Foldable.concatMap (AnnouncedX.entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
         -- "If its mana value is less than or equal to the number of colors of mana
         -- spent to cast this spell" (Prismatic Ending).
         conditionReadsSpent condition = case condition of
@@ -9587,14 +9430,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- to cast the spell, X's among them (Engineered Explosives). Like
         -- spellReadsSpent, it answers only for a spell declaring X.
         sunburstReadsSpent c = Map.member Keyword.Sunburst (Face.keywords c)
-        -- CR 707.5's offer bounded by an amount (Parun.Types.AsCopy's), read
-        -- at the entry like entryCountersRead's counters.
-        asCopyAmountRead readsOff rows =
-          Foldable.or $ do
-            asCopy <- do
-              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy a)) <- rows
-              pure a
-            fmap readsOff (AsCopy.count asCopy : Maybe.maybeToList (AsCopy.amount asCopy))
         offends f =
           let spellDeclaresX = Foldable.any declaresVariable (spellCostsOf f)
            in ((readsX f || (spellDeclaresX && (spellReadsSpent f || sunburstReadsSpent f))) /= (spellDeclaresX || turnUpDeclaresX f))
@@ -9726,7 +9561,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "none is a mana ability or a rethrow, or taps or names a zone in one option" (fmap fst (filter offends choosing)) []
   -- CR 602.2b: an ability's X is announced against the cost before its own colon
   -- and never against the card's (Cinder Elemental). A CR 118.12 cost printing
-  -- {X} reads the activation's announcement (`announcedGateCostsOf`), unless the
+  -- {X} reads the activation's announcement (`AnnouncedX.announcedGateCosts`), unless the
   -- gate names its own X (PayGate.x).
   Spec.it s "CR 602.2b every activated ability that reads X declares {X} in its own cost" $ do
     let abilities = Foldable.concatMap namedActivatedAbilities pool
@@ -9749,7 +9584,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- graveyard", which no effect reads.
         costReadsIt ab = Foldable.any (Foldable.any CostAmount.Engine.componentHasVariable . Cost.Type.components) (activationCostsOf ab)
         offends (_, ab) =
-          let effectsReadIt = Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (ActivatedAbility.modal ab)) || modalReadsAnnouncedX (ActivatedAbility.modal ab) || Foldable.any declaresVariable (announcedGateCostsOf (ActivatedAbility.modal ab))
+          let effectsReadIt = Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (ActivatedAbility.modal ab)) || AnnouncedX.modalReads (ActivatedAbility.modal ab) || Foldable.any declaresVariable (AnnouncedX.announcedGateCosts (ActivatedAbility.modal ab))
               readsIt = effectsReadIt || defined ab || costReadsIt ab
               declared = Foldable.any declaresVariable (activationCostsOf ab)
            in (readsIt /= declared && not (declared && notesSpent ab)) || (defined ab && effectsReadIt)
@@ -9768,11 +9603,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 107.3f every triggered ability's resolution-time {X} is chosen, or inherited" $ do
     let inheritsX ability = Foldable.elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
         triggers f = Face.triggeredAbilities (ownFace f) <> delayedDeclarations f <> grantedTriggeredAbilities f
-        unchosen ability = not (inheritsX ability) && Foldable.any declaresVariable (announcedGateCostsOf (TriggeredAbility.modal ability))
+        unchosen ability = not (inheritsX ability) && Foldable.any declaresVariable (AnnouncedX.announcedGateCosts (TriggeredAbility.modal ability))
         idle gate = Maybe.isJust (PayGate.x gate) && not (Foldable.any declaresVariable (gateCosts gate))
-        abilityGates f = Foldable.concatMap (payGatesOf . TriggeredAbility.modal) (triggers f) <> Foldable.concatMap (payGatesOf . ActivatedAbility.modal) (Face.activatedAbilities (ownFace f)) <> payGatesOf (Face.spell (ownFace f))
+        abilityGates f = Foldable.concatMap (AnnouncedX.gatesOf . TriggeredAbility.modal) (triggers f) <> Foldable.concatMap (AnnouncedX.gatesOf . ActivatedAbility.modal) (Face.activatedAbilities (ownFace f)) <> AnnouncedX.gatesOf (Face.spell (ownFace f))
         offends f = Foldable.any unchosen (triggers f) || Foldable.any idle (abilityGates f)
-        chooses f = Foldable.any (Foldable.any (Maybe.isJust . PayGate.x) . payGatesOf . TriggeredAbility.modal) (triggers f)
+        chooses f = Foldable.any (Foldable.any (Maybe.isJust . PayGate.x) . AnnouncedX.gatesOf . TriggeredAbility.modal) (triggers f)
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
     Spec.assertBool s (Foldable.any (Foldable.any chooses . snd) pool) "the pool has a trigger choosing its gate's X"
   -- Unprinted: a chosen X (GateX.Chosen) another player pays, or on a CR
@@ -9788,14 +9623,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         yours gate = Foldable.elem (PayGate.payer gate) [PlayerRef.InSlot Binding.you, PlayerRef.Relative PlayerRelation.You]
         clauseGates modal = Foldable.concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
-        offendsIn modal = Foldable.any (\gate -> chosen gate && (not (yours gate) || Foldable.notElem gate (clauseGates modal))) (payGatesOf modal)
+        offendsIn modal = Foldable.any (\gate -> chosen gate && (not (yours gate) || Foldable.notElem gate (clauseGates modal))) (AnnouncedX.gatesOf modal)
         offending f = Foldable.any offendsIn (faceModals f <> fmap TriggeredAbility.modal (grantedTriggeredAbilities f))
         theirs gate = gate {PayGate.payer = PlayerRef.Relative PlayerRelation.Opponent}
         doctorMode m = m {Mode.clauses = fmap (\c -> c {Clause.payGate = fmap theirs (Clause.payGate c)}) (Mode.clauses m)}
         doctorAbility a = a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap doctorMode (Modal.modes (TriggeredAbility.modal a))}}
         doctored = face {Face.triggeredAbilities = fmap doctorAbility (Face.triggeredAbilities face)}
         offenders = fmap fst (filter (Foldable.any offending . snd) pool)
-    Spec.assertBool s (Foldable.any (Foldable.any chosen . payGatesOf) (faceModals face) && not (offending face)) "Flameblast Dragon's chosen X is accepted"
+    Spec.assertBool s (Foldable.any (Foldable.any chosen . AnnouncedX.gatesOf) (faceModals face) && not (offending face)) "Flameblast Dragon's chosen X is accepted"
     Spec.assertBool s (offending doctored) "one an opponent pays is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- TriggerPlacement.placeBorne hands an announced X only to an object's
@@ -9815,7 +9650,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         inheritsX ability = Foldable.elem (TriggeredAbility.condition ability) inheriting
         triggers f = Face.triggeredAbilities (ownFace f) <> delayedDeclarations f <> grantedTriggeredAbilities f
         countsByX :: [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
-        countsByX = Foldable.any (Foldable.any (countReadsX . TargetSlot.count) . Modal.allTargetSlots)
+        countsByX = Foldable.any (Foldable.any (AnnouncedX.countReads . TargetSlot.count) . Modal.allTargetSlots)
         offends f =
           countsByX
             ( fmap TriggeredAbility.modal (filter (not . inheritsX) (triggers f))

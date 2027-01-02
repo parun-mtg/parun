@@ -20,6 +20,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
+import qualified Parun.Engine.AnnouncedX as AnnouncedX
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
@@ -943,7 +944,8 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 -- NOT monotone are a spell whose own reduction reads the X (readsAnnouncedX), a
 -- cost whose X feeds its own graveyard or hand readers (Cost.growthFeeds), and
 -- one whose criterion compares against it (Activatable.criterionReadsX). Those
--- take the greatest payable X among `gateXs`.
+-- take the greatest payable X among `gateXs`. A cost with no X bounds none
+-- (freeX).
 affordableX :: Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableX modes mCeiling extra spending narrowing pid oid gs cost =
   let boardReads@(MkProposalReads _ spell _) = proposalReads pid oid gs
@@ -953,7 +955,10 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
       payableAt asked x = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid asked
    in if readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost || Cost.growthFeeds Binding.variableX (Cost.Type.components cost)
         then Just (greatestOf (gateXs boardReads pid oid gs cost))
-        else Cost.greatestPayableX (greatestOf (pricedXs boardReads pid oid gs cost)) mCeiling payableAt cost
+        else
+          if Cost.hasVariable cost
+            then Cost.greatestPayableX (greatestOf (pricedXs boardReads pid oid gs cost)) mCeiling payableAt cost
+            else mCeiling
 
 -- CR 601.2b: the greatest amount of mana (Chorus of the Conclave) announceable
 -- under the slot, ahead of X: the greatest at any X a gate asks (gateXs), or
@@ -1503,8 +1508,24 @@ candidateAllowed pid oid proposed candidate =
 -- pays: CR 107.3a and 107.3b each apply only where the text defines none.
 candidateChoice :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> VariableChoice.VariableChoice
 candidateChoice pid oid board candidate = case Cost.castChoice pid oid board of
-  VariableChoice.Announced -> Cost.variableChoice (CandidateCost.cost candidate)
+  VariableChoice.Announced
+    | freeX oid board -> VariableChoice.Announced
+    | otherwise -> Cost.variableChoice (CandidateCost.cost candidate)
   choice -> choice
+
+-- CR 107.3f: is X in this spell's text and no longer in its mana cost, an
+-- effect having set that cost to one without the {X} it prints? Its caster then
+-- announces any X, whatever cost is paid: CR 107.3b's 0 is for a spell with an
+-- {X} in its mana cost. So for what a permanent enters with:
+-- docs/decisions/what-x-a-permanent-whose-set-cost-has-none-enters-with.md
+freeX :: ObjectId.ObjectId -> GameState.GameState -> Bool
+freeX oid gs = case Game.faceOf oid gs of
+  Just face -> Cost.choosesX face && Maybe.isJust (PC.setManaCost (Projection.project oid gs)) && AnnouncedX.readBy face
+  Nothing -> False
+
+-- CR 601.2b: does a cast of `oid` for `cost` leave an X to announce?
+hasX :: ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+hasX oid gs cost = Cost.hasVariable cost || freeX oid gs
 
 -- CR 601.3 / 601.2e: does the permission `way` (a castWays option) admit the
 -- spell `candidate` makes, on the board its choice produces? At the X `x` where
@@ -2009,10 +2030,14 @@ printedRestrictionsOk spell pid oid name gs = case proposedFace oid name gs of
      in not (Card.isLand face) && Foldable.all (restrictionMet pid oid gs) (restrictions <> aftermath)
 
 -- The mana a printed "Spend only [colour] mana on X" lets pay the spell's X, as
--- the spell states it. `spell` is Cost.asSpellProjected's answer on `gs`.
+-- the spell states it. None where an effect set a mana cost with no {X} (freeX),
+-- no mana being spent on X
+-- (thought-partition-leaves-drain-life-no-mana-to-confine-to-black). `spell` is
+-- Cost.asSpellProjected's answer on `gs`.
 xConfinement :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe XConfinement.XConfinement
 xConfinement spell oid gs = do
   face <- Game.faceOf oid gs
+  Monad.guard (not (freeX oid gs))
   Maybe.listToMaybe
     ( do
         CastingRestriction.SpendOnlyOnX confinement <- Face.castingRestrictions (Projection.faceAsCast spell face)
@@ -4383,7 +4408,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- (pyrrhic-strike-chooses-both-modes-when-its-blight-was-paid).
       --
       -- "Choose X" reads the X these modes will announce (Modal.announcedXs)
-      -- where the cost paid has an {X}, and 0 where it has none (CR 107.3b):
+      -- where the cast has one (hasX), and 0 where it has none (CR 107.3b):
       -- data/scenarios/doomsday-confluence-cast-free-has-x-0-and-chooses-no-mode.json
       --
       -- `cost` is the candidate's with a permission's alternative laid over it
@@ -4393,7 +4418,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
         let proposed = Cost.stampPaidCosts paid sid (proposedUnder held pid sid (CandidateCost.castAs candidate) gs)
             sourced = Projection.sourceContext proposed (Just pid) sid
             contextAt x = sourced {Filter.boundAmounts = Map.unions [foldMap (Map.singleton Binding.variableX . toInteger) x, Filter.boundAmounts sourced, Map.fromSet (const 0) (Cost.announcedRecords cost)]}
-            modesXs = maybe [Nothing] (fmap Just) (Monad.guard (Cost.hasVariable (laden cost)) *> Modal.announcedXs instructed modes)
+            modesXs = maybe [Nothing] (fmap Just) (Monad.guard (hasX sid proposed (laden cost)) *> Modal.announcedXs instructed modes)
             admitsAt x =
               let context = contextAt x
                   counting = Just . Integer.toNaturalSaturating . Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView proposed) context proposed sid
@@ -4826,6 +4851,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- choose some other number of them (Modal.announcedXs).
               announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid sid Nothing (Players.offer pid bestowedGs (PlayerSlot.players each))) (Face.chosenPlayer face)
               let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
+                  announcesX = hasX sid bestowedGs chargedCost
                   defined = Foldable.asum [Cost.spellDefinedX (sequenceA =<< announcedPlayer) pid sid face bestowedGs, Cost.variableIs chargedCost]
                   -- The X's the chosen modes leave, if they narrow them, and the
                   -- one they leave alone.
@@ -4836,7 +4862,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   fewestX = Foldable.foldr (max . Foldable.minimum) (leastX (Just face) chargedCost) (modesXs >>= NonEmpty.nonEmpty)
                   mostX = Foldable.minimum <$> NonEmpty.nonEmpty (Maybe.catMaybes [affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost, fmap Foldable.maximum (modesXs >>= NonEmpty.nonEmpty)])
               xAnswer <-
-                if Cost.hasVariable chargedCost && not countWithdrawn && not unchosen
+                if announcesX && not countWithdrawn && not unchosen
                   then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX fewestX mostX))) (pure . Just . XDecision.Announces) (Foldable.asum [defined, modesX])
                   else pure Nothing
               -- CR 107.3c: a defined X stands where the chosen cost left no
@@ -4851,7 +4877,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               let -- CR 601.2b: an X the chosen modes do not leave is REJECTED too
                   -- (your-wish-is-my-command-casts-doomsday-confluence-a-mode-past-its-x).
                   -- A REGRESSION FENCE: the prompt's range is already theirs.
-                  unnumbered = Cost.hasVariable chargedCost && Foldable.any (\xs -> Foldable.any (\x -> Foldable.notElem x xs) mAmount) modesXs
+                  unnumbered = announcesX && Foldable.any (\xs -> Foldable.any (\x -> Foldable.notElem x xs) mAmount) modesXs
                   overCeiling = case (mCeiling, mAmount) of
                     (Just c, Just x) -> x > c
                     _ -> False
@@ -4875,11 +4901,8 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   -- (Operand.AmountInSlot) all read a number
                   -- (silver-scrutiny-is-cast-free-*,
                   -- stir-the-grave-cast-free-*, mind-into-matter-cast-free-*).
-                  -- aimedSets' read below is a regression fence.
-                  --
-                  -- Not implemented: the caster's own choice of X where an
-                  -- effect set the mana cost to one without it (CR 107.3f):
-                  -- X is 0 (#17016).
+                  -- aimedSets' read below is a regression fence. So is the X
+                  -- of a set cost whose face reads none (freeX).
                   boundX = case mAmount of
                     Nothing | Cost.hasVariable (Cost.Type.MkCost (Face.manaCost printedFace) []) -> Just 0
                     _ -> mAmount
@@ -5166,8 +5189,10 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               Foldable.for_ becoming (Game.lookUpCard Monad.>=> Foldable.traverse_ (State.modify' . Event.become sid))
                               -- CR 107.3 / 601.2h: which of the spent mana paid X
                               -- (Object.manaSpentOnX), split off the total as
-                              -- confineX split it.
-                              Cost.recordXShares manaPayment pid sid (Slots.hasRead StaticRead.ReadsManaSpentOnX (Card.allEffects face)) (Cost.chosenSplit chosenTotal =<< (Cost.splitX confinement <$> mAmount <*> pure adjustments <*> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid))
+                              -- confineX split it. None of it did where the
+                              -- cost had no {X}
+                              -- (thought-partition-leaves-soul-burn-no-black-mana-spent-on-x).
+                              Cost.recordXShares manaPayment pid sid (Slots.hasRead StaticRead.ReadsManaSpentOnX (Card.allEffects face)) (Cost.chosenSplit chosenTotal =<< (Cost.splitX confinement <$> (if Cost.manaHasVariable chargedCost then mAmount else 0 <$ mAmount) <*> pure adjustments <*> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid))
                               -- CR 702.51c. Recorded at the payment, so a spell
                               -- that is countered still leaves it behind.
                               --

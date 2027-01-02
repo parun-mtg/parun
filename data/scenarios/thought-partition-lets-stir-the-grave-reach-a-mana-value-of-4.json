@@ -27,6 +27,12 @@
           },
           {
             "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
           }
         ],
         "manaPool": "W",
@@ -35,11 +41,11 @@
       {
         "battlefield": [
           {
-            "card": "Mountain",
+            "card": "Island",
             "label": "l1"
           },
           {
-            "card": "Mountain",
+            "card": "Island",
             "label": "l2"
           },
           {
@@ -53,19 +59,27 @@
           {
             "card": "Island",
             "label": "l5"
-          },
+          }
+        ],
+        "graveyard": [
           {
-            "card": "Island",
-            "label": "l6"
+            "card": "Hill Giant",
+            "label": "giant"
           }
         ],
         "hand": [
           {
-            "card": "Shatterskull Smashing",
-            "label": "smash"
+            "card": "Stir the Grave",
+            "label": "spell"
           }
         ],
         "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
           {
             "card": "Wastes"
           },
@@ -90,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Shatterskull Smashing, its mana cost now {5}, is cast with no X to announce, though six lands could pay for one",
+  "description": "CR 601.2c / 107.3f: Stir the Grave, its mana cost now {5}, is offered where only an X of 4 or more can target, and not at X 3",
   "timeline": [
     {
       "do": {
@@ -117,6 +131,24 @@
       "turn": 1
     },
     {
+      "player": "bob",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$l1",
+            "$l2",
+            "$l3",
+            "$l4",
+            "$l5"
+          ],
+          "object": "$spell",
+          "x": 3
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
       "do": {
         "Cast": {
           "mana": [
@@ -124,10 +156,10 @@
             "$l2",
             "$l3",
             "$l4",
-            "$l5",
-            null
+            "$l5"
           ],
-          "object": "$smash"
+          "object": "$spell",
+          "x": 4
         }
       },
       "player": "bob",
@@ -147,17 +179,6 @@
       "turn": 2
     },
     {
-      "check": {
-        "ManaValue": {
-          "object": "stack 1",
-          "value": 5
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 2
-    },
-    {
       "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
@@ -166,10 +187,10 @@
     {
       "check": {
         "Count": {
-          "card": "Shatterskull Smashing",
+          "card": "Hill Giant",
           "count": 1,
           "player": "bob",
-          "zone": "Graveyard"
+          "zone": "Battlefield"
         }
       },
       "player": "bob",

@@ -27,6 +27,12 @@
           },
           {
             "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
           }
         ],
         "manaPool": "W",
@@ -53,19 +59,21 @@
           {
             "card": "Island",
             "label": "l5"
-          },
-          {
-            "card": "Island",
-            "label": "l6"
           }
         ],
         "hand": [
           {
             "card": "Silver Scrutiny",
-            "label": "ss"
+            "label": "spell"
           }
         ],
         "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
           {
             "card": "Wastes"
           },
@@ -90,7 +98,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Silver Scrutiny, its mana cost now {5}, has X 0, 3 or less, so it may be cast as though it had flash",
+  "description": "CR 107.3f / 601.3d: Silver Scrutiny, its mana cost now {5}, is cast as though it had flash for an announced X of 3, and not of 4",
   "timeline": [
     {
       "do": {
@@ -117,6 +125,24 @@
       "turn": 1
     },
     {
+      "player": "bob",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$l1",
+            "$l2",
+            "$l3",
+            "$l4",
+            "$l5"
+          ],
+          "object": "$spell",
+          "x": 4
+        }
+      },
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
           "mana": [
@@ -124,10 +150,10 @@
             "$l2",
             "$l3",
             "$l4",
-            "$l5",
-            null
+            "$l5"
           ],
-          "object": "$ss"
+          "object": "$spell",
+          "x": 3
         }
       },
       "player": "bob",
@@ -169,7 +195,7 @@
       "check": {
         "Count": {
           "card": "Wastes",
-          "count": 0,
+          "count": 3,
           "player": "bob",
           "zone": "Hand"
         }

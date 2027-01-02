@@ -2526,6 +2526,7 @@ library
     Parun.Engine.Airbend
     Parun.Engine.AlternatingTeams
     Parun.Engine.Amass
+    Parun.Engine.AnnouncedX
     Parun.Engine.Ante
     Parun.Engine.Archenemy
     Parun.Engine.AskedOf

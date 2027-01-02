@@ -39,6 +39,7 @@ import qualified Parun.Codec.RuleWaiver as RuleWaiver.Codec
 import qualified Parun.Codec.Scope as Scope.Codec
 import qualified Parun.Codec.SourcePlayer as SourcePlayer.Codec
 import qualified Parun.Codec.TargetedSubject as TargetedSubject.Codec
+import qualified Parun.Engine.AnnouncedX as AnnouncedX
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
@@ -3419,7 +3420,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           PayGate.grouping gate == PayerGrouping.Severally
             && not (namesOneSeat (PayGate.payer gate))
             && Foldable.any (Foldable.any totalPower . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
-        offends face = Foldable.any (Foldable.any several . CardSpec.payGatesOf) (CardSpec.faceModals face)
+        offends face = Foldable.any (Foldable.any several . AnnouncedX.gatesOf) (CardSpec.faceModals face)
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)
     Spec.assertEqWith s "every total-power gate names one payer" (fmap (S.nameOf . Printing.card) offenders) []
     dreadnought <- S.printingOf s registry "Phyrexian Dreadnought"
@@ -3441,7 +3442,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     -- Guards against a vacuous sweep: Phyrexian Dreadnought's gate is its
     -- controller's.
-    Spec.assertBool s (not (Foldable.all (Foldable.null . CardSpec.payGatesOf) (CardSpec.faceModals card))) "setup: Phyrexian Dreadnought writes a gate"
+    Spec.assertBool s (not (Foldable.all (Foldable.null . AnnouncedX.gatesOf) (CardSpec.faceModals card))) "setup: Phyrexian Dreadnought writes a gate"
     Spec.assertBool s (not (offends card)) "its controller is accepted"
     Spec.assertBool s (offends (overGates (repay (PlayerRef.Relative PlayerRelation.Opponent)) card)) "each opponent is rejected"
   -- Unprinted: Parun.Engine.Cost and Parun.Engine.Cast read a play
@@ -7514,4 +7515,4 @@ sacrificeAnyNumberCaused p face =
           EntryAct.Sacrifice cause -> p cause
           EntryAct.RemoveCounters -> False
         _ -> False
-   in Foldable.any (Foldable.any caused . CardSpec.entryMembers) (CardSpec.cardReplacementEffects face <> fmap PrintedReplacement.effect (CardSpec.grantedReplacements face))
+   in Foldable.any (Foldable.any caused . AnnouncedX.entryMembers) (CardSpec.cardReplacementEffects face <> fmap PrintedReplacement.effect (CardSpec.grantedReplacements face))
