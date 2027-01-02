@@ -2803,7 +2803,7 @@ castAsAnother perform pid oid src = do
       Just (name, printingId) -> do
         let front = Event.outsideSnapshot pid printingId gs
             half = Maybe.isJust (Game.stampHalfNamed name front)
-            -- CR 709.3b / 712.9: only the face named is copied. A Room's door, an
+            -- CR 709.3b / 712.8b: only the face named is copied. A Room's door, an
             -- Adventure and an Omen are among the front's own values; a split
             -- card's are its halves combined (CR 709.4).
             pc = if half || PC.names front == Set.singleton name then front else Event.outsideSnapshotOf pid name printingId gs

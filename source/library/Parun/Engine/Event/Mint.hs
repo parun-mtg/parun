@@ -128,7 +128,7 @@ mintExiledCopy pid card copied = do
 outsideSnapshot :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
 outsideSnapshot pid printingId gs = let (oid, board) = mintOutside pid printingId gs in Copy.copiedSnapshot oid board
 
--- CR 707.2 / 712.9: outsideSnapshot of the printing showing its face `name`.
+-- CR 707.2 / 712.8b: outsideSnapshot of the printing showing its face `name`.
 outsideSnapshotOf :: PlayerId.PlayerId -> CardName.CardName -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
 outsideSnapshotOf pid name printingId gs =
   let (oid, board) = mintOutside pid printingId gs
