@@ -109,6 +109,7 @@ import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Milled as Milled
@@ -2199,6 +2200,12 @@ insetFramesOf pc =
         <> (Monad.guard (Maybe.isJust (PC.prepare pc)) *> [Layout.Preparation])
     )
 
+-- CR 122.1e: the counters on an object of these characteristics, given those put
+-- on it: a loyalty that counts permanents is as many loyalty counters
+-- (docs/decisions/what-a-loyalty-that-counts-permanents-does.md).
+countersGiven :: PC.ProjectedCharacteristics -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural
+countersGiven pc = maybe id (Map.insert CounterKind.Loyalty) (PC.loyaltyCount pc)
+
 -- The Filter.View a recorded snapshot yields. The controller, the owner, the
 -- tokenhood flag and the counters are the caller's to supply, since no
 -- ProjectedCharacteristics carries them (CR 109.3).
@@ -2374,12 +2381,14 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.combined = False,
       -- Likewise.
       Filter.printing = Nothing,
+      -- Unprinted: whether a departed object's card creates a token.
+      Filter.createdTokens = [],
       Filter.textBoxPrint = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this
       -- comes from the caller, off CR 608.2h's record for a move and empty for
       -- a cast (Parun.CountSpec's Synthetic Charnel Tally case).
-      Filter.counters = counters,
+      Filter.counters = countersGiven snapshot counters,
       -- CR 123.1: lastKnownView supplies a departed object's from CR 608.2h's
       -- record.
       Filter.stickers = Seq.empty,
@@ -2441,7 +2450,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.tapCounts = PC.tapCounts snapshot,
       -- CR 700.5a.
       Filter.devotionBonus = Devotion.bonusOf (PC.playerAbilities snapshot),
-      Filter.loyaltyIsToughness = PC.loyaltyIsToughness snapshot,
+      Filter.loyaltyIsToughness = PC.loyaltyMeasure snapshot == Just LoyaltyMeasure.Toughness,
       -- CR 306.5a, in the zone it was taken in.
       Filter.printedLoyalty = Filter.loyaltyOffBattlefield (Just zone) (PC.loyalty snapshot)
     }

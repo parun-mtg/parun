@@ -532,6 +532,8 @@ data Prompt r where
   ArrangeLibraryArrivals :: Decider.Decider -> PlayerId.PlayerId -> LibraryPosition.LibraryPosition -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 401.4 / 608.2c: the order of cards put back where they were in a library, from the top.
   ArrangeLibraryCards :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
+  -- | CR 608.2d: the order of cards an effect names in a hand, first to last, moving none of them.
+  ArrangeHandCards :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 404.3 / 404.2: the order of cards in a graveyard, top down, in the slots they hold.
   --
   -- Cards put there at once are asked about only while the owner's
@@ -643,8 +645,8 @@ data Prompt r where
   --
   -- Elided only where taking it is impossible (CR 608.2d).
   ChooseSubstitute :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
-  -- | CR 614.1a: which token kind a replacement substitutes, by index; past the end is the first.
-  ChooseTokenKind :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardName.CardName -> Prompt Natural.Natural
+  -- | CR 614.1a / 608.2d: which token kind is created, by index; past the end is the first.
+  ChooseTokenKind :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Card.Card -> Prompt Natural.Natural
   -- | CR 701.21a: which matching permanents are sacrificed to pay a cost, the Natural how many.
   --
   -- The Seq is what the players before this one in an edict's APNAP pass

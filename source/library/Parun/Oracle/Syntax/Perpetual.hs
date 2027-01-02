@@ -185,8 +185,8 @@ whichever said =
   let given :: (SlotName.SlotName -> Bool) -> Grammar Noun.Conjunct -> Grammar (Subject, [Modification])
       given apt what =
         Grammar.partial
-          (\(f, (who, ms)) -> case who of These [ObjectRef.InSlot slot] | apt slot, not (Becoming.disturbed f ms) -> Just (These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)], ms); _ -> Nothing)
-          (\(who, ms) -> case who of These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)] | apt slot -> Just (f, (These [ObjectRef.InSlot slot], ms)); _ -> Nothing)
+          (\(f, (who, ms)) -> case who of These [ObjectRef.InSlot slot] | apt slot, not (Becoming.disturbed f ms) -> Just (These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f False)], ms); _ -> Nothing)
+          (\(who, ms) -> case who of These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f False)] | apt slot -> Just (f, (These [ObjectRef.InSlot slot], ms)); _ -> Nothing)
           (Grammar.both (Grammar.after what ", ") said)
       denied = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) (Cost.articled Noun.Card)
       copied = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "duplicate") (Scope.called s))

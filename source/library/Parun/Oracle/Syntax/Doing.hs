@@ -592,7 +592,7 @@ recovered final =
    in free (Grammar.before "if " (moved among amongst asked))
 
 among :: Scope.Deed -> Noun.Conjunct -> ObjectRef.ObjectRef
-among d f = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Scope.done d, EachCardFromAmong.filter = narrowed d f}
+among d f = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Scope.done d, EachCardFromAmong.filter = narrowed d f, EachCardFromAmong.first = False}
 
 amongst :: Scope.Deed -> ObjectRef.ObjectRef -> [Noun.Conjunct]
 amongst d r = case r of

@@ -41,6 +41,7 @@ import qualified Parun.Codec.ChangeCountSpec
 import qualified Parun.Codec.ChangeModeSpec
 import qualified Parun.Codec.ChangeTextSpec
 import qualified Parun.Codec.ChangeWordSpec
+import qualified Parun.Codec.ChaosCauseSpec
 import qualified Parun.Codec.ChapterMomentSpec
 import qualified Parun.Codec.CharacteristicColorsSpec
 import qualified Parun.Codec.CharacteristicPTSpec
@@ -96,6 +97,7 @@ import qualified Parun.Codec.CommanderColorsSpec
 import qualified Parun.Codec.CommanderLifeSpec
 import qualified Parun.Codec.CommittedCrimeSpec
 import qualified Parun.Codec.CompanionConditionSpec
+import qualified Parun.Codec.CompanionUseSpec
 import qualified Parun.Codec.CompanyCountSpec
 import qualified Parun.Codec.ComparedToSpec
 import qualified Parun.Codec.ComparesSpec
@@ -155,6 +157,7 @@ import qualified Parun.Codec.CountIsSpec
 import qualified Parun.Codec.CountSpec
 import qualified Parun.Codec.CountedAgainstSpec
 import qualified Parun.Codec.CountedDiscardSpec
+import qualified Parun.Codec.CountedLoyaltySpec
 import qualified Parun.Codec.CounterActSpec
 import qualified Parun.Codec.CounterChangeSpec
 import qualified Parun.Codec.CounterDestinationSpec
@@ -275,6 +278,7 @@ spec s = do
   Parun.Codec.CombatStepSpec.spec s
   Parun.Codec.CombineSpec.spec s
   Parun.Codec.CompanionConditionSpec.spec s
+  Parun.Codec.CompanionUseSpec.spec s
   Parun.Codec.ComparesSpec.spec s
   Parun.Codec.ComparedToSpec.spec s
   Parun.Codec.CompanyCountSpec.spec s
@@ -331,6 +335,7 @@ spec s = do
   Parun.Codec.CouldProduceSpec.spec s
   Parun.Codec.CountedDiscardSpec.spec s
   Parun.Codec.CounterabilitySpec.spec s
+  Parun.Codec.CountedLoyaltySpec.spec s
   Parun.Codec.CounterActSpec.spec s
   Parun.Codec.CounterChangeSpec.spec s
   Parun.Codec.CounterDestinationSpec.spec s
@@ -393,4 +398,5 @@ spec s = do
   Parun.Codec.CombatDamageOptionSpec.spec s
   Parun.Codec.CastUnderWaySpec.spec s
   Parun.Codec.CombatDamageObligationSpec.spec s
+  Parun.Codec.ChaosCauseSpec.spec s
   Parun.Codec.ChapterMomentSpec.spec s

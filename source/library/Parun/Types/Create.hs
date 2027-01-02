@@ -43,8 +43,9 @@ data Create card ability = MkCreate
     -- (docs/decisions/whether-two-create-instructions-joined-by-and-are-one-creation.md).
     --
     -- Unprinted: further kinds beside `investigate`, `individually`, `named`,
-    -- `die`, `triggeredAbilitiesOf`, or riders that define characteristics or
-    -- name a host, which Parun.Codec.Create refuses.
+    -- `die`, `triggeredAbilitiesOf`, or riders that define characteristics,
+    -- which Parun.Codec.Create refuses. A host the riders name is for the
+    -- kinds that can be attached (CR 303.4h).
     also :: [CreatePart.CreatePart card],
     -- | CR 111.3: the creator makes up the token's name before it is made ("and name it").
     --

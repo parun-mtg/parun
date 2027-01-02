@@ -5,14 +5,16 @@
         {
           "type": "Companion",
           "value": {
-            "type": "EachCard",
-            "value": {
-              "type": "MeasureParity",
+            "condition": {
+              "type": "EachCard",
               "value": {
-                "measure": "ManaValue",
-                "parity": {
-                  "type": "Printed",
-                  "value": "Even"
+                "type": "MeasureParity",
+                "value": {
+                  "measure": "ManaValue",
+                  "parity": {
+                    "type": "Printed",
+                    "value": "Even"
+                  }
                 }
               }
             }

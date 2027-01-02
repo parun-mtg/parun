@@ -245,6 +245,7 @@ import qualified Parun.Types.CouldProduce as CouldProduce
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.CountedLoyalty as CountedLoyalty
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterDestination as CounterDestination
@@ -438,6 +439,7 @@ import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1190,7 +1192,7 @@ playerRefPositions =
         -- there answers [] rather than failing to compile.
         ("affect-players-named", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Named (plantedPlayer "ap-named")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-named"]),
         ("affect-players-all-but", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.AllBut (plantedPlayer "ap-all-but")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-all-but"]),
-        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing)), [plantedPlayer "ap-cast"]),
+        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing False)), [plantedPlayer "ap-cast"]),
         ("affect-players-play-lands-from", affecting (PlayerEffect.PlayLandsFrom (InZone.MkInZone Zone.Graveyard (plantedPlayer "ap-land"))), [plantedPlayer "ap-land"]),
         ("affect-players-plot-from", affecting (PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone (InZone.MkInZone Zone.Library (plantedPlayer "ap-plot")) (Filter.Type.And []))), [plantedPlayer "ap-plot"]),
         -- And an arm carrying none, so the traversal is shown answering nothing where
@@ -3583,10 +3585,10 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.139a's condition, which is a Filter rather than a Cost. KeywordFramed
   -- like the rest: Parun.Engine.Companion.fulfilled matches it against a printed
   -- face through a bare Context, so no slot is in scope.
-  Keyword.Companion (CompanionCondition.EachCard predicate) -> [predicate]
-  Keyword.Companion (CompanionCondition.CardsOverMinimum _) -> []
-  Keyword.Companion (CompanionCondition.DifferentNames predicate) -> [predicate]
-  Keyword.Companion (CompanionCondition.SharedCardType predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.EachCard predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.CardsOverMinimum _) -> []
+  Keyword.Companion _ (CompanionCondition.DifferentNames predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.SharedCardType predicate) -> [predicate]
   -- CR 702.21a's cost, and rule 702.21b's perEach as mobilize's N.
   Keyword.Ward w -> Foldable.concatMap costFilters (Ward.cost w) <> foldMap keywordCountFilters (Ward.perEach w)
   -- CR 702.94a's payload is a Cost too, so its filters are reached the same way.
@@ -4298,7 +4300,7 @@ objectRefFilters ref = case ref of
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ f _ _ onePer _ _ _ _ _ _) -> unframed (f : foldMap onePerFilters onePer) <> refFilters ref
   -- The arm above's plural: the same Filter position, saying which members are
   -- taken rather than which may be picked, and linted the same way.
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ f) -> unframed [f]
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ f _) -> unframed [f]
   -- Lumbering Lightshield's "a nonland card at random from their hand" and the
   -- Gates' "seek a nonland card"; its PlayerRef names the seats whose zones are
   -- reached, so the Filter is the whole of what there is to lint -- the chosen
@@ -4610,6 +4612,7 @@ modificationFilters amounts modification = case modification of
   Modification.GainThisAbility -> []
   -- The choice it reads is swept where it is written.
   Modification.GainChosenKeyword -> []
+  Modification.GainAbilitiesOfChosenCard -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -4666,7 +4669,9 @@ modificationFilters amounts modification = case modification of
   Modification.IncreaseCost _ -> []
   Modification.SetManaCost _ -> []
   Modification.SetManaValue _ -> []
-  Modification.LoyaltyIsToughness -> []
+  Modification.LoyaltyIs measure -> case measure of
+    LoyaltyMeasure.Toughness -> []
+    LoyaltyMeasure.Permanents counted -> unframed [CountedLoyalty.permanents counted]
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
   Modification.CantBeGoaded -> []
@@ -5956,6 +5961,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
   ChosenQuality.Printed _ -> []
+  ChosenQuality.RandomCard cards -> unframed [cards]
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).

@@ -449,7 +449,7 @@ together =
 -- it", the hand revealed before (CR 701.20a).
 either_ :: Grammar Effect
 either_ =
-  let make slot (who, f) = moving Zone.Exile Nothing (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AllOf (ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = ZoneScope.InSlot who, EachCardInGraveyard.filter = f} NonEmpty.:| [ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = slot, EachCardFromAmong.filter = f}])))
+  let make slot (who, f) = moving Zone.Exile Nothing (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AllOf (ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = ZoneScope.InSlot who, EachCardInGraveyard.filter = f} NonEmpty.:| [ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = slot, EachCardFromAmong.filter = f, EachCardFromAmong.first = False}])))
       match e = case moved e of
         Just (ObjectRef.OneAmong _ (ObjectRef.AllOf (ObjectRef.EachCardInGraveyard c NonEmpty.:| _))) | ZoneScope.InSlot who <- EachCardInGraveyard.graveyards c -> Just (who, EachCardInGraveyard.filter c)
         _ -> Nothing

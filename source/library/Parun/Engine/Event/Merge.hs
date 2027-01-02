@@ -126,9 +126,10 @@ meldable victims gs = do
 --
 -- `graft` folds the covered side's values, its first argument, into the topmost
 -- side's: Projection.withMergedAbilities for mutate, Projection.withAugment for
--- augment, whose `sid` is a card and no spell. `action` is the event recorded.
-merge :: (PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> Maybe PermanentAction.PermanentAction -> ObjectId.ObjectId -> ObjectId.ObjectId -> MutateSide.MutateSide -> Game.Type.Game Bool
-merge graft action sid target side = do
+-- augment, whose `sid` is a card and no spell. `act` is the event recorded,
+-- if any, and who did it: the controller of the spell or effect.
+merge :: (PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> Maybe (PermanentAction.PermanentAction, PlayerId.PlayerId) -> ObjectId.ObjectId -> ObjectId.ObjectId -> MutateSide.MutateSide -> Game.Type.Game Bool
+merge graft act sid target side = do
   gs <- State.get
   case (Game.lookupObject sid gs, Game.lookupObject target gs) of
     (Just spell, Just permanent) -> case (mergingComponent (Object.owner permanent) spell, mergeComponents permanent) of
@@ -257,7 +258,7 @@ merge graft action sid target side = do
                           (GameState.objects u)
                     }
           )
-        Foldable.for_ action (\done -> State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed done target Nothing Nothing [] Nothing))))
+        Foldable.for_ act (\(action, actor) -> State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action target Nothing Nothing [actor] Nothing))))
         -- Commander enchantment on a commander spell that merged.
         Carry.keepEnchanted sid (Seq.singleton target)
         pure True

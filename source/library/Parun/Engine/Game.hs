@@ -136,6 +136,7 @@ import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OwedLoyalty as OwedLoyalty
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -639,6 +640,7 @@ blankScratch =
       Scratch.refusedEntries = Nothing,
       Scratch.enteringCounters = Map.empty,
       Scratch.copyExceptionCounters = Map.empty,
+      Scratch.owedLoyalty = Seq.empty,
       Scratch.keptFaceDown = Nothing,
       Scratch.announcedTops = Nothing,
       Scratch.actionTops = Nothing,
@@ -662,6 +664,11 @@ blankScratch =
       Scratch.bracketsAroundReplacement = 0,
       Scratch.manaFrame = Nothing
     }
+
+-- | The loyalty this permanent gained less what it lost, its permanents not yet
+-- created or sacrificed (Scratch.owedLoyalty).
+owedLoyaltyOf :: ObjectId.ObjectId -> GameState.GameState -> Integer
+owedLoyaltyOf oid gs = Foldable.sum (fmap OwedLoyalty.change (Seq.filter ((== oid) . OwedLoyalty.planeswalker) (Scratch.owedLoyalty (GameState.scratch gs))))
 
 -- | CR 702.55b: is this permanent haunted, by a card still in exile (Kaya,
 -- Ghost Haunter's 2019-11-12 rulings)?
@@ -1301,7 +1308,7 @@ rekeyChoices from to =
    in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
-everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Printed
+everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Printed . f Chosen.Card
 
 choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
 choicesIn field = case field of
@@ -1316,6 +1323,7 @@ choicesIn field = case field of
   Chosen.Objects -> ObjectChoices.objects
   Chosen.Keyword -> ObjectChoices.keyword
   Chosen.Printed -> ObjectChoices.printed
+  Chosen.Card -> ObjectChoices.card
 
 overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
 overChoicesIn field f o = case field of
@@ -1330,6 +1338,7 @@ overChoicesIn field f o = case field of
   Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
   Chosen.Keyword -> o {ObjectChoices.keyword = f (ObjectChoices.keyword o)}
   Chosen.Printed -> o {ObjectChoices.printed = f (ObjectChoices.printed o)}
+  Chosen.Card -> o {ObjectChoices.card = f (ObjectChoices.card o)}
 
 -- CR 509.1g.
 isBlocking :: ObjectId.ObjectId -> GameState.GameState -> Bool

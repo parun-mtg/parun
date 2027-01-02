@@ -66,6 +66,7 @@ import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.SourceContext as SourceContext
+import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -184,6 +185,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
@@ -650,7 +652,11 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
                 drawn <- Game.drawAmong Prompt.RandomObject (Slots.matchingFromAmong resolution gs filter_ offered)
                 pure (Just (NamedHosts.MkNamedHosts (fmap Recipient.ToObject (Maybe.maybeToList drawn)) False))
               _ -> pure mSpecified
-            case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
+            let shapesMade = case original of
+                  -- CR 111.1: a token the picked card creates is no copy.
+                  CopyOriginal.AtRandom CopyPart.CreatedToken _ -> fmap (\card -> (card, Nothing, 1)) (Maybe.mapMaybe (\printingId -> Game.cardOfPrinting printingId gs) outside)
+                  _ -> Maybe.mapMaybe shapeOf originals
+            case NonEmpty.nonEmpty shapesMade of
               Nothing -> pure []
               Just shapes | zone == Zone.Exile -> Foldable.concat <$> Traversable.for shapes (\(card, copied, count) -> maybe (pure []) (Monad.replicateM (Natural.toIntSaturating count) . Event.mintExiledCopy creating card) copied)
               -- CR 508.4 / 509.4.
@@ -686,6 +692,7 @@ referenceOriginals counted resolution original = case original of
     case part of
       CopyPart.Whole -> pure drawn
       CopyPart.OneHalf -> Maybe.catMaybes <$> traverse (chosenHalf resolution) drawn
+      CopyPart.CreatedToken -> Maybe.catMaybes <$> traverse (chosenToken resolution) drawn
   CopyOriginal.Choosing from -> Common.chooseReferenceCard resolution from
 
 -- | CR 608.2d / 709.5b: the half of this card the resolving controller chooses,
@@ -700,6 +707,29 @@ chosenHalf resolution printingId = do
   let halves = filter (\name -> Maybe.isJust (Card.halfAlone name =<< found)) (foldMap (fmap Face.name . Foldable.toList . Card.Type.faces) found)
   picked <- Game.chooseAmong (\decider who -> Prompt.ChooseHalf decider who (Resolution.source resolution)) (Resolution.controller resolution) halves
   traverse (State.state . Game.intern . Printing.ofCard) (picked >>= \name -> Card.halfAlone name =<< found)
+
+-- | CR 608.2d: the token the resolving controller chooses among the kinds this
+-- card creates, interned.
+--
+-- CR 111.3: its size is settled first, so an X is 0 and two that X alone tells
+-- apart are one kind (docs/decisions/which-tokens-a-card-creates.md).
+chosenToken :: Resolution.Resolution -> PrintingId.PrintingId -> Game.Type.Game (Maybe PrintingId.PrintingId)
+chosenToken resolution printingId = do
+  found <- State.gets (Game.cardOfPrinting printingId)
+  gs <- State.get
+  let sized quantity = case quantity of
+        Quantity.Type.Literal n -> Just n
+        _ -> Nothing
+      kinds = ListUtils.nubOrd (fmap (Common.bakeTokenCharacteristics sized Seq.empty) (Maybe.catMaybes (foldMap TokenMaking.cardTokens found)))
+      pid = Resolution.controller resolution
+  picked <- case kinds of
+    [] -> pure Nothing
+    [only] -> pure (Just only)
+    first : more -> do
+      index <- Game.choose (Prompt.ChooseTokenKind (Decide.deciderFor pid gs) pid (Resolution.source resolution) (first NonEmpty.:| more))
+      pure (Just (Maybe.fromMaybe first (Maybe.listToMaybe (List.genericDrop index kinds))))
+  -- CR 201.5a, as `create` writes it.
+  traverse (State.state . Game.intern . Printing.ofCard . Projection.bakeCreator (Resolution.source resolution)) picked
 
 -- CR 707.8a: a reference card outside the game, on its counterfactual board,
 -- with its back face up where that face is what a reference pick admitted.
@@ -2184,17 +2214,22 @@ combine resolution (Combine.MkCombine card host _ as) = do
       Monad.when merged . Foldable.for_ (Game.lookupObject joining gs) $ \left ->
         State.modify' (Event.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame joining (Object.zone left) GameExit.IntoPermanent True)))
 
--- Augment's half of `combine`: the card goes over the host.
+-- Augment's half of `combine`: the card goes over the host. A permanent that has
+-- left, phased out (CR 702.26b) or is no host any more takes no card.
+-- (data/scenarios/augment/dr-julius-jumblemorph-combines-nothing-with-a-creature-no-longer-a-host.json)
 augmentOnto :: Resolution.Resolution -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
 augmentOnto resolution joining onto = do
   gs <- State.get
-  -- Two hosts combined into one creature have an ability each, and the
-  -- player augmenting it says which the card covers (Grusilda, Monster
-  -- Masher's rulings, 2018-01-19).
-  let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
-  place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
-  let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
-  Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over
+  if Set.member onto (GameState.battlefield gs) && Projection.isHost (Projection.project onto gs)
+    then do
+      -- Two hosts combined into one creature have an ability each, and the
+      -- player augmenting it says which the card covers (Grusilda, Monster
+      -- Masher's rulings, 2018-01-19).
+      let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
+      place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
+      let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
+      Event.merge (Projection.withAugment covered) (Just (PermanentAction.Augment, Resolution.controller resolution)) joining onto MutateSide.Over
+    else pure False
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters
