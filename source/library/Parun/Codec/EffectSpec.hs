@@ -258,6 +258,7 @@ import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -2359,6 +2360,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ResetCommanderTax (PlayerRef.Relative PlayerRelation.AnyPlayer))
       " {\"type\":\"ResetCommanderTax\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}} "
+  Spec.it s "RemoveCommanderDamage" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"RemoveCommanderDamage\",\"value\":{\"commanders\":{\"type\":\"InSlot\",\"value\":\"target\"},\"from\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 702.185b's designation, MakePlotted's sibling. The two write different
   -- fields of the same exiled object -- one permits a free cast (CR 702.170d) and
   -- the other a cast for the printed cost -- so a shared tag would make a warped

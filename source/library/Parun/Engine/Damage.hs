@@ -29,6 +29,7 @@ import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
@@ -1126,7 +1127,8 @@ processDamage settle events = do
       -- one of CR 120.3's results, so no arm of markOne may turn it off. Asked
       -- of `board`, the pre-batch state, so every event in one batch reads the
       -- same answer to "was the source a commander" (CR 510.2). Over
-      -- `survivors`, since the rule counts damage DEALT.
+      -- `survivors`, since the rule counts damage DEALT, and multiplied here
+      -- alone, since Triple Threat deals no more of it.
       tallyOne g ev = case DamageEvent.target ev of
         Recipient.ToPlayer pid
           | DamageEvent.kind ev == DamageKind.Combat ->
@@ -1134,7 +1136,7 @@ processDamage settle events = do
               let count player (_, identity) =
                     player
                       { Player.commanderDamage =
-                          Map.insertWith (+) identity (DamageEvent.amount ev) (Player.commanderDamage player)
+                          Map.insertWith (+) identity (DamageEvent.amount ev * PlayerEffect.commanderDamageFactor pid board) (Player.commanderDamage player)
                       }
                   counted player = Foldable.foldl' count player (Commander.commanderCardsOf (DamageEvent.source ev) board)
                in g {GameState.players = Map.adjust counted pid (GameState.players g)}

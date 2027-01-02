@@ -326,6 +326,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
@@ -842,6 +843,7 @@ effectPlayerRefs effect = case effect of
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
+  Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
   Effect.DrawGame -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
@@ -1265,6 +1267,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LoseGame {} -> Map.empty
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
+  Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
@@ -2115,6 +2118,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.LoseGame {} -> True
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
+  Effect.RemoveCommanderDamage {} -> True
   Effect.DrawGame {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
@@ -2421,6 +2425,7 @@ hasRead wanted =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.RemoveCommanderDamage {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
@@ -2733,6 +2738,7 @@ boundSlots effect = case effect of
   Effect.LoseGame {} -> Set.empty
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
+  Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
@@ -4116,6 +4122,7 @@ foreseen effect = case effect of
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.RemoveCommanderDamage {} -> Nothing
   Effect.ResetModes -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made

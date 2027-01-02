@@ -530,6 +530,7 @@ import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -1435,6 +1436,7 @@ effectChildren c effect = case effect of
   Effect.LoseGame who -> fmap Effect.LoseGame (onPlayer c who)
   Effect.WinGame who -> fmap Effect.WinGame (onPlayer c who)
   Effect.ResetCommanderTax who -> fmap Effect.ResetCommanderTax (onPlayer c who)
+  Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) -> fmap Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage <$> onObjectRef c commanders <*> onPlayer c from)
   Effect.DrawGame -> pure effect
   Effect.ReverseTurnOrder -> pure effect
   Effect.RedistributeLifeTotals -> pure effect
@@ -2788,6 +2790,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseDevotion _ -> pure effect
   PlayerEffect.PoisonTolerance _ -> pure effect
+  PlayerEffect.MultiplyCommanderDamage _ -> pure effect
+  PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect

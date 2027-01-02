@@ -361,6 +361,7 @@ import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -1406,6 +1407,8 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.IncreaseMaximumHandSize _ -> False
   PlayerEffect.IncreaseDevotion _ -> False
   PlayerEffect.PoisonTolerance _ -> False
+  PlayerEffect.MultiplyCommanderDamage _ -> False
+  PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1491,6 +1494,8 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.IncreaseMaximumHandSize _ -> False
   PlayerEffect.IncreaseDevotion _ -> False
   PlayerEffect.PoisonTolerance _ -> False
+  PlayerEffect.MultiplyCommanderDamage _ -> False
+  PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1937,6 +1942,7 @@ effectObjectRefs effect =
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
+        Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.DrawGame {} -> []
         Effect.ReverseTurnOrder {} -> []
         Effect.RedistributeLifeTotals -> []

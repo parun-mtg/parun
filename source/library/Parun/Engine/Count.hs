@@ -1676,7 +1676,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.goaded = not (Set.null (PC.goadedBy (LastKnown.characteristics lastKnown))) || not (Set.null (LastKnown.goadedBy lastKnown)),
           -- CR 903.3 / 608.2h: a commander as it left (My Champion Stands
           -- Supreme's scenarios).
-          Filter.commander = LastKnown.commander lastKnown,
+          Filter.commander = not (Set.null (LastKnown.commanders lastKnown)),
           Filter.startingDeckOf = LastKnown.startingDeckOf lastKnown,
           Filter.attacking = LastKnown.attacking lastKnown,
           -- CR 506.5 / 506.6 / 608.2h: alone as it left.

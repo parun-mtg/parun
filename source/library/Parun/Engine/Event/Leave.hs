@@ -350,7 +350,7 @@ lastKnownFrom gs oid obj =
         -- CR 701.15b's goaded.
         (Object.goadedBy obj)
         -- CR 903.3's designation, read while the object still names its card.
-        (Commander.isCommander oid gs)
+        (Commander.commandersWithLastKnown oid gs)
         -- CR 103.2a's starting deck, forced so the record keeps no board.
         (let from = Ante.startingDeckOf obj gs in Foldable.foldl' (flip seq) from from)
         -- CR 400.7d's and CR 702.82b's records.

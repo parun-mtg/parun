@@ -189,6 +189,7 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RepeatPicks as RepeatPicks
@@ -948,6 +949,14 @@ resetCommanderTax :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.G
 resetCommanderTax resolution ref =
   State.modify' $ \gs ->
     Foldable.foldr Commander.forgetCasts gs (Slots.playerRefPlayers resolution gs ref)
+
+-- CR 903.10a. By the card (CR 903.3), so a commander that has left is forgotten
+-- as it last existed (CR 608.2h).
+removeCommanderDamage :: Resolution.Resolution -> RemoveCommanderDamage.RemoveCommanderDamage -> Game.Type.Game ()
+removeCommanderDamage resolution (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) =
+  State.modify' $ \gs ->
+    let identities = foldMap (\oid -> Commander.commandersWithLastKnown oid gs) (Slots.objectRefObjects resolution gs commanders)
+     in Foldable.foldr (Commander.forgetDamage identities) gs (Slots.playerRefPlayers resolution gs from)
 
 -- CR 702.143d. The payload's reduction is cashed against the exiled card's own
 -- mana cost once, as this effect resolves.
