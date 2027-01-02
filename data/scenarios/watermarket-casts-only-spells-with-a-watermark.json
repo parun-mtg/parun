@@ -15,11 +15,11 @@
         ],
         "hand": [
           {
-            "card": "Despondent Killbot",
-            "label": "killbot",
+            "card": "Bladed Pinions",
+            "label": "pinions",
             "printing": {
-              "number": "145c",
-              "set": "UST"
+              "number": "140",
+              "set": "SOM"
             }
           },
           {
@@ -84,7 +84,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 106.6: Watermarket's {C}{C} casts a spell with any watermark and no other",
-  "note": "All three cost {2}: Despondent Killbot has a watermark, Mind Stone's printing has none, and the Curious Killbot has no printing to be asked. The second Watermarket is for the refusals to be of an untapped board.",
+  "note": "All three cost {2}: Bladed Pinions has the mirran watermark (and a black border), Mind Stone's printing has none, and the Curious Killbot has no printing to be asked.",
   "timeline": [
     {
       "player": "alice",
@@ -112,7 +112,7 @@
           "mana": [
             "$market"
           ],
-          "object": "$killbot"
+          "object": "$pinions"
         }
       },
       "player": "alice",
@@ -128,7 +128,7 @@
     {
       "check": {
         "Count": {
-          "card": "Despondent Killbot",
+          "card": "Bladed Pinions",
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"
