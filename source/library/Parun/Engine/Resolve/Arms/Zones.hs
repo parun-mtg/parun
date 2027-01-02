@@ -773,6 +773,9 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
 --
 -- Choosing: any name the filter admits, chosen anew each time.
 --
+-- AtRandom: of every card the filter admits, castable or not
+-- (docs/decisions/which-lessons-twenty-lessons-draws-among.md).
+--
 -- SameManaCostAs: per object, narrowed to its mana cost as it is or last
 -- existed (CR 608.2h); one with no mana cost names none
 -- (docs/decisions/maelstrom-archangel-avatar-and-no-mana-cost.md).

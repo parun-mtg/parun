@@ -35,6 +35,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.CommanderLife as CommanderLife
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DraftBooster as DraftBooster
@@ -63,6 +64,7 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.RuleFamily as RuleFamily
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.StartingLifeChange as StartingLifeChange
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -487,6 +489,18 @@ commanderColorIdentity :: PlayerId.PlayerId -> GameState.GameState -> Maybe (Set
 commanderColorIdentity pid gs = case Foldable.concatMap (\oid -> commanderCardsOf oid gs) (commandersOf pid gs) of
   [] -> Nothing
   cards -> Just (foldMap (maybe Set.empty colorIdentity . (\x -> Game.printingOf x gs) . fst) cards)
+
+-- | CR 103.4: how much this player's commanders increase their starting life
+-- total, each where the deck's colour identity is the one it names.
+startingLifeIncrease :: PlayerId.PlayerId -> GameState.GameState -> Integer
+startingLifeIncrease pid gs =
+  let identity = commanderColorIdentity pid gs
+      cards = filter (\(_, card) -> designatorOf card gs == Just pid) (Foldable.concatMap (\oid -> commanderCardsOf oid gs) (commandersOf pid gs))
+      increase (printingId, _) = case Game.printingOf printingId gs >>= Face.commanderLife . Card.frontFace . Printing.card of
+        Just life | Just (CommanderLife.identity life) == identity -> case CommanderLife.change life of
+          StartingLifeChange.IncreasedBy n -> toInteger n
+        _ -> 0
+   in Foldable.sum (fmap increase cards)
 
 -- | CR 903.4, over every face (CR 903.4d, 903.4e). Rules text is Face.oracleText
 -- less its reminder text (CR 903.4c), plus the symbols circled on this copy

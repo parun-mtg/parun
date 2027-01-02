@@ -429,7 +429,7 @@ representatives picked pcs gs candidates =
 -- - GameState.players, pendingControl, control, crowns, initiative,
 --   drewFromEmpty, loopInvolvement, extraTurns, awaitingExtraTurns,
 --   turnMarkers, TurnRegisters.turnResume and the per-player counters
---   (landsPlayed, departedThisTurn, turnsBegun, resolvedNames,
+--   (landsPlayed, landPlaysGivenUp, departedThisTurn, turnsBegun, resolvedNames,
 --   expiredLastTurns) are keyed by or valued at a PLAYER and name no object.
 -- - Snapshots.lastKnown is about objects that have LEFT, bar the host each
 --   record names, which namedByAnother searches, and what a re-minted library

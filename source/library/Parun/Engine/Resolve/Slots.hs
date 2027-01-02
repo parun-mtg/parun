@@ -242,6 +242,7 @@ import qualified Parun.Types.LifeGainR as LifeGainR
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
+import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
@@ -615,6 +616,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
   ObjectRef.EachCard filter_ -> filterSlotsOf filter_
   ObjectRef.EachCommander _ -> Map.empty
+  ObjectRef.EachAnywhere filter_ -> filterSlotsOf filter_
   ObjectRef.EachCardInExiledPile pile -> maybeFilterSlots (EachCardInExiledPile.filter pile)
   ObjectRef.EachCardEncodedOnSource filter_ -> maybeFilterSlots filter_
   ObjectRef.EachSpell filter_ -> filterSlotsOf filter_
@@ -680,6 +682,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
   ObjectRef.EachCommander _ -> []
+  ObjectRef.EachAnywhere _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
   ObjectRef.EachSpell _ -> []
@@ -719,6 +722,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
   ObjectRef.EachCommander whose -> [whose]
+  ObjectRef.EachAnywhere _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
   ObjectRef.EachSpell _ -> []
@@ -1592,7 +1596,7 @@ replacementRowReads re = case re of
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   ReplacementEffect.DrawCountR {} -> ([], [])
-  ReplacementEffect.InstructionR row -> case InstructionR.rewrite row of
+  ReplacementEffect.InstructionR row -> maybe id addFilter (InstructionR.spellFilter row) $ case InstructionR.rewrite row of
     InstructionRewrite.PutCountersInstead instead -> ([CountersInstead.filter instead], [])
     _ -> ([], [])
   ReplacementEffect.DieRollR {} -> ([], [])
@@ -1841,6 +1845,7 @@ replacementRowEffects re = case re of
     UntapRewrite.RunEffects effects -> Foldable.toList effects
     UntapRewrite.RemoveStunCounter -> []
     UntapRewrite.RemoveCounterToUntap _ -> []
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> Foldable.toList (effects <> ifCant)
   ReplacementEffect.LifeLossR _ -> []
   ReplacementEffect.LifeGainR _ -> []
   ReplacementEffect.CounterLossR _ -> []
@@ -2944,6 +2949,16 @@ departedMatching resolution gs filter_ =
       held = Count.departedHoldings (effectViewOf resolution gs) context gs Zone.Battlefield
    in Map.keys (Map.filter (\view -> Filter.matches context view filter_) (Map.unions (Maybe.mapMaybe held (Set.toList (Filter.namedHolders context filter_)))))
 
+-- Every zone at once, in ascending id, less a phased-out permanent (CR
+-- 702.26b), which stays in the objects map
+-- (data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json).
+matchingAnywhere :: Resolution.Resolution -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+matchingAnywhere resolution gs filter_ =
+  let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
+      viewOf = Projection.viewsOf gs
+      admitted oid _ = Map.notMember oid (GameState.phasedOut gs) && Filter.matches context (viewOf oid) filter_
+   in Map.keys (Map.filterWithKey admitted (GameState.objects gs))
+
 -- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into
 -- CR 608.2f's APNAP order. Shared by ObjectRef.EachMatching and
 -- chosenCandidates, so the sweep and the offer cannot disagree about what
@@ -3136,17 +3151,10 @@ objectRefObjects resolution gs ref = case ref of
           let cards = Game.cardsIn inZone pid gs
            in maybe cards (\filter_ -> Filter.amongCandidates context (Projection.viewsOf gs) filter_ cards) mFilter
      in Foldable.concatMap held (Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs)
-  -- Every zone at once, in ascending id. CR 108.2 keeps a token and a copy out
-  -- of "card" (Game.isCardObject;
+  -- CR 108.2 keeps a token and a copy out of "card" (Game.isCardObject;
   -- data/scenarios/static-discharge-intensifies.json).
-  --
-  -- Less a phased-out permanent (CR 702.26b), which stays in the objects map
-  -- (data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json).
-  ObjectRef.EachCard filter_ ->
-    let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
-        viewOf = Projection.viewsOf gs
-        admitted oid _ = Map.notMember oid (GameState.phasedOut gs) && Game.isCardObject oid gs && Filter.matches context (viewOf oid) filter_
-     in Map.keys (Map.filterWithKey admitted (GameState.objects gs))
+  ObjectRef.EachCard filter_ -> filter (\oid -> Game.isCardObject oid gs) (matchingAnywhere resolution gs filter_)
+  ObjectRef.EachAnywhere filter_ -> matchingAnywhere resolution gs filter_
   -- CR 903.3: read off the designation and not through a filter, so a commander
   -- CR 702.26b or a change of owner (CR 407.3) hides is still theirs.
   ObjectRef.EachCommander whose -> Foldable.concatMap (\pid -> Commander.commandersOf pid gs) (playerRefPlayers resolution gs whose)
@@ -4171,6 +4179,7 @@ namesWithoutChoice ref = case ref of
   ObjectRef.EachCardInHiddenZone _ -> True
   ObjectRef.EachCard _ -> True
   ObjectRef.EachCommander _ -> True
+  ObjectRef.EachAnywhere _ -> True
   ObjectRef.EachCardInExiledPile _ -> True
   ObjectRef.EachCardEncodedOnSource _ -> True
   ObjectRef.EachSpell _ -> True

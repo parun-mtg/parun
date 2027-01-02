@@ -47,6 +47,7 @@ import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.CommanderLife as CommanderLife
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Copyability as Copyability
@@ -109,6 +110,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StartingHandSize as StartingHandSize
+import qualified Parun.Types.StartingLifeChange as StartingLifeChange
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -179,6 +181,7 @@ baseFace =
       Face.startingIntensity = Nothing,
       Face.vanguard = Nothing,
       Face.canBeYourCommander = False,
+      Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
@@ -253,6 +256,7 @@ minimalFace =
       Face.startingIntensity = Nothing,
       Face.vanguard = Nothing,
       Face.canBeYourCommander = False,
+      Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
@@ -765,6 +769,9 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
   Spec.it s "MkFace, CR 903.3a's can-be-your-commander ability" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Freyalise\",\"typeLine\":{\"types\":[\"Planeswalker\"]},\"canBeYourCommander\":true} "
     Spec.assertEq s (Face.canBeYourCommander <$> decodeFace v) (Right True)
+  Spec.it s "MkFace, a commander's starting life total" $ do
+    v <- CommonSpec.assertJson s " {\"name\":\"Theopholos\",\"typeLine\":{\"types\":[\"Creature\"]},\"commanderLife\":{\"identity\":[\"White\"],\"change\":{\"type\":\"IncreasedBy\",\"value\":10}}} "
+    Spec.assertEq s (Face.commanderLife <$> decodeFace v) (Right (Just (CommanderLife.MkCommanderLife (Set.singleton Color.White) (StartingLifeChange.IncreasedBy 10))))
   -- CR 103.1c, for the same reason: the True half needs its own case.
   Spec.it s "MkFace, CR 103.1c's starting-player claim" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Power Play\",\"typeLine\":{\"types\":[\"Conspiracy\"]},\"claimsStartingPlayer\":true} "

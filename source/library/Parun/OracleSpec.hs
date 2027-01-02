@@ -1250,7 +1250,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- names it, which the instructions then call "it" (Jilt); an object named
   -- already is "it" in the condition too (Sunpearl Kirin).
   Spec.it s "render prints a condition a clause waits on" $ do
-    let kicked = Condition.Compares (Compares.MkCompares (Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker)) Comparison.AtLeast (Quantity.Literal 1))
+    let kicked = Condition.Compares (Compares.MkCompares (Quantity.TimesPaid (KeywordDesignator.Printed (Just KeywordFamily.Kicker))) Comparison.AtLeast (Quantity.Literal 1))
         other = SlotName.MkSlotName (Text.pack "other")
         jilt = spell [clause [Effect.MoveToZone (move (ObjectRef.InSlot target) Zone.Hand)], (clause [damage [(other, 2)]]) {Clause.condition = Just kicked}] [(target, TargetSlot.required Pool.Creatures Nothing), (other, TargetSlot.required Pool.Creatures (Just (Filter.Not (Filter.IsBound target))))]
     Spec.assertEq s (Just (Text.pack "Return target creature to its owner's hand. If this spell was kicked, it deals 2 damage to another target creature.")) (Oracle.render jilt)

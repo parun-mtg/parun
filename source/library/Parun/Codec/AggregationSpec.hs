@@ -55,6 +55,12 @@ spec s = Spec.describe s "Parun.Codec.Aggregation" $ do
       (Aggregation.codec Common.integer)
       (Aggregation.Greatest 3)
       " {\"type\":\"Greatest\",\"value\":3} "
+  Spec.it s "LongestRun" $
+    CommonSpec.assertCodec
+      s
+      (Aggregation.codec Common.integer)
+      (Aggregation.LongestRun 3)
+      " {\"type\":\"LongestRun\",\"value\":3} "
   Spec.it s "Total" $
     CommonSpec.assertCodec
       s

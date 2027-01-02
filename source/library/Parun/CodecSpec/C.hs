@@ -93,6 +93,7 @@ import qualified Parun.Codec.CombatStepSpec
 import qualified Parun.Codec.CombineSpec
 import qualified Parun.Codec.CommanderChangeSpec
 import qualified Parun.Codec.CommanderColorsSpec
+import qualified Parun.Codec.CommanderLifeSpec
 import qualified Parun.Codec.CommittedCrimeSpec
 import qualified Parun.Codec.CompanionConditionSpec
 import qualified Parun.Codec.CompanyCountSpec
@@ -367,6 +368,7 @@ spec s = do
   Parun.Codec.ChangeCommanderSpec.spec s
   Parun.Codec.CommanderChangeSpec.spec s
   Parun.Codec.CommanderColorsSpec.spec s
+  Parun.Codec.CommanderLifeSpec.spec s
   Parun.Codec.ComputedLifeSpec.spec s
   Parun.Codec.CrewSpec.spec s
   Parun.Codec.CrownSpec.spec s

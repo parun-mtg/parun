@@ -558,6 +558,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       CostComponent.DrawCard
       " {\"type\":\"DrawCard\"} "
+  -- CR 305.2a, nullary: Boulder Jockey's {D}.
+  Spec.it s "GiveUpLandPlay" $
+    CommonSpec.assertCodec
+      s
+      codec
+      CostComponent.GiveUpLandPlay
+      " {\"type\":\"GiveUpLandPlay\"} "
   -- CR 702.174a as a cost: the gift whose promise it is -- Scrapshooter's.
   Spec.it s "ChooseOpponent" $
     CommonSpec.assertCodec
@@ -627,6 +634,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.VariableAtLeast 1)
       " {\"type\":\"VariableAtLeast\",\"value\":1} "
+  -- CR 107.3: Bringer of Green Zenith's Twilight's "If you do, X is 5."
+  Spec.it s "VariableIs" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.VariableIs 5)
+      " {\"type\":\"VariableIs\",\"value\":5} "
   -- CR 118.1: Say Its Name's "Exile this card and two other cards ...".
   Spec.it s "OneInstruction" $
     CommonSpec.assertCodec

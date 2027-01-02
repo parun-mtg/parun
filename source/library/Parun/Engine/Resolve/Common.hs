@@ -1328,6 +1328,7 @@ askingObjects offered forKind resolution chosen ref =
         ObjectRef.EachCardInHiddenZone _ -> swept
         ObjectRef.EachCard _ -> swept
         ObjectRef.EachCommander _ -> swept
+        ObjectRef.EachAnywhere _ -> swept
         ObjectRef.EachCardInExiledPile _ -> swept
         ObjectRef.EachCardEncodedOnSource _ -> swept
         ObjectRef.EachSpell _ -> swept
@@ -1659,6 +1660,7 @@ objectRefRecipients resolution gs ref =
         ObjectRef.EachCardInHiddenZone _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCard _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCommander _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
+        ObjectRef.EachAnywhere _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCardInExiledPile _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCardEncodedOnSource {} -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.TopOfLibrary {} -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)

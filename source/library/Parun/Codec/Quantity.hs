@@ -59,6 +59,7 @@ import qualified Parun.Codec.Quotient as Quotient
 import qualified Parun.Codec.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.SpellTally as SpellTally
+import qualified Parun.Codec.SquareRoot as SquareRoot
 import qualified Parun.Codec.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Codec.Times as Times
 import qualified Parun.Codec.TimesHappened as TimesHappened
@@ -129,6 +130,8 @@ codec =
       Arm.payload "Times" (Times.codec codec) (Quantity.Arithmetic . Arithmetic.Times) (\x -> case x of Quantity.Arithmetic (Arithmetic.Times y) -> Just y; _ -> Nothing),
       -- CR 107.1: the base, then the exponent it is raised to.
       Arm.payload "Exponentiation" (Exponentiation.codec codec) (Quantity.Arithmetic . Arithmetic.Exponentiation) (\x -> case x of Quantity.Arithmetic (Arithmetic.Exponentiation y) -> Just y; _ -> Nothing),
+      -- CR 107.1a: a square root, rounded.
+      Arm.payload "SquareRoot" (SquareRoot.codec codec) (Quantity.Arithmetic . Arithmetic.SquareRoot) (\x -> case x of Quantity.Arithmetic (Arithmetic.SquareRoot y) -> Just y; _ -> Nothing),
       -- CR 107.1b's negative game value: one whole Quantity on the wire, since a
       -- minus sign carries nothing of its own.
       Arm.payload "Negate" codec (Quantity.Arithmetic . Arithmetic.Negate) (\x -> case x of Quantity.Arithmetic (Arithmetic.Negate y) -> Just y; _ -> Nothing),
@@ -455,6 +458,7 @@ tagOf x = case x of
     Arithmetic.Quotient {} -> "Quotient"
     Arithmetic.Times {} -> "Times"
     Arithmetic.Exponentiation {} -> "Exponentiation"
+    Arithmetic.SquareRoot {} -> "SquareRoot"
     Arithmetic.Negate {} -> "Negate"
     Arithmetic.NonNegative {} -> "NonNegative"
   Quantity.AtMost {} -> "AtMost"

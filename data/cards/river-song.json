@@ -26,7 +26,8 @@
       "playerAbilities": [
         {
           "effect": {
-            "type": "DrawsFromBottom"
+            "type": "DrawsFrom",
+            "value": "Bottom"
           },
           "scope": {
             "type": "You"

@@ -58,7 +58,7 @@ data ReplacementEffect card ability effect
   | -- | CR 122.1d / 701.26b: a permanent would become untapped.
     UntapR (UntapR.UntapR effect)
   | -- | CR 614.1a / 120.4c: a player would lose life, any damage behind it already dealt in full.
-    LifeLossR LifeLossR.LifeLossR
+    LifeLossR (LifeLossR.LifeLossR effect)
   | -- | CR 614.1a / 119.10: a player would gain life.
     LifeGainR LifeGainR.LifeGainR
   | -- | CR 614.1a / 120.4c: damage already dealt would remove a permanent's counters.

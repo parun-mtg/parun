@@ -138,6 +138,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseDesignation _ pid _ _ -> Just pid
   Prompt.ChooseManaType _ pid _ _ -> Just pid
   Prompt.ChooseCardType _ pid _ _ -> Just pid
+  Prompt.ChooseKeyword _ pid _ _ -> Just pid
   Prompt.ChooseCardName _ pid _ _ _ -> Just pid
   Prompt.NameToken _ pid _ _ _ -> Just pid
   Prompt.ChooseGuess _ pid _ _ -> Just pid
@@ -352,6 +353,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseDesignation decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseManaType decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardType decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseKeyword decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardName decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.NameToken decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseGuess decider _ _ _ -> Just (Decider.unwrap decider)

@@ -357,23 +357,27 @@ insteadOfManaCost mana face =
       }
 
 -- CR 107.3b: `cost`, laid in place of the face's mana cost, with the X its kept
--- additional costs carry fixed at 0 where the face's mana cost has an {X} and
--- `cost`'s mana has none (the scenario
+-- additional costs carry fixed, at 0 or at what the cost says X is (variableIs,
+-- a regression fence), where the face's mana cost has an {X} and `cost`'s mana
+-- has none (the scenario
 -- bond-of-agony-cast-free-under-omniscience-pays-no-life). A face without {X}
 -- keeps its X, and so does a face whose text defines it (CR 107.3c;
 -- permissionCost names the proof).
 fixedXUnlessPaid :: Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-fixedXUnlessPaid face cost = if choosesX face && not (manaHasVariable cost) then CostAmount.Engine.substituteAnnounced Binding.variableX 0 cost else cost
+fixedXUnlessPaid face cost = if choosesX face && not (manaHasVariable cost) then CostAmount.Engine.substituteAnnounced Binding.variableX (Maybe.fromMaybe 0 (variableIs cost)) cost else cost
 
 -- CR 107.3b: the optional additional cost `extra` as a cast paying `paying`
--- owes it, its X fixed at 0 where the face's mana cost has an {X} and `paying`
--- has none anywhere. An X the paid cost names outside its mana (Conflagrate's
--- flashback discard) is announced and shared (CR 107.3a). The scenarios
--- a-blaze-cast-free-under-djinn-illuminatus-replicates-for-red-alone and
+-- owes it, its X fixed at 0, or at what `paying` says X is (variableIs), where
+-- the face's mana cost has an {X} and `paying` has none anywhere. An X the paid
+-- cost names outside its mana (Conflagrate's flashback discard) is announced
+-- and shared (CR 107.3a). The scenarios
+-- a-blaze-cast-free-under-djinn-illuminatus-replicates-for-red-alone,
+-- twenty-lessons-casts-fractal-summoning-replicated-at-x-3-through-djinn-illuminatus
+-- and
 -- conflagrate-flashed-back-under-djinn-illuminatus-replicates-at-the-announced-x
--- prove both.
+-- prove all three.
 additionalAtX :: Maybe (Face.Face card) -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-additionalAtX face paying extra = if maybe False choosesX face && not (hasVariable paying) then substituteX 0 extra else extra
+additionalAtX face paying extra = if maybe False choosesX face && not (hasVariable paying) then substituteX (Maybe.fromMaybe 0 (variableIs paying)) extra else extra
 
 -- CR 107.3a / 107.3c: does the face's mana cost have an {X} its text leaves the
 -- caster to choose?
@@ -2430,11 +2434,14 @@ hasVariable :: Cost.Cost Keyword.Type.Keyword -> Bool
 hasVariable cost = manaHasVariable cost || Foldable.any CostAmount.Engine.componentHasVariable (Cost.components cost)
 
 -- CR 107.3b, asked of ONE of CR 601.2b's candidates: whether announcing this
--- cost leaves X the caster's to name or fixes it at 0. The predicate
--- Cast.castProposed asks before raising Prompt.ChooseX, so a gate that reads
--- this and the announcement itself cannot disagree about which cost has an X.
+-- cost leaves X the caster's to name or fixes it, at 0 or at what the cost says
+-- it is (variableIs). The predicate Cast.castProposed asks before raising
+-- Prompt.ChooseX, so a gate that reads this and the announcement itself cannot
+-- disagree about which cost has an X.
 variableChoice :: Cost.Cost Keyword.Type.Keyword -> VariableChoice.VariableChoice
-variableChoice cost = if hasVariable cost then VariableChoice.Announced else VariableChoice.FixedAtZero
+variableChoice cost = case variableIs cost of
+  Just x -> VariableChoice.FixedAt x
+  Nothing -> if hasVariable cost then VariableChoice.Announced else VariableChoice.FixedAt 0
 
 -- Does the MANA half of this cost carry CR 107.3's {X}?
 manaHasVariable :: Cost.Cost Keyword.Type.Keyword -> Bool
@@ -2606,6 +2613,7 @@ componentDemandGrowsWith slot component =
         CostComponent.WaterbendInstead _ -> False
         CostComponent.TapInsteadOfMana _ -> False
         CostComponent.VariableAtLeast _ -> False
+        CostComponent.VariableIs _ -> False
         CostComponent.OneInstruction _ -> False
         CostComponent.PayManaCostOf _ -> False
         CostComponent.MoveThisFrom _ -> False
@@ -2630,6 +2638,7 @@ componentDemandGrowsWith slot component =
         CostComponent.RevealTopOfLibrary _ -> False
         CostComponent.DrawCard -> False
         CostComponent.RevealSecretChoice -> False
+        CostComponent.GiveUpLandPlay -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X,
 -- or Nothing. Less a layer-6 wipe reaching the spell (CR 113.6e,
@@ -2662,6 +2671,24 @@ variableFloor cost =
         CostComponent.VariableAtLeast n <- Cost.components cost
         pure n
     )
+
+-- | CR 107.3: what this cost says X is for a spell cast for it
+-- (CostComponent.VariableIs); Nothing where it says nothing.
+variableIs :: Cost.Cost keyword -> Maybe Natural.Type.Natural
+variableIs cost =
+  Maybe.listToMaybe
+    ( do
+        CostComponent.VariableIs n <- Cost.components cost
+        pure n
+    )
+
+-- | CR 107.3b: the face as an offer saying what X is casts it: the number rides
+-- each alternative cost the offer states, where the face's mana cost has an {X}
+-- its caster would choose, and nothing where it has none.
+withVariableIs :: Maybe Natural.Type.Natural -> Face.Face card -> Face.Face card
+withVariableIs mX face = case mX of
+  Just x | choosesX face -> face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = CastingCosts.additionalCosts (Face.castingCosts face) <> [CostComponent.VariableIs x]}}
+  _ -> face
 
 -- | CR 107.3c: the X an activated ability's own text defines
 -- (ActivatedAbility.definedX), read off its source as it reads, ceilingOf's
@@ -2997,6 +3024,7 @@ causedActOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
@@ -3006,6 +3034,7 @@ causedActOf component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 
@@ -3092,6 +3121,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
   -- A hidden zone (CR 400.2), but no Filter to state a quality with.
@@ -3099,6 +3129,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
 -- Binding.discardedCard off what ARRIVED in a public zone (CR 400.7j):
@@ -4106,6 +4137,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.GiveUpLandPlay -> Nothing
         -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
         -- CR 107.6's {Q} spends TAPPED-ness, a third axis. Two such claims take
@@ -4207,6 +4239,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.WaterbendInstead _ -> Nothing
         CostComponent.TapInsteadOfMana _ -> Nothing
         CostComponent.VariableAtLeast _ -> Nothing
+        CostComponent.VariableIs _ -> Nothing
         CostComponent.OneInstruction _ -> Nothing
         CostComponent.PayManaCostOf _ -> Nothing
         -- CR 701.20b leaves the card in the hand, and CR 701.20c lets one
@@ -5567,6 +5600,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.GiveUpLandPlay -> Nothing
         -- Counted by `lifeCeiling`, CR 119.4.
         CostComponent.PayLife _ -> Nothing
         CostComponent.PayComputedLife _ -> Nothing
@@ -5670,6 +5704,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.TapInsteadOfMana _ -> Just 1
         -- Nothing: a limit on the announcement spends nothing that runs out.
         CostComponent.VariableAtLeast _ -> Nothing
+        CostComponent.VariableIs _ -> Nothing
         CostComponent.OneInstruction _ -> Nothing
         CostComponent.PayManaCostOf _ -> Nothing
 
@@ -5876,6 +5911,7 @@ drawsOnCards component = case component of
   CostComponent.RevealTopOfLibrary _ -> True
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -5885,6 +5921,7 @@ drawsOnCards component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
@@ -6057,6 +6094,7 @@ costReads component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
@@ -6084,6 +6122,7 @@ costReads component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 
@@ -6267,6 +6306,7 @@ targetComputed component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -6276,6 +6316,7 @@ targetComputed component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
@@ -6333,6 +6374,7 @@ announcedRecord component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
@@ -6342,6 +6384,7 @@ announcedRecord component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 
@@ -6401,6 +6444,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.WaterbendInstead _ -> 0
   CostComponent.TapInsteadOfMana _ -> 0
   CostComponent.VariableAtLeast _ -> 0
+  CostComponent.VariableIs _ -> 0
   CostComponent.OneInstruction _ -> 0
   CostComponent.PayManaCostOf _ -> 0
   CostComponent.MoveThisFrom _ -> 0
@@ -6419,6 +6463,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
+  CostComponent.GiveUpLandPlay -> 0
 
 -- CR 107.14's payments a cost owes outside its mana part, added up. Total for
 -- lifeOwedBy's reason.
@@ -6466,6 +6511,7 @@ energyOwedByComponent component = case component of
   CostComponent.WaterbendInstead _ -> 0
   CostComponent.TapInsteadOfMana _ -> 0
   CostComponent.VariableAtLeast _ -> 0
+  CostComponent.VariableIs _ -> 0
   CostComponent.OneInstruction _ -> 0
   CostComponent.PayManaCostOf _ -> 0
   CostComponent.MoveThisFrom _ -> 0
@@ -6484,6 +6530,7 @@ energyOwedByComponent component = case component of
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
+  CostComponent.GiveUpLandPlay -> 0
 
 -- The counters a cost removes (CR 118.3, 122.1): what the mana paying the cost
 -- cannot also spend. Total, so a new component removing counters must answer
@@ -6556,6 +6603,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.WaterbendInstead _ -> Nothing
         CostComponent.TapInsteadOfMana _ -> Nothing
         CostComponent.VariableAtLeast _ -> Nothing
+        CostComponent.VariableIs _ -> Nothing
         CostComponent.OneInstruction _ -> Nothing
         CostComponent.PayManaCostOf _ -> Nothing
         CostComponent.MoveThisFrom _ -> Nothing
@@ -6574,6 +6622,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.GiveUpLandPlay -> Nothing
 
 -- CR 118.3 for ONE component. `slots` is what CR 601.2c has bound, or would bind
 -- under the announcement the caller is measuring; every criterion below is read
@@ -6888,6 +6937,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   CostComponent.WaterbendInstead _ -> True
   CostComponent.TapInsteadOfMana _ -> True
   CostComponent.VariableAtLeast _ -> True
+  CostComponent.VariableIs _ -> True
   CostComponent.OneInstruction _ -> True
   -- CR 118.6: withManaCostsOf folds it into the mana part before any gate; one
   -- left unfolded names no mana cost, so it is unpayable. An amount still to be
@@ -6909,6 +6959,12 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- The card's ruling: only the player who secretly chose can reveal the
   -- choice, so a new controller can't pay, nor anyone where none was made.
   CostComponent.RevealSecretChoice -> Maybe.isJust (secretChoiceOf pid oid gs)
+  -- Boulder Jockey's rulings: only on the payer's own turn, and only a land play
+  -- they still have.
+  --
+  -- Unprinted: two of this component in one cost, which this offers on one play
+  -- left and the payment then reverses (CR 734.1).
+  CostComponent.GiveUpLandPlay -> PlayerEffect.landDropOpen (PlayerEffect.applying pid gs) pid gs
 
 -- CR 601.2b: a component BEFORE X is announced names no amount to measure, so
 -- it is unpayable (CR 601.2). Unreachable from every cast and activation path,
@@ -7171,6 +7227,7 @@ criteriaOf component = case component of
   -- PRINTED, unlike the two above, so CR 612.2 has a word to swap in it.
   CostComponent.TapInsteadOfMana criterion -> [criterion]
   CostComponent.VariableAtLeast _ -> []
+  CostComponent.VariableIs _ -> []
   CostComponent.OneInstruction _ -> []
   CostComponent.PayManaCostOf _ -> []
   CostComponent.MoveThisFrom _ -> []
@@ -7178,6 +7235,7 @@ criteriaOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.GiveUpLandPlay -> []
 
 -- CR 734.1: put back what an action the player could not legally complete did.
 --
@@ -8236,6 +8294,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- CR 121.1: into the hand, a hidden zone (CR 400.2).
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
   CostComponent.RevealThis -> False
   -- Only at random. Proved by the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
@@ -8295,6 +8354,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
   -- CR 701.20b: moves no card.
@@ -8550,12 +8610,14 @@ sourceOnly component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
   CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
   CostComponent.PayPlayerCounters _ _ -> Nothing
@@ -8655,6 +8717,7 @@ orderSensitive component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
   -- CR 701.17a, 406.2: another part could then spend the card where it went.
@@ -8668,6 +8731,7 @@ orderSensitive component = case component of
   -- could spend.
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
   CostComponent.PayPlayerCounters _ _ -> False
@@ -9957,6 +10021,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Just secret -> do
         Event.revealSecretChoice (Game.acquisitionOf oid gs) secret
         pure bindsNothing
+  -- Boulder Jockey's ruling: no land is played, so GameState.landsPlayed, which
+  -- cards count, is left alone.
+  CostComponent.GiveUpLandPlay -> do
+    State.modify' (\g -> g {GameState.landPlaysGivenUp = Map.insertWith (+) pid 1 (GameState.landPlaysGivenUp g)})
+    pure bindsNothing
   -- CR 701.21a: the player chooses which of their permanents dies. Elided only
   -- when forced: exactly as many candidates as the count, or a count of 0.
   -- Three payable Mountains and a count of two IS asked: they differ in tap
@@ -10557,6 +10626,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- TapPermanents component. No rule gives it an event.
   CostComponent.TapInsteadOfMana _ -> pure bindsNothing
   CostComponent.VariableAtLeast _ -> pure bindsNothing
+  CostComponent.VariableIs _ -> pure bindsNothing
   CostComponent.OneInstruction _ -> pure bindsNothing
   CostComponent.PayManaCostOf _ -> pure bindsNothing
   -- CR 406.2's move, or CR 400.3's to the bottom of its OWNER's library. No

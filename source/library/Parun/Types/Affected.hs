@@ -14,7 +14,8 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 -- is LOCKED when it begins (TheseObjects), unless
 -- Parun.Engine.Event.Carry.perpetuate re-anchors it. Every other arm is
 -- DYNAMIC, re-derived each projection: a static ability's set, and a resolution
--- effect's that modifies no characteristic and no controller.
+-- effect's that modifies no characteristic and no controller, or a game-start
+-- action's (ObjectRef.EachAnywhere).
 --
 -- A StaticAbility.lingers set is the one crossing, fixed as its permanent
 -- leaves
