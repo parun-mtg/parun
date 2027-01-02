@@ -68,6 +68,7 @@ action f chosen = case chosen of
   Action.EndEffect paid ended -> Action.EndEffect <$> f paid <*> f ended
   Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
+  Action.CastAsAnother oid src -> Action.CastAsAnother <$> f oid <*> f src
   Action.Motivate oid -> Action.Motivate <$> f oid
   Action.SuperHaste oid -> Action.SuperHaste <$> f oid
   Action.PayLifeForMana _ _ -> pure chosen
@@ -328,6 +329,7 @@ recipient f chosen = case chosen of
   Recipient.ToPlayer _ -> pure chosen
   Recipient.ToObject oid -> Recipient.ToObject <$> f oid
   Recipient.ToPile _ -> pure chosen
+  Recipient.ToTracker _ -> pure chosen
 
 attackTarget :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> AttackTarget.AttackTarget -> f AttackTarget.AttackTarget
 attackTarget f target = case target of

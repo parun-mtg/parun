@@ -207,7 +207,7 @@ decksOf reference seated = do
   read' <- Traversable.for (zip [0 ..] seated) $ \(seat, (called, list)) -> do
     -- Each card as the deck list's line naming it, one copy a line.
     lines' <- Traversable.for (zip [1 ..] (list >>= \(within, cards) -> fmap ((,) within) cards)) $ \(number, ((key, within), card)) -> do
-      found <- DeckList.lineOf reference (Registry.firstPrinted reference) (number, within, Text.pack "1 " <> name card)
+      found <- DeckList.lineOf reference (number, within, Text.pack "1 " <> name card)
       pure (fmap (\(_, result) -> (key, within, card, number, result)) found)
     pure (fmap (deckOf seat called) (sequenceA lines'))
   pure (either (Left . Text.pack . List.intercalate "; " . InvalidCorpus.problems) (Right . \decks -> (foldMap fst decks, fmap snd decks)) (sequenceA read'))
@@ -265,7 +265,7 @@ prepare host config = case configOf config of
                   },
               Match.decks = fmap (\(pid, _, (deck, _)) -> (pid, deck)) seated,
               Match.first = Nothing,
-              Match.settings = settings,
+              Match.settings = settings {GameSettings.playerNames = Map.fromList (fmap (\(pid, called, _) -> (pid, called)) (NonEmpty.toList seated))},
               Match.limits = Limits.standard,
               Match.generator = key
             }

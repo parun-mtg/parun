@@ -1,0 +1,108 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Sheoldred's Terror",
+      "oracleText": "Destroy target creature not originally printed in an Argentum expansion. (Mirrodin, Darksteel, Fifth Dawn, Scars of Mirrodin, Mirrodin Besieged, New Phyrexia, and Phyrexia: All Will Be One are Argentum expansions. Argentum is Karn's original name for that plane, now you know!)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "regenerability": "Regenerable"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "Not",
+                  "value": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "OriginallyIn",
+                          "value": "MRD"
+                        }
+                      },
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "OriginallyIn",
+                          "value": "DST"
+                        }
+                      },
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "OriginallyIn",
+                          "value": "5DN"
+                        }
+                      },
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "OriginallyIn",
+                          "value": "SOM"
+                        }
+                      },
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "OriginallyIn",
+                          "value": "MBS"
+                        }
+                      },
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "OriginallyIn",
+                          "value": "NPH"
+                        }
+                      },
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "OriginallyIn",
+                          "value": "ONE"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

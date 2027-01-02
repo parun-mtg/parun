@@ -12,7 +12,8 @@ for; it exits 1 when one passes or a file fails as written. `parun
 schema` prints the schema, which covers cards as well. A test moved from a Haskell spec goes in a
 subdirectory named for that spec.
 
-- **Board.** `seats` in turn order, each with a `name`, `life` (default 20),
+- **Board.** `seats` in turn order, each with a `name`, which the player is
+  called by too (Stet, Draconic Proofreader), `life` (default 20),
   player `counters` (`[{ "key": "Energy", "value": 3 }]`), a
   `team` number (CR 808.1), a `range` of influence (CR 801.2a, default
   unlimited), `emperor` (CR 809.2), a `speed` (CR 702.179b, none unless

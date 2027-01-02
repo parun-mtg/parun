@@ -333,6 +333,7 @@ blankGame match order active =
             TurnRegisters.castPermissionsUsedThisTurn = mempty,
             TurnRegisters.rollModifiersUsedThisTurn = mempty,
             TurnRegisters.freeCastsUsedThisTurn = mempty,
+            TurnRegisters.playsAsCopyUsedThisTurn = mempty,
             TurnRegisters.instructionsTakenThisTurn = mempty,
             TurnRegisters.rollsThisTurn = mempty,
             TurnRegisters.notedThisTurn = mempty,
@@ -346,6 +347,7 @@ blankGame match order active =
       GameState.outsideObjects = Map.empty,
       GameState.broughtIn = Seq.empty,
       GameState.departedCards = Map.empty,
+      GameState.loanedCards = Map.empty,
       GameState.manaPool = Map.empty,
       GameState.scratch = Game.blankScratch,
       GameState.stored =
@@ -711,7 +713,7 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
   -- minted outside it could not be recognised as CR 903.6's commander.
   State.modify' $ \g ->
     let (split, next) = splitComponents (Bookkeeping.nextObjectId (GameState.bookkeeping g)) (GameState.objects g)
-     in g {GameState.objects = split, GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.nextObjectId = next}}
+     in Ante.repaid g {GameState.objects = split, GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.nextObjectId = next}}
   -- CR 728.1 / 730.1a: numbered after every game of the match begun so far. It
   -- is not the game a Snap Judgment before it named.
   State.modify' $ \g ->
@@ -1159,6 +1161,8 @@ restartGame perform exempt starter = do
             -- card that left with its owner stays out, its ownership change
             -- still on record.
             GameState.departedCards = GameState.departedCards gs,
+            -- Until startGameFromCards gives them back.
+            GameState.loanedCards = GameState.loanedCards gs,
             -- The id, printing and timestamp supplies, so reused cards keep
             -- unique ids, and what is keyed by them.
             GameState.bookkeeping = inheritedBookkeeping (GameState.bookkeeping gs),
@@ -1440,10 +1444,11 @@ soleWinnerOf gs = case GameState.result gs of
 -- departed owner stays absent from `finalSub`'s objects through any number of
 -- restarts, and a player who merely decks out in a two-player subgame is not
 -- absent, objectsLeaveWith never firing there. An owner moves only by CR
--- 407.3's ownership changers, so outside them an absent owner implies this
--- `oid` is missing. CR 800.4n's ante cards are the exception:
--- `ownersPresentInSub` skips them, and a card that survived is returned from
--- the subgame rather than rebuilt (`survived`).
+-- 407.3's ownership changers and a loan (Ante.lend), so outside them an absent
+-- owner implies this `oid` is missing. CR 800.4n's ante cards are the
+-- exception, and a card its departed owner had lent: `ownersPresentInSub` skips
+-- them, and a card that survived is returned from the subgame rather than
+-- rebuilt (`survived`).
 funnelBack :: GameState.GameState -> GameState.GameState -> GameState.GameState
 funnelBack finalSub parent =
   let -- CR 730.5 / CR 713.8. The fresh ids are threaded off the MERGED supply, so
@@ -1453,7 +1458,9 @@ funnelBack finalSub parent =
       -- battlefield untouched (CR 730.1a), and no melded permanent can sit in the
       -- parent zones `recovered` draws from.
       supply = max (Bookkeeping.nextObjectId (GameState.bookkeeping parent)) (Bookkeeping.nextObjectId (GameState.bookkeeping finalSub))
-      (subObjects, nextId) = splitComponents supply (GameState.objects finalSub)
+      -- A card lent for the rest of the subgame goes back to its owner.
+      (lentObjects, nextId) = splitComponents supply (GameState.objects finalSub)
+      subObjects = fmap (Ante.returned finalSub) lentObjects
       -- A melded permanent never reaches this: `splitComponents` replaced it.
       isCard obj = case Object.source obj of
         Source.OfCard _ -> True
@@ -1489,8 +1496,8 @@ funnelBack finalSub parent =
       oldSuppIds = Game.supplementaryDeckIds parent
       movedIds = Set.unions [oldLibIds, oldCmdIds, oldSuppIds]
       -- CR 800.4n: a departed owner's ante cards stay in the subgame, so they
-      -- are not evidence the owner is still in it.
-      ownersPresentInSub = Set.fromList (fmap Object.owner (filter (\obj -> Object.zone obj /= Zone.Ante) (Map.elems subObjects)))
+      -- are not evidence the owner is still in it. Nor is one they had lent.
+      ownersPresentInSub = Set.fromList (fmap Object.owner (filter (\obj -> Object.zone obj /= Zone.Ante) (Map.elems lentObjects)))
       removedByDeparture oid = case Map.lookup oid (GameState.objects parent) of
         Nothing -> False
         Just obj -> Set.notMember (Object.owner obj) ownersPresentInSub
@@ -1501,8 +1508,8 @@ funnelBack finalSub parent =
         Map.fromList
           ( do
               obj <- Map.elems (GameState.departedCards finalSub)
-              (_, identity) <- Ante.cardsOf obj
-              pure (identity, Object.owner obj)
+              (owner, (_, identity)) <- Ante.ownedCardsOf obj
+              pure (identity, Ante.lastingOwner finalSub owner identity)
           )
       ownerLeftWith obj = Object.identity obj >>= (\x -> Map.lookup x departedOwners)
       leftWithNewOwner oid = Maybe.isJust (Map.lookup oid (GameState.objects parent) >>= ownerLeftWith)
@@ -1632,8 +1639,14 @@ funnelBack finalSub parent =
               Just printingId <- [Game.printingIdOfSource (Object.source obj)]
               pure (printingId, 1 :: Natural.Type.Natural)
           )
+      objectsBack = Map.unions [allReturned, toCommand, backedBack, planarBack, schemesBack, keptParentObjects]
+      -- A card the main game lent stays lent, unless the subgame changed its
+      -- owner for good (CR 407.3).
+      ownersIn objects = Map.fromList (fmap (\(owner, (_, identity)) -> (identity, owner)) (foldMap Ante.ownedCardsOf objects))
+      stillLent identity _ = Map.lookup identity (ownersIn objectsBack) == Map.lookup identity (ownersIn (GameState.objects parent))
    in parent
-        { GameState.objects = Map.unions [allReturned, toCommand, backedBack, planarBack, schemesBack, keptParentObjects],
+        { GameState.objects = objectsBack,
+          GameState.loanedCards = Map.filterWithKey stillLent (GameState.loanedCards parent),
           GameState.players = carriedPools,
           GameState.library = Map.fromList (fmap (\pid -> (pid, libraryOf pid)) (GameState.seating parent)),
           -- CR 730.5a; Engine.playSubgame shuffles them.

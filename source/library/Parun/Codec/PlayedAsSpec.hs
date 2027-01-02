@@ -22,3 +22,15 @@ spec s = Spec.describe s "Parun.Codec.PlayedAs" $ do
       PlayedAs.codec
       PlayedAs.SpellOfChoice
       " \"SpellOfChoice\" "
+  Spec.it s "SpellNamed" $
+    CommonSpec.assertCodec
+      s
+      PlayedAs.codec
+      PlayedAs.SpellNamed
+      " \"SpellNamed\" "
+  Spec.it s "CardNamed" $
+    CommonSpec.assertCodec
+      s
+      PlayedAs.codec
+      PlayedAs.CardNamed
+      " \"CardNamed\" "

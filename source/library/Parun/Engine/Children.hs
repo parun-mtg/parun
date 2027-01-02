@@ -306,6 +306,7 @@ import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
@@ -1465,7 +1466,7 @@ effectChildren c effect = case effect of
   Effect.ExchangeLifeTotals (LifeExchange.MkLifeExchange sides tally) -> fmap Effect.ExchangeLifeTotals (LifeExchange.MkLifeExchange <$> exchangeSidesChildren c sides <*> traverse (onSlot c) tally)
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) ->
     fmap Effect.ExchangeValues (ExchangeValues.MkExchangeValues <$> exchangedValueChildren c one <*> exchangedValueChildren c other <*> onDuration c duration)
-  Effect.ExchangeZones (ExchangeZones.MkExchangeZones who zones) -> fmap (\renamed -> Effect.ExchangeZones (ExchangeZones.MkExchangeZones renamed zones)) (onPlayer c who)
+  Effect.ExchangeZones (ExchangeZones.MkExchangeZones who zones) -> fmap Effect.ExchangeZones (ExchangeZones.MkExchangeZones <$> onPlayer c who <*> exchangedZonesChildren c zones)
   Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> fmap Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones <$> onObjectRef c one <*> onObjectRef c other)
   Effect.SetOwner (SetOwner.MkSetOwner who ref) -> fmap Effect.SetOwner (SetOwner.MkSetOwner <$> onPlayer c who <*> onObjectRef c ref)
   Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership one other) -> fmap Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership <$> onObjectRef c one <*> onObjectRef c other)
@@ -1708,6 +1709,7 @@ effectChildren c effect = case effect of
                   GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most named) ->
                     fmap GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most <$> onSlot c named)
                   GuessSubject.Permanent among secret named -> GuessSubject.Permanent <$> onFilter c among <*> onSlot c secret <*> onSlot c named
+                  GuessSubject.Names cards -> GuessSubject.Names <$> onObjectRef c cards
               )
           <*> onPlayer c guesser
           <*> onSlot c right
@@ -1960,11 +1962,18 @@ counterDestinationChildren :: (Applicative f) => EffectChildren card ability f -
 counterDestinationChildren c destination = case destination of
   CounterDestination.MkCounterDestination zone position only named -> CounterDestination.MkCounterDestination zone position <$> traverse (onFilter c) only <*> traverse (onSlot c) named
 
+-- | A zone exchange's zones: the player they may be exchanged with.
+exchangedZonesChildren :: (Applicative f) => EffectChildren card ability f -> ExchangedZones.ExchangedZones -> f ExchangedZones.ExchangedZones
+exchangedZonesChildren c zones = case zones of
+  ExchangedZones.Own _ -> pure zones
+  ExchangedZones.EachWith with -> fmap ExchangedZones.EachWith (onPlayer c with)
+
 -- | A control exchange's sides: the slots naming them (CR 701.12b).
 controlSidesChildren :: (Applicative f) => EffectChildren card ability f -> ControlSides.ControlSides -> f ControlSides.ControlSides
 controlSidesChildren c sides = case sides of
   ControlSides.WithinSlot named -> fmap ControlSides.WithinSlot (onSlot c named)
   ControlSides.WithSource named -> fmap ControlSides.WithSource (onSlot c named)
+  ControlSides.AllWithController named -> fmap ControlSides.AllWithController (onSlot c named)
   ControlSides.BetweenSlots (ControlSlots.MkControlSlots first second) -> fmap ControlSides.BetweenSlots (ControlSlots.MkControlSlots <$> onSlot c first <*> onSlot c second)
 
 -- | A restriction's creatures: a ref naming them, or a class (CR 611.2c).
@@ -2445,6 +2454,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Multikicker cost -> fmap Keyword.Multikicker (keywordCost c cost)
   Keyword.StickerKicker cost -> fmap Keyword.StickerKicker (keywordCost c cost)
   Keyword.Flashback cost -> fmap Keyword.Flashback (keywordCost c cost)
+  Keyword.Flashforward cost -> fmap Keyword.Flashforward (keywordCost c cost)
   Keyword.Fear -> pure keyword_
   Keyword.Morph (Morph.MkMorph cost variant) -> fmap (\paid -> Keyword.Morph (Morph.MkMorph paid variant)) (keywordCost c cost)
   Keyword.Amplify _natural -> pure keyword_
@@ -2491,6 +2501,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Devour (Devour.MkDevour quality count) -> fmap (\narrowed -> Keyword.Devour (Devour.MkDevour narrowed count)) (traverse (keywordFilter c) quality)
   Keyword.Exalted -> pure keyword_
   Keyword.Unearth cost -> fmap Keyword.Unearth (keywordCost c cost)
+  Keyword.Fossilize cost -> fmap Keyword.Fossilize (keywordCost c cost)
   Keyword.Cascade -> pure keyword_
   Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp (LevelUp.MkLevelUp cost splitSecond) -> fmap (\x -> Keyword.LevelUp (LevelUp.MkLevelUp x splitSecond)) (keywordCost c cost)
@@ -2892,6 +2903,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> pure effect
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
+  PlayerEffect.KeepsJumpStartSpells -> pure effect
   PlayerEffect.MayChooseOneOrMoreModes -> pure effect
   PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
@@ -2949,6 +2961,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.TargetsAtRandom -> pure effect
   PlayerEffect.HasSubtype subtype -> fmap PlayerEffect.HasSubtype (playerCreatureSubtype c subtype)
+  PlayerEffect.DeletesNameInitial -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
@@ -2957,7 +2970,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_
-  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs)
+  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs limit) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs <*> pure limit)
   PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly intoCommanderGames) ->
     fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours <*> pure spendOnly <*> pure intoCommanderGames)
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
@@ -3047,8 +3060,8 @@ costChangeChildren c change = case change of
 -- | A reduction's confinement names mana; its amount is symbols, which no text
 -- change reaches (CR 612.2).
 appliedReductionChildren :: (Applicative f) => PlayerEffectChildren f -> AppliedReduction.AppliedReduction -> f AppliedReduction.AppliedReduction
-appliedReductionChildren c (AppliedReduction.MkAppliedReduction amount atLeast reducesOnly) =
-  AppliedReduction.MkAppliedReduction amount atLeast <$> traverse (playerManaFilter c) reducesOnly
+appliedReductionChildren c (AppliedReduction.MkAppliedReduction amount atLeast reducesOnly orElse) =
+  (\confined -> AppliedReduction.MkAppliedReduction amount atLeast confined orElse) <$> traverse (playerManaFilter c) reducesOnly
 
 costScaleChildren :: (Applicative f) => PlayerEffectChildren f -> CostScale.CostScale -> f CostScale.CostScale
 costScaleChildren c scale = case scale of
@@ -4187,7 +4200,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.EachOnStack filter_ -> ObjectRef.EachOnStack <$> refFilter c filter_
   ObjectRef.Players (PlayersWho.MkPlayersWho players who whose) -> fmap ObjectRef.Players (PlayersWho.MkPlayersWho <$> refPlayer c players <*> traverse (refFilter c) who <*> traverse (refCondition c) whose)
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary seat count deck end filter_) -> fmap ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary <$> refPlayer c seat <*> refQuantity c count <*> pure deck <*> pure end <*> refFilter c filter_)
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil seat filter_ weight count cap deck) -> fmap ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil <$> refPlayer c seat <*> refFilter c filter_ <*> refQuantity c weight <*> refQuantity c count <*> traverse (refQuantity c) cap <*> pure deck)
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil seat filter_ weight count cap deck end) -> fmap ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil <$> refPlayer c seat <*> refFilter c filter_ <*> refQuantity c weight <*> refQuantity c count <*> traverse (refQuantity c) cap <*> pure deck <*> pure end)
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard seat count filter_ end) -> fmap ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard <$> refPlayer c seat <*> refQuantity c count <*> refFilter c filter_ <*> pure end)
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser players filter_ count total differentIn) ->
     fmap ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard <$> refChooser c chooser <*> refZones c players <*> refFilter c filter_ <*> howManyChildren (refQuantity c) count <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> refQuantity c weight <*> refQuantity c most) total <*> pure differentIn)
@@ -4519,6 +4532,7 @@ costKeywordChildren visit costKeyword = case costKeyword of
   CostKeyword.Flashback -> pure costKeyword
   CostKeyword.Scavenge -> pure costKeyword
   CostKeyword.Unearth -> pure costKeyword
+  CostKeyword.Fossilize _ -> pure costKeyword
   CostKeyword.Embalm -> pure costKeyword
   CostKeyword.Encore _ -> pure costKeyword
   CostKeyword.Equip -> pure costKeyword
@@ -4591,6 +4605,7 @@ modificationChildren c modification = case modification of
     fmap Modification.HasFullText (FullText.MkFullText <$> modificationPlayer c graveyard <*> traverse (modificationAbility c) alsoHas)
   Modification.SetName {} -> pure modification
   Modification.InsertNameWords _ -> pure modification
+  Modification.DeleteNameInitial -> pure modification
   Modification.SetController _ -> pure modification
   Modification.SetControllerToSource _ -> pure modification
   Modification.Colors reach mode colors -> Modification.Colors reach mode <$> modificationColors c colors

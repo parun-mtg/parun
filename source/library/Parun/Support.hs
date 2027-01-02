@@ -572,6 +572,7 @@ fixtureRegistry reference =
       Registry.characteristics = pure (Right reference),
       Registry.printings = PrintingTable.empty,
       Registry.firstPrinted = const Nothing,
+      Registry.printedIn = const Set.empty,
       Registry.stickerSheets = Map.empty
     }
 
@@ -635,6 +636,7 @@ isCreatureRecipient r = case r of
   Recipient.ToPlayer _ -> False
   Recipient.ToObject _ -> False
   Recipient.ToPile _ -> False
+  Recipient.ToTracker _ -> False
 
 -- The offered way of tapping a source whose yield is `wanted`, or the head
 -- where it offers no such yield. The first such option, where a source offers
@@ -768,6 +770,7 @@ playLandAnswer p = case p of
           A.Activate _ _ -> False
           A.DiscardFromHand _ -> False
           A.PerformAsASorcery _ -> False
+          A.CastAsAnother _ _ -> False
           A.Motivate _ -> False
           A.SuperHaste _ -> False
           A.TurnConspiracyFaceUp _ -> False
@@ -1848,6 +1851,7 @@ isCastOf oid action = case action of
   A.Unlock _ _ -> False
   A.DiscardFromHand _ -> False
   A.PerformAsASorcery _ -> False
+  A.CastAsAnother _ _ -> False
   A.Motivate _ -> False
   A.SuperHaste _ -> False
   A.TurnConspiracyFaceUp _ -> False

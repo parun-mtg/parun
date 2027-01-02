@@ -290,6 +290,7 @@ layer m = case m of
   Modification.AddNamesMatching _ -> Layer.Text
   Modification.SetName {} -> Layer.Text
   Modification.InsertNameWords _ -> Layer.Text
+  Modification.DeleteNameInitial -> Layer.Text
   Modification.HasFullText _ -> Layer.Text
   Modification.SetController _ -> Layer.Control
   Modification.SetControllerToSource _ -> Layer.Control
@@ -1024,6 +1025,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- or the name of an object with none.
         Modification.InsertNameWords (NameInsertion.MkNameInsertion ws k) ->
           pc {PC.names = if Set.null (PC.names pc) then Set.singleton (CardName.MkCardName ws) else Set.map (NameWords.insertAfter k ws) (PC.names pc)}
+        -- CR 612.1: each name by itself, one with no letter left being no name.
+        Modification.DeleteNameInitial -> pc {PC.names = foldMap (foldMap Set.singleton . NameWords.deleteInitial) (PC.names pc)}
         -- CR 613.1b layer 2: applied by Projection.View.layerTwo, outside this
         -- fold. Identity here to keep gather/project's walk total.
         Modification.SetController _ -> pc
@@ -1366,6 +1369,7 @@ cardTypesAfter m types = case m of
   Modification.AddNamesMatching _ -> types
   Modification.SetName {} -> types
   Modification.InsertNameWords _ -> types
+  Modification.DeleteNameInitial -> types
   -- CR 612.6 does write the type line, but off a card this function cannot
   -- see; nothing else in the one producer's effect grants a subtype.
   Modification.HasFullText _ -> types
@@ -2623,9 +2627,14 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.MoveTextBoxes _ -> Just m
         Modification.HasExiledTextBoxes -> Just m
         Modification.AddNamesMatching _ -> Just m
-        -- Nothing frozen: no resolution stores a chosen name.
+        -- CR 608.2h: the name chosen as the effect resolves, and nothing stored
+        -- where none was.
+        Modification.SetName mode NameSource.Chosen -> case fmap (Set.toList . Set.unions . Map.elems) (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition announcedOn source gs source) source gs) of
+          Just [named] -> Just (Modification.SetName mode (NameSource.Printed named))
+          _ -> Nothing
         Modification.SetName {} -> Just m
         Modification.InsertNameWords _ -> Just m
+        Modification.DeleteNameInitial -> Just m
         -- The extra text's own quantities are its own, as GainAbility's are.
         Modification.HasFullText _ -> Just m
         Modification.AssignCombatDamage _ -> Just m
@@ -2702,6 +2711,7 @@ quantitiesOf m = case m of
   Modification.AddNamesMatching _ -> []
   Modification.SetName {} -> []
   Modification.InsertNameWords _ -> []
+  Modification.DeleteNameInitial -> []
   Modification.HasFullText _ -> []
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
@@ -2729,6 +2739,7 @@ referenceQuery m = case m of
   Modification.AddNamesMatching f -> Just f
   Modification.SetName {} -> Nothing
   Modification.InsertNameWords _ -> Nothing
+  Modification.DeleteNameInitial -> Nothing
   Modification.HasFullText _ -> Nothing
   Modification.SetBasePowerToughness _ -> Nothing
   Modification.ModifyPowerToughness _ -> Nothing
@@ -2876,6 +2887,7 @@ setsLandSubtype m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   Modification.HasFullText _ -> False
   Modification.AssignCombatDamage _ -> False
   Modification.AssignCombatDamageAs {} -> False
@@ -3810,8 +3822,9 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- hidden ones (CR 400.2) and exile. So this arm asks `statesZone` rather
       -- than `functionsFromZone`: an ability that states no zone gathered here
       -- would have every creature card in a library pumping the board. CR
-      -- 113.6f gets no limb: Keyword.permissionsFor can only name the
-      -- graveyard.
+      -- 113.6f gets no limb: of Keyword.permissionsFor's zones only the
+      -- graveyard is one a static grants a keyword from, flashforward's exile
+      -- being printed alone.
       --
       -- CR 406.3a: a card exiled face down has no ability to function.
       -- Object.exiledFaceDown is distinct from CR 110.5's face-down permanent,
@@ -4456,6 +4469,7 @@ removesAbilities m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   -- False: the abilities a static ability generates are gathered off the
   -- copiable values, which CR 612.6 leaves alone, so the full-text ability
   -- keeps generating the effect that replaced its text (CR 613.6).
@@ -5247,6 +5261,8 @@ measureReads measure = case measure of
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
   Measure.NameWords -> Set.empty
+  -- CR 109.3: of the card, no layer's.
+  Measure.ReleaseCount -> Set.empty
   -- CR 109.3: a printing is no characteristic.
   Measure.CollectorNumber -> Set.empty
   -- Filter.TextHasWord's reason.
@@ -5298,7 +5314,8 @@ filterReads f = case f of
   -- CR 106.7 reads every ability of both objects, which no one Aspect names.
   Filter.Type.CouldProduceTypeOf _ -> everyAspect
   -- CR 201.1's names have no Aspect, so CR 613.8a's dependency cannot turn on
-  -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
+  -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords,
+  -- DeleteNameInitial).
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
   -- Nor has a text box's wording, layer 3's alone.
@@ -5915,6 +5932,7 @@ modificationWrites m = case m of
   Modification.AddNamesMatching _ -> Set.empty
   Modification.SetName {} -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
+  Modification.DeleteNameInitial -> Set.empty
   -- CR 612.6 writes the whole card. Not Controller, which is layer 2's.
   Modification.HasFullText _ -> Set.fromList [Types, Subtypes, Supertypes, Colors, Keywords, PowerA]
   -- CR 205.1a: the set strips subtypes along with the types that carried them.
@@ -6028,6 +6046,7 @@ modificationReads m = case m of
   Modification.AddNamesMatching _ -> Set.empty
   Modification.SetName {} -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
+  Modification.DeleteNameInitial -> Set.empty
   -- Reads a graveyard card's copiable values, never this object.
   Modification.HasFullText _ -> Set.empty
   Modification.AssignCombatDamage _ -> Set.empty
@@ -8276,6 +8295,7 @@ grantsKeywordWhere p m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   -- CR 612.6 copies whatever keywords the top card prints, which are asked
   -- about elsewhere: grantsMintingType opens replacementsAffecting's gate, and
   -- Parun.Engine.CombatRestriction reads fullTextOf. Its extra text is whole
@@ -8364,6 +8384,7 @@ grantsMintingType m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   -- Writes whatever type line the top card prints, which this function cannot
   -- see; True, since a wrong True costs only a projection. It is also what
   -- opens replacementsAffecting's gate to the top card's replacement effects
@@ -8478,6 +8499,7 @@ grantsAbilityWhere p m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   -- The extra text is the one quoted ability this arm hands out.
   Modification.HasFullText ft -> Foldable.any (\g -> p g || grantedStaticWrites (grantsAbilityWhere p) g) (FullText.alsoHas ft)
   Modification.AssignCombatDamage _ -> False
@@ -8595,6 +8617,7 @@ damagedCardTypes gs recipient =
         Recipient.ToObject _ -> Set.empty
         Recipient.ToPlayer _ -> Set.empty
         Recipient.ToPile _ -> Set.empty
+        Recipient.ToTracker _ -> Set.empty
       projected = case Recipient.objectOf recipient of
         Nothing -> Set.empty
         Just oid -> Set.intersection Count.damageableCardTypes (cardTypesOf oid gs)

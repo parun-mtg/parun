@@ -3514,10 +3514,10 @@ acquireChoices copiedSpell acquisition mOriginal subject =
 -- cost, whose record names that keyword alone (CandidateCost.permittedBy).
 rearmStackExile :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Object.Object -> GameState.GameState -> GameState.GameState
 rearmStackExile subject copied obj gs =
-  let armed r = ActiveReplacement.source r == subject && ActiveReplacement.effect r == Keyword.castFromGraveyardExile
+  let armed r = ActiveReplacement.source r == subject && Foldable.elem (ActiveReplacement.effect r) [Keyword.castFromGraveyardExile, Keyword.castFromExileBottom]
       keywords = Map.keysSet (PC.keywords copied)
       eligible = if Object.castFrom obj == Just (CastOrigin.FromZone Zone.Graveyard) then keywords else Set.delete Keyword.Type.Aftermath keywords
-   in Cast.installCastFromGraveyard (Projection.defaultControllerOf obj) eligible (Object.castUsing obj) subject gs {GameState.stored = (GameState.stored gs) {StoredEffects.replacements = filter (not . armed) (StoredEffects.replacements (GameState.stored gs))}}
+   in Cast.installLeavingStack (Projection.defaultControllerOf obj) eligible (Object.castUsing obj) subject gs {GameState.stored = (GameState.stored gs) {StoredEffects.replacements = filter (not . armed) (StoredEffects.replacements (GameState.stored gs))}}
 
 -- CR 702.128b: the marks a token has from being created by this resolving
 -- object, read off the keyword that minted it (ActivatedAbility.keyword).
@@ -4261,6 +4261,7 @@ effectIsImpossible asked resolution gs effect =
           GuessSubject.Cards cards -> choosesFromNothing (CardGuess.cards cards)
           GuessSubject.SecretNumber _ -> False
           GuessSubject.Permanent among _ _ -> choosesFromNothing (ObjectRef.ChosenPermanents (guessedAmong among (Guess.guesser guess)))
+          GuessSubject.Names cards -> choosesFromNothing cards
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False
         Effect.MarkTracker {} -> False
@@ -5831,6 +5832,13 @@ exchangeSides resolution sides gs =
         -- (docs/decisions/whether-cultural-exchanges-unequal-groups-exchange.md).
         ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
           (,) <$> group (named one) <*> group (named two)
+        -- A side with no permanent is still one, as an empty zone is
+        -- (docs/decisions/whether-an-exchange-of-all-permanents-needs-some-on-each-side.md).
+        ControlSides.AllWithController slot -> case Slots.legalOne slot (Resolution.legal resolution) of
+          Just (Recipient.ToPlayer other) ->
+            let whole pid = (Projection.controls pid gs, pid)
+             in Just (whole (Resolution.controller resolution), whole other)
+          _ -> Nothing
       -- CR 101.2 / 701.12a: a side the other side's controller can't gain
       -- control of leaves the exchange incomplete.
       barred (oids, _) (_, to) = not (Set.null (ObjectRestriction.uncontrollable to oids gs))

@@ -36,4 +36,6 @@ codec =
       <*> Fields.required "ante" Common.boolean GameSettings.ante
       <*> Fields.required "singlePlanarDeck" Common.boolean GameSettings.singlePlanarDeck
       <*> Fields.required "format" (Common.maybe Format.codec) GameSettings.format
+      -- Emitted only for a game whose host names its players.
+      <*> Fields.defaulted "playerNames" Map.empty (Common.naturalMap PlayerId.codec Common.text) GameSettings.playerNames
       <*> Fields.defaulted "losses" Map.empty (Common.multiset PlayerId.codec) GameSettings.losses

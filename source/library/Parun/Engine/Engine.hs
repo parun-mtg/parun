@@ -2002,6 +2002,31 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                             | otherwise = Action.Type.Pass
                           refusing completion = not (Set.null refusedCompletions) && Set.member (Fragmented.choiceKey here chosen, Fragmented.completionKey here completion) refusedCompletions
                           trail' = if offersAChoice then Fragmented.record here p chosen settled else trail
+                          -- CR 611.2a's spend of the permission is
+                          -- Cast.castSpellWith's own.
+                          --
+                          -- CR 733.3: completed as the state it leaves, the spell's
+                          -- announcement and payment on it (Fragmented.paid), and
+                          -- reversed as an illegal action (CR 734.1) where a fragmented
+                          -- loop has already completed it so here, unless the cast
+                          -- touched a library
+                          -- (data/scenarios/fragmented/cr-733-3-a-loop-that-moves-a-card-recurs-under-the-card-s-new-identity.json).
+                          casting oid act = do
+                            pre <- State.get
+                            () <- act
+                            post <- State.get
+                            let completion = Completion.MkCompletion {Completion.announcement = Nothing, Completion.paid = Fragmented.paid Nothing post}
+                                completed = if Cost.touchedLibrary pre post then Nothing else Just completion
+                            Monad.when (Foldable.any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
+                            -- CR 707.10 / 601.2i: a copy a StoredEffects.copyCasts
+                            -- row allowed has become cast where the cast spent the
+                            -- row (Event.castFromOutside), and the row's recopy
+                            -- runs as it does.
+                            cast <- State.get
+                            let row = Game.copyCastOf oid pre
+                                spentRow r = Foldable.notElem r (StoredEffects.copyCasts (GameState.stored cast))
+                            Foldable.for_ (List.filter spentRow (Maybe.maybeToList row)) (Resolve.recopyAbility runner)
+                            (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                       State.modify' (Event.keepOutsideFind (Action.playedObject chosen))
                       -- CR 117.4 / 805.5b: a team passes only when all its
                       -- players do.
@@ -2107,31 +2132,9 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                           -- CR 601.3 permission (Cast.playLand).
                           Restart.forPlayer p () . Monad.void . Event.takingSpecialAction $ Cast.playLand performManaAbility Nothing p oid mName
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        Action.Type.Cast oid name facing -> do
-                          -- CR 611.2a's spend of the permission is
-                          -- Cast.castSpellWith's own.
-                          --
-                          -- CR 733.3: completed as the state it leaves, the spell's
-                          -- announcement and payment on it (Fragmented.paid), and
-                          -- reversed as an illegal action (CR 734.1) where a fragmented
-                          -- loop has already completed it so here, unless the cast
-                          -- touched a library
-                          -- (data/scenarios/fragmented/cr-733-3-a-loop-that-moves-a-card-recurs-under-the-card-s-new-identity.json).
-                          pre <- State.get
-                          Game.byStackObject (Cast.castSpell performManaAbility p oid name facing)
-                          post <- State.get
-                          let completion = Completion.MkCompletion {Completion.announcement = Nothing, Completion.paid = Fragmented.paid Nothing post}
-                              completed = if Cost.touchedLibrary pre post then Nothing else Just completion
-                          Monad.when (Foldable.any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
-                          -- CR 707.10 / 601.2i: a copy a StoredEffects.copyCasts
-                          -- row allowed has become cast where the cast spent the
-                          -- row (Event.castFromOutside), and the row's recopy
-                          -- runs as it does.
-                          cast <- State.get
-                          let row = Game.copyCastOf oid pre
-                              spentRow r = Foldable.notElem r (StoredEffects.copyCasts (GameState.stored cast))
-                          Foldable.for_ (List.filter spentRow (Maybe.maybeToList row)) (Resolve.recopyAbility runner)
-                          (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
+                        Action.Type.Cast oid name facing -> casting oid (Game.byStackObject (Cast.castSpell performManaAbility p oid name facing))
+                        -- CR 201.4 / 601.3: the same, once the name is chosen.
+                        Action.Type.CastAsAnother oid src -> casting oid . Restart.forPlayer p () . Game.byStackObject $ Cast.castAsAnother performManaAbility p oid src
                         -- CR 116.2b / 702.37e / 701.40b. Every special action
                         -- runs in CR 401.5's window
                         -- (Event.takingSpecialAction), its player retaining

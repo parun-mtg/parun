@@ -1282,6 +1282,7 @@ measureNames :: (Monoid r) => Asking r -> Measure.Measure -> r
 measureNames asking x = case x of
   Measure.CastOrdinal -> keyed asking <> history asking HistoryRead.Casts
   Measure.NameWords -> mempty
+  Measure.ReleaseCount -> mempty
   Measure.CollectorNumber -> mempty
   Measure.CapitalLetterCount -> mempty
   Measure.NamedAbilityCount -> mempty
@@ -1651,6 +1652,7 @@ recipientNames asking x = case x of
   Recipient.ToPlayer _playerId -> mempty
   Recipient.ToObject objectId -> names asking (== objectId)
   Recipient.ToPile _pile -> mempty
+  Recipient.ToTracker _tracker -> mempty
 
 removalCountNames :: (Monoid r) => Asking r -> RemovalCount.RemovalCount -> r
 removalCountNames asking = Const.getConst . Children.removalCountChildren (countVisitors asking)

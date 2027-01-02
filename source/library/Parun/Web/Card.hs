@@ -267,6 +267,7 @@ ends pointer = case pointer of
     Recipient.ToObject x -> [Right x]
     Recipient.ToPlayer p -> [Left p]
     Recipient.ToPile _ -> []
+    Recipient.ToTracker _ -> []
   MkAttacks t -> case t of
     AttackTarget.OfPlayer p -> [Left p]
     AttackTarget.OfPlaneswalker x -> [Right x]
@@ -535,6 +536,7 @@ targetedBy view oid =
         Recipient.ToObject x -> x == target
         Recipient.ToPlayer _ -> False
         Recipient.ToPile _ -> False
+        Recipient.ToTracker _ -> False
    in do
         item <- PlayerView.stack view
         Monad.guard (Foldable.any (aims oid) (ObjectView.targets item))

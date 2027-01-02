@@ -32,6 +32,8 @@ data CostKeyword
     Evoke ManaCost.ManaCost
   | -- | CR 702.137a, at the mana cost reduced by this much (Falko, Showoff Pilot).
     Spectacle ManaCost.ManaCost
+  | -- | Fossilize, at the mana cost reduced by this much (Sue, Everlasting Dinosaur).
+    Fossilize ManaCost.ManaCost
   | -- | CR 702.180a (Songcrafter Mage).
     Harmonize
   | -- | CR 702.187b (Norman Osborn // Green Goblin).

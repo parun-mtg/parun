@@ -304,9 +304,8 @@ data Listed = MkListed
 -- format's business, not the list's.
 parse :: (Monad m) => Registry.Registry m -> Text.Text -> m (Either InvalidCorpus.InvalidCorpus Listed)
 parse registry text = do
-  let first = Registry.firstPrinted registry
-      rows = Text.lines text
-  looked <- traverse (lineOf registry first) (List.zip3 [1 ..] (sectionsOf rows) rows)
+  let rows = Text.lines text
+  looked <- traverse (lineOf registry) (List.zip3 [1 ..] (sectionsOf rows) rows)
   pure (fmap assemble (sequenceA looked))
 
 -- | The section each of a list's lines is read in, the one the headers before
@@ -401,8 +400,8 @@ formatFor asked listed = case (asked, format listed) of
 -- for, or a count and the printing -- or, in the Stickers section, the
 -- sticker sheet -- it names, or, in the Draft Notes section, a card's draft
 -- notes (`noteOf`).
-lineOf :: (Monad m) => Registry.Registry m -> (Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry)) -> (Natural.Natural, Section, Text.Text) -> m (Either InvalidCorpus.InvalidCorpus (Natural.Natural, Either Problem Line))
-lineOf registry first (number, within, raw) =
+lineOf :: (Monad m) => Registry.Registry m -> (Natural.Natural, Section, Text.Text) -> m (Either InvalidCorpus.InvalidCorpus (Natural.Natural, Either Problem Line))
+lineOf registry (number, within, raw) =
   let trimmed = Text.strip raw
    in if Text.null trimmed
         then pure (Right (number, Right Blank))
@@ -417,7 +416,7 @@ lineOf registry first (number, within, raw) =
           _ -> case entryOf trimmed of
             Nothing -> pure (Right (number, Left (Unreadable number trimmed)))
             Just (count, name, at, notes) ->
-              let printed card = printingOf (Registry.printings registry) first number name at card >>= annotate number within name notes
+              let printed card = printingOf registry number name at card >>= annotate number within name notes
                in fmap (fmap ((,) number . (>>= fmap (Entry count name) . printed))) (resolve registry number name)
 
 -- What a line of the Draft Notes section means (CR 905.2b): a number and the
@@ -678,12 +677,12 @@ printingNamed text = case List.reverse (Text.words text) of
 --
 -- The printing at a suffix must be of the line's card, by
 -- Parun.Engine.Card.cardKey.
-printingOf :: PrintingTable.PrintingTable -> (Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry)) -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
-printingOf table first number name at card =
-  let being (identity, entry) = Registry.printedAs table card identity entry
+printingOf :: Registry.Registry m -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
+printingOf registry number name at card =
+  let being (identity, entry) = Registry.printedAs registry card identity entry
    in case at of
-        Nothing -> Right (maybe (Printing.ofCard card) being (first (EngineCard.cardKey card)))
-        Just (set, collector) -> case Map.lookup set (PrintingTable.printings table) >>= Map.lookup collector of
+        Nothing -> Right (maybe (Printing.ofCard card) being (Registry.firstPrinted registry (EngineCard.cardKey card)))
+        Just (set, collector) -> case Registry.printingAt registry (PrintingIdentity.MkPrintingIdentity set collector) of
           Nothing -> Left (NoSuchPrinting number set collector)
           Just entry
             | PrintingEntry.card entry /= EngineCard.cardKey card -> Left (PrintingDisagrees number name set collector)

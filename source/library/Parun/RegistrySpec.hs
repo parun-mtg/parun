@@ -22,6 +22,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.CardSpec as CardSpec
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Filter as Engine.Filter
 import qualified Parun.Engine.Setup as Setup
@@ -51,6 +52,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
@@ -579,8 +581,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   Spec.it s "a registry over bundles decodes each set's printings apart" $ do
     let record key json = ByteString.Char8.pack key <> ByteString.singleton 0 <> ByteString.Char8.pack json <> ByteString.singleton 0
         printings = record "LEA" "{\"161\":{\"card\":\"Lightning Bolt\"}}" <> record "M10" "{oh no"
-        firsts = record "Lightning Bolt" "{\"set\":\"LEA\",\"number\":\"161\"}"
-        sets = record "LEA" "{\"name\":\"Limited Edition Alpha\",\"released\":\"1993-08-05\",\"type\":\"core\"}" <> record "M10" "{oh no"
+        firsts = record "Lightning Bolt" "{\"set\":\"LEA\",\"number\":\"161\",\"others\":[\"A25\",\"PRM\"]}"
+        sets = record "LEA" "{\"name\":\"Limited Edition Alpha\",\"released\":\"1993-08-05\",\"type\":\"core\"}" <> record "A25" "{\"name\":\"Masters 25\",\"released\":\"2018-03-16\",\"type\":\"masters\"}" <> record "M10" "{oh no" <> record "PRM" "{\"name\":\"Magic Online Promos\",\"released\":\"2002-06-24\",\"type\":\"promo\",\"digital\":true}"
         at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
         bolt = PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon
     S.withCorpusDir "bundled" [] $ \root -> do
@@ -591,9 +593,11 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       registry <- Registry.bundledRegistry (DataRoot.MkDataRoot root) [] :: IO (Registry.Registry IO)
       Spec.assertEqWith s "a printing" (Registry.printingAt registry (at "LEA" "161")) (Just bolt)
       Spec.assertEqWith s "a card's first" (Registry.firstPrinted registry (Text.pack "Lightning Bolt")) (Just (at "LEA" "161", bolt))
+      let facts = Printing.facts (Registry.printedAs registry CardSpec.mountainCard (at "LEA" "161") bolt)
+      Spec.assertEqWith s "the set it was first in, and its releases" (fmap (\f -> (PrintingFacts.originally f, PrintingFacts.releases f)) facts) (Just (Set.singleton (Text.pack "LEA"), 2))
       Spec.assertEqWith s "no such set" (Registry.printingAt registry (at "M11" "149")) Nothing
       Spec.assertEqWith s "a set that does not decode" (Registry.printingAt registry (at "M10" "146")) Nothing
-      Spec.assertEqWith s "the sets that decode" (fmap SetEntry.year (PrintingTable.sets (Registry.printings registry))) (Map.singleton (Text.pack "LEA") (Just 1993))
+      Spec.assertEqWith s "the sets that decode" (fmap SetEntry.year (PrintingTable.sets (Registry.printings registry))) (Map.fromList [(Text.pack "A25", Just 2018), (Text.pack "LEA", Just 1993), (Text.pack "PRM", Just 2002)])
 
   Spec.it s "loadBundles over slices answers what loadRoot does over the same files" $ do
     piker <- S.pikerJson dataRoot
