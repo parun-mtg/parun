@@ -68,6 +68,7 @@ import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Warp as Warp
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Again as Again
@@ -713,7 +714,7 @@ shuffle leftOut resolution ref = do
   Foldable.for_ (Common.apnapPlayersOf ref resolution gs) (Event.shuffleLibraryExcept leftOut)
 
 offerCastArm :: (Runner.Runner -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
-offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving targeting slot) = do
+offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving handingChoices targeting slot) = do
   -- Named here, so offerCast takes the objects and never the reference
   -- (CR 608.2g). Asked, since CR 608.2d's choice may name the card.
   named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolution chosen) ref
@@ -767,6 +768,9 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
             offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )
   confining Nothing
+  -- The source's Own choices alone: a card that was a copy of the one that
+  -- chose has another face of its own.
+  Monad.when handingChoices (State.modify' (\g -> Foldable.foldr (Game.handChoices Acquisition.Own (Resolution.source resolution)) g spells))
   -- CR 400.7h: the rest of the effect names the spells.
   Common.bindObjects (Resolution.resolving resolution) slot spells
 

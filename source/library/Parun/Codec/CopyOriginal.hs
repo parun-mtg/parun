@@ -20,7 +20,8 @@ codec cardCodec =
       Arm.nullary "ChosenName" CopyOriginal.ChosenName,
       Arm.payload "Defined" cardCodec CopyOriginal.Defined (\x -> case x of CopyOriginal.Defined y -> Just y; _ -> Nothing),
       Arm.payload "AtRandom" FromReference.codec (CopyOriginal.AtRandom CopyPart.Whole) (\x -> case x of CopyOriginal.AtRandom CopyPart.Whole y -> Just y; _ -> Nothing),
-      Arm.payload "HalfAtRandom" FromReference.codec (CopyOriginal.AtRandom CopyPart.OneHalf) (\x -> case x of CopyOriginal.AtRandom CopyPart.OneHalf y -> Just y; _ -> Nothing)
+      Arm.payload "HalfAtRandom" FromReference.codec (CopyOriginal.AtRandom CopyPart.OneHalf) (\x -> case x of CopyOriginal.AtRandom CopyPart.OneHalf y -> Just y; _ -> Nothing),
+      Arm.payload "Choosing" FromReference.codec CopyOriginal.Choosing (\x -> case x of CopyOriginal.Choosing y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: CopyOriginal.CopyOriginal card -> String
@@ -31,3 +32,4 @@ tagOf x = case x of
   CopyOriginal.Defined {} -> "Defined"
   CopyOriginal.AtRandom CopyPart.Whole _ -> "AtRandom"
   CopyOriginal.AtRandom CopyPart.OneHalf _ -> "HalfAtRandom"
+  CopyOriginal.Choosing _ -> "Choosing"

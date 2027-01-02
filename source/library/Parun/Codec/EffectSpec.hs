@@ -1620,6 +1620,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -1657,6 +1658,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }

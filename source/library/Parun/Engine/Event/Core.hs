@@ -182,7 +182,6 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
-import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OrTapped as OrTapped
@@ -3993,22 +3992,11 @@ changeZoneWithCause settle seat relocation = do
                     Object.castBy = carriedBy,
                     -- CR 305.1: who played it as a land (`under`, CR 110.2).
                     Object.landPlayedBy = if carrying == CarryOver.Played && dest == Zone.Battlefield then under else Nothing,
-                    Object.chosen =
-                      (Object.chosen arriving)
-                        { -- CR 400.7d, for CR 702.174b: the opponent the caster
-                          -- chose for each gift cost (CR 702.174a). An entry
-                          -- rewrite's choice (CR 614.1c) is written after this.
-                          ObjectChoices.players = if resolvedOnto then ObjectChoices.players (Object.chosen obj) else Map.empty,
-                          -- CR 400.7d: the type a cost chose
-                          -- (CostComponent.ChooseQuality). An entry rewrite's
-                          -- choice is written after it.
-                          --
-                          -- Unprinted: another quality a permanent spell's cost
-                          -- chose. Parun.CardSpec's "no permanent card chooses
-                          -- a quality other than a subtype as a cost" keeps it
-                          -- out.
-                          ObjectChoices.subtype = if resolvedOnto then ObjectChoices.subtype (Object.chosen obj) else Map.empty
-                        },
+                    -- CR 400.7d: the choices a permanent spell's costs made (CR
+                    -- 702.174b, CostComponent.ChooseQuality), and those its
+                    -- cast was handed (OfferCast.handingChoices). An entry
+                    -- rewrite's choice (CR 614.1c) is written after this.
+                    Object.chosen = if resolvedOnto then Object.chosen obj else Object.chosen arriving,
                     -- CR 123.5 / 400.7m: stickers stay on an object moving to
                     -- a public zone and apply to the new object; a hidden zone
                     -- drops them. Restamped after placeObject (CR 613.7k).

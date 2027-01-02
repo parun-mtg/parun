@@ -2466,20 +2466,23 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "control belongs on a static ability, never in a stored effect" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Unprinted: an effect making a permanent a copy of a random reference card
-  -- (CopyOriginal.AtRandom under Effect.BecomeCopy); CreateCopy's tokens (Momir
+  -- Unprinted: an effect making a permanent a copy of a random or chosen
+  -- reference card (CopyOriginal.AtRandom and Choosing under Effect.BecomeCopy); CreateCopy's tokens (Momir
   -- Vig, Simic Visionary Avatar) and a card played under PlayAsCopy (Dakkon
   -- Blackblade Avatar) copy one.
-  Spec.it s "no effect makes a permanent a copy of a random reference card" $ do
-    let becomesRandom effect = case effect of
+  Spec.it s "no effect makes a permanent a copy of a picked reference card" $ do
+    let becomesPicked effect = case effect of
           Effect.BecomeCopy x -> case BecomeCopy.original x of
             CopyOriginal.AtRandom {} -> True
+            CopyOriginal.Choosing _ -> True
             _ -> False
           _ -> False
-        offenders = fmap fst (filter (Foldable.any (Foldable.any becomesRandom . CardSpec.surveyedAuthoredEffects) . snd) pool)
-    Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
+        offenders = fmap fst (filter (Foldable.any (Foldable.any becomesPicked . CardSpec.surveyedAuthoredEffects) . snd) pool)
+    Spec.assertEqWith s "BecomeCopy's original is never a reference pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
-    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False))) "a random BecomeCopy offends"
+    let doctored original = Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False)
+        any_ = FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing
+    Spec.assertBool s (Foldable.all (becomesPicked . doctored) [CopyOriginal.AtRandom CopyPart.Whole any_, CopyOriginal.Choosing any_]) "a picked BecomeCopy offends"
   -- Unprinted: half of a card that is no Room (CopyPart.OneHalf,
   -- Parun.Engine.Resolve.Arms.Objects.chosenHalf); Blu, Mansion Prince copies
   -- half a Room.
@@ -2547,7 +2550,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             NamedCopySource.AtRandom from -> [from]
             NamedCopySource.SameManaCostAs _ from -> [from]
           Effect.CreateCopy x | CopyOriginal.AtRandom _ from <- CreateCopy.original x -> [from]
+          Effect.CreateCopy x | CopyOriginal.Choosing from <- CreateCopy.original x -> [from]
           Effect.BecomeCopy x | CopyOriginal.AtRandom _ from <- BecomeCopy.original x -> [from]
+          Effect.BecomeCopy x | CopyOriginal.Choosing from <- BecomeCopy.original x -> [from]
           _ -> []
         table = PrintingTable.printings (Registry.printings registry)
         sets = Maybe.mapMaybe FromReference.set . picks
@@ -4091,6 +4096,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Just (EntryHost.Specified {}), _) -> False
             (_, CopyOriginal.OfObject _) -> True
             (_, CopyOriginal.AtRandom {}) -> True
+            (_, CopyOriginal.Choosing _) -> True
             (Just (EntryHost.Chosen CardSelection.AtRandom Nothing _), _) -> False
             (Just _, _) -> True
           _ -> False

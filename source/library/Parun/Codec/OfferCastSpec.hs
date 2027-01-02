@@ -41,6 +41,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.handingChoices = False,
             OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
@@ -77,6 +78,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.handingChoices = False,
             OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
@@ -114,6 +116,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.handingChoices = False,
             OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
@@ -135,6 +138,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.handingChoices = False,
             OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
@@ -155,11 +159,33 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = True,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.handingChoices = False,
             OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
       )
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"copied\":true} "
+  -- The key a defeated Siege's offer sets.
+  Spec.it s "MkOfferCast, handingChoices written" $
+    CommonSpec.assertCodec
+      s
+      OfferCast.codec
+      ( OfferCast.MkOfferCast
+          { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
+            OfferCast.outsideTheGame = Nothing,
+            OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
+            OfferCast.optionality = CastObligation.Optional,
+            OfferCast.offer = CastOffer.defaultValue,
+            OfferCast.repetition = CastRepetition.Once,
+            OfferCast.copied = False,
+            OfferCast.verb = PermissionVerb.Cast,
+            OfferCast.controlWhileResolving = False,
+            OfferCast.handingChoices = True,
+            OfferCast.targeting = Nothing,
+            OfferCast.slot = Nothing
+          }
+      )
+      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"handingChoices\":true} "
   -- CR 400.7h's key, Storm of Memories' "that spell".
   Spec.it s "MkOfferCast, slot and targeting written" $
     CommonSpec.assertCodec
@@ -175,6 +201,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.handingChoices = False,
             OfferCast.targeting = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "aimed"))),
             OfferCast.slot = Just (SlotName.MkSlotName (Text.pack "spell"))
           }
@@ -196,6 +223,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.handingChoices = False,
             OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
