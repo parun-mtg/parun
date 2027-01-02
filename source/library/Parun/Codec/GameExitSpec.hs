@@ -8,7 +8,9 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.GameExit as GameExit
 
-spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.GameExit" $ do
   Spec.it s "OwnerLeft" $
     CommonSpec.assertCodec s GameExit.codec GameExit.OwnerLeft " \"OwnerLeft\" "
+  Spec.it s "IntoPermanent" $
+    CommonSpec.assertCodec s GameExit.codec GameExit.IntoPermanent " \"IntoPermanent\" "

@@ -227,11 +227,14 @@ producedAsking you bound asked acquisition oid gs production =
         -- An object a slot names is read off CR 608.2h's last known information
         -- once gone.
         ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf matching reading) ->
-          let costOf other = foldMap (\view -> if Filter.matches framed view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (viewOf other)
-              adds symbol = case reading of
-                CostSymbols.EverySymbol -> Just (symbolAdds symbol)
-                CostSymbols.ColoredSymbols -> coloredAdds symbol
-              symbols = Foldable.concatMap (Maybe.mapMaybe (\symbol -> fmap ((,) symbol) (adds symbol)) . costOf) (Set.toList (Set.union named (Map.keysSet (GameState.objects gs))))
+          let matched = Maybe.mapMaybe (\other -> fmap ((,) other) (Monad.mfilter (\view -> Filter.matches framed view matching) (viewOf other))) (Set.toList (Set.union named (Map.keysSet (GameState.objects gs))))
+              costOf (_, view) = foldMap ManaCost.unwrap (Filter.manaCost view)
+              each adds = Foldable.concatMap (Maybe.mapMaybe (\symbol -> fmap ((,) symbol) (adds symbol)) . costOf) matched
+              written shown@(other, _) = costOf shown <> Set.toList (PC.textSymbols (Projection.project other gs))
+              symbols = case reading of
+                CostSymbols.EverySymbol -> each (Just . symbolAdds)
+                CostSymbols.ColoredSymbols -> each coloredAdds
+                CostSymbols.OneHybrid -> Maybe.maybeToList (hybridChoice (Foldable.concatMap written matched))
            in if Foldable.all (Foldable.null . NonEmpty.tail . snd) symbols then Settles (Foldable.concatMap (snd . NonEmpty.head . snd) symbols) else PerSymbol symbols
 
 -- What CR 106.7's question reads of one board, solved once for everyone asking
@@ -358,7 +361,8 @@ data Produced
   = Settles [ManaType.ManaType]
   | Offers ColorSpread.ColorSpread (NonEmpty.NonEmpty ManaType.ManaType)
   | -- | CR 106.8: a run of symbols, each beside its halves (symbolAdds), one
-    -- asked per hybrid symbol and per unit of the count.
+    -- asked per hybrid symbol and per unit of the count. Or the one choice
+    -- among symbols hybridChoice makes.
     PerSymbol [(ManaSymbol.ManaSymbol, NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType]))]
   deriving (Eq, Show)
 
@@ -1352,3 +1356,11 @@ coloredAdds :: ManaSymbol.ManaSymbol -> Maybe (NonEmpty.NonEmpty (ManaSymbol.Man
 coloredAdds symbol =
   let one color = (ManaSymbol.OfType (ManaType.Colored color), [ManaType.Colored color])
    in fmap (fmap one) (NonEmpty.nonEmpty (ManaSymbolText.symbolColors symbol))
+
+-- CR 107.4e: the choice of one of the hybrid symbols here, each beside one mana
+-- of each of its colors; Nothing where none is hybrid. symbolRuns offers two
+-- that add alike once.
+hybridChoice :: [ManaSymbol.ManaSymbol] -> Maybe (ManaSymbol.ManaSymbol, NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType]))
+hybridChoice symbols =
+  let adds symbol = (symbol, fmap ManaType.Colored (Set.toList (Set.fromList (ManaSymbolText.symbolColors symbol))))
+   in fmap (\offered -> (fst (NonEmpty.head offered), offered)) (NonEmpty.nonEmpty (fmap adds (filter ManaSymbolText.isHybrid symbols)))

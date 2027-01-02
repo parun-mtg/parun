@@ -16,7 +16,8 @@ import qualified Parun.Types.Reference as Reference
 import qualified Text.Read as Read
 
 -- | One string: @"$bear"@ for a label, @"Grizzly Bears"@ for the first object
--- with that name, @"Grizzly Bears#2"@ for the second, @"trigger of $bear"@ and
+-- with that name, @"Grizzly Bears#2"@ for the second, @"#1"@ for the first with
+-- no name (Animate Object's token), @"trigger of $bear"@ and
 -- @"ability of $bear"@ for the bear's newest ability on the stack,
 -- @"spell of $bolt"@ for the spell the bolt became when it was cast,
 -- @"stack 2"@ for the object second from the top of the stack, and
@@ -42,7 +43,7 @@ toText reference = case reference of
           Existence.Live -> Text.empty
           Existence.Departed -> Text.pack "departed "
      in prefix <> case occurrence of
-          1 -> CardName.unwrap name
+          1 | not (Text.null (CardName.unwrap name)) -> CardName.unwrap name
           _ -> CardName.unwrap name <> Text.pack ("#" <> show occurrence)
 
 fromText :: Text.Text -> Either Text.Text Reference.Reference

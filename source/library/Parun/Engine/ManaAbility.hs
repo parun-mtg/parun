@@ -496,10 +496,12 @@ manaProduced effect = case effect of
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.DecreaseSpeed {} -> Nothing
   Effect.Create {} -> Nothing
   Effect.Conjure {} -> Nothing
@@ -728,10 +730,12 @@ playerChoice effect = case effect of
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.DecreaseSpeed {} -> Nothing
   Effect.Create {} -> Nothing
   Effect.Conjure {} -> Nothing
@@ -974,10 +978,12 @@ settles effect = case effect of
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.DecreaseSpeed {} -> Nothing
   Effect.Create {} -> Nothing
   Effect.Conjure {} -> Nothing
@@ -1266,10 +1272,12 @@ movesLibraryCard effect = case effect of
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
   Effect.RemoveCommanderDamage {} -> False
+  Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False
   Effect.ReverseTurnOrder {} -> False
   Effect.RedistributeLifeTotals -> False
   Effect.IncreaseSpeed {} -> False
+  Effect.SetCoolness {} -> False
   Effect.DecreaseSpeed {} -> False
   -- CR 111.1: a token is created rather than moved.
   Effect.Create {} -> False

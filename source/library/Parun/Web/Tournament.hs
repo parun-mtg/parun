@@ -201,13 +201,14 @@ dealt event = do
         Link.inRound = Just round'
       }
 
--- | The event once this game of it came out so (Tournament.report); as it
--- was after any other game.
+-- | The event once this game of it came out so (Tournament.report), its lists
+-- those the match goes on with (Intermission.without); as it was after any
+-- other game.
 reported :: Link.Dealt -> Maybe PlayerId.PlayerId -> Series.Outcome -> Tournament.Tournament -> Tournament.Tournament
 reported game picked outcome event = Maybe.fromMaybe event $ do
   round' <- Link.inRound game
-  number <- Series.number <$> Link.series game
-  pure (Tournament.report round' number picked outcome (fmap snd (Foldable.toList (Link.seats game))) event)
+  match <- Link.series game
+  pure (Tournament.report round' (Series.number match) picked outcome (Series.started match) (fmap snd (Foldable.toList (Link.seats game))) event)
 
 -- | Whether a kept game is over and done with: an event's, but not the one
 -- the event kept waits on.

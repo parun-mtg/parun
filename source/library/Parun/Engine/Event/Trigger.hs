@@ -801,7 +801,7 @@ participants event =
         GameEvent.ManaAdded m -> ([ManaAdded.source m], [ManaAdded.player m])
         GameEvent.ManaAbilityResolved m -> one (ManaAbilityResolved.permanent m)
         GameEvent.CoinFlipped c -> player (CoinFlipped.flipper c)
-        GameEvent.StickerPut put -> ([StickerPut.object put], [StickerPut.placer put])
+        GameEvent.StickerPut put -> (Maybe.maybeToList (StickerPut.object put), [StickerPut.placer put])
         GameEvent.ActivatedAbilityResolved a -> one (ActivatedAbilitySource.source a)
         GameEvent.TriggeredAbilityResolved t -> one (TriggeredAbilitySource.source t)
 
