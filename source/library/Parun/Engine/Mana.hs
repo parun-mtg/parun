@@ -838,7 +838,7 @@ readsPool (clause, _) =
         ManaProduction.ProducedByTapped -> False
         ManaProduction.InCommanderIdentity -> False
         ManaProduction.Circled -> False
-        ManaProduction.DraftNoted _ -> False
+        ManaProduction.NotedColors _ _ -> False
         ManaProduction.ColorAmong _ -> False
         ManaProduction.ManaCostOf _ -> False
    in Foldable.any (poolProduction . ManaAddition.production) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))

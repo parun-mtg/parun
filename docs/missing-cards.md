@@ -257,8 +257,6 @@ section 6 says what is out of scope and why.
 | Grown from the Stump | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Guess Who it Is! | UNK | Impossible | What a player says, does, knows or is |  |
 | Guess Your Fate | UNF | Impossible | People outside the game |  |
-| Guilded Lotus | UNK | Not yet | Pledge, a two-colored guild joined for the rest of the game, and mana of its colors | #16714 |
-| Guildmark | UNK | Not yet | Pledge, a two-colored guild joined for the rest of the game, and mana of its colors | #16714 |
 | Gunk Slug | CMB1, CMB2 | Impossible | Token cards, both token and card, shuffled into a library |  |
 | Gus | UGL | Impossible | Games lost to an opponent before this one |  |
 | Haberthrasher | UNF | Impossible | Its art |  |
@@ -674,7 +672,6 @@ section 6 says what is out of scope and why.
 | The Rebellious Intelligence | UNK | Not yet | A random card from outside the game | #16731 |
 | The Rhystic Friends | UNK | Not yet | A trigger on any optional cost of {1} not paid, the reverse of Tax Taker | #16691 |
 | The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
-| The Roaming Guild Pack | UNK | Not yet | A guild joined, and left for another | #16714 |
 | The Sabertooth Wizard | UNK | Not yet | A name beginning with a word | #16731 |
 | The Salubrious Philosopher | UNK | Not yet | Cards sorted by what they do: mana base, removal or win condition | #16731 |
 | The Savant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

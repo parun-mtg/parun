@@ -275,7 +275,7 @@ data Quantity
     CommanderColors CommanderColors.CommanderColors
   | -- | CR 309.7: 1 if that player has completed a dungeon with this name, else 0.
     CompletedDungeon CompletedDungeon.CompletedDungeon
-  | -- | CR 905.2b: the numbers on that list of that player's notes, folded; none is 0.
+  | -- | CR 905.2b: that list of that player's notes, folded into a number; an empty one is 0.
     NoteTally NoteTally.NoteTally
   | -- | CR 400.7 / 608.2i: 1 if the object entered the battlefield this turn, else 0.
     EnteredThisTurn

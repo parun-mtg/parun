@@ -2,7 +2,6 @@
 
 module Parun.Types.ManaProduction where
 
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CouldProduce as CouldProduce
@@ -10,6 +9,7 @@ import qualified Parun.Types.ManaAmong as ManaAmong
 import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.NoteList as NoteList
 
 -- | CR 106.3: how an AddMana effect decides which mana it puts into the pool.
 data ManaProduction
@@ -39,8 +39,8 @@ data ManaProduction
     InCommanderIdentity
   | -- | CR 207.5: one mana of a colour circled on the source as its deck was built.
     Circled
-  | -- | CR 905.2b: a colour the producing player noted during the draft for cards of this name.
-    DraftNoted CardName.CardName
+  | -- | CR 905.2b: mana of colours on this list of the producing player's notes, chosen and spread as given.
+    NotedColors NoteList.NoteList ColorSpread.ColorSpread
   | -- | CR 105.2 / 106.1a: colours among the matched objects, each settled or one chosen.
     ColorAmong ColorAmong.ColorAmong
   | -- | CR 106.8-106.11: what the matched mana costs represent, a half chosen per hybrid symbol.
