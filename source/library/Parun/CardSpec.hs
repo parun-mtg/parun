@@ -718,6 +718,7 @@ vanillaFace name typeLine =
       Face.startingIntensity = Nothing,
       Face.vanguard = Nothing,
       Face.canBeYourCommander = False,
+      Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
@@ -3248,7 +3249,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Incubator Dark Confidant Token"),
       CardName.MkCardName (Text.pack "Dark Confidant"),
       -- Koma and Toski's "token named Toski's Coil".
-      CardName.MkCardName (Text.pack "Toski's Coil")
+      CardName.MkCardName (Text.pack "Toski's Coil"),
+      -- Boulder Jockey's "Construct artifact creature token named Boulder".
+      CardName.MkCardName (Text.pack "Boulder")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3542,6 +3545,7 @@ keywordPayloadFilters keyword = case keyword of
   -- flashback's and entwine's may.
   Keyword.Morph (Morph.MkMorph cost _) -> costFilters cost
   -- CR 702.22: plain banding names no quality, so it filters nothing.
+  Keyword.Aggressive -> []
   Keyword.Banding -> []
   -- CR 702.22b's quality.
   Keyword.BandsWithOther quality -> [quality]
@@ -3628,6 +3632,8 @@ keywordPayloadFilters keyword = case keyword of
   -- the damage event, not the keyword.
   Keyword.Lifelink -> []
   Keyword.Tantrum -> []
+  Keyword.Nimble -> []
+  Keyword.Thoughtweft -> []
   Keyword.LivingMetal -> []
   -- CR 702.16a's "[quality]", which every protection ability states, and CR
   -- 702.16n's exception, which Spectra Ward and White Ward state.
@@ -3880,6 +3886,7 @@ keywordPayloadFilters keyword = case keyword of
   -- shape.
   Keyword.Transmute cost -> costFilters cost
   Keyword.Transfigure cost -> costFilters cost
+  Keyword.Ustujnin cost -> costFilters cost
   -- CR 702.146a's and CR 702.180a's payloads are whole Costs too. Harmonize's
   -- tap and its criterion are NOT here: rule 702.180a's "tapping up to one
   -- untapped creature you control" is the RULE's own words, written into the
@@ -4005,6 +4012,7 @@ costComponentFilters component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.GiveUpLandPlay -> []
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []
@@ -4161,6 +4169,8 @@ objectRefFilters ref = case ref of
     HiddenZone.Library -> unframed (Foldable.toList f)
   -- Static Discharge's "cards you own named Static Discharge".
   ObjectRef.EachCard f -> unframed [f]
+  -- The Convincing General's "your creatures and creature cards everywhere".
+  ObjectRef.EachAnywhere f -> unframed [f]
   -- Hoarding Dragon's "the exiled card" usually holds none: CR 607.2a's set is
   -- named by which object exiled the cards rather than by their characteristics.
   -- Karn Liberated's "all non-Aura permanent cards exiled with Karn" is the one
@@ -4521,6 +4531,8 @@ modificationFilters amounts modification = case modification of
   Modification.GainAbilitiesOfSource _ -> []
   -- The ability it names is swept where it is written.
   Modification.GainThisAbility -> []
+  -- The choice it reads is swept where it is written.
+  Modification.GainChosenKeyword -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -4731,6 +4743,7 @@ triggerConditionFilters triggerCondition =
                   pure (AttackCount.filter count)
               )
               <> foldMap (frame Unframed . conditionFilters) (DeclarationTrigger.while t)
+          AttackTrigger.Banded count -> unframed [AttackCount.filter count]
           AttackTrigger.Unblocked t -> unframed [UnblockedTrigger.creature t]
         -- CR 509.3 names a quality of the creature that blocks or becomes blocked
         -- (Venom's "enchanted creature", CR 701.54c's "your Ring-bearer") and of the
@@ -5448,6 +5461,7 @@ combatRestrictionFilters restriction =
         CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless affected alongside _ condition _) -> affectedSet affected <> unframed (Maybe.maybeToList alongside) <> foldMap conditionFilters condition
         CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless affected alongside _ condition _) -> affectedSet affected <> unframed (Maybe.maybeToList alongside) <> foldMap conditionFilters condition
         CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless _ _ condition) -> foldMap conditionFilters condition
+        CombatRestriction.CantAttackOddly _ -> []
         -- The attackers a per-attacker bound counts against are an Affected, and
         -- the bound a Quantity (Tromokratis counts creatures).
         CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit _ attackers counting condition) -> quantityFilters limit <> foldMap affectedSet attackers <> foldMap affectedSet counting <> foldMap conditionFilters condition
@@ -5836,6 +5850,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Letter {} -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
+  ChosenQuality.Keyword holders -> unframed [holders]
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).

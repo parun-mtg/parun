@@ -90,7 +90,6 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Binding as Binding.Type
-import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
@@ -131,7 +130,6 @@ import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryR as EntryR
@@ -257,15 +255,7 @@ create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator
   -- the minting loop, so CR 608.2f's single event cannot see it move, and
   -- through fromAmongMembers, so a targeted slot and a bound one read the same
   -- way. Exactly one object or nothing.
-  mBlocked <- case EntryRiders.blocking entry of
-    Nothing -> pure Nothing
-    -- CR 509.4's main clause: Combat asks the controller.
-    Just EntryBlock.Chosen -> pure (Just BlockChoice.AnyAttacker)
-    Just (EntryBlock.Specified slot) -> do
-      named <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
-      pure $ case named of
-        [attacker] -> Just (BlockChoice.SpecifiedAttacker attacker)
-        _ -> Nothing
+  mBlocked <- Common.entryBlock (Resolution.legal resolution) (Resolution.resolving resolution) chosen entry
   -- CR 303.4i's "attached to", read ONCE for mBlocked's reason. A Create reads
   -- EntryHost.Chosen as naming no host; Parun.EffectLintSpec fences it.
   mAttached <- specifiedHosts (Resolution.resolving resolution) (Resolution.legal resolution) chosen entry
@@ -576,15 +566,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
   -- CR 509.4's parenthetical: the attacking creature the effect specified, read
   -- once and ahead of the minting loop, through fromAmongMembers, as `create`
   -- does.
-  mBlocked <- case EntryRiders.blocking entry of
-    Nothing -> pure Nothing
-    -- CR 509.4's main clause: Combat asks the controller.
-    Just EntryBlock.Chosen -> pure (Just BlockChoice.AnyAttacker)
-    Just (EntryBlock.Specified blockedSlot) -> do
-      named <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen blockedSlot
-      pure $ case named of
-        [attacker] -> Just (BlockChoice.SpecifiedAttacker attacker)
-        _ -> Nothing
+  mBlocked <- Common.entryBlock (Resolution.legal resolution) (Resolution.resolving resolution) chosen entry
   -- CR 303.4i's specified host.
   mSpecified <- specifiedHosts (Resolution.resolving resolution) (Resolution.legal resolution) chosen entry
   minted <- case Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) quantity of

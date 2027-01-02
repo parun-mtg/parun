@@ -626,6 +626,7 @@ movedOf event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -725,6 +726,7 @@ participants event =
         GameEvent.AttackerDeclared a -> one (AttackerDeclared.attacker a)
         GameEvent.BecameAttacked a -> ([], [BecameAttacked.attacker a]) <> attacked (BecameAttacked.target a)
         GameEvent.AttackersDeclared pid -> player pid
+        GameEvent.BandDeclared members -> (Set.toList members, [])
         GameEvent.BecameBlocking b -> ([BecameBlocking.blocker b, BecameBlocking.attacker b], [])
         GameEvent.AttackerBlocked b -> one (AttackerBlocked.attacker b)
         GameEvent.AttackerUnblocked u -> one (AttackerUnblocked.attacker u)
@@ -1400,6 +1402,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.PermanentActed _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
         GameEvent.AttackersDeclared _ -> Map.empty
+        GameEvent.BandDeclared _ -> Map.empty
         GameEvent.BecameTapped _ -> Map.empty
         GameEvent.TappedToPay _ -> Map.empty
         GameEvent.BecameUntapped _ -> Map.empty
@@ -1827,6 +1830,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Plotted _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
         GameEvent.AttackersDeclared _ -> Map.empty
+        GameEvent.BandDeclared _ -> Map.empty
         GameEvent.BecameTapped _ -> Map.empty
         GameEvent.TappedToPay _ -> Map.empty
         GameEvent.BecameUntapped _ -> Map.empty
@@ -1939,6 +1943,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Plotted _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
         GameEvent.AttackersDeclared _ -> Map.empty
+        GameEvent.BandDeclared _ -> Map.empty
         GameEvent.BecameTapped _ -> Map.empty
         GameEvent.TappedToPay _ -> Map.empty
         GameEvent.BecameUntapped _ -> Map.empty
@@ -3182,6 +3187,7 @@ resnapshot gs without event =
         GameEvent.AttackerDeclared d -> fmap (\resampled -> GameEvent.AttackerDeclared d {AttackerDeclared.snapshot = resampled}) (resampleObject (AttackerDeclared.snapshot d))
         GameEvent.BecameAttacked {} -> Just event
         GameEvent.AttackersDeclared {} -> Just event
+        GameEvent.BandDeclared {} -> Just event
         -- Kept, snapshots and all: no trigger's match reads them, only
         -- Count.blockPartnersThisTurn's look-back.
         GameEvent.BecameBlocking {} -> Just event

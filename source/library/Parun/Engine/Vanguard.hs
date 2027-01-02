@@ -86,11 +86,8 @@ modifiersOf pid gs = do
 
 -- | What this player's vanguard ("you begin the game with") and face-up
 -- conspiracies (CR 315.5a) print, each beside the card taking it. Off the face
--- it shows: no copy effect reaches either card.
---
--- A commander there prints only an offer made of its owner's deck
--- (Mulligan.deckActions), which CR 103.2c took it out of (Parun.CommanderSpec's
--- "a promoted Buried Ogre").
+-- it shows: no copy effect reaches either card. A commander's are
+-- Parun.Engine.Setup.commanderActionsOf's.
 gameStartActionsOf :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, HandAction.HandAction Card.Card)]
 gameStartActionsOf pid gs = do
   oid <- filter (\x -> isVanguard x gs || Conspiracy.isConspiracy x gs) (Game.zoneMembers Zone.Command pid gs)

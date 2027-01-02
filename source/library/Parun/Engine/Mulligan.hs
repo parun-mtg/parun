@@ -206,8 +206,8 @@ revealsItself =
 -- 103.6a's action takes the card out of the hand. CardSpec's "CR 103.6 every
 -- opening-hand action reveals its card or puts it onto the battlefield" holds
 -- the card data to those two. deckActions' ends as each action takes its card out
--- of the library (EffectLintSpec's "only a vanguard or a conspiracy acts as the
--- game begins without leaving the deck").
+-- of the library (EffectLintSpec's "only a vanguard, a conspiracy or a commander
+-- acts as the game begins without leaving the deck").
 handWindow ::
   Zone.Zone ->
   HandWindowCap.HandWindowCap ->

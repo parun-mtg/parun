@@ -1152,7 +1152,8 @@ capped =
    in Grammar.choice
         [ said (attacking Nothing) " can attack each combat",
           said (attacking (Just (AttackLimitScope.Players yourself))) " can attack you each combat",
-          said blocking " can block each combat"
+          said blocking " can block each combat",
+          Grammar.exactly "you can't attack with an odd number of creatures" (laying (CombatRestriction.CantAttackOddly yourself))
         ]
 
 -- | "Creatures with flying can't attack you or block creatures you control": a

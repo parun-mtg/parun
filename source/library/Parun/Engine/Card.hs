@@ -100,6 +100,7 @@ faceDownFace listed =
           Face.startingIntensity = Nothing,
           Face.vanguard = Nothing,
           Face.canBeYourCommander = False,
+          Face.commanderLife = Nothing,
           Face.claimsStartingPlayer = False,
           Face.additionalHand = Nothing,
           Face.startingHandSize = Nothing,

@@ -3,11 +3,13 @@
 module Parun.Codec.PrintingFacts where
 
 import qualified Data.Set as Set
+import qualified Parun.Codec.PrintingBorder as PrintingBorder.Codec
 import qualified Parun.Codec.PrintingMark as PrintingMark
 import qualified Parun.Codec.Rarity as Rarity
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 
 -- | A bare object keyed by the record's field names.
@@ -16,4 +18,5 @@ codec =
   Fields.object $
     PrintingFacts.MkPrintingFacts
       <$> Fields.required "rarity" Rarity.codec PrintingFacts.rarity
+      <*> Fields.defaulted "border" PrintingBorder.MkBlack PrintingBorder.Codec.codec PrintingFacts.border
       <*> Fields.defaulted "marks" Set.empty (Common.set PrintingMark.codec) PrintingFacts.marks

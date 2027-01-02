@@ -3,6 +3,7 @@
 module Parun.Types.PrintingFacts where
 
 import qualified Data.Set as Set
+import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.Rarity as Rarity
 
@@ -11,6 +12,7 @@ import qualified Parun.Types.Rarity as Rarity
 -- copiable (CR 707.2).
 data PrintingFacts = MkPrintingFacts
   { rarity :: Rarity.Rarity,
+    border :: PrintingBorder.PrintingBorder,
     marks :: Set.Set PrintingMark.PrintingMark
   }
   deriving (Eq, Ord, Show)

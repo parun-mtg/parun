@@ -36,6 +36,6 @@ data PaymentSubject
     TurningFaceUp ObjectId.ObjectId TurnUpProcedure.TurnUpProcedure ManaNarrowing.ManaNarrowing
   | -- | CR 116.2h \/ 702.143a: the CARD being foretold from its owner's hand.
     Foretelling ObjectId.ObjectId
-  | -- | CR 116.2f \/ 116.2k: the CARD being suspended or plotted, and the cost as announced.
+  | -- | CR 116.2a \/ 116.2f \/ 116.2k: the CARD being played as a land, suspended or plotted, and the cost as announced.
     SettingAside ObjectId.ObjectId ManaNarrowing.ManaNarrowing
   deriving (Eq, Ord, Show)

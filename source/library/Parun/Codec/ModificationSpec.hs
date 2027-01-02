@@ -393,6 +393,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       Modification.GainThisAbility
       " {\"type\":\"GainThisAbility\"} "
+  Spec.it s "GainChosenKeyword" $ CommonSpec.assertCodec s codec Modification.GainChosenKeyword " {\"type\":\"GainChosenKeyword\"} "
   -- layer 6, CR 702.1c: which keywords to look for, and where.
   Spec.it s "GainKeywordsAmong" $
     CommonSpec.assertCodec

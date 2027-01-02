@@ -15,6 +15,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.GuessAnswer as GuessAnswer
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Parity as Parity
@@ -29,6 +30,7 @@ spec s = Spec.describe s "Parun.Codec.AnnouncedChoice" $ do
   Spec.it s "Colorless" $ codec AnnouncedChoice.MkColorless " {\"type\":\"Colorless\"} "
   Spec.it s "Subtype" $ codec (AnnouncedChoice.MkSubtype (Subtype.Listed ListedSubtype.Merfolk)) " {\"type\":\"Subtype\",\"value\":\"Merfolk\"} "
   Spec.it s "CardType" $ codec (AnnouncedChoice.MkCardType CardType.Creature) " {\"type\":\"CardType\",\"value\":\"Creature\"} "
+  Spec.it s "Keyword" $ codec (AnnouncedChoice.MkKeyword Keyword.Flying) " {\"type\":\"Keyword\",\"value\":{\"type\":\"Flying\"}} "
   Spec.it s "CounterKind" $ codec (AnnouncedChoice.MkCounterKind CounterKind.Shield) " {\"type\":\"CounterKind\",\"value\":{\"type\":\"Shield\"}} "
   Spec.it s "Number" $ codec (AnnouncedChoice.MkNumber 3) " {\"type\":\"Number\",\"value\":3} "
   Spec.it s "Parity" $ codec (AnnouncedChoice.MkParity Parity.Odd) " {\"type\":\"Parity\",\"value\":\"Odd\"} "
