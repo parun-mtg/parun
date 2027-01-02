@@ -477,7 +477,6 @@ section 6 says what is out of scope and why.
 | The Provider | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Rebellious Intelligence | UNK | Not yet | A random card from outside the game | #16731 |
 | The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
-| The Sabertooth Wizard | UNK | Not yet | A name beginning with a word | #16731 |
 | The Salubrious Philosopher | UNK | Not yet | Cards sorted by what they do: mana base, removal or win condition | #16731 |
 | The Savant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |
@@ -487,13 +486,10 @@ section 6 says what is out of scope and why.
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Ultimate Nightmare of Wizards of the Coast® Customer Service | UGL | Not yet | {X}{Y}{Z}. CR 107.3p has Y follow X's rules | #16669 |
-| The Urza Finder | UNK | Not yet | A random card legal in a format | #16731 |
 | The Vanquisher | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warmonger | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warrior | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Wheeling Runner | UNK | Not yet | Four random cards legal in Vintage, and mana of any type for cards not from your deck | #16731 |
 | The Whiteboarder | UNK | Not yet | A permanent's border color, and abilities noted to be given to a token | #16731 |
-| The Wizardly Barge | UNK | Not yet | A random tournament-legal card, as The Urza Finder wants | #16731 |
 | The Wondrous Architect | UNK | Not yet | Basic lands that become other cards before the game begins | #16731 |
 | The Zabulous Cosplayer | UNK | Not yet | Entering as a copy of a random tournament-legal card of the reference | #16731 |
 | Third Stage of Magic Design | UNK | Impossible | Whether letters spell a word, which the players settle |  |

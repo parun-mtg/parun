@@ -5322,7 +5322,7 @@ filterReads f = case f of
   -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords,
   -- DeleteNameInitial).
   Filter.Type.HasName _ -> Set.empty
-  Filter.Type.NameContains _ -> Set.empty
+  Filter.Type.NameContains {} -> Set.empty
   -- Nor has a text box's wording, layer 3's alone.
   Filter.Type.TextHasWord _ -> Set.empty
   Filter.Type.NameAlliterates -> Set.empty
@@ -5696,7 +5696,7 @@ filterReadsPeers f = case f of
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
-  Filter.Type.NameContains _ -> False
+  Filter.Type.NameContains {} -> False
   Filter.Type.TextHasWord _ -> False
   Filter.Type.NameAlliterates -> False
   Filter.Type.NameHasChosenLetter _ -> False

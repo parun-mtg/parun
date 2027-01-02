@@ -81,7 +81,9 @@
                                           },
                                           {
                                             "type": "NameContains",
-                                            "value": "Familiar"
+                                            "value": {
+                                              "text": "Familiar"
+                                            }
                                           }
                                         ]
                                       }
@@ -189,7 +191,9 @@
                                           },
                                           {
                                             "type": "NameContains",
-                                            "value": "Familiar"
+                                            "value": {
+                                              "text": "Familiar"
+                                            }
                                           }
                                         ]
                                       }
@@ -312,7 +316,9 @@
                       },
                       {
                         "type": "NameContains",
-                        "value": "Familiar"
+                        "value": {
+                          "text": "Familiar"
+                        }
                       }
                     ]
                   }
@@ -399,7 +405,9 @@
                           },
                           {
                             "type": "NameContains",
-                            "value": "Familiar"
+                            "value": {
+                              "text": "Familiar"
+                            }
                           }
                         ]
                       }

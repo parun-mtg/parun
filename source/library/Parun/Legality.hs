@@ -25,7 +25,6 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Format as Format.Codec
 import qualified Parun.Codec.Legality as Legality.Codec
-import qualified Parun.Codec.LegalityTable as LegalityTable.Codec
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
@@ -46,7 +45,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
-import qualified Parun.Registry.Bundle as Bundle
+import qualified Parun.Registry as Registry
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
@@ -731,7 +730,7 @@ named dataRoot name = do
   case found of
     Left problem -> pure (Left problem)
     Right format -> do
-      table <- loadTable (tablePath dataRoot)
+      table <- Registry.loadLegalities (Registry.legalitiesPath dataRoot)
       -- A format with no pool asks the table only whether a name given in deck
       -- building is a card's (isCardName), so it is left unparsed till then.
       pure (if Maybe.isNothing (Format.pool format) then Right (checkerOf (Either.fromRight LegalityTable.empty table) format) else fmap (\x -> checkerOf x format) table)
@@ -757,23 +756,6 @@ shipped dataRoot name = do
     Nothing -> Left (Text.pack "not a format: " <> name)
     Just (Left problem) -> Left (name <> Text.pack ": " <> problem)
     Just (Right format) -> Right format
-
--- | Where a data directory's legality table is.
-tablePath :: DataRoot.DataRoot -> FilePath
-tablePath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.json"
-
--- | The legality table a file holds.
-loadTable :: FilePath -> IO (Either Text.Text LegalityTable.LegalityTable)
-loadTable path = fmap (decodeWith LegalityTable.Codec.codec) (ByteString.readFile path)
-
--- | Where the web client's bundle of the table is.
-bundlePath :: DataRoot.DataRoot -> FilePath
-bundlePath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.bundle"
-
--- | 'loadTable' from a bundle of each card's legalities, each decoded when a
--- check first asks for it. It holds no date.
-loadBundle :: FilePath -> IO LegalityTable.LegalityTable
-loadBundle path = fmap (\bytes -> LegalityTable.empty {LegalityTable.cards = Bundle.orEmpty (Bundle.table LegalityTable.Codec.poolsCodec bytes)}) (ByteString.readFile path)
 
 -- | The directory a data directory's formats are in, one file each.
 formatsRoot :: DataRoot.DataRoot -> FilePath
