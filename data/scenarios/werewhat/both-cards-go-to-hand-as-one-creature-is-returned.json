@@ -1,0 +1,252 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "g0"
+          },
+          {
+            "card": "Forest",
+            "label": "g1"
+          },
+          {
+            "card": "Forest",
+            "label": "g2"
+          },
+          {
+            "card": "Forest",
+            "label": "g3"
+          },
+          {
+            "card": "Island",
+            "label": "u4"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Craw Wurm",
+            "label": "wurm"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Werewhat",
+            "label": "ww"
+          },
+          {
+            "card": "Unsummon",
+            "label": "un"
+          }
+        ],
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "al1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al8"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "bl1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl8"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Unsummon on Werewhat with Craw Wurm as its back face returns both cards to hand",
+  "note": "From a graveyard, so nothing is drawn. Were the Wurm still a card in exile, or a part the permanent forgot, the hand would hold Werewhat alone.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$g0",
+            "$g1",
+            "$g2",
+            "$g3",
+            null
+          ],
+          "object": "$ww"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$wurm"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$bolt"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$un"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$u4"
+          ],
+          "object": "$un"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Werewhat",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Craw Wurm",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Werewhat",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

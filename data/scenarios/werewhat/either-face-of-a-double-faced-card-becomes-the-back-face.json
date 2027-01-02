@@ -1,0 +1,265 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "r0"
+          },
+          {
+            "card": "Mountain",
+            "label": "r1"
+          },
+          {
+            "card": "Mountain",
+            "label": "r2"
+          },
+          {
+            "card": "Mountain",
+            "label": "r3"
+          },
+          {
+            "card": "Forest",
+            "label": "g4"
+          },
+          {
+            "card": "Forest",
+            "label": "g5"
+          },
+          {
+            "card": "Forest",
+            "label": "g6"
+          },
+          {
+            "card": "Forest",
+            "label": "g7"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Blex, Vexing Pest",
+            "label": "blex"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Into the Night",
+            "label": "night"
+          },
+          {
+            "card": "Werewhat",
+            "label": "ww"
+          }
+        ],
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "al1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al8"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "bl1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl8"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Werewhat exiles Blex, Vexing Pest, and its controller may choose the sorcery face, which leaves it on its front face at night",
+  "note": "Werewhat's ruling. Entering at night, a face that can't be a permanent's refuses nothing: CR 701.27j is about a card printed so.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$r0",
+            "$r1",
+            "$r2",
+            "$r3",
+            null
+          ],
+          "object": "$night"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberToDiscard",
+          "with": []
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$g4",
+            "$g5",
+            "$g6",
+            "$g7"
+          ],
+          "object": "$ww"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$blex"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseHalf",
+          "with": "Search for Blex"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Werewhat"
+          ],
+          "object": "Werewhat"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Werewhat",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "Night",
+          "of": "Daytime"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

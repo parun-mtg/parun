@@ -36,6 +36,7 @@ import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Meld as Event (becomeBackFace)
 import qualified Parun.Engine.Event.Merge as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
@@ -103,6 +104,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CombineAs as CombineAs
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
@@ -2156,21 +2158,29 @@ specialize resolution into = do
 -- combine.
 -- (data/scenarios/augment/cr-731-2b-zombified-leaves-the-graveyard-without-anything-entering.json)
 combine :: Resolution.Resolution -> Combine.Combine -> Game.Type.Game ()
-combine resolution (Combine.MkCombine card host _) = do
+combine resolution (Combine.MkCombine card host _ as) = do
   gs <- State.get
   let named ref = Maybe.listToMaybe (Slots.objectRefObjects resolution gs ref)
   Foldable.for_ ((,) <$> named card <*> named host) $ \(joining, onto) ->
     Monad.unless (Set.member joining (GameState.battlefield gs)) $ do
-      -- Two hosts combined into one creature have an ability each, and the
-      -- player augmenting it says which the card covers (Grusilda, Monster
-      -- Masher's rulings, 2018-01-19).
-      let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
-      place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
-      let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
-      merged <- Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over
+      merged <- case as of
+        CombineAs.Augmenting -> augmentOnto resolution joining onto
+        CombineAs.NightboundBack -> Event.becomeBackFace (Resolution.controller resolution) joining onto
       -- Seen by all: it is now a face-up part of a permanent (CR 400.2).
       Monad.when merged . Foldable.for_ (Game.lookupObject joining gs) $ \left ->
         State.modify' (Event.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame joining (Object.zone left) GameExit.IntoPermanent True)))
+
+-- Augment's half of `combine`: the card goes over the host.
+augmentOnto :: Resolution.Resolution -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
+augmentOnto resolution joining onto = do
+  gs <- State.get
+  -- Two hosts combined into one creature have an ability each, and the
+  -- player augmenting it says which the card covers (Grusilda, Monster
+  -- Masher's rulings, 2018-01-19).
+  let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
+  place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
+  let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
+  Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters

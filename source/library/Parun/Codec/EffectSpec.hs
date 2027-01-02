@@ -80,6 +80,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CombineAs as CombineAs
 import qualified Parun.Types.CommanderChange as CommanderChange
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -2670,8 +2671,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host")), Combine.origin = Nothing})
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host")), Combine.origin = Nothing, Combine.as = CombineAs.Augmenting})
       " {\"type\":\"Combine\",\"value\":{\"card\":{\"type\":\"InSlot\",\"value\":\"self\"},\"host\":{\"type\":\"InSlot\",\"value\":\"host\"}}} "
+  Spec.it s "Combine makes a back face" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.origin = Nothing, Combine.as = CombineAs.NightboundBack})
+      " {\"type\":\"Combine\",\"value\":{\"as\":\"NightboundBack\",\"card\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"host\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "BecomeProtector" $
     CommonSpec.assertJsonCodec
       s

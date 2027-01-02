@@ -447,7 +447,6 @@ section 6 says what is out of scope and why.
 | Smelt // Herd // Saw | CMB1, CMB2 | Not yet | Nothing known; its halves' names are other cards', so it is a variant | #16868 |
 | Snap Judgment | MB2 | Not yet | The winner of the game wins the match | #16691 |
 | Snapsail Rider | UNK | Impossible | A match's tournament points |  |
-| S.N.O.T. | UNH | Not yet | A creature entering merged with another by its own words | #16682 |
 | Solaflora, Intergalactic Icon | UNF | Impossible | Auras, Equipment, counters and stickers on it affect other creatures as though they were on them, with nothing in fact attached to or on those (its rulings) |  |
 | Sole Performer | UNF | Not yet | {T} as something a player has and spends for a {T} cost in place of tapping, though not under CR 302.6 and only for the symbol (its rulings). The payment planner prices a mana ability's {T} as a claim on its source (`Parun.Engine.Cost.claimOf`), at most once (`uncountedCeiling`), so each such route needs a second way to be paid out of an amount every source shares: a field of `Activations` and `Commitment` read wherever `Parun.Engine.Mana` walks `energy`, beside the cost checks and the payment | #16726 |
 | Some Disassembly Required | HHO | Impossible | The players' surroundings or belongings (whether it is December) |  |
@@ -631,7 +630,6 @@ section 6 says what is out of scope and why.
 | Vorthos, Steward of Myth | UNF | Impossible | Its art |  |
 | Water Gun Balloon Game | UND, UNF, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Weaponized Scrap | CMB1, CMB2 | Impossible | Upgrade, a card that moves onto a permanent without entering and stays joined to it |  |
-| Werewhat | MB2 | Not yet | A card exiled as it enters becomes its back face, and the two are one double-faced permanent until it leaves | #16691 |
 | Wet Willie of the Damned | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Whammy Burn | CMB1, CMB2 | Not yet | A whammy deck, and revealing cards one at a time until its owner stops | #16678 |
 | Wheel of Not Ideal | UNK | Not yet | A library passed to the next player, who draws from it | #16731 |

@@ -824,7 +824,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- `transformed` below is CR 701.27h's three conjuncts. Game.isFrontFaceUp
       -- reads Object.face, never the Object.turnedOverAt beside it: a permanent
       -- front face up is untransformed however it got there. Game.componentsOf
-      -- excludes a melded and a merged permanent.
+      -- excludes a melded and a merged permanent, and Game.sourceIsBacked lets in
+      -- one whose back face a card became.
       --
       -- That conjunct is LOAD-BEARING: EntryRewrite.EntersTransformed writes
       -- Object.face on a melded permanent too, so a combined face printing

@@ -58,6 +58,7 @@ import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.MeldKind as MeldKind
 import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Object as Object
@@ -256,7 +257,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
         sourced source = three {GameState.objects = Map.adjust (\o -> o {Object.source = source o}) oid (GameState.objects three)}
         shown facing component = ShownComponent.MkShownComponent component Nothing facing
         down = Facing.faceDown FaceDownReason.Morphed
-        melded = sourced (\o -> Source.OfMeld (MeldSource.MkMeldSource tokenId (Game.componentCardOf o boltId :| [Game.componentCardOf o bearsId])))
+        melded = sourced (\o -> Source.OfMeld (MeldSource.MkMeldSource tokenId (Game.componentCardOf o boltId :| [Game.componentCardOf o bearsId]) MeldKind.Melded))
         merged facing = sourced (\o -> Source.OfMerge (shown Facing.FaceUp (MergeComponent.OfCard (Game.componentCardOf o bearsId)) :| [shown Facing.FaceUp (MergeComponent.OfToken tokenId Nothing), shown facing (MergeComponent.OfCard (Game.componentCardOf o boltId))]))
         printedTo :: PlayerId.PlayerId -> GameState.GameState -> IO [PrintedCard.PrintedCard]
         printedTo seat gs = Foldable.toList . ObjectView.printed <$> viewOf seat (oid :: ObjectId.ObjectId) gs

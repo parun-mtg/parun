@@ -148,6 +148,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied TurnTally.AttractionsVisited (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"AttractionsVisitedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "ComponentsNamed (S.N.O.T.)" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.ComponentsNamed (CardName.MkCardName (Text.pack "S.N.O.T.")))
+      " {\"type\":\"ComponentsNamed\",\"value\":\"S.N.O.T.\"} "
   Spec.it s "LettersInName counts one letter" $
     CommonSpec.assertCodec
       s
