@@ -1,23 +1,23 @@
 {
   "board": {
-    "active": "alice",
+    "active": "bob",
     "seats": [
       {
         "battlefield": [
           {
-            "card": "Hanweir Battlements",
-            "label": "bat",
+            "card": "Titania, Voice of Gaea",
+            "label": "titania",
             "printing": {
-              "number": "204",
-              "set": "EMN"
+              "number": "193",
+              "set": "BRO"
             }
           },
           {
-            "card": "Hanweir Garrison",
-            "label": "gar",
+            "card": "Argoth, Sanctum of Nature",
+            "label": "argoth",
             "printing": {
-              "number": "130",
-              "set": "EMN"
+              "number": "256",
+              "set": "BRO"
             }
           },
           {
@@ -26,36 +26,37 @@
           },
           {
             "card": "Mountain",
-            "label": "m1"
+            "label": "m"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Plains",
+            "label": "g1"
           },
           {
-            "card": "Mountain",
-            "label": "m2"
+            "card": "Wastes",
+            "label": "g2"
           },
           {
-            "card": "Mountain",
-            "label": "m3"
+            "card": "Swamp",
+            "label": "g3"
           },
           {
-            "card": "Mountain",
-            "label": "m4"
-          },
-          {
-            "card": "Mountain",
-            "label": "m5"
-          },
-          {
-            "card": "Mountain",
-            "label": "m6"
+            "card": "Forest",
+            "label": "g4"
           }
         ],
         "library": [
           {
-            "card": "Hanweir Battlements",
+            "card": "Shock"
+          },
+          {
+            "card": "Argoth, Sanctum of Nature",
             "label": "other",
             "printing": {
-              "number": "279",
-              "set": "INR"
+              "number": "256s",
+              "set": "PBRO"
             }
           },
           {
@@ -80,40 +81,40 @@
         "name": "bob"
       }
     ],
-    "step": "PrecombatMain"
+    "step": "PostcombatMain"
   },
-  "description": "CR 713.1a: a melded permanent's combined back face has the art of no land, so Park Map finds another Hanweir Battlements",
-  "note": "The Township's Battlements has the illustration of the one in the library, on the face it no longer shows.",
+  "description": "CR 713.1a: a melded permanent's combined back face has the art of no land, so Park Map finds another Argoth",
+  "note": "Argoth is the first card of the melded Titania, and the library's Argoth has its illustration.",
   "timeline": [
     {
-      "do": {
-        "Activate": {
-          "ability": 2,
-          "mana": [
-            "$m1",
-            "$m2",
-            "$m3",
-            "$m4",
-            "$m5",
-            null
-          ],
-          "object": "$bat"
-        }
-      },
+      "do": "Pass",
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      "step": "Upkeep",
+      "turn": 2
     },
     {
       "do": "Pass",
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "Plains",
+          "Wastes",
+          "Swamp",
+          "Forest"
+        ]
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
     },
     {
       "check": {
         "Count": {
-          "card": "Hanweir, the Writhing Township",
+          "card": "Titania, Gaea Incarnate",
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"
@@ -121,26 +122,26 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "do": {
         "Activate": {
           "mana": [
-            "$m6"
+            "$m"
           ],
           "object": "$map"
         }
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "do": {
@@ -153,7 +154,7 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "do": {
@@ -166,12 +167,12 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "check": {
         "Count": {
-          "card": "Hanweir Battlements",
+          "card": "Argoth, Sanctum of Nature",
           "count": 1,
           "player": "alice",
           "zone": "Hand"
@@ -179,7 +180,7 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     }
   ]
 }

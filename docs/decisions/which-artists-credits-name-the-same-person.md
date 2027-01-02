@@ -12,12 +12,12 @@
   person other sets credit. Names joined by `&` are each an artist of the card.
   A double-faced card has the artist of the face it shows, its front outside the
   battlefield and the stack; any other card those of its every face, as a split
-  card's halves; a melded permanent its first card's. What has no printing
-  shares no artist and no art.
+  card's halves; a melded permanent its first card's, with no land's
+  art. What has no printing shares no artist and no art.
 - **Rejected**: Each credit as it is printed, by which Erase, a Pete Venters
   card itself, would not match his others. Both faces of a double-faced card:
   only one is there to be seen.
 - **Site**: `script/ingest/printings.jq`'s `credit`, and
   `Parun.Engine.Game.printingShowing`. Proved by the scenarios named
-  `bursting-beebles-*` and `artful-looter-*`.
+  `bursting-beebles-*`, `artful-looter-*` and `park-map-*`.
 - **Issue**: #16825.
