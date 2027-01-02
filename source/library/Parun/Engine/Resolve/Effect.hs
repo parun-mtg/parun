@@ -66,6 +66,7 @@ import qualified Parun.Engine.Resolve.Arms.Zones as Zones
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
+import qualified Parun.Engine.SuperHaste as SuperHaste
 import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -179,6 +180,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
@@ -189,6 +191,7 @@ import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollAdjustment as RollAdjustment
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -656,8 +659,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
 caused :: Resolution.Resolution -> Game.Type.Game a -> Game.Type.Game a
 caused resolution body = do
   cause <- State.gets (Common.causeOf resolution)
+  rolls <- State.gets (Common.rollCauseOf resolution)
   -- Forced, as the log keeps it and a thunk of it would hold the state.
-  seq cause (Event.causedBy (Just cause) body)
+  seq cause (Event.causedBy (Just cause) (Event.rollingFor rolls body))
 
 -- One effect, applied, wrapped in the window CR 607.2a's link is filed from.
 --
@@ -692,9 +696,10 @@ applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ 
   runReplacementEffects runSubgame
   -- CR 608.2c: what this instruction ended or returned.
   Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
-  -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
-  -- battlefield, observed before the next one reads the turn order.
-  State.modify' PlayerEffect.sampleTurnOrder
+  -- CR 101.4 / 401.2 / 611.3a: a Topsy Turvy or a Welcome to Australia this
+  -- instruction put onto or took off the battlefield, observed before the next
+  -- one reads the turn order or a library.
+  State.modify' PlayerEffect.sampleStatics
   -- CR 401.6: a revealed top card this instruction covered, re-minted before
   -- the next one can uncover it.
   State.modify' Event.settleShown
@@ -793,6 +798,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.LoseGame payload -> Zones.loseGame resolution payload
   Effect.WinGame payload -> Zones.winGame resolution payload
   Effect.ResetCommanderTax payload -> Zones.resetCommanderTax resolution payload
+  Effect.BecomeStartingPlayer payload -> Damage.becomeStartingPlayer resolution payload
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
   Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
@@ -906,7 +912,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Tap payload -> Counters.tap resolution chosen payload
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
-  Effect.Goad payload -> Counters.goad resolution payload
+  Effect.Goad ref named -> Counters.goad resolution ref named
   Effect.TriggerAbilityOf payload -> Objects.triggerAbilityOf resolution payload
   Effect.ChooseSides payload -> Counters.chooseSides resolution payload
   Effect.Pair payload -> Counters.pair resolution chosen payload
@@ -1033,6 +1039,19 @@ runSorcerySpeedAction runSubgame pid source = do
        ) of
     effects : _ -> Monad.void (runCarrying runSubgame source pid Map.empty Map.empty effects)
     [] -> pure ()
+
+-- Keyword.SuperHaste's special action, without the stack (CR 116.1). The debt is
+-- "if you do": a card that reached no battlefield, by a replacement or a
+-- prohibition, owes nothing.
+runSuperHaste :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+runSuperHaste runSubgame pid card = do
+  before <- State.get
+  Monad.when (SuperHaste.canEnter Map.empty pid card before) $ do
+    bound <- runCarrying runSubgame card pid Map.empty (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject card))) [Keyword.superHasteEntry]
+    after <- State.get
+    let entered = filter (\oid -> Set.member oid (GameState.battlefield after)) (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Keyword.superHasteSlot bound)))
+    Foldable.for_ entered $ \oid ->
+      runCarrying runSubgame oid pid Map.empty Map.empty (Keyword.superHasteDebt (ProjectedCharacteristics.manaCost (Projection.project card before)))
 
 -- CR 707.10: a StoredEffects.copyCasts row's "if you cast a spell this way,
 -- copy this ability if ...", run as the spell it allowed becomes cast
@@ -1365,10 +1384,12 @@ performHandAction runSubgame source player =
 -- | CR 701.52a: roll a six-sided die to visit this player's Attractions.
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
-  rolled <- rollOne runSubgame pid 6
+  -- The visit and not what called for it:
+  -- docs/decisions/what-caused-a-die-an-ability-rolls-to-visit.md.
+  rolled <- Event.rollingFor (Just RollCause.Visiting) (rollOne runSubgame pid 6)
   Foldable.for_ rolled $ \result -> do
     visited <- State.gets (Attraction.visited pid result)
-    let settled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing}
+    let settled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing, DieResult.cause = Just RollCause.Visiting}
     -- CR 610.4: "until you roll a 3 or less while rolling to visit".
     State.modify' (MoveDuration.markRolled settled)
     State.modify' (Event.recordEvent (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = settled, VisitRoll.visited = visited}))

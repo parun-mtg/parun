@@ -247,6 +247,7 @@ applyInertly candidate rewrite event = do
     DamageRewrite.RunEffects _ _ -> pure ()
     DamageRewrite.TurnFaceUp -> pure ()
     DamageRewrite.AlsoToSourceController -> pure ()
+    DamageRewrite.AddDieRoll _ -> pure ()
     DamageRewrite.HealSourceFirst -> pure ()
   pure (Just event)
 

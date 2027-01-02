@@ -650,6 +650,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       (Keyword.Motivate (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
       " {\"type\":\"Motivate\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
+  Spec.it s "SuperHaste" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.SuperHaste
+      " {\"type\":\"SuperHaste\"} "
   Spec.it s "Ransom carries its cost" $
     CommonSpec.assertCodec
       s

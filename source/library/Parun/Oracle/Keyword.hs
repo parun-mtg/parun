@@ -457,6 +457,7 @@ printed self keyword = case keyword of
     [numbered "Impending" (Impending.counters i) <> Text.pack "\8212" <> text]
   Keyword.Exhaust -> [Text.pack "Exhaust"]
   Keyword.Spark -> [Text.pack "Spark"]
+  Keyword.SuperHaste -> [Text.pack "Super haste"]
   Keyword.Boast -> [Text.pack "Boast"]
   Keyword.PowerUp -> [Text.pack "Power-up"]
   Keyword.ClassLevel {} -> []
@@ -761,6 +762,7 @@ standalone =
     Keyword.Spree,
     Keyword.Exhaust,
     Keyword.Spark,
+    Keyword.SuperHaste,
     Keyword.Boast,
     Keyword.PowerUp,
     Keyword.Forecast,

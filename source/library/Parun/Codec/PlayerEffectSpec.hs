@@ -575,6 +575,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.KeepsJumpStartSpells " {\"type\":\"KeepsJumpStartSpells\"} "
   Spec.it s "BargainsAnyPermanent" $
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.BargainsAnyPermanent " {\"type\":\"BargainsAnyPermanent\"} "
+  Spec.it s "SacrificesInterchangeably, Slobad's two types" $
+    CommonSpec.assertCodec s PlayerEffect.codec (PlayerEffect.SacrificesInterchangeably (Set.fromList [CardType.Artifact, CardType.Creature])) " {\"type\":\"SacrificesInterchangeably\",\"value\":[\"Artifact\",\"Creature\"]} "
   Spec.it s "StackReversed" $
     CommonSpec.assertCodec
       s
@@ -588,6 +590,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       PlayerEffect.TurnOrderReversed
       " {\"type\":\"TurnOrderReversed\"} "
+  -- CR 401.2 / Welcome to Australia.
+  Spec.it s "LibraryTurnedOver" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      PlayerEffect.LibraryTurnedOver
+      " {\"type\":\"LibraryTurnedOver\"} "
   -- CR 504.1 / Teferi, Who Slows the Sunset's emblem.
   Spec.it s "DrawsDuringDrawSteps" $
     CommonSpec.assertCodec

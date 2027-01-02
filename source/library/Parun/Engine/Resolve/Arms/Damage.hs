@@ -56,6 +56,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Restamp as Restamp
+import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Subtype as Subtype
@@ -457,14 +458,17 @@ modified board resolution (ModifyTarget.MkModifyTarget duration modification ref
                   (_, objs) -> Foldable.foldl' (\h (given, those) -> stored those h given) g (Replacement.replacingBonuses gs duration m objs)
                 stored objs g m =
                   let (ts, g1) = Game.freshTimestamp g
+                      boxes = Projection.movedTextBoxes (Resolution.source resolution) m objs g
                       eff =
                         ContinuousEffect.MkContinuousEffect
                           { ContinuousEffect.source = Resolution.source resolution,
                             ContinuousEffect.timestamp = ts,
                             ContinuousEffect.expiry = expiry,
                             ContinuousEffect.modification = m,
-                            ContinuousEffect.textBoxes = Projection.exchangedTextBoxes m objs g,
-                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (\(reach, f) -> reach (Common.liveClass resolution gs f)) live
+                            ContinuousEffect.textBoxes = boxes,
+                            -- CR 612.5: a steal affects the object it gives a
+                            -- text box to as well.
+                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.union (Set.fromList objs) (foldMap Map.keysSet boxes))) (\(reach, f) -> reach (Common.liveClass resolution gs f)) live
                           }
                    in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
                 -- CR 608.2h: a granted ability's AtGrant seats and objects are
@@ -767,7 +771,6 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
       fits searcher g oid = Filter.matches (searchContext g) (viewOfCandidate searcher g oid)
       -- CR 608.2d: a put's pick offers no card that can't enter.
       matches1 searcher g oid = fits searcher g oid admits && Common.mayBePut resolution zones destination underRef searcher oid g
-      described searcher g = Common.matchDescriptions (fits searcher g) descriptions
       -- CR 400.2. CR 701.23b, 701.23c and 701.23d are each scoped to a hidden
       -- zone, so this decides, PER ZONE, whether a find may be declined.
       isHidden zone = zone == Zone.Library || zone == Zone.Hand
@@ -984,7 +987,24 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                   --
                   -- A card the total refuses even alone is no match
                   -- (Search.total).
-                  let byZone = fmap (\zone -> (zone, filter (\oid -> inPortion zone oid && unfound oid && matches1 searcher gs oid && withinTotal gs [] oid) (Game.cardsIn zone owner gs))) (Set.toAscList searchedZones)
+                  --
+                  -- A card its owner may find whatever they search their own
+                  -- library for (RuleWaiver.SearchedQuality) stands in for one
+                  -- asked for, and no limit on the group is asked of it
+                  -- (docs/decisions/what-a-card-found-in-any-search-stands-in-for.md).
+                  -- Never of a random find, which the searcher does not choose.
+                  let standIns
+                        | ownLibrary && selection == CardSelection.ByChoice = Set.fromList (filter (\oid -> RulePermission.foundInAnySearch oid gs) (Game.cardsIn Zone.Library owner gs))
+                        | otherwise = Set.empty
+                      standsIn oid = Set.member oid standIns
+                      fitsHere oid d = standsIn oid || fits searcher gs oid d
+                      describedHere = Common.matchDescriptions fitsHere descriptions
+                      withinHere taken oid = standsIn oid || withinTotal gs (filter (not . standsIn) taken) oid
+                      sharingHere oids =
+                        let kept = Common.sharingKept sharing gs (filter (not . standsIn) oids)
+                         in filter (\oid -> standsIn oid || Foldable.elem oid kept) oids
+                      differingHere oid = if standsIn oid then Just Set.empty else Target.objectDiffering differentIn gs oid
+                      byZone = fmap (\zone -> (zone, filter (\oid -> inPortion zone oid && unfound oid && (standsIn oid || matches1 searcher gs oid && withinTotal gs [] oid)) (Game.cardsIn zone owner gs))) (Set.toAscList searchedZones)
                       matches = Foldable.concatMap snd byZone
                       outsideCopies = Foldable.sum (Map.elems outsideAvailable)
                       -- CR 701.23a bounds an unbounded search by the places.
@@ -996,8 +1016,8 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                       -- zones' finds (Left), one candidate per copy (Right;
                       -- Parun.OutsideTheGameSpec's Turtles Forever cases).
                       outsideCandidates = fmap Right (Foldable.concatMap (\(card, n) -> List.genericReplicate n card) (Map.toAscList outsideAvailable))
-                      valuesOf = either (Target.objectDiffering differentIn gs) (\card -> Event.outsideDiffering differentIn card gs)
-                      fitsEither = either (fits searcher gs) (\card d -> Map.member card (Event.outsideOffer d (Resolution.source resolution) searcher gs))
+                      valuesOf = either differingHere (\card -> Event.outsideDiffering differentIn card gs)
+                      fitsEither = either fitsHere (\card d -> Map.member card (Event.outsideOffer d (Resolution.source resolution) searcher gs))
                       keptTogether = Common.matchDescriptions fitsEither descriptions . Event.differingKept valuesOf
                       -- Search.exactly: the answer must be a group of as many
                       -- cards as the places can give, up to the count
@@ -1020,7 +1040,7 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                       -- zone answer the cards out there can complete is whole.
                       admissible given =
                         keptTogether (fmap Left given) == fmap Left given
-                          && Common.sharingKept sharing gs given == given
+                          && sharingHere given == given
                           && ( if exactly
                                  then List.genericLength given <= required && List.genericLength given + outsideJoining given >= required
                                  else List.genericLength given <= capHere
@@ -1053,9 +1073,9 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                           -- matches the total still admits and each declinable,
                           -- so no answer breaks the total and the engine never
                           -- picks the find (protean-hulk-*).
-                          | Maybe.isJust total -> Game.pickWithin (\room_ -> Game.chooseUpTo (flip Foldable.elem) (Just 1) room_ (Prompt.Search decider searcher room_ 1)) (withinTotal gs) (Just capHere) matches
+                          | Maybe.isJust total -> Game.pickWithin (\room_ -> Game.chooseUpTo (flip Foldable.elem) (Just 1) room_ (Prompt.Search decider searcher room_ 1)) withinHere (Just capHere) matches
                           | otherwise -> ask Set.empty
-                  -- CR 701.23a: every card found is one the filter admits.
+                  -- CR 701.23a: every card found is one the search offered.
                   -- Filtered, not trusted, deduplicated, and truncated to the
                   -- cap: an inadmissible answer is still taken when repeated.
                   --
@@ -1081,7 +1101,7 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                       -- reaches: every card printing one says "up to" or
                       -- "exactly". Nor to Search.total or Search.sharing, which
                       -- Parun.Codec.Search refuses without Search.upTo.
-                      picked = List.genericTake capHere . described searcher gs . Common.sharingKept sharing gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> Foldable.elem oid matches) answer
+                      picked = List.genericTake capHere . describedHere . sharingHere . Event.differingKept differingHere . ListUtils.nubOrd $ filter (\oid -> Foldable.elem oid matches) answer
                       forced = Foldable.concatMap snd (filter (not . mayDecline . fst) byZone)
                       filler = filter (\oid -> Foldable.notElem oid picked) forced
                       -- CR 701.23j: the searcher "MAY choose" a card out there,
@@ -1106,7 +1126,7 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                   -- REGRESSION FENCE: every printed description states a
                   -- quality and every such card searches a library, so nothing
                   -- is completed.
-                  pure (picked <> List.genericTake room (drop (Foldable.length picked) (described searcher gs (picked <> filler))), outsidePicked)
+                  pure (picked <> List.genericTake room (drop (Foldable.length picked) (describedHere (picked <> filler))), outsidePicked)
             Foldable.for_ searchController (State.modify' . Common.popControl searcher . searchControl)
             -- CR 701.23h: the search stays open until its library is shuffled
             -- (Event.shuffleLibraryExcept).
@@ -1351,6 +1371,14 @@ restartGame performHandAction runSubgame resolution exempt = do
         Just ref -> Set.fromList (Slots.objectRefObjects resolution gs ref)
   Setup.restartGame (performHandAction runSubgame) exempted (Resolution.controller resolution)
 
+-- CR 103.1. One player at most: of several named, none is the one.
+becomeStartingPlayer :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
+becomeStartingPlayer resolution ref = do
+  named <- State.gets (\gs -> Slots.playerRefPlayers resolution gs ref)
+  case named of
+    [pid] -> Setup.changeStartingPlayer pid
+    _ -> pure ()
+
 -- CR 730.1/730.5: run the nested game to completion, then bind its WINNERS
 -- (CR 730.1b, 104.2c). A Drawn subgame binds nothing, which
 -- PlayerRef.EachPlayerExcept over the slot reads as everyone.
@@ -1515,7 +1543,8 @@ chooseCastSpell resolution (ChooseCastSpell.MkChooseCastSpell filter_ playerSlot
 -- clearing it:
 -- docs/decisions/a-linked-choice-made-again-replaces-the-earlier-one.md.
 choosePermanents :: Resolution.Resolution -> ChoosePermanents.ChoosePermanents -> Game.Type.Game ()
-choosePermanents resolution (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked act secret) = do
+choosePermanents resolution (ChoosePermanents.MkChoosePermanents printed slot pileChooser rest linked act secret) = do
+  choice <- State.gets (\gs -> Common.choiceFor act gs printed)
   let offered = Common.offeredFor act resolution
   candidates <- State.gets (\gs -> Slots.chosenCandidates resolution gs choice)
   picked <- case pileChooser of
@@ -2091,7 +2120,7 @@ sacrifice settle resolution chosen (SacrificeEffect.MkSacrificeEffect ref sacrif
   -- CR 608.2d: a pick is offered only what this resolution can cause to be
   -- sacrificed, judged where the funnel judges it (Common.actionBoard).
   board <- Common.actionBoard (Resolution.resolving resolution) (Resolution.source resolution)
-  victims <- Common.askingObjects (Common.Possible (pure board) (Common.sacrificeable sacrificer resolution)) Nothing resolution chosen ref
+  victims <- Common.askingObjects (Common.Possible (pure board) (Common.sacrificeable sacrificer resolution)) Nothing resolution chosen (Common.sacrificing board ref)
   gs <- State.get
   Event.sacrificeAll settle (Maybe.mapMaybe (Common.sacrificerFor sacrificer (Resolution.controller resolution) board) victims)
   -- "That many" is what the funnel SACRIFICED, never what the sweep named.

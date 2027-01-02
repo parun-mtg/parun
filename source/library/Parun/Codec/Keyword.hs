@@ -255,6 +255,7 @@ codec =
       Arm.nullary "Storied" Keyword.Storied,
       Arm.nullary "Exhaust" Keyword.Exhaust,
       Arm.nullary "Spark" Keyword.Spark,
+      Arm.nullary "SuperHaste" Keyword.SuperHaste,
       Arm.nullary "Boast" Keyword.Boast,
       Arm.nullary "Forecast" Keyword.Forecast,
       Arm.nullary "PowerUp" Keyword.PowerUp,
@@ -487,6 +488,7 @@ tagOf x = case x of
   Keyword.Storied {} -> "Storied"
   Keyword.Exhaust {} -> "Exhaust"
   Keyword.Spark {} -> "Spark"
+  Keyword.SuperHaste {} -> "SuperHaste"
   Keyword.Boast {} -> "Boast"
   Keyword.Forecast {} -> "Forecast"
   Keyword.PowerUp {} -> "PowerUp"

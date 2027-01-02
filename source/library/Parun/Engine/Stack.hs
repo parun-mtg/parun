@@ -15,6 +15,7 @@ import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.AttachRestriction as AttachRestriction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.CardAdvantage as CardAdvantage
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
@@ -125,7 +126,9 @@ resolveNow runSubgame top = do
     resolveOneWith runSubgame
     -- CR 728.1: a game restarted meanwhile never saw it begin.
     same <- State.gets ((MatchScope.gameNumber (GameState.match before) ==) . MatchScope.gameNumber . GameState.match)
-    Monad.when same (note ResolutionMoment.Ends)
+    Monad.when same $ do
+      Foldable.for_ marked (CardAdvantage.noteResolved before)
+      note ResolutionMoment.Ends
   State.modify' endResolutionControl
   -- CR 400.11: what a search held out there for a later clause and no clause
   -- brought in stays out there.
