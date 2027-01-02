@@ -4,6 +4,7 @@ module Parun.Types.TurnTally where
 
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -34,6 +35,8 @@ data TurnTally
     AttractionsVisited
   | -- | CR 305.2a: lands played, but not from these of the player's own zones (CR 400.3).
     LandsPlayed (Set.Set Zone.Zone)
+  | -- | CR 701.26a: times they tapped a permanent of none of these card types as it became tapped.
+    PermanentsTapped (Set.Set CardType.CardType)
   | -- | CR 107.14 / 122.1: counters of this kind paid or otherwise lost.
     CountersLost PlayerCounterKind.PlayerCounterKind
   | -- | CR 119.3 / 119.9: times life was gained, each gaining event once, however much it gained.

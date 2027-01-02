@@ -288,6 +288,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseWord _ _ _ offered -> Generator.pick offered
   Prompt.ChooseLegend _ _ _ candidates _ -> Generator.pick candidates
   Prompt.ChooseNamePosition _ _ _ positions -> Generator.pick positions
+  Prompt.ChooseHostAbility _ _ _ places -> Generator.pick places
   Prompt.ChooseOpponent _ _ _ _ players -> Generator.pick players
   Prompt.ChoosePlayPermission _ _ _ permissions -> Generator.pick permissions
   Prompt.ChooseHeldPermission _ _ _ permissions -> Generator.pick permissions
@@ -301,6 +302,8 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseVote _ _ _ choices abstain -> Generator.pick ((if abstain then NonEmpty.cons Nothing else id) (fmap Just choices))
   -- Any index into the offer.
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (Asked.prompt asked) (NonEmpty.toList events)
+  Prompt.ChooseTurnEffect _ _ _ effects -> indexInto (Asked.prompt asked) (NonEmpty.toList effects)
+  Prompt.ChooseTriggeredAbility _ _ _ entries -> indexInto (Asked.prompt asked) (NonEmpty.toList entries)
   Prompt.ChooseDieResult _ _ _ _ results -> indexInto (Asked.prompt asked) (NonEmpty.toList results)
   Prompt.ChooseEntryOption _ _ _ options -> indexInto (Asked.prompt asked) options
   Prompt.ChooseReplacement _ _ entries -> indexInto (Asked.prompt asked) entries

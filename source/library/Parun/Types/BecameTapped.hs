@@ -2,6 +2,8 @@
 
 module Parun.Types.BecameTapped where
 
+import qualified Data.Set as Set
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TapCause as TapCause
@@ -12,6 +14,8 @@ import qualified Parun.Types.TapCause as TapCause
 data BecameTapped = MkBecameTapped
   { permanent :: ObjectId.ObjectId,
     tapper :: PlayerId.PlayerId,
-    cause :: TapCause.TapCause
+    cause :: TapCause.TapCause,
+    -- | CR 608.2i: its card types as it became tapped, unforced until read.
+    cardTypes :: Set.Set CardType.CardType
   }
   deriving (Eq, Ord, Show)

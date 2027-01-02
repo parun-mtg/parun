@@ -51,6 +51,7 @@ import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
@@ -61,6 +62,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.RuleFamily as RuleFamily
+import qualified Parun.Types.Snapshots as Snapshots
+import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StartingLifeChange as StartingLifeChange
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
@@ -318,6 +321,19 @@ promote oid gs = case Game.lookupObject oid gs of
 demoteAll :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 demoteAll pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.empty}) pid (GameState.players gs)}
 
+-- | CR 903.3: none of these is a commander any longer, whoever's each was. What
+-- was counted against them (CR 903.8, 903.10a) stays, and counts for nothing
+-- while they aren't.
+demote :: Set.Set CardIdentity.CardIdentity -> GameState.GameState -> GameState.GameState
+demote identities gs = gs {GameState.players = fmap (\p -> p {Player.commander = Set.difference (Player.commander p) identities}) (GameState.players gs)}
+
+-- | CR 101.1 / 903.3: make this token, which no card represents, a commander of
+-- this player, under an identity of its own (The Tale of Jimothy).
+designateToken :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+designateToken pid oid gs =
+  let identity = Game.mintIdentity oid pid
+   in designate pid identity gs {GameState.objects = Map.adjust (\obj -> obj {Object.identity = Just identity}) oid (GameState.objects gs)}
+
 -- | CR 903.8: this player has cast no commander from the command zone.
 forgetCasts :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 forgetCasts pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commanderCasts = Map.empty}) pid (GameState.players gs)}
@@ -342,7 +358,27 @@ isCommanderGame gs =
 -- designation is an attribute of the card, so a stolen commander is still one,
 -- and so is one whose owner an ante card changed (CR 108.3, 407.3).
 isCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
-isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
+isCommander oid gs = not (Foldable.null (commandersOn oid gs))
+
+-- | CR 903.3: each commander this object is, the cards `commanderCardsOf` finds
+-- and any token an effect made one (`designateToken`), which a merged permanent
+-- may have among its components (CR 731.2). Rules about a CARD ask
+-- `commanderCardsOf` instead.
+commandersOn :: ObjectId.ObjectId -> GameState.GameState -> [CardIdentity.CardIdentity]
+commandersOn oid gs =
+  let tokensOf obj = fmap snd (identifiedTokens (Object.identity obj) (Object.source obj))
+      tokens = filter (\identity -> Maybe.isJust (designatorOf identity gs)) (foldMap tokensOf (Game.lookupObject oid gs))
+   in fmap snd (commanderCardsOf oid gs) <> tokens
+
+-- | Each token with an identity (`designateToken`) among what represents an
+-- object of this source: the object, whose own identity is given, or a merged
+-- permanent's components (CR 731.2).
+identifiedTokens :: Maybe CardIdentity.CardIdentity -> Source.Source -> [(PrintingId.PrintingId, CardIdentity.CardIdentity)]
+identifiedTokens own source = do
+  MergeComponent.OfToken printingId (Just identity) <- case source of
+    Source.OfToken printingId -> [MergeComponent.OfToken printingId own]
+    _ -> Foldable.toList (Game.componentsOf source)
+  pure (printingId, identity)
 
 -- | CR 903.3's designation, read off the cards representing this object: the
 -- printing and identity of each designated one.
@@ -368,7 +404,7 @@ commanderCardsOf oid gs = do
 -- | CR 903.3 / 608.2h: the commanders this object is, or was as it last existed.
 commandersWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Set.Set CardIdentity.CardIdentity
 commandersWithLastKnown oid gs =
-  Maybe.fromMaybe Set.empty (Game.liveOrLastKnown (const (Set.fromList (fmap snd (commanderCardsOf oid gs)))) LastKnown.commanders oid gs)
+  Maybe.fromMaybe Set.empty (Game.liveOrLastKnown (const (Set.fromList (commandersOn oid gs))) LastKnown.commanders oid gs)
 
 -- | CR 408.1 / 903.3: the commanders this player owns in the command zone.
 inCommandZone :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
@@ -394,13 +430,18 @@ commandZoneComponents oid gs =
    in if Foldable.length commanders < Seq.length components then fmap fst commanders else []
 
 -- | CR 903.3: the printed name of the card a commander designation names, read
--- off whichever object represents it now; Nothing when none does.
+-- off whichever object represents it now; Nothing when none does. A token's is
+-- the name its creator defined (CR 111.3), which outlasts the token (CR 111.7).
 designatedName :: CardIdentity.CardIdentity -> GameState.GameState -> Maybe CardName.CardName
 designatedName identity gs =
   let named oid = do
         (printingId, _) <- Foldable.find ((== identity) . snd) (commanderCardsOf oid gs)
-        fmap printedName (Game.printingOf printingId gs)
-   in Foldable.asum (fmap named (Map.keys (GameState.objects gs)))
+        nameAt printingId
+      nameAt printingId = fmap printedName (Game.printingOf printingId gs)
+      live = foldMap (\obj -> identifiedTokens (Object.identity obj) (Object.source obj)) (Map.elems (GameState.objects gs))
+      gone = foldMap (identifiedTokens (Just identity) . LastKnown.source) (filter (Set.member identity . LastKnown.commanders) (Map.elems (Snapshots.lastKnown (GameState.snapshots gs))))
+      tokens = fmap (nameAt . fst) (filter ((== identity) . snd) (live <> gone))
+   in Foldable.asum (fmap named (Map.keys (GameState.objects gs)) <> tokens)
 
 -- | CR 903.10a, by the player whose commander each is (CR 903.3) and its name.
 commanderDamageTo :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Type.Natural)
@@ -424,8 +465,22 @@ commandersOf pid gs =
    in do
         oid <- Map.keys (GameState.objects gs)
         Monad.guard (Maybe.isJust (Game.zoneOf oid gs))
-        Monad.guard (Foldable.any (mine . snd) (commanderCardsOf oid gs))
+        Monad.guard (Foldable.any mine (commandersOn oid gs))
         pure oid
+
+-- | CR 903.3: the commanders this player has, a token that has ceased to exist
+-- (CR 111.7) or a card that has left the game not among them.
+commanderIdentitiesOf :: PlayerId.PlayerId -> GameState.GameState -> Set.Set CardIdentity.CardIdentity
+commanderIdentitiesOf pid gs =
+  Set.intersection
+    (foldMap Player.commander (Map.lookup pid (GameState.players gs)))
+    (Set.fromList (Foldable.concatMap (\oid -> commandersOn oid gs) (commandersOf pid gs)))
+
+-- | CR 903.3 / 608.2h: whether this object is, or was as it last existed, a card
+-- or token that is now this player's commander.
+isCommanderOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+isCommanderOf pid oid gs =
+  not (Set.disjoint (commandersWithLastKnown oid gs) (foldMap Player.commander (Map.lookup pid (GameState.players gs))))
 
 -- | CR 903.4 / 702.124c, or Nothing without a commander, which CR 903.4f leaves
 -- undefined. Read off each designated card's printing, so a colour an effect
@@ -482,12 +537,15 @@ chosenColorOf oid gs = Maybe.listToMaybe (Maybe.mapMaybe (\(printingId, _) -> Ga
 --
 -- CR 903.12h removes the rule outright in a Brawl game. The tally itself is
 -- still kept, so a card that reads it still can.
+--
+-- Only damage from what is still a commander counts
+-- (data/scenarios/commander/cr-903-10a-damage-from-a-card-that-stopped-being-a-commander-counts-for-nothing.json).
 lethalDamage :: PlayerId.PlayerId -> GameState.GameState -> Bool
 lethalDamage pid gs
   | GameSettings.brawl (MatchScope.settings (GameState.match gs)) = False
   | otherwise = case Map.lookup pid (GameState.players gs) of
       Nothing -> False
-      Just player -> Foldable.any (>= 21) (Map.elems (Player.commanderDamage player))
+      Just player -> Foldable.any (>= 21) (Map.elems (Map.restrictKeys (Player.commanderDamage player) (foldMap Player.commander (GameState.players gs))))
 
 -- | CR 903.8: how many times over `pid` owes the commander tax to cast `oid`.
 taxedCasts :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
@@ -552,7 +610,7 @@ returnable events gs =
         Nothing -> False
         Just obj -> Foldable.elem (Object.zone obj) [Zone.Graveyard, Zone.Exile]
       offer oid = case Game.lookupObject oid gs of
-        Just obj | isCommander oid gs && stillThere oid -> Just (Object.owner obj, oid)
+        Just obj | not (Foldable.null (commanderCardsOf oid gs)) && stillThere oid -> Just (Object.owner obj, oid)
         _ -> Nothing
    in Maybe.mapMaybe offer (ListUtils.nubOrd arrivals)
 
@@ -573,7 +631,7 @@ returnable events gs =
 commandZoneOffer :: ZoneChange.ZoneChange -> GameState.GameState -> Maybe PlayerId.PlayerId
 commandZoneOffer zc gs
   | Foldable.notElem (ZoneChange.to zc) [Zone.Hand, Zone.Library] = Nothing
-  | not (isCommander (ZoneChange.departed zc) gs) = Nothing
+  | Foldable.null (commanderCardsOf (ZoneChange.departed zc) gs) = Nothing
   | otherwise = fmap Object.owner (Game.lookupObject (ZoneChange.departed zc) gs)
 
 -- | CR 903.8's counter, bumped as the cast is announced. Called by

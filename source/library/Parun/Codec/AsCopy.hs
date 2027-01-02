@@ -17,6 +17,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.CopyDomain as CopyDomain.Type
 import qualified Parun.Types.CopyRecipient as CopyRecipient.Type
+import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Zone as Zone.Type
 
 -- | A bare object keyed by the record's field names. Every key but the
@@ -30,6 +31,7 @@ codec abilityCodec effectCodec =
   Fields.object $
     AsCopy.MkAsCopy
       <$> Fields.required "eligible" (Filter.codec Keyword.codec) AsCopy.eligible
+      <*> Fields.defaulted "count" (Quantity.Type.Literal 1) Quantity.codec AsCopy.count
       <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) AsCopy.amount
       <*> Fields.defaulted "clauses" [] (Common.list (CopyClause.codec abilityCodec)) AsCopy.clauses
       <*> Fields.defaulted "tapped" False Common.boolean AsCopy.tapped

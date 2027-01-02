@@ -30,6 +30,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
@@ -198,7 +199,7 @@ withoutCounters taken gs =
 -- (cr-611-2b-a-land-sin-took-the-flood-counter-from-is-no-island-to-soldevi-excavations,
 -- cr-611-2a-a-land-is-no-forest-to-heart-of-yavimaya-once-another-takes-gaea-s-liege)
 endLapsed :: GameState.GameState -> GameState.GameState
-endLapsed = Expiry.sweep Expiry.Settle
+endLapsed gs = Expiry.sweep (PlayerEffect.settling gs) gs
 
 -- CR 701.27j / 304.4 / 307.4: is this entered object showing its back face, and
 -- is that face an instant or sorcery? Off Game.cardOf, for a copy (CR 707.10g)

@@ -228,6 +228,7 @@ objectSetup name =
       Placement.lights = Set.empty,
       Placement.printing = Nothing,
       Placement.circled = Set.empty,
+      Placement.options = Set.empty,
       Placement.exiledWith = Nothing,
       Placement.designations = Set.empty,
       Placement.stickers = []
@@ -2057,6 +2058,7 @@ stubView table oid =
                 -- for a card outside the game rather than a permanent.
                 Filter.transformed = False,
                 Filter.doubleFaced = False,
+                Filter.combined = False,
                 Filter.printing = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,

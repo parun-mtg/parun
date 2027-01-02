@@ -15,6 +15,7 @@ import qualified Parun.Codec.AtMost as AtMost
 import qualified Parun.Codec.AttackedDuring as AttackedDuring
 import qualified Parun.Codec.BlockCompany as BlockCompany
 import qualified Parun.Codec.CardName as CardName
+import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.CastFrom as CastFrom
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Codec.CombatPart as CombatPart
@@ -75,6 +76,7 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuringType
 import qualified Parun.Types.BlockCompany as BlockCompanyType
 import qualified Parun.Types.CardName as CardNameType
+import qualified Parun.Types.CardType as CardTypeType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal.Type
 import qualified Parun.Types.CombatPart as CombatPartType
 import qualified Parun.Types.Comparison as ComparisonType
@@ -253,6 +255,7 @@ codec =
       Arm.payload "DiceRolledThisTurn" diceRolledCodec (\(rolled, ref) -> Quantity.Tallied (TurnTally.DiceRolled rolled) ref) (\x -> case x of Quantity.Tallied (TurnTally.DiceRolled rolled) ref -> Just (rolled, ref); _ -> Nothing),
       Arm.payload "AttractionsVisitedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.AttractionsVisited) (\x -> case x of Quantity.Tallied TurnTally.AttractionsVisited y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
+      Arm.payload "PermanentsTappedThisTurn" permanentsTappedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.PermanentsTapped excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.PermanentsTapped excluding) ref -> Just (excluding, ref); _ -> Nothing),
       Arm.payload "LifeGainsThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.LifeGains) (\x -> case x of Quantity.Tallied TurnTally.LifeGains y -> Just y; _ -> Nothing),
       Arm.payload "CountersLostThisTurn" countersLostCodec (\(kind, ref) -> Quantity.Tallied (TurnTally.CountersLost kind) ref) (\x -> case x of Quantity.Tallied (TurnTally.CountersLost kind) ref -> Just (kind, ref); _ -> Nothing),
       -- CR 119.3's life gained, with only a PlayerRef on the wire for
@@ -298,6 +301,7 @@ codec =
       -- threshold that turns a count into "you've completed a dungeon" is the
       -- Comparison's, not this arm's.
       Arm.payload "DungeonsCompleted" PlayerRef.codec (Quantity.Recorded PlayerRecord.DungeonsCompleted) (\x -> case x of Quantity.Recorded PlayerRecord.DungeonsCompleted y -> Just y; _ -> Nothing),
+      Arm.payload "Commanders" PlayerRef.codec (Quantity.Recorded PlayerRecord.Commanders) (\x -> case x of Quantity.Recorded PlayerRecord.Commanders y -> Just y; _ -> Nothing),
       Arm.payload "CommanderCasts" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderCasts) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderCasts y -> Just y; _ -> Nothing),
       Arm.payload "CommanderTax" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderTax) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderTax y -> Just y; _ -> Nothing),
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
@@ -358,6 +362,15 @@ landsPlayedCodec =
   Fields.object $
     (,)
       <$> Fields.defaulted "excluding" Set.empty (Common.set Zone.codec) fst
+      <*> Fields.required "player" PlayerRef.codec snd
+
+-- TurnTally.PermanentsTapped's payload, as landsPlayedCodec's: the card types not
+-- counted, and who tapped.
+permanentsTappedCodec :: Codec.Codec (Set.Set CardTypeType.CardType, PlayerRefType.PlayerRef)
+permanentsTappedCodec =
+  Fields.object $
+    (,)
+      <$> Fields.defaulted "excluding" Set.empty (Common.set CardType.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
 
 -- TurnTally.DiceRolled's payload, beside whose rolls they are. No result is any,
@@ -536,6 +549,7 @@ tagOf x = case x of
   Quantity.Tallied TurnTally.AttractionsVisited _ -> "AttractionsVisitedThisTurn"
   Quantity.Tallied TurnTally.LandsPlayed {} _ -> "LandsPlayedThisTurn"
   Quantity.Tallied TurnTally.CountersLost {} _ -> "CountersLostThisTurn"
+  Quantity.Tallied TurnTally.PermanentsTapped {} _ -> "PermanentsTappedThisTurn"
   Quantity.Tallied TurnTally.LifeGains _ -> "LifeGainsThisTurn"
   Quantity.LifeChanged {} -> "LifeChanged"
   Quantity.PlayersDealtDamage {} -> "PlayersDealtDamage"
@@ -553,6 +567,7 @@ tagOf x = case x of
   Quantity.PhasesBegunThisTurn {} -> "PhasesBegunThisTurn"
   Quantity.SubgamesThisMatch {} -> "SubgamesThisMatch"
   Quantity.Recorded PlayerRecord.DungeonsCompleted _ -> "DungeonsCompleted"
+  Quantity.Recorded PlayerRecord.Commanders _ -> "Commanders"
   Quantity.Recorded PlayerRecord.CommanderCasts _ -> "CommanderCasts"
   Quantity.Recorded PlayerRecord.CommanderTax _ -> "CommanderTax"
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"

@@ -41,8 +41,9 @@ data PendingTrigger = MkPendingTrigger
     createdAt :: Maybe Timestamp.Timestamp,
     -- | CR 603.2's trigger event as logged; for a CR 603.2c batch, each member matched, in order.
     --
-    -- Nothing for a state trigger (CR 603.8), a reflexive one (CR 603.12) and
-    -- an inherent ability, none of which can be a mana ability (CR 605.1b).
+    -- Nothing for a state trigger (CR 603.8), a reflexive one (CR 603.12), one
+    -- an effect said triggers (DelayedKind.Forced) and an inherent ability, none
+    -- of which can be a mana ability (CR 605.1b).
     firedBy :: Maybe (NonEmpty.NonEmpty LoggedEvent.LoggedEvent),
     -- | CR 610.3b's "after that ability triggered": the first event group after it triggered.
     --

@@ -385,7 +385,7 @@ conditionalSpec s registry = Spec.describe s "Conditional" $ do
     warMammoth <- S.printingOf s registry "War Mammoth"
     let (srcId, targetId, gs) = board piker warMammoth
         gone = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [srcId])
-        (changed, swept) = Engine.runGamePure S.identityAnswer gone (Expiry.sweepConditional Nothing)
+        (changed, swept) = Engine.runGamePure S.identityAnswer gone (Expiry.sweepConditional (const (Expiry.Settle True)) Nothing)
     Spec.assertEqWith s "alice held it while the source stood" (Projection.controllerOf targetId gs) (Just S.alice)
     Spec.assertBool s changed "the sweep reports a change"
     Spec.assertEqWith s "the effect is gone, not masked" (StoredEffects.continuousEffects (GameState.stored swept)) []
@@ -394,7 +394,7 @@ conditionalSpec s registry = Spec.describe s "Conditional" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     warMammoth <- S.printingOf s registry "War Mammoth"
     let (_, _, gs) = board piker warMammoth
-        (changed, _) = Engine.runGamePure S.identityAnswer gs (Expiry.sweepConditional Nothing)
+        (changed, _) = Engine.runGamePure S.identityAnswer gs (Expiry.sweepConditional (const (Expiry.Settle True)) Nothing)
     Spec.assertBool s (not changed) "no change"
   -- A pair of boards differing only in whether the copy row's source still
   -- exists. Parun.Engine.Interchangeable reads every stored row's timestamp, so
@@ -406,8 +406,8 @@ conditionalSpec s registry = Spec.describe s "Conditional" $ do
         (ts, gs1) = Game.freshTimestamp gs
         stored = gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.copyEffects = [ActiveCopy.MkActiveCopy srcId ts (Expiry.Type.OnEvent (EventExpiry.MkEventExpiry S.alice DurationEvent.SourceTurnedFaceDown WhileLimit.Unlimited)) (CopyCoverage.These (Set.singleton srcId)) (Projection.project targetId gs) Nothing Nothing]}}
         gone = S.runPure S.identityAnswer stored (Event.destroy Settle.none Regenerability.Regenerable [srcId])
-        (keptChanged, kept) = Engine.runGamePure S.identityAnswer stored (Expiry.sweepConditional Nothing)
-        (goneChanged, swept) = Engine.runGamePure S.identityAnswer gone (Expiry.sweepConditional Nothing)
+        (keptChanged, kept) = Engine.runGamePure S.identityAnswer stored (Expiry.sweepConditional (const (Expiry.Settle True)) Nothing)
+        (goneChanged, swept) = Engine.runGamePure S.identityAnswer gone (Expiry.sweepConditional (const (Expiry.Settle True)) Nothing)
     Spec.assertEqWith s "the source gone, the row is dropped" (Foldable.length (StoredEffects.copyEffects (GameState.stored swept))) 0
     Spec.assertBool s goneChanged "and the sweep reports it"
     Spec.assertEqWith s "the source standing, the row stays" (Foldable.length (StoredEffects.copyEffects (GameState.stored kept))) 1
@@ -483,7 +483,7 @@ untilEndOfCombatSpec s registry = Spec.describe s "UntilEndOfCombat" $ do
     let armed = effectWith (Expiry.Type.AtEndOf PhaseSelector.CombatPhase) (Setup.emptyGame S.bothPlayers)
     Spec.assertEqWith s "cleanup keeps it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
     Spec.assertEqWith s "the turn handoff keeps it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
-    Spec.assertEqWith s "and so does the CR 611.2b sweep" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)))) 1
+    Spec.assertEqWith s "and so does the CR 611.2b sweep" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (S.runPure S.identityAnswer armed (Expiry.sweepConditional (const (Expiry.Settle True)) Nothing)))) 1
   -- CR 500.5's ORDER: "those effects expire. THEN any unspent mana left in a
   -- player's mana pool empties."
   --
@@ -941,7 +941,7 @@ whenPaidSpec s = Spec.describe s "WhenPaid" $ do
   -- entry can be FOUND, which the case below asserts and Never could not satisfy.
   Spec.it s "CR 116.2c no sweep of the turn's structure ends it" $ do
     let armed = effectWith (Expiry.Type.WhenPaid (blueOfferTo S.alice)) (Setup.emptyGame S.bothPlayers)
-        conditional = S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)
+        conditional = S.runPure S.identityAnswer armed (Expiry.sweepConditional (const (Expiry.Settle True)) Nothing)
     Spec.assertEqWith s "cleanup leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
     Spec.assertEqWith s "a turn handoff leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
     Spec.assertEqWith s "the end of a phase leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf PhaseSelector.CombatPhase armed))) 1
@@ -975,7 +975,7 @@ perpetualSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 perpetualSpec s = Spec.describe s "Perpetual" $ do
   Spec.it s "a perpetual duration arms to an expiry no sweep of the turn's structure ends" $ do
     let armed = effectWith (Expiry.Type.Perpetual EventGroup.first) (Setup.emptyGame S.bothPlayers)
-        conditional = S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)
+        conditional = S.runPure S.identityAnswer armed (Expiry.sweepConditional (const (Expiry.Settle True)) Nothing)
     Spec.assertEqWith s "armed" (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.Perpetual armGs) (Just (Expiry.Type.Perpetual EventGroup.first))
     Spec.assertEqWith s "cleanup leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
     Spec.assertEqWith s "a turn handoff leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
