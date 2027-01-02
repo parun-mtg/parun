@@ -219,6 +219,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.ReverseTurnOrder {} -> Set.empty
         Effect.RedistributeLifeTotals -> Set.empty
         Effect.IncreaseSpeed {} -> Set.empty
+        Effect.SetCoolness {} -> Set.empty
         Effect.DecreaseSpeed {} -> Set.empty
         Effect.Create {} -> Set.empty
         Effect.Conjure {} -> Set.empty

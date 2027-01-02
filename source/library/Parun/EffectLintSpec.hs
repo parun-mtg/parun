@@ -560,6 +560,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.HasPlayerDesignation {} -> False
   Quantity.Type.IsStartingPlayer {} -> False
   Quantity.Type.PlayedWholePool {} -> False
+  Quantity.Type.WasWayBehind {} -> False
   Quantity.Type.NamedOutsideTheGame {} -> False
   Quantity.Type.IsActivePlayer {} -> False
   Quantity.Type.TurnsBegun {} -> False
@@ -617,6 +618,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.ActivationsThisTurn _ -> False
   Quantity.Type.RollTotalsThisTurn _ -> False
   Quantity.Type.PermanentsDiedThisTurn -> False
+  Quantity.Type.MostSourcesOnStack -> False
   Quantity.Type.TurnIs _ -> False
   Quantity.Type.DamagePreventedThisWay -> False
   Quantity.Type.CardsExiledWithSource -> False
@@ -1985,6 +1987,7 @@ effectObjectRefs effect =
         Effect.ReverseTurnOrder {} -> []
         Effect.RedistributeLifeTotals -> []
         Effect.IncreaseSpeed {} -> []
+        Effect.SetCoolness {} -> []
         Effect.DecreaseSpeed {} -> []
         -- CR 111.1's token holds a whole card, but the refs printed ON it are another
         -- object's; mintedFaces is that axis, and every caller here sweeps one face at
@@ -5792,13 +5795,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, gained WhichTurn.ThisGame])
-      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, gained WhichTurn.ThisGame, drawn WhichTurn.TheirLastTurn])
+      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, times Happening.CastFromCommandZone WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn, drawn WhichTurn.TheirLastTurn])
-      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, times Happening.CastFromCommandZone WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn])
+      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
     let sourcesOf which = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage Nothing Set.empty) (Filter.Type.And []) which)) Regenerability.Regenerable Nothing Nothing Nothing)))}
     Spec.assertEqWith
       s
@@ -6276,16 +6279,14 @@ controllerOfDealtToOffends card =
 -- counting madness's exiles; an arrival tally since your last turn or this
 -- game; the sources of damage of any but this turn and last turn (MTGJSON
 -- AtomicCards, 2026-12-30, `dealt damage to you last turn`: Herald of Vengeance
--- alone); a life, draw, damage, discard or times-happened tally during their last
--- turn (Simic, Value Engine's draws, not in data/cards/, are the printing that
--- would refute the draw clause).
+-- alone); a life, damage, discard or times-happened tally during their last turn.
 tallyWindowOffends :: CardSpec.Surveyed -> Bool
 tallyWindowOffends card =
   let arrivalOffends scope = case scope of
         Scope.InHistory (EventShape.CardArrivedIn arrival) -> CardArrivedIn.turn arrival == WhichTurn.SinceOwnLastTurn || CardArrivedIn.turn arrival == WhichTurn.ThisGame
         _ -> False
       quantityOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
-        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> Foldable.elem which [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
+        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> Foldable.elem which [WhichTurn.SinceOwnLastTurn, WhichTurn.ThisGame]
         Quantity.Type.LifeChanged tally -> Foldable.elem (LifeTally.turn tally) [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn] || LifeTally.turn tally == WhichTurn.ThisGame && LifeTally.direction tally == LifeDirection.Lost
         Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
         Quantity.Type.PlayersDealtDamage tally -> Foldable.elem (DamageTally.turn tally) [WhichTurn.TheirLastTurn, WhichTurn.ThisGame]

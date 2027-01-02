@@ -258,6 +258,7 @@ createsToken effect = case effect of
   Effect.DrawGame {} -> False
   Effect.RedistributeLifeTotals {} -> False
   Effect.IncreaseSpeed {} -> False
+  Effect.SetCoolness {} -> False
   Effect.DecreaseSpeed {} -> False
   Effect.Conjure {} -> False
   Effect.BecomeCopy {} -> False

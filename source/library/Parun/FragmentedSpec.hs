@@ -150,6 +150,8 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     tapper <- S.printingOf s registry "Synthetic Self Tapper"
     rouser <- S.printingOf s registry "Synthetic Rouser"
     ashling <- S.printingOf s registry "Ashling the Pilgrim"
+    weird <- S.printingOf s registry "Geometric Weird"
+    Spec.assertEqWith s "CR 733.3 Geometric Weird, which reads the stack's fullest moment, keeps alice's activation offered" (take 2 (offers (loopBoard tapper rouser (Just weird) False))) [True, True]
     -- Ashling the Pilgrim, in alice's library, counts an ability's
     -- resolutions this turn off the log, and every lap resolves two. So a card
     -- can tell the recurring state from the first, and the answerer's budget

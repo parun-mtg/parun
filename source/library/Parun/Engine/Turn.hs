@@ -219,6 +219,8 @@ clearTallies registers =
       -- CR 614.1a's "the first time ... each turn", for every player.
       TurnRegisters.wouldCreateTokens = Set.empty,
       TurnRegisters.wouldDraw = Set.empty,
+      TurnRegisters.wayBehind = Set.empty,
+      TurnRegisters.mostOnStack = 0,
       -- CR 602.5b's "Activate only once each turn", cleared for every
       -- object rather than the active player's: the rider is about the
       -- object.

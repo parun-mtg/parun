@@ -1118,6 +1118,7 @@ playerRefPositions =
         ("reset-commander-tax", Effect.ResetCommanderTax (plantedPlayer "rt"), [plantedPlayer "rt"]),
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.EachMatching (Filter.Type.And [])) (plantedPlayer "cd")), [plantedPlayer "cd"]),
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
+        ("set-coolness", Effect.SetCoolness (playerQuantity "cool"), [plantedPlayer "cool"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False [] False False), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing Zone.Battlefield), [plantedPlayer "ccp"]),
@@ -4366,6 +4367,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.HasPlayerDesignation {} -> []
   Quantity.Type.IsStartingPlayer _ -> []
   Quantity.Type.PlayedWholePool _ -> []
+  Quantity.Type.WasWayBehind _ -> []
   Quantity.Type.NamedOutsideTheGame {} -> []
   Quantity.Type.IsActivePlayer _ -> []
   Quantity.Type.TurnsBegun {} -> []
@@ -4431,6 +4433,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.ActivationsThisTurn tally -> [(Unframed, ActivationsThisTurn.source tally)]
   Quantity.Type.RollTotalsThisTurn tally -> quantityKindFilters (RollTotalsThisTurn.total tally)
   Quantity.Type.PermanentsDiedThisTurn -> []
+  Quantity.Type.MostSourcesOnStack -> []
   Quantity.Type.TurnIs _ -> []
   Quantity.Type.DamagePreventedThisWay -> []
   Quantity.Type.CardsExiledWithSource -> []
@@ -6198,6 +6201,7 @@ effectFilters effect = case effect of
   Effect.ReverseTurnOrder {} -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.DecreaseSpeed d -> frame Unframed (quantityFilters (SpeedDecrease.quantity d))
   -- CR 111.1's token is a whole card, and every Filter position it has is one a
   -- card author can write -- the same nesting Parun.Codec's round trip walks.

@@ -5846,6 +5846,7 @@ quantityReads q = case q of
   Quantity.Type.HasPlayerDesignation {} -> Set.empty
   Quantity.Type.IsStartingPlayer _ -> Set.empty
   Quantity.Type.PlayedWholePool _ -> Set.empty
+  Quantity.Type.WasWayBehind _ -> Set.empty
   Quantity.Type.NamedOutsideTheGame {} -> Set.empty
   Quantity.Type.IsActivePlayer _ -> Set.empty
   Quantity.Type.TurnsBegun {} -> Set.empty
@@ -5905,6 +5906,7 @@ quantityReads q = case q of
   -- The log names no aspect; the total is read like any term.
   Quantity.Type.RollTotalsThisTurn tally -> quantityReads (RollTotalsThisTurn.total tally)
   Quantity.Type.PermanentsDiedThisTurn -> Set.empty
+  Quantity.Type.MostSourcesOnStack -> Set.empty
   Quantity.Type.DamagePreventedThisWay -> Set.empty
   Quantity.Type.CardsExiledWithSource -> Set.empty
   Quantity.Type.SpellsCastUsingThisTurn _ -> Set.empty

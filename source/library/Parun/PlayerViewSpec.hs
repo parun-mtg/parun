@@ -214,13 +214,13 @@ spec s registry = Spec.describe s "PlayerView" $ do
               GameState.battlefield = Set.delete phased (GameState.battlefield g2),
               GameState.phasedOut = Map.singleton phased (PhasedOut.Directly S.alice),
               GameState.objects = Map.adjust (\o -> o {Object.ringBearerFor = Just S.alice, Object.designations = Set.singleton Designation.Renowned}) bearer (GameState.objects g2),
-              GameState.players = Map.adjust (\p -> p {Player.ringTemptations = 2, Player.speed = Just 3}) S.alice (GameState.players g2)
+              GameState.players = Map.adjust (\p -> p {Player.ringTemptations = 2, Player.speed = Just 3, Player.coolness = 40}) S.alice (GameState.players g2)
             }
         view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
     Spec.assertEqWith s "designations" (Map.lookup Crown.Monarch (PlayerView.Type.crowns view), PlayerView.Type.initiative view, PlayerView.Type.daytime view) (Just S.alice, Just S.bob, Just Daytime.Day)
     Spec.assertEqWith s "phased out" (fmap ObjectView.object (PlayerView.Type.phasedOut view)) [phased]
     Spec.assertEqWith s "the Ring-bearer" (fmap (\o -> (ObjectView.ringBearerFor o, ObjectView.designations o)) (Foldable.find ((== bearer) . ObjectView.object) (PlayerView.Type.battlefield view))) (Just (Just S.alice, Set.singleton Designation.Renowned))
-    Spec.assertEqWith s "the seat's" (fmap (\seat -> (SeatView.ringTemptations seat, SeatView.speed seat)) (seatOf S.alice view)) (Just (2, Just 3))
+    Spec.assertEqWith s "the seat's" (fmap (\seat -> (SeatView.ringTemptations seat, SeatView.speed seat, SeatView.coolness seat)) (seatOf S.alice view)) (Just (2, Just 3, 40))
 
   Spec.it s "an opponent's hidden cards reach no part of the encoded view" $ do
     gs <- started s registry

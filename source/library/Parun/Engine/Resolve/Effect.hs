@@ -794,6 +794,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
   Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload
+  Effect.SetCoolness payload -> Zones.setCoolness resolution payload
   Effect.DecreaseSpeed payload -> Zones.decreaseSpeed resolution payload
   Effect.PlayerSacrifices payload -> Zones.playerSacrifices (settleWith runSubgame) resolution payload
   Effect.Vote payload -> Zones.vote resolution payload

@@ -2565,6 +2565,7 @@ library
     Parun.Engine.Game
     Parun.Engine.Goad
     Parun.Engine.GrandMelee
+    Parun.Engine.HighMark
     Parun.Engine.IfTaken
     Parun.Engine.Ignore
     Parun.Engine.IgnoredAbility

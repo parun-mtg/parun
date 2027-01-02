@@ -285,6 +285,7 @@ codec cardCodec abilityCodec =
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
           Arm.nullary "RedistributeLifeTotals" Effect.RedistributeLifeTotals,
           Arm.payload "IncreaseSpeed" PlayerQuantity.codec Effect.IncreaseSpeed (\x -> case x of Effect.IncreaseSpeed y -> Just y; _ -> Nothing),
+          Arm.payload "SetCoolness" PlayerQuantity.codec Effect.SetCoolness (\x -> case x of Effect.SetCoolness y -> Just y; _ -> Nothing),
           Arm.payload "DecreaseSpeed" SpeedDecrease.codec Effect.DecreaseSpeed (\x -> case x of Effect.DecreaseSpeed y -> Just y; _ -> Nothing),
           Arm.payload "Create" createCodec Effect.Create (\x -> case x of Effect.Create y -> Just y; _ -> Nothing),
           Arm.payload "Conjure" conjureCodec Effect.Conjure (\x -> case x of Effect.Conjure y -> Just y; _ -> Nothing),
@@ -504,6 +505,7 @@ tagOf x = case x of
   Effect.DrawGame {} -> "DrawGame"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"
   Effect.IncreaseSpeed {} -> "IncreaseSpeed"
+  Effect.SetCoolness {} -> "SetCoolness"
   Effect.DecreaseSpeed {} -> "DecreaseSpeed"
   Effect.Create {} -> "Create"
   Effect.Conjure {} -> "Conjure"
