@@ -1,9 +1,6 @@
 {
   "date": "2026-12-30",
   "cards": {
-    "Command the Chaff": {},
-    "Compleated Clone Shell": {},
-    "Wormhole Warp": {},
     "\"Lifetime\" Pass Holder": {"commander":"Legal","duel":"Banned","legacy":"Banned","oathbreaker":"Banned","vintage":"Banned"},
     "\"Name Sticker\" Goblin": {"commander":"Legal","legacy":"Banned","pauper":"Banned","vintage":"Banned"},
     "+2 Mace": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
@@ -5406,6 +5403,7 @@
     "Command Subadjunct": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","future":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","pioneer":"Legal","standard":"Legal","standardbrawl":"Legal","timeless":"Legal","vintage":"Legal"},
     "Command Tower": {"alchemy":"Legal","brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","pioneer":"Legal","standardbrawl":"Legal","timeless":"Legal","vintage":"Legal"},
     "Command of Unsummoning": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","predh":"Legal","vintage":"Legal"},
+    "Command the Chaff": {},
     "Command the Dreadhorde": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
     "Command the Stage": {"alchemy":"Legal","brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","future":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","pioneer":"Legal","standard":"Legal","standardbrawl":"Legal","timeless":"Legal","vintage":"Legal"},
     "Command the Storm": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","penny":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
@@ -5456,6 +5454,7 @@
     "Compelling Deterrence": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
     "Complaints Clerk": {"commander":"Legal","duel":"Banned","legacy":"Banned","oathbreaker":"Banned","vintage":"Banned"},
     "Compleat Devotion": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
+    "Compleated Clone Shell": {},
     "Compleated Huntmaster": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
     "Complete Disregard": {"commander":"Legal","duel":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","pioneer":"Legal","vintage":"Legal"},
     "Complete the Circuit": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
@@ -34126,6 +34125,7 @@
     "Wormfang Newt": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","penny":"Legal","predh":"Legal","premodern":"Legal","vintage":"Legal"},
     "Wormfang Turtle": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","predh":"Legal","premodern":"Legal","vintage":"Legal"},
     "Wormhole Serpent": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
+    "Wormhole Warp": {},
     "Worms of the Earth": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","oldschool":"Legal","predh":"Legal","vintage":"Legal"},
     "Wormwood Dryad": {"commander":"Legal","duel":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","penny":"Legal","predh":"Legal","vintage":"Legal"},
     "Wormwood Treefolk": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","oldschool":"Legal","predh":"Legal","vintage":"Legal"},
