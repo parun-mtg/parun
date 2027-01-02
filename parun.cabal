@@ -1403,6 +1403,8 @@ library
     Parun.Codec.ManaSpendingSpec
     Parun.Codec.ManaSpent
     Parun.Codec.ManaSpentSpec
+    Parun.Codec.ManaSubstitute
+    Parun.Codec.ManaSubstituteSpec
     Parun.Codec.ManaSymbol
     Parun.Codec.ManaSymbolKind
     Parun.Codec.ManaSymbolKindSpec
@@ -3869,6 +3871,7 @@ library
     Parun.Types.ManaSpecification
     Parun.Types.ManaSpending
     Parun.Types.ManaSpent
+    Parun.Types.ManaSubstitute
     Parun.Types.ManaSymbol
     Parun.Types.ManaSymbolKind
     Parun.Types.ManaType

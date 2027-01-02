@@ -3248,10 +3248,10 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         owned = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
         creature = Filter.HasCardType CardType.Creature
     -- CR 707.10: a copy isn't cast.
-    Spec.assertEqWith s "cast" (given "Creature spells you cast have convoke.") [(elsewhere [Filter.WasCastFrom Nothing, controlled, creature], Modification.GainKeyword Keyword.Convoke)]
-    Spec.assertEqWith s "from hand" (given "Creature spells you cast from your hand have convoke.") [(elsewhere [controlled, creature, Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)], Modification.GainKeyword Keyword.Convoke)]
+    Spec.assertEqWith s "cast" (given "Creature spells you cast have convoke.") [(elsewhere [Filter.WasCastFrom Nothing, controlled, creature], Modification.GainKeyword (Keyword.Convoke TapState.Tapped))]
+    Spec.assertEqWith s "from hand" (given "Creature spells you cast from your hand have convoke.") [(elsewhere [controlled, creature, Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)], Modification.GainKeyword (Keyword.Convoke TapState.Tapped))]
     -- CR 109.2a: a card in the zone, which has an owner alone (CR 109.4).
-    Spec.assertEqWith s "in hand" (given "Creature cards in your hand have convoke.") [(elsewhere [creature, Filter.IsInZone Zone.Hand, owned], Modification.GainKeyword Keyword.Convoke)]
+    Spec.assertEqWith s "in hand" (given "Creature cards in your hand have convoke.") [(elsewhere [creature, Filter.IsInZone Zone.Hand, owned], Modification.GainKeyword (Keyword.Convoke TapState.Tapped))]
     Spec.assertEqWith s "at its cost" (given "Each creature card in your graveyard has unearth. The unearth cost is equal to its mana cost.") [(elsewhere [creature, Filter.IsInZone Zone.Graveyard, owned], Modification.GainKeywordAtManaCost CostKeyword.Unearth)]
 
   -- CR 122.

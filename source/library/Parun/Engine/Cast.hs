@@ -4847,7 +4847,10 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- (Cost.paySubstituting): the payment's own leave
                               -- every substitute out, and an artifact tapped
                               -- for improvise is no convoker.
-                              let convokers = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedPermanent (Binding.targetsOf substitutedBindings))))
+                              --
+                              -- A creature untapped to convoke is one too. A
+                              -- fence: no spell with that convoke reads them.
+                              let convokers = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Maybe.mapMaybe (\turned -> Map.lookup (Binding.tapStatePermanent turned) (Binding.targetsOf substitutedBindings)) [TapState.Tapped, TapState.Untapped])))
                               Monad.unless
                                 (Set.null convokers)
                                 ( State.modify'

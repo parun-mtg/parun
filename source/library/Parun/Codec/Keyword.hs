@@ -2,6 +2,8 @@
 
 module Parun.Codec.Keyword where
 
+import qualified Control.Monad as Monad
+import qualified Data.Maybe as Maybe
 import qualified Parun.Codec.Backup as Backup
 import qualified Parun.Codec.BeamMeUp as BeamMeUp
 import qualified Parun.Codec.CardName as CardName
@@ -32,11 +34,13 @@ import qualified Parun.Codec.Reinforce as Reinforce
 import qualified Parun.Codec.Specialize as Specialize
 import qualified Parun.Codec.Splice as Splice
 import qualified Parun.Codec.Suspend as Suspend
+import qualified Parun.Codec.TapState as TapState
 import qualified Parun.Codec.Ward as Ward
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.TapState as TapState
 
 -- | Ties the codec knot that Parun.Codec.Filter's keyword parameter opens:
 -- 'codec' is defined partly as @Filter.codec codec@ and @Cost.codec codec@, a
@@ -262,7 +266,8 @@ codec =
       Arm.nullary "Epic" Keyword.Epic,
       Arm.nullary "Paradigm" Keyword.Paradigm,
       Arm.nullary "Cipher" Keyword.Cipher,
-      Arm.nullary "Convoke" Keyword.Convoke,
+      -- Ordinary convoke writes no value.
+      Arm.optionalPayload "Convoke" TapState.codec (Keyword.Convoke . Maybe.fromMaybe TapState.Tapped) (\x -> case x of Keyword.Convoke y -> Just (y <$ Monad.guard (y /= TapState.Tapped)); _ -> Nothing),
       Arm.nullary "Delve" Keyword.Delve,
       Arm.nullary "Undaunted" Keyword.Undaunted,
       Arm.nullary "Improvise" Keyword.Improvise,

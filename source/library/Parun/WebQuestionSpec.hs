@@ -85,6 +85,7 @@ import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CheckAnswer as CheckAnswer
 import qualified Parun.Types.CoinFace as CoinFace
@@ -93,10 +94,13 @@ import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
+import qualified Parun.Types.CounterSpread as CounterSpread
+import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Daytime as Daytime
@@ -130,6 +134,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -142,6 +147,7 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.OpenThrow as OpenThrow
@@ -211,6 +217,7 @@ import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Viewpoint as Viewpoint
+import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Board as Board
@@ -388,6 +395,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         shown = Html.content (Question.Web.view Wording.unnamed (requestFor (Setup.emptyGame S.bothPlayers) prompt) Question.Web.blank)
     Spec.assertBool s (Text.isInfixOf (Text.pack "(suspend)") shown) "the normal cast"
     Spec.assertBool s (Text.isInfixOf (Text.pack "(suspend, prototyped)") shown) "the prototyped one"
+
+  Spec.it s "CR 609.4b a cost paid with loyalty names the counters it removes, and not the licence to" $ do
+    let walkers = Filter.Type.HasCardType CardType.Planeswalker
+        licence = CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty walkers)
+        removal = CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed 2)) (WhichCounters.OfKind CounterKind.Loyalty) walkers CounterSpread.FromAmong Nothing)
+        costOf symbols components = CandidateCost.plain Nothing (Cost.MkCost (Just (ManaCost.MkManaCost symbols)) components)
+        prompt = Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice (ObjectId.MkObjectId 7) [costOf [ManaSymbol.Generic 2] [licence], costOf [] [licence, removal]] Seq.empty CostStep.Elsewhere
+        shown = Html.content (Question.Web.view Wording.unnamed (requestFor (Setup.emptyGame S.bothPlayers) prompt) Question.Web.blank)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "loyalty") shown) "the counters"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "instead of mana") shown)) "not the licence"
 
   Spec.it s "CR 122.1 an amount per permanent within the offer's total, refused outside it" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
