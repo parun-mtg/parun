@@ -21,15 +21,22 @@ spec s = Spec.describe s "Parun.Codec.ChoosePawprints" $ do
     CommonSpec.assertCodec
       s
       ChoosePawprints.codec
-      (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True 0)
+      (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True False 0)
       " {\"most\":{\"type\":\"Literal\",\"value\":5},\"pawprints\":[1,2,3],\"repeats\":true} "
   -- CR 700.2d (data/cards/blustering-barnyard.json).
   Spec.it s "elides repeats" $
     CommonSpec.assertCodec
       s
       ChoosePawprints.codec
-      (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) False 0)
+      (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) False False 0)
       " {\"most\":{\"type\":\"Literal\",\"value\":5},\"pawprints\":[1,2,3]} "
+  -- CR 700.2 (data/cards/pick-your-poison-playtest.json).
+  Spec.it s "exact" $
+    CommonSpec.assertCodec
+      s
+      ChoosePawprints.codec
+      (ChoosePawprints.MkChoosePawprints (Quantity.Literal 4) (Seq.fromList [1, 2, 4]) True True 0)
+      " {\"most\":{\"type\":\"Literal\",\"value\":4},\"pawprints\":[1,2,4],\"repeats\":true,\"exact\":true} "
   Spec.it s "rejects a mode worth no pawprints" $
     Spec.assertBool
       s

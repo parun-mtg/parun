@@ -20,6 +20,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counters as Counters
 import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -31,6 +32,8 @@ import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
@@ -39,6 +42,8 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChaosCause as ChaosCause
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -71,6 +76,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
+import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Source as Source
@@ -83,6 +90,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
+import qualified Parun.Types.WithCounters as WithCounters
 
 -- | CR 901.3, 901.15c.
 deckOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
@@ -205,7 +213,8 @@ proposed cause pid perform = do
       pure (Maybe.isJust outcome)
     else pure False
 
--- | CR 103.7. No ability triggers (CR 901.5): nothing here records an event.
+-- | CR 103.7. No ability triggers (CR 901.5): nothing here records an event but
+-- the counters the plane enters with, which go on no permanent.
 -- Bounded by the deck's size, so a deck of phenomena alone ends with none face
 -- up rather than looping. In Grand Melee the plane comes under the turn marker
 -- given (CR 901.14a).
@@ -389,7 +398,25 @@ turnUp marker pid card = do
           { GameState.command = Set.insert card (GameState.command g),
             GameState.objects = Map.adjust (\o -> owned o {Object.timestamp = ts, Object.planarMarker = marker}) card (GameState.objects g)
           }
+      enteringCounters card
       pure True
+
+-- CR 614.1c: the counters a plane's own ability says it enters with, on it as it
+-- turns up, ahead of any trigger on that
+-- (no-way-out-enters-with-three-dread-counters-*). It is no permanent (CR
+-- 311.2), so no other object's row about what enters reaches it.
+--
+-- Unprinted: a plane saying anything else of how it enters. Parun.EffectLintSpec's
+-- "a plane enters with counters alone" keeps it out of card data.
+enteringCounters :: ObjectId.ObjectId -> Game.Type.Game ()
+enteringCounters card = do
+  gs <- State.get
+  let own candidate = ReplacementCandidate.source candidate == card
+  Foldable.for_ (filter own (Replacement.applicable (Projection.replacementsEntering gs) Nothing gs (ProposedEvent.WouldEnter card))) $ \candidate ->
+    case ReplacementCandidate.effect candidate of
+      ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters counters)) -> Counters.placeEntryCounters candidate card (WithCounters.counters counters)
+      _ -> pure ()
+  Counters.flushEnteringCounters card
 
 -- CR 701.31b's first half for every face-up card at once, each owner's in the
 -- order they choose (CR 401.4, and Spatial Merging's ruling of 2012-06-01), the

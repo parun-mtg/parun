@@ -189,7 +189,7 @@ section 6 says what is out of scope and why.
 | Get Your Head in the Game | UNF | Impossible | What a player says, does, knows or is |  |
 | Ghazbán Ogress | UGL | Impossible | Games won that day |  |
 | Gimme Five | UST | Impossible | What a player says, does, knows or is |  |
-| Glimpse, the Unthinkable | MB2 | Not yet | A permanent, and a card name, that can't be chosen; and one slug with Glimpse the Unthinkable | #16673 |
+| Glimpse, the Unthinkable | MB2 | Not yet | A permanent its text's "choose" can't pick, by its rulings: `Effect.ChoosePermanents` and `ObjectRef.ChosenPermanents` carry a worded choice and an unworded one (Ancestral Statue's "return a nonland permanent you control") alike, so neither says which a card has; then a name that can't be chosen (`Interpreter.legalCardName`) |  |
 | Gluetius Maximus | UNH | Impossible | What a player says, does, knows or is |  |
 | Goblin Cruciverbalist | UNF | Impossible | Whether letters spell a word, which the players settle |  |
 | Goblin Girder Gang | UNF | Impossible | Its art |  |
@@ -318,7 +318,6 @@ section 6 says what is out of scope and why.
 | New Magic Game Plus | UNK | Not yet | Lands and Equipment left on the battlefield as the game restarts | #16727 |
 | New Player's Journey | OUNK | Impossible | What a player says, does, knows or is |  |
 | Nightmare Moon // Princess Luna | PTG | Impossible | Its art |  |
-| No Way Out (Plane) | OUNK | Not yet | A planeswalk replaced while the plane has dread counters | #16868 |
 | Nocturno of Myra's Marvels | UNF | Impossible | Whether letters spell a word, which the players settle |  |
 | Now THIS Is Aether Racing | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Now You See Me . . . | UNF | Impossible | The players' surroundings or belongings |  |
@@ -346,7 +345,6 @@ section 6 says what is out of scope and why.
 | Phone a Friend | UNF | Impossible | People outside the game |  |
 | Photo Op | UNF | Impossible | People outside the game |  |
 | Phyrexian Librarian | UNH | Impossible | A physical act or object |  |
-| Pick Your Poison (playtest) | CMB1, CMB2 | Not yet | Modes whose worth totals exactly 4 | #16868 |
 | Pie-Eating Contest | UNF | Impossible | What a player says, does, knows or is |  |
 | Pietra, Crafter of Clowns | UNF | Impossible | People outside the game |  |
 | Pin Collector's Booth | OUNK | Impossible | What a player says, does, knows or is |  |
@@ -367,7 +365,7 @@ section 6 says what is out of scope and why.
 | Rarity | PTG | Impossible | What a player says, does, knows or is |  |
 | Rat in the Hat | UNF | Impossible | Its art |  |
 | R&D's Secret Lair | UNH | Impossible | Every permanent as its own printing words it |  |
-| Red Herring (playtest) | CMB1, CMB2 | Not yet | A card in hand exchanged with a permanent or spell, and made the target in its place | #16868 |
+| Red Herring (playtest) | CMB1, CMB2 | Not yet | A card that takes a permanent's place with its counters, attachments, effects, combat and status, by its rulings, where `Resolve.Arms.Zones.exchangeCardZones` moves each card as a new object with its host alone; the same for a spell on the stack, cast by no one; and a target changed to a stated object |  |
 | Red-Hot Hottie | UNH | Impossible | What a player says, does, knows or is |  |
 | Refreshing Elixir | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Remodel | UNH | Not yet | A card's artist | #16625 |
@@ -405,7 +403,6 @@ section 6 says what is out of scope and why.
 | Slaying Mantis | UND, UST | Impossible | A physical act or object |  |
 | Sly Spy | UST | Not yet | A way to tell the variants apart (a collector number, say); two variants read which way a creature faces in its art, and one takes a player's finger out of the game | #16689 |
 | Smart Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
-| Smelt // Herd // Saw | CMB1, CMB2 | Not yet | Nothing known; its halves' names are other cards', so it is a variant | #16868 |
 | Snapsail Rider | UNK | Impossible | A match's tournament points |  |
 | Solaflora, Intergalactic Icon | UNF | Impossible | Auras, Equipment, counters and stickers on it affect other creatures as though they were on them, with nothing in fact attached to or on those (its rulings) |  |
 | Sole Performer | UNF | Not yet | {T} as something a player has and spends for a {T} cost in place of tapping, though not under CR 302.6 and only for the symbol (its rulings). The payment planner prices a mana ability's {T} as a claim on its source (`Parun.Engine.Cost.claimOf`), at most once (`uncountedCeiling`), so each such route needs a second way to be paid out of an amount every source shares: a field of `Activations` and `Commitment` read wherever `Parun.Engine.Mana` walks `energy`, beside the cost checks and the payment | #16726 |

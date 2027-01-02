@@ -60,7 +60,7 @@ throughout. Rules only: the incidents behind them are in git history.
   (`docs/decisions/which-cards-are-un-cards.md`).
 
 - The second card of a name or a file slug says what tells it apart in
-  `variant`, its set's name or `playtest`, which its file, its printings and its
+  `variant`, its set's name, `playtest` or `Plane`, which its file, its printings and its
   legalities are keyed by (`Parun.Engine.Card.cardKey`): `Joven and Chandler
   (Unknown Event)` is `joven-and-chandler-unknown-event.json`. `parun ingest`
   stamps no text on it, so check its text by hand.
