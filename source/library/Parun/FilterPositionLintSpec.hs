@@ -342,6 +342,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -6580,7 +6581,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     massimo <- S.printingOf s registry "Massimo, the Magician"
     Spec.assertEqWith s "Massimo's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace massimo))) 1
     let named = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))
-        untapping ref = Modification.GainAbility (GrantedAbility.Triggered (Mint.trigger Mint.dealsCombatDamageToAPlayer (Seq.singleton (Effect.Untap (ObjectRef.AtGrant ref)))))
+        untapping ref = Modification.GainAbility (GrantedAbility.Triggered (Mint.trigger Mint.dealsCombatDamageToAPlayer (Seq.singleton (Effect.Untap (Untap.plain (ObjectRef.AtGrant ref))))))
         bakedIn = unbakedAtGrants . CardSpec.survey . granting
         granting ref = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.Indefinite (untapping ref) named Nothing)))}
     Spec.assertEqWith s "one around a read is baked" (bakedIn named) 0

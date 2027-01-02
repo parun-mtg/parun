@@ -2076,6 +2076,8 @@ performManaAbility runSubgame =
     { ManaAbilityPerformer.effects = performManaAbilityEffects runSubgame,
       ManaAbilityPerformer.triggered = performTriggeredManaAbility runSubgame,
       ManaAbilityPerformer.payGate = performManaPayGate runSubgame,
+      ManaAbilityPerformer.optional = \source controller bound cIdx clause ->
+        fmap (fmap (\players -> if Set.null players then bound else Map.insert Binding.mayPlayers players bound)) (manaAbilityMay source controller bound (ModeIndex.MkModeIndex 0) cIdx clause),
       ManaAbilityPerformer.settle = settleWith runSubgame
     }
 
@@ -2088,6 +2090,29 @@ performManaPayGate runSubgame source controller cIdx gate answers = do
   let offerAt = Maybe.fromMaybe cIdx (PayGate.offeredAt gate)
   asked <- maybe (payGatePaid runSubgame (Resolution.ofSource source controller Map.empty) (PayOffer.AtClause (ModeIndex.MkModeIndex 0) cIdx) Nothing Set.empty Nothing gate) pure (Map.lookup offerAt answers)
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)), Map.insert offerAt asked answers)
+
+-- CR 603.5 / 608.2d: the players who take the "may" of a mana ability's clause,
+-- none for a mandatory one and Nothing where nobody does. Resolve.exercises'
+-- question, the SOURCE standing in for the stack object CR 605.3b denies. An
+-- option impossible for a player is not offered to them.
+manaAbilityMay :: ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Maybe (Set.Set Recipient.Recipient))
+manaAbilityMay source controller env idx cIdx clause = case Clause.optionality clause of
+  Optionality.Mandatory -> pure (Just Set.empty)
+  Optionality.Optional asker _ -> do
+    gs <- State.get
+    let resolution = Resolution.ofSource source controller env
+        able pid = not (Common.clauseIsImpossibleFor Binding.mayPlayers pid Feasibility.AsOption resolution gs clause)
+    answers <-
+      Foldable.foldlM
+        ( \made pid -> do
+            asked <- State.get
+            decision <- Game.choose (Prompt.ChooseOptional (Decide.deciderFor pid asked) pid source idx cIdx made)
+            pure (made |> (pid, decision))
+        )
+        Seq.empty
+        (filter able (Common.apnapDecidersOf asker resolution gs))
+    let yes = Set.fromList (fmap (Recipient.ToPlayer . fst) (filter ((== OptionalDecision.Exercises) . snd) (Foldable.toList answers)))
+    pure (if Set.null yes then Nothing else Just yes)
 
 -- CR 605.4a: apply one triggered mana ability where it stands. CR 605.1b's
 -- classification and CR 603.4's intervening "if" are already spent by
@@ -2142,23 +2167,7 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
           now <- State.get
           let env = Map.union acc bound
               holds = Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere now) (Slots.effectContext now (Resolution.ofSource source controller env) (PendingTrigger.bindings pending)) now source) (Clause.condition clause)
-          accepted <-
-            if not holds
-              then pure Nothing
-              else case Clause.optionality clause of
-                Optionality.Mandatory -> pure (Just Set.empty)
-                Optionality.Optional asker _ -> do
-                  answers <-
-                    Foldable.foldlM
-                      ( \made pid -> do
-                          asked <- State.get
-                          decision <- Game.choose (Prompt.ChooseOptional (Decide.deciderFor pid asked) pid source (ModeInstance.index mi) cIdx made)
-                          pure (made |> (pid, decision))
-                      )
-                      Seq.empty
-                      (Common.apnapDecidersOf asker (Resolution.ofSource source controller env) now)
-                  let yes = Set.fromList (fmap (Recipient.ToPlayer . fst) (filter ((== OptionalDecision.Exercises) . snd) (Foldable.toList answers)))
-                  pure (if Set.null yes then Nothing else Just yes)
+          accepted <- if holds then manaAbilityMay source controller env (ModeInstance.index mi) cIdx clause else pure Nothing
           case accepted of
             Nothing -> pure acc
             Just players ->

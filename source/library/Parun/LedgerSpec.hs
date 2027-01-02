@@ -106,7 +106,7 @@ spec s registry = Spec.describe s "Ledger" $ do
     plains <- S.printingOf s registry "Plains"
     let (land, untapped) = S.addPermanent plains S.alice (S.landsInPlay plains 0)
         before = setTapped land TapState.Tapped untapped
-        after = S.runPure S.identityAnswer before (Event.untap land >> Event.tap TapCause.OtherTap S.alice land)
+        after = S.runPure S.identityAnswer before (Event.untap S.alice land >> Event.tap TapCause.OtherTap S.alice land)
     Spec.assertEqWith s "no discrepancy" (Ledger.discrepancies before after) []
   Spec.it s "CR 119.3: a life change through its funnel is accounted for" $ do
     plains <- S.printingOf s registry "Plains"

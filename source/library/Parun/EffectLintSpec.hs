@@ -434,6 +434,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undesignate as Undesignate
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.Uses as Uses
@@ -2043,7 +2044,7 @@ effectObjectRefs effect =
         -- The scenario
         -- mist-of-stagnation-untaps-a-permanent-per-graveyard-card-the-upkeep-player-chooses
         -- reaches SeveralPermanents.
-        Effect.Untap ref -> [(SeveralPermanents : permanentQuestions, ref)]
+        Effect.Untap untap -> [(SeveralPermanents : permanentQuestions, Untap.ref untap)]
         Effect.Unattach ref -> [(permanentQuestions, ref)]
         Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
@@ -3409,7 +3410,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the battlefield subset is allowed by transform, move and untap and by neither other site"
-      (inert [Effect.Transform anyNumber, moves anyNumber, Effect.Untap anyNumber, reveals anyNumber, Effect.Tap (Tap.plain anyNumber)])
+      (inert [Effect.Transform anyNumber, moves anyNumber, Effect.Untap (Untap.plain anyNumber), reveals anyNumber, Effect.Tap (Tap.plain anyNumber)])
       [False, False, False, True, True]
     -- The singular of the arm above -- Hanweir Battlements' "exile them, then
     -- meld them" -- at the same sites, plus Pair, which allows ONLY the singular
@@ -3432,14 +3433,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- An exact count other than one: a move's test (Split the Party), a tap's
     -- (Saji's Torrent) and an untap's (Mist of Stagnation) reach it.
     let exactlyTwo = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Type.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move, a tap and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Tap (Tap.plain exactlyTwo), Effect.Untap exactlyTwo]) [False, True, False, False]
+    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move, a tap and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Tap (Tap.plain exactlyTwo), Effect.Untap (Untap.plain exactlyTwo)]) [False, True, False, False]
     -- A choice out of exile is not a battlefield question at any count, so the
     -- permanent opcodes refuse it and a move alone allows it.
     let exiled count = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Exile Set.empty CardSelection.ByChoice Set.empty)
     Spec.assertEqWith
       s
       "an exile choice is allowed by a move alone"
-      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (exiled (HowMany.UpTo Nothing)), Effect.Pair (exiled HowMany.one)])
+      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (Untap.plain (exiled (HowMany.UpTo Nothing))), Effect.Pair (exiled HowMany.one)])
       [False, True, True, True]
     -- Hanweir Battlements' "exile them": the source beside one chosen
     -- permanent, fenced by its member's question, and refused outside a move, a
@@ -3452,7 +3453,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "AllOf is refused outside a move, a play grant, a loop, a shuffle-in, a tap or an untap"
-      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap sourceAndOne, Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
+      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap (Untap.plain sourceAndOne), Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
       [False, False, False, False, True, True]
     -- A reveal's may be an AllOf (Psychotic Episode), but not one holding a
     -- from-among pick, which its shower would misread.

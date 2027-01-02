@@ -52,6 +52,7 @@ import qualified Parun.Types.BecameBlocking as BecameBlocking
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.Binding as Binding.Type
@@ -609,7 +610,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
         Binding.setTapStatePermanent TapState.Tapped (TappedToPay.permanent paid) Map.empty
   (TriggerCondition.BecomesTapState watched, GameEvent.BecameUntapped untapped)
     | BecomesTapState.batching watched == Batching.EachOccurrence && BecomesTapState.status watched == TapState.Untapped ->
-        Binding.setTapStatePermanent TapState.Untapped untapped Map.empty
+        Binding.setTapStatePermanent TapState.Untapped (BecameUntapped.permanent untapped) Map.empty
   (TriggerCondition.BecomesTapState watched, GameEvent.BecameTapped _)
     | BecomesTapState.status watched == TapState.Tapped -> Binding.setEventAmount 1 Map.empty
   (TriggerCondition.BecomesTapState watched, GameEvent.TappedToPay _)

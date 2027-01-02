@@ -1775,7 +1775,7 @@ splitReliquary s registry = do
                 }
           }
       run ability gs = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice reliquaryId ability >> Stack.resolveTop)
-      untap gs = S.runPure S.identityAnswer gs (Event.untap reliquaryId)
+      untap gs = S.runPure S.identityAnswer gs (Event.untap S.alice reliquaryId)
   case Face.activatedAbilities (S.combinedFace reliquary) of
     [warden, scholar, back] -> do
       let exiled = untap (run scholar (untap (run warden board)))

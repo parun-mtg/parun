@@ -675,6 +675,7 @@ import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.UntapRewrite as UntapRewrite
@@ -996,7 +997,7 @@ objectRefPositions =
         ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) KindsPut.Every False (plantedRef "pk-ref") Nothing), [plantedRef "pk-among", plantedRef "pk-ref"]),
         ("put-counter-of-each-keyword", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KeywordsOn (KeywordDesignator.OfFamily KeywordFamily.Hexproof) (plantedRef "pw-among")) KindsPut.Every False (plantedRef "pw-ref") Nothing), [plantedRef "pw-among", plantedRef "pw-ref"]),
         ("tap", Effect.Tap (Tap.plain (plantedRef "ta")), [plantedRef "ta"]),
-        ("untap", Effect.Untap (plantedRef "un"), [plantedRef "un"]),
+        ("untap", Effect.Untap (Untap.plain (plantedRef "un")), [plantedRef "un"]),
         ("set-half-locked", Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked False False (plantedRef "hl")), [plantedRef "hl"]),
         ("unattach", Effect.Unattach (plantedRef "ua"), [plantedRef "ua"]),
         ("host", Effect.Host (plantedRef "ho"), [plantedRef "ho"]),
@@ -6277,7 +6278,7 @@ effectFilters effect = case effect of
   Effect.BindObjects payload -> frame SourceHostFramed (objectRefFilters (BindObjects.objects payload)) <> foldMap pickedActFilters (BindObjects.act payload)
   Effect.BindLeaders _ -> []
   Effect.Tap tap -> frame SourceHostFramed (objectRefFilters (Tap.ref tap))
-  Effect.Untap ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Untap untap -> frame SourceHostFramed (objectRefFilters (Untap.ref untap))
   Effect.Unattach ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)

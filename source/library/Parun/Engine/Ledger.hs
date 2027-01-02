@@ -22,6 +22,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CountersPlaced as CountersPlaced
@@ -103,7 +104,7 @@ tapStep held event =
         Nothing -> (held, False)
    in case event of
         GameEvent.BecameTapped t -> to TapState.Tapped (BecameTapped.permanent t)
-        GameEvent.BecameUntapped oid -> to TapState.Untapped oid
+        GameEvent.BecameUntapped t -> to TapState.Untapped (BecameUntapped.permanent t)
         GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn oid _ _ _ _) -> (Map.delete oid held, False)
         _ -> (held, False)
 

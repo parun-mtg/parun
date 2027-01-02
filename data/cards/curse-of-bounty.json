@@ -81,27 +81,33 @@
                         "value": {
                           "body": [
                             {
-                              "type": "Untap",
+                              "type": "UntapBy",
                               "value": {
-                                "type": "EachMatching",
-                                "value": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "Not",
-                                      "value": {
-                                        "type": "HasCardType",
-                                        "value": "Land"
+                                "ref": {
+                                  "type": "EachMatching",
+                                  "value": {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "Not",
+                                        "value": {
+                                          "type": "HasCardType",
+                                          "value": "Land"
+                                        }
+                                      },
+                                      {
+                                        "type": "HeldByBound",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "slot": "player"
+                                        }
                                       }
-                                    },
-                                    {
-                                      "type": "HeldByBound",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "slot": "player"
-                                      }
-                                    }
-                                  ]
+                                    ]
+                                  }
+                                },
+                                "untapper": {
+                                  "type": "InSlot",
+                                  "value": "player"
                                 }
                               }
                             }

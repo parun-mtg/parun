@@ -7,6 +7,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Game as Game
@@ -32,6 +33,8 @@ data ManaAbilityPerformer = MkManaAbilityPerformer
     triggered :: PendingTrigger.PendingTrigger -> Game.Game (),
     -- | CR 118.12: offer a clause's cost, given the answers so far by ordinal; says if it happens.
     payGate :: ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Natural)) -> Game.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Natural))),
+    -- | CR 603.5 / 608.2d: ask a clause's "may"; the slots with who took it added, or Nothing if nobody did.
+    optional :: ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ClauseIndex.ClauseIndex -> Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Game (Maybe (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))),
     -- | CR 614.11a's queued effects, CR 706's roll and CR 705.1's reflip window.
     settle :: Settle.Settle
   }

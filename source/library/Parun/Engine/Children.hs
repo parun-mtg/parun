@@ -578,6 +578,7 @@ import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
@@ -637,6 +638,7 @@ import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Undesignate as Undesignate
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRestriction as UntapRestriction
@@ -1562,7 +1564,7 @@ effectChildren c effect = case effect of
   Effect.BindObjects (BindObjects.MkBindObjects ref named act) -> fmap Effect.BindObjects (BindObjects.MkBindObjects <$> onObjectRef c ref <*> onSlot c named <*> traverse (pickedActChildren c) act)
   Effect.BindLeaders (BindLeaders.MkBindLeaders among measure named) -> fmap Effect.BindLeaders (BindLeaders.MkBindLeaders <$> onSlot c among <*> pure measure <*> onSlot c named)
   Effect.Tap (Tap.MkTap ref tapped tapper) -> fmap Effect.Tap (Tap.MkTap <$> onObjectRef c ref <*> traverse (onSlot c) tapped <*> traverse (onPlayer c) tapper)
-  Effect.Untap ref -> fmap Effect.Untap (onObjectRef c ref)
+  Effect.Untap (Untap.MkUntap ref untapper) -> fmap Effect.Untap (Untap.MkUntap <$> onObjectRef c ref <*> traverse (onPlayer c) untapper)
   Effect.Detain ref -> fmap Effect.Detain (onObjectRef c ref)
   Effect.Goad ref -> fmap Effect.Goad (onObjectRef c ref)
   Effect.TriggerAbilityOf ref -> fmap Effect.TriggerAbilityOf (onObjectRef c ref)
@@ -4366,6 +4368,8 @@ data ModificationChildren ability f = MkModificationChildren
     modificationQuantity :: Quantity.Quantity -> f Quantity.Quantity,
     -- | The player whose graveyard a full text is read from (CR 612.6).
     modificationPlayer :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef,
+    -- | The slot whose ability's grant a gain repeats (CR 702.165a).
+    modificationSlot :: SlotName.SlotName -> f SlotName.SlotName,
     -- | The land type an object becomes or gains (CR 305.7).
     modificationLandSubtype :: Subtype.Subtype -> f Subtype.Subtype,
     -- | The creature type an object becomes or gains (CR 205.1a, 205.1b).
@@ -4387,6 +4391,7 @@ modificationLeaves =
       modificationAbilityName = pure,
       modificationQuantity = pure,
       modificationPlayer = pure,
+      modificationSlot = pure,
       modificationLandSubtype = pure,
       modificationCreatureSubtype = pure,
       modificationColors = pure
@@ -4427,7 +4432,9 @@ modificationChildren c modification = case modification of
   Modification.LoseEnchant targetSlot -> Modification.LoseEnchant <$> modificationTargetSlot c targetSlot
   Modification.GainCastingPermission permission -> Modification.GainCastingPermission <$> modificationCastingPermission c permission
   Modification.GainAbility ability -> Modification.GainAbility <$> modificationAbility c ability
-  Modification.GainAbilitiesOfSource keywords -> Modification.GainAbilitiesOfSource . Set.fromList <$> traverse (modificationStampedKeyword c) (Set.toList keywords)
+  Modification.GainAbilitiesOfSource shared -> case shared of
+    SourceAbilities.Below keywords -> Modification.GainAbilitiesOfSource . SourceAbilities.Below . Set.fromList <$> traverse (modificationStampedKeyword c) (Set.toList keywords)
+    SourceAbilities.SharedBy sharing -> Modification.GainAbilitiesOfSource . SourceAbilities.SharedBy <$> modificationSlot c sharing
   Modification.GainThisAbility -> pure Modification.GainThisAbility
   Modification.GainChosenKeyword -> pure Modification.GainChosenKeyword
   Modification.GainKeywordsAmong designator from among ->

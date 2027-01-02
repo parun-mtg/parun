@@ -57,6 +57,7 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Zone as Zone
 
 -- | The `card` parameter is instantiated at 'Text.Text' throughout.
@@ -172,7 +173,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
                 { TriggeredAbility.condition = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Combat CombatStep.BeginningOfCombat) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
                   TriggeredAbility.modal =
                     Modal.MkModal
-                      (Seq.singleton (Mode.MkMode (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Untap (ObjectRef.EachMatching (Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing))))))) Map.empty))
+                      (Seq.singleton (Mode.MkMode (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Untap (Untap.plain (ObjectRef.EachMatching (Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing)))))))) Map.empty))
                       (ModeSelection.ChooseExactly 1)
                       ModeMemory.NoMemory
                       Seq.empty,

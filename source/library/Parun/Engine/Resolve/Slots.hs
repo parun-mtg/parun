@@ -366,6 +366,7 @@ import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -392,6 +393,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.UntilPaid as UntilPaid
@@ -886,7 +888,7 @@ effectPlayerRefs effect = case effect of
   Effect.BindObjects {} -> []
   Effect.BindLeaders {} -> []
   Effect.Tap tap -> Maybe.maybeToList (Tap.tapper tap)
-  Effect.Untap {} -> []
+  Effect.Untap untap -> Maybe.maybeToList (Untap.untapper untap)
   Effect.Unattach {} -> []
   Effect.Host {} -> []
   Effect.Detain {} -> []
@@ -1151,6 +1153,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     let grants = case modification of
           Modification.GainCardAbilities lend | Projection.freezesLend (CardAbilities.from lend) -> filterSlotsOf (CardAbilities.cards lend)
           Modification.GainKeyword k -> foldMap filterSlotsOf (Keyword.slotBakedQuality k)
+          Modification.GainAbilitiesOfSource (SourceAbilities.SharedBy slot) -> oneSlot slot
           _ -> Map.empty
      in joinTwo (joinTwo (maybe id Map.delete each (joinSlots (fmap quantitySlots (Projection.quantitiesOf modification)))) (durationSlots duration)) grants
   Effect.ChangeText (ChangeText.MkChangeText _ _ slot duration) -> joinTwo (oneSlot slot) (durationSlots duration)

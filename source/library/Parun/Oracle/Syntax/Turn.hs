@@ -46,6 +46,7 @@ import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -92,7 +93,7 @@ refighting =
         Grammar.exactly
           ("after " <> which <> " this turn, there's " <> what <> ". at the beginning of that combat, untap all creatures that attacked this turn")
           [ Effect.AddPhases AddPhases.MkAddPhases {AddPhases.after = anchor, AddPhases.phases = phases, AddPhases.grant = PhaseGrant.ThereIs},
-            Reflexive.delay ((Onset.FromThatCombatPhase anchor, Nothing), begins) Nothing (Reflexive.taking [Effect.Untap (ObjectRef.EachMatching attacked)])
+            Reflexive.delay ((Onset.FromThatCombatPhase anchor, Nothing), begins) Nothing (Reflexive.taking [Effect.Untap (Untap.plain (ObjectRef.EachMatching attacked))])
           ]
    in Grammar.choice . fmap again $
         [ ("the first combat phase", PhaseAnchor.FirstCombatPhase, "an additional combat phase", [ExtraPhase.ExtraCombat]),
