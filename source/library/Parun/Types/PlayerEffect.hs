@@ -93,6 +93,12 @@ data PlayerEffect
     IncreaseDevotion Natural.Natural
   | -- | CR 704.5c / 704.6b: that many more poison counters before this player loses for them.
     PoisonTolerance Natural.Natural
+  | -- | CR 903.10a: combat damage a commander deals this player counts this many times over.
+    --
+    -- The count alone: the damage dealt and the life lost are unchanged.
+    MultiplyCommanderDamage Natural.Natural
+  | -- | CR 408.1 / 704: keeps one commander in the command zone, the rest going to the graveyard.
+    OneCommanderInCommandZone
   | -- | CR 702.166a: this player may sacrifice any permanent to bargain.
     BargainsAnyPermanent
   | -- | CR 119.3: this player's life total can't go above this number by a gain (You Compleat Me).
@@ -238,9 +244,10 @@ data PlayerEffect
     -- A library reference means its TOP CARD (Parun.Engine.Cast.pileCandidates;
     -- Parun.CastPermissionSpec's FutureSight group).
     PlayLandsFrom InZone.InZone
-  | -- | CR 305.1 / 707.2: may play a matching card from hand as a copy of a random reference card.
+  | -- | CR 305.1 / 601.3 / 707.2: may play a matching card from hand as a copy of a reference card.
     --
-    -- (data/scenarios/vanguard/dakkon-blackblade-avatar-plays-a-colored-card-as-a-random-basic-land.json)
+    -- (data/scenarios/vanguard/dakkon-blackblade-avatar-plays-a-colored-card-as-a-random-basic-land.json,
+    -- form-of-the-mulldrifter-casts-a-creature-card-as-mulldrifter.json)
     PlayAsCopy PlayAsCopy.PlayAsCopy
   | -- | CR 702.170f: a matching card in the named zone may be plotted for its plot or mana cost.
     PlotFrom PlotFromZone.PlotFromZone

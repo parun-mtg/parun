@@ -86,7 +86,7 @@ symbol s = braced $ case s of
   ManaSymbol.OfType t -> manaType t
   ManaSymbol.Hybrid h -> manaType (Hybrid.left h) <> Text.pack "/" <> manaType (Hybrid.right h)
   ManaSymbol.MonocoloredHybrid t -> Text.pack "2/" <> manaType t
-  ManaSymbol.Phyrexian c -> color c <> Text.pack "/P"
+  ManaSymbol.Phyrexian t -> manaType t <> Text.pack "/P"
   ManaSymbol.HybridPhyrexian h -> color (HybridPhyrexian.left h) <> Text.pack "/" <> color (HybridPhyrexian.right h) <> Text.pack "/P"
   ManaSymbol.FromSource quality -> Text.pack $ case quality of
     SourceQuality.Snow -> "S"

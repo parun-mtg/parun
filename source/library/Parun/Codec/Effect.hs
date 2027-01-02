@@ -50,6 +50,7 @@ import qualified Parun.Codec.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Codec.ChooseQuality as ChooseQuality
 import qualified Parun.Codec.Clash as Clash
 import qualified Parun.Codec.Cloak as Cloak
+import qualified Parun.Codec.Combine as Combine
 import qualified Parun.Codec.Conjure as Conjure
 import qualified Parun.Codec.Connive as Connive
 import qualified Parun.Codec.ControlPlayer as ControlPlayer
@@ -131,6 +132,7 @@ import qualified Parun.Codec.PutCountersFrom as PutCountersFrom
 import qualified Parun.Codec.PutSticker as PutSticker
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.RedirectDamage as RedirectDamage
+import qualified Parun.Codec.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Codec.RemoveCounters as RemoveCounters
 import qualified Parun.Codec.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Codec.RemoveFromCombat as RemoveFromCombat
@@ -272,6 +274,7 @@ codec cardCodec abilityCodec =
           Arm.payload "LoseGame" PlayerRef.codec Effect.LoseGame (\x -> case x of Effect.LoseGame y -> Just y; _ -> Nothing),
           Arm.payload "WinGame" PlayerRef.codec Effect.WinGame (\x -> case x of Effect.WinGame y -> Just y; _ -> Nothing),
           Arm.payload "ResetCommanderTax" PlayerRef.codec Effect.ResetCommanderTax (\x -> case x of Effect.ResetCommanderTax y -> Just y; _ -> Nothing),
+          Arm.payload "RemoveCommanderDamage" RemoveCommanderDamage.codec Effect.RemoveCommanderDamage (\x -> case x of Effect.RemoveCommanderDamage y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
           Arm.nullary "RedistributeLifeTotals" Effect.RedistributeLifeTotals,
@@ -307,6 +310,7 @@ codec cardCodec abilityCodec =
           Arm.payload "BindLeaders" BindLeaders.codec Effect.BindLeaders (\x -> case x of Effect.BindLeaders y -> Just y; _ -> Nothing),
           Arm.payload "Tap" Tap.codec Effect.Tap (\x -> case x of Effect.Tap y -> Just y; _ -> Nothing),
           Arm.payload "Untap" ObjectRef.codec Effect.Untap (\x -> case x of Effect.Untap y -> Just y; _ -> Nothing),
+          Arm.payload "Host" ObjectRef.codec Effect.Host (\x -> case x of Effect.Host y -> Just y; _ -> Nothing),
           Arm.payload "Unattach" ObjectRef.codec Effect.Unattach (\x -> case x of Effect.Unattach y -> Just y; _ -> Nothing),
           Arm.payload "Detain" ObjectRef.codec Effect.Detain (\x -> case x of Effect.Detain y -> Just y; _ -> Nothing),
           Arm.payload "Earthbend" Earthbend.codec Effect.Earthbend (\x -> case x of Effect.Earthbend y -> Just y; _ -> Nothing),
@@ -345,6 +349,7 @@ codec cardCodec abilityCodec =
           Arm.payload "SetHalfLocked" SetHalfLocked.codec Effect.SetHalfLocked (\x -> case x of Effect.SetHalfLocked y -> Just y; _ -> Nothing),
           Arm.payload "CounterAndMark" (PermanentActed.codec (pure ()) (pure ()) (pure ()) (pure ()) SlotName.codec) Effect.CounterAndMark (\x -> case x of Effect.CounterAndMark y -> Just y; _ -> Nothing),
           Arm.payload "Specialize" SpecializeInto.codec Effect.Specialize (\x -> case x of Effect.Specialize y -> Just y; _ -> Nothing),
+          Arm.payload "Combine" Combine.codec Effect.Combine (\x -> case x of Effect.Combine y -> Just y; _ -> Nothing),
           Arm.payload "BecomeProtector" SlotName.codec Effect.BecomeProtector (\x -> case x of Effect.BecomeProtector y -> Just y; _ -> Nothing),
           Arm.payload "Mentor" SlotName.codec Effect.Mentor (\x -> case x of Effect.Mentor y -> Just y; _ -> Nothing),
           Arm.nullary "Exploit" Effect.Exploit,
@@ -484,6 +489,7 @@ tagOf x = case x of
   Effect.LoseGame {} -> "LoseGame"
   Effect.WinGame {} -> "WinGame"
   Effect.ResetCommanderTax {} -> "ResetCommanderTax"
+  Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.DrawGame {} -> "DrawGame"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"
   Effect.IncreaseSpeed {} -> "IncreaseSpeed"
@@ -519,6 +525,7 @@ tagOf x = case x of
   Effect.Tap {} -> "Tap"
   Effect.Untap {} -> "Untap"
   Effect.Unattach {} -> "Unattach"
+  Effect.Host {} -> "Host"
   Effect.Detain {} -> "Detain"
   Effect.Earthbend {} -> "Earthbend"
   Effect.Airbend {} -> "Airbend"
@@ -556,6 +563,7 @@ tagOf x = case x of
   Effect.SetHalfLocked {} -> "SetHalfLocked"
   Effect.CounterAndMark {} -> "CounterAndMark"
   Effect.Specialize {} -> "Specialize"
+  Effect.Combine {} -> "Combine"
   Effect.BecomeProtector {} -> "BecomeProtector"
   Effect.Mentor {} -> "Mentor"
   Effect.Exploit {} -> "Exploit"

@@ -11,7 +11,7 @@ data ManaSymbolKind
     VariableSymbol
   | -- | CR 107.4a / 107.4c: {W}, {U}, {B}, {R}, {G} or {C} itself, and no hybrid or Phyrexian symbol of it.
     PlainSymbol ManaType.ManaType
-  | -- | CR 107.4g: {H}, any of the fifteen Phyrexian mana symbols.
+  | -- | CR 107.4g: {H}, any Phyrexian mana symbol, {C/P} among them.
     PhyrexianSymbol
   | -- | CR 107.4e / 107.4f: a symbol of that colour, or any for Nothing, hybrid and Phyrexian too.
     ColoredSymbol (Maybe Color.Color)

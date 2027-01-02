@@ -81,6 +81,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -249,6 +250,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -321,6 +323,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
+import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Ward as Ward
@@ -1151,6 +1154,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = const []
       }
   Keyword.Specialize spec -> mempty {KeywordExpansion.onBattlefield = perInstance [specialize spec]}
+  Keyword.Augment cost -> mempty {KeywordExpansion.fromHand = [augment cost]}
   Keyword.Craft spec ->
     mempty
       { -- CR 702.167a states an ACTIVATED ability and no triggered one, so
@@ -1702,6 +1706,31 @@ specialize spec =
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
         }
+
+-- Augment's whole ability: "[cost], Reveal this card from your hand: Combine it
+-- with target host. Augment only as a sorcery."
+augment :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+augment cost =
+  let slot = TargetSlot.required Pool.Creatures (Just (Filter.HasSupertype (Supertype.Unlisted UnlistedSupertype.Host)))
+      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget}
+   in ActivatedAbility.MkActivatedAbility
+        { ActivatedAbility.costChoices = [],
+          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.RevealThis]},
+          ActivatedAbility.modal = Mint.oneModeTargeting (Map.singleton augmentTarget slot) (Seq.singleton effect),
+          ActivatedAbility.maximumX = [],
+          ActivatedAbility.definedX = Nothing,
+          ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
+          ActivatedAbility.activator = Activator.Related PlayerRelation.You,
+          ActivatedAbility.condition = Nothing,
+          ActivatedAbility.name = Nothing,
+          ActivatedAbility.keyword = Nothing,
+          ActivatedAbility.copyability = Copyability.Copyable,
+          ActivatedAbility.chosenPlayer = Nothing
+        }
+
+-- The slot augment's one target is chosen into.
+augmentTarget :: SlotName.SlotName
+augmentTarget = SlotName.MkSlotName (Text.pack "augmented")
 
 -- What CR 702.53a and CR 702.71a share once the cost, the quality and the
 -- destination are named.
@@ -2308,6 +2337,7 @@ numberOf keyword = case keyword of
   Keyword.Bargain -> Nothing
   Keyword.Craft _ -> Nothing
   Keyword.Specialize _ -> Nothing
+  Keyword.Augment _ -> Nothing
   Keyword.WebSlinging _ -> Nothing
   Keyword.Sneak _ -> Nothing
   Keyword.Foretell _ -> Nothing
@@ -4603,6 +4633,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Plot _ -> False
   Keyword.Recover _ -> False
   Keyword.Reinforce {} -> False
+  Keyword.Augment _ -> False
   Keyword.Retrace -> False
   Keyword.Scavenge _ -> False
   Keyword.Splice _ -> False
@@ -4889,6 +4920,7 @@ familyOf keyword = case keyword of
   Keyword.Teamwork _ -> Just KeywordFamily.Teamwork
   Keyword.Craft _ -> Just KeywordFamily.Craft
   Keyword.Specialize _ -> Just KeywordFamily.Specialize
+  Keyword.Augment _ -> Just KeywordFamily.Augment
   Keyword.WebSlinging _ -> Just KeywordFamily.WebSlinging
   Keyword.Sneak _ -> Just KeywordFamily.Sneak
   Keyword.Foretell _ -> Just KeywordFamily.Foretell
@@ -5261,7 +5293,7 @@ keywordCount n = case n of
   KeywordCount.Fixed k -> Quantity.Literal (toInteger k)
   KeywordCount.Power -> Quantity.Measure Measure.Power
   KeywordCount.Tally tally -> Quantity.Count Count.MkCount {Count.scope = KeywordTally.scope tally, Count.filter = KeywordTally.filter tally, Count.aggregation = Aggregation.Members}
-  KeywordCount.PlayerCounters tally -> Quantity.PlayerCounters tally
+  KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally whose kind) -> Quantity.Count Count.MkCount {Count.scope = Scope.OverPlayers whose, Count.filter = Filter.And [], Count.aggregation = Aggregation.Total (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate kind))}
   KeywordCount.LifeTotal whose -> Quantity.LifeTotal whose
   KeywordCount.Devotion devotion -> Quantity.Devotion devotion
   KeywordCount.ObjectCounters kind -> Quantity.ObjectCounters kind
@@ -6822,7 +6854,7 @@ partnerWithTarget = SlotName.MkSlotName (Text.pack "partnered")
 haunt :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 haunt =
   let slot = TargetSlot.required Pool.Creatures Nothing
-      exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.became hauntTarget)
+      exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.became hauntTarget Nothing)
    in Mint.triggerOf
         (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))
         Nothing
@@ -6839,7 +6871,7 @@ haunt =
 hauntSpell :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 hauntSpell =
   let slot = TargetSlot.required Pool.Creatures Nothing
-      exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.triggerSource hauntTarget)
+      exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.triggerSource hauntTarget Nothing)
    in Mint.triggerOf
         (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.duringResolution = True})
         Nothing

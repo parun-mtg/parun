@@ -652,12 +652,21 @@ blankScratch =
       Scratch.bracketsAroundReplacement = 0
     }
 
+-- | CR 702.55b: is this permanent haunted, by a card still in exile (Kaya,
+-- Ghost Haunter's 2019-11-12 rulings)?
+isHaunted :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isHaunted oid gs =
+  Set.member oid (GameState.battlefield gs)
+    && Foldable.elem oid (Map.restrictKeys (Links.haunting (GameState.links gs)) (GameState.exile gs))
+
 blankLinks :: Links.Links
 blankLinks =
   Links.MkLinks
     { Links.movedUntil = Map.empty,
       Links.haunting = Map.empty,
       Links.encoded = Map.empty,
+      Links.hostedAt = Map.empty,
+      Links.phasedOutWith = Map.empty,
       Links.exiledWith = Map.empty,
       Links.enteredWith = Map.empty,
       Links.counteredWith = Map.empty,
@@ -1383,12 +1392,18 @@ cardObject oid pid printingId zone ts =
 -- controller is the owner fallback (Object.enteredUnder Nothing) has that
 -- controller pinned first
 -- (data/scenarios/ante/ante-timmerian-fiends-the-artifact-dies-under-its-old-owners-control.json).
+--
+-- Every card a permanent represents is theirs, one combined with another
+-- player's host included.
 setOwner :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 setOwner oid pid gs =
   let pinned obj
         | Maybe.isNothing (Object.enteredUnder obj) && Foldable.elem (Object.zone obj) [Zone.Battlefield, Zone.Stack] = obj {Object.enteredUnder = Just (Object.owner obj)}
         | otherwise = obj
-   in gs {GameState.objects = Map.adjust (\obj -> (pinned obj) {Object.owner = pid}) oid (GameState.objects gs)}
+      disowned component = case component of
+        MergeComponent.OfCard card -> MergeComponent.OfCard card {ComponentCard.owner = Nothing}
+        _ -> component
+   in gs {GameState.objects = Map.adjust (\obj -> withComponents (Just . disowned) (pinned obj) {Object.owner = pid}) oid (GameState.objects gs)}
 
 -- Remove an object from the game: out of its zone AND the object table. No zone
 -- change happens; what the object leaves behind (its CR 608.2h record, its
@@ -3056,6 +3071,19 @@ cardOfComponent component = case component of
   MergeComponent.OfMeld _ -> Nothing
   MergeComponent.OfToken _ -> Nothing
 
+-- A merged permanent with each of its components rewritten, or dropped; one left
+-- with none is as it was.
+withComponents :: (MergeComponent.MergeComponent -> Maybe MergeComponent.MergeComponent) -> Object.Object -> Object.Object
+withComponents rewrite obj = case Object.source obj of
+  Source.OfMerge components
+    | Just kept <- NonEmpty.nonEmpty (Maybe.mapMaybe (\shown -> fmap (\component -> shown {ShownComponent.component = component}) (rewrite (ShownComponent.component shown))) (NonEmpty.toList components)) ->
+        obj {Object.source = Source.OfMerge kept}
+  _ -> obj
+
+-- CR 108.3: whose zone a component goes to, `owner` being the permanent's.
+ownerOfComponent :: PlayerId.PlayerId -> MergeComponent.MergeComponent -> PlayerId.PlayerId
+ownerOfComponent owner = Maybe.fromMaybe owner . (ComponentCard.owner Monad.<=< cardOfComponent)
+
 -- CR 731.2 / 731.3: what a component of a merged permanent represents once it is
 -- an object of its own again (CR 108.2, 111.3).
 sourceOfComponent :: MergeComponent.MergeComponent -> Source.Source
@@ -3074,7 +3102,7 @@ representComponent :: MergeComponent.MergeComponent -> Object.Object -> Object.O
 representComponent component object =
   let represented = setSource (sourceOfComponent component) object
    in case component of
-        MergeComponent.OfCard card -> represented {Object.identity = ComponentCard.identity card, Object.duplicate = ComponentCard.duplicate card}
+        MergeComponent.OfCard card -> represented {Object.owner = ownerOfComponent (Object.owner object) component, Object.identity = ComponentCard.identity card, Object.duplicate = ComponentCard.duplicate card}
         MergeComponent.OfToken _ -> represented {Object.duplicate = Nothing}
         MergeComponent.OfMeld _ -> represented {Object.duplicate = Nothing}
 
@@ -3086,7 +3114,8 @@ componentCardOf object pid =
   ComponentCard.MkComponentCard
     { ComponentCard.printing = pid,
       ComponentCard.identity = Object.identity object,
-      ComponentCard.duplicate = Object.duplicate object
+      ComponentCard.duplicate = Object.duplicate object,
+      ComponentCard.owner = Nothing
     }
 
 -- CR 111.8 / 704.5d: a token that has LEFT the battlefield.

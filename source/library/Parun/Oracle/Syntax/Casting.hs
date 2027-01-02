@@ -101,6 +101,8 @@ import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.PlayAsCopy as PlayAsCopy
+import qualified Parun.Types.PlayedAs as PlayedAs
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -799,6 +801,15 @@ noMore = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMos
 hastened :: String -> Grammar [PlayerEffect.PlayerEffect]
 hastened late = Grammar.embed (\f -> [PlayerEffect.CastAsThoughItHadFlash f Nothing]) (\es -> case es of [PlayerEffect.CastAsThoughItHadFlash f _] -> Just f; _ -> Nothing) (Grammar.before "cast " (Grammar.after spells (late <> " as though they had flash")))
 
+-- | Cards cast as another card (CR 601.3, 707.2): "cast creature cards from your
+-- hand as though they were the card Mulldrifter".
+disguised :: Grammar [PlayerEffect.PlayerEffect]
+disguised =
+  Grammar.embed
+    (\(f, name) -> [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f (Filter.HasName name) PlayedAs.SpellOfChoice)])
+    (\es -> case es of [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f (Filter.HasName name) PlayedAs.SpellOfChoice)] -> Just (f, name); _ -> Nothing)
+    (Grammar.before "cast " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your hand as though they were the card ") Reference.cardName))
+
 -- | What spells may be cast for rather than their mana cost (CR 118.9): "you may
 -- pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast", "you
 -- may cast spells from your hand without paying their mana costs".
@@ -904,7 +915,7 @@ rules =
       extra = [PlayerEffect.PlayAdditionalLands (LandAllowance.Additional (Quantity.Literal 1))]
       said =
         Grammar.choice
-          [ of_ PlayerRelation.You (Grammar.before "you may " (Grammar.choice [played, hastened ""])),
+          [ of_ PlayerRelation.You (Grammar.before "you may " (Grammar.choice [played, hastened "", disguised])),
             of_ PlayerRelation.You once,
             of_ PlayerRelation.You unpriced,
             of_ PlayerRelation.AnyPlayer (Grammar.before "any player may " (Grammar.choice [hastened "", waived (Grammar.both (Grammar.exactly "" PermissionLimit.Unlimited) (gratis Oracle.Filter.Plural))])),

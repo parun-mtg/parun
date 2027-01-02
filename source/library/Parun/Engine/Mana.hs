@@ -1551,7 +1551,7 @@ waysOf symbol = case symbol of
   -- CR 107.4e's two ways, and the one-mana way is FIRST -- see resolutions.
   ManaSymbol.MonocoloredHybrid t -> [(Just (ofTypes (Set.singleton t)), 0, 0), (Nothing, Production.monocoloredHybridGeneric, 0)]
   -- CR 107.4f's two ways. The mana way is FIRST -- see resolutions.
-  ManaSymbol.Phyrexian c -> [(Just (ofTypes (Set.singleton (ManaType.Colored c))), 0, 0), (Nothing, 0, 2)]
+  ManaSymbol.Phyrexian t -> [(Just (ofTypes (Set.singleton t)), 0, 0), (Nothing, 0, 2)]
   -- CR 107.4f: three printed ways, two rows, because the two mana ways differ
   -- only in which member of one demand set pays. The mana way is FIRST here
   -- too.
@@ -1946,9 +1946,9 @@ announce subject capacity spending pid oid total outside later (ManaCost.MkManaC
       -- `paidWithLife` counts the symbols whose life `committed` holds.
       go done owing committed paidWithLife remaining = case remaining of
         [] -> pure (ManaCost.MkManaCost (reverse done), spendingOwing owing [], committed, paidWithLife)
-        symbol@(ManaSymbol.Phyrexian color) : rest -> do
+        symbol@(ManaSymbol.Phyrexian manaType) : rest -> do
           gs <- State.get
-          let asMana = ManaSymbol.OfType (ManaType.Colored color)
+          let asMana = ManaSymbol.OfType manaType
               offers =
                 (if stillPayable done owing rest gs committed [asMana] then [PhyrexianPayment.PaysMana] else [])
                   <> (if stillPayable done owing rest gs (committed + phyrexianLife) [] then [PhyrexianPayment.PaysLife] else [])
@@ -2014,8 +2014,8 @@ announce subject capacity spending pid oid total outside later (ManaCost.MkManaC
 completions :: [ManaSymbol.ManaSymbol] -> [([ManaSymbol.ManaSymbol], Natural.Type.Natural)]
 completions symbols = case symbols of
   [] -> [([], 0)]
-  ManaSymbol.Phyrexian color : rest ->
-    let asMana = ManaSymbol.OfType (ManaType.Colored color)
+  ManaSymbol.Phyrexian manaType : rest ->
+    let asMana = ManaSymbol.OfType manaType
      in fmap (Bifunctor.first (asMana :)) (completions rest)
           <> fmap (\(tail_, life) -> (tail_, life + phyrexianLife)) (completions rest)
   -- CR 107.4f. A regression fence: `waysOf`'s rows say the same three things of
@@ -2058,7 +2058,7 @@ hybridHalves a b = if a == b then [a] else [a, b]
 payableWithLife :: Set.Set Color.Color -> ManaCost.ManaCost -> ManaCost.ManaCost
 payableWithLife colors (ManaCost.MkManaCost symbols) =
   let payable symbol = case symbol of
-        ManaSymbol.OfType (ManaType.Colored color) | Set.member color colors -> ManaSymbol.Phyrexian color
+        ManaSymbol.OfType (ManaType.Colored color) | Set.member color colors -> ManaSymbol.Phyrexian (ManaType.Colored color)
         ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored l) (ManaType.Colored r))
           | Set.member l colors || Set.member r colors -> ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r)
         _ -> symbol

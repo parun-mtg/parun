@@ -535,7 +535,7 @@ lastKnownRiderSpec s registry =
                     LastKnown.designations = Set.empty,
                     LastKnown.designationValues = Map.empty,
                     LastKnown.goadedBy = Set.empty,
-                    LastKnown.commander = False,
+                    LastKnown.commanders = Set.empty,
                     LastKnown.startingDeckOf = Nothing,
                     LastKnown.record = Map.empty,
                     LastKnown.couldProduce = Set.empty,
@@ -566,7 +566,7 @@ sbaBase = Setup.emptyGame S.bothPlayers
 -- decides which legend survives, rather than the order Sba enumerates them.
 keepsLegend :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 keepsLegend wanted p = case p of
-  Prompt.ChooseLegend _ _ candidates _ ->
+  Prompt.ChooseLegend _ _ _ candidates _ ->
     if Foldable.elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates
   _ -> S.identityAnswer p
 

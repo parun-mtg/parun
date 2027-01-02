@@ -69,6 +69,7 @@ import qualified Parun.Types.RemovalIs as RemovalIs
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceLink as SourceLink
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
@@ -116,7 +117,7 @@ leaving =
       -- What an earlier instruction names ('Parun.Oracle.Syntax.Dealing.harming').
       damaged = Filter.IsBound (SlotName.MkSlotName (Text.pack "damaged"))
       -- CR 607.2c: what this source's other ability put there.
-      put = Filter.EnteredWithSource
+      put = Filter.LinkedToSource SourceLink.EnteredWith
       with = " put onto the battlefield with " <> Reference.self
       -- "The creature", the one there is, is described no further.
       lone literal to_ f = gone (Befalling.about [Target.becameSlot] (Grammar.exactly ("the creature" <> with <> literal) (each to_ [] (LeavingPermanent.Matching f))))

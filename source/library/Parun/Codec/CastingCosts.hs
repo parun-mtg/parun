@@ -3,6 +3,7 @@
 module Parun.Codec.CastingCosts where
 
 import qualified Parun.Codec.AlternativeCost as AlternativeCost
+import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CostChoice as CostChoice
 import qualified Parun.Codec.CostComponent as CostComponent
 import qualified Parun.Codec.CostReduction as CostReduction
@@ -22,6 +23,7 @@ fields =
     -- choice, each option a whole Cost because an option can be mana
     -- (Parun.Types.CostChoice).
     <*> Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) CastingCosts.additionalCostChoices
+    <*> Fields.defaulted "becomesAsPaid" [] (Common.list CardName.codec) CastingCosts.becomesAsPaid
     -- CR 118.8b: an optional additional cost the face prints, paid up to its
     -- limit (Parun.Types.OptionalCost).
     <*> Fields.defaulted "optionalCosts" [] (Common.list OptionalCost.codec) CastingCosts.optionalCosts

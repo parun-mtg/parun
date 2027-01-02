@@ -20,6 +20,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
@@ -120,11 +121,15 @@ meldable victims gs = do
 --
 -- CR 702.140f: what named the spell names the permanent (referTo).
 -- (data/scenarios/mutate/cr-702-140f-haste-generator-servant-s-mana-gave-a-mutating-spell-lets-the-merged.json)
-merge :: ObjectId.ObjectId -> ObjectId.ObjectId -> MutateSide.MutateSide -> Game.Type.Game Bool
-merge sid target side = do
+--
+-- `graft` folds the covered side's values, its first argument, into the topmost
+-- side's: Projection.withMergedAbilities for mutate, Projection.withAugment for
+-- augment, whose `sid` is a card and no spell. `action` is the event recorded.
+merge :: (PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> Maybe PermanentAction.PermanentAction -> ObjectId.ObjectId -> ObjectId.ObjectId -> MutateSide.MutateSide -> Game.Type.Game Bool
+merge graft action sid target side = do
   gs <- State.get
   case (Game.lookupObject sid gs, Game.lookupObject target gs) of
-    (Just spell, Just permanent) -> case (mergingComponent spell, mergeComponents permanent) of
+    (Just spell, Just permanent) -> case (mergingComponent (Object.owner permanent) spell, mergeComponents permanent) of
       (Just merging, Just existing) -> do
         let -- CR 712.10's face, the one the spell would have entered showing.
             component = ShownComponent.MkShownComponent merging (Game.cardOf sid gs >>= \card -> Card.enteringFace card (Object.face spell)) (Object.facing spell)
@@ -139,8 +144,8 @@ merge sid target side = do
               MutateSide.Under -> Object.facing permanent
             -- CR 731.2a's base is the TOPMOST side, CR 702.140e's union the other.
             fold ofSpell ofHost = case side of
-              MutateSide.Over -> Projection.withMergedAbilities ofHost ofSpell
-              MutateSide.Under -> Projection.withMergedAbilities ofSpell ofHost
+              MutateSide.Over -> graft ofHost ofSpell
+              MutateSide.Under -> graft ofSpell ofHost
             -- What layer 1a had left each side, read off the PRE-merge board
             -- with no stored copy row covering the permanent.
             unrowed = Game.supersedeStoredCopies (Set.singleton target) gs
@@ -250,7 +255,7 @@ merge sid target side = do
                           (GameState.objects u)
                     }
           )
-        State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate target Nothing Nothing [] Nothing)))
+        Foldable.for_ action (\done -> State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed done target Nothing Nothing [] Nothing))))
         pure True
       _ -> pure False
     _ -> pure False
@@ -286,9 +291,12 @@ mergeComponents permanent =
 -- (data/scenarios/mutate/cr-731-2d-111-13-a-merged-permanent-whose-topmost-component-is-a-spell-copy-is-a.json)
 -- and a copy that was cast (CR 707.12)
 -- (data/scenarios/kaervek-s-cast-copy-of-dirge-bat-mutates-over-a-bear-and-is-a-token.json).
-mergingComponent :: Object.Object -> Maybe MergeComponent.MergeComponent
-mergingComponent spell = case Object.source spell of
-  Source.OfCard pid -> Just (MergeComponent.OfCard (Game.componentCardOf spell pid))
+--
+-- `owner` is the permanent's, and a card of anyone else's keeps its own
+-- (ComponentCard.owner).
+mergingComponent :: PlayerId.PlayerId -> Object.Object -> Maybe MergeComponent.MergeComponent
+mergingComponent owner spell = case Object.source spell of
+  Source.OfCard pid -> Just (MergeComponent.OfCard (Game.componentCardOf spell pid) {ComponentCard.owner = if Object.owner spell == owner then Nothing else Just (Object.owner spell)})
   Source.OfSpellCopy pid -> Just (MergeComponent.OfToken pid)
   Source.OfCardCopy pid -> Just (MergeComponent.OfToken pid)
   Source.OfMeld _ -> Nothing
@@ -303,7 +311,7 @@ mergingComponent spell = case Object.source spell of
 -- raised only where the merge will happen.
 mergeable :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mergeable sid target gs = case (Game.lookupObject sid gs, Game.lookupObject target gs) of
-  (Just spell, Just permanent) -> case (mergingComponent spell, mergeComponents permanent) of
+  (Just spell, Just permanent) -> case (mergingComponent (Object.owner permanent) spell, mergeComponents permanent) of
     (Just _, Just _) -> True
     _ -> False
   _ -> False

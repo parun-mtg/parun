@@ -107,7 +107,6 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryHost as EntryHost
-import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
@@ -190,13 +189,13 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RepeatPicks as RepeatPicks
 import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
-import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -266,19 +265,9 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
           -- event that ends it and the zone it came from;
           -- Parun.Engine.MoveDuration performs the return. Per ARRIVAL, so both
           -- cards of a melded permanent come back (CR 713.8c).
-          let watched = do
-                lasting <- duration
-                ending <- MoveDuration.endingOf lasting resolution
-                from <- fmap Object.zone (Game.lookupObject target before)
-                pure
-                  ReturnWatch.MkReturnWatch
-                    { ReturnWatch.ending = ending,
-                      ReturnWatch.zone = from,
-                      ReturnWatch.link = EntryLink.MkEntryLink (Resolution.source resolution) (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) before (Resolution.source resolution)) (Resolution.resolving resolution),
-                      ReturnWatch.putter = Resolution.controller resolution
-                    }
-          Foldable.for_ watched $ \watch ->
-            State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.movedUntil = Map.insert newId watch (Links.movedUntil (GameState.links g))}})
+          Foldable.for_ duration $ \lasting ->
+            Foldable.for_ (Game.lookupObject target before) $ \obj ->
+              State.modify' (MoveDuration.watchArrival resolution before lasting (Object.zone obj) newId)
           -- CR 400.7 / 607.5: which object's effect put this permanent onto the
           -- battlefield, with which of its abilities, and which keyword minted
           -- that ability. Read off where the incarnation landed, so a
@@ -644,8 +633,12 @@ shuffleIntoLibrary settle resolution (ShuffleIntoLibrary.MkShuffleIntoLibrary na
           <> Set.fromList (Foldable.fold shufflers)
   arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Library)) targets)
   Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap (Foldable.toList . Seq.take 1) arrivals)
+  -- A card combined with another player's host goes to its own owner's library.
+  after <- State.get
+  let arrivedAt = Set.fromList . Maybe.mapMaybe (\oid -> Game.lookupObject oid after >>= \obj -> if Object.zone obj == Zone.Library then Just (Object.owner obj) else Nothing)
+      shuffled = owners <> arrivedAt (Foldable.concatMap Foldable.toList arrivals)
   -- APNAP (CR 608.2f), not PlayerId's Ord.
-  Foldable.for_ (filter (\x -> Set.member x owners) (Game.apnapOrder gs)) Event.shuffleLibrary
+  Foldable.for_ (filter (\x -> Set.member x shuffled) (Game.apnapOrder gs)) Event.shuffleLibrary
 
 -- CR 108.3 / 407.3: the one named player becomes the owner of each named
 -- object. No zone change and no event.
@@ -956,6 +949,14 @@ resetCommanderTax :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.G
 resetCommanderTax resolution ref =
   State.modify' $ \gs ->
     Foldable.foldr Commander.forgetCasts gs (Slots.playerRefPlayers resolution gs ref)
+
+-- CR 903.10a. By the card (CR 903.3), so a commander that has left is forgotten
+-- as it last existed (CR 608.2h).
+removeCommanderDamage :: Resolution.Resolution -> RemoveCommanderDamage.RemoveCommanderDamage -> Game.Type.Game ()
+removeCommanderDamage resolution (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) =
+  State.modify' $ \gs ->
+    let identities = foldMap (\oid -> Commander.commandersWithLastKnown oid gs) (Slots.objectRefObjects resolution gs commanders)
+     in Foldable.foldr (Commander.forgetDamage identities) gs (Slots.playerRefPlayers resolution gs from)
 
 -- CR 702.143d. The payload's reduction is cashed against the exiled card's own
 -- mana cost once, as this effect resolves.

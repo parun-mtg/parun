@@ -3,6 +3,7 @@
 module Parun.Types.CastingCosts where
 
 import qualified Parun.Types.AlternativeCost as AlternativeCost
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostReduction as CostReduction
@@ -23,6 +24,8 @@ data CastingCosts = MkCastingCosts
     -- A mandatory additional cost paying MANA is a choice of one option here
     -- (CR 701.67b): a CostComponent is the non-mana half of a cost alone.
     additionalCostChoices :: [CostChoice.CostChoice],
+    -- | CR 601.2h / 707.2: the card the spell becomes as each option of the first choice is paid.
+    becomesAsPaid :: [CardName.CardName],
     -- | CR 118.8b / 601.2b: the face's printed optional additional costs, announced as a count.
     --
     -- No keyword offers them, so they never make a spell kicked (CR 702.33d).
@@ -54,6 +57,7 @@ none =
   MkCastingCosts
     { additionalCosts = [],
       additionalCostChoices = [],
+      becomesAsPaid = [],
       optionalCosts = [],
       alternativeCosts = [],
       costReductions = []
@@ -71,6 +75,7 @@ instance Semigroup CastingCosts where
         -- bound per index into this list (Binding.additionalCostChosen);
         -- Parun.CardSpec's cardSplitsIndexedCosts keeps it out of card data.
         additionalCostChoices = additionalCostChoices left <> additionalCostChoices right,
+        becomesAsPaid = becomesAsPaid left <> becomesAsPaid right,
         -- Unprinted: a split card whose halves both print one. Its count is
         -- bound per index into this list (Binding.optionalCostPaid), so the
         -- right half's first would read the left's; Parun.CardSpec's
