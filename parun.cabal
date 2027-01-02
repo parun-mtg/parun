@@ -4319,6 +4319,7 @@ library
     Parun.Types.RuleFamily
     Parun.Types.RulePermission
     Parun.Types.RuleWaiver
+    Parun.Types.Runner
     Parun.Types.Sacrifice
     Parun.Types.SacrificeCause
     Parun.Types.SacrificeEffect

@@ -1734,6 +1734,7 @@ effectChildren c effect = case effect of
   Effect.Earthbend (Earthbend.MkEarthbend quantity ref) -> fmap Effect.Earthbend (Earthbend.MkEarthbend <$> onQuantity c quantity <*> onObjectRef c ref)
   Effect.Airbend ref -> fmap Effect.Airbend (onObjectRef c ref)
   Effect.Assimilate ref -> fmap Effect.Assimilate (onObjectRef c ref)
+  Effect.ResolveSpell ref -> fmap Effect.ResolveSpell (onObjectRef c ref)
   Effect.TemptWithTheRing -> pure effect
   Effect.OpenAttraction -> pure effect
   Effect.RollToVisit -> pure effect

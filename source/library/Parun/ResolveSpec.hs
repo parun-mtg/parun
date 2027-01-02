@@ -112,7 +112,6 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Feasibility as Feasibility
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GainControl as GainControl
-import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -171,6 +170,7 @@ import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
@@ -1170,8 +1170,8 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
     let g0 = Setup.emptyGame S.bothPlayers
         -- a stub runner: no real subgame, just report alice won.
-        stubRunner :: Game.Type.Game Result.Result
-        stubRunner = pure (Result.Won (pure S.alice))
+        stubRunner :: Runner.Runner
+        stubRunner = Resolve.noSubgame {Runner.subgame = pure (Result.Won (pure S.alice))}
         (spellId, g1) = subgameSpellOn lightningBolt "Subgame Test Spell" nonWinnersLose3 g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Resolve.resolveSpellWith stubRunner spellId))
     Spec.assertEqWith s "bob, the one player who did not win, lost 3 to the follow-on" (S.lifeOf S.bob after) (Just 17)
@@ -1181,8 +1181,8 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- Result -- so what the two cases differ by is who won and nothing else.
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
     let g0 = Setup.emptyGame S.bothPlayers
-        stubRunner :: Game.Type.Game Result.Result
-        stubRunner = pure Result.Drawn
+        stubRunner :: Runner.Runner
+        stubRunner = Resolve.noSubgame
         (spellId, g1) = subgameSpellOn lightningBolt "Subgame Test Spell" nonWinnersLose3 g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Resolve.resolveSpellWith stubRunner spellId))
     Spec.assertEqWith s "bob did not win a drawn subgame, so he pays" (S.lifeOf S.bob after) (Just 17)
@@ -1196,8 +1196,8 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- in the raw seating roster (GameState.seating) and is the non-participant
     -- a roster bug would wrongly charge.
     let g0 = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
-        stubRunner :: Game.Type.Game Result.Result
-        stubRunner = pure (Result.Won (pure S.alice))
+        stubRunner :: Runner.Runner
+        stubRunner = Resolve.noSubgame {Runner.subgame = pure (Result.Won (pure S.alice))}
         (spellId, g1) = subgameSpellOn lightningBolt "Subgame Test Spell (Three Seats, One Departed)" nonWinnersLose3 g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Resolve.resolveSpellWith stubRunner spellId))
     Spec.assertEqWith s "carol, a genuine subgame participant who did not win, lost 3" (S.lifeOf S.carol after) (Just 17)

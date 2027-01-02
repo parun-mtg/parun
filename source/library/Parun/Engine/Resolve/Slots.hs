@@ -1003,6 +1003,7 @@ effectPlayerRefs effect = case effect of
   -- CR 701.65a names the owner of each exiled card, whom no slot can hold.
   Effect.Airbend {} -> []
   Effect.Assimilate {} -> []
+  Effect.ResolveSpell {} -> []
   Effect.TemptWithTheRing -> []
   Effect.OpenAttraction -> []
   Effect.RollToVisit -> []
@@ -1208,6 +1209,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> quantitySlots quantity
   Effect.Airbend {} -> Map.empty
   Effect.Assimilate {} -> Map.empty
+  Effect.ResolveSpell {} -> Map.empty
   Effect.TemptWithTheRing -> Map.empty
   Effect.OpenAttraction -> Map.empty
   Effect.RollToVisit -> Map.empty
@@ -2098,6 +2100,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Airbend {} -> True
   Effect.Assimilate {} -> True
+  Effect.ResolveSpell {} -> True
   Effect.TemptWithTheRing -> True
   Effect.OpenAttraction -> True
   Effect.RollToVisit -> True
@@ -2417,6 +2420,7 @@ hasRead wanted =
         Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> Quantity.hasRead wanted quantity
         Effect.Airbend {} -> False
         Effect.Assimilate {} -> False
+        Effect.ResolveSpell {} -> False
         Effect.TemptWithTheRing -> False
         Effect.OpenAttraction -> False
         Effect.RollToVisit -> False
@@ -2748,6 +2752,7 @@ boundSlots effect = case effect of
   -- The reserved slots Parun.Engine.Assimilate's instructions name live in the
   -- arm's own `legal` and are never stored.
   Effect.Assimilate _ -> Set.empty
+  Effect.ResolveSpell _ -> Set.empty
   Effect.TemptWithTheRing -> Set.empty
   Effect.OpenAttraction -> Set.empty
   Effect.RollToVisit -> Set.empty
@@ -4024,6 +4029,7 @@ foreseen effect = case effect of
   Effect.AsYouCascade {} -> Nothing
   Effect.Assemble {} -> Nothing
   Effect.Assimilate {} -> Nothing
+  Effect.ResolveSpell {} -> Nothing
   Effect.Attach {} -> Nothing
   Effect.AttachAll {} -> Nothing
   Effect.AttachAsThoughCreature {} -> Nothing
