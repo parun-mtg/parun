@@ -2083,8 +2083,14 @@ combine resolution (Combine.MkCombine card host) = do
   gs <- State.get
   let named ref = Maybe.listToMaybe (Slots.objectRefObjects resolution gs ref)
   Foldable.for_ ((,) <$> named card <*> named host) $ \(joining, onto) ->
-    Monad.unless (Set.member joining (GameState.battlefield gs)) $
-      Monad.void (Event.merge Projection.withAugment Nothing joining onto MutateSide.Over)
+    Monad.unless (Set.member joining (GameState.battlefield gs)) $ do
+      -- Two hosts combined into one creature have an ability each, and the
+      -- player augmenting it says which the card covers (Grusilda, Monster
+      -- Masher's rulings, 2018-01-19).
+      let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
+      place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
+      let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
+      Monad.void (Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over)
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters

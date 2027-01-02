@@ -87,6 +87,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseSticker _ _ _ offered -> Foldable.elem chosen offered
   Prompt.ChooseStickerOrNone _ _ _ offered -> Foldable.all (\y -> Foldable.elem y offered) chosen
   Prompt.ChooseNamePosition _ _ _ positions -> Foldable.elem chosen positions
+  Prompt.ChooseHostAbility _ _ _ places -> Foldable.elem chosen places
   Prompt.ChooseTurnMarker _ _ markers -> Foldable.elem chosen markers
   Prompt.ProposeShortcut _ _ passes -> case chosen of
     Nothing -> True

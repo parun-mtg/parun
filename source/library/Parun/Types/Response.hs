@@ -234,6 +234,8 @@ data Response
     ChoseStickerOrNone (Maybe StickerRef.StickerRef)
   | -- | CR 123.6b: the position a controller chose.
     ChoseNamePosition Natural.Natural
+  | -- | Answers @ChooseHostAbility@.
+    ChoseHostAbility Natural.Natural
   | -- | CR 103.2b \/ 702.139a: the companion a player revealed, or Nothing for revealing none.
     ChoseCompanion (Maybe OutsideCard.OutsideCard)
   | -- | CR 103.2d: the sheet position randomness drew.

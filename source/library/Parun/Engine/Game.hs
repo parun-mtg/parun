@@ -3158,6 +3158,22 @@ componentCardOf object pid =
       ComponentCard.owner = Nothing
     }
 
+-- "A combined creature": a melded permanent, or a merged one -- a card combined
+-- with a host, or two creature cards combined into one, among them (Grusilda,
+-- Monster Masher's ruling, 2018-01-19).
+sourceIsCombined :: Source.Source -> Bool
+sourceIsCombined source = case source of
+  Source.OfMeld _ -> True
+  Source.OfMerge _ -> True
+  Source.OfCard _ -> False
+  Source.OfToken _ -> False
+  Source.OfAbility _ -> False
+  Source.OfTrigger _ -> False
+  Source.OfEmblem _ -> False
+  Source.OfSpellCopy _ -> False
+  Source.OfCardCopy _ -> False
+  Source.OfInherentTrigger _ -> False
+
 -- CR 111.8 / 704.5d: a token that has LEFT the battlefield.
 --
 -- Object.zone and NOT GameState.battlefield: a phased-out token is absent from
@@ -4881,6 +4897,13 @@ wasBlockedThisTurn gs oid = Foldable.any ((== Just oid) . blockedAttacker . Logg
 -- CR 608.2i.
 timesIn :: Seq.Seq LoggedEvent.LoggedEvent -> (GameEvent.GameEvent -> Maybe ObjectId.ObjectId) -> ObjectId.ObjectId -> Integer
 timesIn events happenedTo oid = toInteger (Foldable.length (Seq.filter ((== Just oid) . happenedTo . LoggedEvent.event) events))
+
+-- CR 701.26a: who tapped a permanent that was none of these card types as it
+-- became tapped (CR 608.2i).
+tapperOf :: Set.Set CardType.CardType -> GameEvent.GameEvent -> Maybe PlayerId.PlayerId
+tapperOf excluding event = case event of
+  GameEvent.BecameTapped t | Set.disjoint excluding (BecameTapped.cardTypes t) -> Just (BecameTapped.tapper t)
+  _ -> Nothing
 
 -- CR 701.26a.
 tappedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId

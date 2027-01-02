@@ -1527,7 +1527,7 @@ representativeEvents cond =
         -- A paying condition admits only CR 601.2h's TappedToPay for its keyword.
         TriggerCondition.BecomesTapState watched -> case (BecomesTapState.status watched, BecomesTapState.paying watched) of
           (TapState.Tapped, Just family) -> one (GameEvent.TappedToPay (TappedToPay.MkTappedToPay {TappedToPay.permanent = departed, TappedToPay.source = arrived, TappedToPay.keyword = Just family, TappedToPay.snapshot = Nothing}))
-          (TapState.Tapped, Nothing) -> one (GameEvent.BecameTapped (BecameTapped.MkBecameTapped departed S.alice (Maybe.fromMaybe TapCause.OtherTap (BecomesTapState.cause watched))))
+          (TapState.Tapped, Nothing) -> one (GameEvent.BecameTapped (BecameTapped.MkBecameTapped departed S.alice (Maybe.fromMaybe TapCause.OtherTap (BecomesTapState.cause watched)) Set.empty))
           (TapState.Untapped, _) -> one (GameEvent.BecameUntapped departed)
         -- CR 106.12a's own event, on `departed` under either subject: the arm
         -- stamps the tapped permanent under every relation it admits, so the floor
