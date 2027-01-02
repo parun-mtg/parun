@@ -1247,7 +1247,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       Spec.assertEqWith s "the backs" (Foldable.length (foldMap backsIn hands)) 2
     Spec.it s "CR 400.2 a card seen earlier is a dimmed tile after those seen now, only to be read, in place of a back" $ do
       (ids, g) <- dealt
-      let told oid gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.Revealed (Revealed.MkRevealed S.bob oid RevealCause.Ordinary (Projection.project oid gs))}}}
+      let told oid gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.Revealed (Revealed.MkRevealed S.bob oid RevealCause.Ordinary (Projection.project oid gs)), LoggedEvent.audience = Nothing}}}
           -- The Bears revealed and hidden again, the Forest revealed now, the Bolt never.
           (bears, forest) = case ids of
             b : f : _ -> ([b], [f])
