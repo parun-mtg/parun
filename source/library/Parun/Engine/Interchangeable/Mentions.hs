@@ -706,6 +706,8 @@ asCopyNames asking onAbility onEffect copy =
         CopyDomain.InZone _ -> mempty
         CopyDomain.InSlot _ -> mempty
         CopyDomain.FlipHalf -> mempty
+        CopyDomain.Named _ -> mempty
+        CopyDomain.AtRandom _ -> mempty
    in own <> Const.getConst (Children.asCopyChildren (copyVisitors asking onAbility onEffect) copy)
 
 attachRestrictionNames :: (Monoid r) => Asking r -> AttachRestriction.AttachRestriction -> r

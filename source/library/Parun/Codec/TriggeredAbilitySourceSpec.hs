@@ -15,6 +15,9 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Modal as Modal
@@ -24,6 +27,9 @@ import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerAudience as TriggerAudience
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -69,7 +75,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.delayed = Map.empty,
           TriggeredAbilitySource.acquisition = Acquisition.Own,
           TriggeredAbilitySource.printed = Nothing,
-          TriggeredAbilitySource.audience = Nothing
+          TriggeredAbilitySource.audience = Nothing,
+          TriggeredAbilitySource.asEnters = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
   -- CR 603.7a: the same record for an ability that fired from a delayed entry,
@@ -85,7 +92,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.delayed = Map.empty,
           TriggeredAbilitySource.acquisition = Acquisition.Own,
           TriggeredAbilitySource.printed = Nothing,
-          TriggeredAbilitySource.audience = Nothing
+          TriggeredAbilitySource.audience = Nothing,
+          TriggeredAbilitySource.asEnters = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"createdAt\":3} "
   -- CR 113.7a: the delayed declarations frozen as the ability triggered.
@@ -100,7 +108,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.delayed = Map.singleton (AbilityName.MkAbilityName (Text.pack "later")) ability,
           TriggeredAbilitySource.acquisition = Acquisition.Own,
           TriggeredAbilitySource.printed = Nothing,
-          TriggeredAbilitySource.audience = Nothing
+          TriggeredAbilitySource.audience = Nothing,
+          TriggeredAbilitySource.asEnters = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"delayed\":{\"later\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
   -- CR 607.5: an ability a copy effect gave its source, which is the one case
@@ -116,7 +125,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.delayed = Map.empty,
           TriggeredAbilitySource.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 4),
           TriggeredAbilitySource.printed = Nothing,
-          TriggeredAbilitySource.audience = Nothing
+          TriggeredAbilitySource.audience = Nothing,
+          TriggeredAbilitySource.asEnters = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"acquisition\":{\"type\":\"Copied\",\"value\":4}} "
   -- CR 612.1: the ability as printed, present only where a text change rewrote it.
@@ -131,7 +141,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.delayed = Map.empty,
           TriggeredAbilitySource.acquisition = Acquisition.Own,
           TriggeredAbilitySource.printed = Just ability,
-          TriggeredAbilitySource.audience = Nothing
+          TriggeredAbilitySource.audience = Nothing,
+          TriggeredAbilitySource.asEnters = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"printed\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
   Spec.it s "a triggered ability its controller alone is shown" $
@@ -145,6 +156,23 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.delayed = Map.empty,
           TriggeredAbilitySource.acquisition = Acquisition.Own,
           TriggeredAbilitySource.printed = Nothing,
-          TriggeredAbilitySource.audience = Just (TriggerAudience.MkTriggerAudience (Set.singleton (PlayerId.MkPlayerId 1)) (Just (CardName.MkCardName (Text.pack "Bear"))))
+          TriggeredAbilitySource.audience = Just (TriggerAudience.MkTriggerAudience (Set.singleton (PlayerId.MkPlayerId 1)) (Just (CardName.MkCardName (Text.pack "Bear")))),
+          TriggeredAbilitySource.asEnters = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"audience\":{\"seats\":[1],\"name\":\"Bear\"}} "
+  -- CR 113.2c: the other half of an "As ~ enters and at the beginning of your upkeep" ability.
+  Spec.it s "a triggered ability with an \"as enters\" half" $
+    CommonSpec.assertCodec
+      s
+      TriggeredAbilitySource.codec
+      TriggeredAbilitySource.MkTriggeredAbilitySource
+        { TriggeredAbilitySource.source = ObjectId.MkObjectId 6,
+          TriggeredAbilitySource.ability = ability,
+          TriggeredAbilitySource.createdAt = Nothing,
+          TriggeredAbilitySource.delayed = Map.empty,
+          TriggeredAbilitySource.acquisition = Acquisition.Own,
+          TriggeredAbilitySource.printed = Nothing,
+          TriggeredAbilitySource.audience = Nothing,
+          TriggeredAbilitySource.asEnters = Just (PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) Set.empty (Just (AbilityName.MkAbilityName (Text.pack "both"))))
+        }
+      " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"asEnters\":{\"effect\":{\"type\":\"EntryR\",\"value\":{\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"Tapped\"}}},\"name\":\"both\"}} "

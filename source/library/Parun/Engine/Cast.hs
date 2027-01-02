@@ -39,7 +39,6 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Leave as Event
-import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event

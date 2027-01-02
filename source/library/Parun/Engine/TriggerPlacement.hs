@@ -173,7 +173,8 @@ placeBorne srcId pending = do
                   -- stack. A delayed one belongs to none of the source's.
                   TriggeredAbilitySource.acquisition = Event.acquisitionOfPending gs pending,
                   TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility srcId gs ability,
-                  TriggeredAbilitySource.audience = PendingTrigger.audience pending
+                  TriggeredAbilitySource.audience = PendingTrigger.audience pending,
+                  TriggeredAbilitySource.asEnters = Projection.asEntersHalfOf (TriggeredAbility.name ability) srcId gs
                 }
           )
           Zone.Stack

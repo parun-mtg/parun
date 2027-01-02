@@ -1140,6 +1140,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 613.1f/607.2a/601.2f every named removal, exile reference or cost reduction names an ability its face declares, and every named ability is read" $ do
     let offenders = fmap fst (filter (Foldable.any abilityNameOffends . snd) pool)
     Spec.assertEqWith s "no dangling or unused ability names" (fmap (S.nameOf . Printing.card) offenders) []
+    -- The Zabulous Cosplayer's two halves are joined by name, so one of them
+    -- unnamed leaves the other's read by nothing.
+    cosplayer <- fmap S.combinedFace (S.printingOf s registry "The Zabulous Cosplayer")
+    let unnamed = cosplayer {Face.triggeredAbilities = fmap (\t -> t {TriggeredAbility.name = Nothing}) (Face.triggeredAbilities cosplayer)}
+    Spec.assertEqWith s "The Zabulous Cosplayer's halves, and its replacement alone" (fmap (abilityNameOffends . CardSpec.survey) [cosplayer, unnamed]) [False, True]
   -- The case above's exile half in every position a pile can be written --
   -- a Quantity, a Filter and a CR 601.3 permission pool -- on a fixture whose
   -- one activated ability is named "warden". Each pile naming "warden" is
@@ -3318,7 +3323,11 @@ abilityNameOffends surveyed =
       targeted = Set.map fst targetedSlots
       declaresTarget (name, slot) = Foldable.any (\t -> TriggeredAbility.name t == Just name && Map.member slot (Modal.allTargetSlots (TriggeredAbility.modal t))) (Face.triggeredAbilities face)
       held = namedHasAbilityReads surveyed
-      readNames = Set.unions [removed, activatedOnly, targeted, held, ignoredAbilityNames face, namedGrantedActivationCriteria face]
+      readNames = Set.unions [removed, activatedOnly, targeted, held, ignoredAbilityNames face, namedGrantedActivationCriteria face, sharedHalves]
+      -- CR 113.2c: a triggered ability and a replacement sharing a name are one
+      -- "As ~ enters and ..." ability, which Projection.asEntersHalfOf and
+      -- Event.Copy.ownAbility join by it.
+      sharedHalves = Set.intersection (Set.fromList (Maybe.mapMaybe TriggeredAbility.name (Face.triggeredAbilities face))) (Set.fromList (Maybe.mapMaybe PrintedReplacement.name (Face.replacementEffects face)))
       grantOffends ability =
         let granted = do
               Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)

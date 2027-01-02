@@ -24,6 +24,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Carry
+import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Library as Library
 import qualified Parun.Engine.Event.Mint as Mint
@@ -694,7 +695,7 @@ standInCopies :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 standInCopies pid gs =
   let held row = ExilePlayPermission.player (ActiveCopyCast.permission row) == pid
       standInRow g row =
-        let (oid, g1) = Mint.mintOutside pid (ActiveCopyCast.printing row) g
+        let (oid, g1) = Copy.mintOutside pid (ActiveCopyCast.printing row) g
          in g1
               { GameState.objects = Map.adjust (\o -> o {Object.playPermissions = [ActiveCopyCast.permission row]}) oid (GameState.objects g1),
                 GameState.copyStandIns = Map.insert oid (ActiveCopyCast.timestamp row) (GameState.copyStandIns g1)

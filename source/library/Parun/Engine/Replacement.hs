@@ -82,6 +82,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
@@ -3060,6 +3061,12 @@ entryAccess counting gs seat oid =
       asEntering copy = looking copy <> foldMap (\copied -> foldMap (row looking . snd) (Projection.replacementsOf Zone.Battlefield copied gs)) (copiable copy)
       looking copy = case AsCopy.among copy of
         CopyDomain.InZone Zone.Battlefield -> reading [OnBattlefield]
+        -- A card outside the game, which nothing on the board changes.
+        --
+        -- Unprinted: a named card with entry rows of its own, which the copy
+        -- would take on; Parun.EffectLintSpec's "a copy of a reference card"
+        -- keeps it out of card data.
+        CopyDomain.Named _ -> mempty
         _ -> touchesEverything
       copiable copy = case AsCopy.among copy of
         CopyDomain.InZone Zone.Battlefield -> GameState.battlefield gs
@@ -3708,8 +3715,8 @@ applyEntryShape source oid keywords shape gs =
 -- copy keeps the exception").
 --
 -- `this` is the resolving object's Parun.Types.Source, what CR 707.9a's "this
--- ability" points at. Nothing on the CR 707.5 entry road, where no printed card
--- writes those two words.
+-- ability" points at. Nothing on the CR 707.5 entry road, whose replacement is
+-- no object: Event.Copy.becomeCopyAs settles those two words first.
 --
 -- `own` is the subject's own copiable values, read off the board before this
 -- copy effect applied (CR 707.9c). Nothing on the CR 707.1 token road, where
@@ -3781,6 +3788,18 @@ copiesSubject effect =
         ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) -> onSubject asCopy
         _ -> False
 
+-- CR 614.5 / 707.9a: does the row make the object entering a copy that keeps
+-- the row's own ability ("except it has this ability")? What it keeps is the
+-- effect that has just had its one opportunity, not a new one the copy brought.
+keepsItself :: ReplacementEffect.ReplacementEffect card ability effect -> Bool
+keepsItself effect =
+  let isThis exception = case exception of
+        CopyException.GainThisAbility -> True
+        _ -> False
+   in case effect of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) -> Foldable.any (Foldable.any isThis . CopyClause.exceptions) (AsCopy.clauses asCopy)
+        _ -> False
+
 -- CR 707.5 / 614.12a: the objects an entering copy may choose. Members of the
 -- rewrite's domain matching its printed noun phrase, other than itself, minus
 -- anything entering in the same batch.
@@ -3818,6 +3837,8 @@ legalCopyTargets context batch filter_ among self gs =
         CopyDomain.InZone _ -> Projection.controllerOf self gs
         CopyDomain.InPile _ -> Projection.controllerOf self gs
         CopyDomain.FlipHalf -> Nothing
+        CopyDomain.Named _ -> Nothing
+        CopyDomain.AtRandom _ -> Nothing
       eligible oid =
         oid /= self
           && not (Set.member oid batch)
@@ -3834,6 +3855,9 @@ legalCopyTargets context batch filter_ among self gs =
            in Game.linkedPile (Filter.perspective context) Nothing (Count.readerAcquisition context src gs) pile src gs
         CopyDomain.InSlot slot -> Set.toAscList (Map.findWithDefault Set.empty slot (Filter.slotObjects context))
         CopyDomain.FlipHalf -> []
+        -- No object: Event.Copy.becomeCopyAs asks the reference.
+        CopyDomain.Named _ -> []
+        CopyDomain.AtRandom _ -> []
    in case among of
         -- Its own other half, which nothing chooses.
         CopyDomain.FlipHalf -> Monad.guard (Game.hasFlipHalf self gs) *> [self]
@@ -3849,6 +3873,8 @@ copyBoard among gs = case among of
   CopyDomain.InPile _ -> gs
   CopyDomain.InSlot _ -> gs
   CopyDomain.FlipHalf -> gs
+  CopyDomain.Named _ -> gs
+  CopyDomain.AtRandom _ -> gs
 
 -- CR 603.11 / 707.9g: the triggered ability linked to a replacement ("When
 -- you do, ..."). TriggerCondition.Reflexive: the entry's existence is the "you

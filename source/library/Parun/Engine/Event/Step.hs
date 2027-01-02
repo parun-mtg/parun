@@ -267,6 +267,10 @@ spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
 -- is what ends an answerer that always picks the same object. Another object's
 -- row is spent as it applies.
 --
+-- A row the copy keeps as "this ability" (Replacement.keepsItself) is no new
+-- effect, and stays spent.
+-- (copy/cr-614-5-the-zabulous-cosplayer-entering-picks-one-card)
+--
 -- A copy brings no abilities to an object whose text box an exchange replaced:
 -- layer 3 applies over the copy (CR 612.5, 613.1c), so none of its rows gets a
 -- second opportunity.
@@ -290,5 +294,8 @@ spentUnlessCopied before after candidate event applied =
         _ -> Nothing
       spent = spentWith candidate applied
    in case subject of
-        Just oid | copied oid -> Set.filter (not . ownRow oid) spent
+        Just oid
+          | copied oid ->
+              let kept = if ReplacementCandidate.source candidate == oid && Replacement.keepsItself (ReplacementCandidate.effect candidate) then spentWith candidate else id
+               in kept (Set.filter (not . ownRow oid) spent)
         _ -> spent

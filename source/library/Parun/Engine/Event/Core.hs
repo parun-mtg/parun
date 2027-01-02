@@ -812,7 +812,7 @@ apply settle batch applied batchPrevented candidate event =
             -- becomeCopyAs has judged CR 707.9f's conditions. The amount may
             -- name the object copied (Binding.copiedObject).
             Counters.takeBackCopyException oid
-            let framing = candidate {ReplacementCandidate.slots = Map.insert Binding.copiedObject (Set.singleton (Recipient.ToObject copied)) (ReplacementCandidate.slots candidate)}
+            let framing = candidate {ReplacementCandidate.slots = foldMap (Map.singleton Binding.copiedObject . Set.singleton . Recipient.ToObject) copied <> ReplacementCandidate.slots candidate}
             Foldable.for_ heldCounters $ \withCounters -> do
               gs2 <- State.get
               let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs2

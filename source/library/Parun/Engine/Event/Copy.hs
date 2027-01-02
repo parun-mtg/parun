@@ -6,6 +6,7 @@ module Parun.Engine.Event.Copy where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -35,6 +36,7 @@ import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CopyDomain as CopyDomain
+import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
@@ -48,6 +50,9 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -57,18 +62,20 @@ import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TokenCopy as TokenCopy
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 -- CR 707.5 / 707.4: the copying process an AsCopy rewrite performs, on each
 -- event class it rides (CR 614.1c, 614.1e, 701.3a). Answers the copied object,
--- the first of several (AsCopy.count), and the CR 707.9e counters of the clauses that applied, or Nothing where no
--- copy was made.
+-- the first of several (AsCopy.count) and none for a card of the Oracle
+-- reference, and the CR 707.9e counters of the clauses that applied, or Nothing
+-- where no copy was made.
 --
 -- `batch` is the entering siblings the offer excludes (CR 614.12a), empty for a
 -- turning-over or an attachment.
-becomeCopyAs :: Set.Set ObjectId.ObjectId -> ReplacementCandidate.ReplacementCandidate -> AsCopy.AsCopy (GrantedAbility.Type.GrantedAbility Card.Type.Card) (Effect.Type.Effect Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> ObjectId.ObjectId -> Game.Type.Game (Maybe (ObjectId.ObjectId, [WithCounters.WithCounters]))
+becomeCopyAs :: Set.Set ObjectId.ObjectId -> ReplacementCandidate.ReplacementCandidate -> AsCopy.AsCopy (GrantedAbility.Type.GrantedAbility Card.Type.Card) (Effect.Type.Effect Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Maybe ObjectId.ObjectId, [WithCounters.WithCounters]))
 becomeCopyAs batch candidate asCopy oid = do
   Replacement.consume (ReplacementCandidate.identity candidate)
   gs <- State.get
@@ -87,7 +94,8 @@ becomeCopyAs batch candidate asCopy oid = do
       -- replacement's source and handed to the Measures atom's EnclosingAmount
       -- operand (CR 400.7d).
       let context = Replacement.candidateContext gs candidate
-          bounded = context {Filter.slotAmount = const (AsCopy.amount asCopy >>= Quantity.evaluate (Projection.fullView gs) context gs (ReplacementCandidate.source candidate))}
+          amount = AsCopy.amount asCopy >>= Quantity.evaluate (Projection.fullView gs) context gs (ReplacementCandidate.source candidate)
+          bounded = context {Filter.slotAmount = const amount}
           eligible = Replacement.legalCopyTargets bounded batch (AsCopy.eligible asCopy) (AsCopy.among asCopy) oid gs
           -- CR 400.7: a card that has already moved beside this one is offered
           -- as the object it is now, the one a player can name.
@@ -105,6 +113,8 @@ becomeCopyAs batch candidate asCopy oid = do
             CopyDomain.InPile _ -> Prompt.ChooseCardFromAmong
             CopyDomain.InSlot _ -> Prompt.ChooseCardFromAmong
             CopyDomain.FlipHalf -> Prompt.ChooseCardFromAmong
+            CopyDomain.Named _ -> Prompt.ChooseCardFromAmong
+            CopyDomain.AtRandom _ -> Prompt.ChooseCardFromAmong
           -- CR 608.2h: a slot's object may have left since the resolution named
           -- it, and is copied as it last existed (Mystic Reflection's
           -- 2021-02-05 ruling). Every other domain's object is there by
@@ -116,6 +126,20 @@ becomeCopyAs batch candidate asCopy oid = do
             -- CR 710.1c: with the card's color and mana cost:
             -- docs/decisions/what-the-fire-penguin-makes-of-a-creature.md.
             CopyDomain.FlipHalf -> \src g -> Replacement.halfNaming src (copiedAlone (Projection.copiableCharacteristicsFlipped src g))
+            CopyDomain.Named _ -> copiedSnapshot
+            CopyDomain.AtRandom _ -> copiedSnapshot
+      -- CR 108.1: a card outside the game, which nobody chooses. One the
+      -- reference lacks, or a pool admitting none, makes no copy (CR 609.3).
+      outside <- case AsCopy.among asCopy of
+        CopyDomain.Named name -> Choice.admittedReferenceCard (AsCopy.eligible asCopy) amount name
+        CopyDomain.AtRandom pool -> do
+          names <- Game.ask (Prompt.ReferenceCards (AsCopy.eligible asCopy) amount Nothing (Just pool))
+          drawn <- Game.drawAmong Prompt.RandomCard (ListUtils.nubOrd names)
+          maybe (pure Nothing) (Choice.admittedReferenceCard (AsCopy.eligible asCopy) amount) drawn
+        CopyDomain.InZone _ -> pure Nothing
+        CopyDomain.InPile _ -> pure Nothing
+        CopyDomain.InSlot _ -> pure Nothing
+        CopyDomain.FlipHalf -> pure Nothing
       answer <-
         if not (AsCopy.optional asCopy)
           then -- A printed "choose" (Metamorphic Alteration) offers no
@@ -149,15 +173,18 @@ becomeCopyAs batch candidate asCopy oid = do
       others <- maybe (pure []) (\src -> more [src] (howMany - 1)) answer
       let chosen = answer >>= \src -> List.lookup src offered
           alsoChosen = Maybe.mapMaybe (\src -> List.lookup src offered) others
-      applying <- case chosen of
+          fromObject src2 g = Foldable.foldl' (\base src -> Projection.withTotal (copiedOf src (boardOf g)) base) (copiedOf src2 (boardOf g)) alsoChosen
+          -- What is copied: the object, if it is one, and its copiable values.
+          original = Monad.mplus (fmap (\src2 -> (Just src2, fromObject src2)) chosen) (fmap (\printingId -> (Nothing, outsideSnapshot controller printingId)) outside)
+      applying <- case original of
         Nothing -> pure []
-        Just src2 -> do
+        Just (mSrc2, valuesOn) -> do
           g0 <- State.get
           -- CR 707.9b: the exceptions are applied to the snapshot on the way
           -- in, so they are part of the copy's own copiable values.
           --
-          -- Nothing for "this ability": no printed replacement effect points at
-          -- itself (applyCopyExceptions).
+          -- "This ability" is the replacement's own row, settled by `keeping`,
+          -- so applyCopyExceptions is handed no ability object for it.
           --
           -- The object becoming the copy is this one (CR 707.5), or what it is
           -- attached to (CR 303.4m / 301.5f), and CR 707.9c's "retain their
@@ -170,11 +197,15 @@ becomeCopyAs batch candidate asCopy oid = do
           let copier = case AsCopy.recipient asCopy of
                 CopyRecipient.ThisObject -> oid
                 CopyRecipient.ItsHost -> Maybe.fromMaybe oid (Game.hostOf oid g0)
-              stampWith excepted = Replacement.applyCopyExceptions (ReplacementCandidate.source candidate) Nothing (Just (copiedSnapshot copier g0)) excepted (Foldable.foldl' (\base src -> Projection.withTotal (copiedOf src (boardOf g0)) base) (copiedOf src2 (boardOf g0)) alsoChosen)
+              stampWith excepted = Replacement.applyCopyExceptions (ReplacementCandidate.source candidate) Nothing (Just (copiedSnapshot copier g0)) excepted (valuesOn g0)
               -- CR 707.3: no stated ending, so the copiable values go onto
               -- the object itself, over any stored row (CR 613.7).
               stampOnto pc g = Game.supersedeStoredCopies (Set.singleton copier) g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setCopy pc (Object.bindings o)}) copier (GameState.objects g)}
-              clauses = AsCopy.clauses asCopy
+              kept = ownAbility candidate g0
+              keeping exception = case exception of
+                CopyException.GainThisAbility -> fmap CopyException.GainAbility kept
+                _ -> [exception]
+              clauses = fmap (\clause -> clause {CopyClause.exceptions = Foldable.concatMap keeping (CopyClause.exceptions clause)}) (AsCopy.clauses asCopy)
               -- CR 707.9f: judged on a board where the unconditional clauses
               -- are stamped and none of the conditional ones is. That reads
               -- "other exceptions" as the unconditional ones, which agrees with
@@ -182,7 +213,7 @@ becomeCopyAs batch candidate asCopy oid = do
               -- condition reads, as in all of data/cards. The source is this
               -- permanent, and Binding.copiedObject names what it copies.
               hypothetical = stampOnto (stampWith (foldMap CopyClause.exceptions (filter (Maybe.isNothing . CopyClause.condition) clauses))) g0
-              framing = candidate {ReplacementCandidate.slots = Map.insert Binding.copiedObject (Set.singleton (Recipient.ToObject src2)) (ReplacementCandidate.slots candidate)}
+              framing = candidate {ReplacementCandidate.slots = foldMap (Map.singleton Binding.copiedObject . Set.singleton . Recipient.ToObject) mSrc2 <> ReplacementCandidate.slots candidate}
               holds = Condition.holds (Projection.fullView hypothetical) (Replacement.candidateContext hypothetical framing) hypothetical copier
               applies clause = Foldable.all holds (CopyClause.condition clause)
               held = filter applies clauses
@@ -221,27 +252,67 @@ becomeCopyAs batch candidate asCopy oid = do
                     row = ActiveCopy.MkActiveCopy {ActiveCopy.source = oid, ActiveCopy.timestamp = ts, ActiveCopy.expiry = expiry, ActiveCopy.covers = covers, ActiveCopy.snapshot = stamped, ActiveCopy.turned = Nothing, ActiveCopy.up = Nothing}
                  in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.copyEffects = row : StoredEffects.copyEffects (GameState.stored g1)}}
           pure held
-      Foldable.for_ chosen $ \src2 -> do
+      Foldable.for_ original $ \(mSrc2, _) -> do
         -- CR 707.9g: a linked trigger an EARLIER copy effect on this object
         -- armed no longer triggers; then this row's own is armed, with the
         -- copied object bound for its effects.
         let linkedEarlier entry = DelayedTrigger.source entry == oid && Map.member Binding.copiedObject (DelayedTrigger.bindings entry)
         State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.delayedTriggers = Seq.filter (not . linkedEarlier) (StoredEffects.delayedTriggers (GameState.stored g))}})
         Foldable.for_ (Replacement.linkedTrigger (AsCopy.whenYouDo asCopy)) $ \linked ->
-          State.modify' (\g -> Delayed.armDelayed DelayedKind.Ordinary linked (Projection.delayedSnapshotOf oid g) oid (Game.acquisitionOf oid g) Nothing controller (Map.singleton Binding.copiedObject (Binding.toObject src2)) (Just TurnWindow.AnyTurn) Nothing g)
+          State.modify' (\g -> Delayed.armDelayed DelayedKind.Ordinary linked (Projection.delayedSnapshotOf oid g) oid (Game.acquisitionOf oid g) Nothing controller (foldMap (Map.singleton Binding.copiedObject . Binding.toObject) mSrc2) (Just TurnWindow.AnyTurn) Nothing g)
       -- CR 707.9e / 122.1: copied counters, read off the copied permanent as
       -- the copy is made, ride the printed rows' funnel and are taken back with
       -- them
       -- (docs/decisions/whether-dominion-saboteurs-copied-counters-are-a-cr-707-9e-exception.md).
       gs1 <- State.get
-      let countersFor src2 clause =
+      let countersFor mSrc2 clause =
             Maybe.maybeToList (CopyClause.counters clause)
               <> do
                 Monad.guard (CopyClause.copiedCounters clause)
+                src2 <- Maybe.maybeToList mSrc2
                 let copied = Projection.countersOn src2 (boardOf gs1)
                 Monad.guard (not (Map.null copied))
                 [WithCounters.MkWithCounters (fmap (Quantity.Type.Literal . toInteger) copied)]
-      pure (fmap (\src2 -> (src2, Foldable.concatMap (countersFor src2) applying)) chosen)
+      pure (fmap (\(mSrc2, _) -> (mSrc2, Foldable.concatMap (countersFor mSrc2) applying)) original)
+
+-- CR 113.2c / 707.9a: the ability a permanent's replacement row is, which "this
+-- ability" in its copy exceptions names: the row, and the triggered ability of
+-- its name, the other half of one printed "As ~ enters and at the beginning of
+-- your upkeep" (Projection.asEntersHalfOf reads it the other way).
+ownAbility :: ReplacementCandidate.ReplacementCandidate -> GameState.GameState -> [GrantedAbility.Type.GrantedAbility Card.Type.Card]
+ownAbility candidate gs =
+  let pc = Projection.projectWithLastKnown Map.empty (ReplacementCandidate.source candidate) gs
+      halves row =
+        GrantedAbility.Type.Replacement row
+          : fmap GrantedAbility.Type.Triggered (filter (\t -> Maybe.isJust (TriggeredAbility.name t) && TriggeredAbility.name t == PrintedReplacement.name row) (PC.triggeredAbilities pc))
+   in foldMap halves (Foldable.find ((== ReplacementCandidate.effect candidate) . PrintedReplacement.effect) (PC.replacementEffects pc))
+
+-- CR 707.13 / 400.11: a copy of this printing created outside the game, owned
+-- by the player told to create it (CR 112.2a), in no zone's membership.
+-- Object.zone holds Zone.Graveyard as a placeholder: the offer and cast road
+-- must read Game.zoneOf instead.
+mintOutside :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
+mintOutside pid printingId gs =
+  let (oid, gs1) = Game.freshObjectId gs
+      (ts, gs2) = Game.freshTimestamp gs1
+      obj = Object.new pid (Source.OfCardCopy printingId) Zone.Graveyard ts
+   in ( oid,
+        gs2
+          { GameState.objects = Map.insert oid obj (GameState.objects gs2),
+            GameState.outsideCopies = Set.insert oid (GameState.outsideCopies gs2)
+          }
+      )
+
+-- CR 707.2: the copiable values of this printing, read off a counterfactual
+-- board that is thrown away with the read.
+outsideSnapshot :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
+outsideSnapshot pid printingId gs = let (oid, board) = mintOutside pid printingId gs in copiedSnapshot oid board
+
+-- CR 707.2 / 712.8b: outsideSnapshot of the printing showing its face `name`.
+outsideSnapshotOf :: PlayerId.PlayerId -> CardName.CardName -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
+outsideSnapshotOf pid name printingId gs =
+  let (oid, board) = mintOutside pid printingId gs
+   in copiedSnapshot oid board {GameState.objects = Map.adjust (\o -> o {Object.face = Just name}) oid (GameState.objects board)}
 
 -- CR 707.2 / 202.3b / 202.3c: the copiable values a copy takes off the object it
 -- copies, a permanent's or a spell's: `copiedAlone` over `facedSnapshot`.

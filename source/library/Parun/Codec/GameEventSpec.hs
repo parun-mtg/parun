@@ -1010,7 +1010,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               TriggeredAbilitySource.delayed = Map.empty,
               TriggeredAbilitySource.acquisition = Acquisition.Own,
               TriggeredAbilitySource.printed = Nothing,
-              TriggeredAbilitySource.audience = Nothing
+              TriggeredAbilitySource.audience = Nothing,
+              TriggeredAbilitySource.asEnters = Nothing
             }
       )
       " {\"type\":\"TriggeredAbilityResolved\",\"value\":{\"source\":7,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"createdAt\":4}} "

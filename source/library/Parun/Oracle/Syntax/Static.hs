@@ -82,6 +82,7 @@ import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
@@ -106,6 +107,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyClause as CopyClause
+import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
@@ -2292,7 +2294,7 @@ arrival =
         EntryRewrite.WithCounters c -> fmap EntryRewrite.WithCounters (counting change c)
         EntryRewrite.EntersWith e -> fmap (\c -> EntryRewrite.EntersWith e {EntersWith.counters = c}) (traverse (counting change) (EntersWith.counters e))
         _ -> Nothing
-      copying = Grammar.choice [Grammar.exactly ("as a copy of " <> Reference.self) (EntryRewrite.AsCopy Copying.alike), Grammar.exactly "as a copy of enchanted creature" (EntryRewrite.AsCopy Copying.alike {AsCopy.eligible = Filter.IsHostOfSource})]
+      copying = Grammar.choice [Grammar.exactly ("as a copy of " <> Reference.self) (EntryRewrite.AsCopy Copying.alike), Grammar.exactly "as a copy of enchanted creature" (EntryRewrite.AsCopy Copying.alike {AsCopy.eligible = Filter.IsHostOfSource}), Grammar.exactly "as a copy of Thraben Inspector" (EntryRewrite.AsCopy Copying.alike {AsCopy.eligible = Filter.And [], AsCopy.among = CopyDomain.Named (CardName.MkCardName (Text.pack "Thraben Inspector"))})]
       make (r, rewrite) = case r of
         ObjectRef.EachMatching f -> Just (arriving f rewrite)
         _ -> Nothing
@@ -2308,6 +2310,7 @@ arrival =
    in Grammar.choice
         [ kind "each " Oracle.Filter.Singular " enters " " on it",
           kind "" Oracle.Filter.Plural " enter " " on them",
+          Scope.rarely (kind "" Oracle.Filter.Plural " enter the battlefield " " on them"),
           played
         ]
 

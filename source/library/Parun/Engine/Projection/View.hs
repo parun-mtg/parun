@@ -1121,7 +1121,7 @@ exceptedCardTypes mode stated current = case mode of
 -- exceptions reach by copying an animated Room, and no test builds that board.
 settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 settleCopyException this own exception = case exception of
-  CopyException.GainThisAbility -> foldMap (pure . CopyException.GainAbility) (this >>= thisAbility)
+  CopyException.GainThisAbility -> fmap CopyException.GainAbility (foldMap thisAbility this)
   -- A Room's copied halves never have it to lose, the effect being another
   -- card's.
   CopyException.LoseThisAbility -> []
@@ -1157,13 +1157,14 @@ settleCopyException this own exception = case exception of
   CopyException.NoManaCost -> [exception]
   CopyException.GainAbility _ -> [exception]
 
--- CR 707.9a: the ability "this ability" names; Nothing for a source that is no
+-- CR 707.9a: the ability "this ability" names, a triggered one with its "As ~
+-- enters" half, if any, after it (CR 113.2c); none for a source that is no
 -- ability.
-thisAbility :: Source.Source -> Maybe (GrantedAbility.GrantedAbility Card.Type.Card)
+thisAbility :: Source.Source -> [GrantedAbility.GrantedAbility Card.Type.Card]
 thisAbility this = case this of
-  Source.OfTrigger triggered -> Just (GrantedAbility.Triggered (TriggeredAbilitySource.ability triggered))
-  Source.OfAbility activated -> Just (GrantedAbility.Activated (keptActivated activated))
-  _ -> Nothing
+  Source.OfTrigger triggered -> GrantedAbility.Triggered (TriggeredAbilitySource.ability triggered) : foldMap (pure . GrantedAbility.Replacement) (TriggeredAbilitySource.asEnters triggered)
+  Source.OfAbility activated -> [GrantedAbility.Activated (keptActivated activated)]
+  _ -> []
 
 -- CR 607.1a / 707.9a: the activated ability GainThisAbility lets its holder
 -- keep, named as kept by it (Binding.keptAbility), so it stays linked to what
@@ -1336,20 +1337,15 @@ applyCopyException this own snapshot exception = case exception of
     snapshot {PC.keywords = Map.insertWith (+) (Keyword.withCost keyword (Just snapshot)) 1 (PC.keywords snapshot)}
   -- CR 707.9a: WHICH LIST is CR 113.3's classification of the carrier, never
   -- which ability it is. A spell, an emblem, CR 726.2's sourceless trigger and
-  -- the CR 707.5 entry road's Nothing have no ability to point at.
+  -- the CR 707.5 entry road's Nothing have no ability to point at. An "As ~
+  -- enters" half joins the replacement effects.
   --
   -- The ability written here still CONTAINS this exception, so the reference is
   -- self-renewing: the copy's own instance resolves next and points at itself
   -- again (data/scenarios/copy's Unstable Shapeshifter scenarios).
   --
-  -- Neither kind of ability is static, so CR 604.3a makes nothing here
-  -- characteristic-defining.
-  CopyException.GainThisAbility -> case this of
-    Just (Source.OfTrigger triggered) ->
-      snapshot {PC.triggeredAbilities = PC.triggeredAbilities snapshot <> [TriggeredAbilitySource.ability triggered]}
-    Just (Source.OfAbility activated) ->
-      snapshot {PC.activatedAbilities = PC.activatedAbilities snapshot <> [keptActivated activated]}
-    _ -> snapshot
+  -- CR 604.3a makes nothing here characteristic-defining.
+  CopyException.GainThisAbility -> Foldable.foldl' (\pc -> applyCopyException this own pc . CopyException.GainAbility) snapshot (foldMap thisAbility this)
   -- CR 707.9b: every instance of it, in the snapshot, so a copy of the copy
   -- lacks it too (CR 707.2;
   -- data/scenarios/copy/inchblade-companion-s-token-makes-no-token-of-its-own.json).
@@ -1386,8 +1382,9 @@ applyCopyException this own snapshot exception = case exception of
       snapshot {PC.staticAbilities = PC.staticAbilities snapshot <> [static]}
     GrantedAbility.Rules rules ->
       snapshot {PC.ruleAbilities = PC.ruleAbilities snapshot <> rules}
-    -- A regression fence: no printing's copy exception grants a quoted
-    -- replacement ability (MTGJSON 2026-08-23, `except ... has "If`, no hit).
+    -- Reached through GainThisAbility (The Zabulous Cosplayer); no printing's
+    -- copy exception quotes a replacement ability (MTGJSON 2026-08-23,
+    -- `except ... has "If`, no hit).
     GrantedAbility.Replacement replacement ->
       snapshot {PC.replacementEffects = PC.replacementEffects snapshot <> [replacement]}
     -- Into the COPIABLE list, not the granted one. A regression fence: no

@@ -2394,6 +2394,11 @@ declaredDelayedAbility source name gs =
 delayedSnapshotOf :: ObjectId.ObjectId -> GameState.GameState -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 delayedSnapshotOf source gs = PC.delayedAbilities (projectWithLastKnown Map.empty source gs)
 
+-- CR 113.2c: the "As ~ enters" half of a triggered ability of this name, which
+-- is the source's replacement row of the same name (The Zabulous Cosplayer).
+asEntersHalfOf :: Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> GameState.GameState -> Maybe (PrintedReplacement.PrintedReplacement Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))
+asEntersHalfOf named source gs = named >>= \name -> Foldable.find ((== Just name) . PrintedReplacement.name) (PC.replacementEffects (projectWithLastKnown Map.empty source gs))
+
 -- CR 603.7: the text an Effect.ArmDelayedTrigger stands for as `resolving`
 -- resolves: the one it carries (Game.carriedDelayedAbility), else its name in
 -- the declarations an ability object froze on the stack (CR 113.7a;

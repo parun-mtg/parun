@@ -775,10 +775,10 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
         CopyOriginal.Named _ -> outside gs
         CopyOriginal.ChosenName -> outside gs
         CopyOriginal.Defined _ -> outside gs
-        -- Unprinted: an effect making a permanent a copy of a random or chosen
-        -- reference card, where a played card becomes one (Dakkon Blackblade Avatar,
-        -- Cast.playedAsCopy); Parun.EffectLintSpec keeps it out of card data.
         CopyOriginal.AtRandom {} -> outside gs
+        -- Unprinted: an effect making a permanent a copy of a chosen reference
+        -- card, where a played card becomes one (Dakkon Blackblade Avatar,
+        -- Cast.playedAsCopy); Parun.EffectLintSpec keeps it out of card data.
         CopyOriginal.Choosing _ -> outside gs
   before <- State.get
   State.modify' $ \gs ->
