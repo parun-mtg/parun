@@ -1,0 +1,91 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ormacar, Relic Wraith",
+            "commander": true,
+            "label": "ormacar"
+          },
+          {
+            "card": "Alhammarret's Archive",
+            "commander": true,
+            "label": "archive"
+          },
+          {
+            "card": "Bolas's Citadel",
+            "label": "citadel"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 202.3: Ormacar, Relic Wraith is 6/6 beside its Precious, Alhammarret's Archive of mana value 5, and no larger for Bolas's Citadel, mana value 6, which is no commander",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$ormacar",
+          "power": 6,
+          "toughness": 6
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

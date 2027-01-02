@@ -1540,7 +1540,7 @@ withEvents events gs =
   gs
     { GameState.turn =
         (GameState.turn gs)
-          { TurnRegisters.events = Seq.fromList (zipWith (\n event -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = event}) [0 ..] events),
+          { TurnRegisters.events = Seq.fromList (zipWith (\n event -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = event, LoggedEvent.audience = Nothing}) [0 ..] events),
             TurnRegisters.scannedThrough = 0,
             TurnRegisters.damageScannedThrough = 0
           },
@@ -1631,7 +1631,7 @@ addRegenShield oid gs =
             ActiveReplacement.condition = Nothing,
             ActiveReplacement.rider = Nothing,
             ActiveReplacement.slots = Map.empty,
-            ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
+            ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Nothing Acquisition.Own Nothing
           }
    in addReplacement active gs1
 
@@ -1655,7 +1655,7 @@ addPlayerEffect expiry scope effect controller gs =
         ActivePlayerEffect.MkActivePlayerEffect
           { ActivePlayerEffect.source = ObjectId.MkObjectId 998,
             ActivePlayerEffect.controller = controller,
-            ActivePlayerEffect.choices = SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.empty, SourceChoices.subtype = Nothing, SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
+            ActivePlayerEffect.choices = SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.empty, SourceChoices.subtype = Nothing, SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.watermark = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
             ActivePlayerEffect.timestamp = ts,
             ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
             ActivePlayerEffect.expiry = expiry,
@@ -2066,7 +2066,7 @@ stubView table oid =
                 Filter.doubleFaced = False,
                 Filter.combined = False,
                 Filter.printing = Nothing,
-                Filter.textMarks = Nothing,
+                Filter.textBoxPrint = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,
                 Filter.ringBearerFor = Nothing,

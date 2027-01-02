@@ -53,6 +53,8 @@ data CastOffer = MkCastOffer
     additionalMana :: Maybe ManaCost.ManaCost,
     -- | CR 107.3b: X for a spell whose mana cost has {X}, cast at an alternative cost with none; Nothing for 0.
     x :: Maybe Natural.Natural,
+    -- | CR 700.2: how many more modes than printed the caster may choose for a modal spell.
+    additionalModes :: Natural.Natural,
     -- | CR 101.2 / 500.7: the spell cast can't cause its caster to take extra turns.
     withoutExtraTurns :: Bool
   }

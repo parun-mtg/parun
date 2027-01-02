@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124k: Wizard from Beyond lets a nonlegendary creature choose it, so beside the legendary Isamaru neither is designated",
+  "final": [
+    {
+      "Count": {
+        "card": "Wizard from Beyond",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Isamaru, Hound of Konda",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Wizard from Beyond",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

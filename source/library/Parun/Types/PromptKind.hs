@@ -23,6 +23,7 @@ data PromptKind
   | LookUpCard
   | ReferenceCards
   | ReferenceNames
+  | ReferenceWatermarks
   | ChooseDieResult
   | FlipCoin
   | CallCoin

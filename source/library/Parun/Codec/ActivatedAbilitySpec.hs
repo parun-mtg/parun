@@ -36,6 +36,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Optionality as Optionality
@@ -97,6 +98,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
               )
               (ModeSelection.ChooseExactly 1)
               ModeMemory.NoMemory
+              ModeListing.Bulleted
               Seq.empty
           )
           [ActivationRestriction.SorcerySpeed]
@@ -120,7 +122,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.PayLife (CostAmount.Fixed 2)] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])]
           []
           Nothing
-          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
           []
           (Activator.Related PlayerRelation.You)
           Nothing
@@ -141,7 +143,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           []
           []
           Nothing
-          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
           []
           (Activator.Related PlayerRelation.You)
           Nothing
@@ -163,7 +165,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           []
           []
           Nothing
-          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
           [ ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Combat CombatStep.DeclareAttackers)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
             ActivationRestriction.AttackedThisStep
           ]
@@ -187,7 +189,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           []
           []
           Nothing
-          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
           [ActivationRestriction.SorcerySpeed]
           (Activator.Related PlayerRelation.You)
           Nothing
@@ -209,7 +211,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           []
           []
           Nothing
-          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
           []
           (Activator.Related PlayerRelation.You)
           Nothing
@@ -231,7 +233,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           []
           []
           (Just (DefinedX.MkDefinedX (Quantity.Literal 2) Nothing))
-          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
           []
           (Activator.Related PlayerRelation.You)
           Nothing
@@ -252,7 +254,7 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           []
           []
           Nothing
-          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+          (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
           []
           (Activator.Related PlayerRelation.You)
           Nothing

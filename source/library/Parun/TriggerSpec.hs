@@ -558,7 +558,7 @@ delayedSpec s registry =
           let armed = castWave tidalWave island
               ended = Bookkeeping.nextEventGroup (GameState.bookkeeping armed)
               lapsedState = Expiry.dropAtCleanup (withExpiry (Just Expiry.Type.AtCleanup) armed)
-              began group = [LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = GameEvent.StepBegan (StepBegan.MkStepBegan endStep S.alice)}]
+              began group = [LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = GameEvent.StepBegan (StepBegan.MkStepBegan endStep S.alice), LoggedEvent.audience = Nothing}]
               gather logged = fst (S.runPureWith S.identityAnswer lapsedState (Event.delayedPending logged lapsedState))
               (inAction, retired) = gather (began ended)
               (afterAction, _) = gather (began (EventGroup.next ended))
@@ -582,7 +582,7 @@ delayedSpec s registry =
               lost amount = GameEvent.LifeLost (LifeChange.MkLifeChange S.bob amount True (Just LifeLossCause.ByEffect) Nothing)
               milled cards = GameEvent.Milled (Milled.MkMilled S.bob cards)
               group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
-              fired = fst (fst (S.runPureWith S.identityAnswer gs (Event.delayedPending (fmap (LoggedEvent.MkLoggedEvent group) [lost 2, milled two, lost 4, milled one]) gs)))
+              fired = fst (fst (S.runPureWith S.identityAnswer gs (Event.delayedPending (fmap (LoggedEvent.logged group) [lost 2, milled two, lost 4, milled one]) gs)))
           Spec.assertEqWith s "one per loss, and one for both mills" (fmap (foldMap (fmap LoggedEvent.event . NonEmpty.toList) . PendingTrigger.firedBy) fired) [[lost 2], [milled two, milled one], [lost 4]]
           Spec.assertEqWith s "each loss reads its own amount, the mill the batch's" (fmap (Binding.amountOf Binding.eventAmount . PendingTrigger.bindings) fired) [Just 2, Just 3, Just 4]
         -- Engine.placeOne merges a delayed ability's placement-time bindings over

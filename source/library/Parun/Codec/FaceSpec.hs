@@ -85,6 +85,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -153,6 +154,7 @@ minimalModal =
     (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
     (ModeSelection.ChooseExactly 1)
     ModeMemory.NoMemory
+    ModeListing.Bulleted
     Seq.empty
 
 -- | CR 603.6a's simplest trigger. The shape does not matter here, only that it

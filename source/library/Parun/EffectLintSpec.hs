@@ -1454,6 +1454,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
   PlayerEffect.KeepsJumpStartSpells -> False
+  PlayerEffect.MayChooseOneOrMoreModes -> False
   PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1547,6 +1548,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
   PlayerEffect.KeepsJumpStartSpells -> False
+  PlayerEffect.MayChooseOneOrMoreModes -> False
   PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -2087,9 +2089,10 @@ effectObjectRefs effect =
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
         -- Each question here has a gameplay scenario; Truth or Tale's pile
-        -- choice, Hew the Entwood's "any number" and Juggle the Performance's
-        -- random cards of a library are three.
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary], BindObjects.objects payload)]
+        -- choice, Hew the Entwood's "any number", Juggle the Performance's
+        -- random cards of a library and Barce, Friend Finder's "one of your
+        -- commanders" are four.
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary, ChosenAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         -- The scenario
         -- sajis-torrent-taps-a-random-number-of-creatures-its-caster-picks

@@ -150,6 +150,7 @@ codec =
           Arm.nullary "OneCommanderInCommandZone" PlayerEffect.OneCommanderInCommandZone,
           Arm.nullary "BargainsAnyPermanent" PlayerEffect.BargainsAnyPermanent,
           Arm.nullary "KeepsJumpStartSpells" PlayerEffect.KeepsJumpStartSpells,
+          Arm.nullary "MayChooseOneOrMoreModes" PlayerEffect.MayChooseOneOrMoreModes,
           Arm.payload "SacrificesInterchangeably" (Common.set CardType.codec) PlayerEffect.SacrificesInterchangeably (\x -> case x of PlayerEffect.SacrificesInterchangeably y -> Just y; _ -> Nothing),
           Arm.payload "MaximumLifeTotal" Common.natural PlayerEffect.MaximumLifeTotal (\x -> case x of PlayerEffect.MaximumLifeTotal y -> Just y; _ -> Nothing),
           Arm.payload "DontLoseUnspentMana" unspentMana (uncurry PlayerEffect.DontLoseUnspentMana) (\x -> case x of PlayerEffect.DontLoseUnspentMana y z -> Just (y, z); _ -> Nothing),
@@ -236,6 +237,7 @@ tagOf x = case x of
   PlayerEffect.OneCommanderInCommandZone -> "OneCommanderInCommandZone"
   PlayerEffect.BargainsAnyPermanent -> "BargainsAnyPermanent"
   PlayerEffect.KeepsJumpStartSpells -> "KeepsJumpStartSpells"
+  PlayerEffect.MayChooseOneOrMoreModes -> "MayChooseOneOrMoreModes"
   PlayerEffect.SacrificesInterchangeably {} -> "SacrificesInterchangeably"
   PlayerEffect.MaximumLifeTotal {} -> "MaximumLifeTotal"
   PlayerEffect.DontLoseUnspentMana {} -> "DontLoseUnspentMana"

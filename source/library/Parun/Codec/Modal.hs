@@ -7,6 +7,7 @@ import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.Clause as Clause
 import qualified Parun.Codec.Mode as Mode
+import qualified Parun.Codec.ModeListing as ModeListing
 import qualified Parun.Codec.ModeMemory as ModeMemory
 import qualified Parun.Codec.ModeSelection as ModeSelection
 import qualified Parun.JsonCodec.Codec as Codec
@@ -15,6 +16,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 
@@ -38,6 +40,7 @@ codec cardCodec abilityCodec =
           <$> Fields.required "modes" (Common.seq (Mode.codec cardCodec abilityCodec)) Modal.modes
           <*> Fields.defaulted "selection" defaultSelection ModeSelection.codec Modal.selection
           <*> Fields.defaulted "memory" ModeMemory.NoMemory ModeMemory.codec Modal.memory
+          <*> Fields.defaulted "listing" ModeListing.Bulleted ModeListing.codec Modal.listing
           <*> Fields.defaulted "shared" Seq.empty (Common.seq (Clause.codec cardCodec abilityCodec)) Modal.shared
 
 -- | CR 700.2i: a pawprint selection lists one weight per printed mode.

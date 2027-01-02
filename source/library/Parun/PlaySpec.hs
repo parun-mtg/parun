@@ -155,7 +155,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "a run of one player's draws is told as one" $ do
     gs <- started s registry
-    let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False (ObjectId.MkObjectId 1)))
+    let drew pid n = LoggedEvent.logged (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False (ObjectId.MkObjectId 1)))
         view = PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
     Spec.assertEqWith s "told" (filter (Text.isInfixOf (Text.pack " draws ")) (told view)) [Text.pack "Player 2 draws 2 cards.", Text.pack "Player 1 draws a card.", Text.pack "Player 2 draws a card."]
 
@@ -230,7 +230,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "read first in turn 1" (snd (Log.unseen Wording.unnamed Map.empty begun)) (take 5 (snd (Log.unseen Wording.unnamed Map.empty opening)) <> drawn)
 
   Spec.it s "CR 104.3a a log read past where a player leaving takes the game back to tells what came instead" $ do
-    let entry n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n)
+    let entry n = LoggedEvent.logged (EventGroup.MkEventGroup n)
         drew pid = GameEvent.Drew (Drew.MkDrew pid 1 False (ObjectId.MkObjectId 1))
         viewed logged = (PlayerView.viewFor (Viewpoint.Seat S.alice) S.threePlayerGame) {PlayerView.Type.begun = True, PlayerView.Type.witnessed = logged}
         kept = [entry 0 (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice)), entry 1 (drew S.alice)]
@@ -621,7 +621,7 @@ witnessing :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> GameState.Game
 witnessing logged gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.events = Seq.fromList logged}}
 
 inOneGroup :: [GameEvent.GameEvent] -> [LoggedEvent.LoggedEvent]
-inOneGroup = fmap (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0))
+inOneGroup = fmap (LoggedEvent.logged (EventGroup.MkEventGroup 0))
 
 -- Every entry the view says its seat witnessed, as sentences.
 told :: PlayerView.Type.PlayerView -> [Text.Text]
