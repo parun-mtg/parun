@@ -189,6 +189,7 @@ import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollAdjustment as RollAdjustment
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -656,8 +657,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
 caused :: Resolution.Resolution -> Game.Type.Game a -> Game.Type.Game a
 caused resolution body = do
   cause <- State.gets (Common.causeOf resolution)
+  rolls <- State.gets (Common.rollCauseOf resolution)
   -- Forced, as the log keeps it and a thunk of it would hold the state.
-  seq cause (Event.causedBy (Just cause) body)
+  seq cause (Event.causedBy (Just cause) (Event.rollingFor rolls body))
 
 -- One effect, applied, wrapped in the window CR 607.2a's link is filed from.
 --
@@ -692,9 +694,10 @@ applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ 
   runReplacementEffects runSubgame
   -- CR 608.2c: what this instruction ended or returned.
   Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
-  -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
-  -- battlefield, observed before the next one reads the turn order.
-  State.modify' PlayerEffect.sampleTurnOrder
+  -- CR 101.4 / 401.2 / 611.3a: a Topsy Turvy or a Welcome to Australia this
+  -- instruction put onto or took off the battlefield, observed before the next
+  -- one reads the turn order or a library.
+  State.modify' PlayerEffect.sampleStatics
   -- CR 401.6: a revealed top card this instruction covered, re-minted before
   -- the next one can uncover it.
   State.modify' Event.settleShown
@@ -793,6 +796,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.LoseGame payload -> Zones.loseGame resolution payload
   Effect.WinGame payload -> Zones.winGame resolution payload
   Effect.ResetCommanderTax payload -> Zones.resetCommanderTax resolution payload
+  Effect.BecomeStartingPlayer payload -> Damage.becomeStartingPlayer resolution payload
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
   Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
@@ -1365,10 +1369,12 @@ performHandAction runSubgame source player =
 -- | CR 701.52a: roll a six-sided die to visit this player's Attractions.
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
-  rolled <- rollOne runSubgame pid 6
+  -- The visit and not what called for it:
+  -- docs/decisions/what-caused-a-die-an-ability-rolls-to-visit.md.
+  rolled <- Event.rollingFor (Just RollCause.Visiting) (rollOne runSubgame pid 6)
   Foldable.for_ rolled $ \result -> do
     visited <- State.gets (Attraction.visited pid result)
-    let settled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing}
+    let settled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing, DieResult.cause = Just RollCause.Visiting}
     -- CR 610.4: "until you roll a 3 or less while rolling to visit".
     State.modify' (MoveDuration.markRolled settled)
     State.modify' (Event.recordEvent (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = settled, VisitRoll.visited = visited}))

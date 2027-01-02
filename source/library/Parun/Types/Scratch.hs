@@ -27,6 +27,7 @@ import qualified Parun.Types.OwedDraw as OwedDraw
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Removal as Removal
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 
@@ -46,6 +47,8 @@ data Scratch = MkScratch
     causing :: !(Maybe Cause.Cause),
     -- | CR 601.2h / 602.2b: the spell or ability whose cost is being paid, not in `causing`.
     payingFor :: !(Maybe Cause.Cause),
+    -- | CR 706.1: what a die rolled now is rolled for, as Parun.Types.DieResult's `cause` records it.
+    rollCause :: !(Maybe RollCause.RollCause),
     -- | CR 701.8a / 701.21a / 701.25a: the object a destruction, sacrifice or surveil is moving.
     removing :: !(Maybe (ObjectId.ObjectId, Removal.Removal)),
     -- | CR 616.1: what a state-based check moves, by the source contesting it; Nothing if kept.

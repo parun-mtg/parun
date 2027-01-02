@@ -78,25 +78,35 @@ startingHandSize pid gs =
 -- `owners` is in turn order from the starting player, regrouped by team under
 -- the shared team turns option (CR 805.3a, 805.3b).
 --
+-- The cards already in a hand here began the game there (Rift; deckActions). Each
+-- is one card fewer drawn, now and at every mulligan, which shuffles back every
+-- other card (its rulings of 2019-11-12).
+--
 -- CR 805.3a's mulligan declarations within the starting team come in seat
 -- order: teammates consult and all mulligans happen together, so the order
 -- changes no player's options.
 openingHands :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 openingHands perform seated = do
   owners <- State.gets (byTurn seated)
+  begun <- State.gets (\gs -> Map.fromList (fmap (\pid -> (pid, Set.fromList (Game.zoneMembers Zone.Hand pid gs))) owners))
   -- CR 103.5. A short library sets drewFromEmpty here, and the flag survives the
   -- loop -- CR 728.3 / 730.3.
   Foldable.for_
     owners
     ( \pid -> Restart.forPlayer pid () $ do
-        n <- State.gets (startingHandSize pid)
+        n <- State.gets (cardsDrawn begun pid)
         Monad.replicateM_ (Natural.toIntSaturating n) (drawOpeningCard pid)
     )
   -- A player can leave at any question from here on (CR 104.3a).
   Restart.from (additionalHands owners)
-  mulliganRounds perform Map.empty owners
+  mulliganRounds perform begun Map.empty owners
   -- CR 103.6: the opening-hand window, after the WHOLE CR 103.5 process.
   openingHandActions perform owners
+
+-- CR 103.5: how many cards this player draws for an opening hand, those in
+-- `begun` making up the rest of it.
+cardsDrawn :: Map.Map PlayerId.PlayerId (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> Numeric.Natural.Natural
+cardsDrawn begun pid gs = Natural.minusSaturating (startingHandSize pid gs) (Natural.length (Map.findWithDefault Set.empty pid begun))
 
 -- CR 805.3a / 805.3b: these seats, in turn order, regrouped by team under the
 -- shared team turns option.
@@ -300,8 +310,8 @@ deckActions perform seated = Restart.from $ do
     ()
 
 -- CR 103.5. `deciding` is the players who have NOT yet kept: keeping is terminal.
-mulliganRounds :: HandActionPerformer.HandActionPerformer -> Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> [PlayerId.PlayerId] -> Game.Type.Game ()
-mulliganRounds perform counts deciding = do
+mulliganRounds :: HandActionPerformer.HandActionPerformer -> Map.Map PlayerId.PlayerId (Set.Set ObjectId.ObjectId) -> Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> [PlayerId.PlayerId] -> Game.Type.Game ()
+mulliganRounds perform begun counts deciding = do
   -- CR 103.5: `deciding` keeps the turn order of the original `owners`. A player
   -- whose hand is already zero cannot mulligan and is treated as Keep without
   -- being asked.
@@ -328,8 +338,8 @@ mulliganRounds perform counts deciding = do
       -- CR 103.5 takes every mulligan simultaneously. parun is sequential;
       -- because a hand is hidden information, applying them in turn order is
       -- observably equivalent.
-      counts2 <- Foldable.foldlM takeMulligan counts mulliganers
-      mulliganRounds perform counts2 mulliganers
+      counts2 <- Foldable.foldlM (takeMulligan begun) counts mulliganers
+      mulliganRounds perform begun counts2 mulliganers
 
 -- CR 103.5: the bottomed count is what the offer promised, the number
 -- takeMulligan bottoms.
@@ -374,12 +384,12 @@ offerFor counts pid gs =
 
 -- CR 103.5. The RAW count is what goes back into the map, since it is what CR
 -- 103.5c subtracts FROM.
-takeMulligan :: Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> PlayerId.PlayerId -> Game.Type.Game (Map.Map PlayerId.PlayerId Numeric.Natural.Natural)
-takeMulligan counts pid = Restart.forPlayer pid counts $ do
+takeMulligan :: Map.Map PlayerId.PlayerId (Set.Set ObjectId.ObjectId) -> Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> PlayerId.PlayerId -> Game.Type.Game (Map.Map PlayerId.PlayerId Numeric.Natural.Natural)
+takeMulligan begun counts pid = Restart.forPlayer pid counts $ do
   handIds <- State.gets (Game.zoneMembers Zone.Hand pid)
-  Foldable.for_ handIds (\oid -> Event.changeZone Settle.none oid Zone.Library)
+  Foldable.for_ (filter (\oid -> Set.notMember oid (Map.findWithDefault Set.empty pid begun)) handIds) (\oid -> Event.changeZone Settle.none oid Zone.Library)
   Event.shuffleLibrary pid
-  handSize <- State.gets (startingHandSize pid)
+  handSize <- State.gets (cardsDrawn begun pid)
   Monad.replicateM_ (Natural.toIntSaturating handSize) (drawOpeningCard pid)
   -- The SAME offer the declaration prompt reported -- offerFor is a pure
   -- function of `counts`, `pid` and the seat roster, none of which the redraw

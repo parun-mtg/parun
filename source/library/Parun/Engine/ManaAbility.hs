@@ -496,6 +496,7 @@ manaProduced effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
@@ -730,6 +731,7 @@ playerChoice effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
@@ -977,6 +979,7 @@ settles effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
@@ -1271,6 +1274,7 @@ movesLibraryCard effect = case effect of
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
+  Effect.BecomeStartingPlayer {} -> False
   Effect.RemoveCommanderDamage {} -> False
   Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False

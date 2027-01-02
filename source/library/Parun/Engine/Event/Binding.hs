@@ -86,7 +86,6 @@ import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
-import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.Discarded as Discarded
@@ -137,6 +136,9 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Revealed as Revealed
+import qualified Parun.Types.RollKind as RollKind
+import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
@@ -718,9 +720,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   (TriggerCondition.CausedBy narrowed, _) ->
     maybe id (Binding.setCausingController . Cause.controller) (causeOf event) $
       eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you (CausedBy.condition narrowed) event
-  -- CR 706.2: the number the condition compared.
-  (TriggerCondition.PlayerRollsResult _, GameEvent.DieResultSettled settled) -> Binding.setEventAmount (DieResult.result settled) Map.empty
-  (TriggerCondition.PlayerRollsResult _, GameEvent.RolledToVisit rolled) -> Binding.setEventAmount (DieResult.result (VisitRoll.rolled rolled)) Map.empty
+  -- CR 706.2: the number the condition compared, and what the die was rolled
+  -- for.
+  (TriggerCondition.PlayerRollsResult _, GameEvent.DieResultSettled settled) -> Binding.setDieResult settled Map.empty
+  (TriggerCondition.PlayerRollsResult _, GameEvent.RolledToVisit rolled) -> Binding.setDieResult (VisitRoll.rolled rolled) Map.empty
   -- The CR 701/702 keyword-action conditions and CR 705.2's FlipsCoin reach
   -- this fallthrough deliberately: no card reads what their events name beyond
   -- the bearer or CR 109.5's "you". CR 603.12's Reflexive admits no event at
@@ -1397,8 +1400,11 @@ eventBindingSlots cond = case cond of
   TriggerCondition.PlayerCommitsCrime _ -> Set.singleton Binding.triggerPlayer
   TriggerCondition.PlayerExpends _ -> Set.empty
   TriggerCondition.PlacesSticker _ -> Set.singleton Binding.became
-  -- CR 706.2's number, on every event the condition admits (eventBindings' arm).
-  TriggerCondition.PlayerRollsResult _ -> Set.singleton Binding.eventAmount
+  -- CR 706.2's number, on every event the condition admits (eventBindings' arm),
+  -- and what a roll to visit is always rolled for.
+  TriggerCondition.PlayerRollsResult t
+    | RollTrigger.roll t == RollKind.ToVisit -> Set.fromList [Binding.eventAmount, Binding.rolledToVisit]
+    | otherwise -> Set.singleton Binding.eventAmount
   TriggerCondition.Visit -> Set.empty
   TriggerCondition.ChaosEnsues -> Set.empty
   TriggerCondition.DaytimeChanges _ -> Set.empty
@@ -1679,6 +1685,9 @@ eventBindingSlotsSometimes cond = case cond of
   -- CR 706.2's highest result of a numbered roll and its results' total; the
   -- planar die has neither (CR 901.9d).
   TriggerCondition.PlayerActs t | PlayerActed.action (PlayerActsTrigger.acted t) == PlayerAction.RollDice -> Set.fromList [Binding.eventAmount, Binding.rollTotal]
+  -- CR 706.1: what the die was rolled for, which a final result alone records.
+  TriggerCondition.PlayerRollsResult t
+    | RollTrigger.roll t == RollKind.AnyRoll && RollTrigger.reading t == RollReading.FinalResult -> Set.fromList [Binding.rolledFor, Binding.rolledToVisit]
   TriggerCondition.BecomesTargeted c -> snd (becomesTargetedSlots c)
   -- The holder, whichever got the counters, and the kinds, which only a
   -- permanent's counters bind (objectCounterKind).

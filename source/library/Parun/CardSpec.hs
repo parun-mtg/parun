@@ -1119,6 +1119,7 @@ playerRefPositions =
         ("exchange-zones", Effect.ExchangeZones (ExchangeZones.MkExchangeZones (plantedPlayer "xz") ZonePair.HandAndGraveyard), [plantedPlayer "xz"]),
         ("lose-game", Effect.LoseGame (plantedPlayer "lg"), [plantedPlayer "lg"]),
         ("win-game", Effect.WinGame (plantedPlayer "wg"), [plantedPlayer "wg"]),
+        ("become-starting-player", Effect.BecomeStartingPlayer (plantedPlayer "bs"), [plantedPlayer "bs"]),
         ("reset-commander-tax", Effect.ResetCommanderTax (plantedPlayer "rt"), [plantedPlayer "rt"]),
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.EachMatching (Filter.Type.And [])) (plantedPlayer "cd")), [plantedPlayer "cd"]),
         ("remove-from-game", Effect.RemoveFromGame (RemoveFromGame.FromSideboard (plantedPlayer "rg") 3), [plantedPlayer "rg"]),
@@ -2792,6 +2793,8 @@ reservedSlots =
         Binding.eventAmount,
         Binding.offeredDamage,
         Binding.rollTotal,
+        Binding.rolledFor,
+        Binding.rolledToVisit,
         Binding.thoseKinds,
         Binding.paidMana,
         Binding.preventedDamageSource,
@@ -4630,7 +4633,8 @@ modificationFilters amounts modification = case modification of
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
   Modification.FixPowerToughness {} -> []
-  Modification.ExchangeTextBoxes -> []
+  Modification.MoveTextBoxes _ -> []
+  Modification.HasExiledTextBoxes -> []
   -- CR 612.7's filter is card text like GainEnchant's slot, and is swept.
   Modification.AddNamesMatching f -> unframed [f]
   Modification.SetName _ -> []
@@ -4986,6 +4990,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> []
   PlayerEffect.OneCommanderInCommandZone -> []
   PlayerEffect.BargainsAnyPermanent -> []
+  PlayerEffect.SacrificesInterchangeably {} -> []
   PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
   -- CR 500.5 carries a ManaFilter, not a Filter: the set it names is MANA, and
@@ -5058,6 +5063,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
   PlayerEffect.DrawsFrom _ -> []
   PlayerEffect.TurnOrderReversed -> []
+  PlayerEffect.LibraryTurnedOver -> []
   PlayerEffect.DrawsDuringDrawSteps _ -> []
   PlayerEffect.EntriesTrigger e -> EntriesTrigger.entrants e : EntriesTrigger.bearers e : Maybe.maybeToList (EntriesTrigger.tapping e)
   PlayerEffect.BearersTrigger e -> [BearersTrigger.bearers e]
@@ -5435,6 +5441,7 @@ damageRewriteFilters rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> []
   DamageRewrite.TurnFaceUp -> []
   DamageRewrite.AlsoToSourceController -> []
+  DamageRewrite.AddDieRoll _ -> []
   DamageRewrite.HealSourceFirst -> []
 
 -- CR 707.2: the permanent a copying token row names (Mirrormind Crown's
@@ -6205,6 +6212,7 @@ effectFilters effect = case effect of
   Effect.LoseGame {} -> []
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
+  Effect.BecomeStartingPlayer {} -> []
   Effect.RemoveCommanderDamage x -> frame SourceHostFramed (objectRefFilters (RemoveCommanderDamage.commanders x))
   Effect.RemoveFromGame x -> case x of
     RemoveFromGame.Objects ref -> frame SourceHostFramed (objectRefFilters ref)
@@ -7371,22 +7379,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 604.3 / 604.3a: a static ability is flagged characteristic-defining,
   -- which the projection applies first in its layer (CR 613.3), exactly when
   -- it has the rule's shape: it defines only its own subtypes (criteria 1 and
-  -- 3), unconditionally (criterion 5), and functions in every zone (CR 604.3).
+  -- 3), or its names, which Omnipresent Impostor's ruling (2024-11-08) adds to
+  -- them, unconditionally (criterion 5), and functions in every zone (CR 604.3).
   -- Both ways, so an unflagged "is also a ..." cannot fall back to timestamps.
   Spec.it s "CR 604.3a a static ability is characteristic-defining exactly when it has the rule's shape" $ do
     ps <- S.allPrintings s corpus
     let flagged = filter StaticAbility.characteristicDefining . Face.staticAbilities
-        definesSubtype m = case m of
+        definesItsOwn m = case m of
           Modification.CreatureSubtype {} -> True
           Modification.LandSubtype {} -> True
           Modification.Subtype {} -> True
           Modification.AddEverySubtype _ -> True
+          Modification.AddNamesMatching _ -> True
           _ -> False
         shaped sa =
           StaticAbility.affected sa == Affected.MatchingAnywhere Filter.Type.IsSource
             && Maybe.isNothing (StaticAbility.condition sa)
             && StaticAbility.functionsFrom sa == Set.fromList [minBound .. maxBound]
-            && Foldable.all definesSubtype (StaticAbility.modifications sa)
+            && Foldable.all definesItsOwn (StaticAbility.modifications sa)
         mismatched sa = StaticAbility.characteristicDefining sa /= shaped sa
         offenders = filter (anyFace (Foldable.any mismatched . Face.staticAbilities) . Printing.card) ps
         abilities = Foldable.concatMap (overFaces flagged . Printing.card) ps

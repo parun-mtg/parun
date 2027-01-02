@@ -945,22 +945,22 @@ filteredWaivers value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
--- Every rule permission in a card's encoding waiving CR 122.2 for anything but
+-- Every rule permission in a card's encoding waiving `waiver` for anything but
 -- the object it is on, wherever that is.
-foreignCounterLoss :: Value.Value -> [Value.Value]
-foreignCounterLoss value = case value of
+foreignWaiver :: RuleWaiver.RuleWaiver -> Value.Value -> [Value.Value]
+foreignWaiver waiver value = case value of
   Value.Object o ->
-    let own = Codec.encode RulePermission.Codec.codec (RulePermission.MkRulePermission (Affected.MatchingAnywhere Filter.Type.IsSource) Nothing RuleWaiver.CounterLoss Nothing Nothing)
-        waivesLoss v = case v of
-          Value.Object inner -> Foldable.elem (Codec.encode RuleWaiver.Codec.codec RuleWaiver.CounterLoss) (fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack "waives") (Object.unwrap inner)))
+    let own = Codec.encode RulePermission.Codec.codec (RulePermission.MkRulePermission (Affected.MatchingAnywhere Filter.Type.IsSource) Nothing waiver Nothing Nothing)
+        waivesIt v = case v of
+          Value.Object inner -> Foldable.elem (Codec.encode RuleWaiver.Codec.codec waiver) (fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack "waives") (Object.unwrap inner)))
           _ -> False
         here = do
           p <- Object.unwrap o
           Monad.guard (String.unwrap (Pair.name p) == Text.pack "rulePermissions")
           Value.Array a <- [Pair.value p]
-          filter (\v -> waivesLoss v && v /= own) (Array.unwrap a)
-     in here <> Foldable.concatMap (foreignCounterLoss . Pair.value) (Object.unwrap o)
-  Value.Array a -> Foldable.concatMap foreignCounterLoss (Array.unwrap a)
+          filter (\v -> waivesIt v && v /= own) (Array.unwrap a)
+     in here <> Foldable.concatMap (foreignWaiver waiver . Pair.value) (Object.unwrap o)
+  Value.Array a -> Foldable.concatMap (foreignWaiver waiver) (Array.unwrap a)
   Value.String _ -> []
   Value.Null _ -> []
   Value.Boolean _ -> []
@@ -6696,19 +6696,19 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = base {Face.rulePermissions = fmap misfile (Face.rulePermissions base)}
     Spec.assertEqWith s "the Saddlebrute's own reach is accepted" (Foldable.length (found base)) 0
     Spec.assertEqWith s "a misfiled reach is seen" (Foldable.length (found planted)) 1
-  -- Parun.Engine.RulePermission.keepsCounters asks the moving object's own rows
-  -- alone, in every zone, so a card writing a CounterLoss waiver over anything
-  -- but itself everywhere would keep fewer counters than it says.
-  Spec.it s "CR 122.2 no card keeps the counters on another object" $ do
-    skullbriar <- S.printingOf s registry "Skullbriar, the Walking Grave"
-    let found = foreignCounterLoss . CardSpec.encodeFace
-        offenders = fmap fst (filter (not . Foldable.all (Foldable.null . foreignCounterLoss . CardSpec.surveyedEncoding) . snd) pool)
+  -- Parun.Engine.RulePermission.keepsCounters and foundInAnySearch each ask one
+  -- object's own rows alone, in every zone, so a card writing either waiver
+  -- over anything but itself everywhere would do less than it says.
+  Foldable.for_ [("CR 122.2 no card keeps the counters on another object", "Skullbriar, the Walking Grave", RuleWaiver.CounterLoss), ("CR 701.23a no card lets a search find another card", "Omnipresent Impostor", RuleWaiver.SearchedQuality)] $ \(title, name, waiver) -> Spec.it s title $ do
+    bearer <- S.printingOf s registry name
+    let found = foreignWaiver waiver . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . Foldable.all (Foldable.null . foreignWaiver waiver . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no rule permission does" (fmap (S.nameOf . Printing.card) offenders) []
-    -- Not vacuous: Skullbriar's waiver widened, or confined to the battlefield, is seen.
+    -- Not vacuous: the bearer's waiver widened, or confined to the battlefield, is seen.
     let over affected permission = permission {RulePermission.affected = affected}
-        base = S.combinedFace skullbriar
+        base = S.combinedFace bearer
         planted affected = base {Face.rulePermissions = fmap (over affected) (Face.rulePermissions base)}
-    Spec.assertEqWith s "Skullbriar's own is accepted" (Foldable.length (found base)) 0
+    Spec.assertEqWith s "the bearer's own is accepted" (Foldable.length (found base)) 0
     Spec.assertEqWith s "one over creatures is seen" (Foldable.length (found (planted (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Creature))))) 1
     Spec.assertEqWith s "one of the battlefield alone is seen" (Foldable.length (found (planted (Affected.Matching Filter.Type.IsSource)))) 1
   -- The rejecting direction, which no pool card exercises -- hand-built,

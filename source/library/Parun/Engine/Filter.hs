@@ -126,6 +126,7 @@ import qualified Parun.Types.PrintedFact as PrintedFact
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
+import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -660,6 +661,9 @@ data View = MkView
     -- characteristic (CR 109.3) and not copiable (CR 707.2). Nothing for a
     -- candidate with no card of its own, or face down.
     printing :: Maybe Printing.Printing,
+    -- The marks its text box bears (CR 207.2) where an effect moved one (CR
+    -- 612.5), else Nothing, for `printing`'s own.
+    textMarks :: Maybe (Set.Set PrintingMark.PrintingMark),
     -- | CR 122.1: the counters on the candidate, counted per kind. Not a
     -- characteristic (CR 109.3).
     --
@@ -1030,6 +1034,7 @@ nobodyView =
       doubleFaced = False,
       combined = False,
       printing = Nothing,
+      textMarks = Nothing,
       -- CR 122.1: a player's counters are Player.counters, read by
       -- Quantity.PlayerCounters. This field is the OBJECT half.
       counters = Map.empty,
@@ -2483,13 +2488,30 @@ reachesTapping reach tapping = case reach of
   ProhibitedCost.WithoutTapSymbol -> not tapping
 
 -- Filter.Printed's question of the printing a card is: False of a card made by
--- name alone, which has neither an identity nor facts.
-printedAs :: PrintedFact.PrintedFact -> Printing.Printing -> Bool
-printedAs fact held = case fact of
-  PrintedFact.InSet code -> fmap PrintingIdentity.set (Printing.identity held) == Just code
-  PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity (Printing.facts held) == Just rarity
-  PrintedFact.Bordered border -> fmap PrintingFacts.border (Printing.facts held) == Just border
-  PrintedFact.Marked mark -> Foldable.any (Set.member mark . PrintingFacts.marks) (Printing.facts held)
+-- name alone, which has neither an identity nor facts. A mark of the text box
+-- is asked of the one the candidate has now.
+printedAs :: PrintedFact.PrintedFact -> View -> Bool
+printedAs fact view =
+  let identified = printing view >>= Printing.identity
+      facts = printing view >>= Printing.facts
+   in case fact of
+        PrintedFact.InSet code -> fmap PrintingIdentity.set identified == Just code
+        PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity facts == Just rarity
+        PrintedFact.Bordered border -> fmap PrintingFacts.border facts == Just border
+        PrintedFact.Marked mark
+          | Just marks <- textMarks view, inTextBox mark -> Set.member mark marks
+          | otherwise -> Foldable.any (Set.member mark . PrintingFacts.marks) facts
+
+-- CR 207.2: is this mark something the text box holds?
+inTextBox :: PrintingMark.PrintingMark -> Bool
+inTextBox mark = case mark of
+  PrintingMark.FlavorText -> True
+  PrintingMark.ReminderText -> True
+  PrintingMark.RetroFrame -> False
+  PrintingMark.BoosterFun -> False
+  PrintingMark.Playtest -> False
+  PrintingMark.ForeignLanguage -> False
+  PrintingMark.Acorn -> False
 
 -- A pure fold over the Filter tree that never inspects which effect produced
 -- it. Exhaustive, not over Parun.Engine.Children: an interpreter, every atom
@@ -3196,7 +3218,7 @@ matches context view predicate = case predicate of
   Filter.Transformed -> transformed view
   Filter.IsDoubleFaced -> doubleFaced view
   Filter.IsCombined -> combined view
-  Filter.Printed fact -> Foldable.any (printedAs fact) (printing view)
+  Filter.Printed fact -> printedAs fact view
   -- CR 602.1 with CR 605.1a's classification, applied by the builder that holds
   -- the abilities. A live read: a land Humility has stripped stops matching at
   -- once, and CR 702.29b's and CR 702.77b's abilities are in the list.
@@ -3656,6 +3678,18 @@ manaValueThresholds predicate = case predicate of
   Filter.IsModal -> []
   Filter.WouldCounterSpell -> []
   Filter.HasInsetFrame _ -> []
+
+-- The predicate with any of these card types admitted where it asks for one of
+-- them, the rest of it standing. A denied type ("noncreature") asks for
+-- nothing, and a type inside an atom describes some other object, so neither
+-- is widened.
+interchanging :: Set.Set CardType.CardType -> Filter.Filter keyword -> Filter.Filter keyword
+interchanging types predicate = case predicate of
+  Filter.HasCardType t | Set.member t types -> Filter.Or (fmap Filter.HasCardType (Set.toAscList types))
+  Filter.And fs -> Filter.And (fmap (interchanging types) fs)
+  Filter.Or fs -> Filter.Or (fmap (interchanging types) fs)
+  Filter.Unwritten f -> Filter.Unwritten (interchanging types f)
+  _ -> predicate
 
 -- CR 701.23b vs CR 701.23d: does this predicate state a QUALITY? A search whose
 -- filter states one may find fewer cards than it asks for. CR 118.8c's "cards
