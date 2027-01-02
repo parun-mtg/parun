@@ -209,7 +209,7 @@ data Filter keyword
     HasChosenSubtype ChoiceReading.ChoiceReading
   | -- | CR 205.2a: it has the card type the source chose at this ordinal; False where none is.
     HasChosenCardType ChoiceOrdinal.ChoiceOrdinal
-  | -- | CR 607.2d: its printing has the watermark, set or artist the source chose (ObjectChoices.printed); False where none is.
+  | -- | CR 607.2d: its printing has the value of this quality the source chose (ObjectChoices.printed); False where none is.
     HasChosenPrinted PrintedQuality.PrintedQuality
   | -- | CR 607.2a / 607.2b: it is a card in exile in one of the source's linked piles.
     IsExiledWithSource ExiledPile.ExiledPile

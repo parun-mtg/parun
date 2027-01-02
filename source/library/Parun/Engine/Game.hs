@@ -951,13 +951,15 @@ lookUpChosenName :: CardName.CardName -> Game.Game CardName.CardName
 lookUpChosenName name = name <$ lookUpCard name
 
 -- CR 108.1: `lookUpChosenName`'s lookup, answering the printing the reference
--- gave, which CR 707.13's copy is made from. Nothing where it gave none.
+-- gave, which CR 707.13's copy is made from. Nothing where it gave none. A
+-- reference pick names a card whose name fetches another by its
+-- Card.lookupName.
 lookUpCard :: CardName.CardName -> Game.Game (Maybe PrintingId.PrintingId)
 lookUpCard name = do
   found <- ask (Prompt.LookUpCard name)
   case found of
     Just card
-      | Maybe.isJust (Card.faceNamed name card) -> do
+      | Maybe.isJust (Card.faceNamed name card) || name == Card.lookupName card -> do
           gs <- State.get
           let (pid, gs1) = intern (Printing.ofCard card) gs
           State.put gs1 {GameState.bookkeeping = (GameState.bookkeeping gs1) {Bookkeeping.lookedUp = Set.insert pid (Bookkeeping.lookedUp (GameState.bookkeeping gs1))}}

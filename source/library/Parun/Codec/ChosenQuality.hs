@@ -72,6 +72,11 @@ codec keywordCodec =
           (,)
             <$> Fields.defaulted "ordinal" ChoiceOrdinal.First ChoiceOrdinal.codec fst
             <*> Fields.defaulted "among" Nothing (Common.maybe Common.text) snd
+      printed =
+        Fields.object $
+          (,)
+            <$> Fields.required "quality" PrintedQuality.codec fst
+            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty Common.text)) snd
       exiledCard =
         Fields.object $
           (,)
@@ -89,7 +94,7 @@ codec keywordCodec =
           Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing),
           Arm.payload "CardName" (Filter.codec keywordCodec) ChosenQuality.CardName (\x -> case x of ChosenQuality.CardName y -> Just y; _ -> Nothing),
           Arm.payload "Keyword" (Filter.codec keywordCodec) ChosenQuality.Keyword (\x -> case x of ChosenQuality.Keyword y -> Just y; _ -> Nothing),
-          Arm.payload "Printed" PrintedQuality.codec ChosenQuality.Printed (\x -> case x of ChosenQuality.Printed y -> Just y; _ -> Nothing),
+          Arm.payload "Printed" printed (uncurry ChosenQuality.Printed) (\x -> case x of ChosenQuality.Printed quality among -> Just (quality, among); _ -> Nothing),
           Arm.payload "RandomCard" (Filter.codec keywordCodec) ChosenQuality.RandomCard (\x -> case x of ChosenQuality.RandomCard y -> Just y; _ -> Nothing)
         ]
 

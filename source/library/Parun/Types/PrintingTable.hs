@@ -9,8 +9,10 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintingArt as PrintingArt
+import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingMark as PrintingMark
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SetEntry as SetEntry
 
 -- | MTGJSON's printings of the pool's cards, as data/printings.json holds
@@ -67,8 +69,9 @@ originallyAmong table codes =
 releasesAmong :: PrintingTable -> Set.Set Text.Text -> Map.Map Text.Text SetEntry.SetEntry
 releasesAmong table = Map.filter (not . SetEntry.digital) . Map.restrictKeys (sets table)
 
--- | Every value of the quality in the table, by the word a player chooses it by:
--- a watermark or an artist by itself, and a set's code by its name
+-- | Every value of the quality, by the word a player chooses it by: each
+-- watermark or artist in the table by itself, each set's code by its name, and
+-- each border and rarity there is, by its word
 -- (docs/decisions/what-a-watermark-is-and-which-may-be-chosen.md,
 -- docs/decisions/what-an-expansion-symbol-is-and-which-set-may-be-chosen.md,
 -- docs/decisions/which-artists-may-be-chosen.md).
@@ -77,3 +80,5 @@ choosable quality table = case quality of
   PrintedQuality.Watermark -> Map.fromSet id (foldMap (Set.fromList . Maybe.mapMaybe PrintingEntry.watermark . Map.elems) (printings table))
   PrintedQuality.Set -> Map.fromList (fmap (\(code, set) -> (SetEntry.name set, code)) (Map.toList (sets table)))
   PrintedQuality.Artist -> Map.fromSet id (Foldable.fold (PrintingArt.credits (art table)))
+  PrintedQuality.Border -> Map.fromSet id (Set.fromList (fmap PrintingBorder.word [minBound .. maxBound]))
+  PrintedQuality.Rarity -> Map.fromSet id (Set.fromList (fmap Rarity.word [minBound .. maxBound]))

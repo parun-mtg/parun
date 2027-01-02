@@ -220,15 +220,16 @@ referenceNames gs reading predicate =
 -- | CR 108.1: Prompt.ReferenceCards' answer over the reference's cards: the
 -- first-face name of each the filter admits, with a printing in the set where
 -- the pick names one, a reprint's included. Parun.Scenario answers it so too.
--- Implementation-defined: a variant (Card.variant) whose name fetches another
--- card is left out, since the pick is fetched back by that name.
+-- A variant (Card.variant) whose name fetches another card is a card of its own,
+-- by its Card.lookupName.
 referenceCards :: PrintingTable.PrintingTable -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Maybe Integer -> Maybe Text.Text -> [Card.Type.Card] -> [CardName.CardName]
 referenceCards table gs predicate amount set cards =
-  let plain = Set.fromList (Foldable.concatMap (Foldable.toList . Card.combinedNames) (filter (Maybe.isNothing . Card.Type.variant) cards))
-      named = Face.name . NonEmpty.head . Card.Type.faces
-      fetched' card = Maybe.isNothing (Card.Type.variant card) || Set.notMember (named card) plain
+  let plain = Set.fromList (Foldable.concatMap (Foldable.toList . Card.combinedNames) (filter Card.ownsName cards))
+      named card =
+        let name = Face.name (NonEmpty.head (Card.Type.faces card))
+         in if Card.ownsName card || Set.notMember name plain then name else Card.lookupName card
       within = maybe (const True) (\code -> flip Set.member (PrintingTable.cardsIn code table) . Card.cardKey) set
-   in fmap named (filter (\card -> within card && fetched' card && Projection.referenceAdmits (Game.teams gs) amount predicate card) cards)
+   in fmap named (filter (\card -> within card && Projection.referenceAdmits (Game.teams gs) amount predicate card) cards)
 
 -- A registry's answer, its failure handed to the host's handler.
 fetched :: (Monad m) => (InvalidCorpus.InvalidCorpus -> m a) -> m (Either InvalidCorpus.InvalidCorpus a) -> m a

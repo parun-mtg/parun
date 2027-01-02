@@ -356,8 +356,9 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     found <- maybe (pure Nothing) (admittedReferenceCard cards Nothing) drawn
     Foldable.for_ found $ \printingId -> State.modify' (Game.recordChoice Chosen.Card acquisition (const (Just printingId)) oid)
     pure (fmap AnnouncedChoice.MkName (Maybe.maybeToList (drawn <* found)))
-  ChosenQuality.Printed printed -> do
-    known <- Game.ask (Prompt.ReferencePrinted printed)
+  ChosenQuality.Printed printed among -> do
+    every <- Game.ask (Prompt.ReferencePrinted printed)
+    let known = maybe every (Map.restrictKeys every . Set.fromList . NonEmpty.toList) among
     picked <- Game.chooseAmong (\decider who -> Prompt.ChooseWord decider who oid) chooser (Map.keys known)
     Foldable.for_ (picked >>= flip Map.lookup known) $ \value -> State.modify' (Game.recordChoice Chosen.Printed acquisition (Just . Map.insert printed value . Maybe.fromMaybe Map.empty) oid)
     pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList picked))
@@ -418,7 +419,7 @@ secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.ExiledCard {} -> []
   ChosenQuality.CardName _ -> []
   ChosenQuality.Keyword _ -> []
-  ChosenQuality.Printed _ -> []
+  ChosenQuality.Printed {} -> []
   ChosenQuality.RandomCard _ -> []
 
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
@@ -550,5 +551,5 @@ restoreQuality quality acquisition oid before = case quality of
      in Game.markChosenExile mine (Set.lookupMin marked) gs
   ChosenQuality.CardName _ -> Game.restoreChoice Chosen.Names acquisition oid before
   ChosenQuality.Keyword _ -> Game.restoreChoice Chosen.Keyword acquisition oid before
-  ChosenQuality.Printed _ -> Game.restoreChoice Chosen.Printed acquisition oid before
+  ChosenQuality.Printed {} -> Game.restoreChoice Chosen.Printed acquisition oid before
   ChosenQuality.RandomCard _ -> Game.restoreChoice Chosen.Card acquisition oid before

@@ -65,7 +65,11 @@ throughout. Rules only: the incidents behind them are in git history.
   `variant`, its set's name, `playtest` or `Plane`, which its file, its printings and its
   legalities are keyed by (`Parun.Engine.Card.cardKey`): `Joven and Chandler
   (Unknown Event)` is `joven-and-chandler-unknown-event.json`. `parun ingest`
-  stamps no text on it, so check its text by hand.
+  stamps no text on it, so check its text by hand. The cards an un-set prints
+  under one name are all variants, each by the letter of its collector number
+  (`ineffable-blessing-c.json`), and a bare name is `a`; `parun ingest` fails on
+  one whose text is none of the name's. A reprint without the letter goes in
+  `printings.jq`'s `reprinted`.
 
 - A card is read from its Oracle text before it is hand-written: `parun read
   CANDIDATES (NAME | @FILE | --set CODE)...`, CANDIDATES being the

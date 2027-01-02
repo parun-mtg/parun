@@ -179,7 +179,7 @@ data Prompt r where
   -- (CR 612.7), since the projection that reads the answer cannot ask, and by a
   -- random card name (CR 201.4).
   ReferenceNames :: NameReading.NameReading -> Filter.Filter Keyword.Keyword -> Prompt [CardName.CardName]
-  -- | Every watermark, set or artist in the reference's printing table, each by the word it is chosen by.
+  -- | Every value of a printed quality (PrintingTable.choosable), each by the word it is chosen by.
   ReferencePrinted :: PrintedQuality.PrintedQuality -> Prompt (Map.Map Text.Text Text.Text)
   -- | CR 706.4: which of a roll's results the roller uses, an index in roll order.
   --

@@ -531,6 +531,12 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     plain <- violationsNamed checkerNamed s registry "commander" [("Joven and Chandler", 1)] []
     Spec.assertBool s (Foldable.notElem (Violation.NotLegalCard (nameOf "Joven and Chandler")) plain) "not the MBC card"
 
+  Spec.it s "CR 100.2a / 201.2a the variants an un-set letters are one name to the copy limit" $ do
+    found <- violationsNamed checkerNamed s registry "vintage" [("Ineffable Blessing", 2), ("Ineffable Blessing (b)", 2), ("Ineffable Blessing (c)", 1), ("Forest", 55)] []
+    Spec.assertBool s (Foldable.elem (copies "Ineffable Blessing" 5) found) ("five of four: " <> show found)
+    four <- violationsNamed checkerNamed s registry "vintage" [("Ineffable Blessing", 2), ("Ineffable Blessing (b)", 2), ("Forest", 56)] []
+    Spec.assertBool s (Foldable.notElem (copies "Ineffable Blessing" 4) four) ("four of four: " <> show four)
+
   Spec.it s "CR 113.6n: Gleemox is banned in every format, one without a pool included" $ do
     let deck = [("Gleemox", 1), ("Mountain", 59)] :: [(String, Natural.Natural)]
         banned = Violation.BannedCard (nameOf "Gleemox")
