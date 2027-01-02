@@ -636,6 +636,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       PlayerEffect.TargetsAtRandom
       " {\"type\":\"TargetsAtRandom\"} "
+  -- CR 205.3 / Enroll in the Coalition.
+  Spec.it s "HasSubtype" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.HasSubtype (Subtype.Listed ListedSubtype.Flagbearer))
+      " {\"type\":\"HasSubtype\",\"value\":\"Flagbearer\"} "
   -- CR 701.23 / Opposition Agent.
   Spec.it s "ExilesFoundWhileSearching" $
     CommonSpec.assertCodec

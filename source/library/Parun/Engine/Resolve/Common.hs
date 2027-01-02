@@ -2760,8 +2760,8 @@ causable act performer resolution gs candidates = case PlayerEffect.forbiddenCau
 -- CR 101.2 / 608.2d: may this resolution have `act` performed on `oid`? By the
 -- player the act's rule names: a permanent's controller sacrifices it (CR
 -- 701.21a), a card's owner discards it (CR 701.9a), and an effect's controller
--- exiles (Event.exileProhibited). A destruction (CR 702.12b) and a designation
--- ask only the permanent.
+-- exiles (Event.exileProhibited) and destroys, where the permanent can be
+-- destroyed (CR 702.12b). A designation asks only the permanent.
 mayBeActedOn :: CausedAct.CausedAct -> Resolution.Resolution -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayBeActedOn act resolution oid gs =
   let by performer = not (Foldable.null (causable act performer resolution gs [oid]))
@@ -2769,7 +2769,7 @@ mayBeActedOn act resolution oid gs =
         CausedAct.Discard -> Foldable.all (by . Object.owner) (Game.lookupObject oid gs)
         CausedAct.Sacrifice -> not (ObjectRestriction.cantBeSacrificed oid gs) && Foldable.all by (Projection.controllerOf oid gs)
         CausedAct.Exile -> by (Resolution.controller resolution)
-        CausedAct.Destroy -> Event.destructible oid gs
+        CausedAct.Destroy -> Event.destructible oid gs && by (Resolution.controller resolution)
         CausedAct.Designate designation -> mayGainDesignation designation oid gs
 
 -- CR 608.2d: can what a later instruction does with a chosen object be done to
@@ -3835,13 +3835,13 @@ effectIsImpossible asked resolution gs effect =
         Effect.RestartGame {} -> False
         Effect.ControlPlayerNext {} -> False
         Effect.ControlPlayerThisResolution {} -> False
-        -- CR 702.12b: nothing named or to choose from can be destroyed
+        -- CR 702.12b / 101.2: nothing named or to choose from can be destroyed
         -- (data/scenarios/cr-702-12b-floral-spuzzem-isn-t-offered-an-indestructible-artifact.json).
         -- A regeneration or umbra armor replaces the destruction (CR 701.8c),
         -- so it stays an option. An "all" destroys all it can, here none:
         -- docs/decisions/whether-destroying-all-of-only-indestructible-permanents-can-be-chosen.md.
         Effect.Destroy (Destroy.MkDestroy ref _ _ _ _) ->
-          let can oid = not (Foldable.null (Event.doomedAmong gs gs [oid]))
+          let can oid = not (Foldable.null (Event.doomedAmong (asCausedBy resolution gs) gs [oid]))
            in case ref of
                 ObjectRef.EachMatching _ -> False
                 ObjectRef.AttachedToBound _ -> False

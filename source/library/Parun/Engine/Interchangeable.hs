@@ -610,6 +610,7 @@ unread oid =
       Mentions.status = mempty,
       Mentions.ownStatus = mempty,
       Mentions.counter = const mempty,
+      Mentions.dice = mempty,
       Mentions.melded = id
     }
 

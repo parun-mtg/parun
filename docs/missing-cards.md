@@ -17,7 +17,6 @@ section 6 says what is out of scope and why.
 | Card | Sets | Status | Why not, or what it needs | Issue |
 | --- | --- | --- | --- | --- |
 | A Container of Booster Packs | UNK | Impossible | Opening a booster pack |  |
-| A Good Thing | CMB1, CMB2 | Not yet | Spells and abilities you control can't destroy, exile or target it, or make you sacrifice it | #16663 |
 | A Real Handful | UNF | Impossible | What a player says, does, knows or is |  |
 | Abbot of the Sacred Meeple | MB2 | Impossible | Another board game's rules |  |
 | Abian, Luvion Usurper | CMB1, CMB2 | Impossible | A player who is also a permanent, their life its loyalty |  |
@@ -178,7 +177,6 @@ section 6 says what is out of scope and why.
 | Elvish House Party | UNH | Impossible | The players' surroundings or belongings (the hour of the day) |  |
 | Emcee | UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Enolc, Perfect Clone | UNK | Not yet | A commander that is a copy of its partner commander, or is cast as though a copy of any of your commanders | #16714 |
-| Enroll in the Coalition | CMB1, CMB2 | Not yet | A player who is a Flagbearer | #16663 |
 | Enter the Eternities | YFRA | Impossible | Three pools of abilities to draft from, which no published list names |  |
 | Entirely Normal Armchair | UND, UST | Impossible | A physical act or object |  |
 | Erase (Not the Urza's Legacy One) | UNH | Not yet | A card's artist | #16625 |
@@ -449,7 +447,6 @@ section 6 says what is out of scope and why.
 | Pointy Finger of Doom | UND, UNH | Impossible | A physical act or object |  |
 | Polis the Planeshifter | UNK | Not yet | A random plane of the reference, whose abilities a permanent has, and its chaos ability run by an effect | #16727 |
 | Prismatic Wardrobe | UGL | Impossible | What a player says, does, knows or is |  |
-| Proper Laboratory Attire | UST | Not yet | Protection from what lets a player roll a die, a classification of abilities | #16689 |
 | Proposal | PCEL | Impossible | What a player says, does, knows or is |  |
 | Punctuate | UNH | Not yet | The punctuation marks in a text box | #16682 |
 | Pygmy Giant | UNH | Not yet | A number in a text box | #16682 |
@@ -692,7 +689,6 @@ section 6 says what is out of scope and why.
 | Ticking Mime Bomb | UNF | Impossible | People outside the game |  |
 | Time Machine | UNH | Impossible | An effect that waits for the next game |  |
 | Time Sidewalk | CMB1, CMB2 | Impossible | Token cards, as Bone Rattler and Gunk Slug want |  |
-| Tinfoil Helm | UNK | Not yet | Protection from hybrid mana, and a player with a conspiracy in the command zone | #16731 |
 | Toofer, Keeper of the Full Grip | MB2 | Not yet | Card advantage, each player's cards counted before a spell was cast and after it resolves | #16691 |
 | Topdeck the Halls | HHO | Impossible | Foils, promos and alternate frames or art |  |
 | Torn Between Heads | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

@@ -32,6 +32,7 @@ import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Devotion as Devotion
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Modal as Modal
@@ -2431,6 +2432,37 @@ characteristicsHaveAbility activated pc trait = case trait of
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (PC.triggeredAbilities pc)
   Just AbilityTrait.IsNotKeyword -> characteristicsHaveNonkeywordAbility pc
   Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (PC.activatedAbilities pc)
+  Just AbilityTrait.RollsDice -> Monoid.getAny (Mentions.projectedCharacteristicsNames Mentions.rollsDice (ownAbilities pc))
+
+-- CR 113.1a: a projection less the text that gives the object no ability now:
+-- its alternative characteristics (CR 710.2, 716.4, 723.2), a merged
+-- permanent's donors', whose abilities it holds itself (CR 702.140e), the words
+-- a text change replaced, and what CR 613.1f's wipe took from the lists no layer
+-- writes (characteristicsHaveAbility).
+ownAbilities :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+ownAbilities pc =
+  let current =
+        pc
+          { PC.flipped = Nothing,
+            PC.alternativeSpell = Nothing,
+            PC.prepare = Nothing,
+            PC.mergedDonors = [],
+            PC.exceptions = [],
+            PC.textChangedKeywords = Map.empty,
+            PC.rewordedKeywords = Map.empty
+          }
+   in if Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc)
+        then
+          current
+            { PC.staticAbilities = [],
+              PC.playerAbilities = [],
+              PC.ruleAbilities = mempty,
+              PC.specialActions = [],
+              PC.castingCosts = CastingCosts.none,
+              PC.castingRestrictions = [],
+              PC.delayedAbilities = Map.empty
+            }
+        else current
 
 -- Deworded counts as having none, though it has the abilities
 -- (docs/decisions/a-deworded-creature-still-has-its-abilities.md).

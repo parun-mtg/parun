@@ -2415,8 +2415,8 @@ selectionAdmitted kind reader requirements perspective seed source x slots sets 
         -- CR 802.2a: one defending player, whom the targets chose.
         && Foldable.all ((<= 1) . Set.size) (targetsChoseDefending source slots chosen gs)
 
--- CR 601.2c's requirements: does `chosen` obey as many of the effects saying an
--- object must be chosen (Parun.Engine.TargetRestriction.demands, Standard
+-- CR 601.2c's requirements: does `chosen` obey as many of the effects saying a
+-- Flagbearer, say, must be chosen (Parun.Engine.TargetRestriction.demands, Standard
 -- Bearer's) as any announcement `admitted` accepts? A slot another seat chooses
 -- (CR 115.1) does not count (data/scenarios/target's
 -- standard-bearer-counts-only-the-targets-the-bound-player-chooses). Nor does a
@@ -2442,9 +2442,9 @@ demandsObeyed kind requirements perspective source slots sets admitted chosen gs
   let rowsInForce = TargetRestriction.rows gs
       b = Snapshot.whole gs
       aimerView = (Projection.viewOfObjectGiven (Snapshot.projected b) (Snapshot.grants b) source gs) {Filter.controller = perspective}
-      required = TargetRestriction.demands (Snapshot.projected b) (Snapshot.grants b) rowsInForce kind requirements aimerView gs
+      required = TargetRestriction.demands (Snapshot.projected b) (Snapshot.grants b) (Snapshot.playerRowsOf b) rowsInForce kind requirements aimerView gs
       own = Map.keysSet (Map.filter (\slot -> Maybe.isNothing (TargetSlot.chooser slot) && not (TargetSelection.drawn (TargetSlot.selection slot))) slots)
-      met recipients = Foldable.length (filter (\demand -> Foldable.any demand (Maybe.mapMaybe Recipient.objectOf (Set.toList recipients))) required)
+      met recipients = Foldable.length (filter (\demand -> Foldable.any demand (Set.toList recipients)) required)
       score selection = met (Set.unions (Map.elems (Map.restrictKeys selection own)))
       held = score chosen
       ownSets = Map.restrictKeys sets own
@@ -2452,7 +2452,7 @@ demandsObeyed kind requirements perspective source slots sets admitted chosen gs
       joint = Map.keysSet (Map.filter (jointlyJudged declared) slots)
       signature recipient =
         ( if Foldable.any (\name -> Set.member name joint && Set.member recipient (Map.findWithDefault Set.empty name ownSets)) (Set.toList own) then Just recipient else Nothing,
-          fmap (\demand -> maybe False demand (Recipient.objectOf recipient)) required
+          fmap (\demand -> demand recipient) required
         )
       ranges = Map.fromSet (\name -> let n = Natural.length (Map.findWithDefault Set.empty name chosen) in (n, n)) own
       others = Map.withoutKeys chosen own

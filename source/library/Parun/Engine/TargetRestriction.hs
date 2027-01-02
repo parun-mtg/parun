@@ -11,8 +11,11 @@ module Parun.Engine.TargetRestriction where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Strict
+import qualified Data.Set as Set
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -22,12 +25,17 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TargetStance as TargetStance
+import qualified Parun.Types.Zone as Zone
 
 -- One prohibition or requirement in force, its affected set and aimers after CR
 -- 612.1's word swap.
@@ -81,18 +89,32 @@ stops pcs grants rowsInForce aimer requirements aimerView candidate gs =
     (binding TargetStance.CantBeChosen rowsInForce aimer requirements aimerView gs)
 
 -- CR 601.2c: the requirements such a spell or ability must obey, each as the test
--- of whether a chosen object meets it.
+-- of whether a chosen recipient meets it. A player meets one by the subtypes
+-- `rowsOf` gives them, and as though on the battlefield, which a requirement's
+-- own words may ask: any player's Flagbearer does, whichever effect requires one
+-- (Enroll in the Coalition's ruling of 2019-11-12).
 --
 -- CR 801.10: a requirement binds the choosing player only where that player is
 -- within the range of influence of the requiring permanent's controller
 -- (data/scenarios/target's
 -- standard-bearer-does-not-bind-a-player-outside-its-controller-s-range).
-demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [ObjectId.ObjectId -> Bool]
-demands pcs grants rowsInForce aimer requirements aimerView gs =
-  let reaches r = Foldable.and ((\you chooser -> Game.inRangeOf you chooser gs) <$> Projection.controllerOf (source r) gs <*> Filter.controller aimerView)
-   in fmap
-        (\r candidate -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
-        (filter reaches (binding TargetStance.OneMustBeChosen rowsInForce aimer requirements aimerView gs))
+demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> (PlayerId.PlayerId -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]) -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [Recipient.Recipient -> Bool]
+demands pcs grants rowsOf rowsInForce aimer requirements aimerView gs =
+  let inReach r pid = Foldable.all (\you -> Game.inRangeOf you pid gs) (Projection.controllerOf (source r) gs)
+      reaches r = Foldable.all (inReach r) (Filter.controller aimerView)
+      met r recipient = case (Recipient.playerOf recipient, Recipient.objectOf recipient) of
+        (Just pid, _) -> inReach r pid && namesPlayer r pid
+        (Nothing, Just oid) -> Projection.affectsOn pcs grants (source r) oid (affected r) gs
+        (Nothing, Nothing) -> False
+      namesPlayer r pid = case (Set.null (subtypesOf pid), affected r) of
+        (False, Affected.Matching f) ->
+          Filter.matches
+            (Projection.sourceContext gs (Projection.controllerOf (source r) gs) (source r))
+            (Count.playerView gs pid) {Filter.subtypes = subtypesOf pid, Filter.zone = Just Zone.Battlefield}
+            f
+        _ -> False
+      subtypesOf = PlayerEffect.subtypesGiven . rowsOf
+   in fmap met (filter reaches (binding TargetStance.OneMustBeChosen rowsInForce aimer requirements aimerView gs))
 
 binding :: TargetStance.TargetStance -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [Row]
 binding wanted rowsInForce aimer requirements aimerView gs =

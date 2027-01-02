@@ -1397,6 +1397,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.ControlledWhileSearching -> False
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
+  PlayerEffect.HasSubtype _ -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1489,6 +1490,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.ControlledWhileSearching -> False
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
+  PlayerEffect.HasSubtype _ -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -6030,6 +6032,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     broker <- S.printingOf s registry "Bane Alley Broker"
     let lookOnly card = card {Card.Type.faces = fmap (\face -> face {Face.activatedAbilities = mempty}) (Card.Type.faces card)}
     Spec.assertBool s (Monoid.getAny (Mentions.cardNames Mentions.readsExilePile (lookOnly (Printing.card broker)))) "Bane Alley Broker's look alone reads its pile"
+  -- The walk Filter.HasAbility's AbilityTrait.RollsDice takes.
+  Spec.it s "CR 706.1 a card lets a player roll a die exactly where its data rolls one" $ do
+    let rolls = Monoid.getAny . Mentions.cardNames Mentions.rollsDice
+        written entry = Foldable.any (CardSpec.surveyedAnyAtoms diceTags) (snd entry)
+        disagreeing = filter (\entry -> written entry /= rolls (Printing.card (fst entry))) pool
+    Spec.assertEqWith s "the walk and the data agree" (fmap (S.nameOf . Printing.card . fst) disagreeing) []
+    let asks name expected = do
+          card <- S.printingOf s registry name
+          Spec.assertEqWith s name (rolls (Printing.card card)) expected
+    Foldable.for_ ["Krazy Kow", "Goblin Bookie", "Wall of Fortune", "Pixie Guide", "Fractured Powerstone", "Line Cutter", "Clay Golem", "Pokey, the Scallywagg"] (\name -> asks name True)
+    Foldable.for_ ["Snickering Squirrel", "Brazen Dwarf", "Xenosquirrels", "Eelectrocute"] (\name -> asks name False)
   -- CR 707.10, swept over the pool. See castTriggerPileOffends.
   Spec.it s "CR 707.10 no card reads its exile pile beside a cast trigger of its own" $ do
     let offenders = filter (castTriggerPileOffends . Printing.card . fst) pool
@@ -6747,6 +6760,10 @@ resolvingReads offends =
         Value.Boolean _ -> 0
         Value.Number _ -> 0
    in go False
+
+-- The wire tags of everything that rolls or rerolls a die (CR 706.1).
+diceTags :: [String]
+diceTags = ["EachTwice", "ExtraIgnoring", "RerollStoredResults", "Reroll", "Rethrow", "RollD20Instead", "RollDie", "RollPlanarDie", "RollToVisit"]
 
 -- The wire tags of every read of a pile linked to the source (CR 607.2).
 exilePileTags :: [Text.Text]

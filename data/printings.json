@@ -19965,6 +19965,7 @@
       "284": {"card":"Zoetic Cavern","rarity":"uncommon","marks":"fr"}
     },
     "CMB1": {
+      "86": {"card":"A Good Thing","rarity":"rare","marks":"p"},
       "112": {"card":"Aggressive Crag","rarity":"rare","marks":"p"},
       "16": {"card":"Animate Spell","rarity":"rare","marks":"p"},
       "2": {"card":"Banding Sliver","rarity":"rare","marks":"rp"},
@@ -19982,6 +19983,7 @@
       "114": {"card":"Domesticated Watercourse","rarity":"rare","marks":"p"},
       "115": {"card":"Enchanted Prairie","rarity":"rare","marks":"p"},
       "21": {"card":"Enchantmentize","rarity":"rare","marks":"rp"},
+      "4": {"card":"Enroll in the Coalition","rarity":"rare","marks":"p"},
       "41": {"card":"Everlasting Lich","rarity":"rare","marks":"rp"},
       "90": {"card":"Evil Boros Charm","rarity":"rare","marks":"p"},
       "73": {"card":"Experiment Five","rarity":"rare","marks":"rp"},
@@ -20041,6 +20043,7 @@
       "15": {"card":"You're in Command","rarity":"rare","marks":"p"}
     },
     "CMB2": {
+      "86": {"card":"A Good Thing","rarity":"rare","marks":"p"},
       "112": {"card":"Aggressive Crag","rarity":"rare","marks":"p"},
       "16": {"card":"Animate Spell","rarity":"rare","marks":"p"},
       "2": {"card":"Banding Sliver","rarity":"rare","marks":"rp"},
@@ -20058,6 +20061,7 @@
       "114": {"card":"Domesticated Watercourse","rarity":"rare","marks":"p"},
       "115": {"card":"Enchanted Prairie","rarity":"rare","marks":"p"},
       "21": {"card":"Enchantmentize","rarity":"rare","marks":"rp"},
+      "4": {"card":"Enroll in the Coalition","rarity":"rare","marks":"p"},
       "41": {"card":"Everlasting Lich","rarity":"rare","marks":"rp"},
       "90": {"card":"Evil Boros Charm","rarity":"rare","marks":"p"},
       "73": {"card":"Experiment Five","rarity":"rare","marks":"rp"},
@@ -106957,6 +106961,7 @@
       "20230706": {"card":"Theopholos, Order Acolyte","rarity":"rare","marks":"rp"},
       "20230507": {"card":"Theros Charm","rarity":"uncommon","marks":"p"},
       "20261106": {"card":"Throw Shade","rarity":"rare","marks":"p","year":2026},
+      "20260538": {"card":"Tinfoil Helm","rarity":"uncommon","marks":"p","year":2026},
       "20230759": {"card":"Toe-Breaking Helmet","marks":"p"},
       "20230511": {"card":"Toothy and Zndrsplt","rarity":"rare","marks":"p"},
       "20250623": {"card":"Tragda, the Burner","rarity":"rare","marks":"p","year":2025},
@@ -107447,6 +107452,7 @@
       "91": {"card":"Painiac","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"},
       "198": {"card":"Pet Project","rarity":"mythic","border":"borderless","watermark":"leagueofdastardlydoom"},
       "212": {"card":"Plains","border":"borderless"},
+      "156": {"card":"Proper Laboratory Attire","rarity":"uncommon","border":"silver","watermark":"crossbreedlabs","marks":"r"},
       "199": {"card":"Quick-Stick Lick Trick","border":"borderless","watermark":"crossbreedlabs"},
       "200": {"card":"Rapid Prototyper","rarity":"mythic","border":"borderless","watermark":"orderofthewidget"},
       "201": {"card":"Record Store","rarity":"rare","border":"borderless","watermark":"orderofthewidget"},
