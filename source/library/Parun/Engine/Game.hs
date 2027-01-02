@@ -188,6 +188,7 @@ import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TokenLot as TokenLot
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -2681,6 +2682,11 @@ frozenAcquisition source = case source of
 -- | CR 607.5.
 storedResultsUnder :: Acquisition.Acquisition -> Object.Object -> Map.Map StoredResult.StoredResult Natural.Type.Natural
 storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Object.storedResults
+
+-- | The marks the abilities acquired as `acquisition` made on the object's
+-- tracker (CR 607.5), or had as it left (CR 608.2h).
+trackerUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (TrackerPlace.TrackerPlace Natural.Type.Natural) Natural.Type.Natural
+trackerUnder acquisition oid = Maybe.fromMaybe Map.empty . (Map.lookup acquisition Monad.<=< liveOrLastKnown Object.tracker LastKnown.tracker oid)
 
 -- | The object with so many of each of these results stored on it no more
 -- (CR 706.8b).

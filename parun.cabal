@@ -1440,6 +1440,8 @@ library
     Parun.Codec.ManifestDread
     Parun.Codec.ManifestedDread
     Parun.Codec.ManifestedDreadSpec
+    Parun.Codec.MarkTracker
+    Parun.Codec.MarkTrackerSpec
     Parun.Codec.Measure
     Parun.Codec.Measures
     Parun.Codec.MeasureSpec
@@ -2264,6 +2266,8 @@ library
     Parun.Codec.TotalPowerActSpec
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
+    Parun.Codec.TrackerPlace
+    Parun.Codec.TrackerPlaceSpec
     Parun.Codec.Trait
     Parun.Codec.TraitSpec
     Parun.Codec.Transformed
@@ -3957,6 +3961,7 @@ library
     Parun.Types.ManaWindow
     Parun.Types.ManifestDread
     Parun.Types.ManifestedDread
+    Parun.Types.MarkTracker
     Parun.Types.MatchOptions
     Parun.Types.MatchRemovals
     Parun.Types.MatchScope
@@ -4521,6 +4526,7 @@ library
     Parun.Types.TotalCap
     Parun.Types.TotalPowerAct
     Parun.Types.Toughness
+    Parun.Types.TrackerPlace
     Parun.Types.Trait
     Parun.Types.Transformed
     Parun.Types.TransformR

@@ -731,6 +731,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.ExileHandThenDraw -> Damage.exileHandThenDraw (settleWith runSubgame) (Resolution.controller resolution)
   Effect.Note kind -> Damage.noteFor resolution kind
+  Effect.MarkTracker mark -> Damage.markTracker resolution mark
   Effect.RestartGame payload -> Damage.restartGame performHandAction runSubgame resolution payload
   Effect.PlaySubgame payload -> Damage.playSubgame runSubgame (Resolution.resolving resolution) payload
   Effect.ChoosePlayer payload -> Damage.choosePlayer resolution payload

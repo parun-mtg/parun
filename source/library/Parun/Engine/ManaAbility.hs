@@ -455,6 +455,7 @@ manaProduced effect = case effect of
   Effect.Venture {} -> Nothing
   Effect.ExileHandThenDraw -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.PlayerSacrifices {} -> Nothing
   Effect.Vote {} -> Nothing
   Effect.Bid {} -> Nothing
@@ -694,6 +695,7 @@ playerChoice effect = case effect of
   Effect.Venture {} -> Nothing
   Effect.ExileHandThenDraw -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.PlayerSacrifices {} -> Nothing
   Effect.Vote {} -> Nothing
   Effect.Bid {} -> Nothing
@@ -942,6 +944,7 @@ settles effect = case effect of
   Effect.Venture {} -> Nothing
   Effect.ExileHandThenDraw -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.PlayerSacrifices {} -> Nothing
   Effect.Vote {} -> Nothing
   Effect.Bid {} -> Nothing
@@ -1188,6 +1191,7 @@ movesLibraryCard effect = case effect of
   -- The draw half.
   Effect.ExileHandThenDraw -> True
   Effect.Note {} -> False
+  Effect.MarkTracker {} -> False
   -- CR 728.2 / 103.3: the restarted game shuffles each player's deck into their
   -- library.
   Effect.RestartGame _ -> True

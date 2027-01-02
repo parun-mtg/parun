@@ -730,6 +730,7 @@ objectWith before entry between closed =
         designationValues <- field Object.designationValues
         sides <- field Object.sides
         storedResults <- field Object.storedResults
+        tracker <- field Object.tracker
         die <- field Object.die
         acquisition <- field Object.acquisition
         paidCosts <- field Object.paidCosts
@@ -825,6 +826,7 @@ objectWith before entry between closed =
               Object.designationValues = designationValues,
               Object.sides = sides,
               Object.storedResults = storedResults,
+              Object.tracker = tracker,
               Object.die = die,
               Object.acquisition = acquisition,
               Object.paidCosts = paidCosts,

@@ -93,6 +93,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManifestDread as ManifestDread
+import qualified Parun.Types.MarkTracker as MarkTracker
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -505,6 +506,8 @@ data Effect card ability
     ExileHandThenDraw
   | -- | CR 607.1 / 607.2e: record this for the source's linked ability to read (Links.notes).
     Note NoteKind.NoteKind
+  | -- | Have a place on the source's own tracker, which is no object, hold a number.
+    MarkTracker (MarkTracker.MarkTracker Quantity.Quantity)
   | -- | CR 122.1: one more counter of a kind each already has; Nothing is CR 701.34a's proliferate.
     --
     -- Just is that proliferate binding who got one, or the targets in a slot

@@ -1150,6 +1150,7 @@ quantityChildren children quantity =
           NoteReading.Latest -> pure quantity
           NoteReading.TotalFor ref -> fmap (Quantity.NotedNumber . NoteReading.TotalFor) (player children ref)
           NoteReading.GreatestThisTurn -> pure quantity
+        Quantity.Tracked place -> fmap Quantity.Tracked (traverse (term children) place)
         Quantity.ManaSpent spent -> fmap Quantity.ManaSpent (manaSpentChildren (colorWord children) spent)
         Quantity.WasToken -> pure quantity
         Quantity.LaterPaymentsOffered -> pure quantity
@@ -1708,6 +1709,7 @@ effectChildren c effect = case effect of
           <*> onSlot c right
       )
   Effect.ExileHandThenDraw -> pure effect
+  Effect.MarkTracker mark -> fmap Effect.MarkTracker (traverse (onQuantity c) mark)
   Effect.Note kind ->
     fmap
       Effect.Note

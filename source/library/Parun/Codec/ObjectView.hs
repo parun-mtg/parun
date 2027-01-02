@@ -26,6 +26,7 @@ import qualified Parun.Codec.Recipient as Recipient
 import qualified Parun.Codec.RoomHalf as RoomHalf
 import qualified Parun.Codec.RoomIndex as RoomIndex
 import qualified Parun.Codec.TapState as TapState
+import qualified Parun.Codec.TrackerPlace as TrackerPlace
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -72,6 +73,7 @@ codec =
       <*> Fields.defaulted "unlockedHalves" Set.empty (Common.set RoomHalf.codec) ObjectView.unlockedHalves
       <*> Fields.defaulted "designations" Set.empty (Common.set Designation.codec) ObjectView.designations
       <*> Fields.defaulted "designationValues" Map.empty (Common.keyedList (Common.keyValue Designation.codec Common.natural)) ObjectView.designationValues
+      <*> Fields.defaulted "tracker" Map.empty (Common.keyedList (Common.keyValue (TrackerPlace.codec Common.natural) Common.natural)) ObjectView.tracker
       <*> Fields.defaulted "onAdventure" False Common.boolean ObjectView.onAdventure
       <*> Fields.defaulted "ventureRoom" Nothing (Common.maybe RoomIndex.codec) ObjectView.ventureRoom
       <*> Fields.contramap ObjectView.chosen ObjectChoices.fields

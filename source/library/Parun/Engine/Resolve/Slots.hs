@@ -989,6 +989,7 @@ effectPlayerRefs effect = case effect of
   Effect.RollDie rollDie -> [RollDie.roller rollDie]
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
   Effect.ExileHandThenDraw -> []
+  Effect.MarkTracker {} -> []
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
   Effect.Note (NoteKind.InGame _ _) -> []
@@ -1235,6 +1236,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> quantitySlots quantity
   Effect.Venture {} -> Map.empty
   Effect.ExileHandThenDraw -> Map.empty
+  Effect.MarkTracker mark -> joinSlots (fmap quantitySlots (Foldable.toList mark))
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2132,6 +2134,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Venture {} -> True
   Effect.ExileHandThenDraw -> True
+  Effect.MarkTracker mark -> Foldable.all Quantity.slotsAreExhaustive mark
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2455,6 +2458,7 @@ hasRead wanted =
         Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Venture {} -> False
         Effect.ExileHandThenDraw -> False
+        Effect.MarkTracker mark -> Foldable.any (Quantity.hasRead wanted) mark
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
         Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2793,6 +2797,7 @@ boundSlots effect = case effect of
   Effect.Venture {} -> Set.empty
   Effect.ExileHandThenDraw -> Set.empty
   Effect.Note {} -> Set.empty
+  Effect.MarkTracker {} -> Set.empty
   -- CR 701.38a: the objects tied for most votes. A word vote has one slot per
   -- word, holding its tally (CR 701.38b); a player vote one slot holding every
   -- player's tally.
@@ -4183,6 +4188,7 @@ foreseen effect = case effect of
   Effect.MoveToZone {} -> Nothing
   Effect.NextDamageInstance {} -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.OfferCast {} -> Nothing
   Effect.OfferNamedCopy {} -> Nothing
   Effect.OfferNotedCopy {} -> Nothing
