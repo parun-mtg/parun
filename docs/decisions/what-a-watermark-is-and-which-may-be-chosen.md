@@ -22,6 +22,6 @@
 - **Site**: `Parun.Types.PrintingTable.choosable`, and
   `script/ingest/printings.jq` for the sets' symbols. Proved by
   `Parun.RegistrySpec`'s "the watermarks a choice offers are those the table's
-  printings have, each once, and the sets are all it knows, by name" and the scenario
+  printings have, each once, and the sets and artists are all it knows, by name" and the scenario
   `stamp-of-approval-takes-every-sets-symbol-as-one-watermark`.
 - **Issue**: #16833.

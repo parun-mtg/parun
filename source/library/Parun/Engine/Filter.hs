@@ -1573,7 +1573,7 @@ data Context = MkContext
     -- CR 205.2a: the card type the SOURCE chose as it entered (CR 614.1c), for
     -- HasChosenCardType. Filled where sourceChosenColors is.
     sourceChosenCardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
-    -- CR 607.2d: the watermark and the set the SOURCE chose, for
+    -- CR 607.2d: the watermark, set and artist the SOURCE chose, for
     -- HasChosenPrinted. Filled where sourceChosenColors is.
     sourceChosenPrinted :: Map.Map PrintedQuality.PrintedQuality Text.Text,
     -- CR 607.2d: the numbers the SOURCE chose, in order, for Quantity.ChosenNumber
@@ -4407,7 +4407,7 @@ traitValues trait view = case trait of
   Trait.CardTypeSet -> if Set.null (cardTypes view) then Set.empty else Set.singleton (DifferingValue.MkCardTypeSet (cardTypes view))
   Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
   Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
-  Trait.Artist -> foldMap (foldMap (Set.map DifferingValue.MkWord) . PrintingFacts.artists) (printing view >>= Printing.facts)
+  Trait.Artist -> Set.map DifferingValue.MkWord (artists view)
   -- CR 123.9: an art sticker changes the art (Park Map's ruling of 2022-10-07).
   Trait.Illustration
     | Foldable.any ((== StickerKind.Art) . stickerKindOf) (stickers view) -> Set.empty
@@ -4432,6 +4432,11 @@ watermarks view = maybe (foldMap Set.singleton (printing view >>= Printing.facts
 expansionSymbols :: View -> Set.Set Text.Text
 expansionSymbols = foldMap (Set.singleton . PrintingIdentity.set) . identityOf
 
+-- The artists of the faces the candidate shows, none for a candidate with no
+-- printing (docs/decisions/which-artists-credits-name-the-same-person.md).
+artists :: View -> Set.Set Text.Text
+artists view = foldMap (Set.unions . PrintingFacts.artists) (printing view >>= Printing.facts)
+
 -- Which printing the candidate is, if it is one.
 identityOf :: View -> Maybe PrintingIdentity.PrintingIdentity
 identityOf view = printing view >>= Printing.identity
@@ -4445,6 +4450,7 @@ printedValues :: PrintedQuality.PrintedQuality -> View -> Set.Set Text.Text
 printedValues quality = case quality of
   PrintedQuality.Watermark -> watermarks
   PrintedQuality.Set -> expansionSymbols
+  PrintedQuality.Artist -> artists
 
 -- CR 508.1b: the player or planeswalker the candidate is attacking, at most one,
 -- and never a battle.

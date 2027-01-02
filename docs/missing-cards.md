@@ -95,7 +95,6 @@ section 6 says what is out of scope and why.
 | Chief Medical Officer (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Chivalrous Chevalier | UST | Impossible | What a player says, does, knows or is |  |
 | Chronobot | CMB1, CMB2 | Not yet | Two players switch upkeep steps | #16663 |
-| Circle of Protection: Art | PAL04, UNH | Not yet | A card's artist | #16625 |
 | City of Ass | UNH | Impossible | One and one-half mana of any one color; every amount is a finite whole number |  |
 | Claire D'Loon, Joy Sculptor | UNF | Impossible | Tokens you own become cards that are still tokens, and go on existing in any zone |  |
 | Clam Session | UGL | Impossible | What a player says, does, knows or is |  |
@@ -132,7 +131,6 @@ section 6 says what is out of scope and why.
 | Double Play | UGL | Impossible | An effect that waits for the next game |  |
 | Double Take | UGL | Impossible | An effect that waits for the next game |  |
 | Draw Team Lines | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
-| Drawn Together | UNH | Not yet | A card's artist | #16625 |
 | Drive to Work | UNK | Impossible | What a player says, does, knows or is (a story told) |  |
 | Dumb Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Eggnogger's 'Stache | HHO | Impossible | What a player says, does, knows or is |  |
@@ -167,7 +165,6 @@ section 6 says what is out of scope and why.
 | Focused Funambulist | UNF | Impossible | People outside the game |  |
 | Form of the Approach of the Second Sun | UNF | Impossible | A physical act or object |  |
 | Fraction Jackson | UNH | Impossible | ½ power or toughness, and a card with a ½ on it; every amount is a finite whole number |  |
-| Framed! | UNH | Not yet | A card's artist | #16625 |
 | Frankie Peanuts | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Fraternal Exaltation | PCEL | Impossible | What a player says, does, knows or is |  |
 | Frazzled Editor | UNH | Impossible | Printed lines of text |  |
@@ -192,7 +189,6 @@ section 6 says what is out of scope and why.
 | Good Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
 | Goramou the Coral-Taken | NAU | Not yet | Its release: the set is not out yet |  |
 | Granny's Payback | PAL04, UNH | Impossible | What a player says, does, knows or is |  |
-| Graphic Violence | UNH | Not yet | A card's artist | #16625 |
 | Graveyard Busybody | ULST, UST | Not yet | Flavor text, and every graveyard being also yours | #16689 |
 | Greater Morphling | UNH | Not yet | A card's artist and expansion symbol, and changing both | #16625 |
 | Greatest Show in the Multiverse | UNF | Not yet | A card's artist | #16625 |
@@ -268,7 +264,6 @@ section 6 says what is out of scope and why.
 | Magical Hacker | UNH | Not yet | A text change of + to -: a mark on `PutCounters`, `ModifyPowerToughness` and the cards tokens are defined by, for a sign the card's text does not print (Adapt, a doubled power, a Role token), which a swap leaves alone, and an `AddLoyaltyToThis` that can hold the X of a [−X] turned [+X] | #16682 |
 | Magik, Illyana Rasputin // Darkchild, Demon Uncaged | MDD | Not yet | Its release: the set is not out yet |  |
 | Man of Measure | UNH | Impossible | What a player says, does, knows or is |  |
-| Mana Flair | UNH | Not yet | A card's artist | #16625 |
 | Mark Ritual | UNK | Impossible | A physical act or object (a signature on the card) |  |
 | Maro's Gone Nuts | CMB1, CMB2 | Not yet | Every effect that doubles quadruples | #16678 |
 | Massacre Totem | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -556,6 +551,5 @@ section 6 says what is out of scope and why.
 | You, Magic Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
-| Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zone of Flame | MB2 | Not yet | An Aura enchanting a zone | #16691 |
 | \_\_\_\_\_\_ | UNK | Impossible | What a player says, does, knows or is |  |

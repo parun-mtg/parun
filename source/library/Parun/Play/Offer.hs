@@ -207,6 +207,13 @@ tagName t
 capitalised :: Text.Text -> Text.Text
 capitalised t = maybe t (\(c, rest) -> Text.cons (Char.toUpper c) rest) (Text.uncons t)
 
+-- | 'optionName' of an offer of this kind: a ChooseWord's word, an artist's
+-- name say, is no tag to read as words, but itself.
+optionNameOf :: Text.Text -> Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+optionNameOf kind naming view reply = case reply of
+  R.Text t | kind == Text.pack "ChooseWord" -> t
+  _ -> optionName naming view reply
+
 -- | An option of a listed offer: an object as listedName names it, a
 -- recipient or attack target as recipientName does, declining as None, an
 -- empty set (CR 700.3d's empty pile) as Nothing, a face-down exiled pile by its

@@ -496,7 +496,7 @@ chosen naming view o =
           <> each ObjectChoices.colorless (const [("Colorless", "Chosen: colorless")])
           <> each ObjectChoices.cardType (\ts -> let w = joined (fmap (Text.unpack . Oracle.Filter.cardTypeWord) (NonEmpty.toList ts)) in [(w, "Chosen card type: " <> w)])
           <> each ObjectChoices.keyword (foldMap (\w -> [(Text.unpack w, "Chosen keyword: " <> Text.unpack w)]) . Maybe.listToMaybe . Oracle.Keyword.printed (Text.pack "this creature"))
-          <> each ObjectChoices.printed (foldMap (\(quality, w) -> [(Text.unpack w, "Chosen " <> (case quality of PrintedQuality.Watermark -> "watermark"; PrintedQuality.Set -> "set") <> ": " <> Text.unpack w)]) . Map.toList)
+          <> each ObjectChoices.printed (foldMap (\(quality, w) -> [(Text.unpack w, "Chosen " <> (case quality of PrintedQuality.Watermark -> "watermark"; PrintedQuality.Set -> "set"; PrintedQuality.Artist -> "artist") <> ": " <> Text.unpack w)]) . Map.toList)
           <> each ObjectChoices.names named
           -- Not implemented: the card chosen (ObjectChoices.card), whose name the view
           -- does not carry (#17024).

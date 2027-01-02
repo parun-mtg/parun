@@ -18,6 +18,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
@@ -51,6 +52,7 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingArt as PrintingArt
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
@@ -516,18 +518,20 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       answers <- traverse picked [Just "ECL", Just "LEA", Just "ECX", Nothing]
       Spec.assertEq s answers [["Ashling, Rekindled", "Spell Snare"], ["Lightning Bolt"], [], ["Ashling, Rekindled", "Lightning Bolt", "Spell Snare"]]
 
-  Spec.it s "the watermarks a choice offers are those the table's printings have, each once, and the sets are all it knows, by name" $ do
+  Spec.it s "the watermarks a choice offers are those the table's printings have, each once, and the sets and artists are all it knows, by name" $ do
     let marked number watermark = (Text.pack number, (PrintingEntry.plain (Text.pack "Forest") Rarity.MkCommon) {PrintingEntry.watermark = fmap Text.pack watermark})
         table = Map.fromList [(Text.pack "GK1", Map.fromList [marked "76" (Just "golgari"), marked "127" (Just "selesnya")]), (Text.pack "RAV", Map.fromList [marked "1" (Just "golgari"), marked "2" Nothing])]
         registry :: Registry.Registry IO
         sets = Map.fromList [(Text.pack "RAV", SetEntry.MkSetEntry (Text.pack "Ravnica: City of Guilds") (Text.pack "2005-10-07") (Text.pack "expansion") False), (Text.pack "UNH", SetEntry.MkSetEntry (Text.pack "Unhinged") (Text.pack "2004-11-19") (Text.pack "funny") False)]
-        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table, PrintingTable.sets = sets}) (Registry.registryOver "" [])
+        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table, PrintingTable.sets = sets, PrintingTable.art = PrintingArt.empty {PrintingArt.credits = Seq.fromList (fmap (Set.fromList . fmap Text.pack) [["Zoltan Boros", "Gabor Szikszai"], ["Gabor Szikszai"]])}}) (Registry.registryOver "" [])
         offered quality = Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferencePrinted quality}
         known = Map.fromList . fmap (Bifunctor.bimap Text.pack Text.pack)
     watermarks <- offered PrintedQuality.Watermark
     Spec.assertEqWith s "watermarks" watermarks (known [("golgari", "golgari"), ("selesnya", "selesnya")])
     chosen <- offered PrintedQuality.Set
     Spec.assertEqWith s "sets" chosen (known [("Ravnica: City of Guilds", "RAV"), ("Unhinged", "UNH")])
+    artists <- offered PrintedQuality.Artist
+    Spec.assertEqWith s "artists, each of a credit's its own" artists (known [("Gabor Szikszai", "Gabor Szikszai"), ("Zoltan Boros", "Zoltan Boros")])
 
   -- A name two sets had would offer but one of them.
   Spec.it s "no two sets of the shipped table have one name" $ do
