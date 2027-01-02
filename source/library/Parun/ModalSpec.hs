@@ -6,6 +6,7 @@
 -- resolution. An activation's (CR 602.2b) is Umezawa's Jitte's scenarios.
 module Parun.ModalSpec where
 
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -26,6 +27,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
@@ -37,6 +39,7 @@ import qualified Parun.Types.Modal as ModalT
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Phase as Phase
@@ -135,6 +138,7 @@ modalReaderSpec s = Spec.describe s "Modal reader" $ do
             )
             (ModeSelection.ChooseExactly 1)
             ModeMemory.NoMemory
+            ModeListing.Bulleted
             Seq.empty ::
             ModalT.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
         chosen = Seq.singleton (ModeIndex.MkModeIndex 1)
@@ -254,7 +258,53 @@ chooseOneOrBothSpec s = Spec.describe s "ChooseOneOrBoth (CR 700.2)" $ do
     Spec.assertEqWith s "unsettled" (admitted (settledAt Nothing)) [True, True, True, True]
     Spec.assertEqWith s "settled at two" (admitted (settledAt (Just 2))) [False, False, True, False]
     Spec.assertEqWith s "one legal mode is still a choice of how many" (Modal.forcedSelection (Set.singleton (ModeIndex.MkModeIndex 0)) chooseX) Nothing
-    Spec.assertEqWith s "the X three modes leave" (Modal.announcedX chooseX (modes [0, 0, 1])) (Just 3)
+    Spec.assertEqWith s "the X three modes leave" (Modal.announcedXs chooseX (modes [0, 0, 1])) (Just [3])
+
+  -- What Far Out and Your Wish Is My Command make of each instruction, over
+  -- three modes.
+  Spec.it s "CR 700.2 'one or more' stands beside the printed number, repeats its own alone" $ do
+    let sizes = fmap Seq.length . Modal.selections three . Modal.orOneOrMore 3
+        three = Set.fromList (fmap ModeIndex.MkModeIndex [0, 1, 2])
+        modes = Seq.fromList . fmap ModeIndex.MkModeIndex
+        thrice = Modal.orOneOrMore 3 (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 3))
+        drawn = Modal.orOneOrMore 3 (ModeSelection.ChooseExactlyAtRandom 1)
+        chooseX = Modal.orOneOrMore 3 (ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))
+    Spec.assertEqWith s "choose one" (sizes (ModeSelection.ChooseExactly 1)) [1, 1, 1, 2, 2, 2, 3]
+    Spec.assertEqWith s "up to one keeps none" (sizes (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 0 1))) [0, 1, 1, 1, 2, 2, 2, 3]
+    Spec.assertEqWith s "one or more is left as it is" (Modal.orOneOrMore 3 (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 3))) (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 3))
+    Spec.assertEqWith s "a repeat only at the printed number" (fmap (Modal.selectionSatisfiedBy three thrice . modes) [[0], [0, 0], [0, 0, 1], [0, 1], [0, 1, 2], []]) [True, False, True, True, True, False]
+    Spec.assertEqWith s "the bounds span both" (Modal.leastOf thrice, Modal.mostOf thrice, Modal.selectionSizes 3 thrice) (1, Just 3, [1, 2, 3])
+    Spec.assertEqWith s "escalate's fewest is one" (fmap Seq.length (Modal.selections three (Modal.fewest (Modal.orOneOrMore 3 (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2)))))) [1, 1, 1]
+    Spec.assertBool s (Modal.drawsModes drawn) "a draw stays a draw"
+    Spec.assertEqWith s "of any number" (ListUtils.nubOrd (fmap Seq.length (Modal.selections three drawn))) [1, 2, 3]
+    Spec.assertEqWith s "different modes leave any X" (Modal.announcedXs chooseX (modes [0, 1])) Nothing
+    Spec.assertEqWith s "a repeated one fixes it" (Modal.announcedXs chooseX (modes [1, 1])) (Just [2])
+
+  Spec.it s "CR 700.2 an additional mode raises the most an instruction allows, capped at the modes there are" $ do
+    let sizes = fmap Seq.length . Modal.selections three . Modal.withAdditional 1 3
+        three = Set.fromList (fmap ModeIndex.MkModeIndex [0, 1, 2])
+        modes = Seq.fromList . fmap ModeIndex.MkModeIndex
+        pawprints = Modal.withAdditional 1 3 (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True 0))
+        chooseX = Modal.withAdditional 1 3 (ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))
+    Spec.assertEqWith s "choose one" (sizes (ModeSelection.ChooseExactly 1)) [1, 1, 1, 2, 2, 2]
+    Spec.assertEqWith s "choose all" (sizes (ModeSelection.ChooseExactly 3)) [3]
+    Spec.assertEqWith s "may choose two" (sizes (ModeSelection.ChooseOptionally (ModeSelection.ChooseExactly 2))) [0, 2, 2, 2, 3]
+    Spec.assertEqWith s "one at random" (ListUtils.nubOrd (sizes (ModeSelection.ChooseExactlyAtRandom 1))) [1, 2]
+    Spec.assertEqWith s "repeats go past the modes printed" (ListUtils.nubOrd (sizes (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 3)))) [3, 4]
+    Spec.assertEqWith s "one mode past the pawprint budget" (fmap (Modal.selectionSatisfiedBy three pawprints . modes) [[1, 2], [2, 2], [1, 2, 2], [2, 2, 2], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]]) [True, True, True, False, True, False]
+    Spec.assertEqWith s "X is the number or one less" (Modal.announcedXs chooseX (modes [0, 0, 1])) (Just [3, 2])
+
+  -- CR 700.2: alternatives in no bulleted list are no modes, and a list whose
+  -- modes make one object together is left alone (#16977).
+  Spec.it s "CR 700.2 only a bulleted list of modes has its number changed" $ do
+    let changed listing =
+          ModalT.selection (Modal.changingSelection Modal.orOneOrMore (listed listing))
+        listed listing = ModalT.MkModal (Seq.fromList [mode, mode]) printed ModeMemory.NoMemory listing Seq.empty :: ModalT.Modal () ()
+        mode = Mode.MkMode Seq.empty Map.empty
+        printed = ModeSelection.ChooseExactly 1
+    Spec.assertEqWith s "changed" (fmap ((/= printed) . changed) [ModeListing.Bulleted, ModeListing.Combined, ModeListing.Unlisted]) [True, False, False]
+    -- CR 700.17: choosing among what are no modes is no dilemma.
+    Spec.assertEqWith s "a dilemma" (fmap (Modal.facesDilemma (Seq.singleton (ModeIndex.MkModeIndex 0)) . listed) [ModeListing.Bulleted, ModeListing.Combined, ModeListing.Unlisted]) [True, True, False]
 
 -- Modal.combinations' two halves, side by side: the same inputs under CR 700.2d's
 -- default and under its exception. The enumeration Parun.Engine.Mana reads when a

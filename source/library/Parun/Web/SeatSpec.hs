@@ -61,7 +61,7 @@ readingSpec s = Spec.describe s "Parun.Web.Seat" . Spec.describe s "witness" $ d
   Spec.it s "reads each seat's life at once" $
     reads' "life" shown {PlayerView.seats = fmap (\x -> x {SeatView.life = EqSpec.unread}) (PlayerView.seats shown)}
   Spec.it s "reads each entry of the log at once" $
-    reads' "the entry" shown {PlayerView.witnessed = PlayerView.witnessed shown <> [LoggedEvent.MkLoggedEvent EventGroup.first (GameEvent.LostTheGame (PlayerId.MkPlayerId EqSpec.unread))]}
+    reads' "the entry" shown {PlayerView.witnessed = PlayerView.witnessed shown <> [LoggedEvent.logged EventGroup.first (GameEvent.LostTheGame (PlayerId.MkPlayerId EqSpec.unread))]}
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Seat" $ do
@@ -101,7 +101,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       Spec.assertEqWith s "others" (Seat.freshOf them seen) 0
 
     Spec.it s "tells what it logs by the seats' names" $ do
-      let lost = shown {PlayerView.witnessed = PlayerView.witnessed shown <> [LoggedEvent.MkLoggedEvent EventGroup.first (GameEvent.LostTheGame them)]}
+      let lost = shown {PlayerView.witnessed = PlayerView.witnessed shown <> [LoggedEvent.logged EventGroup.first (GameEvent.LostTheGame them)]}
           named = Seat.newSeat (Naming.MkNaming (Map.singleton them (Text.pack "Maya"))) (Just you) Ending.unseen Stops.standard
       Spec.assertBool s (Foldable.elem (Log.MkEvent Log.MkMajor (Text.pack "Maya loses the game.")) (Seat.loggedFor you (Seat.witness lost named))) "by name"
 

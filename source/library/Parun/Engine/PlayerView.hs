@@ -410,8 +410,8 @@ asLastSeen owner oid c =
 -- that sees it face up (CR 707.2).
 --
 -- What a stack object targets, its modes, X and division are announced to every
--- seat (CR 601.2b-d / 602.2b / 603.3c-d), but of an ability it is not shown
--- (concealedFrom) a seat is told only the targets. What the object has chosen (CR
+-- seat (CR 601.2b-d / 602.2b / 603.3c-d), a card in a hand aside (mayName), but
+-- of an ability it is not shown (concealedFrom) a seat is told only the targets. What the object has chosen (CR
 -- 607.2d) is for a seat that sees it, less a secret choice to all but its
 -- chooser and whoever controls them (CR 724.4). The event it waits for
 -- (awaitedEvent), what it was exiled with before the game (CR 607.2n), a
@@ -422,6 +422,9 @@ objectView viewpoint gs oid = do
   object <- Game.lookupObject oid gs
   let seen = Visibility.sees viewpoint oid gs == Visibility.Type.Visible
       concealed = concealedFrom viewpoint gs oid
+      -- CR 400.2: a card in a hand that is targeted or enchanted is not singled
+      -- out to a seat that does not see it.
+      mayName recipient = maybe True (Visibility.within viewpoint) (Visibility.recipientAudience recipient gs)
       public = publiclyFaceDown gs oid object
       faceDown = Facing.isFaceDown (Object.facing object) || Object.exiledFaceDown object
       -- A Killer Among Us's ruling: the acquisitions whose choice was made in
@@ -486,7 +489,7 @@ objectView viewpoint gs oid = do
         ObjectView.tapped = Object.tapped object,
         ObjectView.damage = Object.damage object,
         ObjectView.counters = Object.counters object,
-        ObjectView.attachedTo = Object.attachedTo object,
+        ObjectView.attachedTo = Monad.mfilter mayName (Object.attachedTo object),
         ObjectView.characteristics =
           if shown
             then Just projected
@@ -512,7 +515,7 @@ objectView viewpoint gs oid = do
             then Object.foretellCostReduction object
             else Nothing,
         ObjectView.ability = abilityView viewpoint gs oid,
-        ObjectView.targets = Set.toList (Projection.View.targetsOfStackObject gs oid),
+        ObjectView.targets = filter mayName (Set.toList (Projection.View.targetsOfStackObject gs oid)),
         ObjectView.modes = if concealed then Seq.empty else Projection.View.modesOfStackObject gs oid,
         ObjectView.announcedX = Monad.guard (not concealed) *> Projection.View.announcedXOfStackObject gs oid,
         ObjectView.divisions = if concealed then Seq.empty else Projection.View.divisionsOfStackObject gs oid,
@@ -539,7 +542,8 @@ objectView viewpoint gs oid = do
               ObjectChoices.number = chosen Chosen.Number,
               ObjectChoices.numberBy = ObjectChoices.numberBy (Object.chosen object),
               ObjectChoices.objects = chosen Chosen.Objects,
-              ObjectChoices.keyword = chosen Chosen.Keyword
+              ObjectChoices.keyword = chosen Chosen.Keyword,
+              ObjectChoices.watermark = chosen Chosen.Watermark
             },
         ObjectView.links = objectLinks gs oid,
         ObjectView.affectedBy = if shown then affectedBy viewpoint gs gathered (projected, decided) oid else Seq.empty,

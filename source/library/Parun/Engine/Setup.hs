@@ -19,6 +19,7 @@ import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Commander.Designation as Designation
 import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
@@ -167,7 +168,7 @@ teamStartingLife commander members
   | otherwise = 30 + 15 * toInteger (max 0 (members - 2))
 
 -- CR 903.5a, 702.124b: counts what the deck NAMED and not what
--- Parun.Engine.Commander.designations allows, rule 903.5a being about the cards
+-- Parun.Engine.Commander.Designation.designations allows, rule 903.5a being about the cards
 -- the player brought.
 deckSize :: Deck.Deck -> Natural.Type.Natural
 deckSize deck = Foldable.sum (Map.elems (Deck.cards deck)) + Foldable.sum (Deck.commander deck)
@@ -458,13 +459,13 @@ createDeck pid deck = do
   cardIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.cards deck))
   libraryCards <- fmap Foldable.concat . Traversable.for cardIds $ \(printingId, n) ->
     Monad.replicateM (Natural.toIntSaturating n) (createCard pid printingId)
+  settings <- State.gets (MatchScope.settings . GameState.match)
   -- Interned for every card the deck NAMED, because CR 702.139b counts each of
   -- them in `starting` below even when CR 702.124h refuses the designation.
-  commanderIds <- traverse (State.state . Game.intern) (Commander.occurrences (Deck.commander deck))
-  -- CR 903.6 / CR 702.124b. Which cards those are is Commander.designations'
+  commanderIds <- traverse (State.state . Game.intern) (Designation.occurrences (Designation.brought settings deck))
+  -- CR 903.6 / CR 702.124b. Which cards those are is Designation.designations'
   -- judgement, not this deck's claim.
-  settings <- State.gets (MatchScope.settings . GameState.match)
-  designatedIds <- traverse (State.state . Game.intern) (Commander.occurrences (Commander.designations settings deck))
+  designatedIds <- traverse (State.state . Game.intern) (Designation.occurrences (Designation.designations settings deck))
   -- CR 903.3: the card put there is the one designated, by its identity, so
   -- another copy of the printing in the library is no commander.
   commanderCards <- Traversable.for designatedIds $ \printingId -> do

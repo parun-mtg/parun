@@ -573,6 +573,9 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.OneCommanderInCommandZone " {\"type\":\"OneCommanderInCommandZone\"} "
   Spec.it s "BargainsAnyPermanent" $
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.BargainsAnyPermanent " {\"type\":\"BargainsAnyPermanent\"} "
+  -- Far Out.
+  Spec.it s "MayChooseOneOrMoreModes" $
+    CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.MayChooseOneOrMoreModes " {\"type\":\"MayChooseOneOrMoreModes\"} "
   Spec.it s "SacrificesInterchangeably, Slobad's two types" $
     CommonSpec.assertCodec s PlayerEffect.codec (PlayerEffect.SacrificesInterchangeably (Set.fromList [CardType.Artifact, CardType.Creature])) " {\"type\":\"SacrificesInterchangeably\",\"value\":[\"Artifact\",\"Creature\"]} "
   Spec.it s "StackReversed" $

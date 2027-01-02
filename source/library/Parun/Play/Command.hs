@@ -31,7 +31,7 @@ import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.AskedOf as AskedOf
-import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Commander.Designation as Designation
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Restart as Restart
@@ -228,7 +228,7 @@ pooled table format cards = fmap (>>= maybe (Left [Text.pack "no card in the poo
 -- the pool says. Reads every card, once a game has one.
 concealableAmong :: [Maybe Card.Card] -> [Printing.Printing]
 concealableAmong =
-  let concealable printing = Maybe.isJust (Sample.agendaNames printing) || Commander.soleCommander GameSettings.plain printing
+  let concealable printing = Maybe.isJust (Sample.agendaNames printing) || Designation.soleCommander GameSettings.plain printing
    in filter concealable . fmap Printing.ofCard . filter (not . Card.synthetic) . Maybe.catMaybes
 
 -- | Each of `cards` as a candidate of `format`'s pool (Sample.pooled): its
