@@ -381,7 +381,6 @@ section 6 says what is out of scope and why.
 | Royal Booster | OUNK | Impossible | A booster pack opened as a deck the monarch draws from |  |
 | Runed Terror | MB2 | Impossible | Players take their phases in turn, so several turns are under way at once |  |
 | Sacrifice Play | UST | Impossible | People outside the game |  |
-| Saga of Krark Losing His Thumb | UNK | Not yet | Flip ahead, a coin flipped in place of a lore counter, the chapter repeated on a loss | #16731 |
 | Salinae, the Ocean Mother | NAU | Not yet | Its release: the set is not out yet |  |
 | Sauté | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Save Life | UNH | Impossible | What a player says, does, knows or is |  |
@@ -494,7 +493,6 @@ section 6 says what is out of scope and why.
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |
 | The Local Guides | UNK | Impossible | The players' surroundings or belongings (the city) |  |
 | The Majestic Duo | UNK | Impossible | What a player says, does, knows or is (good luck wished, and a high-five) |  |
-| The Many Deeds of Belzenlok | MB2 | Not yet | A copy of one chapter ability of a card in exile, put onto the stack | #16691 |
 | The Meld Hound | UNK | Not yet | A spell melded with an exiled card, whatever the two are | #16731 |
 | The Mox Painter | UNK | Impossible | A Mox Lotus token, whose mana is infinite; every amount is a finite whole number |  |
 | The Multiplayer Nitpickers | UNK | Not yet | One more player or opponent wherever an effect counts them | #16731 |

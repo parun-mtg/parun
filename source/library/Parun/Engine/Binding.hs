@@ -100,7 +100,7 @@ beneathShape :: SlotName.SlotName
 beneathShape = SlotName.MkSlotName (Text.pack "beneathShape")
 
 -- CR 702.165d: a triggered ability's SOURCE's copiable values (CR 707.2),
--- stamped as the ability is put on the stack (Parun.Engine.Engine.placeBorne),
+-- stamped as the ability is put on the stack (TriggerPlacement.placeBorne),
 -- so what backup grants is fixed then rather than read off the source at
 -- resolution.
 placedSourceCopy :: SlotName.SlotName

@@ -262,6 +262,16 @@ armDelayed kind ability declared source acquisition resolution controller captur
 -- (`forceSelfAttacks`), and empty for none.
 force :: PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> GameState.GameState -> GameState.GameState
 force you bearer given ability gs =
+  let captured = PendingTrigger.bindings (eventless you bearer given ability gs)
+      arm = armDelayed DelayedKind.Forced ability (Projection.delayedSnapshotOf bearer gs) bearer (Game.acquisitionFor (TriggeredAbility.name ability) bearer gs) Nothing you captured (Just TurnWindow.AnyTurn) Nothing
+      times = if PlayerEffect.silencesTriggers you bearer ability gs then 0 else 1 + PlayerEffect.additionalTriggers you bearer ability gs
+   in Foldable.foldl' (\g _ -> arm g) gs (List.genericReplicate times ())
+
+-- `bearer`'s ability as `you` would put it on the stack with no event behind it:
+-- one an effect says triggers (`force`), or a copy of one that never triggered
+-- (Resolve.Arms.Objects.copyChapter). `given` is `force`'s.
+eventless :: PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> GameState.GameState -> PendingTrigger.PendingTrigger
+eventless you bearer given ability gs =
   let declared = Projection.delayedSnapshotOf bearer gs
       -- What the event would have bound names nothing, answered so rather than
       -- left unbound, which a CR 601.2c offer would take for a slot not chosen
@@ -269,10 +279,7 @@ force you bearer given ability gs =
       condition = TriggeredAbility.condition ability
       unfilled = Map.fromSet (const Binding.unfilled) (Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition))
       bare = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject bearer) you ability (Map.unions [given, Trigger.bearerRecord gs bearer ability, Trigger.hostIfReferredTo declared gs bearer ability, unfilled]) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) 1 declared Nothing Nothing []
-      captured = PendingTrigger.bindings (Trigger.amountsFixed gs bare)
-      arm = armDelayed DelayedKind.Forced ability declared bearer (Game.acquisitionFor (TriggeredAbility.name ability) bearer gs) Nothing you captured (Just TurnWindow.AnyTurn) Nothing
-      times = if PlayerEffect.silencesTriggers you bearer ability gs then 0 else 1 + PlayerEffect.additionalTriggers you bearer ability gs
-   in Foldable.foldl' (\g _ -> arm g) gs (List.genericReplicate times ())
+   in Trigger.amountsFixed gs bare
 
 -- CR 508.3a: an effect says `bearer`'s "whenever this creature attacks"
 -- triggers trigger (The Vast Scrier): each of its own attack abilities that

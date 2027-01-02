@@ -353,7 +353,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
           $ Binding.setCombatDamagers (Seq.singleton damager) Map.empty
   -- CR 726.2: the damaging creature, under the trigger-source slot
   -- Effect.BecomeMonarch's ControllerOfSource reads. The ability has no source
-  -- and no card bears this condition, so Engine.placeBorne's restamp of that
+  -- and no card bears this condition, so TriggerPlacement.placeBorne's restamp of that
   -- slot never meets it.
   (TriggerCondition.CreatureDealtCombatDamageToMonarch _, GameEvent.DamageDealt ev) -> Binding.setTriggerSource (DamageEvent.source ev) Map.empty
   -- CR 727.2: the damager under the slot Effect.TakeTheInitiative's
@@ -377,7 +377,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- "That player" is who turned it.
   --
   -- A Self subject is the bearer. It binds the chosen X (CR 702.37f / 702.168e)
-  -- where a spell's announced X is bound, so Parun.Engine.Engine.placeBorne's
+  -- where a spell's announced X is bound, so TriggerPlacement.placeBorne's
   -- target count and the effects read it alike; off the event, since
   -- state-based actions may already have taken the permanent. A watcher gets no
   -- X: those rules give it to the permanent's own abilities.

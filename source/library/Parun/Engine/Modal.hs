@@ -245,7 +245,7 @@ modeInstanceTargetSlots mi mode =
 -- atom no environment is keyed by.
 --
 -- This makes the ORDER of the rename and CR 603.2's bake irrelevant:
--- Parun.Engine.Engine.placeBorne bakes then renames and
+-- TriggerPlacement.placeBorne bakes then renames and
 -- Parun.Engine.Resolve.resolveModesWith renames then bakes (Parun.ModalSpec's
 -- "CR 700.2d a repeated mode on a trigger keeps reading the trigger's own bound
 -- player").

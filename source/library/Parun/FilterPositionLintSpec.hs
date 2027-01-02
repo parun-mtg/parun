@@ -5412,7 +5412,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         scaling kind onWhat =
           [ PrintedReplacement.MkPrintedReplacement
               Nothing
-              (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) onWhat Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False))
+              (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) onWhat Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False False))
               Set.empty
               Nothing
           ]
@@ -5555,7 +5555,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Quantity.ObjectCounters' kind", holds (CardSpec.quantityFilters (Quantity.Type.ObjectCounters kind))),
             ("CR 715.2b's threshold", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 2) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))))),
             ("CR 603.2c's batch placement", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))))),
-            ("CR 614.1's scaling pattern", holds (CardSpec.replacementEffectFilters (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) (Filter.Type.HasCardType CardType.Creature) Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False)))),
+            ("CR 614.1's scaling pattern", holds (CardSpec.replacementEffectFilters (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) (Filter.Type.HasCardType CardType.Creature) Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False False)))),
             ("CR 614.1c's as-enters sacrifice", holds (CardSpec.entryRewriteFilters (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) (Just kind) one (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing)))),
             -- Its MULTIPLIER, a road of its own: the field is a Quantity, so the
             -- kind rides in a number here rather than in the row's own `kind`,
@@ -6962,7 +6962,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 { Face.replacementEffects =
                     [ PrintedReplacement.MkPrintedReplacement
                         Nothing
-                        (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern Nothing CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) buried Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False))
+                        (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern Nothing CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) buried Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False False))
                         Set.empty
                         Nothing
                     ]

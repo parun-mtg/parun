@@ -495,7 +495,7 @@ duplicateRandom =
 -- do: "copy ~ and may choose a new target for that copy".
 spell :: Grammar [Modification] -> PlayerRef.PlayerRef -> Grammar Effect
 spell quotation who =
-  let make ((r, n), (es, how)) = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = r, CopyStackObject.targets = how, CopyStackObject.quantity = n, CopyStackObject.copier = who, CopyStackObject.exceptions = es, CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
+  let make ((r, n), (es, how)) = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = r, CopyStackObject.targets = how, CopyStackObject.quantity = n, CopyStackObject.copier = who, CopyStackObject.exceptions = es, CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing, CopyStackObject.chapter = Nothing}
       match e = case e of
         Effect.CopyStackObject c -> Just ((CopyStackObject.ref c, CopyStackObject.quantity c), (CopyStackObject.exceptions c, CopyStackObject.targets c))
         _ -> Nothing
@@ -577,7 +577,7 @@ unfinished = Grammar.admitting . const $ \c -> case reverse (Foldable.toList (Cl
 -- other is none to copy.
 whichever :: Grammar [Effect]
 whichever =
-  let copy how slot = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.InSlot slot, CopyStackObject.targets = how, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
+  let copy how slot = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.InSlot slot, CopyStackObject.targets = how, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing, CopyStackObject.chapter = Nothing}
       both_ how = fmap (copy how) [Trigger.castSpell, Trigger.thatAbility]
    in Grammar.admitting (\s _ -> Scope.joint s == [Trigger.castSpell, Trigger.thatAbility]) . Grammar.before "copy that spell or ability" $
         Grammar.choice [Grammar.exactly "" (both_ CopyTargets.Copied), Grammar.exactly ". you may choose new targets for the copy" (both_ CopyTargets.ChosenByController)]

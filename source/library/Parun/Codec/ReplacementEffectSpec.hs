@@ -348,6 +348,7 @@ spec s =
                       }
                     (Scaling.AddMore (Quantity.Literal 1))
                     False
+                    False
                 )
             )
             " {\"type\":\"CounterR\",\"value\":{\"matching\":{\"whichKind\":{\"type\":\"PlusOnePlusOne\"},\"subject\":{\"type\":\"ByAnything\"},\"whose\":{\"type\":\"You\"},\"onWhat\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"scaling\":{\"type\":\"AddMore\",\"value\":{\"type\":\"Literal\",\"value\":1}}}} "
@@ -369,6 +370,7 @@ spec s =
                         CounterPattern.whichPlayerKind = Nothing
                       }
                     (Scaling.Multiply 2)
+                    False
                     False
                 )
             )

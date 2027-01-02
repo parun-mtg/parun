@@ -1539,6 +1539,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.BedtimeStory
       " {\"type\":\"BedtimeStory\"} "
+  Spec.it s "FlipAhead" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.FlipAhead
+      " {\"type\":\"FlipAhead\"} "
   Spec.it s "Demonstrate" $
     CommonSpec.assertCodec
       s

@@ -772,7 +772,7 @@ settlePool settle deal pool = case pool of
   LoopPool.Counters shares -> do
     let summed = Map.fromListWith (Map.unionWith (Map.unionWith (+))) (Foldable.toList shares)
         placements = Maybe.mapMaybe (\oid -> fmap ((,) oid) (Map.lookup oid summed)) (ListUtils.nubOrd (fmap fst (Foldable.toList shares)))
-    Monad.unless (Foldable.null placements) . Monad.void . Event.simultaneously $ Event.putSharesTogether Nothing placements
+    Monad.unless (Foldable.null placements) . Monad.void . Event.simultaneously $ Event.putSharesTogether settle Nothing placements
   LoopPool.Losers losers -> loseGameTogether losers
   LoopPool.Attachments moves -> attachTogether (Foldable.toList moves)
 
@@ -4050,7 +4050,7 @@ effectIsImpossible asked resolution gs effect =
         -- CR 608.2d: a slot naming nothing to copy
         -- (data/scenarios/psychic-rebuttal-copies-nothing-when-the-spell-is-not-countered).
         -- A sweep stays vacuously carried out.
-        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref _ _ _ _ _ _) -> case ref of
+        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref _ _ _ _ _ _ _) -> case ref of
           ObjectRef.InSlot _ -> Foldable.null (copyStackSubjects resolution gs ref)
           _ -> False
         Effect.ChooseNewTargets {} -> False
@@ -4489,17 +4489,17 @@ logBallot secret chooser ballot = do
 --
 -- CR 614.1a: it is first proposed as WouldPerform, so a row can make it several
 -- proliferates, each its own choice, read off the board the previous one left.
-proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
-proliferate source controller = do
+proliferate :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
+proliferate settle source controller = do
   outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
   given <- Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
-    inTurn (List.genericReplicate times (proliferateOnce source controller))
+    inTurn (List.genericReplicate times (proliferateOnce settle source controller))
   pure (ListUtils.nubOrd (foldMap Foldable.concat given))
 
 -- CR 701.34a: one proliferate by `controller`, for an ability of `source`,
 -- answering the permanents that got a counter.
-proliferateOnce :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
-proliferateOnce source controller = do
+proliferateOnce :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
+proliferateOnce settle source controller = do
   gs <- State.get
   let reach = Plane.rangePerspective source controller gs
       everyone = Players.table reach gs
@@ -4517,6 +4517,7 @@ proliferateOnce source controller = do
         (pickedPermanents, pickedPlayers) <-
           Game.choose (Prompt.ChooseProliferate (Decide.deciderFor controller gs) controller permanents players)
         giveAnotherOfEachKind
+          settle
           source
           controller
           gs
@@ -4536,8 +4537,8 @@ playerKinds gs pid = foldMap (Map.keys . Map.filter (> 0) . Player.counters) (Ma
 -- Give each permanent and player one more counter of each kind it bears in
 -- `before` (CR 608.2h: read before any lands), `controller`'s effect of
 -- `source` doing it. Answers the permanents that got at least one.
-giveAnotherOfEachKind :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> Game.Type.Game [ObjectId.ObjectId]
-giveAnotherOfEachKind source controller before permanents players = do
+giveAnotherOfEachKind :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> Game.Type.Game [ObjectId.ObjectId]
+giveAnotherOfEachKind settle source controller before permanents players = do
   -- CR 701.34b: a kind a team shares gets one additional counter however many
   -- of its members were chosen, and `controller` chooses which member gets it,
   -- before any counter lands
@@ -4562,7 +4563,7 @@ giveAnotherOfEachKind source controller before permanents players = do
   -- (data/scenarios/the-great-goblin-pings-once-per-goblin-however-many-kinds-proliferate-adds.json,
   -- data/scenarios/all-will-be-one-joins-a-players-counter-kinds-and-splits-players-under-urzas-armor.json).
   Event.simultaneously $ do
-    landed <- Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\oid -> (oid, Map.fromList (fmap (\kind -> (kind, 1)) (objectKinds before oid)))) permanents)
+    landed <- Event.putCountersTogether settle Nothing (CounterCause.ByEffect controller) (fmap (\oid -> (oid, Map.fromList (fmap (\kind -> (kind, 1)) (objectKinds before oid)))) permanents)
     Event.putPlayerCounters (fmap (\pid -> (pid, Map.singleton (CounterCause.ByEffect controller) (Map.fromList (fmap (\(_, kind) -> (kind, 1)) (filter ((== pid) . fst) given))))) (ListUtils.nubOrd (fmap fst given)))
     pure (fmap fst (filter ((> 0) . Foldable.sum . snd) (zip permanents landed)))
 
