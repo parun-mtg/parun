@@ -1597,6 +1597,7 @@ effect context e = case e of
   Effect.Earthbend {} -> []
   Effect.Airbend {} -> []
   Effect.Assimilate {} -> []
+  Effect.ResolveSpell {} -> []
   Effect.Forage {} -> []
   Effect.Populate {} -> []
   Effect.Learn {} -> []
@@ -1644,6 +1645,8 @@ effect context e = case e of
   Effect.LoseGame who -> Player.lostGame context who
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
+  Effect.AddCompanions {} -> []
+  Effect.GiveFromOutsideTheGame {} -> []
   Effect.BecomeStartingPlayer {} -> []
   Effect.RemoveCommanderDamage {} -> []
   Effect.RemoveFromGame {} -> []

@@ -13,6 +13,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
@@ -28,6 +29,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.Companion as Companion
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.CompanionUse as CompanionUse
 import qualified Parun.Types.Cost as Cost.Type
@@ -43,6 +45,7 @@ import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.OutsideObject as OutsideObject
@@ -192,43 +195,61 @@ reveal pid = do
       State.modify' $ \gs ->
         gs
           { GameState.players =
-              Map.adjust (\p -> p {Player.companion = chosen}) pid (GameState.players gs)
+              Map.adjust (\p -> p {Player.companions = foldMap (Seq.singleton . ofCard False) chosen}) pid (GameState.players gs)
           }
 
--- CR 702.139a: the player's companion, where its ability lets them do `use` with
--- it and they have not yet. In a Commander game CR 903.11a's limits apply to the
--- card's coming in (Event.commanderAdmits, CR 702.139d), not to the reveal.
-usable :: CompanionUse.CompanionUse -> PlayerId.PlayerId -> GameState.GameState -> Maybe OutsideCard.OutsideCard
-usable use pid gs = do
-  player <- Map.lookup pid (GameState.players gs)
-  card <- Player.companion player
-  printingId <- case card of
-    OutsideCard.InPool x -> Just x
-    OutsideCard.InAnotherGame outerId -> OutsideObject.printing <$> Map.lookup outerId (GameState.outsideObjects gs)
-  printed <- Game.cardOfPrinting printingId gs
-  Monad.guard (fmap fst (abilityOn printed) == Just use)
-  Monad.guard (not (Player.companionTaken player) && stillOutside pid card gs && Event.commanderAdmits pid card gs)
-  pure card
+-- CR 702.139a: the player's companions whose ability lets them do `use` with
+-- the card, each once. One an effect made is always out there, and is for the
+-- hand. In a Commander game CR 903.11a's limits apply to the card's coming in
+-- (Event.commanderAdmits, CR 702.139d), not to the reveal.
+usable :: CompanionUse.CompanionUse -> PlayerId.PlayerId -> GameState.GameState -> [Companion.Companion]
+usable use pid gs =
+  let printingOf card = case card of
+        OutsideCard.InPool printingId -> Just printingId
+        OutsideCard.InAnotherGame outerId -> OutsideObject.printing <$> Map.lookup outerId (GameState.outsideObjects gs)
+      useOf companion
+        | Companion.made companion = Just CompanionUse.PutIntoHand
+        | otherwise = do
+            printingId <- printingOf (Companion.card companion)
+            card <- Game.cardOfPrinting printingId gs
+            fst <$> abilityOn card
+      open companion =
+        not (Companion.taken companion)
+          && useOf companion == Just use
+          && (Companion.made companion || stillOutside pid (Companion.card companion) gs)
+          && Event.commanderAdmits pid (Companion.card companion) gs
+   in filter open (Foldable.toList (foldMap Player.companions (Map.lookup pid (GameState.players gs))))
 
--- CR 702.139a: the player has used their companion, which they do once.
-markTaken :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-markTaken pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.companionTaken = True}) pid (GameState.players gs)}
+-- CR 702.139a: the player has used this companion, which they do once.
+markTaken :: Companion.Companion -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+markTaken companion pid gs =
+  let taking x = if x == companion then x {Companion.taken = True} else x
+   in gs {GameState.players = Map.adjust (\p -> p {Player.companions = fmap taking (Player.companions p)}) pid (GameState.players gs)}
 
 -- CR 601.3 / 702.139a: as `pid` is asked for a priority action, a companion they
 -- may cast from outside the game stands in as an object holding that permission,
 -- the same object Event.offerOutside stood in where another permission opens the
--- card too. The cast under it is `markTaken`.
+-- card too. The cast under it is `markCast`.
 -- docs/decisions/what-old-companion-lets-its-player-do.md
 offer :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-offer pid gs = Maybe.fromMaybe gs $ do
-  card <- usable CompanionUse.Cast pid gs
-  let finds = GameState.outsideFinds gs
-      (stand, stood) = case filter (\oid -> Map.lookup oid finds == Just card) (Game.standInsOf pid gs) of
-        oid : _ -> (Just oid, gs)
-        [] -> Event.standInLone pid card gs
-  oid <- stand
-  let permission = (ExilePlayPermission.defaultValue pid oid) {ExilePlayPermission.verb = PermissionVerb.Cast}
-  pure stood {GameState.objects = Map.adjust (\o -> o {Object.playPermissions = [permission]}) oid (GameState.objects stood)}
+offer pid before =
+  let standing gs companion =
+        let card = Companion.card companion
+            finds = GameState.outsideFinds gs
+            (stand, stood) = case filter (\oid -> Map.lookup oid finds == Just card) (Game.standInsOf pid gs) of
+              oid : _ -> (Just oid, gs)
+              [] -> Event.standInLone pid card gs
+            permission oid = (ExilePlayPermission.defaultValue pid oid) {ExilePlayPermission.verb = PermissionVerb.Cast}
+            permitted oid = stood {GameState.objects = Map.adjust (\o -> o {Object.playPermissions = [permission oid]}) oid (GameState.objects stood)}
+         in maybe gs permitted stand
+   in Foldable.foldl' standing before (usable CompanionUse.Cast pid before)
+
+-- CR 702.139a: `pid` cast the stand-in `oid` under `offer`'s permission, asked
+-- of the state `before` the cast.
+markCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
+markCast pid oid before gs =
+  let cast companion = Just (Companion.card companion) == Map.lookup oid (GameState.outsideFinds before)
+   in maybe gs (\companion -> markTaken companion pid gs) (Foldable.find cast (usable CompanionUse.Cast pid before))
 
 -- CR 116.2g. The rule leaves implicit that the card is still outside the game: a
 -- wish (CR 400.11b) spends the same pool entry or outside object.
@@ -236,11 +257,25 @@ offer pid gs = Maybe.fromMaybe gs $ do
 -- Cost.canPay and NOT Cost.total's CR 601.2f adjustments, a special action
 -- being neither a cast nor an activation. The PRIORITY clause has no
 -- conjunct: legalActions is asked only of the priority holder.
-canTake :: PlayerId.PlayerId -> GameState.GameState -> Bool
-canTake pid gs =
-  Maybe.isJust (usable CompanionUse.PutIntoHand pid gs)
-    && Turn.sorcerySpeedWindow pid gs
-    && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs
+takeable :: PlayerId.PlayerId -> GameState.GameState -> [Companion.Companion]
+takeable pid gs =
+  case usable CompanionUse.PutIntoHand pid gs of
+    offered@(_ : _)
+      | Turn.sorcerySpeedWindow pid gs
+          && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs ->
+          offered
+    _ -> []
+
+-- CR 702.139a: a companion not yet taken.
+ofCard :: Bool -> OutsideCard.OutsideCard -> Companion.Companion
+ofCard made card = Companion.MkCompanion {Companion.card = card, Companion.made = made, Companion.taken = False}
+
+-- CR 702.139a: these printings join the player's companions, each a card made
+-- for it and in no pool of theirs (The Keeper of Kaldra).
+add :: PlayerId.PlayerId -> [PrintingId.PrintingId] -> GameState.GameState -> GameState.GameState
+add pid printings gs =
+  let joined p = p {Player.companions = Player.companions p <> Seq.fromList (fmap (ofCard True . OutsideCard.InPool) printings)}
+   in gs {GameState.players = Map.adjust joined pid (GameState.players gs)}
 
 -- CR 116.2g / 702.139a.
 --
@@ -249,24 +284,24 @@ canTake pid gs =
 --
 -- There is no source object to name (CR 400.11), so the cost is priced against
 -- an id given to no object, whose every lookup answers Nothing. TAKEN off the
--- supply rather than peeked at, unlike canTake's: a mana ability activated to
+-- supply rather than peeked at, unlike takeable's: a mana ability activated to
 -- pay this cost may mint an object, which would be given the peeked id.
 --
 -- Event.bringChosen spends the pool entry, or for a main-game object records CR
--- 730.4a's crossing, so a second action could not find it again (CR 702.139c).
-take :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Game.Type.Game ()
-take perform pid = do
+-- 730.4a's crossing, so a second action could not find it again (CR 702.139c). A
+-- made companion is in no pool, so Event.bringMade spends nothing.
+take :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> OutsideCard.OutsideCard -> Game.Type.Game ()
+take perform pid card = do
   before <- State.get
-  if not (canTake pid before)
-    then pure ()
-    else case Map.lookup pid (GameState.players before) >>= Player.companion of
-      Nothing -> pure ()
-      Just card -> do
-        -- `before` is taken ahead of `freshObjectId`, so CR 734.1's reversal
-        -- inside Cost.payAction puts the counter back with the rest.
-        noSource <- State.state Game.freshObjectId
-        paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource actionCost
-        Foldable.for_ paid $ \_ -> do
-          -- CR 702.139a names the hand.
-          _ <- Event.bringChosen (Event.arrivalOf OutsideDestination.Hand) False pid [card]
-          State.modify' (markTaken pid)
+  Foldable.for_ (Foldable.find ((== card) . Companion.card) (takeable pid before)) $ \companion -> do
+    -- `before` is taken ahead of `freshObjectId`, so CR 734.1's reversal
+    -- inside Cost.payAction puts the counter back with the rest.
+    noSource <- State.state Game.freshObjectId
+    paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource actionCost
+    Foldable.for_ paid $ \_ -> do
+      -- CR 702.139a names the hand.
+      let arrival = Event.arrivalOf OutsideDestination.Hand
+      case card of
+        OutsideCard.InPool printingId | Companion.made companion -> Event.bringMade arrival pid printingId
+        _ -> Monad.void (Event.bringChosen arrival False pid [card])
+      State.modify' (markTaken companion pid)

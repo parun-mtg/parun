@@ -177,6 +177,7 @@ import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.RestartSignal as RestartSignal
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RevealWindow as RevealWindow
+import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
@@ -540,7 +541,7 @@ discardToHandSize pid = do
         -- The CR 701.9a funnel, so a trigger on the discard is waiting during
         -- the cleanup step, CR 514.3a's condition (`cleanupException`). One
         -- event group: CR 514.1's discard is one action.
-        Event.simultaneously (Foldable.traverse_ (Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary pid) toDiscard)
+        Event.simultaneously (Foldable.traverse_ (Event.discard (Resolve.settleWith runner) DiscardCause.Ordinary pid) toDiscard)
 
 -- CR 103.8a, 103.8b / 810.6, 103.8c / 800.7. Counted on seating, the permanent
 -- roster: CR 800.1 makes a multiplayer game one that BEGINS with more than two
@@ -586,7 +587,7 @@ runTurnBasedActions phase = do
       Foldable.for_ live (State.modify' . Phasing.phasingEvent)
       -- CR 702.145c / 702.26f: what the phasing turns over or ends, before the
       -- day/night check and the untap read the board.
-      Settle.observed (Resolve.settleWith playSubgame)
+      Settle.observed (Resolve.settleWith runner)
       -- CR 603.8: each of rule 502's turn-based actions leaves a board.
       State.modify' Trigger.fileBoards
       -- CR 502.2 / 703.4b: the day/night check, BEFORE the untap itself (CR
@@ -594,12 +595,12 @@ runTurnBasedActions phase = do
       _ <- Daytime.untapCheck
       -- CR 701.27i: what an "as this transforms" rewrite queued runs while the
       -- permanent transforms, before the upkeep's triggers and CR 704.5m look.
-      Resolve.runReplacementEffects playSubgame
+      Resolve.runReplacementEffects runner
       State.modify' Trigger.fileBoards
-      untapAll (Resolve.settleWith playSubgame) begun live
+      untapAll (Resolve.settleWith runner) begun live
       -- CR 614.6: what a run-effects untap rewrite queued is the modified event,
       -- so it happens in this step, before the upkeep's first CR 704.3 check.
-      Resolve.runReplacementEffects playSubgame
+      Resolve.runReplacementEffects runner
     -- CR 503.1 gives the upkeep no turn-based action; the Unstable FAQ adds the
     -- crank (CR 701.45a leaving it out of the rules), the active player's. The
     -- Gatherer rulings gate it on controlling a Contraption.
@@ -614,7 +615,7 @@ runTurnBasedActions phase = do
     -- draw comes.
     Phase.Beginning BeginningStep.DrawStep -> do
       others <- State.gets (\gs -> filter (not . Turn.isActive gs) (Game.apnapOrder gs))
-      let settle = Resolve.settleWith playSubgame
+      let settle = Resolve.settleWith runner
           draw pid = do
             isActive <- State.gets (\x -> Turn.isActive x pid)
             if isActive
@@ -634,13 +635,13 @@ runTurnBasedActions phase = do
       -- CR 510.4: after the first-strike step, splice a second combat damage step
       -- in. CR 510.3's between-steps priority and its SBA check come from the
       -- step machinery.
-      needSecond <- Damage.dealCombatDamage (Resolve.settleWith playSubgame)
+      needSecond <- Damage.dealCombatDamage (Resolve.settleWith runner)
       -- CR 614.1a: what a run-effects rewrite put in a replaced event's place
       -- runs HERE, before the step's SBA check and the riders below.
-      Resolve.runReplacementEffects playSubgame
+      Resolve.runReplacementEffects runner
       -- CR 615.5's "immediately afterward": before the step's SBA check, so CR
       -- 704.5g sees what the additional effect did.
-      Resolve.runPreventionRiders playSubgame
+      Resolve.runPreventionRiders runner
       Monad.when needSecond $
         State.modify'
           ( \gs ->
@@ -661,7 +662,7 @@ runTurnBasedActions phase = do
       Foldable.traverse_ (advanceSagas phase) live
       Foldable.for_ live $ \pid -> do
         visits <- State.gets (Attraction.controlsSubtype (Subtype.Listed ListedSubtype.Attraction) pid)
-        Monad.when visits (Resolve.rollToVisit playSubgame pid)
+        Monad.when visits (Resolve.rollToVisit runner pid)
     -- CR 513.1 gives the end step no turn-based action; bedtime story moves CR
     -- 715.3c's here for its Sagas (Saga.loreStepOf).
     Phase.Ending EndingStep.EndStep -> Foldable.traverse_ (advanceSagas phase) live
@@ -1488,7 +1489,7 @@ settlePasses = Restart.from $ do
   learnReferenceNames
   -- CR 614.1c: an as-enters rewrite that ran an effect queued it, Event being
   -- unable to run one. Drained before the SBA pass, which reads what it did.
-  Resolve.runEntryEffects playSubgame (const True)
+  Resolve.runEntryEffects runner (const True)
   -- A fence: Resolve.applyEffectWith drains every shuffle a search left.
   Common.runPendingShuffles
   -- CR 701.23h: one effect's searches of a library are one, and no effect
@@ -1500,7 +1501,7 @@ settlePasses = Restart.from $ do
   State.modify' (WaitingPeriod.sample Nothing)
   -- CR 610.3's second one-shot effect: a return zone change is not something an
   -- Expiry sweep can perform.
-  returned <- MoveDuration.returnDue (Resolve.settleWith playSubgame)
+  returned <- MoveDuration.returnDue (Resolve.settleWith runner)
   -- CR 610.4's second one-shot effect, the phasing twin of the return above.
   phasedIn <- State.state Phasing.phaseInDue
   -- CR 800.4c, checked here for CR 704.3's reason though it is no state-based
@@ -1521,7 +1522,7 @@ settlePasses = Restart.from $ do
   board0 <- State.gets Projection.projectBoard
   dayNight <- Daytime.settle (fst board0)
   -- CR 701.27i: the sweep's "as this transforms" effects, before CR 704.5m.
-  Monad.when dayNight (Resolve.runReplacementEffects playSubgame)
+  Monad.when dayNight (Resolve.runReplacementEffects runner)
   board1 <- if dayNight then State.gets Projection.projectBoard else pure board0
   -- CR 702.131b / 702.195a, checked here for CR 704.3's reason. Before the SBA
   -- pass, since a mark granted here turns on the "as long as you have" clauses
@@ -1560,11 +1561,11 @@ settlePasses = Restart.from $ do
   unsectored <- SpaceSculptor.settle
   checking <- State.get
   let standing = not unpaired && not unsectored && projectsLike projected checking
-  (acted, judged) <- Sba.performStateBasedActionsGiven (if standing then Just board2 else Nothing) (Resolve.runDamageRewriteEffect playSubgame)
+  (acted, judged) <- Sba.performStateBasedActionsGiven (if standing then Just board2 else Nothing) (Resolve.runDamageRewriteEffect runner)
   -- CR 614.1a: a loss the pass replaced ran its effects inside the pass (its
   -- `instead`); anything else queued runs HERE, before the triggers are placed.
   unqueued <- State.gets (Seq.null . StoredEffects.pendingReplacementEffects . GameState.stored)
-  Resolve.runReplacementEffects playSubgame
+  Resolve.runReplacementEffects runner
   scanning <- State.get
   -- A check that acted wrote the board; one that did not wrote nothing a
   -- Snapshot reads but what `readsLike` compares, and an empty queue runs
@@ -2129,7 +2130,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                           cast <- State.get
                           let row = Game.copyCastOf oid pre
                               spentRow r = Foldable.notElem r (StoredEffects.copyCasts (GameState.stored cast))
-                          Foldable.for_ (List.filter spentRow (Maybe.maybeToList row)) (Resolve.recopyAbility playSubgame)
+                          Foldable.for_ (List.filter spentRow (Maybe.maybeToList row)) (Resolve.recopyAbility runner)
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                         -- CR 116.2b / 702.37e / 701.40b. Every special action
                         -- runs in CR 401.5's window
@@ -2149,7 +2150,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- sees it. Ordinary and NOT ToPayCyclingCost, CR
                         -- 702.29c's cause being a cycling ability's cost.
                         Action.Type.DiscardFromHand oid -> do
-                          Restart.forPlayer p () . Event.takingSpecialAction $ Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary p oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Event.discard (Resolve.settleWith runner) DiscardCause.Ordinary p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2k / 702.170b.
                         Action.Type.Plot oid cost -> do
@@ -2163,11 +2164,10 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         Action.Type.Suspend oid -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ Suspend.suspend performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2g / 702.139a. Takes no object: Player.companion
-                        -- names the card, a card outside the game having no
-                        -- object to name it with (CR 400.11).
-                        Action.Type.PutCompanionIntoHand -> do
-                          Restart.forPlayer p () . Event.takingSpecialAction $ Companion.take performManaAbility p
+                        -- CR 116.2g / 702.139a. Takes no object, a card outside
+                        -- the game having none (CR 400.11).
+                        Action.Type.PutCompanionIntoHand card -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Companion.take performManaAbility p card
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2i / 901.9.
                         Action.Type.RollPlanarDie -> do
@@ -2177,7 +2177,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- the player keeps priority (Parun.Engine.Action's
                         -- shownDieRerolls).
                         Action.Type.RerollShownDie stated die -> do
-                          Restart.forPlayer p () $ Resolve.rerollShownDieWith playSubgame p stated die
+                          Restart.forPlayer p () $ Resolve.rerollShownDieWith runner p stated die
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2j / 702.106c.
                         Action.Type.TurnConspiracyFaceUp oid -> do
@@ -2193,12 +2193,12 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         Action.Type.MakeLaterPayment _ createdAt -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
-                            Foldable.for_ paid (Resolve.runLaterPayment playSubgame)
+                            Foldable.for_ paid (Resolve.runLaterPayment runner)
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 307.5: Talon Gates' special action, its
                         -- effects run without the stack.
                         Action.Type.PerformAsASorcery oid -> do
-                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSorcerySpeedAction playSubgame p oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSorcerySpeedAction runner p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- Lazier Goblin's ruling: a special action.
                         Action.Type.Motivate oid -> do
@@ -2207,7 +2207,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- Rocket-Powered Turbo Slug's reminder text: no stack
                         -- and no cast.
                         Action.Type.SuperHaste oid -> do
-                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSuperHaste playSubgame p oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSuperHaste runner p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c / 116.3: Channel's life for mana.
                         Action.Type.PayLifeForMana life mana -> do
@@ -2250,7 +2250,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                           Monad.when (Foldable.any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                         Action.Type.Activate oid ability -> do
-                          completed <- Restart.forPlayer p Nothing $ Game.byStackObject (Activate.activateAbilityWith refusing playSubgame p oid ability)
+                          completed <- Restart.forPlayer p Nothing $ Game.byStackObject (Activate.activateAbilityWith refusing runner p oid ability)
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                 else do
                   -- CR 800.4a (last sentence): `p` departed in the settle
@@ -3012,7 +3012,7 @@ endPhase ending = do
   State.modify' (Mana.endRetentionAtEndOf ending)
   -- CR 703.4q, 500.5: the pool empties AFTER both expiries above, or a retention
   -- ending at this boundary would carry the mana across it.
-  Mana.emptyManaPools (Resolve.settleWith playSubgame)
+  Mana.emptyManaPools (Resolve.settleWith runner)
   -- CR 511.3, at the END of the end of combat step and not in
   -- runTurnBasedActions: creatures stay attacking for the whole step, its
   -- priority round included.
@@ -3071,7 +3071,7 @@ startStep phase = Restart.from . crossing $ do
   -- "before anything else happens in the next turn").
   skipped <- State.gets (StoredEffects.pendingSkipEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingSkipEffects = Seq.empty}})
-  Foldable.traverse_ (Resolve.runDamageRewriteEffect playSubgame . PendingSkipEffect.pending) skipped
+  Foldable.traverse_ (Resolve.runDamageRewriteEffect runner . PendingSkipEffect.pending) skipped
   -- CR 702.30a's clock, advanced HERE and not in `runTurnBasedActions`, CR 503.1
   -- giving the upkeep step no turn-based actions. It must run before the first
   -- priority boundary of this step, which gathers the beginning-of-upkeep
@@ -3126,7 +3126,7 @@ endStep phase = Restart.from $ do
       -- Shared with skipStep so that the two roads out of a phase cannot drift
       -- apart. endPhase carries CR 500.5's pool empty, which is why the DEFAULT
       -- is the arm that runs it here: once, for a step whose phase goes on.
-      maybe (Mana.emptyManaPools (Resolve.settleWith playSubgame)) endPhase (Turn.phaseEndingAt phase)
+      maybe (Mana.emptyManaPools (Resolve.settleWith runner)) endPhase (Turn.phaseEndingAt phase)
       -- CR 508.6 on CR 500.1's span: at EVERY step's end, not just combat's
       -- (Parun.Engine.Combat.clearAttackedThisStep).
       State.modify' Combat.clearAttackedThisStep
@@ -3229,7 +3229,7 @@ playSubgame = do
     Trans.lift
       ( Program.mapProgram
           (Asked.under parent)
-          (State.runStateT (Setup.startGameFromCards (Resolve.performHandAction playSubgame) Set.empty >> firstTurn >> playGame) sub0)
+          (State.runStateT (Setup.startGameFromCards (Resolve.performHandAction runner) Set.empty >> firstTurn >> playGame) sub0)
       )
   -- CR 730.4a. BEFORE the funnel, and the order is load-bearing: applyCrossings
   -- files CR 608.2h last known information (Event.leaveTheGame) by projecting the
@@ -3249,9 +3249,13 @@ playSubgame = do
   Foldable.for_ seated (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   pure result
 
--- CR 405.6c / 605.4a, with playSubgame as the runner.
+-- What an effect applied outside a stack object's resolution reaches from here.
+runner :: Runner.Runner
+runner = Stack.runnerAmid [] playSubgame
+
+-- CR 405.6c / 605.4a.
 performManaAbility :: ManaAbilityPerformer.ManaAbilityPerformer
-performManaAbility = Resolve.performManaAbility playSubgame
+performManaAbility = Resolve.performManaAbility runner
 
 -- CR 800.4k: a starting player who left before the first turn begins no turn.
 firstTurn :: Game.Type.Game ()
@@ -3261,6 +3265,6 @@ firstTurn = do
 
 playFrom :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Game.Type.Game Result.Result
 playFrom matchup = do
-  Setup.newGame (Resolve.performHandAction playSubgame) matchup
+  Setup.newGame (Resolve.performHandAction runner) matchup
   firstTurn
   playGame

@@ -120,7 +120,7 @@ import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.ResolutionMoment as ResolutionMoment
 import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -339,7 +339,7 @@ fizzles slots legal =
 -- The bindings are re-read before EACH effect (CR 608.2c), so a slot DEFINED
 -- mid-resolution is visible to a later one; target legality stays fixed at the
 -- start.
-resolveSpellWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Game.Type.Game ()
+resolveSpellWith :: Runner.Runner -> ObjectId.ObjectId -> Game.Type.Game ()
 resolveSpellWith runSubgame oid = do
   gs <- State.get
   case Game.lookupObject oid gs of
@@ -511,7 +511,7 @@ resolveSpellWith runSubgame oid = do
 -- One gift per PROMISED INSTANCE the spell still HAS (CR 611.3a), a copy's
 -- included (CR 707.2). Effect.GiveGift follows once per spell, however many
 -- gifts it promised (CR 702.174c).
-giftOnSpellResolution :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
+giftOnSpellResolution :: Runner.Runner -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 giftOnSpellResolution runSubgame oid controller = do
   gs <- State.get
   let object = Game.lookupObject oid gs
@@ -725,14 +725,14 @@ reboundApplies oid controller gs =
 -- question is asked ONCE off the pre-fold snapshot: re-deriving the fizzle
 -- mid-fold would let a token a Create just minted rescue an ability whose every
 -- target is gone.
-resolveModesWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Game.Type.Game ()
+resolveModesWith :: Runner.Runner -> ObjectId.ObjectId -> ObjectId.ObjectId -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Game.Type.Game ()
 resolveModesWith runSubgame stackId srcId modes = do
   before <- State.get
   resolveChosenModes runSubgame stackId srcId modes
   -- CR 607.2d: a choice the ability made for itself ends with it.
   State.modify' (Common.endOwnChoices stackId srcId before (Foldable.concatMap (Foldable.toList . Mode.allEffects . snd) modes))
 
-resolveChosenModes :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Game.Type.Game ()
+resolveChosenModes :: Runner.Runner -> ObjectId.ObjectId -> ObjectId.ObjectId -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Game.Type.Game ()
 resolveChosenModes runSubgame stackId srcId modes = do
   gs <- State.get
   case Game.lookupObject stackId gs of
@@ -1108,7 +1108,7 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
 --
 -- A VILLAINOUS pair never reaches the unanswered half: both callers route it to
 -- `villainousPass` and file an empty answer map here (CR 701.55d).
-chosenBranch :: Game.Type.Game Result.Result -> Resolution.Resolution -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> (ClauseIndex.ClauseIndex -> Game.Type.Game Bool) -> (ClauseIndex.ClauseIndex -> Maybe (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))) -> Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Maybe (Set.Set PlayerId.PlayerId), Set.Set PlayerId.PlayerId, Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches)
+chosenBranch :: Runner.Runner -> Resolution.Resolution -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> (ClauseIndex.ClauseIndex -> Game.Type.Game Bool) -> (ClauseIndex.ClauseIndex -> Maybe (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))) -> Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Maybe (Set.Set PlayerId.PlayerId), Set.Set PlayerId.PlayerId, Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches)
 chosenBranch runSubgame resolution idx cIdx eligible limbOf picked clause = case Clause.orElse clause of
   Nothing -> pure (Nothing, Set.empty, picked)
   Just orElse ->
@@ -1533,7 +1533,7 @@ clauseIsInert bound legal clause =
 -- a villainous limb's.
 --
 -- `act` carries the clause out, run here where clauseRunsWithOffer says.
-payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> (GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game () -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
+payGateAdmits :: Runner.Runner -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> (GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game () -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
 payGateAdmits runSubgame resolving source controller idx cIdx legalAt announced committed answers act clause = case Clause.payGate clause of
   Nothing -> pure (True, answers)
   Just gate -> do
@@ -1571,7 +1571,7 @@ resolveModes = resolveModesWith Common.noSubgame
 -- CR 608: resolve an activated ability. The effect SOURCE is the source
 -- permanent (CR 113.7a), not the ability object. The ability then ceases
 -- (CR 608.2n).
-resolveAbilityWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+resolveAbilityWith :: Runner.Runner -> ObjectId.ObjectId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 resolveAbilityWith runSubgame abilId srcId ability = do
   gs <- State.get
   case Game.lookupObject abilId gs of

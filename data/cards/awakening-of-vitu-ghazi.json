@@ -108,8 +108,11 @@
                       "modification": {
                         "type": "SetName",
                         "value": {
-                          "type": "Printed",
-                          "value": "Vitu-Ghazi"
+                          "mode": "Replace",
+                          "name": {
+                            "type": "Printed",
+                            "value": "Vitu-Ghazi"
+                          }
                         }
                       },
                       "ref": {

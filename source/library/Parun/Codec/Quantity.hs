@@ -309,6 +309,7 @@ codec =
       Arm.payload "CommanderCasts" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderCasts) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderCasts y -> Just y; _ -> Nothing),
       Arm.payload "CommanderTax" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderTax) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderTax y -> Just y; _ -> Nothing),
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
+      Arm.payload "CompanionsAdded" PlayerRef.codec (Quantity.Recorded PlayerRecord.CompanionsAdded) (\x -> case x of Quantity.Recorded PlayerRecord.CompanionsAdded y -> Just y; _ -> Nothing),
       Arm.payload "Coolness" PlayerRef.codec (Quantity.Recorded PlayerRecord.Coolness) (\x -> case x of Quantity.Recorded PlayerRecord.Coolness y -> Just y; _ -> Nothing),
       Arm.payload "CommanderColors" CommanderColors.codec Quantity.CommanderColors (\x -> case x of Quantity.CommanderColors y -> Just y; _ -> Nothing),
       -- CR 309.7 asked of ONE dungeon, so a player and a printed name go on the
@@ -580,6 +581,7 @@ tagOf x = case x of
   Quantity.Recorded PlayerRecord.CommanderCasts _ -> "CommanderCasts"
   Quantity.Recorded PlayerRecord.CommanderTax _ -> "CommanderTax"
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
+  Quantity.Recorded PlayerRecord.CompanionsAdded _ -> "CompanionsAdded"
   Quantity.Recorded PlayerRecord.Coolness _ -> "Coolness"
   Quantity.CommanderColors {} -> "CommanderColors"
   Quantity.CompletedDungeon {} -> "CompletedDungeon"

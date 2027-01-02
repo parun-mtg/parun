@@ -64,7 +64,7 @@ action f chosen = case chosen of
   Action.Plot oid price -> (\x -> Action.Plot x price) <$> f oid
   Action.Foretell oid -> Action.Foretell <$> f oid
   Action.Suspend oid -> Action.Suspend <$> f oid
-  Action.PutCompanionIntoHand -> pure chosen
+  Action.PutCompanionIntoHand card -> Action.PutCompanionIntoHand <$> outsideCard f card
   Action.EndEffect paid ended -> Action.EndEffect <$> f paid <*> f ended
   Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid

@@ -1156,6 +1156,8 @@ library
     Parun.Codec.GateXSpec
     Parun.Codec.Gift
     Parun.Codec.GiftSpec
+    Parun.Codec.GiveFromOutsideTheGame
+    Parun.Codec.GiveFromOutsideTheGameSpec
     Parun.Codec.Goal
     Parun.Codec.GoalSpec
     Parun.Codec.GrantCopyCast
@@ -1608,8 +1610,10 @@ library
     Parun.Codec.PaidExpiry
     Parun.Codec.PaidExpirySpec
     Parun.Codec.PaidResource
+    Parun.Codec.Pair
     Parun.Codec.PairedAction
     Parun.Codec.PairedActionSpec
+    Parun.Codec.PairSpec
     Parun.Codec.PairwiseFrame
     Parun.Codec.PairwiseFrameSpec
     Parun.Codec.Parity
@@ -3411,6 +3415,7 @@ library
     Parun.Types.CommandZoneDecision
     Parun.Types.Commitment
     Parun.Types.CommittedCrime
+    Parun.Types.Companion
     Parun.Types.CompanionCondition
     Parun.Types.CompanionUse
     Parun.Types.CompanyCount
@@ -3757,6 +3762,7 @@ library
     Parun.Types.GateX
     Parun.Types.Generator
     Parun.Types.Gift
+    Parun.Types.GiveFromOutsideTheGame
     Parun.Types.Goal
     Parun.Types.GrantCopyCast
     Parun.Types.GrantedAbility
@@ -4061,6 +4067,7 @@ library
     Parun.Types.PaidCopies
     Parun.Types.PaidExpiry
     Parun.Types.PaidResource
+    Parun.Types.Pair
     Parun.Types.PairedAction
     Parun.Types.Pairing
     Parun.Types.PairwiseFrame
@@ -4322,6 +4329,7 @@ library
     Parun.Types.RuleFamily
     Parun.Types.RulePermission
     Parun.Types.RuleWaiver
+    Parun.Types.Runner
     Parun.Types.Sacrifice
     Parun.Types.SacrificeCause
     Parun.Types.SacrificeEffect

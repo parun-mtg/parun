@@ -1761,10 +1761,12 @@ form naming request texts picked focused typed =
                   what
                     | kind == "ChooseX" = Text.pack "Choose " <> Foldable.fold (Protocol.field "variable" offer >>= Offer.textOf) <> Text.pack " for " <> self
                     -- CR 601.2b: how many times the keyword's or printed optional cost is paid.
-                    | kind == "ChooseKicker" = Text.pack "How many times do you pay " <> Maybe.fromMaybe (Text.pack "its cost") (Protocol.field "keyword" offer >>= Offer.decoded Codec.Keyword.codec >>= Maybe.listToMaybe . Oracle.Keyword.printed self) <> Text.pack " for " <> self <> Text.pack "?"
+                    | kind == "ChooseKicker" = Text.pack "How many times do you pay " <> Maybe.fromMaybe (Text.pack "its cost") (Monad.mplus (Protocol.field "keyword" offer >>= Offer.decoded Codec.Keyword.codec >>= Maybe.listToMaybe . Oracle.Keyword.printed self) (fmap optionalCost (Protocol.field "printed" offer >>= Protocol.naturalOf))) <> Text.pack " for " <> self <> Text.pack "?"
                     | kind == "ChooseNumber", Protocol.field "floor" offer == Just (R.Text (Text.pack "FromTop")) = Text.pack "Draw which card, counting down from the top of your library"
                     | kind == "ChooseNumber" = Text.pack "Choose a number" <> (if Text.null self then Text.empty else Text.pack " for " <> self)
                     | otherwise = capitalized (Question.kind question) <> (if Text.null self then Text.empty else Text.pack " for " <> self)
+                  -- By its place on the card, which may print several alike (Cleaver Blow).
+                  optionalCost index = Text.pack ("optional cost " <> show (index + 1))
                   range = maybe (" (at least " <> show least' <> ")") (\g -> " (" <> show least' <> " to " <> show g <> ")") greatest
                   -- The numbers chosen before, which are not on offer.
                   except = Maybe.mapMaybe Protocol.naturalOf (Foldable.fold (Protocol.field "except" offer >>= Protocol.arrayOf))

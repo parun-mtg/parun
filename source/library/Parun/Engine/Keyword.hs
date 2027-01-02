@@ -242,6 +242,7 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OwnPrice as OwnPrice
 import qualified Parun.Types.PaidCopies as PaidCopies
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -888,7 +889,8 @@ expansionOf keyword = case keyword of
         -- Parun.Engine.Event's draw funnel asks miracleCosts directly (CR 121.9).
         KeywordExpansion.replacements = const []
       }
-  Keyword.Soulbond -> mempty {KeywordExpansion.triggered = perInstance soulbond}
+  Keyword.Soulbond -> mempty {KeywordExpansion.triggered = perInstance (bonding CardType.Creature)}
+  Keyword.Battlebond -> mempty {KeywordExpansion.triggered = perInstance (bonding CardType.Battle)}
   Keyword.Overload _ ->
     mempty
       { -- CR 702.96a's two static abilities are an alternative cost and a CR
@@ -2561,6 +2563,7 @@ numberOf keyword = case keyword of
   Keyword.Persist -> Nothing
   Keyword.Undying -> Nothing
   Keyword.Soulbond -> Nothing
+  Keyword.Battlebond -> Nothing
   Keyword.Station -> Nothing
   Keyword.UmbraArmor -> Nothing
   Keyword.Epic -> Nothing
@@ -4725,6 +4728,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Shroud -> True
   Keyword.Skulk -> True
   Keyword.Soulbond -> True
+  Keyword.Battlebond -> True
   Keyword.Soulshift _ -> True
   Keyword.SpaceSculptor -> True
   Keyword.Squad _ -> True
@@ -5256,6 +5260,7 @@ familyOf keyword = case keyword of
   Keyword.Persist -> Nothing
   Keyword.Undying -> Nothing
   Keyword.Soulbond -> Nothing
+  Keyword.Battlebond -> Nothing
   Keyword.Station -> Nothing
   Keyword.UmbraArmor -> Nothing
   Keyword.Epic -> Nothing
@@ -5600,18 +5605,20 @@ graft =
         )
         (Mint.oneModeOf Map.empty (Seq.singleton (Mint.youMay (Seq.singleton effect))))
 
--- CR 702.95a: soulbond, two triggered abilities. They differ only in WHICH
--- creature is the new one: on this creature's own entry the partner is chosen
--- (CR 608.2d), and on another creature's entry it is the entrant the trigger
+-- CR 702.95a: soulbond, two triggered abilities, and battlebond, the same with a
+-- battle for the partner (Azra Matchthrower's reminder text). They differ only
+-- in WHICH permanent is the new one: on this creature's own entry the partner is
+-- chosen (CR 608.2d), and on the partner's entry it is the entrant the trigger
 -- bound. Both pair the SOURCE with it.
-soulbond :: [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-soulbond = [soulbondSelfEnters, soulbondOtherEnters]
+bonding :: CardType.CardType -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+bonding partnerType = [bondingSelfEnters partnerType, bondingOtherEnters partnerType]
 
--- CR 702.95a's "another unpaired creature you control" (CR 109.5, 702.95b).
-unpairedOther :: Filter.Filter Keyword.Keyword
-unpairedOther =
+-- CR 702.95a's "another unpaired creature you control" (CR 109.5, 702.95b), or
+-- battlebond's "an unpaired battle you control".
+unpairedOther :: CardType.CardType -> Filter.Filter Keyword.Keyword
+unpairedOther partnerType =
   Filter.And
-    [ Filter.HasCardType CardType.Creature,
+    [ Filter.HasCardType partnerType,
       Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You),
       Filter.Not Filter.IsSource,
       Filter.Not Filter.IsPaired
@@ -5619,8 +5626,8 @@ unpairedOther =
 
 -- CR 702.95a's "you control this creature and it is unpaired", asked of the
 -- battlefield so that a source already gone answers False.
-soulbondSelfEligible :: Condition.Condition
-soulbondSelfEligible =
+bondingSelfEligible :: Condition.Condition
+bondingSelfEligible =
   atLeastOneMatching
     (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
     (Filter.And [Filter.IsSource, Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsPaired])
@@ -5637,17 +5644,17 @@ atLeastOneMatching scope quality =
 
 -- CR 702.95a's FIRST ability. The partner is CR 608.2d's choice rather than a
 -- target.
-soulbondSelfEnters :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-soulbondSelfEnters =
+bondingSelfEnters :: CardType.CardType -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+bondingSelfEnters partnerType =
   let clause =
         Mint.youMay
-          (Seq.singleton (Effect.Pair (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents unpairedOther (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty))))
+          (Seq.singleton (Effect.Pair (Pair.MkPair (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (unpairedOther partnerType) (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)) partnerType)))
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
         ( Just
             ( Condition.All
-                [ soulbondSelfEligible,
-                  atLeastOneMatching (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) unpairedOther
+                [ bondingSelfEligible,
+                  atLeastOneMatching (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (unpairedOther partnerType)
                 ]
             )
         )
@@ -5657,20 +5664,20 @@ soulbondSelfEnters =
 -- and the entrant's, asked over CR 400.7j's bound slot rather than the
 -- battlefield, since the rule names THAT creature.
 --
--- BOTH HALVES ASK THE SAME THREE THINGS -- a creature, under this ability's
+-- BOTH HALVES ASK THE SAME THREE THINGS -- its card type, under this ability's
 -- controller, unpaired -- because CR 603.4 checks the condition again as the
 -- ability resolves (data/scenarios/keyword-trigger's "CR 603.4 an entrant alice
 -- no longer controls is not asked about").
-soulbondOtherEnters :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-soulbondOtherEnters =
+bondingOtherEnters :: CardType.CardType -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+bondingOtherEnters partnerType =
   let clause =
         Mint.youMay
-          (Seq.singleton (Effect.Pair (ObjectRef.InSlot Binding.became)))
+          (Seq.singleton (Effect.Pair (Pair.MkPair (ObjectRef.InSlot Binding.became) partnerType)))
    in Mint.triggerOf
         ( TriggerCondition.Enters
             ( EntersTrigger.matching
                 ( Filter.And
-                    [ Filter.HasCardType CardType.Creature,
+                    [ Filter.HasCardType partnerType,
                       Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You),
                       Filter.Not Filter.IsSource
                     ]
@@ -5679,10 +5686,10 @@ soulbondOtherEnters =
         )
         ( Just
             ( Condition.All
-                [ soulbondSelfEligible,
+                [ bondingSelfEligible,
                   atLeastOneMatching
                     (Scope.OverBound BoundReading.AsBound Binding.became)
-                    (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsPaired])
+                    (Filter.And [Filter.HasCardType partnerType, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsPaired])
                 ]
             )
         )
