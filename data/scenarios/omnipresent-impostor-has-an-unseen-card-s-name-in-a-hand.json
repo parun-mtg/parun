@@ -62,7 +62,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 201.3 / 604.3: Omnipresent Impostor has every card's name in every zone, so naming any card makes its owner discard it",
+  "description": "CR 201.2a / 604.3: Omnipresent Impostor has every card's name in every zone, so naming any card makes its owner discard it",
   "note": "Alice names Shock, of which neither deck holds a copy; bob's Lightning Bolt stays.",
   "timeline": [
     {
