@@ -41,7 +41,7 @@ symbol s = case Text.unpack s of
   "L" -> Just (ManaSymbol.FromSource SourceQuality.Legendary)
   "Z" -> Just (ManaSymbol.FromSource SourceQuality.Rainbow)
   [c] | Just m <- manaType c -> Just (ManaSymbol.OfType m)
-  [c, '/', 'P'] | Just (ManaType.Colored x) <- manaType c -> Just (ManaSymbol.Phyrexian x)
+  [c, '/', 'P'] | Just m <- manaType c -> Just (ManaSymbol.Phyrexian m)
   [a, '/', b, '/', 'P'] | Just (ManaType.Colored l) <- manaType a, Just (ManaType.Colored r) <- manaType b -> Just (ManaSymbol.HybridPhyrexian HybridPhyrexian.MkHybridPhyrexian {HybridPhyrexian.left = l, HybridPhyrexian.right = r})
   ['2', '/', c] | Just m <- manaType c -> Just (ManaSymbol.MonocoloredHybrid m)
   [a, '/', b] | Just l <- manaType a, Just r <- manaType b -> Just (ManaSymbol.Hybrid Hybrid.MkHybrid {Hybrid.left = l, Hybrid.right = r})
@@ -66,7 +66,8 @@ symbolsOfColor :: Color.Color -> [ManaSymbol.ManaSymbol] -> Int
 symbolsOfColor color = Foldable.length . filter (Foldable.elem color . symbolColors)
 
 -- CR 107.3 / 107.4a / 107.4c / 107.4e / 107.4f / 107.4g. A coloured kind is symbolColors', so a
--- hybrid or Phyrexian symbol of that colour is one (CR 107.4e / 107.4f).
+-- hybrid or Phyrexian symbol of that colour is one (CR 107.4e / 107.4f). {H} is
+-- {C/P} too (docs/decisions/whether-h-means-the-colorless-phyrexian-symbol.md).
 isOfKind :: ManaSymbolKind.ManaSymbolKind -> ManaSymbol.ManaSymbol -> Bool
 isOfKind kind manaSymbol = case (kind, manaSymbol) of
   (ManaSymbolKind.VariableSymbol, ManaSymbol.Variable) -> True
@@ -98,8 +99,8 @@ symbolColors manaSymbol = case manaSymbol of
   ManaSymbol.Hybrid (Hybrid.MkHybrid a b) -> Maybe.mapMaybe colorOfManaType [a, b]
   -- CR 107.4b/107.4e: a monocolored hybrid's other half is generic.
   ManaSymbol.MonocoloredHybrid t -> Maybe.maybeToList (colorOfManaType t)
-  -- CR 107.4f / 202.2d.
-  ManaSymbol.Phyrexian c -> [c]
+  -- CR 107.4f / 202.2d, {C/P} having no colour.
+  ManaSymbol.Phyrexian t -> Maybe.maybeToList (colorOfManaType t)
   -- CR 107.4f / 202.2d: both colours, whichever way was paid.
   ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r) -> [l, r]
   -- CR 107.4h: snow is neither a colour nor a type of mana, nor are its kin.

@@ -265,7 +265,7 @@ monocoloredHybridSpec s = Spec.describe s "MonocoloredHybrid" $ do
 -- as a literal cost keeps the assertions saying what they mean; CardSpec pins it against
 -- data/cards/mutagenic-growth.json.
 phyrexianCost :: ManaCost.ManaCost
-phyrexianCost = ManaCost.MkManaCost [ManaSymbol.Phyrexian Color.Green]
+phyrexianCost = ManaCost.MkManaCost [ManaSymbol.Phyrexian (ManaType.Colored Color.Green)]
 
 -- Answers Prompt.AnnouncePhyrexianPayment with `way` whenever it is on offer,
 -- and defers everything else to S.identityAnswer -- the prefersSource shape. The
@@ -366,7 +366,7 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     island <- S.printingOf s registry "Island"
     mountain <- S.printingOf s registry "Mountain"
     forest <- S.printingOf s registry "Forest"
-    let cost = ManaCost.MkManaCost [twoOrRed, ManaSymbol.Phyrexian Color.Green]
+    let cost = ManaCost.MkManaCost [twoOrRed, ManaSymbol.Phyrexian (ManaType.Colored Color.Green)]
     Spec.assertEqWith
       s
       "the {G} plus {2} route, costing no life"

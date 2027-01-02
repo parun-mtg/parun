@@ -356,7 +356,6 @@ section 6 says what is out of scope and why.
 | Knight of the Hokey Pokey | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Knight of the Kitchen Sink | UST | Not yet | A way to tell the variants apart (a collector number, say); variants read borders, collector numbers and watermarks, and one an open mouth in a card's art | #16689 |
 | Knight of the Widget | UST | Not yet | Watermarks | #16689 |
-| Kozilek, Compleated | MB2 | Not yet | {C/P}. `ManaSymbol.Phyrexian` takes a `Color` | #16673 |
 | Labro Bot | UST | Not yet | Whether a card has augment | #16624 |
 | Ladies' Knight | UNH | Impossible | What a player says, does, knows or is |  |
 | Land Aid '04 | UNH | Impossible | What a player says, does, knows or is |  |
@@ -658,7 +657,6 @@ section 6 says what is out of scope and why.
 | Team Perseverance | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Tecton, Malignant Ruin | NAU | Not yet | Its release: the set is not out yet |  |
 | Temple of Khonshu | MDD | Not yet | Its release: the set is not out yet |  |
-| That Which Was Compleated | UNK | Not yet | {C/P}, colorless Phyrexian mana | #16731 |
 | The Actualizer | UNK | Impossible | What a player says, does, knows or is (a lie told) |  |
 | The Ancient Dingus | UNK | Impossible | The players' surroundings or belongings (a stack of unsleeved cards brought) |  |
 | The Archenemy's Charm | UNK | Not yet | A named scheme set in motion that is in no scheme deck | #16731 |
