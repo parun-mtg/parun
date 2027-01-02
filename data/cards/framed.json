@@ -1,0 +1,88 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Framed!",
+      "oracleText": "Choose an artist. Tap all untapped permanents with art by that artist or untap all tapped permanents with art by that artist.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ChooseQuality",
+                    "value": {
+                      "quality": {
+                        "type": "Printed",
+                        "value": "Artist"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Tap",
+                    "value": {
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "HasChosenPrinted",
+                          "value": "Artist"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "orElse": {
+                  "siblings": [
+                    2
+                  ]
+                }
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Untap",
+                    "value": {
+                      "type": "EachMatching",
+                      "value": {
+                        "type": "HasChosenPrinted",
+                        "value": "Artist"
+                      }
+                    }
+                  }
+                ],
+                "orElse": {
+                  "siblings": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ],
+  "unCard": true
+}

@@ -1933,7 +1933,7 @@ writesPrinted quality = case quality of
   ChosenQuality.RandomCard _ -> False
   ChosenQuality.Printed _ -> True
 
--- CR 607.2d's chosen watermark or set in the source-framed positions, where
+-- CR 607.2d's chosen watermark, set or artist in the source-framed positions, where
 -- Filter.Context.sourceChosenPrinted is filled.
 hasChosenPrintedCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenPrintedCounts = chosenValueCounts sourceFramed writesPrinted hasChosenPrintedTag
