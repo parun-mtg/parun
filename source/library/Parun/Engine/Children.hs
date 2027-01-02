@@ -1477,6 +1477,7 @@ effectChildren c effect = case effect of
     RemoveFromGame.ChosenName -> pure removal
     RemoveFromGame.FromSideboard owner count -> fmap (\rewritten -> RemoveFromGame.FromSideboard rewritten count) (onPlayer c owner)
   Effect.DrawGame -> pure effect
+  Effect.WinnerWinsMatch -> pure effect
   Effect.ReverseTurnOrder -> pure effect
   Effect.RedistributeLifeTotals -> pure effect
   Effect.IncreaseSpeed x -> fmap Effect.IncreaseSpeed (playerQuantityChildren c x)
@@ -2611,6 +2612,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Madness (KeywordCost.Stated cost) -> fmap (Keyword.Madness . KeywordCost.Stated) (keywordCost c cost)
   Keyword.Madness (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Rebound -> pure keyword_
+  Keyword.Bank -> pure keyword_
   Keyword.Scavenge cost -> fmap Keyword.Scavenge (keywordCost c cost)
   Keyword.Encore cost -> fmap Keyword.Encore (keywordCost c cost)
   Keyword.Teamwork _natural -> pure keyword_

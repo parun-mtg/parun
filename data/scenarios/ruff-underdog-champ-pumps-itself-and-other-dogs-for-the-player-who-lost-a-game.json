@@ -1,0 +1,103 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ruff, Underdog Champ",
+            "label": "ruff"
+          },
+          {
+            "card": "Alpine Watchdog",
+            "label": "dog"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "gamesLost": 1,
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Ruff, Underdog Champ",
+            "label": "bobs-ruff"
+          },
+          {
+            "card": "Alpine Watchdog",
+            "label": "bobs-dog"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Ruff, Underdog Champ gives itself and other Dogs you control +1/+1 if you’ve lost a game this match",
+  "note": "Alice lost an earlier game of the match, and bob did not. \"All Hounds are Dogs\" has nothing to do here: no subtype is Hound (CR 205.3m), and no other card's text says it.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$ruff",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$dog",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bobs-ruff",
+          "power": 3,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bobs-dog",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

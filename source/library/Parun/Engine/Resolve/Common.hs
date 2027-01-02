@@ -4028,6 +4028,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
+        Effect.WinnerWinsMatch {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals {} -> False
         Effect.IncreaseSpeed {} -> False

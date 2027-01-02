@@ -477,6 +477,7 @@ printed self keyword = case keyword of
     KeywordCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Madness") c
     KeywordCost.ManaCostReducedBy _ -> []
   Keyword.Rebound -> [Text.pack "Rebound"]
+  Keyword.Bank -> [Text.pack "Bank"]
   Keyword.Scavenge c -> Cost.keyworded self (keywordWord self) (Text.pack "Scavenge") c
   Keyword.Encore c -> Cost.keyworded self (keywordWord self) (Text.pack "Encore") c
   Keyword.Teamwork n -> [numbered "Teamwork" n]
@@ -773,6 +774,7 @@ standalone =
     Keyword.UmbraArmor,
     Keyword.Retrace,
     Keyword.Rebound,
+    Keyword.Bank,
     Keyword.Increment,
     Keyword.Storied,
     Keyword.Mayhem Nothing

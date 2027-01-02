@@ -3938,6 +3938,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Madness (KeywordCost.ManaCostReducedBy _) -> []
   -- CR 702.88a carries no payload, retrace's position.
   Keyword.Rebound -> []
+  Keyword.Bank -> []
   -- CR 702.97a's and CR 702.141a's payloads are whole Costs, embalm's shape.
   Keyword.Scavenge cost -> costFilters cost
   Keyword.Encore cost -> costFilters cost
@@ -6248,6 +6249,7 @@ effectFilters effect = case effect of
     RemoveFromGame.ChosenName -> []
     RemoveFromGame.FromSideboard {} -> []
   Effect.DrawGame {} -> []
+  Effect.WinnerWinsMatch {} -> []
   Effect.ReverseTurnOrder {} -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)

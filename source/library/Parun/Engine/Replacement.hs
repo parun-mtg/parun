@@ -5792,6 +5792,11 @@ installReboundExile = installSpellMoveRow (Just SpellExile.Rebound) Zone.Exile F
 installAdventureExile :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
 installAdventureExile = installSpellMoveRow (Just SpellExile.Adventure) Zone.Exile False
 
+-- Memory Bank: "exile it until the end of the match". finishSpell records it
+-- (Parun.Engine.Bank.record), off `rowApplied`.
+installBankExile :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
+installBankExile = installSpellMoveRow (Just SpellExile.Bank) Zone.Exile False
+
 -- CR 721.3d. CR 701.24a's randomisation is the row's own `shuffling` rider,
 -- which keeps the shuffle from happening on an order that sent the card
 -- somewhere other than a library.

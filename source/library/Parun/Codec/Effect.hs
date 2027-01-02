@@ -294,6 +294,7 @@ codec cardCodec abilityCodec =
           Arm.payload "RemoveCommanderDamage" RemoveCommanderDamage.codec Effect.RemoveCommanderDamage (\x -> case x of Effect.RemoveCommanderDamage y -> Just y; _ -> Nothing),
           Arm.payload "RemoveFromGame" RemoveFromGame.codec Effect.RemoveFromGame (\x -> case x of Effect.RemoveFromGame y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
+          Arm.nullary "WinnerWinsMatch" Effect.WinnerWinsMatch,
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
           Arm.nullary "RedistributeLifeTotals" Effect.RedistributeLifeTotals,
           Arm.payload "IncreaseSpeed" PlayerQuantity.codec Effect.IncreaseSpeed (\x -> case x of Effect.IncreaseSpeed y -> Just y; _ -> Nothing),
@@ -522,6 +523,7 @@ tagOf x = case x of
   Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.RemoveFromGame {} -> "RemoveFromGame"
   Effect.DrawGame {} -> "DrawGame"
+  Effect.WinnerWinsMatch {} -> "WinnerWinsMatch"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"
   Effect.IncreaseSpeed {} -> "IncreaseSpeed"
   Effect.SetCoolness {} -> "SetCoolness"

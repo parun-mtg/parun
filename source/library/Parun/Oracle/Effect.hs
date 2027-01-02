@@ -1651,6 +1651,7 @@ effect context e = case e of
   Effect.RemoveCommanderDamage {} -> []
   Effect.RemoveFromGame {} -> []
   Effect.DrawGame {} -> []
+  Effect.WinnerWinsMatch {} -> []
   Effect.RedistributeLifeTotals {} -> []
   Effect.IncreaseSpeed {} -> []
   Effect.SetCoolness {} -> []

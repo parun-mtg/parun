@@ -809,6 +809,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
   Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
+  Effect.WinnerWinsMatch -> Zones.winnerWinsMatch
   Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload
   Effect.SetCoolness payload -> Zones.setCoolness resolution payload

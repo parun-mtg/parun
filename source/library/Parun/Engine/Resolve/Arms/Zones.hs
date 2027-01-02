@@ -158,6 +158,7 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.Mana as Mana.Type
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.Modification as Modification
@@ -2277,6 +2278,12 @@ drawGame source controller = do
   gs <- State.get
   let drawn = Players.table (Plane.rangePerspective source controller gs) gs
   Departure.leaveGameTogether True Departure.Type.Drew (filter (\x -> Foldable.elem x drawn) (Game.apnapOrder gs))
+
+-- Snap Judgment: this game decides its match, for whoever files its result
+-- (Parun.Play.Series.noting). Nothing reads it in a game that is not one of a
+-- match.
+winnerWinsMatch :: Game.Type.Game ()
+winnerWinsMatch = State.modify' (\gs -> gs {GameState.match = (GameState.match gs) {MatchScope.decides = True}})
 
 -- CR 119.7 / 119.8: redistribute life totals, each new total being CR 119.5's
 -- gain or loss of the necessary amount. The roster is the players IN the game

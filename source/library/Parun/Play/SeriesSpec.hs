@@ -7,10 +7,13 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Engine.Setup as Setup
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.GameSettings as GameSettings
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -19,6 +22,7 @@ spec s = Spec.describe s "Parun.Play.Series" $ do
   let one = PlayerId.MkPlayerId 0
       two = PlayerId.MkPlayerId 1
       won = Series.MkWonBy
+      scope = Setup.newMatch GameSettings.plain
       -- The match after these games, the first's chooser drawn: seat 1.
       after :: [Series.Outcome] -> Series.Series
       after = Foldable.foldl' (flip (Series.after (Just one))) (Series.new [])
@@ -45,6 +49,24 @@ spec s = Spec.describe s "Parun.Play.Series" $ do
     Spec.assertEqWith s "the first stopped" (chooses [Series.MkStopped]) (Just one)
     Spec.assertEqWith s "stopped before one was drawn" (Series.chooser (Series.after Nothing Series.MkStopped (Series.new []))) Nothing
 
+  Spec.it s "counts the games each player lost, a drawn one for neither and a subgame for its loser" $ do
+    Spec.assertEqWith s "one each and a draw" (Series.losses (after [won one, Series.MkDrawn, won two])) (Map.fromList [(one, 1), (two, 1)])
+    let lostSubgame = scope {MatchScope.losses = Map.singleton one 1}
+        noted outcome = Series.losses (Series.after Nothing outcome (Series.noting lostSubgame outcome (Series.new [])))
+    Spec.assertEqWith s "a subgame lost in a game won" (noted (won one)) (Map.fromList [(one, 1), (two, 1)])
+    Spec.assertEqWith s "in one drawn" (noted Series.MkDrawn) (Map.singleton one 1)
+    Spec.assertEqWith s "in one stopped, which is played again" (noted Series.MkStopped) Map.empty
+
+  Spec.it s "has Snap Judgment's game or subgame win the match" $ do
+    let deciding = scope {MatchScope.decides = True}
+        results from outcome before = Series.winner (Series.after Nothing outcome (Series.noting from outcome (after before)))
+    Spec.assertEqWith s "the first game" (results deciding (won two) []) (Just two)
+    Spec.assertEqWith s "from a game behind" (results deciding (won two) [won one]) (Just two)
+    Spec.assertEqWith s "a draw" (results deciding Series.MkDrawn []) Nothing
+    Spec.assertEqWith s "stopped" (results deciding Series.MkStopped []) Nothing
+    Spec.assertEqWith s "a game without it" (results scope (won two) []) Nothing
+    Spec.assertEqWith s "a subgame, whoever wins the main game" (results scope {MatchScope.wonBy = Just one} (won two) []) (Just one)
+
   Spec.it s "says the score to one of the two, or to no one in particular" $ do
     let named = Naming.MkNaming (Map.singleton two (Text.pack "Maya"))
         said reader = Text.unpack . Series.heading named reader . after
@@ -59,4 +81,4 @@ spec s = Spec.describe s "Parun.Play.Series" $ do
     Spec.assertEqWith s "unnamed" (Text.unpack (Series.standing Wording.unnamed Nothing (after [won two, won two]))) "Player 2 wins the match 2-0"
 
   Spec.it s "reads back as it was written" $
-    CommonSpec.assertCodec s Series.codec (Series.MkSeries (Seq.fromList [Just one, Nothing]) (Just two) [Text.pack "20 Forest"] [Text.pack "19 Forest"] True) "{\"winners\":[0,null],\"chooser\":1,\"began\":[\"20 Forest\"],\"started\":[\"19 Forest\"],\"sideboards\":true}"
+    CommonSpec.assertCodec s Series.codec (Series.MkSeries (Seq.fromList [Just one, Nothing]) (Just two) [Text.pack "20 Forest"] [Text.pack "19 Forest"] True (Map.singleton two 1) (Just one)) "{\"winners\":[0,null],\"chooser\":1,\"began\":[\"20 Forest\"],\"started\":[\"19 Forest\"],\"sideboards\":true,\"losses\":[{\"key\":1,\"value\":1}],\"decided\":0}"
