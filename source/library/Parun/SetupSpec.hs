@@ -1288,25 +1288,36 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     Spec.assertEqWith s "and Very Soil is still face up in the main game" (cardNames (Archenemy.faceUp after) after) ["The Very Soil Shall Shake"]
     Spec.assertEqWith s "CR 730.5 no scheme went into a library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 10
 
--- Command From the Shadows is the last seat's, so the deck that hides every
--- commander is the last one built, after a prompt of its own.
-secretCommanderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-secretCommanderSpec s registry =
-  Spec.it s "Command From the Shadows, whoever brought it, lets no prompt of the setup show a commander" $ do
-    forest <- S.printingOf s registry "Forest"
-    isamaru <- S.printingOf s registry "Isamaru, Hound of Konda"
-    rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
-    action <- S.printingOf s registry "Immediate Action"
-    shadows <- S.printingOf s registry "Command From the Shadows"
-    let deck commander conspiracies = (Deck.fromCards (Map.singleton forest 10)) {Deck.commander = Map.singleton commander 1, Deck.conspiracies = Map.fromList (fmap (\x -> (x, 1)) conspiracies)}
-        matchup conspiracies = (S.alice, deck isamaru []) :| [(S.bob, deck rograkh conspiracies)]
-        commandersSeen gs = List.partition (\oid -> Visibility.sees Viewpoint.Public oid gs == Visibility.Type.Visible) (Foldable.concatMap (\pid -> Commander.inCommandZone pid gs) [S.alice, S.bob])
-        setUp conspiracies =
-          let game = Setup.newGame (Resolve.performHandAction Engine.playSubgame) (matchup conspiracies)
-              (_, asks) = State.runState (Engine.runGameAsked recordAsked (Setup.gameWith GameSettings.plain (S.alice :| [S.bob])) game) []
-           in fmap (\(_, gs, _) -> let (seen, unseen) = commandersSeen gs in (Foldable.length seen, Foldable.length unseen)) asks
-    Spec.assertEqWith s "alice's hidden as bob is asked his agenda's name, then both" (Set.fromList (setUp [action, shadows])) (Set.fromList [(0, 1), (0, 2)])
-    Spec.assertEqWith s "and both shown without it" (Set.fromList (setUp [action])) (Set.fromList [(1, 0), (2, 0)])
+-- Each leg gives a seat a hidden agenda too, whose name is asked for while the
+-- game is being set up: what every player can see of the commanders then, and at
+-- each prompt after, is what is read, as how many are shown and how many hidden.
+secretCommanderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+secretCommanderSpec s registry = Spec.describe s "Command From the Shadows" $ do
+  let perform = Resolve.performHandAction Engine.playSubgame
+      asked gs game = State.runState (Engine.runGameAsked recordAsked gs game) []
+      tally (_, gs, _) =
+        let (seen, unseen) = List.partition (\oid -> Visibility.sees Viewpoint.Public oid gs == Visibility.Type.Visible) (Foldable.concatMap (\pid -> Commander.inCommandZone pid gs) [S.alice, S.bob])
+         in (Foldable.length seen, Foldable.length unseen)
+      begun alices bobs = do
+        forest <- S.printingOf s registry "Forest"
+        isamaru <- S.printingOf s registry "Isamaru, Hound of Konda"
+        rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
+        ofAlice <- traverse (S.printingOf s registry) alices
+        ofBob <- traverse (S.printingOf s registry) bobs
+        let deck commander conspiracies = (Deck.fromCards (Map.singleton forest 10)) {Deck.commander = Map.singleton commander 1, Deck.conspiracies = Map.fromList (fmap (\x -> (x, 1)) conspiracies)}
+            matchup = (S.alice, deck isamaru ofAlice) :| [(S.bob, deck rograkh ofBob)]
+        pure (asked (Setup.gameWith GameSettings.plain (S.alice :| [S.bob])) (Setup.newGame perform matchup))
+  Spec.it s "whoever brought it, no prompt of the setup shows a commander" $ do
+    (_, hidden) <- begun [] ["Immediate Action", "Command From the Shadows"]
+    (_, shown) <- begun [] ["Immediate Action"]
+    Spec.assertEqWith s "alice's hidden as bob is asked his agenda's name, then both" (Set.fromList (fmap tally hidden)) (Set.fromList [(0, 1), (0, 2)])
+    Spec.assertEqWith s "and both shown without it" (Set.fromList (fmap tally shown)) (Set.fromList [(1, 0), (2, 0)])
+  Spec.it s "CR 728.1 nor does any prompt of a restarted game, its first agenda's name among them" $ do
+    ((_, played), _) <- begun ["Immediate Action", "Command From the Shadows"] []
+    let revealed = Foldable.foldl' (flip Commander.unveil) played (GameState.command played)
+        (_, again) = asked revealed (Setup.startGameFromCards perform Set.empty)
+    Spec.assertEqWith s "both revealed in the game restarted" (tally (0 :: Int, revealed, [] :: [ObjectId.ObjectId])) (2, 0)
+    Spec.assertEqWith s "both hidden at every prompt" (Set.fromList (fmap tally again)) (Set.singleton (0, 2))
 
 -- CR 315.2 / 905.4 across the two funnels: bob held Power Play (CR 103.1c's
 -- card) back in his sideboard at the start, beside a Mountain, and a game built
