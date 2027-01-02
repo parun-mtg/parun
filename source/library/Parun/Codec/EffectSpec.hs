@@ -2660,7 +2660,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host"))})
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host")), Combine.origin = Nothing})
       " {\"type\":\"Combine\",\"value\":{\"card\":{\"type\":\"InSlot\",\"value\":\"self\"},\"host\":{\"type\":\"InSlot\",\"value\":\"host\"}}} "
   Spec.it s "BecomeProtector" $
     CommonSpec.assertJsonCodec
