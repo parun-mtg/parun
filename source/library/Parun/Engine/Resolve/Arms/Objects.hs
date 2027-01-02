@@ -216,6 +216,9 @@ import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TokenCopy as TokenCopy
+import qualified Parun.Types.TriggerEntry as TriggerEntry
+import qualified Parun.Types.TriggerSource as TriggerSource
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undesignate as Undesignate
@@ -1162,7 +1165,7 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
       -- (Common.referredToSources) while it waits and once it has triggered.
       -- What names no object stays, read or not.
       let declared = Projection.delayedReadBy (Resolution.resolving resolution) (Resolution.source resolution) gs
-          mentioned slot binding = Foldable.null (Common.referentsOfBindings (Map.singleton slot binding)) || Referent.slotReferredTo declared arm ability slot
+          mentioned slot binding = Foldable.null (Binding.referents (Map.singleton slot binding)) || Referent.slotReferredTo declared arm ability slot
           bound = maybe Map.empty Object.bindings (Game.lookupObject (Resolution.resolving resolution) gs)
           handedDown recipients binding = binding {Binding.Type.targets = if Set.null recipients then Nothing else Just recipients}
           captured =
@@ -1181,6 +1184,24 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
               settling = Common.settlingThisAbility (Resolution.resolving resolution) gs
            in Foldable.for_ holders $ \holder ->
                 State.put (Event.armDelayed kind (settling ability) (fmap settling declared) (Resolution.source resolution) (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Just (Resolution.resolving resolution)) holder captured (Event.armOnset (Common.oneSeat resolution gs) (Resolution.source resolution) (Resolution.controller resolution) gs onset) (duration >>= \d -> Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) d gs) gs)
+
+-- CR 603.2: the ability is chosen as the effect resolves, off the projection:
+-- the printed, granted and keyword abilities, a mana ability included, which
+-- with no event uses the stack (CR 605.5a). Two identical ones are one option.
+triggerAbilityOf :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+triggerAbilityOf resolution ref = do
+  bearers <- State.gets (\gs -> Slots.objectRefObjects resolution gs ref)
+  Foldable.for_ bearers $ \bearer -> do
+    gs <- State.get
+    let you = Resolution.controller resolution
+        entryFor ability = TriggerEntry.MkTriggerEntry (TriggerSource.OfObject bearer) ability {TriggeredAbility.name = Binding.asWritten (TriggeredAbility.name ability)}
+        abilities = ListUtils.nubOrdOn entryFor (Trigger.abilitiesOf (Projection.project bearer gs))
+    Foldable.for_ (NonEmpty.nonEmpty abilities) $ \offered -> do
+      answer <- case offered of
+        _ NonEmpty.:| [] -> pure 0
+        _ -> Game.choose (Prompt.ChooseTriggeredAbility (Decide.deciderFor you gs) you (Resolution.source resolution) (fmap entryFor offered))
+      let chosen = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (List.genericDrop answer abilities))
+      State.modify' (Event.force you bearer chosen)
 
 replace :: Resolution.Resolution -> Replace.Replace Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 replace resolution (Replace.MkReplace duration uses origin condition printed) =

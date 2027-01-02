@@ -80,6 +80,7 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TimeTravel as TimeTravel
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Engine.TurnEffect as TurnEffect
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AddPhases as AddPhases
@@ -1402,6 +1403,20 @@ populate settle resolving controller mSlot = Populate.populate settle controller
 -- CR 701.56a.
 timeTravel :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 timeTravel resolving controller = TimeTravel.timeTravel controller resolving
+
+-- CR 611.2b: nothing where the source is no longer tapped on the battlefield,
+-- or where no such effect exists (Grand Marshal Macie's rulings of 2022-10-07).
+holdTurnEffect :: Resolution.Resolution -> Game.Type.Game ()
+holdTurnEffect resolution = do
+  gs <- State.get
+  let holder = Resolution.source resolution
+      you = Resolution.controller resolution
+  Monad.when (Expiry.remainsTapped gs holder) . Foldable.for_ (NonEmpty.nonEmpty (TurnEffect.offered gs)) $ \offered -> do
+    answer <- case offered of
+      _ :| [] -> pure 0
+      _ -> Game.choose (Prompt.ChooseTurnEffect (Decide.deciderFor you gs) you holder (fmap TurnEffect.shown offered))
+    let chosen = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (List.genericDrop answer (NonEmpty.toList offered)))
+    State.modify' (TurnEffect.hold holder chosen)
 
 -- CR 701.70a.
 recruit :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()

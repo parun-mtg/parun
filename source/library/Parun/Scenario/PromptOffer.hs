@@ -163,6 +163,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackTop as StackTop
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TallyShare as TallyShare
@@ -618,6 +619,10 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseEntryOption _ _ source options -> indexing namer prompt (Just source) [] (fmap (Reply.encode (Reply.viaCodec Codec.EntryOption.codec) namer) options)
   -- CR 603.7b: each event, or null for one the seat did not witness.
   Prompt.ChooseDelayedTriggerEvent _ _ source events -> indexing namer prompt (Just source) [] (fmap (delayedEvent namer (AskedOf.deciderOf prompt)) (NonEmpty.toList events))
+  -- CR 611.2: each effect by its source and what it applies to.
+  Prompt.ChooseTurnEffect _ _ source effects -> indexing namer prompt (Just source) [] (fmap (statedEffect namer gs) (NonEmpty.toList effects))
+  -- CR 603.1: each ability as an ordering of triggers lists it.
+  Prompt.ChooseTriggeredAbility _ _ source entries -> indexing namer prompt (Just source) [] (fmap (triggerEntry namer gs) (NonEmpty.toList entries))
   -- CR 706.2b: each modifier by the object stating it and the die it
   -- reaches, its natural result and its place in the roll as Rethrow's
   -- `result` and `place`, null for none and for the whole roll.
@@ -1148,6 +1153,20 @@ triggerEntry namer gs entry =
           | otherwise -> (object namer oid, [])
         TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False ability)
    in fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
+
+-- | CR 611.2: a stored effect as its source, by name too where that has left
+-- (CR 113.7a), and the objects and players it names under @"appliesTo"@.
+statedEffect :: Reply.Namer -> GameState.GameState -> StatedEffect.StatedEffect -> R.Reply
+statedEffect namer gs effect =
+  let source = StatedEffect.source effect
+      known = case Game.lookupObject source gs of
+        Just _ -> Nothing
+        Nothing -> fmap (snapshotName . LastKnown.characteristics) (Game.lastKnownOf source gs)
+   in fields
+        ( ("source", object namer source)
+            : foldMap (\name -> [("name", R.Text name)]) known
+              <> [("appliesTo", R.Array (fmap (object namer) (Set.toList (StatedEffect.objects effect)) <> fmap (Reply.encode Reply.player namer) (Set.toList (StatedEffect.players effect))))]
+        )
 
 -- | CR 607.2h: the Oracle text of what exerting through the paragraph of that
 -- name triggers, where it renders, which tells apart two paragraphs of one

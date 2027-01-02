@@ -130,6 +130,8 @@ response f answer = case answer of
   Response.ChoseReadAheadChapter _ -> pure answer
   Response.ChoseDamageSource x -> fmap Response.ChoseDamageSource (f x)
   Response.ChoseDelayedTriggerEvent _ -> pure answer
+  Response.ChoseTurnEffect _ -> pure answer
+  Response.ChoseTriggeredAbility _ -> pure answer
   Response.ChoseDieResult _ -> pure answer
   Response.ChoseStoredRerolls _ -> pure answer
   Response.ChoseMovedCounter _ -> pure answer

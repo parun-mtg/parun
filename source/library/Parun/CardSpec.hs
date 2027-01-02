@@ -6039,6 +6039,7 @@ effectFilters effect = case effect of
   Effect.Forage -> []
   Effect.Populate _ -> []
   Effect.TimeTravel -> []
+  Effect.HoldTurnEffect -> []
   Effect.Recruit -> []
   Effect.Discover (Discover.MkDiscover _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Learn -> []
@@ -6281,6 +6282,7 @@ effectFilters effect = case effect of
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.TriggerAbilityOf ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
