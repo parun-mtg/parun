@@ -176,6 +176,7 @@ encode p answer = case p of
   Prompt.ChooseSticker {} -> Response.ChoseSticker answer
   Prompt.ChooseStickerOrNone {} -> Response.ChoseStickerOrNone answer
   Prompt.ChooseNamePosition {} -> Response.ChoseNamePosition answer
+  Prompt.ChooseHostAbility {} -> Response.ChoseHostAbility answer
   Prompt.ChooseCompanion {} -> Response.ChoseCompanion answer
   Prompt.ChooseFromOutsideTheGame {} -> Response.ChoseFromOutsideTheGame answer
   Prompt.ChooseRoom {} -> Response.ChoseRoom answer
@@ -541,6 +542,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.ChooseNamePosition {} -> case response of
     Response.ChoseNamePosition n -> Just n
+    _ -> Nothing
+  Prompt.ChooseHostAbility {} -> case response of
+    Response.ChoseHostAbility n -> Just n
     _ -> Nothing
   Prompt.ChooseCompanion {} -> case response of
     Response.ChoseCompanion printingId -> Just printingId
@@ -1064,6 +1068,7 @@ defaultAnswer p = case p of
   Prompt.ChooseStickerOrNone {} -> Nothing
   -- CR 123.6b: the start of the name.
   Prompt.ChooseNamePosition _ _ _ positions -> NonEmpty.head positions
+  Prompt.ChooseHostAbility _ _ _ places -> NonEmpty.head places
   -- CR 103.2b: revealing is optional.
   Prompt.ChooseCompanion {} -> Nothing
   -- CR 400.11c: the fewest it lets them bring; where that asks for more copies

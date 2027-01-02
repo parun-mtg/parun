@@ -336,6 +336,8 @@ data Prompt r where
   ChooseStickerOrNone :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty StickerRef.StickerRef -> Prompt (Maybe StickerRef.StickerRef)
   -- | CR 123.6b: after how many words of this object's name a name sticker's word goes.
   ChooseNamePosition :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Natural.Natural -> Prompt Natural.Natural
+  -- | Augment: which of a combined host's "When this creature enters" abilities, first to last from 1, goes.
+  ChooseHostAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Natural.Natural -> Prompt Natural.Natural
   -- | CR 103.2b \/ 702.139a: which card, if any, a player reveals as their companion.
   --
   -- An OutsideCard because in a subgame a main-game object is outside the game

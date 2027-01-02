@@ -160,6 +160,7 @@ chosen namer thing response =
         Response.ChoseSticker x -> word Codec.StickerRef.codec x
         Response.ChoseStickerOrNone x -> maybe (Just R.Null) (word Codec.StickerRef.codec) x
         Response.ChoseNamePosition x -> number x
+        Response.ChoseHostAbility x -> number x
         Response.ChoseCompanion {} -> Nothing
         Response.SelectedStickerSheetAtRandom {} -> Nothing
         Response.ChoseFromOutsideTheGame {} -> Nothing

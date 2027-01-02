@@ -426,11 +426,13 @@ data Filter keyword
   | -- | CR 701.27h: it is a double-faced permanent with its back face up, represented by one card.
     --
     -- (data/scenarios/meld/cr-701-27h-a-melded-permanent-is-not-a-transformed-one-and-ignores-an-instruction-to-transform.json)
-    -- No board puts a double-faced component under a merged permanent
-    -- (CR 731.2), so that half is unproven.
+    -- That a merged permanent with a double-faced component is none (CR 731.2i)
+    -- is unproven.
     Transformed
   | -- | CR 712.1: it is represented by a double-faced card or token.
     IsDoubleFaced
+  | -- | "Combined creatures": several cards, or a card and a token, represent it (CR 701.42a, 731.2).
+    IsCombined
   | -- | It is a card whose printing says this; False for anything with no printing, or face down.
     --
     -- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md)

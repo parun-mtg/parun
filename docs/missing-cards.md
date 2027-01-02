@@ -274,7 +274,6 @@ section 6 says what is out of scope and why.
 | Grimlock, Dinobot Leader // Grimlock, Ferocious King | H17 | Impossible | A physical act or object (a toy) |  |
 | Growing Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | Grown from the Stump | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Grusilda, Monster Masher | ULST, UST | Not yet | Two creature cards combined into one creature | #16624 |
 | Guess Who it Is! | UNK | Impossible | What a player says, does, knows or is |  |
 | Guess Your Fate | UNF | Impossible | People outside the game |  |
 | Guilded Lotus | UNK | Not yet | Pledge, a two-colored guild joined for the rest of the game, and mana of its colors | #16714 |
@@ -333,7 +332,6 @@ section 6 says what is out of scope and why.
 | Intervention of Keranos | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Investi-Gate | UNK | Not yet | Two of ten guilds named on resolution, and one creation of both Guildgates' copies | #16714 |
 | Irrefutable Evidence | UNK | Not yet | A mana value of 10 in a graveyard, which no `Modification` sets, and a trigger on the card itself being exiled to collect evidence | #16714 |
-| It Came from Planet Glurg | UNF | Not yet | A copy of several creatures at once, their sizes and text summed | #8550 |
 | It That Gets Left Hanging | UST | Impossible | People outside the game |  |
 | Item Crate | UNK | Not yet | Tokens with no card type | #16714 |
 | Jermane, Pride of the Circus | UNF | Impossible | Its art |  |
@@ -414,7 +412,6 @@ section 6 says what is out of scope and why.
 | Modular Monstrosity | ULST, UST | Impossible | What a player says, does, knows or is |  |
 | Moniker Mage | UNH | Impossible | What a player says, does, knows or is |  |
 | Mons's Goblin Waiters | UNH | Impossible | Half a red mana; every amount is a finite whole number |  |
-| Monster Mash-Up | UNK | Not yet | Two creature cards put onto the battlefield combined into one creature, with the text, types and summed size of both | #8550 |
 | More or Less | UST | Not yet | A number changed in a text | #16631 |
 | Mother of Goons | UNH | Impossible | What a player says, does, knows or is |  |
 | Mouth to Mouth | UNH | Impossible | What a player says, does, knows or is |  |

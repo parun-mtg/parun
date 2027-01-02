@@ -4484,6 +4484,23 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects back))) "the real Dinosaur Headdress states none and is accepted"
     Spec.assertBool s (Foldable.any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects (baked back))) "and the same card entering tapped is rejected"
     Spec.assertBool s (Foldable.any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects (copying (S.combinedFace vesuvan)))) "and Vesuvan Shapeshifter with copied counters is rejected"
+  -- Unprinted: what one copied object would answer, counters copied from it or a
+  -- linked trigger naming it, beside a copy of several (AsCopy.count), where
+  -- Parun.Engine.Event.Copy.becomeCopyAs answers the first.
+  Spec.it s "no copy of several objects reads which one it copied" $ do
+    ps <- S.allPrintings s corpus
+    glurg <- S.printingOf s registry "It Came from Planet Glurg"
+    let asking asCopy = not (Seq.null (AsCopy.whenYouDo asCopy)) || Foldable.any (\c -> Maybe.isJust (CopyClause.counters c) || CopyClause.copiedCounters c) (AsCopy.clauses asCopy)
+        severalOf replacement = case replacement of
+          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) | AsCopy.count asCopy /= Quantity.Type.Literal 1 -> [asCopy]
+          ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) | AsCopy.count asCopy /= Quantity.Type.Literal 1 -> [asCopy]
+          ReplacementEffect.AttachR (AttachR.MkAttachR _ (AttachRewrite.AsCopy asCopy)) | AsCopy.count asCopy /= Quantity.Type.Literal 1 -> [asCopy]
+          _ -> []
+        offends = CardSpec.anyFace (Foldable.any (Foldable.any asking . severalOf) . CardSpec.cardReplacementEffects) . Printing.card
+        several = Foldable.concatMap severalOf (CardSpec.cardReplacementEffects (S.combinedFace glurg))
+    Spec.assertEqWith s "no printing does" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+    Spec.assertEqWith s "It Came from Planet Glurg copies several and reads none" (fmap asking several) [False]
+    Spec.assertBool s (Foldable.all (\asCopy -> asking asCopy {AsCopy.clauses = [CopyClause.MkCopyClause Nothing [] Nothing True]}) several) "the lint sees it copying counters"
   -- The sibling of the lint above, for the OTHER PlayerId the engine bakes and
   -- the codec accepts. See phasePatternOffends for why a card cannot name a
   -- player, and for why this is a lint rather than a type split (#437).

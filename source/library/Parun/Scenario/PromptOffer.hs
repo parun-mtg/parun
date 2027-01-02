@@ -467,6 +467,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseSticker _ _ source stickers -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList stickers)
   Prompt.ChooseStickerOrNone _ _ source stickers -> choosing namer prompt "options" (Just source) [] (orNone stickers)
   Prompt.ChooseNamePosition _ _ source positions -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList positions)
+  Prompt.ChooseHostAbility _ _ source places -> choosing namer prompt "options" (Just source) (hostTexts gs source) (NonEmpty.toList places)
   -- CR 702.139a: each companion by its card, and under @"entries"@ its name,
   -- then none.
   Prompt.ChooseCompanion _ _ companions -> choosing namer prompt "options" Nothing [("entries", R.Array (fmap (R.Text . outsideName gs) (NonEmpty.toList companions) <> [R.Text (Text.pack "No companion")]))] (orNone companions)
@@ -1156,6 +1157,15 @@ exertText gs source name =
       worded = Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c))
       texts = Foldable.concatMap (take 1 . worded) (filter watches (ProjectedCharacteristics.triggeredAbilities c))
    in Monad.guard (not (Foldable.null texts)) *> [("text", R.Text (Text.unwords texts))]
+
+-- | The Oracle text of each "When this creature enters" ability of a combined
+-- host, numbered as Prompt.ChooseHostAbility's places are.
+hostTexts :: GameState.GameState -> ObjectId.ObjectId -> [(String, R.Reply)]
+hostTexts gs source =
+  let c = Projection.project source gs
+      worded = Text.unwords . take 1 . Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c))
+      numbered n ability = Text.pack (show n <> ". ") <> worded ability
+   in [("text", R.Text (Text.unwords (zipWith numbered [1 :: Int ..] (fmap snd (Projection.View.hostAbilities c)))))]
 
 -- | CR 702.51a / 702.66a / 702.126a: the keywords of the spell `payer` is
 -- casting that let part of this cost be paid other than with mana, which

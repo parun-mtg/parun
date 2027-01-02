@@ -219,6 +219,7 @@ blackCreature =
       Filter.exileMarks = Set.empty,
       Filter.transformed = False,
       Filter.doubleFaced = False,
+      Filter.combined = False,
       Filter.printing = Nothing,
       Filter.counters = Map.empty,
       Filter.stickers = Seq.empty,
@@ -357,6 +358,7 @@ devoidBigCreature =
       Filter.exileMarks = Set.empty,
       Filter.transformed = False,
       Filter.doubleFaced = False,
+      Filter.combined = False,
       Filter.printing = Nothing,
       Filter.counters = Map.empty,
       Filter.stickers = Seq.empty,
@@ -2968,6 +2970,11 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "matches a view represented by a double-faced card" $ do
       Spec.assertBool s (Filter.matches self (blackCreature {Filter.doubleFaced = True}) Filter.Type.IsDoubleFaced) "double-faced"
       Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.IsDoubleFaced)) "one-faced"
+  -- data/scenarios/combined-creatures/grusilda-gives-menace-* prove the builder.
+  Spec.describe s "IsCombined" $ do
+    Spec.it s "matches a view several cards represent" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.combined = True}) Filter.Type.IsCombined) "combined"
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.IsCombined)) "one card"
 
   -- CR 701.27h. The atom itself is a bare field read; both of the rule's
   -- exclusions live in the BUILDER that fills the field, so the gameplay-level

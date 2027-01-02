@@ -1,26 +1,30 @@
 {
-  "description": "CR 508.1g / 607.2h / 701.43b: exerting through the second of two paragraphs triggers only that paragraph's \"when you do\"",
-  "note": "Synthetic: no regular card has two exert paragraphs.",
+  "description": "CR 607.2h: exerting through Ahn-Crop Crasher's paragraph alone triggers its ability and not Khenra Scrapper's",
   "board": {
     "active": "alice",
-    "step": "BeginningOfCombat",
+    "step": "PrecombatMain",
     "seats": [
       {
         "name": "alice",
-        "battlefield": [
+        "manaPool": "BBBBB",
+        "graveyard": [
           {
-            "card": "Synthetic Twice-Spurred Charger",
-            "label": "charger",
-            "ready": true
+            "card": "Ahn-Crop Crasher",
+            "label": "crasher"
+          },
+          {
+            "card": "Khenra Scrapper",
+            "label": "scrapper"
+          }
+        ],
+        "battlefield": [],
+        "hand": [
+          {
+            "card": "Monster Mash-Up",
+            "label": "mash"
           }
         ],
         "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
           {
             "card": "Island"
           },
@@ -37,13 +41,13 @@
       },
       {
         "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
         "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
           {
             "card": "Island"
           },
@@ -60,14 +64,31 @@
       }
     ]
   },
+  "note": "Both cards name what their \"When you do\" watches for alike, so nothing but the combining keeps the two paragraphs apart (CR 607.2h).",
   "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$mash"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
     {
       "turn": 1,
       "step": "DeclareAttackers",
       "player": "alice",
       "do": {
         "Attack": [
-          "$charger"
+          "Ahn-Crop Crasher"
         ]
       }
     },
@@ -81,40 +102,8 @@
           "is": {
             "kind": "ChooseExert",
             "offer": {
-              "source": "$charger",
-              "text": "When you do, it gets +2/+0 until end of turn.",
-              "options": [
-                "Exercises",
-                "Declines"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseExert",
-          "with": "Declines"
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
-      "check": {
-        "View": {
-          "of": "Prompt",
-          "is": {
-            "kind": "ChooseExert",
-            "offer": {
-              "source": "$charger",
-              "text": "When you do, it gains first strike until end of turn.",
+              "source": "Ahn-Crop Crasher",
+              "text": "When you do, target creature can't block this turn.",
               "options": [
                 "Exercises",
                 "Declines"
@@ -141,9 +130,53 @@
       "player": "alice",
       "check": {
         "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseExert",
+            "offer": {
+              "source": "Ahn-Crop Crasher",
+              "text": "When you do, it gets +2/+0 until end of turn.",
+              "options": [
+                "Exercises",
+                "Declines"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExert",
+          "with": "Declines"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$giant"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
           "of": "Stack",
           "is": [
-            "trigger of $charger"
+            "trigger of Ahn-Crop Crasher"
           ]
         }
       }
@@ -159,35 +192,10 @@
       "step": "DeclareAttackers",
       "player": "alice",
       "check": {
-        "View": {
-          "of": "Stack",
-          "is": []
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
-      "check": {
         "PowerToughness": {
-          "object": "$charger",
-          "power": 3,
-          "toughness": 3
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
-      "check": {
-        "Keywords": {
-          "object": "$charger",
-          "keyword": {
-            "type": "FirstStrike"
-          },
-          "count": 1
+          "object": "Ahn-Crop Crasher",
+          "power": 5,
+          "toughness": 5
         }
       }
     }

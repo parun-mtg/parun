@@ -1488,6 +1488,11 @@ combatReplaySpec s =
           let p = Prompt.ChooseNamePosition decider S.bob (ObjectId.MkObjectId 7) (0 :| [1, 2])
           Spec.assertEqWith s "choosing the last round trips" (Replay.decode p (Replay.encode p 2)) (Just 2)
           Spec.assertEqWith s "a short transcript puts it first" (Replay.defaultAnswer p) 0
+        -- Augment: which host ability goes is a decision.
+        Spec.it s "ChooseHostAbility round-trips through the transcript" $ do
+          let p = Prompt.ChooseHostAbility decider S.bob (ObjectId.MkObjectId 7) (1 :| [2])
+          Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 2)) (Just 2)
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer p) 1
         -- CR 103.2b: whether a player revealed a companion before the game began,
         -- and which, is a decision, so it has to survive a transcript like any
         -- other.

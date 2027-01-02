@@ -2719,7 +2719,7 @@ with = EntryRewrite.WithCounters . WithCounters.MkWithCounters . Map.fromList
 
 -- | A copy of a permanent, not that it must be one.
 copying :: Filter.Filter Keyword.Keyword -> [CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Card)] -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
-copying f cs = AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.amount = Nothing, AsCopy.clauses = cs, AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
+copying f cs = AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.count = Quantity.Literal 1, AsCopy.amount = Nothing, AsCopy.clauses = cs, AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
 
 -- | What a copy is besides.
 excepting :: [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Card)] -> CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Card)

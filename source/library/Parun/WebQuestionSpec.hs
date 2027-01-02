@@ -427,6 +427,12 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf effect (asked (Just (AbilityName.MkAbilityName (Text.pack "when you do"))))) "its paragraph's"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "When you do") (asked Nothing))) "none for a paragraph with none"
 
+  Spec.it s "augment's choice of a host ability numbers each one's text" $ do
+    merMan <- S.printingOf s registry "Mer Man"
+    let (source, gs) = S.addPermanent merMan S.alice (Setup.emptyGame S.bothPlayers)
+        shown = Html.content (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseHostAbility (Decider.MkDecider S.alice) S.alice source (1 :| [2]))) Question.Web.blank)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Choose which ability of Mer Man to replace. 1. When Mer Man enters, you may draw a card.") shown) "its text by its number"
+
   Spec.it s "CR 118.1 the parts of one instruction are named and ordered together, its mark never" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (source, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)

@@ -80,6 +80,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseSticker _ pid _ _ -> Just pid
   Prompt.ChooseStickerOrNone _ pid _ _ -> Just pid
   Prompt.ChooseNamePosition _ pid _ _ -> Just pid
+  Prompt.ChooseHostAbility _ pid _ _ -> Just pid
   Prompt.ChooseCompanion _ pid _ -> Just pid
   Prompt.ChooseFromOutsideTheGame _ pid _ _ _ -> Just pid
   Prompt.ChooseRoom _ pid _ _ -> Just pid
@@ -289,6 +290,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseSticker decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseStickerOrNone decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseNamePosition decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseHostAbility decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCompanion decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseFromOutsideTheGame decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRoom decider _ _ _ -> Just (Decider.unwrap decider)

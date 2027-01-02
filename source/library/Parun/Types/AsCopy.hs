@@ -21,6 +21,13 @@ import qualified Parun.Types.Quantity as Quantity
 -- as "this".
 data AsCopy ability effect = MkAsCopy
   { eligible :: Filter.Filter Keyword.Keyword,
+    -- | How many different objects it copies at once, or as many as there are; 1 for a plain copy.
+    --
+    -- Several are one set of values, Parun.Engine.Projection.View.withTotal's.
+    -- Unprinted: counters or a linked trigger beside a count, which would read
+    -- the first object alone, and which Parun.EffectLintSpec's "no copy of
+    -- several objects reads which one it copied" keeps out of card data.
+    count :: Quantity.Quantity,
     -- | CR 202.3 / 601.2h: `eligible`'s EnclosingAmount, read for the source as the offer is made.
     amount :: Maybe Quantity.Quantity,
     -- | CR 707.9: the "except ..." clause's parts, each unconditional or under CR 707.9f.

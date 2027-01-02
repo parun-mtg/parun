@@ -154,6 +154,7 @@ response f answer = case answer of
   Response.ChoseSticker _ -> pure answer
   Response.ChoseStickerOrNone _ -> pure answer
   Response.ChoseNamePosition _ -> pure answer
+  Response.ChoseHostAbility _ -> pure answer
   Response.ChoseCompanion x -> fmap Response.ChoseCompanion (traverse (outsideCard f) x)
   Response.SelectedStickerSheetAtRandom _ -> pure answer
   Response.ChoseFromOutsideTheGame x -> fmap Response.ChoseFromOutsideTheGame (traverse (outsideCard f) x)

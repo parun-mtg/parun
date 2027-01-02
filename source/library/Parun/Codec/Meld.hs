@@ -10,8 +10,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Meld as Meld
 
--- | `objects` and `result` required: CR 701.42a names the cards and the
--- combined back face, and neither has a default a card file could elide.
+-- | `objects` required, and `result` for a meld (CR 701.42a), which names both;
+-- without `result` the cards are combined as they are.
 -- `riders` is elided at CR 110.5b's default, Parun.Codec.Create's posture.
 --
 -- The card codec is a PARAMETER, Parun.Codec.Create's posture: this arm is where
@@ -21,5 +21,5 @@ codec cardCodec abilityCodec =
   Fields.object $
     Meld.MkMeld
       <$> Fields.required "objects" ObjectRef.codec Meld.objects
-      <*> Fields.required "result" cardCodec Meld.result
+      <*> Fields.optional "result" cardCodec Meld.result
       <*> Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) Meld.riders

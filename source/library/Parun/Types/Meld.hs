@@ -13,7 +13,10 @@ data Meld card ability = MkMeld
   { -- | CR 400.7j: the cards to meld, as a slot an earlier 'Parun.Types.Effect.MoveToZone' bound.
     objects :: ObjectRef.ObjectRef,
     -- | The combined back face, inline: neither card prints it (CR 713.1b), and no map holds names.
-    result :: card,
+    --
+    -- Nothing is no meld but "combined into one creature", of any cards named,
+    -- with the values Parun.Engine.Projection.View.withCombined gives.
+    result :: Maybe card,
     -- | How the melded permanent enters (Mishra, Claimed by Gix's "It enters
     -- tapped and attacking"); 'EntryRiders.defaultValue' for every other
     -- printing. Only `tapped` (CR 110.5b) and `attacking` (CR 508.4) are read;

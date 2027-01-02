@@ -872,6 +872,7 @@ filterChildren children predicate = case predicate of
   Filter.HasExileMark _ -> pure predicate
   Filter.Transformed -> pure predicate
   Filter.IsDoubleFaced -> pure predicate
+  Filter.IsCombined -> pure predicate
   Filter.Printed _ -> pure predicate
   Filter.IsRingBearer -> pure predicate
   Filter.IsPaired -> pure predicate
@@ -1566,7 +1567,7 @@ effectChildren c effect = case effect of
   Effect.Transform ref -> fmap Effect.Transform (onObjectRef c ref)
   Effect.Convert ref -> fmap Effect.Convert (onObjectRef c ref)
   Effect.Flip ref -> fmap Effect.Flip (onObjectRef c ref)
-  Effect.Meld (Meld.MkMeld objects result riders) -> fmap Effect.Meld (Meld.MkMeld <$> onObjectRef c objects <*> onMelded c result <*> onEntryRiders c riders)
+  Effect.Meld (Meld.MkMeld objects result riders) -> fmap Effect.Meld (Meld.MkMeld <$> onObjectRef c objects <*> traverse (onMelded c) result <*> onEntryRiders c riders)
   Effect.PhaseOut (PhaseOut.MkPhaseOut ref duration phased phasesIn phasingIn) -> fmap Effect.PhaseOut (PhaseOut.MkPhaseOut <$> onObjectRef c ref <*> traverse (onMoveDuration c) duration <*> traverse (onSlot c) phased <*> pure phasesIn <*> traverse (onFilter c) phasingIn)
   Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown ref characteristics) -> fmap Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown <$> onObjectRef c ref <*> onFaceDown c characteristics)
   Effect.TurnFaceUp ref -> fmap Effect.TurnFaceUp (onObjectRef c ref)
@@ -4716,13 +4717,14 @@ copyLeaves =
 -- them. Whether it enters tapped, the zone or pile it copies among, who
 -- receives it and whether it is optional are left as they are.
 asCopyChildren :: (Applicative f) => CopyChildren ability effect f -> AsCopy.AsCopy ability effect -> f (AsCopy.AsCopy ability effect)
-asCopyChildren c (AsCopy.MkAsCopy eligible amount clauses tapped whenYouDo among duration recipient optional) =
+asCopyChildren c (AsCopy.MkAsCopy eligible count amount clauses tapped whenYouDo among duration recipient optional) =
   let copyDomainChildren domain = case domain of
         CopyDomain.InZone _ -> pure domain
         CopyDomain.InPile _ -> pure domain
         CopyDomain.InSlot name -> CopyDomain.InSlot <$> copySlot c name
    in AsCopy.MkAsCopy
         <$> copyFilter c eligible
+        <*> copyQuantity c count
         <*> traverse (copyQuantity c) amount
         <*> traverse (copyClauseChildren c) clauses
         <*> pure tapped
