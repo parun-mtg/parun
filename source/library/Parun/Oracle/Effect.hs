@@ -1620,6 +1620,7 @@ effect context e = case e of
   Effect.Fight {} -> []
   Effect.AddMana a -> Player.addedMana context a
   Effect.ActivateManaAbilities {} -> []
+  Effect.ActivateWithoutPaying {} -> []
   Effect.MoveMana {} -> []
   Effect.RestartGame {} -> []
   Effect.ControlPlayerNext {} -> []

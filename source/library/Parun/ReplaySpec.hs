@@ -19,6 +19,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.MadeUpName as MadeUpName
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Monarch as Monarch
@@ -73,6 +74,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LearnMode as LearnMode
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.ListedSubtype as ListedSubtype
@@ -818,31 +820,31 @@ combatReplaySpec s =
         -- permutation, discriminating against the ones above for their reason: a
         -- shared Response constructor would let a timestamp batch's transcript
         -- entry reorder a batch of mana activations.
-        Spec.it s "OrderManaActivations records and replays a permutation" $ do
-          let p = Prompt.OrderManaActivations decider S.alice [oid, ObjectId.MkObjectId 8]
+        Spec.it s "OrderActivations records and replays a permutation" $ do
+          let p = Prompt.OrderActivations decider S.alice [oid, ObjectId.MkObjectId 8]
               answer = [1, 0] :: [Natural.Natural]
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith
             s
-            "an OrderTimestamps transcript entry does not answer an OrderManaActivations"
+            "an OrderTimestamps transcript entry does not answer an OrderActivations"
             (Replay.decode p (Replay.encode (Prompt.OrderTimestamps decider S.alice [oid, ObjectId.MkObjectId 8]) answer))
             Nothing
         Spec.it s "defaultAnswer keeps the order the batch was swept in" $
           Spec.assertEqWith
             s
             "identity permutation"
-            (Replay.defaultAnswer (Prompt.OrderManaActivations decider S.alice [oid, ObjectId.MkObjectId 8]))
+            (Replay.defaultAnswer (Prompt.OrderActivations decider S.alice [oid, ObjectId.MkObjectId 8]))
             [0, 1 :: Natural.Natural]
         -- CR 616.1's entry order, another [Natural] permutation, discriminating
-        -- against OrderManaActivations for the same reason.
+        -- against OrderActivations for the same reason.
         Spec.it s "OrderEntries records and replays a permutation" $ do
           let p = Prompt.OrderEntries decider S.alice [oid, ObjectId.MkObjectId 8]
               answer = [1, 0] :: [Natural.Natural]
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith
             s
-            "an OrderManaActivations transcript entry does not answer an OrderEntries"
-            (Replay.decode p (Replay.encode (Prompt.OrderManaActivations decider S.alice [oid, ObjectId.MkObjectId 8]) answer))
+            "an OrderActivations transcript entry does not answer an OrderEntries"
+            (Replay.decode p (Replay.encode (Prompt.OrderActivations decider S.alice [oid, ObjectId.MkObjectId 8]) answer))
             Nothing
         Spec.it s "defaultAnswer keeps the order the entries were gathered in" $
           Spec.assertEqWith
@@ -1733,6 +1735,13 @@ combatReplaySpec s =
           Spec.assertEqWith s "the second ability" (Replay.decode abilities (Replay.encode abilities 1)) (Just 1)
           Spec.assertEqWith s "an effect is no ability" (Replay.decode abilities (Replay.encode effects 1)) Nothing
           Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer effects, Replay.defaultAnswer abilities) (0, 0)
+        Spec.it s "ChooseActivatedAbility round-trips, apart from ChooseTriggeredAbility" $ do
+          let levelUp n = Keyword.Engine.levelUp LevelUp.MkLevelUp {LevelUp.cost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [], LevelUp.splitSecond = False}
+              activated = Prompt.ChooseActivatedAbility decider S.alice oid oid (levelUp 1 :| [levelUp 2])
+              triggered = Prompt.ChooseTriggeredAbility decider S.alice oid (fmap (TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid)) (Monarch.crownSteal Crown.Monarch :| [Monarch.endStepReward Crown.Monarch]))
+          Spec.assertEqWith s "the second ability" (Replay.decode activated (Replay.encode activated 1)) (Just 1)
+          Spec.assertEqWith s "an activated ability is no triggered one" (Replay.decode triggered (Replay.encode activated 1)) Nothing
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer activated) 0
         Spec.it s "a chosen simultaneous occurrence does not decode as a read-ahead chapter" $ do
           -- Discriminating: fails if ChooseDelayedTriggerEvent reuses another
           -- Natural-shaped response rather than getting its own. The two index

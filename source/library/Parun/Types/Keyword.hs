@@ -24,6 +24,7 @@ import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.PaidCopies as PaidCopies
@@ -243,7 +244,7 @@ data Keyword
   | -- | 702.86a: annihilator N, sacrifices by the defending player (CR 508.5).
     Annihilator (KeywordCount.KeywordCount Keyword)
   | -- | 702.87a: level up [cost]; the level symbols are ordinary static abilities (CR 711.2a).
-    LevelUp (Cost.Cost Keyword)
+    LevelUp (LevelUp.LevelUp Keyword)
   | Infect -- 702.90
   | -- | 702.91a: a bonus to each other attacking creature.
     BattleCry

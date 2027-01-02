@@ -194,6 +194,7 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLoss as LifeLoss
@@ -850,7 +851,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = const []
       }
   Keyword.Annihilator n -> mempty {KeywordExpansion.triggered = perInstance [annihilator n]}
-  Keyword.LevelUp cost -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp cost]}
+  Keyword.LevelUp payload -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp payload]}
   Keyword.Infect -> mempty
   Keyword.BattleCry -> mempty {KeywordExpansion.triggered = perInstance [battleCry]}
   Keyword.LivingWeapon ->
@@ -2768,12 +2769,12 @@ chargeCounter = CounterName.UnsafeMkCounterName (Text.pack "charge")
 --
 -- CR 602.5d is the ONLY restriction: the ability is still offered past the last
 -- level symbol's range (CR 711.4).
-levelUp :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-levelUp cost =
+levelUp :: LevelUp.LevelUp Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+levelUp payload =
   let gain = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Level [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost,
+          ActivatedAbility.cost = LevelUp.cost payload,
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton gain),
           ActivatedAbility.maximumX = [],
@@ -2782,7 +2783,7 @@ levelUp cost =
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,
-          ActivatedAbility.keyword = Nothing,
+          ActivatedAbility.keyword = Just (Keyword.LevelUp payload),
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
         }
@@ -4371,6 +4372,14 @@ qualityAdmitsNothing keyword =
 
 mintedAttachRestrictionsFor :: Keyword.Keyword -> [AttachRestriction.AttachRestriction]
 mintedAttachRestrictionsFor = KeywordExpansion.attachRestrictions . expansionOf
+
+-- CR 702.61a: does the ability this keyword states have split second while it is
+-- on the stack (The Fearsome Flock's "split second level up")? The rule speaks
+-- of spells; an ability given it stops the same things.
+statesSplitSecond :: Keyword.Keyword -> Bool
+statesSplitSecond keyword = case keyword of
+  Keyword.LevelUp payload -> LevelUp.splitSecond payload
+  _ -> False
 
 -- CR 702.177a: does rule 702 ADD RULES to the activated ability printed after
 -- this keyword, rather than state an ability of its own? These are the only

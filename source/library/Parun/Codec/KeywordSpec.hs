@@ -38,6 +38,7 @@ import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
@@ -640,7 +641,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- COUNTER's -- CounterKind's "Level" and this keyword's "LevelUp" are two
   -- different wire tags for the two halves of rule 711.
   Spec.it s "LevelUp carries its cost" $ do
-    let levelUp n = Keyword.LevelUp (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
+    let levelUp n = Keyword.LevelUp LevelUp.MkLevelUp {LevelUp.cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [], LevelUp.splitSecond = False}
     CommonSpec.assertCodec
       s
       Keyword.codec

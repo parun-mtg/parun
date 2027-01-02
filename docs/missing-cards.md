@@ -641,7 +641,6 @@ section 6 says what is out of scope and why.
 | The Explorer | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Fact Checker | UNK | Impossible | A guess replaced by choosing its outcome |  |
 | The Faction Dragon | UNK | Not yet | A faction chosen in deck building, which gives the card its mana cost, and a watermark filter | #16705 |
-| The Fearsome Flock | UNK | Not yet | Split second on a level up ability, and abilities of opponents' artifacts activated as your own | #16731 |
 | The Fifth Alias | UNK | Impossible | What a player says, does, knows or is (a name exclaimed) |  |
 | The Fish Brewer | UNK | Not yet | Permanents tapped as an ability triggers, for as many additional times | #16731 |
 | The Five Stages of Grief | UNK | Not yet | Epic given to the next spell you cast, whichever turn | #16731 |
@@ -660,7 +659,6 @@ section 6 says what is out of scope and why.
 | The Inspector Inspector | UNK | Not yet | Entering as a copy of a card of the reference | #16731 |
 | The Kami Knight | UNK | Not yet | Whatever an Equipment gives its wearer, given to others too, and creatures that can't be goaded | #16731 |
 | The Keeper of Kaldra | UNK | Not yet | Three companions gained during the game | #16731 |
-| The Kinnan Hirer | UNK | Not yet | An ability of another permanent activated by an effect | #16731 |
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |
 | The Local Guides | UNK | Impossible | The players' surroundings or belongings (the city) |  |
 | The Majestic Duo | UNK | Impossible | What a player says, does, knows or is (good luck wished, and a high-five) |  |
@@ -727,7 +725,6 @@ section 6 says what is out of scope and why.
 | Touch and Go | UNH | Impossible | What a player says, does, knows or is |  |
 | Touch of the Horned God | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Toy Boat | UNH | Impossible | What a player says, does, knows or is |  |
-| Trampled Lotus | UNK | Not yet | An opponent's lands tapped for mana that you get, and splitter second | #16731 |
 | Trapeze Artist | UNF | Impossible | A physical act or object |  |
 | Trash Panda | UNK | Not yet | A card put into a graveyard that isn't its owner's, and dredge for an opponent | #16731 |
 | Treizeci, Sun of Serra | PH22 | Not yet | Retro frames, which the printing table doesn't hold, in a companion condition and a cast trigger | #16682 |

@@ -2258,6 +2258,7 @@ headingOf naming shown request =
         "ChooseReplacement" -> Just (Text.pack "Choose the replacement effect that applies first.")
         "ChooseTurnEffect" -> Just (self <> Text.pack ": choose the effect that doesn\8217t end.")
         "ChooseTriggeredAbility" -> Just (self <> Text.pack ": choose the ability that triggers.")
+        "ChooseActivatedAbility" -> Just (self <> Text.pack ": choose the ability to activate.")
         "ChooseDredge" -> Just (Text.pack "Draw a card, or dredge instead?")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")

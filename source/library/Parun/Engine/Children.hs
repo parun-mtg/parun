@@ -18,6 +18,7 @@ import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
@@ -375,6 +376,7 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeExchange as LifeExchange
@@ -1371,7 +1373,8 @@ effectChildren c effect = case effect of
     fmap Effect.ModifyTarget (ModifyTarget.MkModifyTarget <$> onDuration c duration <*> onModification c modification <*> onObjectRef c ref <*> traverse (onSlot c) each)
   Effect.ChangeText (ChangeText.MkChangeText families newWord named duration) -> fmap Effect.ChangeText (ChangeText.MkChangeText families newWord <$> onSlot c named <*> onDuration c duration)
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
-  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
+  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_ tapping) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_ <*> pure tapping)
+  Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying cost filter_) -> fmap Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying <$> onCost c cost <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)
   Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr portion selection total sharing) ->
     fmap
@@ -2439,7 +2442,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Unearth cost -> fmap Keyword.Unearth (keywordCost c cost)
   Keyword.Cascade -> pure keyword_
   Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
-  Keyword.LevelUp cost -> fmap Keyword.LevelUp (keywordCost c cost)
+  Keyword.LevelUp (LevelUp.MkLevelUp cost splitSecond) -> fmap (\x -> Keyword.LevelUp (LevelUp.MkLevelUp x splitSecond)) (keywordCost c cost)
   Keyword.Infect -> pure keyword_
   Keyword.BattleCry -> pure keyword_
   Keyword.LivingWeapon -> pure keyword_
@@ -2846,6 +2849,7 @@ playerEffectChildren c effect = case effect of
           LoyaltyClause.OncePerTurn -> playerLooksBack c HistoryRead.Activations
           LoyaltyClause.TimesEachTurn _ -> playerLooksBack c HistoryRead.Activations
      in fmap PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes <$ looksBack <*> playerFilter c permanents <*> pure ability)
+  PlayerEffect.MayActivateAsController permanents -> fmap PlayerEffect.MayActivateAsController (playerFilter c permanents)
   PlayerEffect.MayTapForMana (TapForMana.MkTapForMana permanents restriction) ->
     fmap PlayerEffect.MayTapForMana (TapForMana.MkTapForMana <$> playerFilter c permanents <*> traverse (playerManaRestriction c) restriction)
   PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition countered counterers) ->

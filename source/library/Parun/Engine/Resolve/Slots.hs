@@ -44,6 +44,7 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.AffectPlayers as AffectPlayers
@@ -801,7 +802,8 @@ effectPlayerRefs effect = case effect of
   Effect.ChangeText x -> durationPlayerRefs (ChangeText.duration x)
   Effect.AddMana (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
-  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
+  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _ _) -> [ref]
+  Effect.ActivateWithoutPaying {} -> []
   Effect.MoveMana (MoveMana.MkMoveMana from to _) -> from : Maybe.maybeToList to
   Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
@@ -1160,7 +1162,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChangeText (ChangeText.MkChangeText _ _ slot duration) -> joinTwo (oneSlot slot) (durationSlots duration)
   Effect.AddMana (ManaAddition.MkManaAddition _ production count _ _ _ _ _) -> joinTwo (productionSlots production) (quantitySlots count)
   Effect.Firebend (ManaAddition.MkManaAddition _ production count _ _ _ _ _) -> joinTwo (productionSlots production) (quantitySlots count)
-  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ filter_) -> filterSlotsOf filter_
+  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ filter_ _) -> filterSlotsOf filter_
+  Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying _ filter_) -> filterSlotsOf filter_
   Effect.MoveMana {} -> Map.empty
   -- A target slot may be read by the filter alone (Bifurcate).
   Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ portion _ total _) ->
@@ -2053,6 +2056,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.AddMana _ -> True
   Effect.Firebend _ -> True
   Effect.ActivateManaAbilities _ -> True
+  Effect.ActivateWithoutPaying _ -> True
   Effect.MoveMana _ -> True
   -- The filter's reads are exhaustive by construction: no Filter atom carries a
   -- Quantity.
@@ -2367,6 +2371,7 @@ hasRead wanted =
         Effect.AddMana addition -> Quantity.hasRead wanted (ManaAddition.count addition)
         Effect.Firebend addition -> Quantity.hasRead wanted (ManaAddition.count addition)
         Effect.ActivateManaAbilities _ -> False
+        Effect.ActivateWithoutPaying _ -> False
         Effect.MoveMana _ -> False
         -- The filter too: "mana value X or less" compares against X itself
         -- (Operand.AmountInSlot), which no Quantity holds.
@@ -2680,6 +2685,7 @@ boundSlots effect = case effect of
   Effect.AddMana _ -> Set.empty
   Effect.Firebend _ -> Set.empty
   Effect.ActivateManaAbilities _ -> Set.empty
+  Effect.ActivateWithoutPaying _ -> Set.empty
   Effect.MoveMana move -> foldMap Set.singleton (MoveMana.tally move)
   -- CR 400.7: the incarnations the destination minted, and the players whose
   -- library it read.
@@ -4100,6 +4106,7 @@ foreseen effect = case effect of
   Effect.Mill {} -> Nothing
   Effect.ModifyTarget modify -> Just (Foreseen.Modifies modify)
   Effect.MoveCounters {} -> Nothing
+  Effect.ActivateWithoutPaying {} -> Nothing
   Effect.MoveMana {} -> Nothing
   Effect.MoveToZone {} -> Nothing
   Effect.NextDamageInstance {} -> Nothing

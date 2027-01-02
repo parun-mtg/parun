@@ -188,6 +188,8 @@ data Response
     ChoseTurnEffect Natural.Natural
   | -- | CR 608.2d: which triggered ability was chosen, as a position in those offered.
     ChoseTriggeredAbility Natural.Natural
+  | -- | CR 608.2d: which activated ability was chosen, as a position in those offered.
+    ChoseActivatedAbility Natural.Natural
   | -- | CR 706.4: which result the roller chose, as a position in the offered results.
     ChoseDieResult Natural.Natural
   | -- | CR 706.8b: how many of each stored result a player chose to reroll.
@@ -373,7 +375,7 @@ data Response
   | -- | CR 613.7m: the order one moment's timestamps are received in, a permutation of the indices.
     OrderedTimestamps [Natural.Natural]
   | -- | CR 605.3: the order to activate a batch of mana abilities in, a permutation of the indices.
-    OrderedManaActivations [Natural.Natural]
+    OrderedActivations [Natural.Natural]
   | -- | CR 616.1 / 101.4c: the order entering permanents' replacements apply in, a permutation.
     OrderedEntries [Natural.Natural]
   | -- | CR 616.1: the index of the replacement effect a player chose to apply next.

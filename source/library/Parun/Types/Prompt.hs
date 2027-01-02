@@ -11,6 +11,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BallotChoice as BallotChoice
@@ -46,6 +47,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForageMode as ForageMode
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.HandActionIndex as HandActionIndex
@@ -328,6 +330,10 @@ data Prompt r where
   ChooseTurnEffect :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty StatedEffect.StatedEffect -> Prompt Natural.Natural
   -- | CR 608.2d: which of a permanent's triggered abilities an effect has trigger, by index.
   ChooseTriggeredAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty TriggerEntry.TriggerEntry -> Prompt Natural.Natural
+  -- | CR 608.2d: which of a permanent's activated abilities an effect has activated, by index.
+  --
+  -- The second ObjectId is the permanent, the first the resolving object's source.
+  ChooseActivatedAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Prompt Natural.Natural
   -- | CR 608.2d: which graveyard card is taken, the PlayerId being the chooser, not the owner.
   --
   -- ONE of these per card an exact count names, in APNAP order (CR 101.4). The
@@ -777,7 +783,7 @@ data Prompt r where
   -- (Parun.Engine.Restamp.orderFor).
   OrderTimestamps :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 605.3: the order one player activates a batch of mana abilities in, first named first.
-  OrderManaActivations :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
+  OrderActivations :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 616.1 / 101.4c: the order one player's permanents apply their as-enters replacements in.
   OrderEntries :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 315.5a: which of the hands a player drew as the game began they keep, by index.

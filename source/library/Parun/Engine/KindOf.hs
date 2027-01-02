@@ -93,6 +93,7 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseDelayedTriggerEvent {} -> PromptKind.ChooseDelayedTriggerEvent
   Prompt.ChooseTurnEffect {} -> PromptKind.ChooseTurnEffect
   Prompt.ChooseTriggeredAbility {} -> PromptKind.ChooseTriggeredAbility
+  Prompt.ChooseActivatedAbility {} -> PromptKind.ChooseActivatedAbility
   Prompt.ChooseCardInGraveyard {} -> PromptKind.ChooseCardInGraveyard
   Prompt.ChooseCardInHand {} -> PromptKind.ChooseCardInHand
   Prompt.ChooseCardFromAmong {} -> PromptKind.ChooseCardFromAmong
@@ -223,7 +224,7 @@ promptKindOf prompt = case prompt of
   Prompt.ChoosePreventionRider {} -> PromptKind.ChoosePreventionRider
   Prompt.ChoosePrevention {} -> PromptKind.ChoosePrevention
   Prompt.OrderTimestamps {} -> PromptKind.OrderTimestamps
-  Prompt.OrderManaActivations {} -> PromptKind.OrderManaActivations
+  Prompt.OrderActivations {} -> PromptKind.OrderActivations
   Prompt.OrderEntries {} -> PromptKind.OrderEntries
   Prompt.KeepHand {} -> PromptKind.KeepHand
   Prompt.DeclareMulligan {} -> PromptKind.DeclareMulligan

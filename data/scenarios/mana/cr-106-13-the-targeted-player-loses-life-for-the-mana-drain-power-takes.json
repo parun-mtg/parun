@@ -83,7 +83,7 @@
       "player": "bob",
       "do": {
         "Answer": {
-          "prompt": "OrderManaActivations",
+          "prompt": "OrderActivations",
           "with": [
             0,
             1,

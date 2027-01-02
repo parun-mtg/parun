@@ -140,6 +140,8 @@ data PlayerEffect
     LoyaltyGrant LoyaltyGrant.LoyaltyGrant
   | -- | CR 602.2 / 106.12: may tap matching permanents they don't control for mana.
     MayTapForMana TapForMana.TapForMana
+  | -- | CR 602.2 / 609.4: may activate matching permanents' abilities as though they controlled them.
+    MayActivateAsController (Filter.Filter Keyword.Keyword)
   | -- | CR 701.6a / 613.11: matching spells or abilities of the scope's players can't be countered.
     --
     -- Only by the matching counterers.
