@@ -593,10 +593,12 @@ payableAmong among (MkPricedBoard boardReads snapshot sources _) modes window ex
 --
 -- CR 107.3c: a face whose text defines X is asked at that X alone, once per
 -- player its caster may choose before it (Face.chosenPlayer), so the cast is
--- offered where SOME choice is payable; nobody to choose offers none.
+-- offered where SOME choice is payable; nobody to choose offers none. So is a
+-- cost that says what X is (Cost.variableIs).
 gateXs :: ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 gateXs boardReads pid oid gs cost = case Game.faceOf oid gs of
   Just face | Maybe.isJust (Face.definedX face) -> Set.toAscList (Cost.definedXs pid oid face gs)
+  _ | Just x <- Cost.variableIs cost -> [x]
   _ -> announcedGateXs boardReads pid oid gs cost
 
 -- gateXs for an X its caster announces.
@@ -726,10 +728,11 @@ payableCountedAtGiven modes window board@(Snapshot.MkSnapshot {Snapshot.state = 
       assisted = Cost.assistable pricedSpell subject pid oid priced
       withX o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty (Just x) Seq.empty) (Object.bindings o)}
       -- Whether `x` is still to be bound: the cost carries its {X}, or the face
-      -- defines one (CR 107.3c) not yet bound, as under Omniscience's {0}.
+      -- defines one (CR 107.3c) not yet bound, as under Omniscience's {0}, or
+      -- the cost says what X is.
       unbound =
         Cost.hasVariable cost
-          || ( maybe False (Maybe.isJust . Face.definedX) (Game.faceOf oid gs)
+          || ( (Maybe.isJust (Cost.variableIs cost) || maybe False (Maybe.isJust . Face.definedX) (Game.faceOf oid gs))
                  && Maybe.isNothing (Game.lookupObject oid gs >>= Binding.amountOf Binding.variableX . Object.bindings)
              )
       -- The X bound on the spell changes its mana value (CR 202.3e), so its
@@ -1430,7 +1433,7 @@ proposedUnder held pid oid castAs gs =
 -- cannot enumerate (CR 601.2b's X): a player who announced a prohibited
 -- candidate would lose the whole casting at CR 601.2e's check.
 --
--- The X search is told its candidate because CR 107.3b fixes X at 0 for one
+-- The X search is told its candidate because CR 107.3b fixes X for one
 -- that pays neither the mana cost nor an alternative cost including X. That
 -- also withholds such a candidate from a face printing a floor on X (CR 101.1,
 -- Face.minimumX; Mind Grind).
@@ -1438,10 +1441,12 @@ candidateAllowed :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameStat
 candidateAllowed pid oid proposed candidate =
   let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
       choice = candidateChoice pid oid board candidate
+      fixedBelow least = case choice of
+        VariableChoice.FixedAt x -> x < least
+        _ -> False
       fixedBelowFloor = case Game.faceOf oid board of
         Just face ->
-          choice == VariableChoice.FixedAtZero
-            && Face.minimumX face > 0
+          fixedBelow (Face.minimumX face)
             && Cost.hasVariable (Cost.Type.MkCost (Face.manaCost face) [])
         Nothing -> False
       -- CR 118.9 / 101.2: does it pay some other cost than the mana cost, where
@@ -1459,7 +1464,7 @@ candidateChoice pid oid board candidate = case Cost.castChoice pid oid board of
 
 -- CR 601.3 / 601.2e: does the permission `way` (a castWays option) admit the
 -- spell `candidate` makes, on the board its choice produces? At the X `x` where
--- one is named, else at every X the candidate leaves; CR 107.3b's fixed 0
+-- one is named, else at every X the candidate leaves; CR 107.3b's fixed X
 -- either way
 -- (cr-601-3-molten-disaster-cast-through-fist-of-suns-is-not-cast-under-glarb).
 --
@@ -1497,10 +1502,10 @@ grantAdmits x pid oid proposed candidate = case CandidateCost.granted candidate 
      in Foldable.elem offer (PlayerEffect.ratherThanManaCost (choiceAt (Just x) pid oid board candidate) pid oid board)
 
 -- CR 107.3: the X a candidate is judged at: the X `x` where one is named,
--- else every X it leaves (candidateChoice); CR 107.3b's fixed 0 either way.
+-- else every X it leaves (candidateChoice); CR 107.3b's fixed X either way.
 choiceAt :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> VariableChoice.VariableChoice
 choiceAt x pid oid board candidate = case (candidateChoice pid oid board candidate, x) of
-  (VariableChoice.FixedAtZero, _) -> VariableChoice.FixedAtZero
+  (VariableChoice.FixedAt fixed, _) -> VariableChoice.FixedAt fixed
   (_, Just at) -> VariableChoice.Defined (Set.singleton at)
   (own, Nothing) -> own
 
@@ -1534,7 +1539,7 @@ seededX mX oid board = case mX of
 -- the ones its targets fill at (data/scenarios/cast's "Stir the Grave is not
 -- offered where no X pays the cost and names a target"). `costXs` unchanged
 -- otherwise. The bound's are asked only of an X the caster announces: CR
--- 107.3b's fixed 0 and CR 107.3c's defined X are `costXs` already.
+-- 107.3b's fixed X and CR 107.3c's defined X are `costXs` already.
 --
 -- So where a permanent's protection or hexproof names a quality the X may give
 -- the spell (CR 702.16b / 202.3e): `aimedXs` samples it. Proved by
@@ -4458,12 +4463,14 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- (docs/decisions/which-opponents-graveyard-spoils-of-wars-x-counts.md);
               -- nobody to choose rejects the cast below, a regression fence.
               -- Then CR 107.3c: an X the face's text defines is read here and
-              -- once, and is the announcement. Nor is "Choose X" asked
-              -- (Doomsday Confluence): the number of modes chosen is the only X
-              -- there is (Modal.announcedX).
+              -- once, and is the announcement, as is an X the chosen cost says
+              -- (Cost.variableIs;
+              -- bringer-of-green-zeniths-twilight-cast-for-wubrg-*). Nor is
+              -- "Choose X" asked (Doomsday Confluence): the number of modes
+              -- chosen is the only X there is (Modal.announcedX).
               announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid sid Nothing (Players.offer pid bestowedGs (PlayerSlot.players each))) (Face.chosenPlayer face)
               let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
-                  defined = Cost.spellDefinedX (sequenceA =<< announcedPlayer) pid sid face bestowedGs
+                  defined = Foldable.asum [Cost.spellDefinedX (sequenceA =<< announcedPlayer) pid sid face bestowedGs, Cost.variableIs chargedCost]
               xAnswer <-
                 if Cost.hasVariable chargedCost && not countWithdrawn && not unchosen
                   then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX (leastX (Just face) chargedCost) (affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost)))) (pure . Just . XDecision.Announces) (Foldable.asum [defined, Modal.announcedX selection chosenModes])

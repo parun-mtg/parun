@@ -1950,7 +1950,7 @@ voteChoicesChildren c choices = case choices of
 -- and the keyword it is offered by.
 castOfferChildren :: (Applicative f) => EffectChildren card ability f -> CastOffer.CastOffer -> f CastOffer.CastOffer
 castOfferChildren c offer = case offer of
-  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana ->
+  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana x ->
     CastOffer.MkCastOffer transformed withoutPaying
       <$> traverse
         ( \instead -> case instead of
@@ -1967,6 +1967,7 @@ castOfferChildren c offer = case offer of
       <*> pure payableFromSpent
       <*> pure reduction
       <*> pure additionalMana
+      <*> pure x
 
 loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
 loopOrderChildren c order = case order of
@@ -2667,6 +2668,7 @@ costComponentChildren c component = case component of
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
   CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
+  CostComponent.VariableIs _ -> pure component
   CostComponent.OneInstruction _ -> pure component
   CostComponent.PayManaCostOf source ->
     CostComponent.PayManaCostOf <$> case source of
