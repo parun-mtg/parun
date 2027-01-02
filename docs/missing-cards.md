@@ -497,7 +497,6 @@ section 6 says what is out of scope and why.
 | Polis the Planeshifter | UNK | Not yet | A random plane of the reference, whose abilities a permanent has, and its chaos ability run by an effect | #16727 |
 | Power Struggle | PAST | Not yet | A random target whose type depends on another random target | #16619 |
 | Prismatic Wardrobe | UGL | Impossible | What a player says, does, knows or is |  |
-| Problematic Volcano | CMB1, CMB2 | Not yet | Each creature on the left or right of one permanent, chosen by its controller, creatures entering later included, and a block restriction reading it | #16678 |
 | Proper Laboratory Attire | UST | Not yet | Protection from what lets a player roll a die, a classification of abilities | #16689 |
 | Proposal | PCEL | Impossible | What a player says, does, knows or is |  |
 | Punctuate | UNH | Not yet | The punctuation marks in a text box | #16682 |
@@ -733,7 +732,6 @@ section 6 says what is out of scope and why.
 | The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
 | The Roaming Guild Pack | UNK | Not yet | A guild joined, and left for another | #16714 |
 | The Sabertooth Wizard | UNK | Not yet | A name beginning with a word | #16731 |
-| The Sad Creaturez | UNK | Not yet | A mark that a creature shared its feelings | #16731 |
 | The Salubrious Philosopher | UNK | Not yet | Cards sorted by what they do: mana base, removal or win condition | #16731 |
 | The Savant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |

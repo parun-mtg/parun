@@ -1003,6 +1003,7 @@ objectRefPositions =
         ("assimilate", Effect.Assimilate (plantedRef "as"), [plantedRef "as"]),
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
         ("goad", Effect.Goad (plantedRef "go"), [plantedRef "go"]),
+        ("choose-sides", Effect.ChooseSides (plantedRef "cs"), [plantedRef "cs"]),
         ("does-not-untap-next", Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (plantedRef "du") 1), [plantedRef "du"]),
         ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
         ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
@@ -5174,6 +5175,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.UnderControlOf _ -> []
   EntryRewrite.Riot -> []
   EntryRewrite.Unleash -> []
+  EntryRewrite.ChooseSide -> []
   EntryRewrite.Sunburst -> []
   EntryRewrite.ModularSunburst -> []
   EntryRewrite.Bloodthirst _ -> []
@@ -6256,6 +6258,7 @@ effectFilters effect = case effect of
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)

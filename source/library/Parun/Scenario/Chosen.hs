@@ -292,6 +292,7 @@ chosen namer thing response =
         Response.ArrangedLibraryCards {} -> Nothing
         Response.ArrangedGraveyardCards {} -> Nothing
         Response.ChoseMutateSide x -> shown x
+        Response.ChoseSide x -> shown x
         Response.ChoseForage x -> shown x
         Response.ChoseParity x -> shown x
         Response.ChoseWord x -> Just (R.Text x)
