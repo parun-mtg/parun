@@ -230,6 +230,7 @@ import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.LastKnown as LastKnown
@@ -889,6 +890,7 @@ effectPlayerRefs effect = case effect of
   Effect.Host {} -> []
   Effect.Detain {} -> []
   Effect.Goad {} -> []
+  Effect.ChooseSides {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
   Effect.ReturnDuringNextUntap {} -> []
@@ -966,6 +968,7 @@ effectPlayerRefs effect = case effect of
   Effect.ExileHandThenDraw -> []
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
+  Effect.Note (NoteKind.InGame _ _) -> []
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
@@ -1205,6 +1208,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ExileHandThenDraw -> Map.empty
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
+  Effect.Note (NoteKind.InGame _ note) -> case note of
+    KeptNote.Number quantity -> quantitySlots quantity
+    KeptNote.ChosenName -> Map.empty
+    KeptNote.CreatureTypeOf slot -> oneSlot slot
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> quantitySlots quantity
   -- The slot a vote WRITES is boundSlots' half.
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
@@ -1355,6 +1362,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Host _ -> Map.empty
   Effect.Detain _ -> Map.empty
   Effect.Goad _ -> Map.empty
+  Effect.ChooseSides _ -> Map.empty
   Effect.Pair _ -> Map.empty
   Effect.GrantLookAtExiled _ -> Map.empty
   Effect.MakePlotted _ -> Map.empty
@@ -1631,6 +1639,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.Riot -> ([], [])
   EntryRewrite.ReadAhead -> ([], [])
   EntryRewrite.Unleash -> ([], [])
+  EntryRewrite.ChooseSide -> ([], [])
   EntryRewrite.Sunburst -> ([], [])
   EntryRewrite.ModularSunburst -> ([], [])
   EntryRewrite.Bloodthirst _ -> ([], [])
@@ -1877,6 +1886,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.Riot -> []
   EntryRewrite.ReadAhead -> []
   EntryRewrite.Unleash -> []
+  EntryRewrite.ChooseSide -> []
   EntryRewrite.Sunburst -> []
   EntryRewrite.ModularSunburst -> []
   EntryRewrite.Bloodthirst _ -> []
@@ -2074,6 +2084,10 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ExileHandThenDraw -> True
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
+  Effect.Note (NoteKind.InGame _ note) -> case note of
+    KeptNote.Number quantity -> Quantity.slotsAreExhaustive quantity
+    KeptNote.ChosenName -> True
+    KeptNote.CreatureTypeOf _ -> True
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Vote {} -> True
   Effect.Bid bid -> Quantity.slotsAreExhaustive (Bid.opening bid)
@@ -2179,6 +2193,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Host _ -> True
   Effect.Detain _ -> True
   Effect.Goad _ -> True
+  Effect.ChooseSides _ -> True
   Effect.Pair _ -> True
   Effect.GrantLookAtExiled _ -> True
   Effect.MakePlotted _ -> True
@@ -2381,6 +2396,10 @@ hasRead wanted =
         Effect.ExileHandThenDraw -> False
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
+        Effect.Note (NoteKind.InGame _ note) -> case note of
+          KeptNote.Number quantity -> Quantity.hasRead wanted quantity
+          KeptNote.ChosenName -> False
+          KeptNote.CreatureTypeOf _ -> False
         Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Vote {} -> False
         Effect.Bid bid -> Quantity.hasRead wanted (Bid.opening bid)
@@ -2475,6 +2494,7 @@ hasRead wanted =
         Effect.Host _ -> False
         Effect.Detain _ -> False
         Effect.Goad _ -> False
+        Effect.ChooseSides _ -> False
         Effect.Pair _ -> False
         Effect.GrantLookAtExiled _ -> False
         Effect.MakePlotted _ -> False
@@ -2785,6 +2805,7 @@ boundSlots effect = case effect of
   Effect.Host _ -> Set.empty
   Effect.Detain _ -> Set.empty
   Effect.Goad _ -> Set.empty
+  Effect.ChooseSides _ -> Set.empty
   Effect.Pair _ -> Set.empty
   Effect.GrantLookAtExiled _ -> Set.empty
   Effect.MakePlotted _ -> Set.empty
@@ -4034,6 +4055,7 @@ foreseen effect = case effect of
   Effect.GainPlayerCounters {} -> Nothing
   Effect.GiveGift {} -> Nothing
   Effect.Goad {} -> Nothing
+  Effect.ChooseSides {} -> Nothing
   Effect.GrantCopyCast {} -> Nothing
   Effect.GrantLookAtExiled {} -> Nothing
   Effect.GrantPlayFromExile {} -> Nothing

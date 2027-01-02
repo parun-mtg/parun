@@ -31,7 +31,6 @@ import qualified Parun.Codec.DealtDamage as DealtDamage
 import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.Devotion as Devotion
 import qualified Parun.Codec.DiscardWay as DiscardWay
-import qualified Parun.Codec.DraftNoteTally as DraftNoteTally
 import qualified Parun.Codec.Exponentiation as Exponentiation
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.InZone as InZone
@@ -46,6 +45,7 @@ import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.Codec.NameStickerTest as NameStickerTest
 import qualified Parun.Codec.NoteReading as NoteReading
+import qualified Parun.Codec.NoteTally as NoteTally
 import qualified Parun.Codec.ObjectDamage as ObjectDamage
 import qualified Parun.Codec.PhaseSelector as PhaseSelector
 import qualified Parun.Codec.PlayerAction as PlayerAction
@@ -304,7 +304,7 @@ codec =
       -- wire together -- PlayerCounters' payload shape. The threshold that turns
       -- the 0\/1 into "you haven't completed it" is the Comparison's.
       Arm.payload "CompletedDungeon" CompletedDungeon.codec Quantity.CompletedDungeon (\x -> case x of Quantity.CompletedDungeon y -> Just y; _ -> Nothing),
-      Arm.payload "DraftNotes" DraftNoteTally.codec Quantity.DraftNotes (\x -> case x of Quantity.DraftNotes y -> Just y; _ -> Nothing),
+      Arm.payload "NoteTally" NoteTally.codec Quantity.NoteTally (\x -> case x of Quantity.NoteTally y -> Just y; _ -> Nothing),
       -- CR 400.7's entry read against the object the quantity is aimed at, so
       -- there is nothing on the wire: the turn is the log's extent rather than a
       -- window a card could state, as for DilemmasFacedThisTurn above.
@@ -547,7 +547,7 @@ tagOf x = case x of
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.CommanderColors {} -> "CommanderColors"
   Quantity.CompletedDungeon {} -> "CompletedDungeon"
-  Quantity.DraftNotes {} -> "DraftNotes"
+  Quantity.NoteTally {} -> "NoteTally"
   Quantity.EnteredThisTurn {} -> "EnteredThisTurn"
   Quantity.PlaneswalkedTo {} -> "PlaneswalkedTo"
   Quantity.EnteredFrom {} -> "EnteredFrom"

@@ -1915,7 +1915,7 @@ splitX confinement x adjustments untotalled totalled =
         Nothing -> [[ManaSymbol.Generic onX]]
         Just (XConfinement.EachAs symbol) -> [List.genericReplicate onX (ManaSymbol.ConfinedX (confinedTypes symbol))]
         Just XConfinement.OneOfEachColor ->
-          let colors = fmap ManaType.Colored [minBound .. maxBound]
+          let colors = fmap ManaType.Colored Color.five
               beyond = Natural.minusSaturating onX (Natural.length colors)
            in fmap (\chosen -> fmap (ManaSymbol.ConfinedX . Set.singleton) chosen <> List.genericReplicate beyond (ManaSymbol.ConfinedX Set.empty)) (filter ((== onX - beyond) . List.genericLength) (List.subsequences colors))
    in fmap ((,) (withoutMana (ManaSymbol.Generic 0) onX totalled) . ManaCost.MkManaCost) ways

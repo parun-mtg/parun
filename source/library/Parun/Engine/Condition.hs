@@ -141,7 +141,7 @@ interveningAmounts :: Map.Map SlotName.SlotName Binding.Type.Binding -> TriggerC
 interveningAmounts bindings condition oid gs =
   let amounts = Map.mapMaybe Binding.Type.amount bindings
    in case condition of
-        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) ->
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _ _) ->
           Map.insert Binding.variableX (toInteger (Game.announcedXOf oid gs)) amounts
         _ -> amounts
 

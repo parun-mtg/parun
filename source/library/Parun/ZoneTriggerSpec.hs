@@ -1192,7 +1192,7 @@ representativeEvents cond =
             noTable (moved Zone.Stack Zone.Battlefield)
               :| [noTable (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))]
           ActingPermanent.Matching _ ->
-            let from = if Set.member Zone.Stack (EntersTrigger.excluding t) then Zone.Exile else Zone.Stack
+            let from = if EntersTrigger.created t then Zone.Battlefield else Zone.Stack
              in one (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant from Zone.Battlefield) S.emptyCharacteristics) {Moved.putBy = Just S.bob, Moved.enteredTransformed = EntersTrigger.transformed t})
         TriggerCondition.StepBegins (StepBegins.MkStepBegins phase _ _) -> one (GameEvent.StepBegan (StepBegan.MkStepBegan phase S.alice))
         -- CR 603.8: a state trigger matches a game STATE, so no log entry fires

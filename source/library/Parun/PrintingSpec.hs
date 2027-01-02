@@ -23,8 +23,11 @@ import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerView as PlayerView
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
@@ -47,6 +50,7 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.ManaCost as ManaCost
@@ -63,17 +67,21 @@ import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.PrintedCard as PrintedCard
+import qualified Parun.Types.PrintedFact as PrintedFact
 import qualified Parun.Types.PrintedTexts as PrintedTexts.Type
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Violation as Violation
+import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Catalog as Catalog
@@ -240,6 +248,17 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     printedTo S.bob (merged Facing.FaceUp) >>= \got -> Spec.assertEqWith s "merged, the token none" got both
     printedTo S.alice (merged down) >>= \got -> Spec.assertEqWith s "a face-down one beneath, to its controller" got both
     printedTo S.bob (merged down) >>= \got -> Spec.assertEqWith s "and to nobody else" got (take 1 both)
+
+  Spec.it s "CR 608.2h a permanent that has left is still the printing it was, and a face-down one still none" $ do
+    angel <- S.printingOf s registry "Serra Angel"
+    let uncommon = at "30A" "39"
+    entry <- maybe (Spec.assertFailure s "not in the table") pure (Registry.printingAt registry uncommon)
+    let (oid, gs) = S.addPermanent (Registry.printedAs (Printing.card angel) uncommon entry) S.alice empty
+        hidden = gs {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Manifested}) oid (GameState.objects gs)}
+        gone g = S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)
+        asked g = fmap (\view -> Filter.matches (Filter.contextIn g Nothing Nothing) view (Filter.Type.Printed (PrintedFact.AtRarity Rarity.MkUncommon))) (Projection.viewWithLastKnownAnywhere g oid)
+    Spec.assertEqWith s "after it left" (asked (gone gs)) (Just True)
+    Spec.assertEqWith s "after it left face down" (asked (gone hidden)) (Just False)
 
   Spec.it s "a sheet offers the printed text only once it comes, where it differs, or says it did not load, and never Oracle text in its place" $ do
     bolt <- printingAt "Lightning Bolt" lea

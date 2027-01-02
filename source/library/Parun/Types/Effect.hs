@@ -348,6 +348,8 @@ data Effect card ability
     Detain ObjectRef.ObjectRef
   | -- | CR 701.15a: goad the permanents named, until this resolution's controller's next turn.
     Goad ObjectRef.ObjectRef
+  | -- | Each object's controller puts it to the left or right of the source (Problematic Volcano).
+    ChooseSides ObjectRef.ObjectRef
   | -- | CR 702.95a: pair the source with the permanent named, if CR 702.95c and CR 702.95d allow.
     Pair ObjectRef.ObjectRef
   | -- | CR 502.3: the permanents named don't untap in their controller's next untap step or steps.
