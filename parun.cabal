@@ -843,6 +843,7 @@ library
     Parun.Codec.DealtDamageSpec
     Parun.Codec.DealtDamageTo
     Parun.Codec.DealtDamageToSpec
+    Parun.Codec.DeckChoice
     Parun.Codec.DeckLimit
     Parun.Codec.DeckLimitSpec
     Parun.Codec.DeckOption
@@ -3567,6 +3568,7 @@ library
     Parun.Types.DealtDamageTo
     Parun.Types.Decider
     Parun.Types.Deck
+    Parun.Types.DeckChoice
     Parun.Types.DeckLimit
     Parun.Types.DeckOption
     Parun.Types.DeckOptions

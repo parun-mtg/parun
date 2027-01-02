@@ -34,6 +34,7 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.CounterKinds as CounterKinds
+import qualified Parun.Engine.DeckOption as DeckOption.Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Match as Match
 import qualified Parun.Engine.Filter as Filter
@@ -284,7 +285,6 @@ import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeckOption as DeckOption
-import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Defense as Defense
@@ -9020,7 +9020,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.DeckList writes each by its name, a word among others in braces.
   Spec.it s "a card offers options to its deck's builder exactly when it prints them, each named by a word of its own" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from"]
+    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from", "During deck construction, name a", "During deckbuilding, choose any two colors", "Before the game beings, choose a"]
         word name = not (Text.null name) && name == Text.toLower name && not (Text.any (\c -> Char.isSpace c || Foldable.elem c "{}") name)
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
@@ -9028,7 +9028,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             let faces = Foldable.toList (Card.Type.faces card)
                 prints = Foldable.any (\line -> Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces) instructions
                 offers = Maybe.mapMaybe Face.deckOptions faces
-                names = Foldable.concatMap (fmap DeckOption.name . DeckOptions.options) offers
+                names = Foldable.concatMap (fmap DeckOption.name . DeckOption.Engine.everyOption) offers
              in if prints /= not (Foldable.null names)
                   then Just (path <> ": prints options " <> show prints <> " but offers " <> show names)
                   else
@@ -9036,6 +9036,18 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                       then Nothing
                       else Just (path <> ": options a deck list can't tell apart: " <> show names)
     Spec.assertEqWith s "every card printing options offers them, and only those" (Maybe.mapMaybe offends corpus) []
+  Spec.it s "a card an option makes of another is that card in the pool" $ do
+    let made = do
+          (path, Right card) <- corpus
+          option <- Foldable.concatMap DeckOption.Engine.everyOption (DeckOption.Engine.offered card)
+          other <- Foldable.toList (DeckOption.becomes option)
+          pure (path, other)
+        differs (path, other) = do
+          found <- Registry.fetchCard registry (Card.lookupName other)
+          pure (if found == Right (Just other) then Nothing else Just (path <> ": " <> Text.unpack (Card.cardKey other)))
+    Spec.assertEqWith s "Awoken Nephilim's five" (Foldable.length made) 5
+    offenders <- traverse differs made
+    Spec.assertEqWith s "each the pool's" (Maybe.catMaybes offenders) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
   -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
   -- the Compleat); Parun.Legality reads the field and never the text.

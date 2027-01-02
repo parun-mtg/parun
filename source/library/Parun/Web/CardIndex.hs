@@ -50,8 +50,8 @@ data Entry = MkEntry
     -- (CR 100.2b, 205.4c).
     basic :: Bool,
     -- | The choices the card makes as its deck is built, in each section of
-    -- a list that reads one (Parun.DeckList.offerOf).
-    choices :: Map.Map (DeckList.Section, DeckList.Choice) DeckList.Offer,
+    -- a list that reads one (Parun.DeckList.offersOf).
+    choices :: Map.Map (DeckList.Section, DeckList.Choice) [DeckList.Offer],
     -- | Whether a deck the builder edits may hold it: not a vanguard or
     -- scheme card (CR 313.1, 314.1) or a dungeon (CR 309.2). A conspiracy goes
     -- beside the deck (CR 315.2).
@@ -148,14 +148,15 @@ entryRead printed whole = do
   pure entry {choices = foldMap choicesOf whole}
 
 -- | The choices the card makes, in each section that reads one.
-choicesOf :: Card.Card -> Map.Map (DeckList.Section, DeckList.Choice) DeckList.Offer
+choicesOf :: Card.Card -> Map.Map (DeckList.Section, DeckList.Choice) [DeckList.Offer]
 choicesOf c =
   Map.fromList
     ( do
         section <- [DeckList.Main, DeckList.Side, DeckList.Commander]
         choice <- [minBound .. maxBound]
-        offer <- Maybe.maybeToList (DeckList.offerOf section choice c)
-        pure ((section, choice), offer)
+        let offers = DeckList.offersOf section choice c
+        Monad.guard (not (Foldable.null offers))
+        pure ((section, choice), offers)
     )
 
 printedOf :: Face.Face Card.Card -> Printed

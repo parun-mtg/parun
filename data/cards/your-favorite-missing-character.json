@@ -1,0 +1,331 @@
+{
+  "faces": [
+    {
+      "deckOptions": {
+        "choices": [
+          {
+            "atMost": 2,
+            "fewest": 2,
+            "options": [
+              {
+                "colorIndicator": [
+                  "White"
+                ],
+                "name": "white"
+              },
+              {
+                "colorIndicator": [
+                  "Blue"
+                ],
+                "name": "blue"
+              },
+              {
+                "colorIndicator": [
+                  "Black"
+                ],
+                "name": "black"
+              },
+              {
+                "colorIndicator": [
+                  "Red"
+                ],
+                "name": "red"
+              },
+              {
+                "colorIndicator": [
+                  "Green"
+                ],
+                "name": "green"
+              }
+            ]
+          },
+          {
+            "atMost": 3,
+            "creatureTypes": true
+          },
+          {
+            "atMost": 1,
+            "fewest": 1,
+            "options": [
+              {
+                "name": "counter",
+                "triggeredAbilities": [
+                  {
+                    "condition": {
+                      "type": "Enters",
+                      "value": {}
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "PutCounters",
+                                  "value": {
+                                    "kind": {
+                                      "type": "PlusOnePlusOne"
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "ref": {
+                                      "type": "InSlot",
+                                      "value": "target"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          "targetSlots": {
+                            "target": {
+                              "pool": {
+                                "type": "Creatures"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "PutCounters",
+                                  "value": {
+                                    "kind": {
+                                      "type": "Lore"
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "ref": {
+                                      "type": "InSlot",
+                                      "value": "target"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          "targetSlots": {
+                            "target": {
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Saga"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              },
+                              "pool": {
+                                "type": "Permanents"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "surveil",
+                "triggeredAbilities": [
+                  {
+                    "condition": {
+                      "type": "StepBegins",
+                      "value": {
+                        "phase": {
+                          "type": "Beginning",
+                          "value": "Upkeep"
+                        },
+                        "scope": {
+                          "type": "PlayersTurn",
+                          "value": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
+                        }
+                      }
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "Surveil",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "equip",
+                "playerAbilities": [
+                  {
+                    "effect": {
+                      "type": "ModifyCost",
+                      "value": {
+                        "change": {
+                          "type": "Reduce",
+                          "value": {
+                            "amount": [
+                              {
+                                "type": "Generic",
+                                "value": 1
+                              }
+                            ]
+                          }
+                        },
+                        "matching": {
+                          "type": "And",
+                          "value": []
+                        },
+                        "subject": {
+                          "type": "KeywordCosts",
+                          "value": "Equip"
+                        }
+                      }
+                    },
+                    "scope": {
+                      "type": "You"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "damage",
+                "triggeredAbilities": [
+                  {
+                    "condition": {
+                      "type": "SpellCast",
+                      "value": {
+                        "scope": {
+                          "type": "PlayersTurn",
+                          "value": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          }
+                        },
+                        "spell": {
+                          "type": "Matching",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "Not",
+                                "value": {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                }
+                              },
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "DealDamage",
+                                  "value": {
+                                    "parts": [
+                                      {
+                                        "quantity": {
+                                          "type": "Literal",
+                                          "value": 1
+                                        },
+                                        "ref": {
+                                          "type": "Players",
+                                          "value": {
+                                            "players": {
+                                              "type": "Relative",
+                                              "value": "Opponent"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "newName": true
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        }
+      ],
+      "name": "Your Favorite Missing Character",
+      "oracleText": "During deckbuilding, choose any two colors, up to three creature types, a new name, and one of the following abilities for this card to have.\n• When this creature enters, put a +1/+1 counter on target creature or a lore counter on target Saga you control.\n• At the beginning of your upkeep, surveil 1.\n• Equip costs you pay cost {1} less.\n• Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

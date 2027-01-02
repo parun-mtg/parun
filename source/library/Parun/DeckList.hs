@@ -35,6 +35,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DeckChoice as DeckChoice
 import qualified Parun.Types.DeckOption as DeckOption
 import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DraftNote as DraftNote
@@ -100,6 +101,8 @@ data Choice
     CommanderColor
   | -- | Printing.options.
     DeckOptions
+  | -- | The name a card's player gives it (Parun.Types.DeckOptions.newName).
+    NewName
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | The word an annotation names a choice by.
@@ -108,20 +111,24 @@ keyword choice = Text.pack $ case choice of
   CircledColors -> "circled"
   CommanderColor -> "color"
   DeckOptions -> "options"
+  NewName -> "name"
 
 -- | One thing chosen.
 data Value
   = Color Color.Color
   | -- | DeckOption.name.
     Option Text.Text
+  | -- | A name of the player's own.
+    Written Text.Text
   deriving (Eq, Ord, Show)
 
 -- | The word an annotation records a value by: a colour's mana symbol letter
--- (CR 107.4a), or an option's name.
+-- (CR 107.4a), or a name.
 valueWord :: Value -> Text.Text
 valueWord value = case value of
   Color color -> colorLetter color
   Option name -> name
+  Written name -> name
 
 -- | The colours among values.
 colorsIn :: Set.Set Value -> Set.Set Color.Color
@@ -132,9 +139,9 @@ colorsIn chosen =
         pure color
     )
 
--- | What a card lets its player choose, and how much of it.
+-- | Values a card lets its player choose among, and how many of them.
 data Offer = MkOffer
-  { -- | Each value with the points it costs, in printed order.
+  { -- | Each value with the points it costs, in printed order; none where the player writes it.
     offering :: [(Value, Natural.Natural)],
     fewest :: Int,
     atMost :: Int
@@ -147,6 +154,7 @@ chosenFor choice printing = case choice of
   CircledColors -> Set.map Color (Printing.circled printing)
   CommanderColor -> foldMap (Set.singleton . Color) (Printing.chosenColor printing)
   DeckOptions -> Set.map Option (Printing.options printing)
+  NewName -> foldMap (Set.singleton . Written . CardName.unwrap) (DeckOption.Engine.newName printing)
 
 -- | A printing recording these values for a choice it records none for yet.
 choose :: Choice -> Set.Set Value -> Printing.Printing -> Printing.Printing
@@ -154,26 +162,30 @@ choose choice chosen printing = case choice of
   CircledColors -> printing {Printing.circled = colorsIn chosen}
   CommanderColor -> printing {Printing.chosenColor = Set.lookupMin (colorsIn chosen)}
   DeckOptions -> DeckOption.Engine.choose (Set.map valueWord chosen) printing
+  NewName -> Foldable.foldr (DeckOption.Engine.rename . CardName.MkCardName . valueWord) printing chosen
 
 -- | What a card, read in a section, lets its player choose as its deck is
 -- built: CR 207.5's colours for a card that has them circled, CR 903.4b's for
--- a commander whose colour-defining ability is the chosen colour, or its
--- options.
-offerOf :: Section -> Choice -> Card.Card -> Maybe Offer
-offerOf within choice card =
+-- a commander whose colour-defining ability is the chosen colour, its options,
+-- or a name. None where it makes no such choice; several where it chooses
+-- several times over, no value in two of them.
+offersOf :: Section -> Choice -> Card.Card -> [Offer]
+offersOf within choice card =
   let faces = Card.faces card
-      colors count = Just (MkOffer (fmap (\color -> (Color color, 0)) Color.five) count count)
+      colors count = [MkOffer (fmap (\color -> (Color color, 0)) Color.five) count count]
+      offered = Foldable.toList (DeckOption.Engine.offered card)
    in case choice of
         CircledColors -> case Foldable.maximum (fmap Face.circles faces) of
-          0 -> Nothing
+          0 -> []
           count -> colors (Natural.toIntSaturating count)
         CommanderColor
           | within == Commander && Foldable.any (Foldable.any CharacteristicColors.chosen . Face.characteristicColors) faces -> colors 1
-          | otherwise -> Nothing
+          | otherwise -> []
         DeckOptions -> do
-          offered <- DeckOption.Engine.offered card
-          let options = fmap (\option -> (Option (DeckOption.name option), DeckOption.points option)) (DeckOptions.options offered)
-          pure (if DeckOptions.exactlyOne offered then MkOffer options 1 1 else MkOffer options 0 (Foldable.length options))
+          deckChoice <- Foldable.concatMap DeckOptions.choices offered
+          let options = fmap (\option -> (Option (DeckOption.name option), DeckOption.points option)) (DeckOption.Engine.optionsOf deckChoice)
+          pure (MkOffer options (Natural.toIntSaturating (DeckChoice.fewest deckChoice)) (maybe (Foldable.length options) Natural.toIntSaturating (DeckChoice.atMost deckChoice)))
+        NewName -> MkOffer [] 1 1 <$ filter DeckOptions.newName offered
 
 -- | A problem as a line a person can read, a name no card has followed by
 -- the name `near` offers for it ('nearest'), if any.
@@ -592,7 +604,7 @@ annotationsOf =
 choiceOf :: Natural.Natural -> Text.Text -> Either Problem (Choice, Set.Set Value)
 choiceOf number note =
   let (named, rest) = Text.Extra.breakOn (Text.singleton ':') note
-      listed = Text.words (Text.drop 1 rest)
+      said = Text.strip (Text.drop 1 rest)
       colorOf word = case Text.unpack (Text.toUpper word) of
         [c] | Just (ManaType.Colored color) <- ManaSymbolText.manaType c -> Just (Color color)
         _ -> Nothing
@@ -600,13 +612,23 @@ choiceOf number note =
         CircledColors -> colorOf
         CommanderColor -> colorOf
         DeckOptions -> Just . Option . Text.toLower
+        NewName -> Just . Written
+      -- A name is its words together.
+      listed choice = if choice == NewName then filter (not . Text.null) [said] else Text.words said
       read' = do
         choice <- lookup (Text.toLower (Text.strip named)) (fmap (\choice -> (keyword choice, choice)) [minBound .. maxBound])
-        found <- traverse (valueOf choice) listed
+        found <- traverse (valueOf choice) (listed choice)
         let distinct = Set.fromList found
         Monad.guard (not (Foldable.null found) && Set.size distinct == Foldable.length found)
         pure (choice, distinct)
    in maybe (Left (BadAnnotation number note)) Right read'
+
+-- | Which of these values an offer takes: one the player writes takes any they
+-- wrote.
+chosenAmong :: Offer -> Set.Set Value -> Set.Set Value
+chosenAmong offer = Set.filter $ \value -> case value of
+  Written _ -> Foldable.null (offering offer)
+  _ -> Foldable.elem value (fmap fst (offering offer))
 
 -- A line's printing with the choices its annotations record. A card that makes
 -- a choice as its deck is built is written with it, unless it may choose
@@ -616,16 +638,15 @@ annotate number within name notes printing = do
   made <- traverse (\note -> fmap ((,) note) (choiceOf number note)) notes
   let given :: Map.Map Choice [(Text.Text, Set.Set Value)]
       given = Map.fromListWith (<>) (fmap (\(note, (choice, chosen)) -> (choice, [(note, chosen)])) made)
-      fits offer chosen = Set.size chosen >= fewest offer && Set.size chosen <= atMost offer && Set.isSubsetOf chosen (Set.fromList (fmap fst (offering offer)))
-      step p choice = case (Map.lookup choice given, offerOf within choice (Printing.card printing)) of
-        (Nothing, Nothing) -> Right p
-        (Nothing, Just offer)
-          | fewest offer == 0 -> Right p
+      fits offers chosen = Foldable.all (\offer -> let count = Set.size (chosenAmong offer chosen) in count >= fewest offer && count <= atMost offer) offers && Foldable.sum (fmap (\offer -> Set.size (chosenAmong offer chosen)) offers) == Set.size chosen
+      step p choice = case (Map.lookup choice given, offersOf within choice (Printing.card printing)) of
+        (Just [_], []) -> Left (ChoiceNotMade number name choice)
+        (Nothing, offers)
+          | Foldable.all ((== 0) . fewest) offers -> Right p
           | otherwise -> Left (ChoiceMissing number name choice)
-        (Just [(note, chosen)], Just offer)
-          | fits offer chosen -> Right (choose choice chosen p)
+        (Just [(note, chosen)], offers)
+          | fits offers chosen -> Right (choose choice chosen p)
           | otherwise -> Left (BadAnnotation number note)
-        (Just [_], Nothing) -> Left (ChoiceNotMade number name choice)
         (Just _, _) -> Left (ChoiceRepeated number name choice)
   Foldable.foldlM step printing [minBound .. maxBound]
 
@@ -691,7 +712,7 @@ printingOf table first number name at card =
 -- with them.
 suffixFor :: Registry.Registry m -> Printing.Printing -> Maybe PrintingIdentity.PrintingIdentity
 suffixFor registry printing =
-  let key = EngineCard.cardKey (Printing.card printing)
+  let key = EngineCard.printingKey printing
       bare = fmap fst (Registry.firstPrinted registry key)
    in case Printing.identity printing of
         Just identity -> if bare == Just identity then Nothing else Just identity
@@ -773,7 +794,7 @@ halvesOf name =
 render :: Registry.Registry m -> Maybe Text.Text -> Deck.Deck -> Text.Text
 render registry header listed =
   let entries m = fmap line (List.sortOn snd (fmap (\(printing, count) -> (count, writtenAt printing)) (Map.toList m)))
-      writtenAt printing = written (Printing.card printing) <> foldMap ((Text.singleton ' ' <>) . suffix) (suffixFor registry printing) <> foldMap (Text.singleton ' ' <>) (annotationsFor printing)
+      writtenAt printing = maybe (written (Printing.card printing)) CardName.unwrap (Printing.filedAs printing) <> foldMap ((Text.singleton ' ' <>) . suffix) (suffixFor registry printing) <> foldMap (Text.singleton ' ' <>) (annotationsFor printing)
       line (count, name) = Text.pack (show count) <> Text.singleton ' ' <> name
       braced name kind value = name <> Text.pack (" {" <> kind <> ": ") <> value <> Text.singleton '}'
       noteLine name noted = case noted of

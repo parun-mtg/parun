@@ -124,6 +124,7 @@ import qualified Parun.Types.DamageIs as DamageIs
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DefendersAre as DefendersAre
 import qualified Parun.Types.Discrepancy as Discrepancy
 import qualified Parun.Types.Emperors as Emperors
@@ -1062,12 +1063,13 @@ placeAll registry zone deck owner placements board = case placements of
       -- None chosen stands, where a deck list refuses it: the card as made by
       -- its name alone.
       Right (Just card) | not (Set.null (Placement.options placement)) && not (DeckOption.admits card (Placement.options placement)) -> pure (Left (Failure.MkUnknownOptions (Placement.card placement) (Placement.options placement)))
+      Right (Just card) | Just name <- Placement.newName placement, not (Foldable.any DeckOptions.newName (DeckOption.offered card)) -> pure (Left (Failure.MkUnknownOptions (Placement.card placement) (Set.singleton (CardName.unwrap name))))
       Right (Just _) | Maybe.isJust (Placement.exiledWith placement) && zone /= Zone.Exile -> pure (Left (Failure.MkExiledWithOutsideExile (Placement.card placement)))
       Right (Just card) | Just identity <- Placement.printing placement, Maybe.isNothing (printedThere registry card identity) -> pure (Left (Failure.MkUnknownPrinting (Placement.card placement) identity))
       Right (Just card) -> do
         let printed = Maybe.fromMaybe (Printing.ofCard card) (Placement.printing placement >>= printedThere registry card)
             lit = if Set.null (Placement.lights placement) then Printing.lights printed else Placement.lights placement
-            (printingId, interned) = Game.intern (DeckOption.choose (Placement.options placement) printed) {Printing.lights = lit, Printing.circled = Placement.circled placement} (Staged.state board)
+            (printingId, interned) = Game.intern (maybe id DeckOption.rename (Placement.newName placement) (DeckOption.choose (Placement.options placement) printed)) {Printing.lights = lit, Printing.circled = Placement.circled placement} (Staged.state board)
             (oid, inZone) = Setup.placeCard zone owner printingId interned
             placedCard = maybe inZone (\kind -> Setup.intoSideDeck kind owner oid inZone) deck
             -- CR 903.3: a commander is designated by its card identity, which

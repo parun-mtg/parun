@@ -1,0 +1,428 @@
+{
+  "faces": [
+    {
+      "deckOptions": {
+        "choices": [
+          {
+            "atMost": 1,
+            "fewest": 1,
+            "options": [
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Instant"
+                          },
+                          {
+                            "type": "HasCardType",
+                            "value": "Sorcery"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "White"
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "Black"
+                      }
+                    ]
+                  }
+                ],
+                "identityColors": [
+                  "White",
+                  "Black"
+                ],
+                "name": "silverquill"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Instant"
+                          },
+                          {
+                            "type": "HasCardType",
+                            "value": "Sorcery"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "Blue"
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "Red"
+                      }
+                    ]
+                  }
+                ],
+                "identityColors": [
+                  "Blue",
+                  "Red"
+                ],
+                "name": "prismari"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Instant"
+                          },
+                          {
+                            "type": "HasCardType",
+                            "value": "Sorcery"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "Black"
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "Green"
+                      }
+                    ]
+                  }
+                ],
+                "identityColors": [
+                  "Black",
+                  "Green"
+                ],
+                "name": "witherbloom"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Instant"
+                          },
+                          {
+                            "type": "HasCardType",
+                            "value": "Sorcery"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "Red"
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "White"
+                      }
+                    ]
+                  }
+                ],
+                "identityColors": [
+                  "White",
+                  "Red"
+                ],
+                "name": "lorehold"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Instant"
+                          },
+                          {
+                            "type": "HasCardType",
+                            "value": "Sorcery"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "Green"
+                      },
+                      {
+                        "type": "HasColor",
+                        "value": "Blue"
+                      }
+                    ]
+                  }
+                ],
+                "identityColors": [
+                  "Blue",
+                  "Green"
+                ],
+                "name": "quandrix"
+              }
+            ]
+          },
+          {
+            "atMost": 1,
+            "fewest": 1,
+            "options": [
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Elemental"
+                      }
+                    ]
+                  }
+                ],
+                "name": "elemental"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Elf"
+                      }
+                    ]
+                  }
+                ],
+                "name": "elf"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Faerie"
+                      }
+                    ]
+                  }
+                ],
+                "name": "faerie"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Giant"
+                      }
+                    ]
+                  }
+                ],
+                "name": "giant"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Goblin"
+                      }
+                    ]
+                  }
+                ],
+                "name": "goblin"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Kithkin"
+                      }
+                    ]
+                  }
+                ],
+                "name": "kithkin"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Merfolk"
+                      }
+                    ]
+                  }
+                ],
+                "name": "merfolk"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Treefolk"
+                      }
+                    ]
+                  }
+                ],
+                "name": "treefolk"
+              }
+            ]
+          }
+        ]
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        }
+      ],
+      "name": "The Strixhaven-Lorwyn Rover",
+      "oracleText": "Before the game beings, choose a Strixhaven college and a Lorwyn creature type (Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, or Treefolk.)\nThis card has the color identity of the college chosen this way.\nWhenever you cast an instant or sorcery spell that's both the chosen college's colors or a creature spell of the chosen creature type, copy it. You may choose new targets for the copy.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    {
+                      "type": "Or",
+                      "value": []
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "CopyStackObject",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "thatSpell"
+                          },
+                          "targets": {
+                            "type": "ChosenByController"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Construct"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

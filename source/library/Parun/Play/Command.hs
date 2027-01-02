@@ -238,7 +238,7 @@ poolOf :: IO (Either Text.Text LegalityTable.LegalityTable) -> Maybe Format.Form
 poolOf table format cards = do
   standing <- case Format.pool =<< format of
     Nothing -> pure (Right (const True))
-    Just key -> fmap (fmap (\t card -> Foldable.elem (Legality.poolStanding t key card) [Just (Just Legality.Type.Legal), Just (Just Legality.Type.Restricted)])) table
+    Just key -> fmap (fmap (\t card -> Foldable.elem (Legality.poolStanding t key (Printing.ofCard card)) [Just (Just Legality.Type.Legal), Just (Just Legality.Type.Restricted)])) table
   let library card = not (Card.synthetic card) && not (Engine.Game.isNontraditional card) && Foldable.all (Set.notMember CardType.Conspiracy . TypeLine.types . Face.typeLine) (Card.faces card)
       candidate legal = either (const Nothing) (\card -> if library card && legal card then Just (Printing.ofCard card) else Nothing)
   pure (either (Left . pure) (\legal -> Right (Seq.fromList (fmap (candidate legal) cards))) standing)
