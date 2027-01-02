@@ -72,6 +72,7 @@ import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -847,6 +848,10 @@ namedByRelation oid gs =
         || maybe False (Foldable.elem oid) (Scratch.actionTops (GameState.scratch gs))
         || maybe False (Foldable.any (Set.member oid . LoopPick.picked)) (Scratch.loopPicks (GameState.scratch gs))
         || maybe False (\picks -> Foldable.any (Set.member oid) (RepeatPicks.picked picks) || Foldable.any (Set.member oid) (RepeatPicks.refused picks)) (Bookkeeping.repeatPicks (GameState.bookkeeping gs))
+        -- A reversed cast or activation of `oid`, or a target drawn for one,
+        -- tells it apart: the draw stands for the next attempt. A regression
+        -- fence: on the stack again, that attempt names its targets itself.
+        || Foldable.any (\((drawnFor, _), slots) -> drawnFor == oid || Foldable.any (Foldable.any ((== Just oid) . Recipient.objectOf) . Map.keys) slots) (Map.toList (Bookkeeping.drawnTargets (GameState.bookkeeping gs)))
         || Foldable.elem oid (GameState.revealedTops gs)
         || Set.member oid (GameState.outsideCopies gs)
         || keyed (GameState.copyStandIns gs)
@@ -1073,7 +1078,7 @@ namedByAnother oid gs =
                  || Foldable.any (Monoid.getAny . Mentions.keywordInstanceNames (unread oid)) (Object.castInstance obj)
                  || Foldable.any (Set.member oid) (ObjectChoices.objects (Object.chosen obj))
                  || Object.creator obj == Just oid
-                 || Object.preparedCopyOf obj == Just oid
+                 || Object.exiledCopy obj == Just (ExiledCopy.PreparedFor oid)
                  || Map.member oid (Object.damageBySource obj)
                  || Map.member oid (Object.sides obj)
                  || textNames oid gs obj

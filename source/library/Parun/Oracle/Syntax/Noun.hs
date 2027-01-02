@@ -296,7 +296,8 @@ mixed kind number =
       compound f = Foldable.length (conjuncts f) > 1
       -- "Legendary or artifact creature card": a noun they share besides, where an
       -- adjective opens the list and so has no other.
-      telling fs ns = Foldable.null ns || Foldable.all isBare (take 1 fs)
+      -- "Merfolk and playtest creature": each is a creature either way.
+      telling fs ns = Foldable.null ns || Foldable.all isBare (take 1 fs) || (ns == [Filter.HasCardType CardType.Creature] && Foldable.elem playtest fs)
       final = case kind of
         Permanent -> Grammar.before " " (Grammar.only (nounWord number))
         _ -> Grammar.choice [Grammar.exactly (" " <> word_) [], Grammar.before " " (Grammar.after (Grammar.only singularWord) (" " <> word_))]
@@ -404,6 +405,7 @@ adjectiveWords =
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) Supertype.every
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) Supertype.every
+        <> [(Text.pack "playtest", playtest)]
         <> [(Text.pack "nontoken", Filter.Not Filter.IsToken), (Text.pack "noncommander", Filter.Not Filter.IsCommander), (Text.pack "non-outlaw", Filter.Not Oracle.Filter.outlawFilter)]
         <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) Color.five
         -- CR 105.2.
@@ -417,6 +419,15 @@ adjectiveWords =
 -- | Whether its printing has this border.
 bordered :: PrintingBorder.PrintingBorder -> Conjunct
 bordered = Filter.Printed . PrintedFact.Bordered
+
+-- | Whether its printing is a playtest card.
+playtest :: Conjunct
+playtest = Filter.Printed (PrintedFact.Marked PrintingMark.Playtest)
+
+-- | Whether it is said of the card a spell is cast from, and not of the spell:
+-- "whenever you cast a playtest card".
+ofCard :: Conjunct -> Bool
+ofCard = Foldable.elem playtest . conjuncts
 
 -- | CR 207.2: "reminder text", "flavor text", its printing's own.
 written :: Grammar.Grammar s Conjunct

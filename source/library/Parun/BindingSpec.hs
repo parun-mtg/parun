@@ -82,6 +82,7 @@ sampleSnapshot =
       PC.tapCounts = Map.empty,
       PC.loyaltyMeasure = Nothing,
       PC.loyaltyCount = Nothing,
+      PC.countersExchanged = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,

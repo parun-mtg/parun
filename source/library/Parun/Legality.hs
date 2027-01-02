@@ -27,6 +27,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.DeckOption as DeckOption
 import qualified Parun.Engine.Filter as Filter
@@ -38,7 +39,6 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Ingest as Ingest
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Registry.Bundle as Bundle
@@ -76,7 +76,7 @@ import qualified Parun.Types.Violation as Violation
 -- format's deck is checked against the card pool given (see 'fromPool'), any
 -- other format's ignores it.
 check :: LegalityTable.LegalityTable -> GameSettings.GameSettings -> Format.Format -> Maybe CardPool -> Deck.Deck -> [Violation.Violation]
-check table settings format cardPool deck = Foldable.concatMap ($ deck) (rules table settings format cardPool)
+check table settings format cardPool deck = Foldable.concatMap ($ deck) (bannedCards : rules table settings format cardPool)
 
 -- | CR 100.2b / 100.4b: a limited player's card pool, how many cards of each
 -- English name it holds.
@@ -108,7 +108,7 @@ rules table settings format cardPool =
                      Monad.guard (not draft)
                      [commanderAtMost size]
                  )
-              <> [copiesAtMost Nothing restricted (if draft then Nothing else Just 1) withCommander, noSideboard, commanders settings {GameSettings.brawl = brawl, GameSettings.format = Just format}, inIdentity brawl]
+              <> [copiesAtMost Nothing restricted (if draft then Nothing else Just 1) withCommander, noSideboard, commanders settings {GameSettings.brawl = brawl, GameSettings.format = Just format}, inIdentity size brawl]
               <> foldMap (pure . inPool) standing
               <> ( do
                      Monad.guard draft
@@ -153,12 +153,14 @@ atLeastReduced least counted deck =
   let conspiring = fmap (\(printing, count) -> (Card.combined (Printing.card printing), count)) (Map.toList (Deck.conspiracies deck))
    in atLeast Nothing (Conspiracy.reducedMinimum conspiring least) counted deck
 
--- CR 101.1 / 315.5a / 902.3: no card in the starting deck that a conspiracy or
--- the vanguard its player starts the game with forbids there, by the card's
--- printed characteristics.
+-- CR 101.1 / 315.5a / 902.3 / 903.5e: no card in the starting deck that its
+-- commander forbids there, or a conspiracy or the vanguard its player starts
+-- the game with, by the card's printed characteristics and its printing.
 prohibitedBeside :: Deck.Deck -> [Violation.Violation]
 prohibitedBeside deck = Set.toList . Set.fromList $ do
-  beside <- fmap (Card.combined . Printing.card) (Map.keys (Deck.conspiracies deck) <> Foldable.toList (Deck.vanguard deck))
+  beside <-
+    fmap (Card.combined . Printing.card) (Map.keys (Deck.conspiracies deck) <> Foldable.toList (Deck.vanguard deck))
+      <> fmap (Card.frontFace . Printing.card) (Map.keys (Deck.commander deck))
   DeckRule.NoneMatching matching <- Set.toList (Face.deckRules beside)
   printing <- Map.keys (withCommander deck)
   Monad.guard (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfPrinting printing) matching)
@@ -393,7 +395,9 @@ commanders settings deck
 --
 -- CR 903.5e: a card the deck designates as its commander exempts the cards its
 -- AnyColorIdentity filters match, read off its front face, each candidate
--- judged by its printed characteristics with nothing in play.
+-- judged by its printed characteristics with nothing in play. So does a
+-- companion saying it of its own deck (The Mystery Booster) whose condition
+-- (CR 702.139a) the deck meets, being no companion otherwise.
 --
 -- CR 903.5e: a ChosenExtraColor filter admits the cards it matches whose
 -- identity the commander's plus one colour covers, the same colour for all. A
@@ -403,8 +407,8 @@ commanders settings deck
 -- CR 903.12e: under a Brawl commander with no colour, basic land cards of one
 -- basic land type are exempt. The type the most basic land cards have stands in
 -- likewise, which is sound because each has at most one.
-inIdentity :: Bool -> Deck.Deck -> [Violation.Violation]
-inIdentity brawl deck
+inIdentity :: Natural.Natural -> Bool -> Deck.Deck -> [Violation.Violation]
+inIdentity size brawl deck
   | Map.null (Deck.commander deck) = []
   | otherwise =
       let identity = foldMap Commander.colorIdentity (Map.keys (Deck.commander deck))
@@ -420,9 +424,10 @@ inIdentity brawl deck
           chosen = if brawl && Set.null identity then fmap fst (Maybe.listToMaybe (List.sortOn (Ord.Down . snd) (Map.toList basics))) else Nothing
           exempt printing = basicLand (Printing.card printing) && Foldable.any (\x -> Set.member x (landTypes printing)) chosen
           widened = do
-            printing <- Map.keys (Deck.commander deck)
+            printing <- Map.keys (Deck.commander deck) <> filter accompanies (Map.keys (Deck.sideboard deck))
             DeckRule.AnyColorIdentity matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
             pure matching
+          accompanies = Foldable.any (Companion.met context size (Map.toList (withCommander deck))) . Companion.conditionOn . Printing.card
           context = Filter.contextFor Teams.none Nothing Nothing
           matches printing = Filter.matches context (Projection.viewOfPrinting printing)
           admitted printing = Foldable.any (matches printing) widened
@@ -436,8 +441,7 @@ inIdentity brawl deck
             pure (choose matching)
           extended printing = Foldable.any ($ printing) extraColors
           outside printing = not (exempt printing) && not (admitted printing) && not (within Nothing printing) && not (extended printing)
-          byName = Map.fromList (fmap (\printing -> (Face.name (Card.combined (Printing.card printing)), printing)) (Map.keys (Deck.cards deck)))
-       in fmap (\(written, _) -> Violation.OutsideColorIdentity written) (filter (\(_, printing) -> outside printing) (Map.toList byName))
+       in fmap Violation.OutsideColorIdentity (Set.toList (Set.fromList (fmap (Face.name . Card.combined . Printing.card) (filter outside (Map.keys (Deck.cards deck))))))
 
 -- CR 903.5c / 903.5d: a card's colour identity, and the colours of mana its
 -- basic land types make (CR 305.6), which a basic land's reminder text keeps
@@ -458,7 +462,7 @@ landTypes printing = Set.filter (Maybe.isJust . Subtype.Engine.subtypeMana) (fol
 -- A card's standing in one pool: Nothing for a card the table does not have,
 -- and Just Nothing for one the pool does not have, which is not legal there.
 poolStanding :: LegalityTable.LegalityTable -> Text.Text -> Card.Type.Card -> Maybe (Maybe Legality.Legality)
-poolStanding table pool card = fmap (Map.lookup pool) (Map.lookup (Ingest.cardKey card) (LegalityTable.cards table))
+poolStanding table pool card = fmap (Map.lookup pool) (Map.lookup (Card.cardKey card) (LegalityTable.cards table))
 
 -- Each card of deck and sideboard the pool bans, does not have, or the table
 -- cannot say of. A restricted card is copiesAtMost's.
@@ -471,6 +475,14 @@ inPool standing =
         Just (Just Legality.Restricted) -> []
         Just (Just Legality.Legal) -> []
    in foldMap judge . cardsIn
+
+-- CR 113.6n: each card of deck and sideboard that says it is banned, which
+-- holds in every format.
+bannedCards :: Deck.Deck -> [Violation.Violation]
+bannedCards deck = do
+  (written, card) <- cardsIn deck
+  Monad.guard (Foldable.any Face.banned (Card.Type.faces card))
+  pure (Violation.BannedCard written)
 
 -- CR 607.2n: the cards exiled before the game with cards of each name are ones
 -- an ability of that name exiles, and as many as some number of the deck's
@@ -558,15 +570,17 @@ stickerSheets deck =
       )
         <> fmap (uncurry Violation.DuplicateStickerSheet) (filter (\(_, count) -> count > 1) (Map.toList tallies))
 
--- Each card of deck, sideboard and commanders once, by name.
+-- Each card of deck, sideboard and commanders once, with its name, which two
+-- different cards can share (Card.variant).
 cardsIn :: Deck.Deck -> [(CardName.CardName, Card.Type.Card)]
 cardsIn deck =
-  Map.toList
+  Map.elems
     ( Map.fromList
         ( do
             printing <- Map.keys (everySection deck)
             let card = Printing.card printing
-            pure (Face.name (Card.combined card), card)
+                name = Face.name (Card.combined card)
+            pure ((name, Card.cardKey card), (name, card))
         )
     )
 

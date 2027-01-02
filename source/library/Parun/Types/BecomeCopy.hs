@@ -28,6 +28,8 @@ data BecomeCopy card ability = MkBecomeCopy
     -- | CR 707.9's "except ..." clause, part of the copy's copiable values (CR 707.9a, 707.2).
     exceptions :: [CopyException.CopyException Quantity.Quantity ability],
     -- | CR 707.10c: whether each subject's controller may choose new targets for it.
-    newTargets :: Bool
+    newTargets :: Bool,
+    -- | CR 608.2f: the original also becomes a copy of the one subject, each as it was before.
+    exchange :: Bool
   }
   deriving (Eq, Ord, Show)

@@ -50,6 +50,7 @@ import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TargetSelection as TargetSelection
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.Together as Together
@@ -795,8 +796,10 @@ target context s = case Map.lookup s (slots context) of
         (one, many) <- heads context slot
         (text, n) <- counted (TargetSlot.count slot) one many
         case TargetSlot.selection slot of
-          CardSelection.ByChoice -> [MkReference text [s] n []]
-          CardSelection.AtRandom
+          TargetSelection.ByChoice -> [MkReference text [s] n []]
+          TargetSelection.OfRandomController -> []
+          TargetSelection.WithNumberAtRandom -> []
+          TargetSelection.AtRandom
             | n == Filter.Singular -> [MkReference (text <> Text.pack " chosen at random") [s] n []]
             | otherwise -> []
   _ -> []
@@ -812,7 +815,7 @@ among context s = case Map.lookup s (slots context) of
       Maybe.isNothing (TargetSlot.amount slot),
       Maybe.isNothing (TargetSlot.total slot),
       Maybe.isNothing (TargetSlot.asCast slot),
-      TargetSlot.selection slot == CardSelection.ByChoice,
+      TargetSlot.selection slot == TargetSelection.ByChoice,
       TargetSlot.dividedBound slot == DivisionBound.Exactly,
       Just total <- TargetSlot.divided slot -> do
         (_, many) <- heads context slot

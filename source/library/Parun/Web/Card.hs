@@ -422,7 +422,7 @@ marked naming o =
            Monad.guard (ObjectView.onAdventure o)
            [("On an adventure", "On an adventure: it may be played from exile, though not as its Adventure (CR 716.3d)")]
        )
-    <> fmap (\d -> (designationWord d, designationWord d)) (Set.toList (ObjectView.designations o))
+    <> fmap (\d -> Monad.join (,) (designationWord d <> foldMap (\n -> " " <> show n) (Map.lookup d (ObjectView.designationValues o)))) (Set.toList (ObjectView.designations o))
     <> ( do
            Just n <- [ObjectView.beneathCopy o]
            pure ("Copy", "A copy: beneath the copy effect, it is " <> Text.unpack (CardName.unwrap n) <> " (CR 707.2)")
@@ -507,6 +507,7 @@ designationWord d = case d of
   Designation.Sprocket2 -> "Sprocket 2"
   Designation.Sprocket3 -> "Sprocket 3"
   Designation.SharedFeelings -> "Shared its feelings"
+  Designation.Stage -> "Stage"
 
 -- | What on the stack targets the object, by name (CR 601.2c, 602.2b, 603.3d).
 targetedBy :: PlayerView.PlayerView -> ObjectId.ObjectId -> [Text.Text]
@@ -886,11 +887,14 @@ stats o = case ObjectView.characteristics o of
 -- faces the object has say what its abilities are now (wording), as one side
 -- where it has several and their abilities differ from what they print; every
 -- other face says what its own card data does. Last, its physical cards'
--- faces, saying what `texts` has printed on them (printedSides).
+-- faces, saying what `texts` has printed on them (printedSides). A name another
+-- card has too is read off the object's own physical card where that is a
+-- variant (Card.variant).
 sidesOf :: Printed.Texts -> Catalog.Catalog e -> ObjectView.ObjectView -> Either e [Side.Side]
 sidesOf texts catalog o = do
   let names = Wording.cardNames o
-  looked <- traverse (Catalog.cardNamed catalog) (Set.toList names)
+  variants <- fmap (filter (Maybe.isJust . Card.variant) . Maybe.catMaybes) (traverse (Catalog.cardNamed catalog . PrintedCard.name) (Foldable.toList (ObjectView.printed o)))
+  looked <- traverse (\n -> maybe (Catalog.cardNamed catalog n) (Right . Just) (Foldable.find (Maybe.isJust . Engine.Card.faceNamed n) variants)) (Set.toList names)
   physical <- traverse (printedSides texts catalog) (Foldable.toList (ObjectView.printed o))
   under <- traverse (traverse (\n -> fmap ((,) n) (Catalog.cardNamed catalog n))) (Foldable.toList (ObjectView.merged o))
   -- Every face printed on the card, those it shows first: a double-faced

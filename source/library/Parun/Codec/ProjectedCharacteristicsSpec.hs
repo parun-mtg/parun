@@ -151,6 +151,7 @@ testCharacteristics =
       PC.tapCounts = Map.fromList [(TapKeyword.Crew, [(Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle), TapCount.GreaterBy 2), (Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle), TapCount.Multiplied 3)]), (TapKeyword.Station, [(Filter.HasSubtype (Subtype.Listed ListedSubtype.Spacecraft), TapCount.UsingToughness)])],
       PC.loyaltyMeasure = Just LoyaltyMeasure.Toughness,
       PC.loyaltyCount = Just 4,
+      PC.countersExchanged = True,
       PC.lethalDamage = Set.fromList [LethalDamage.MeasuredByPower, LethalDamage.DealtByOneSource],
       PC.notesExiled = True,
       -- Parun.Codec.FaceSpec's own values for the four cost fields.
@@ -244,6 +245,7 @@ testCharacteristicsJson =
     <> "\"tapCounts\":[{\"key\":\"Crew\",\"value\":[{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"},\"value\":{\"type\":\"GreaterBy\",\"value\":2}},{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"},\"value\":{\"type\":\"Multiplied\",\"value\":3}}]},{\"key\":\"Station\",\"value\":[{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Spacecraft\"},\"value\":{\"type\":\"UsingToughness\"}}]}],"
     <> "\"loyaltyMeasure\":{\"type\":\"Toughness\"},"
     <> "\"loyaltyCount\":4,"
+    <> "\"countersExchanged\":true,"
     <> "\"lethalDamage\":[\"MeasuredByPower\",\"DealtByOneSource\"],"
     <> "\"notesExiled\":true,"
     <> "\"additionalCosts\":[{\"type\":\"TapThis\"}],"
@@ -328,6 +330,7 @@ minimalCharacteristics =
       PC.tapCounts = Map.empty,
       PC.loyaltyMeasure = Nothing,
       PC.loyaltyCount = Nothing,
+      PC.countersExchanged = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,

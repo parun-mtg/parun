@@ -82,10 +82,16 @@
                   {
                     "effects": [
                       {
-                        "type": "Untap",
+                        "type": "UntapBy",
                         "value": {
-                          "type": "InSlot",
-                          "value": "target"
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "untapper": {
+                            "type": "InSlot",
+                            "value": "thatAttackingPlayer"
+                          }
                         }
                       }
                     ],

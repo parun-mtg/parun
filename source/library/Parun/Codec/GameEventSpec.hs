@@ -38,6 +38,7 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CandidateId as CandidateId
@@ -870,11 +871,11 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.BecameUntapped (ObjectId.MkObjectId 8))
-      " {\"type\":\"BecameUntapped\",\"value\":8} "
+      (GameEvent.BecameUntapped (BecameUntapped.MkBecameUntapped (ObjectId.MkObjectId 8) (PlayerId.MkPlayerId 1)))
+      " {\"type\":\"BecameUntapped\",\"value\":{\"permanent\":8,\"untapper\":1}} "
     Spec.assertBool
       s
-      (Codec.encode GameEvent.codec (GameEvent.BecameUntapped (ObjectId.MkObjectId 8)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn (ObjectId.MkObjectId 8) Nothing Nothing [] Nothing)))
+      (Codec.encode GameEvent.codec (GameEvent.BecameUntapped (BecameUntapped.MkBecameUntapped (ObjectId.MkObjectId 8) (PlayerId.MkPlayerId 1))) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn (ObjectId.MkObjectId 8) Nothing Nothing [] Nothing)))
       "an untap and a phase-in of the same object encode differently"
   -- CR 106.12a. BecameTapped's permanent plus the mana that activation produced,
   -- which is what that rule's "of a specified type" narrowing reads -- and the
