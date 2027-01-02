@@ -15,7 +15,8 @@ data UnlistedSubtype
   | Note -- Saheeli, Poet's Muse's token
   | Scrap -- The Crafter's token
   | -- The enchantment types.
-    Realm -- Immersturm Battlefield
+    Quest -- Map to Lorthos's Temple
+  | Realm -- Immersturm Battlefield
   | -- The land types.
     Barnyard -- Blustering Barnyard
   | Cloud -- Barry's Land
@@ -101,6 +102,7 @@ word subtype = case subtype of
   Nail -> Text.pack "Nail"
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
+  Quest -> Text.pack "Quest"
   Realm -> Text.pack "Realm"
   Barnyard -> Text.pack "Barnyard"
   Cloud -> Text.pack "Cloud"
@@ -182,6 +184,7 @@ cardTypes subtype = case subtype of
   Nail -> Set.singleton CardType.Artifact
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
+  Quest -> Set.singleton CardType.Enchantment
   Realm -> Set.singleton CardType.Enchantment
   Barnyard -> Set.singleton CardType.Land
   Cloud -> Set.singleton CardType.Land

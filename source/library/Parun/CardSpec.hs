@@ -4391,6 +4391,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.ChosenSubtypes -> []
   Quantity.Type.ChosenNumber {} -> []
   Quantity.Type.NotedNumber _ -> []
+  Quantity.Type.Tracked place -> foldMap quantityKindFilters place
   Quantity.Type.ManaSpent _ -> []
   Quantity.Type.WasToken -> []
   Quantity.Type.WasAttacking _ -> []
@@ -6114,6 +6115,7 @@ effectFilters effect = case effect of
   Effect.ManifestDread (ManifestDread.MkManifestDread _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Venture {} -> []
   Effect.ExileHandThenDraw -> []
+  Effect.MarkTracker mark -> frame Unframed (foldMap quantityFilters mark)
   Effect.Note (NoteKind.Number quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Note NoteKind.ManaSpent -> []
   Effect.Note (NoteKind.InGame _ note) -> case note of

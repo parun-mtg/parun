@@ -146,6 +146,7 @@ import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
@@ -512,6 +513,7 @@ dirtied pid object =
       Object.designations = Set.singleton Designation.Renowned,
       Object.designationValues = Map.empty,
       Object.storedResults = Map.singleton Acquisition.Own (Map.singleton StoredResult.MkStoredResult {StoredResult.sides = 6, StoredResult.value = 5} 1),
+      Object.tracker = Map.singleton Acquisition.Own (Map.singleton (TrackerPlace.Numbered 4) 1),
       Object.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),
       Object.detainedUntil = Set.singleton pid,
       Object.goadedBy = Set.empty,

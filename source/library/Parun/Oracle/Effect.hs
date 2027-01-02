@@ -1689,6 +1689,7 @@ effect context e = case e of
   Effect.FlipCoin f -> Player.flipped context f
   Effect.Guess {} -> []
   Effect.Note {} -> []
+  Effect.MarkTracker {} -> []
   Effect.ChooseCardName {} -> []
   Effect.ChooseQuality {} -> []
   Effect.TemptWithTheRing {} -> []

@@ -360,6 +360,7 @@ createsToken effect = case effect of
   Effect.Guess {} -> False
   Effect.ExileHandThenDraw {} -> False
   Effect.Note {} -> False
+  Effect.MarkTracker {} -> False
   Effect.Proliferate {} -> False
   Effect.ChooseCardName {} -> False
   Effect.ChooseQuality {} -> False

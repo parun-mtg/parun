@@ -595,6 +595,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.ChosenSubtypes -> False
   Quantity.Type.ChosenNumber {} -> False
   Quantity.Type.NotedNumber _ -> False
+  Quantity.Type.Tracked _ -> False
   Quantity.Type.ManaSpent _ -> False
   Quantity.Type.WasToken -> False
   Quantity.Type.WasAttacking _ -> False
@@ -1915,6 +1916,7 @@ effectObjectRefs effect =
         Effect.Venture {} -> []
         Effect.ExileHandThenDraw -> []
         Effect.Note {} -> []
+        Effect.MarkTracker {} -> []
         Effect.PlayerSacrifices {} -> []
         Effect.Vote {} -> []
         Effect.Bid {} -> []

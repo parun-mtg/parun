@@ -968,6 +968,7 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- zeroed with it.
                           Object.designationValues = Map.empty,
                           Object.storedResults = Map.empty,
+                          Object.tracker = Map.empty,
                           Object.acquisition = Acquisition.Own,
                           -- CR 707.10 copies the alternative cost, but a copy
                           -- isn't CAST, so it keeps evoke's record and not

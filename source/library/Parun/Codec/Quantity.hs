@@ -64,6 +64,7 @@ import qualified Parun.Codec.SquareRoot as SquareRoot
 import qualified Parun.Codec.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Codec.Times as Times
 import qualified Parun.Codec.TimesHappened as TimesHappened
+import qualified Parun.Codec.TrackerPlace as TrackerPlace
 import qualified Parun.Codec.VotesReceived as VotesReceived
 import qualified Parun.Codec.WhichTurn as WhichTurn
 import qualified Parun.Codec.Zone as Zone
@@ -186,6 +187,7 @@ codec =
       -- CR 701.37c's number, with the same designation on the wire that
       -- HasDesignation above carries: which mark's value is asked is a value.
       Arm.nullary "StoredResultsOfSameValue" Quantity.StoredResultsOfSameValue,
+      Arm.payload "Tracked" (TrackerPlace.codec codec) Quantity.Tracked (\x -> case x of Quantity.Tracked y -> Just y; _ -> Nothing),
       Arm.nullary "ItsDieResult" Quantity.ItsDieResult,
       Arm.payload "DesignationValue" Designation.codec Quantity.DesignationValue (\x -> case x of Quantity.DesignationValue y -> Just y; _ -> Nothing),
       -- CR 702.143c, nothing on the wire: the object is whichever one the
@@ -517,6 +519,7 @@ tagOf x = case x of
   Quantity.HasDesignation {} -> "HasDesignation"
   Quantity.DesignationValue {} -> "DesignationValue"
   Quantity.StoredResultsOfSameValue {} -> "StoredResultsOfSameValue"
+  Quantity.Tracked {} -> "Tracked"
   Quantity.ItsDieResult {} -> "ItsDieResult"
   Quantity.WasForetold {} -> "WasForetold"
   Quantity.TributeWasPaid {} -> "TributeWasPaid"

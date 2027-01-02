@@ -5881,6 +5881,7 @@ quantityReads q = case q of
   Quantity.Type.ChosenSubtypes -> Set.empty
   Quantity.Type.ChosenNumber {} -> Set.empty
   Quantity.Type.NotedNumber _ -> Set.empty
+  Quantity.Type.Tracked place -> foldMap quantityReads place
   Quantity.Type.ManaSpent _ -> Set.empty
   Quantity.Type.WasToken -> Set.empty
   Quantity.Type.WasAttacking _ -> Set.empty

@@ -36,6 +36,7 @@ import qualified Parun.Codec.ManaUnitSpec
 import qualified Parun.Codec.ManaValueIsSpec
 import qualified Parun.Codec.ManaValuePaymentSpec
 import qualified Parun.Codec.ManifestedDreadSpec
+import qualified Parun.Codec.MarkTrackerSpec
 import qualified Parun.Codec.MeasureSpec
 import qualified Parun.Codec.MeasuresSpec
 import qualified Parun.Codec.MeldSpec
@@ -119,6 +120,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.ManaSpentSpec.spec s
   Parun.Codec.ManaSubstituteSpec.spec s
+  Parun.Codec.MarkTrackerSpec.spec s
   Parun.Codec.NeighborSpec.spec s
   Parun.Codec.NextStepOfSpec.spec s
   Parun.Codec.NextWindowOfSpec.spec s

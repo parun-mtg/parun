@@ -4228,6 +4228,7 @@ effectIsImpossible asked resolution gs effect =
           GuessSubject.Permanent among _ _ -> choosesFromNothing (ObjectRef.ChosenPermanents (guessedAmong among (Guess.guesser guess)))
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False
+        Effect.MarkTracker {} -> False
         Effect.Proliferate {} -> False
         Effect.Rethrow -> False
         Effect.RerollStoredResults _ -> False
