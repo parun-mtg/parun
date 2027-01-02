@@ -1205,7 +1205,7 @@ playerRefPositions =
 objectRefPlayerRefPositions :: [(String, ObjectRef.ObjectRef, [PlayerRef.PlayerRef])]
 objectRefPlayerRefPositions =
   [ ("top-of-library", ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (plantedPlayer "tl") (Quantity.Type.Literal 1) Nothing LibraryPosition.Top (Filter.Type.And [])), [plantedPlayer "tl"]),
-    ("top-of-library-until", ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (plantedPlayer "tu") (Filter.Type.And []) (Quantity.Type.Literal 1) (Quantity.Type.Literal 1) Nothing Nothing), [plantedPlayer "tu"]),
+    ("top-of-library-until", ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (plantedPlayer "tu") (Filter.Type.And []) (Quantity.Type.Literal 1) (Quantity.Type.Literal 1) Nothing Nothing LibraryPosition.Top), [plantedPlayer "tu"]),
     ("top-of-graveyard", ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (plantedPlayer "tg") (Quantity.Type.Literal 1) (Filter.Type.And []) LibraryPosition.Top), [plantedPlayer "tg"]),
     ("chosen-card-in-hand", ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (plantedPlayer "ch") (Filter.Type.And []) HowMany.one Nothing), [plantedPlayer "ch"]),
     ("random-card-in-hand", ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (plantedPlayer "rh") (Filter.Type.And []) (Quantity.Type.Literal 1)), [plantedPlayer "rh"]),
@@ -4276,7 +4276,7 @@ objectRefFilters ref = case ref of
   -- as well as carrying the arm above's count, so both are linted: the
   -- match-defining Filter here, and whatever a Count or a CR 122.1b counter kind
   -- under the count would hold via the arm above's route.
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ f _ _ _ _) -> unframed [f] <> refFilters ref
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ f _ _ _ _ _) -> unframed [f] <> refFilters ref
   -- Phyrexian Grimoire's "the top two cards of your graveyard": TopOfLibrary's
   -- position and depth over the other ordered pile, linted that arm's way, plus
   -- the Filter Corpse Dance's "top creature card" states, TopOfLibraryUntil's way.
@@ -4660,6 +4660,7 @@ modificationFilters amounts modification = case modification of
   Modification.AddNamesMatching f -> unframed [f]
   Modification.SetName {} -> []
   Modification.InsertNameWords _ -> []
+  Modification.DeleteNameInitial -> []
   -- Nothing HERE, GainAbility's answer: grantedModifications hands the extra
   -- text to the outer granted-ability sweeps.
   Modification.HasFullText _ -> []
@@ -5101,6 +5102,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> []
   PlayerEffect.TargetsAtRandom -> []
   PlayerEffect.HasSubtype _ -> []
+  PlayerEffect.DeletesNameInitial -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures _ -> []
@@ -6218,6 +6220,7 @@ effectFilters effect = case effect of
     GuessSubject.Cards cards -> frame SourceHostFramed (objectRefFilters (CardGuess.cards cards)) <> resolvedMatchFramed [CardGuess.proposition cards]
     GuessSubject.SecretNumber _ -> []
     GuessSubject.Permanent among _ _ -> [(SlotPoolFramed, among)]
+    GuessSubject.Names cards -> frame SourceHostFramed (objectRefFilters cards)
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)

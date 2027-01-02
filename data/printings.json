@@ -106237,6 +106237,7 @@
       "56": {"card":"Six-y Beast","rarity":"uncommon","border":"silver","marks":"f"},
       "45": {"card":"Snickering Squirrel","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"},
       "13": {"card":"Staying Power","rarity":"rare","border":"silver","marks":"f"},
+      "57": {"card":"Stet, Draconic Proofreader","rarity":"rare","border":"silver"},
       "46": {"card":"Stinging Scorpion","border":"silver"},
       "58": {"card":"Strategy, Schmategy","rarity":"rare","border":"silver"},
       "14": {"card":"Strutting Turkey","rarity":"uncommon","border":"silver"},
@@ -106485,6 +106486,8 @@
       "305": {"card":"Main Event Horizon","rarity":"rare","marks":"fba"},
       "336": {"card":"Make a _____ Splash","rarity":"uncommon","marks":"fb"},
       "50": {"card":"Make a _____ Splash","rarity":"uncommon","marks":"f"},
+      "221a": {"card":"Memory Test","rarity":"rare","lights":[4,6],"marks":"a"},
+      "221b": {"card":"Memory Test","rarity":"rare","lights":[5,6],"marks":"a"},
       "222a": {"card":"Merry-Go-Round","rarity":"rare","lights":[2,6],"marks":"fra"},
       "222b": {"card":"Merry-Go-Round","rarity":"rare","lights":[5,6],"marks":"fra"},
       "114": {"card":"Minotaur de Force","marks":"f"},
@@ -106728,7 +106731,8 @@
       "120": {"card":"Who // What // When // Where // Why","rarity":"rare","border":"silver"},
       "22": {"card":"Wordmail","border":"silver","marks":"f"},
       "133": {"card":"World-Bottling Kit","rarity":"rare","border":"silver","marks":"f"},
-      "70": {"card":"Zzzyxas's Abyss","rarity":"rare","border":"silver","marks":"f"}
+      "70": {"card":"Zzzyxas's Abyss","rarity":"rare","border":"silver","marks":"f"},
+      "23": {"card":"_____","rarity":"uncommon","border":"silver","marks":"f"}
     },
     "UNK": {
       "20230801": {"card":"Gen, Confider of Ages","rarity":"mythic","marks":"frp"},

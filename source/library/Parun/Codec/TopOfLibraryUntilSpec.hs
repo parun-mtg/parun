@@ -12,6 +12,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -34,7 +35,8 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.weight = Quantity.Literal 1,
             TopOfLibraryUntil.count = Quantity.Literal 1,
             TopOfLibraryUntil.cap = Nothing,
-            TopOfLibraryUntil.deck = Nothing
+            TopOfLibraryUntil.deck = Nothing,
+            TopOfLibraryUntil.end = LibraryPosition.Top
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"count\":{\"type\":\"Literal\",\"value\":1}} "
@@ -50,7 +52,8 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.weight = Quantity.Literal 1,
             TopOfLibraryUntil.count = Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")),
             TopOfLibraryUntil.cap = Nothing,
-            TopOfLibraryUntil.deck = Nothing
+            TopOfLibraryUntil.deck = Nothing,
+            TopOfLibraryUntil.end = LibraryPosition.Top
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"count\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
@@ -66,7 +69,8 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.weight = Quantity.Measure Measure.ManaValue,
             TopOfLibraryUntil.count = Quantity.Literal 4,
             TopOfLibraryUntil.cap = Nothing,
-            TopOfLibraryUntil.deck = Nothing
+            TopOfLibraryUntil.deck = Nothing,
+            TopOfLibraryUntil.end = LibraryPosition.Top
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"count\":{\"type\":\"Literal\",\"value\":4}} "
@@ -82,7 +86,8 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.weight = Quantity.Literal 1,
             TopOfLibraryUntil.count = Quantity.Literal 1,
             TopOfLibraryUntil.cap = Just (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))),
-            TopOfLibraryUntil.deck = Nothing
+            TopOfLibraryUntil.deck = Nothing,
+            TopOfLibraryUntil.end = LibraryPosition.Top
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"cap\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
@@ -110,7 +115,24 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.weight = Quantity.Literal 1,
             TopOfLibraryUntil.count = Quantity.Literal 1,
             TopOfLibraryUntil.cap = Nothing,
-            TopOfLibraryUntil.deck = Just SideDeck.Planar
+            TopOfLibraryUntil.deck = Just SideDeck.Planar,
+            TopOfLibraryUntil.end = LibraryPosition.Top
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Plane\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"deck\":\"Planar\"} "
+  -- Memory Test's "from the bottom of their library".
+  Spec.it s "MkTopOfLibraryUntil, from the bottom" $
+    CommonSpec.assertCodec
+      s
+      TopOfLibraryUntil.codec
+      ( TopOfLibraryUntil.MkTopOfLibraryUntil
+          { TopOfLibraryUntil.player = PlayerRef.Relative PlayerRelation.You,
+            TopOfLibraryUntil.filter = Filter.HasCardType CardType.Plane,
+            TopOfLibraryUntil.weight = Quantity.Literal 1,
+            TopOfLibraryUntil.count = Quantity.Literal 1,
+            TopOfLibraryUntil.cap = Nothing,
+            TopOfLibraryUntil.deck = Nothing,
+            TopOfLibraryUntil.end = LibraryPosition.Bottom
+          }
+      )
+      " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Plane\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"end\":\"Bottom\"} "

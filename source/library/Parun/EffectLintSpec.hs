@@ -1433,6 +1433,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
   PlayerEffect.HasSubtype _ -> False
+  PlayerEffect.DeletesNameInitial -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1530,6 +1531,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
   PlayerEffect.HasSubtype _ -> False
+  PlayerEffect.DeletesNameInitial -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1971,6 +1973,7 @@ effectObjectRefs effect =
           GuessSubject.Cards cards -> [([CardInHand], CardGuess.cards cards)]
           GuessSubject.SecretNumber _ -> []
           GuessSubject.Permanent {} -> []
+          GuessSubject.Names _ -> []
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []
@@ -3204,7 +3207,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         marksPile effect = piles effect || Foldable.any (separates . snd) (effectObjectRefs effect)
         guesses effect = case effect of
-          Effect.Guess _ -> True
+          -- Memory Test's naming of a pile is no guess by its own words.
+          Effect.Guess guess -> case Guess.subject guess of
+            GuessSubject.Names _ -> False
+            _ -> True
           _ -> False
         prints stems surveyed =
           let text = Text.toLower (maybe Text.empty Normalise.withoutReminders (Face.oracleText (CardSpec.surveyedFace surveyed)))

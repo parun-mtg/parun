@@ -1,0 +1,119 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [],
+        "manaPool": "C"
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "stack": [
+      {
+        "card": "_____",
+        "label": "blank",
+        "owner": "alice"
+      }
+    ]
+  },
+  "description": "CR 400.7a a name _____ takes as a spell is the permanent's too",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$blank"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Hill Giant"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Names": {
+          "object": "$blank",
+          "names": [
+            "Hill Giant"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    }
+  ]
+}

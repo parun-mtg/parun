@@ -1708,6 +1708,7 @@ effectChildren c effect = case effect of
                   GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most named) ->
                     fmap GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most <$> onSlot c named)
                   GuessSubject.Permanent among secret named -> GuessSubject.Permanent <$> onFilter c among <*> onSlot c secret <*> onSlot c named
+                  GuessSubject.Names cards -> GuessSubject.Names <$> onObjectRef c cards
               )
           <*> onPlayer c guesser
           <*> onSlot c right
@@ -2956,6 +2957,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.TargetsAtRandom -> pure effect
   PlayerEffect.HasSubtype subtype -> fmap PlayerEffect.HasSubtype (playerCreatureSubtype c subtype)
+  PlayerEffect.DeletesNameInitial -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
@@ -4194,7 +4196,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.EachOnStack filter_ -> ObjectRef.EachOnStack <$> refFilter c filter_
   ObjectRef.Players (PlayersWho.MkPlayersWho players who whose) -> fmap ObjectRef.Players (PlayersWho.MkPlayersWho <$> refPlayer c players <*> traverse (refFilter c) who <*> traverse (refCondition c) whose)
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary seat count deck end filter_) -> fmap ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary <$> refPlayer c seat <*> refQuantity c count <*> pure deck <*> pure end <*> refFilter c filter_)
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil seat filter_ weight count cap deck) -> fmap ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil <$> refPlayer c seat <*> refFilter c filter_ <*> refQuantity c weight <*> refQuantity c count <*> traverse (refQuantity c) cap <*> pure deck)
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil seat filter_ weight count cap deck end) -> fmap ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil <$> refPlayer c seat <*> refFilter c filter_ <*> refQuantity c weight <*> refQuantity c count <*> traverse (refQuantity c) cap <*> pure deck <*> pure end)
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard seat count filter_ end) -> fmap ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard <$> refPlayer c seat <*> refQuantity c count <*> refFilter c filter_ <*> pure end)
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser players filter_ count total differentIn) ->
     fmap ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard <$> refChooser c chooser <*> refZones c players <*> refFilter c filter_ <*> howManyChildren (refQuantity c) count <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> refQuantity c weight <*> refQuantity c most) total <*> pure differentIn)
@@ -4598,6 +4600,7 @@ modificationChildren c modification = case modification of
     fmap Modification.HasFullText (FullText.MkFullText <$> modificationPlayer c graveyard <*> traverse (modificationAbility c) alsoHas)
   Modification.SetName {} -> pure modification
   Modification.InsertNameWords _ -> pure modification
+  Modification.DeleteNameInitial -> pure modification
   Modification.SetController _ -> pure modification
   Modification.SetControllerToSource _ -> pure modification
   Modification.Colors reach mode colors -> Modification.Colors reach mode <$> modificationColors c colors

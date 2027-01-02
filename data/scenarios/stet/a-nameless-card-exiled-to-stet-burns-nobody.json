@@ -1,0 +1,128 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Stet, Draconic Proofreader",
+            "label": "stet",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "_____",
+            "label": "blank"
+          }
+        ],
+        "manaPool": ""
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "_____",
+            "label": "other"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "Stet's ruling: _____ exiled this way has no letter to begin with, so nothing is a target",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$stet"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": []
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Names": {
+          "object": "$other",
+          "names": []
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 20
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    }
+  ]
+}

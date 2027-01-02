@@ -27,6 +27,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Int as Int
@@ -1923,9 +1924,9 @@ resolveFaceFor mObj card = case mObj of
 -- CR 709.4a: the NAMES the object shows, one arm for each of resolveFaceFor's, in
 -- the same order: the two must not disagree about which halves are showing.
 -- Face.name is the halves' names joined for rendering, which is not a name the
--- object has.
+-- object has. A blank is none either (NameWords.printed).
 namesFor :: Maybe Object.Object -> Card.Type.Card -> Set.Set CardName.CardName
-namesFor mObj card = case mObj of
+namesFor mObj card = foldMap NameWords.printed $ case mObj of
   Just obj
     | Just halves <- halvesCardOf obj card,
       Object.zone obj == Zone.Battlefield ->

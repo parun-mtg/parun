@@ -4,12 +4,14 @@ module Parun.Codec.TopOfLibraryUntil where
 
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.LibraryPosition as LibraryPosition
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SideDeck as SideDeck
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 
@@ -18,7 +20,8 @@ import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 -- library has nothing to walk, and one with no count does not say how many
 -- matches end it. @weight@ defaults to a literal 1, a tally of matches;
 -- Improvisation Capstone's is the card's mana value. @cap@ defaults to none;
--- Thought Dissector's is X.
+-- Thought Dissector's is X. @end@ defaults to the top; Memory Test's is the
+-- bottom.
 codec :: Codec.Codec TopOfLibraryUntil.TopOfLibraryUntil
 codec =
   Fields.object $
@@ -29,3 +32,4 @@ codec =
       <*> Fields.required "count" Quantity.codec TopOfLibraryUntil.count
       <*> Fields.defaulted "cap" Nothing (Common.maybe Quantity.codec) TopOfLibraryUntil.cap
       <*> Fields.defaulted "deck" Nothing (Common.maybe SideDeck.codec) TopOfLibraryUntil.deck
+      <*> Fields.defaulted "end" LibraryPosition.Top LibraryPosition.codec TopOfLibraryUntil.end

@@ -300,7 +300,6 @@ section 6 says what is out of scope and why.
 | May of the Machine | UNK | Impossible | The players' surroundings or belongings (today's date) |  |
 | Meddling Kids | UNH | Impossible | Whether letters spell a word, which the players settle |  |
 | Meet and Greet "Sisay" | UNF | Impossible | Printed lines of text |  |
-| Memory Test | UNF | Not yet | Naming five face-down exiled cards from memory, a card exiled twice named twice, then "if you named them correctly" | #16718 |
 | Mesa Chicken | UGL | Impossible | What a player says, does, knows or is |  |
 | Metagamer | CMB1, CMB2 | Impossible | The deck that won the latest major tournament |  |
 | Minnea, Planar Tourist | UNK | Impossible | Its art (a card's plane) |  |
@@ -447,7 +446,6 @@ section 6 says what is out of scope and why.
 | Standard Procedure | UNF | Not yet | A card that becomes another card legal in Standard | #16507 |
 | Standing Army | UNH | Impossible | What a player says, does, knows or is |  |
 | Starting Town NPC | MB2 | Not yet | Creature cards in a hand given an Adventure, and a counter on a creature cast from exile | #16691 |
-| Stet, Draconic Proofreader | UND | Not yet | The letters of a name | #16632 |
 | Sticker sheet | SLD | Impossible | Stickers published nowhere |  |
 | Stocking Tiger | HHO | Impossible | Opening a booster pack |  |
 | Stone-Cold Basilisk | UNH | Impossible | What a player says, does, knows or is |  |
@@ -608,5 +606,4 @@ section 6 says what is out of scope and why.
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
 | Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zone of Flame | MB2 | Not yet | An Aura enchanting a zone | #16691 |
-| \_\_\_\_\_ | UNH | Not yet | A name that becomes any, at any time and from any zone | #16682 |
 | \_\_\_\_\_\_ | UNK | Impossible | What a player says, does, knows or is |  |
