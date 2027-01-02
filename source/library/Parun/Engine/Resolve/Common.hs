@@ -369,6 +369,7 @@ import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -1404,15 +1405,19 @@ buryDiscards selection settle resolving mDiscarded doomed = do
 turnPermanentsOver ::
   Resolution.Resolution ->
   Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
-  ObjectRef.ObjectRef ->
+  Transform.Transform Card.Type.Card ->
   Game.Type.Game ()
-turnPermanentsOver resolution chosen ref = do
+turnPermanentsOver resolution chosen (Transform.MkTransform ref into) = do
   -- CR 608.2f: gathered BEFORE the turn.
   victims <- askingObjects Present Nothing resolution chosen ref
   -- CR 613.7m: the victims that will ACTUALLY take a stamp, ordered by their
   -- controllers. Asked BEFORE the write and off the pre-turn board (CR 608.2f).
   gs0 <- State.get
-  ordered <- Restamp.orderTurning (filter (turnsOver (Projection.projectAll gs0) (Resolution.resolving resolution) gs0) victims)
+  let sided gs oid = maybe (Just gs) (\side -> Game.withThirdSide side oid gs) into
+      turns oid = Maybe.isJust (sided gs0 oid) && turnsOver (Projection.projectAll gs0) (Resolution.resolving resolution) gs0 oid
+  ordered <- Restamp.orderTurning (filter turns victims)
+  -- A third side is the token's from now on, and the face it turns to.
+  State.modify' (\gs -> Foldable.foldl' (\g oid -> Maybe.fromMaybe g (sided g oid)) gs ordered)
   gs <- State.get
   -- CR 701.27b: the event is recorded over the victims that ACTUALLY turned.
   -- AFTER the fold, and the order is load-bearing: a transformed permanent has
@@ -4152,7 +4157,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.ReturnDuringNextUntap {} -> False
         -- CR 701.27a/c-f and CR 701.28a/c-f: nothing named turns over
         -- (data/scenarios/transform/cr-608-2d-a-clone-of-aang-master-of-elements-is-not-offered-the-transform.json).
-        Effect.Transform ref -> nothingTurnsOver ref
+        Effect.Transform payload -> nothingTurnsOver (Transform.ref payload)
         Effect.Convert ref -> nothingTurnsOver ref
         Effect.Flip {} -> False
         Effect.Meld {} -> False

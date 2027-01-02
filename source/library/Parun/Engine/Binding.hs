@@ -1815,6 +1815,11 @@ turnCopy m = case (Map.lookup ownCopySource m, Map.lookup turnedCopySource m) of
 withoutCopyEffect :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 withoutCopyEffect m = maybe id (Map.insert ownCopySource) (Map.lookup shownMergeSource m) (Map.delete copySource (withoutEntryShape m))
 
+-- These bindings without the values a token copy was created with, of either
+-- face, a copy effect's stamp staying (Parun.Engine.Game.withThirdSide).
+withoutCreatedCopy :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+withoutCreatedCopy m = Map.withoutKeys m (Set.fromList [ownCopySource, turnedCopySource, beneathShape])
+
 -- These bindings with no copiable values stamped of any kind: a permanent that
 -- becomes another card (Parun.Engine.Event.Specialize).
 withoutCopies :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

@@ -52,3 +52,9 @@ spec s = Spec.describe s "Parun.Codec.PlayerCounterKind" $ do
       PlayerCounterKind.codec
       PlayerCounterKind.Spark
       " \"Spark\" "
+  Spec.it s "Token" $
+    CommonSpec.assertCodec
+      s
+      PlayerCounterKind.codec
+      PlayerCounterKind.Token
+      " \"Token\" "
