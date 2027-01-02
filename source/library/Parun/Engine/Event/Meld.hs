@@ -172,6 +172,8 @@ enterAsOne settle controller owner origin melding source stamp tapState = do
   -- Before runEntry: CR 614.12 reads an entry replacement against the
   -- continuous effects that already apply to the permanent.
   Foldable.traverse_ (\component -> Carry.perpetuate (fst component) (Seq.singleton newId)) melding
+  -- Commander enchantment on a card melding, likewise.
+  Foldable.traverse_ (\component -> Carry.keepEnchanted (fst component) (Seq.singleton newId)) melding
   -- CR 713.6 / CR 616.1: ONE entry loop, with no simultaneously-entering
   -- sibling to exclude. The object is materialized first, because CR 614.12
   -- asks for the characteristics it would have on the battlefield.

@@ -203,6 +203,7 @@ printed self keyword = case keyword of
   Keyword.Tantrum -> [Text.pack "Tantrum"]
   Keyword.Nimble -> [Text.pack "Nimble"]
   Keyword.Thoughtweft -> [Text.pack "Thoughtweft"]
+  Keyword.CommanderEnchantment -> [Text.pack "Commander enchantment"]
   Keyword.LivingMetal -> [Text.pack "Living metal"]
   Keyword.MoreThanMeetsTheEye c -> Cost.keyworded self (keywordWord self) (Text.pack "More Than Meets the Eye") c
   Keyword.Protection p -> case Protection.spares p of
@@ -660,6 +661,7 @@ standalone =
     Keyword.Tantrum,
     Keyword.Nimble,
     Keyword.Thoughtweft,
+    Keyword.CommanderEnchantment,
     Keyword.LivingMetal,
     Keyword.Reach,
     Keyword.Shroud,

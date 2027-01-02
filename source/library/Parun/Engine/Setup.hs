@@ -1366,6 +1366,8 @@ applyCrossings finalSub parent =
 -- from it is followed to each of its cards by identity (CR 108.3), whether CR
 -- 730.2 or a wish (CR 730.4a) took it into the subgame.
 -- docs/decisions/whether-a-perpetual-effect-follows-a-card-home-from-a-subgame.md.
+-- Commander enchantment likewise
+-- (docs/decisions/which-moves-commander-enchantment-follows.md).
 followHome :: GameState.GameState -> GameState.GameState -> GameState.GameState
 followHome before after =
   let cardsIn = fmap (fmap snd . Ante.cardsOf) . GameState.objects
@@ -1373,7 +1375,7 @@ followHome before after =
       gone = Map.withoutKeys (cardsIn before) (Map.keysSet (GameState.objects after))
       follow gs oid cards = case foldMap (\card -> Map.findWithDefault Set.empty card home) cards of
         arrivals | Set.null arrivals -> gs
-        arrivals -> Carry.perpetuated oid arrivals gs
+        arrivals -> Carry.keptHome oid arrivals (Carry.perpetuated oid arrivals gs)
    in Map.foldlWithKey' follow after gone
 
 -- CR 730.5: each player's traditional cards in the subgame, in every zone but

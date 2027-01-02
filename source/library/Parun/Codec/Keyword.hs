@@ -66,6 +66,7 @@ codec =
       Arm.nullary "Tantrum" Keyword.Tantrum,
       Arm.nullary "Nimble" Keyword.Nimble,
       Arm.nullary "Thoughtweft" Keyword.Thoughtweft,
+      Arm.nullary "CommanderEnchantment" Keyword.CommanderEnchantment,
       Arm.nullary "LivingMetal" Keyword.LivingMetal,
       Arm.payload "MoreThanMeetsTheEye" (Cost.codec codec) Keyword.MoreThanMeetsTheEye (\x -> case x of Keyword.MoreThanMeetsTheEye y -> Just y; _ -> Nothing),
       Arm.payload "Protection" (Protection.codec codec) Keyword.Protection (\x -> case x of Keyword.Protection y -> Just y; _ -> Nothing),
@@ -302,6 +303,7 @@ tagOf x = case x of
   Keyword.Tantrum {} -> "Tantrum"
   Keyword.Nimble {} -> "Nimble"
   Keyword.Thoughtweft {} -> "Thoughtweft"
+  Keyword.CommanderEnchantment {} -> "CommanderEnchantment"
   Keyword.LivingMetal {} -> "LivingMetal"
   Keyword.MoreThanMeetsTheEye {} -> "MoreThanMeetsTheEye"
   Keyword.Protection {} -> "Protection"

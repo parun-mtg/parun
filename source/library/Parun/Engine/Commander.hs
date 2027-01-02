@@ -40,6 +40,7 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -343,6 +344,14 @@ isCommanderGame gs =
 -- and so is one whose owner an ante card changed (CR 108.3, 407.3).
 isCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
+
+-- | Is this a commander, face up in a public zone (CR 400.2), where Commander
+-- enchantment's reminder text keeps an Aura on it?
+-- docs/decisions/which-moves-commander-enchantment-follows.md
+isFaceUpCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isFaceUpCommander oid gs = case Game.lookupObject oid gs of
+  Nothing -> False
+  Just obj -> not (Game.isHiddenZone (Object.zone obj) || Facing.isFaceDown (Object.facing obj) || Object.exiledFaceDown obj) && isCommander oid gs
 
 -- | CR 903.3's designation, read off the cards representing this object: the
 -- printing and identity of each designated one.

@@ -3635,6 +3635,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Tantrum -> []
   Keyword.Nimble -> []
   Keyword.Thoughtweft -> []
+  Keyword.CommanderEnchantment -> []
   Keyword.LivingMetal -> []
   -- CR 702.16a's "[quality]", which every protection ability states, and CR
   -- 702.16n's exception, which Spectra Ward and White Ward state.

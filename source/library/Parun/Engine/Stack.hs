@@ -541,11 +541,15 @@ resolveCardBacked runSubgame oid rest printingId = do
 -- Only a grant `functionsOnBattlefield` passes is stored (Parun.PlanechaseSpec's
 -- "CR 400.7b a Ridgetop Raptor keeps The Caldaia's blitz and not Hunting
 -- Velociraptor's prowl").
+--
+-- Nor is one from an Aura with Commander enchantment on the spell, which goes on
+-- making it from the permanent (Event.keepEnchanted).
 carryGrants :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 carryGrants oid gs =
   let subtypes = Projection.subtypesOf oid gs
       stored = StoredEffects.continuousEffects (GameState.stored gs)
-      isNew row = functionsOnBattlefield subtypes (ContinuousEffect.modification row) && Foldable.notElem row stored
+      staying = Event.commanderEnchantments oid gs
+      isNew row = Set.notMember (ContinuousEffect.source row) staying && functionsOnBattlefield subtypes (ContinuousEffect.modification row) && Foldable.notElem row stored
       rows = filter isNew (Event.staticGrantsTo oid gs)
    in if Foldable.null rows then gs else gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = stored <> rows}}
 

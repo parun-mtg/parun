@@ -384,6 +384,7 @@ expansionOf keyword = case keyword of
   Keyword.Tantrum -> mempty
   Keyword.Nimble -> mempty
   Keyword.Thoughtweft -> mempty
+  Keyword.CommanderEnchantment -> mempty
   Keyword.LivingMetal -> mempty
   Keyword.MoreThanMeetsTheEye _ -> mempty
   Keyword.Protection protection ->
@@ -2396,6 +2397,7 @@ numberOf keyword = case keyword of
   Keyword.Tantrum -> Nothing
   Keyword.Nimble -> Nothing
   Keyword.Thoughtweft -> Nothing
+  Keyword.CommanderEnchantment -> Nothing
   Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Nothing
   Keyword.Reach -> Nothing
@@ -4571,6 +4573,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Tantrum -> True
   Keyword.Nimble -> True
   Keyword.Thoughtweft -> True
+  Keyword.CommanderEnchantment -> True
   Keyword.LivingMetal -> True
   Keyword.LivingWeapon -> True
   Keyword.Melee -> True
@@ -5014,6 +5017,7 @@ familyOf keyword = case keyword of
   Keyword.Tantrum -> Nothing
   Keyword.Nimble -> Nothing
   Keyword.Thoughtweft -> Nothing
+  Keyword.CommanderEnchantment -> Nothing
   Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Just KeywordFamily.MoreThanMeetsTheEye
   Keyword.Reach -> Nothing

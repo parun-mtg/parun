@@ -203,6 +203,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Tantrum\"} "
   Spec.it s "Nimble" $ CommonSpec.assertCodec s Keyword.codec Keyword.Nimble " {\"type\":\"Nimble\"} "
   Spec.it s "Thoughtweft" $ CommonSpec.assertCodec s Keyword.codec Keyword.Thoughtweft " {\"type\":\"Thoughtweft\"} "
+  Spec.it s "CommanderEnchantment" $ CommonSpec.assertCodec s Keyword.codec Keyword.CommanderEnchantment " {\"type\":\"CommanderEnchantment\"} "
   -- CR 702.161a. Nullary on the wire, the rule stating no parameter.
   Spec.it s "LivingMetal" $
     CommonSpec.assertCodec

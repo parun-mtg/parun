@@ -28,13 +28,15 @@ import qualified Parun.Types.WhichCounters as WhichCounters.Type
 --
 -- Unprinted: a removal whose partner is players (MTGJSON AtomicCards,
 -- 2026-12-08). It is refused, and Parun.Codec.CountersFromPermanentsSpec's
--- "rejects players" proves the refusal.
+-- "rejects players" proves the refusal. Likewise commanders in the command zone,
+-- by its "rejects commanders".
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (CountersFromPermanents.CountersFromPermanents keyword)
 codec keywordCodec =
   let check removal = case (CountersFromPermanents.kind removal, CountersFromPermanents.spread removal) of
         _ | CountersFromPermanents.count removal == ObjectCount.Type.Every && CountersFromPermanents.spread removal /= CounterSpread.Type.FromAmong -> Left (Text.pack "RemoveCounters: every counter is removed only from among the permanents")
         (_, CounterSpread.Type.FromAmongAtMost) -> Left (Text.pack "RemoveCounters: no cost removes up to a count")
         (WhichCounters.Type.OfAnyKind, CounterSpread.Type.FromAmongAtLeast) -> Left (Text.pack "RemoveCounters: counters of any kind are removed only at a fixed count")
+        _ | CountersFromPermanents.partner removal == Just PermanentPartner.Commanders -> Left (Text.pack "RemoveCounters: no cost removes a counter from a card in the command zone")
         _ | CountersFromPermanents.partner removal == Just PermanentPartner.Players -> Left (Text.pack "RemoveCounters: no cost removes a counter from a player")
         _ -> Right removal
    in Fields.objectWith check $
