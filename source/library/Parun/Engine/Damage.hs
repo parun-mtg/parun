@@ -18,10 +18,12 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Counters as Event
+import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Deal as Event
 import qualified Parun.Engine.Event.Life as Event
@@ -29,6 +31,7 @@ import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -72,6 +75,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
@@ -1022,7 +1026,8 @@ settleExcess board events =
 -- 510.2, 608.2f;
 -- data/scenarios/card-trigger/cr-608-2f-horned-cheetah-dealing-damage-to-each-other-creature-triggers-once.json).
 -- `recordLifelinkGains` lands its gains after it, keeping CR 702.15e's separate
--- life gain events OUT of the bracket.
+-- life gain events OUT of the bracket, and `payLinks` its tokens and
+-- proliferations likewise, each still ahead of any state-based action.
 --
 -- Answers the events the batch actually DEALT (CR 120.4b), after prevention and
 -- redirection. `settle` is Event.drawSeries', for the draws Lich makes in place
@@ -1031,6 +1036,7 @@ applyDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game [Dam
 applyDamage settle events = Event.holdingDraws settle $ do
   (dealt, gains) <- Event.simultaneously (processDamage settle events)
   recordLifelinkGains gains
+  payLinks settle dealt
   pure dealt
 
 -- applyDamage minus lifelink's gain RECORDS, returning the events dealt and the
@@ -1063,8 +1069,12 @@ processDamage settle events = do
       --
       -- "Wither and/or infect" is this creature arm's ALONE: CR 120.3a's
       -- life-loss exception names infect and not wither.
+      --
+      -- Onionfect's Foods stand in for the mark, and for CR 120.3c's and CR
+      -- 120.3h's counter removals below
+      -- (docs/decisions/what-onionfect-damage-does-to-what-it-is-dealt-to.md).
       markCreature ev oid g =
-        if DamageEvent.dealtByInfect ev || DamageEvent.dealtByWither ev
+        if DamageEvent.dealtByInfect ev || DamageEvent.dealtByWither ev || DamageEvent.dealtByOnionfect ev
           then g
           else
             let hurt obj = obj {Object.damage = Object.damage obj + DamageEvent.amount ev, Object.damageBySource = Map.insertWith (+) (DamageEvent.source ev) (DamageEvent.amount ev) (Object.damageBySource obj)}
@@ -1099,7 +1109,7 @@ processDamage settle events = do
         ( oid,
           kind,
           Foldable.sum
-            (fmap DamageEvent.amount (filter (\ev -> (permanentHit ev == Just oid) && Set.member cardType (damagedTypesOf ev)) survivors))
+            (fmap DamageEvent.amount (filter (\ev -> (permanentHit ev == Just oid) && not (DamageEvent.dealtByOnionfect ev) && Set.member cardType (damagedTypesOf ev)) survivors))
         )
       -- One reading of "is this a creature", for CR 120.3e's mark and CR
       -- 120.3d's counters alike.
@@ -1141,6 +1151,13 @@ processDamage settle events = do
                   counted player = Foldable.foldl' count player (Commander.commanderCardsOf (DamageEvent.source ev) board)
                in g {GameState.players = Map.adjust counted pid (GameState.players g)}
         _ -> g
+      -- The running total of psychic damage dealt each player, which
+      -- Parun.Engine.Sba reads. No counter, so nothing replaces it.
+      tallyPsychic g ev = case DamageEvent.target ev of
+        Recipient.ToPlayer pid
+          | DamageEvent.psychic ev ->
+              g {GameState.players = Map.adjust (\player -> player {Player.psychicDamage = Player.psychicDamage player + DamageEvent.amount ev}) pid (GameState.players g)}
+        _ -> g
       -- CR 119.2: damage dealt to a player CAUSES that player to lose that much
       -- life, so the loss is recorded here and never by Resolve's LoseLife arm.
       --
@@ -1148,12 +1165,12 @@ processDamage settle events = do
       -- a life loss written there would be logged ahead of the damage that
       -- caused it, and CR 603.3a's control sample taken too early.
       --
-      -- Only where life was actually lost: infect replaces the loss with poison
-      -- counters (CR 120.3b), and wither does not (CR 120.3a). The amount is
+      -- Only where life was actually lost (Count.costsLife): wither does not
+      -- replace the loss (CR 120.3a). The amount is
       -- the one the `lost` pass below settled and wrote, never the damage.
       lifeLostBy ev losing = case DamageEvent.target ev of
         Recipient.ToPlayer pid
-          | not (DamageEvent.dealtByInfect ev),
+          | Count.costsLife ev,
             losing > 0 ->
               [Event.lifeLost LifeLossCause.ByDamage pid losing]
         _ -> []
@@ -1320,7 +1337,7 @@ processDamage settle events = do
   --
   -- `lost` is aligned with `survivors` by position, so the fold below can zip the two.
   let losingTo ev = case DamageEvent.target ev of
-        Recipient.ToPlayer pid | not (DamageEvent.dealtByInfect ev) -> Just pid
+        Recipient.ToPlayer pid | Count.costsLife ev -> Just pid
         _ -> Nothing
       damageTo =
         Map.fromListWith
@@ -1369,7 +1386,7 @@ processDamage settle events = do
   State.modify'
     ( \gs ->
         let marked = Foldable.foldl' removeCounters (Foldable.foldl' markOne gs survivors) counterLosses
-            tallied = Foldable.foldl' tallyOne marked survivors
+            tallied = Foldable.foldl' tallyPsychic (Foldable.foldl' tallyOne marked survivors) survivors
             noted = Foldable.foldl' (\g p -> tallyPrevention p (Event.recordEvent (GameEvent.DamagePrevented (DamagePrevented.MkDamagePrevented (Prevention.by p) (Prevention.amounts p))) g)) tallied (filter (\p -> Foldable.sum (fmap Foldable.sum (Prevention.amounts p)) > 0) prevented)
             dealt = Foldable.foldl' (\g ev -> Event.recordEvent (GameEvent.DamageDealt ev) g) noted survivors
          in -- CR 119.2's life loss is recorded AFTER the damage that caused it,
@@ -1439,19 +1456,44 @@ recordLifelinkGains gains =
       gs
       (filter ((> 0) . snd) gains)
 
--- One (source, gainer) pair's damage, summed, in the order the sources first
--- appear in the batch, one entry per CR 702.15e life gain event.
+-- What squirrellink, onionfect and proliferatelink add to the damage's results:
+-- that many tokens in one creation, or that many proliferations, for each
+-- source's damage as CR 702.15e has lifelink's gains, in turn order of the
+-- players. Before any state-based action (Earl of Squirrel's ruling of
+-- 2018-01-19, Phyrexian Seedling's of 2024-11-08), proliferations last, so
+-- they see what the damage did.
+--
+-- The sources' abilities do this, so it is an effect's doing (CR 609.1;
+-- docs/decisions/what-onionfect-damage-does-to-what-it-is-dealt-to.md).
+payLinks :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game ()
+payLinks settle dealt = do
+  gs <- State.get
+  let seats = Game.apnapOrder gs
+      owed rider = List.sortOn (\((_, pid), _) -> List.elemIndex pid seats) (bySource (\ev -> Monad.guard (rider ev) *> DamageEvent.dealtByController ev) dealt)
+      creating rider token =
+        Foldable.for_ (owed rider) $ \((_, pid), n) ->
+          Event.simultaneously (Event.createTokens settle pid (NonEmpty.singleton (token, Nothing, n)) Nothing TapState.Untapped Map.empty Nothing Set.empty)
+  creating DamageEvent.dealtBySquirrellink Keyword.Engine.squirrelToken
+  creating DamageEvent.dealtByOnionfect Keyword.Engine.foodToken
+  Foldable.for_ (owed DamageEvent.dealtByProliferatelink) $ \((source, pid), n) -> Settle.proliferate settle source pid n
+
+-- One entry per CR 702.15e life gain event.
 lifelinkGains :: [DamageEvent.DamageEvent] -> [(PlayerId.PlayerId, Natural.Type.Natural)]
-lifelinkGains survivors =
+lifelinkGains = fmap (\((_, pid), n) -> (pid, n)) . bySource DamageEvent.dealtByLifelink
+
+-- Each source's damage, summed, for the player a rider pays, in the order the
+-- sources first appear in the batch.
+bySource :: (DamageEvent.DamageEvent -> Maybe PlayerId.PlayerId) -> [DamageEvent.DamageEvent] -> [((ObjectId.ObjectId, PlayerId.PlayerId), Natural.Type.Natural)]
+bySource payee survivors =
   let keyed =
         Maybe.mapMaybe
-          ( \ev -> case DamageEvent.dealtByLifelink ev of
+          ( \ev -> case payee ev of
               Just pid | DamageEvent.amount ev > 0 -> Just ((DamageEvent.source ev, pid), DamageEvent.amount ev)
               _ -> Nothing
           )
           survivors
       totals = Map.fromListWith (+) keyed
-   in fmap (\key -> (snd key, Map.findWithDefault 0 key totals)) (ListUtils.nubOrd (fmap fst keyed))
+   in fmap (\key -> (key, Map.findWithDefault 0 key totals)) (ListUtils.nubOrd (fmap fst keyed))
 
 -- Deal one combat damage step, returning True iff another must be spliced after
 -- it (CR 510.4): the regular step after first strike's, and last strike's after

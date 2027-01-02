@@ -950,7 +950,7 @@ objectRefPositions :: [(String, Effect.Effect () (), [ObjectRef.ObjectRef])]
 objectRefPositions =
   let plainRiders = EntryRiders.defaultValue
       handChoice = ChosenCardInHand.MkChosenCardInHand (plantedPlayer "xh") (Filter.Type.And []) HowMany.one Nothing
-   in [ ("deal-damage", Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList [DamagePart.MkDamagePart (plantedRef "dd1") (Quantity.Type.Literal 1), DamagePart.MkDamagePart (plantedRef "dd2") (Quantity.Type.Literal 1)]) (Just (SlotName.MkSlotName (Text.pack "dd"))) (Just (plantedRef "dd3")) Nothing Nothing Nothing Nothing False), [plantedRef "dd1", plantedRef "dd2", plantedRef "dd3"]),
+   in [ ("deal-damage", Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList [DamagePart.MkDamagePart (plantedRef "dd1") (Quantity.Type.Literal 1), DamagePart.MkDamagePart (plantedRef "dd2") (Quantity.Type.Literal 1)]) (Just (SlotName.MkSlotName (Text.pack "dd"))) (Just (plantedRef "dd3")) Nothing Nothing Nothing Nothing False False), [plantedRef "dd1", plantedRef "dd2", plantedRef "dd3"]),
         ("modify-target", Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainKeyword Keyword.Flying) (plantedRef "mt") Nothing), [plantedRef "mt"]),
         ("restart-game", Effect.RestartGame (Just (plantedRef "rg")), [plantedRef "rg"]),
         ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup (Grouping.Piles (SlotName.MkSlotName (Text.pack "cg1") :| [SlotName.MkSlotName (Text.pack "cg2")])) (SlotName.MkSlotName (Text.pack "cg")) (Just (plantedRef "cg-about")) (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice), [plantedRef "cg1", plantedRef "cg2", plantedRef "cg-about"]),
@@ -3714,6 +3714,9 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Extort -> []
   Keyword.Increment -> []
   Keyword.Infect -> []
+  Keyword.Squirrellink -> []
+  Keyword.Proliferatelink -> []
+  Keyword.Onionfect -> []
   -- CR 702.80a names no quality either: what it changes is where damage goes.
   Keyword.Wither -> []
   -- CR 702.82c's [quality] IS a card-written Filter (Caprichrome's artifacts).
@@ -5947,7 +5950,7 @@ effectFilters effect = case effect of
   Effect.AttachTargetToEach (AttachTarget.MkAttachTarget _ f) -> [(AttachDestination, f)]
   -- The dealer is a SlotName and carries no Filter; a sweep of dealers is
   -- framed like a recipient's ref.
-  Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _ _) -> foldMap (frame SourceHostFramed . objectRefFilters) dealers <> foldMap (\part -> frame SourceHostFramed (objectRefFilters (DamagePart.ref part)) <> frame ResolutionAmountFramed (quantityFilters (DamagePart.quantity part))) parts
+  Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _ _ _) -> foldMap (frame SourceHostFramed . objectRefFilters) dealers <> foldMap (\part -> frame SourceHostFramed (objectRefFilters (DamagePart.ref part)) <> frame ResolutionAmountFramed (quantityFilters (DamagePart.quantity part))) parts
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification ref _) ->
     frame Unframed (durationFilters duration) <> frame Unframed (modificationFilters ResolutionAmountFramed modification) <> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChangeText x -> frame Unframed (durationFilters (ChangeText.duration x))
@@ -9001,7 +9004,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
      in Spec.assertEqWith
           s
           "the dealer slot is read"
-          (Map.keysSet (Resolve.slotsOf (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Type.Literal 3))) (Just ghost) Nothing Nothing Nothing Nothing Nothing False))))
+          (Map.keysSet (Resolve.slotsOf (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Type.Literal 3))) (Just ghost) Nothing Nothing Nothing Nothing Nothing False False))))
           (Set.singleton ghost)
   -- CR 608.2c: a group anchor's pool can range over a slot (Creeping Dread's
   -- "the card you discarded"), a read the same lint has to reach.

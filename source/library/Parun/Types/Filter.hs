@@ -499,6 +499,10 @@ data Filter keyword
     IsPreparedSpell
   | -- | CR 700.2: it is a modal spell.
     IsModal
+  | -- | CR 701.6a: it is a spell whose chosen modes, or any before CR 601.2b, could counter a spell.
+    --
+    -- (docs/decisions/which-spells-would-counter-a-spell.md)
+    WouldCounterSpell
   | -- | CR 716.2a / 721.2a / 723.2a: it has this layout's inset-frame characteristics, used or not.
     HasInsetFrame Layout.Layout
   | And [Filter keyword]

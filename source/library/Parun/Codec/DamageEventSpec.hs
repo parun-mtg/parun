@@ -60,7 +60,11 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.recipientController = Nothing,
           DamageEvent.recipientToughness = Nothing,
           DamageEvent.kind = DamageKind.Combat,
-          DamageEvent.unpreventable = False
+          DamageEvent.unpreventable = False,
+          DamageEvent.dealtBySquirrellink = False,
+          DamageEvent.dealtByProliferatelink = False,
+          DamageEvent.dealtByOnionfect = False,
+          DamageEvent.psychic = False
         }
       " {\"source\":1,\"target\":{\"type\":\"ToPlayer\",\"value\":2},\"amount\":3,\"dealtByDeathtouch\":true,\"dealtByWither\":true,\"dealtByToxic\":2,\"dealtByController\":4,\"dealtByCreatureTypes\":[\"Rogue\"],\"dealtByCommander\":true,\"dealtByCardTypes\":[\"Artifact\"],\"dealtBySupertypes\":[\"Legendary\"],\"dealtByColors\":[\"Red\"],\"dealtByNames\":[\"Blazing Effigy\"],\"kind\":\"Combat\"} "
   -- CR 120.3c's recipient tag and CR 608's noncombat damage are each the other
@@ -95,9 +99,13 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.recipientController = Just (PlayerId.MkPlayerId 3),
           DamageEvent.recipientToughness = Just 6,
           DamageEvent.kind = DamageKind.Noncombat,
-          DamageEvent.unpreventable = True
+          DamageEvent.unpreventable = True,
+          DamageEvent.dealtBySquirrellink = True,
+          DamageEvent.dealtByProliferatelink = False,
+          DamageEvent.dealtByOnionfect = False,
+          DamageEvent.psychic = False
         }
-      " {\"source\":1,\"target\":{\"type\":\"ToPlaneswalker\",\"value\":5},\"amount\":4,\"excess\":1,\"dealtByInfect\":true,\"dealtByLifelink\":2,\"dealtFromZone\":\"Stack\",\"dealtByTargets\":{\"target\":[{\"type\":\"ToPlaneswalker\",\"value\":5}]},\"causeTargets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":6}]},\"recipientCardTypes\":[\"Planeswalker\"],\"recipientController\":3,\"recipientToughness\":6,\"kind\":\"Noncombat\",\"unpreventable\":true} "
+      " {\"source\":1,\"target\":{\"type\":\"ToPlaneswalker\",\"value\":5},\"amount\":4,\"excess\":1,\"dealtByInfect\":true,\"dealtByLifelink\":2,\"dealtFromZone\":\"Stack\",\"dealtByTargets\":{\"target\":[{\"type\":\"ToPlaneswalker\",\"value\":5}]},\"causeTargets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":6}]},\"recipientCardTypes\":[\"Planeswalker\"],\"recipientController\":3,\"recipientToughness\":6,\"kind\":\"Noncombat\",\"unpreventable\":true,\"dealtBySquirrellink\":true} "
   -- Every dealtBy* rider at its default, which is what an event carrying none
   -- of them means.
   Spec.it s "an all-default value omits every optional key" $
@@ -128,6 +136,10 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.recipientController = Nothing,
           DamageEvent.recipientToughness = Nothing,
           DamageEvent.kind = DamageKind.Combat,
-          DamageEvent.unpreventable = False
+          DamageEvent.unpreventable = False,
+          DamageEvent.dealtBySquirrellink = False,
+          DamageEvent.dealtByProliferatelink = False,
+          DamageEvent.dealtByOnionfect = False,
+          DamageEvent.psychic = False
         }
       " {\"source\":1,\"target\":{\"type\":\"ToPlayer\",\"value\":2},\"amount\":3,\"kind\":\"Combat\"} "

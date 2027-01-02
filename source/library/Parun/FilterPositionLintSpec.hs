@@ -917,6 +917,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsPrototyped {} -> False
   Filter.Type.IsPreparedSpell {} -> False
   Filter.Type.IsModal {} -> False
+  Filter.Type.WouldCounterSpell {} -> False
   Filter.Type.HasInsetFrame {} -> False
 
 -- Every encoded rule permission's `against` carrying a "permanents" key.

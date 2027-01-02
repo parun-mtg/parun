@@ -17,3 +17,4 @@ codec =
       <$> Fields.defaulted "countered" (CounteringTrigger.countered CounteringTrigger.defaultValue) CounteredKind.codec CounteringTrigger.countered
       <*> Fields.defaulted "counterer" (CounteringTrigger.counterer CounteringTrigger.defaultValue) PlayerRelation.codec CounteringTrigger.counterer
       <*> Fields.defaulted "caster" (CounteringTrigger.caster CounteringTrigger.defaultValue) PlayerRelation.codec CounteringTrigger.caster
+      <*> Fields.defaulted "holder" (CounteringTrigger.holder CounteringTrigger.defaultValue) PlayerRelation.codec CounteringTrigger.holder

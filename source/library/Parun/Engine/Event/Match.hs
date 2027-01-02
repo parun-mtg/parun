@@ -2404,7 +2404,7 @@ damageCausing :: [LoggedEvent.LoggedEvent] -> GameEvent.GameEvent -> [GameEvent.
 damageCausing groupEvents event = case event of
   GameEvent.LifeLost change | LifeChange.cause change == Just LifeLossCause.ByDamage -> do
     dealt@(GameEvent.DamageDealt ev) <- fmap LoggedEvent.event groupEvents
-    Monad.guard (Recipient.playerOf (DamageEvent.target ev) == Just (LifeChange.player change) && not (DamageEvent.dealtByInfect ev))
+    Monad.guard (Recipient.playerOf (DamageEvent.target ev) == Just (LifeChange.player change) && Count.costsLife ev)
     pure dealt
   _ -> []
 

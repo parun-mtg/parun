@@ -44,7 +44,8 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.tally = Nothing,
             DealDamage.damaged = Nothing,
             DealDamage.excessTally = Nothing,
-            DealDamage.unpreventable = False
+            DealDamage.unpreventable = False,
+            DealDamage.psychic = False
           }
       )
       " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}]} "
@@ -74,7 +75,8 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.tally = Just (SlotName.MkSlotName (Text.pack "dealt")),
             DealDamage.damaged = Just (SlotName.MkSlotName (Text.pack "hit")),
             DealDamage.excessTally = Just (SlotName.MkSlotName (Text.pack "over")),
-            DealDamage.unpreventable = False
+            DealDamage.unpreventable = False,
+            DealDamage.psychic = False
           }
       )
       " {\"parts\":[{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":3}},{\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":2}}],\"dealer\":\"dealer\",\"excess\":\"ToRecipientController\",\"tally\":\"dealt\",\"damaged\":\"hit\",\"excessTally\":\"over\"} "
@@ -97,10 +99,11 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.tally = Nothing,
             DealDamage.damaged = Nothing,
             DealDamage.excessTally = Nothing,
-            DealDamage.unpreventable = True
+            DealDamage.unpreventable = True,
+            DealDamage.psychic = True
           }
       )
-      " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}],\"unpreventable\":true} "
+      " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}],\"unpreventable\":true,\"psychic\":true} "
   -- CR 608.2h's sweep of dealers, each bound under the dealer slot's name
   -- (Judgment of Alexander).
   Spec.it s "MkDealDamage, a sweep of dealers" $
@@ -120,7 +123,8 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.tally = Nothing,
             DealDamage.damaged = Nothing,
             DealDamage.excessTally = Nothing,
-            DealDamage.unpreventable = False
+            DealDamage.unpreventable = False,
+            DealDamage.psychic = False
           }
       )
       " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}],\"dealer\":\"dealer\",\"dealers\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}}} "
@@ -137,6 +141,11 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
       (Either.isLeft (Codec.decode DealDamage.codec =<< Common.parse (Text.pack "{\"parts\":[],\"dealer\":\"dealer\",\"dealers\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}},\"excess\":\"ToRecipientController\"}")))
       "expected a decode failure"
   -- Unprinted: a stated excess beside unpreventable, so refused.
+  Spec.it s "rejects psychic beside excess" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode DealDamage.codec =<< Common.parse (Text.pack "{\"parts\":[],\"excess\":\"ToRecipientController\",\"psychic\":true}")))
+      "expected a decode failure"
   Spec.it s "rejects unpreventable beside excess" $
     Spec.assertBool
       s

@@ -2079,6 +2079,7 @@ stubView table oid =
                 Filter.prototyped = False,
                 Filter.preparedSpell = False,
                 Filter.modesChosen = Nothing,
+                Filter.countersSpell = False,
                 Filter.castOrdinal = Nothing,
                 Filter.insetFrames = Set.empty,
                 Filter.manaSpentTagColors = Map.empty,

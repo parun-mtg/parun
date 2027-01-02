@@ -95,6 +95,12 @@ spec s = Spec.describe s "Parun.Codec.SeatView" $ do
       SeatView.codec
       testSeat {SeatView.libraryNames = [CardName.MkCardName (Text.pack "Shock"), CardName.MkCardName (Text.pack "Island")], SeatView.sideDeckNames = Map.singleton SideDeck.Scheme [CardName.MkCardName (Text.pack "All in Good Time")]}
       (CommonSpec.withMembers testSeatJson "\"libraryNames\":[\"Shock\",\"Island\"],\"sideDeckNames\":[{\"key\":\"Scheme\",\"value\":[\"All in Good Time\"]}]")
+  Spec.it s "the psychic damage the player has been dealt" $
+    CommonSpec.assertCodec
+      s
+      SeatView.codec
+      testSeat {SeatView.psychicDamage = 18}
+      (CommonSpec.withMembers testSeatJson "\"psychicDamage\":18")
   Spec.it s "CR 500.5 the mana the pool would lose" $
     CommonSpec.assertCodec
       s
@@ -130,7 +136,8 @@ testSeat =
       SeatView.completedDungeons = 0,
       SeatView.draftNotes = Map.empty,
       SeatView.gameNotes = Map.empty,
-      SeatView.commanderDamage = Map.empty
+      SeatView.commanderDamage = Map.empty,
+      SeatView.psychicDamage = 0
     }
 
 testSeatJson :: String

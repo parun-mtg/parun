@@ -1345,7 +1345,7 @@ entries =
                   { ForEach.ref = ObjectRef.EachCard commanders,
                     ForEach.members = LoopMembers.One,
                     ForEach.slot = commander,
-                    ForEach.body = Seq.singleton (Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent), Filter.Not Filter.IsCommander])) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot commander (Quantity.Measure Measure.ManaValue)))), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}),
+                    ForEach.body = Seq.singleton (Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent), Filter.Not Filter.IsCommander])) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot commander (Quantity.Measure Measure.ManaValue)))), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.psychic = False}),
                     ForEach.individually = False,
                     ForEach.payGate = Nothing,
                     ForEach.outcomes = Map.empty,
@@ -1422,7 +1422,7 @@ entries =
        in Instructed
             [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing False), BindObjects.slot = host, BindObjects.act = Nothing},
               Effect.Destroy Destroy.MkDestroy {Destroy.ref = ObjectRef.InSlot host, Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing},
-              Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players whose) (Quantity.Literal 2)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+              Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players whose) (Quantity.Literal 2)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.psychic = False}
             ],
     entry "a land you control enters from anywhere other than your hand" . Happens . TriggerCondition.Enters . EntersTrigger.matching $
       Filter.And
@@ -1529,7 +1529,7 @@ entries =
           whose = PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.HolderOfBound Holder.Controller Hop.Itself host, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}
        in Instructed
             [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing False), BindObjects.slot = host, BindObjects.act = Nothing},
-              Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players whose) (Quantity.Literal 2)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+              Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players whose) (Quantity.Literal 2)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.psychic = False}
             ],
     -- CR 608.2i.
     entry "the number of cards put into their graveyard from anywhere this turn" . Amount $
@@ -3016,7 +3016,7 @@ top who n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.pla
 
 -- | Damage by the source.
 dealing :: ObjectRef.ObjectRef -> Quantity.Quantity -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-dealing to n = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart to n), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+dealing to n = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart to n), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.psychic = False}
 
 -- | A sacrifice by whoever controls each.
 sacrificing :: ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

@@ -104,7 +104,12 @@ damageEvent gs kind cause source target amount =
             DamageEvent.recipientToughness = Nothing,
             DamageEvent.kind = kind,
             -- The DealDamage arm's to set, from its own instruction.
-            DamageEvent.unpreventable = False
+            DamageEvent.unpreventable = False,
+            DamageEvent.dealtBySquirrellink = False,
+            DamageEvent.dealtByProliferatelink = False,
+            DamageEvent.dealtByOnionfect = False,
+            -- The DealDamage arm's, likewise.
+            DamageEvent.psychic = False
           }
 
 -- damageEvent's keyword riders, added to those the event already carries: the
@@ -122,7 +127,10 @@ withRiders keywords de =
           DamageEvent.dealtByLifelink =
             if Maybe.isNothing (DamageEvent.dealtByLifelink de) && has Keyword.Type.Lifelink
               then DamageEvent.dealtByController de
-              else DamageEvent.dealtByLifelink de
+              else DamageEvent.dealtByLifelink de,
+          DamageEvent.dealtBySquirrellink = DamageEvent.dealtBySquirrellink de || has Keyword.Type.Squirrellink,
+          DamageEvent.dealtByProliferatelink = DamageEvent.dealtByProliferatelink de || has Keyword.Type.Proliferatelink,
+          DamageEvent.dealtByOnionfect = DamageEvent.dealtByOnionfect de || has Keyword.Type.Onionfect
         }
 
 -- The damage an event describes, if it is any.

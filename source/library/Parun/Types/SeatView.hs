@@ -60,6 +60,8 @@ data SeatView = MkSeatView
     -- | Player.gameNotes, likewise public.
     gameNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
     -- | CR 903.10a: combat damage from each commander, by whose it is (CR 903.3) and its name.
-    commanderDamage :: Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Natural)
+    commanderDamage :: Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Natural),
+    -- | Player.psychicDamage, likewise public.
+    psychicDamage :: Natural.Natural
   }
   deriving (Eq, Show)

@@ -29,7 +29,9 @@ data Settle = MkSettle
     -- | CR 610.3 / 610.4: observe what the event just over ends or returns, before the next one.
     observed :: Game.Game (),
     -- | CR 607.1: run once as an object enters, before its replacements apply; notes for them.
-    entering :: ObjectId.ObjectId -> Game.Game ()
+    entering :: ObjectId.ObjectId -> Game.Game (),
+    -- | CR 701.34a: this object's proliferation, this many times in turn, by this player.
+    proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Natural -> Game.Game ()
   }
 
 -- | Reaches no resolver; an event is observed at the next settle instead.
@@ -42,5 +44,6 @@ none =
       rollDie = \_ _ -> pure Nothing,
       reflipWindow = \_ _ _ -> pure [],
       observed = pure (),
-      entering = \_ -> pure ()
+      entering = \_ -> pure (),
+      proliferate = \_ _ _ -> pure ()
     }

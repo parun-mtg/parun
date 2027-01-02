@@ -12,4 +12,6 @@ data LossCause
     Poison
   | -- | CR 704.6c / 903.10a: 21 or more combat damage from one commander.
     CommanderDamage
+  | -- | The Countering Runner's reminder text: 20 or more psychic damage.
+    PsychicDamage
   deriving (Bounded, Enum, Eq, Ord, Show)

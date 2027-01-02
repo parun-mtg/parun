@@ -970,7 +970,7 @@ monarchTriggerSpec s registry =
       -- combat: Event.Trigger.inherentTriggers reads the recorded DamageEvent, and
       -- ExpirySpec's monarch group drives the same rule the same way.
       combatDamageTo monarch damager =
-        S.withEvents [GameEvent.DamageDealt (DamageEvent.MkDamageEvent damager (Recipient.ToPlayer monarch) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False)]
+        S.withEvents [GameEvent.DamageDealt (DamageEvent.MkDamageEvent damager (Recipient.ToPlayer monarch) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False)]
    in Spec.describe s "MonarchTrigger" $ do
         -- CR 726.2's crown steal is controlled by the player who was the
         -- monarch, so when the damage that triggers it also kills the monarch,

@@ -1210,6 +1210,7 @@ departures naming reader gs =
         LossCause.EmptyLibrary -> Text.pack "drew from an empty library"
         LossCause.Poison -> count (Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters p)) "poison counter"
         LossCause.CommanderDamage -> Text.pack "21 or more combat damage from one commander"
+        LossCause.PsychicDamage -> Text.pack "20 or more psychic damage"
    in do
         pid <- GameState.seating gs
         Just p <- [Map.lookup pid (GameState.players gs)]

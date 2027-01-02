@@ -342,7 +342,7 @@ added production count = case (production, count) of
 -- you control deals damage", Soul's Fire).
 dealDamage :: Target.Context -> DealDamage.DealDamage -> [Predicate.Predicate]
 dealDamage context d
-  | Maybe.isJust (DealDamage.dealers d) || Maybe.isJust (DealDamage.excess d) || Maybe.isJust (DealDamage.tally d) || Maybe.isJust (DealDamage.damaged d) || Maybe.isJust (DealDamage.excessTally d) = []
+  | Maybe.isJust (DealDamage.dealers d) || Maybe.isJust (DealDamage.excess d) || Maybe.isJust (DealDamage.tally d) || Maybe.isJust (DealDamage.damaged d) || Maybe.isJust (DealDamage.excessTally d) || DealDamage.psychic d = []
   -- CR 615.12, said after the damage: "and the damage can't be prevented"
   -- (Lightning Surge) or a sentence of its own (Pinpoint Avalanche).
   | DealDamage.unpreventable d = do

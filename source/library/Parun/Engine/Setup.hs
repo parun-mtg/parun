@@ -176,6 +176,7 @@ gameWith settings order =
               Player.commanderCasts = Map.empty,
               -- CR 903.10a.
               Player.commanderDamage = Map.empty,
+              Player.psychicDamage = 0,
               -- CR 309.2: createDeck's to fill.
               Player.dungeons = Set.empty,
               -- CR 400.11a: createDeck's to fill.
@@ -1036,6 +1037,7 @@ resetPlayers settings seats stated lifeModifier players =
               Player.commanderCasts = Map.empty,
               -- CR 903.10a counts "over the course of the game".
               Player.commanderDamage = Map.empty,
+              Player.psychicDamage = 0,
               -- CR 309.7. Player.dungeons is deliberately NOT reset beside it: the
               -- supply outside the game comes from the deck, which the restart
               -- reuses.

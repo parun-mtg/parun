@@ -23,6 +23,8 @@ data Countering = MkCountering
     -- other control.
     controller :: PlayerId.PlayerId,
     -- | CR 601.2i, 603.10e: who cast `countered`; Nothing for an ability or a spell nobody cast.
-    caster :: Maybe PlayerId.PlayerId
+    caster :: Maybe PlayerId.PlayerId,
+    -- | CR 109.4: who controlled `countered` as it was countered, a copy's controller included.
+    holder :: PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)

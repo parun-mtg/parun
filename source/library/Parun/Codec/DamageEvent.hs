@@ -53,3 +53,7 @@ codec =
       <*> Fields.defaulted "recipientToughness" Nothing (Common.maybe Common.integer) DamageEvent.recipientToughness
       <*> Fields.required "kind" DamageKind.codec DamageEvent.kind
       <*> Fields.defaulted "unpreventable" False Common.boolean DamageEvent.unpreventable
+      <*> Fields.defaulted "dealtBySquirrellink" False Common.boolean DamageEvent.dealtBySquirrellink
+      <*> Fields.defaulted "dealtByProliferatelink" False Common.boolean DamageEvent.dealtByProliferatelink
+      <*> Fields.defaulted "dealtByOnionfect" False Common.boolean DamageEvent.dealtByOnionfect
+      <*> Fields.defaulted "psychic" False Common.boolean DamageEvent.psychic

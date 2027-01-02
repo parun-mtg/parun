@@ -189,7 +189,6 @@ section 6 says what is out of scope and why.
 | Duelists' Convocation International | MB2 | Not yet | A written-down number whose digits are crossed out one by one | #16673 |
 | Duh | UND, UNH | Not yet | Whether a creature's own printing has reminder text | #16626 |
 | Dumb Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
-| Earl of Squirrel | PUST, ULST, UST | Not yet | Squirrellink, by its ruling tokens made at the same time as the damage is dealt, so not a trigger | #16646 |
 | Educated Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | Eggnogger's 'Stache | HHO | Impossible | What a player says, does, knows or is |  |
 | Elusen, the Giving | PH22 | Not yet | "Whenever a player donates a permanent to another player." A trigger on control given away, not taken | #16697 |
@@ -479,7 +478,6 @@ section 6 says what is out of scope and why.
 | Photo Op | UNF | Impossible | People outside the game |  |
 | Phyrexian Incubator | UNK | Not yet | A search for cards by their back faces | #16727 |
 | Phyrexian Librarian | UNH | Impossible | A physical act or object |  |
-| Phyrexian Seedling | MB2 | Not yet | Proliferatelink, a proliferation as part of the damage's results, its choices made before lethal damage is checked | #16691 |
 | Pick Your Poison (playtest) | CMB1, CMB2 | Not yet | A name another card has, which `Parun.Registry` refuses |  |
 | Pie-Eating Contest | UNF | Impossible | What a player says, does, knows or is |  |
 | Pietra, Crafter of Clowns | UNF | Impossible | People outside the game |  |
@@ -675,7 +673,6 @@ section 6 says what is out of scope and why.
 | The Convention Enthusiast | UNK | Impossible | The players' surroundings or belongings (other games' cards) |  |
 | The Convincing General | UNK | Not yet | Two creature types treated as one, everywhere | #16731 |
 | The Cosplayzer | UNK | Not yet | An ability copied the first time each turn it is activated or triggers, and a name with its first letter changed | #16731 |
-| The Countering Runner | UNK | Not yet | Psychic damage, which causes no loss of life and loses the game at 20 | #16731 |
 | The Curve Keeper | UNK | Not yet | The longest run of consecutive mana values among permanents | #16731 |
 | The Darkhold | MDD | Not yet | Its release: the set is not out yet |  |
 | The Destined | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -750,7 +747,6 @@ section 6 says what is out of scope and why.
 | The Urza Finder | UNK | Not yet | A random card legal in a format | #16731 |
 | The Vanquisher | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Vast Scrier | UNK | Not yet | "whenever this creature attacks" triggering for a creature that enters attacking | #16731 |
-| The Vegetable Car | UNK | Not yet | Onionfect, damage dealt as Food tokens | #16731 |
 | The Waffle Restaurant | UNK | Not yet | A deck rule for cards that can create Food tokens | #16731 |
 | The Warmonger | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warrior | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

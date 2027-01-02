@@ -319,6 +319,9 @@ printed self keyword = case keyword of
   Keyword.Annihilator n -> counted "Annihilator" n
   Keyword.LevelUp c -> Cost.keyworded self (keywordWord self) (Text.pack "Level up") c
   Keyword.Infect -> [Text.pack "Infect"]
+  Keyword.Squirrellink -> [Text.pack "Squirrellink"]
+  Keyword.Proliferatelink -> [Text.pack "Proliferatelink"]
+  Keyword.Onionfect -> [Text.pack "Onionfect"]
   Keyword.BattleCry -> [Text.pack "Battle cry"]
   Keyword.LivingWeapon -> [Text.pack "Living weapon"]
   Keyword.Undying -> [Text.pack "Undying"]
@@ -683,6 +686,9 @@ standalone =
     Keyword.Exalted,
     Keyword.Cascade,
     Keyword.Infect,
+    Keyword.Squirrellink,
+    Keyword.Proliferatelink,
+    Keyword.Onionfect,
     Keyword.BattleCry,
     Keyword.LivingWeapon,
     Keyword.Undying,

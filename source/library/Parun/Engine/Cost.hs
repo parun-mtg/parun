@@ -46,6 +46,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
@@ -4536,8 +4537,8 @@ lifeMoved pid oid effect =
             let you part = DamagePart.ref part == ObjectRef.InSlot Binding.you
                 n = Foldable.sum (fmap (\part -> amountOf (DamagePart.quantity part) gs) (filter you (Foldable.toList (DealDamage.parts damage))))
             Monad.when (n > 0) $ do
-              (dealt, _) <- Event.resolveDamageBatch [Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n]
-              let suffered = Foldable.sum (fmap DamageEvent.amount (filter (\event -> DamageEvent.target event == Recipient.ToPlayer pid && not (DamageEvent.dealtByInfect event)) dealt))
+              (dealt, _) <- Event.resolveDamageBatch [(Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n) {DamageEvent.psychic = DealDamage.psychic damage}]
+              let suffered = Foldable.sum (fmap DamageEvent.amount (filter (\event -> DamageEvent.target event == Recipient.ToPlayer pid && Count.costsLife event) dealt))
               Event.resolveLifeLoss Settle.none LifeLossCause.ByDamage pid suffered >>= Event.loseLifeTotal LifeLossCause.ByDamage pid
         _ -> Nothing
 

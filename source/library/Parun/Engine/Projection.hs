@@ -5188,6 +5188,7 @@ filterReads f = case f of
   Filter.Type.IsPreparedSpell -> Set.empty
   -- CR 700.2: the modes a spell prints and was cast with, no layer's Aspect.
   Filter.Type.IsModal -> Set.empty
+  Filter.Type.WouldCounterSpell -> Set.empty
   -- CR 716.2b / 721.2b / 723.2b: a copiable value, IsPrototyped's reason.
   Filter.Type.HasInsetFrame _ -> Set.empty
   -- CR 701.54b: a designation (Object.ringBearerFor), which no Modification
@@ -5411,6 +5412,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsPrototyped -> False
   Filter.Type.IsPreparedSpell -> False
   Filter.Type.IsModal -> False
+  Filter.Type.WouldCounterSpell -> False
   Filter.Type.HasInsetFrame _ -> False
   Filter.Type.IsRingBearer -> False
   Filter.Type.IsPaired -> False

@@ -626,7 +626,7 @@ requited place offered sentence =
 
 -- | That much damage from the source, to what is named.
 burning :: ObjectRef.ObjectRef -> Integer -> Effect
-burning ref n = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.parts = Seq.singleton DamagePart.MkDamagePart {DamagePart.quantity = Quantity.Literal n, DamagePart.ref = ref}}
+burning ref n = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.parts = Seq.singleton DamagePart.MkDamagePart {DamagePart.quantity = Quantity.Literal n, DamagePart.ref = ref}, DealDamage.psychic = False}
 
 -- | "Target player mills two cards. If two cards that share a color were milled
 -- this way, repeat this process": what is done, again for as long as that is so of

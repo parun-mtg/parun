@@ -246,7 +246,8 @@ seatView viewpoint gs seat = do
         SeatView.completedDungeons = Player.completedDungeons player,
         SeatView.draftNotes = Player.draftNotes player,
         SeatView.gameNotes = Player.gameNotes player,
-        SeatView.commanderDamage = Commander.commanderDamageTo seat gs
+        SeatView.commanderDamage = Commander.commanderDamageTo seat gs,
+        SeatView.psychicDamage = Player.psychicDamage player
       }
 
 -- | CR 400.2: the cards in `seat`'s hand that `pid` cannot see now but is sure

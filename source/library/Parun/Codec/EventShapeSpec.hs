@@ -110,7 +110,7 @@ spec s = Spec.describe s "Parun.Codec.EventShape" $ do
     CommonSpec.assertCodec
       s
       (EventShape.codec Keyword.codec)
-      (EventShape.Countered CounteringTrigger.MkCounteringTrigger {CounteringTrigger.countered = CounteredKind.Spell, CounteringTrigger.counterer = PlayerRelation.Opponent, CounteringTrigger.caster = PlayerRelation.You})
+      (EventShape.Countered CounteringTrigger.MkCounteringTrigger {CounteringTrigger.countered = CounteredKind.Spell, CounteringTrigger.counterer = PlayerRelation.Opponent, CounteringTrigger.caster = PlayerRelation.You, CounteringTrigger.holder = PlayerRelation.AnyPlayer})
       " {\"type\":\"Countered\",\"value\":{\"counterer\":\"Opponent\",\"caster\":\"You\"}} "
   -- CR 701.8a: Cobra Trap's destruction by an opponent's spell or ability.
   Spec.it s "Destroyed" $

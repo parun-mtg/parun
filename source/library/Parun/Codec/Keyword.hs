@@ -168,6 +168,9 @@ codec =
       Arm.payload "Reinforce" (Reinforce.codec codec) Keyword.Reinforce (\x -> case x of Keyword.Reinforce y -> Just y; _ -> Nothing),
       Arm.nullary "Persist" Keyword.Persist,
       Arm.nullary "Infect" Keyword.Infect,
+      Arm.nullary "Squirrellink" Keyword.Squirrellink,
+      Arm.nullary "Proliferatelink" Keyword.Proliferatelink,
+      Arm.nullary "Onionfect" Keyword.Onionfect,
       Arm.nullary "Wither" Keyword.Wither,
       Arm.payload "Devour" (Devour.codec codec) Keyword.Devour (\x -> case x of Keyword.Devour y -> Just y; _ -> Nothing),
       Arm.nullary "Exalted" Keyword.Exalted,
@@ -383,6 +386,9 @@ tagOf x = case x of
   Keyword.Reinforce {} -> "Reinforce"
   Keyword.Persist {} -> "Persist"
   Keyword.Infect {} -> "Infect"
+  Keyword.Squirrellink {} -> "Squirrellink"
+  Keyword.Proliferatelink {} -> "Proliferatelink"
+  Keyword.Onionfect {} -> "Onionfect"
   Keyword.Wither {} -> "Wither"
   Keyword.Devour {} -> "Devour"
   Keyword.Exalted {} -> "Exalted"

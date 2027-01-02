@@ -4396,6 +4396,18 @@ logBallot secret chooser ballot = do
           else Set.fromList (Game.stillPlaying gs)
   State.modify' (Event.recordEvent (GameEvent.Voted (Voted.MkVoted ballot audience secret)))
 
+-- CR 701.34a: proliferate, an instruction to `controller` by an ability of
+-- `source`, answering the permanents that got a counter, once each.
+--
+-- CR 614.1a: it is first proposed as WouldPerform, so a row can make it several
+-- proliferates, each its own choice, read off the board the previous one left.
+proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
+proliferate source controller = do
+  outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
+  given <- Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
+    inTurn (List.genericReplicate times (proliferateOnce source controller))
+  pure (ListUtils.nubOrd (foldMap Foldable.concat given))
+
 -- CR 701.34a: one proliferate by `controller`, for an ability of `source`,
 -- answering the permanents that got a counter.
 proliferateOnce :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]

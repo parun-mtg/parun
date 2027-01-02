@@ -189,7 +189,7 @@ rehoused =
 -- power to target creature an opponent controls".
 severally :: Grammar Effect
 severally =
-  let make (slot, ref) = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart ref (Count.against slot (Quantity.Measure Measure.Power))), DealDamage.dealer = Just slot, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+  let make (slot, ref) = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart ref (Count.against slot (Quantity.Measure Measure.Power))), DealDamage.dealer = Just slot, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.psychic = False}
       match e = case e of
         Effect.DealDamage d | Just slot <- DealDamage.dealer d, [p] <- Foldable.toList (DealDamage.parts d) -> Just (slot, DamagePart.ref p)
         _ -> Nothing
@@ -200,7 +200,7 @@ severally =
 massed :: Grammar Effect
 massed =
   let dealer = SlotName.MkSlotName (Text.pack "dealer")
-      make (dealers, ref) = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart ref (Count.against dealer (Quantity.Measure Measure.Power))), DealDamage.dealer = Just dealer, DealDamage.dealers = Just dealers, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+      make (dealers, ref) = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart ref (Count.against dealer (Quantity.Measure Measure.Power))), DealDamage.dealer = Just dealer, DealDamage.dealers = Just dealers, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.psychic = False}
       match e = case e of
         Effect.DealDamage d | Just dealers <- DealDamage.dealers d, [p] <- Foldable.toList (DealDamage.parts d) -> Just (dealers, DamagePart.ref p)
         _ -> Nothing
@@ -213,7 +213,7 @@ mutual :: Grammar Effect
 mutual =
   let dealer = SlotName.MkSlotName (Text.pack "dealer")
       amount m slot = Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverBound BoundReading.AsBound slot, Count.Type.filter = Filter.IsBound dealer, Count.Type.aggregation = Aggregation.Total (Quantity.Measure m)}
-      make a b m = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.fromList [DamagePart.MkDamagePart (ObjectRef.InSlot b) (amount m a), DamagePart.MkDamagePart (ObjectRef.InSlot a) (amount m b)], DealDamage.dealer = Just dealer, DealDamage.dealers = Just (ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b])), DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+      make a b m = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.fromList [DamagePart.MkDamagePart (ObjectRef.InSlot b) (amount m a), DamagePart.MkDamagePart (ObjectRef.InSlot a) (amount m b)], DealDamage.dealer = Just dealer, DealDamage.dealers = Just (ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b])), DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.psychic = False}
       both_ s = case fmap snd (Scope.worded s) of
         [a, b] -> Grammar.choice (fmap (\(w, m) -> Grammar.exactly ("each of those creatures deals damage equal to its " <> w <> " to the other") (make a b m)) [("power", Measure.Power), ("toughness", Measure.Toughness)])
         _ -> Grammar.choice []
@@ -232,10 +232,11 @@ dealing dealers =
               DealDamage.tally = Nothing,
               DealDamage.damaged = Nothing,
               DealDamage.excessTally = Nothing,
-              DealDamage.unpreventable = unpreventable
+              DealDamage.unpreventable = unpreventable,
+              DealDamage.psychic = False
             }
       match e = case e of
-        Effect.DealDamage d -> Just (fmap (\p -> (DamagePart.quantity p, DamagePart.ref p)) (Foldable.toList (DealDamage.parts d)), DealDamage.unpreventable d)
+        Effect.DealDamage d | not (DealDamage.psychic d) -> Just (fmap (\p -> (DamagePart.quantity p, DamagePart.ref p)) (Foldable.toList (DealDamage.parts d)), DealDamage.unpreventable d)
         _ -> Nothing
       -- CR 615.12.
       after_ = Grammar.choice [Grammar.exactly "" False, Grammar.exactly ". the damage can't be prevented" True, Grammar.exactly " and the damage can't be prevented" True]

@@ -92,12 +92,13 @@ counterReturning settle destinationOf counterer source controller victims = Reco
 counterOne :: Settle.Settle -> GameState.GameState -> Game.Type.Game (Zone.Zone, LibraryPosition.LibraryPosition) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Seq.Seq ObjectId.ObjectId))
 counterOne settle before destination counterer source controller oid = do
   gs <- State.get
-  let countering caster =
+  let countering victim caster =
         Countering.MkCountering
           { Countering.countered = oid,
             Countering.source = source,
             Countering.controller = controller,
-            Countering.caster = caster
+            Countering.caster = caster,
+            Countering.holder = Maybe.fromMaybe (Projection.defaultControllerOf victim) (Projection.controllerOf oid gs)
           }
   case Game.lookupObject oid gs of
     Nothing -> pure Nothing
@@ -113,11 +114,11 @@ counterOne settle before destination counterer source controller oid = do
     -- CR 608.2h's record is filed as it ceases, for a clause that asks who
     -- controlled the ability once it has gone.
     -- (ertai-resurrected-counters-an-activated-ability-and-its-controller-draws)
-    Just _ | Game.isAbility oid gs -> do
+    Just ability | Game.isAbility oid gs -> do
       State.modify' $ \g ->
         let ceased = Game.cease oid g
          in ceased {GameState.snapshots = (GameState.snapshots ceased) {Snapshots.lastKnown = maybe id (Map.insert oid) (Leave.lastKnownRecord g oid) (Snapshots.lastKnown (GameState.snapshots ceased))}}
-      State.modify' (Record.recordEvent (GameEvent.AbilityCountered (countering Nothing)))
+      State.modify' (Record.recordEvent (GameEvent.AbilityCountered (countering ability Nothing)))
       pure (Just Seq.empty)
     -- CR 113.6g, its condition judged with the spell's controller as "you" on
     -- `before` (CR 608.2f, 608.2h), not after earlier victims moved (Exquisite
@@ -137,7 +138,7 @@ counterOne settle before destination counterer source controller oid = do
         -- rulings, 2007-10-01; data/scenarios/guile).
         replaced <-
           fmap Maybe.isNothing . Core.applyReplacementsIn settle Nothing Set.empty Set.empty $
-            ProposedEvent.WouldCounter (countering (Game.casterOf oid gs))
+            ProposedEvent.WouldCounter (countering spell (Game.casterOf oid gs))
         if replaced
           then pure Nothing
           else do
@@ -146,5 +147,5 @@ counterOne settle before destination counterer source controller oid = do
             if Seq.null moved
               then pure Nothing
               else do
-                State.modify' (Record.recordEvent (GameEvent.SpellCountered (countering (Game.casterOf oid gs))))
+                State.modify' (Record.recordEvent (GameEvent.SpellCountered (countering spell (Game.casterOf oid gs))))
                 pure (Just moved)

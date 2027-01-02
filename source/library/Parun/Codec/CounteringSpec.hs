@@ -20,6 +20,7 @@ spec s =
         { Countering.countered = ObjectId.MkObjectId 4,
           Countering.source = ObjectId.MkObjectId 5,
           Countering.controller = PlayerId.MkPlayerId 1,
-          Countering.caster = Just (PlayerId.MkPlayerId 2)
+          Countering.caster = Just (PlayerId.MkPlayerId 2),
+          Countering.holder = PlayerId.MkPlayerId 3
         }
-      " {\"countered\":4,\"source\":5,\"controller\":1,\"caster\":2} "
+      " {\"countered\":4,\"source\":5,\"controller\":1,\"caster\":2,\"holder\":3} "

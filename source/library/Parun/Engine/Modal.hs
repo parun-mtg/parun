@@ -9,15 +9,18 @@ module Parun.Engine.Modal where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Const as Const
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
+import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -28,12 +31,14 @@ import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.ModeSelection as ModeSelection
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
@@ -181,6 +186,25 @@ modeAtIndex (ModeIndex.MkModeIndex n) m = Seq.lookup (Natural.toIntSaturating n)
 -- the clauses' optionality; resolution goes through chosenModes instead.
 modesEffects :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [Effect.Effect card ability]
 modesEffects chosen m = Foldable.concatMap (\(_, _, clause) -> Foldable.toList (Clause.effects clause)) (modesClauses chosen m)
+
+-- CR 701.6a: does a mode chosen, or any while none is (CR 601.2b), counter
+-- what may be a spell, for Filter.WouldCounterSpell? A CLASSIFICATION read, as
+-- modesEffects is: a payment, a "may" or an "if" before it changes nothing. Not
+-- asked what it targets
+-- (docs/decisions/which-spells-would-counter-a-spell.md).
+countersSpell :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> Bool
+countersSpell chosen modal =
+  let asked = if Seq.null chosen then Foldable.toList (Modal.modes modal) else Maybe.mapMaybe (\n -> modeAtIndex n modal) (Foldable.toList chosen)
+      holdsSpells target = Foldable.elem (TargetSlot.pool target) [Pool.Spells, Pool.SpellsAndAbilities, Pool.SpellsAndPermanents]
+      -- A slot that is no target's is one a loop binds (Whirlwind Denial).
+      reaches slots ref = case ref of
+        ObjectRef.InSlot slot | Just target <- Map.lookup slot slots -> holdsSpells target
+        ObjectRef.EachAbility _ -> False
+        _ -> True
+      counters slots effect = case effect of
+        Effect.Counter counter -> reaches slots (Counter.ref counter)
+        _ -> Monoid.getAny (Const.getConst (Children.effectChildren Children.effectLeaves {Children.onEffect = Const.Const . Monoid.Any . counters slots} effect))
+   in Foldable.any (\mode -> Foldable.any (Foldable.any (counters (Mode.targetSlots mode)) . Clause.effects) (Mode.clauses mode)) asked
 
 modesClauses :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [(ModeInstance.ModeInstance, ClauseIndex.ClauseIndex, Clause.Clause card ability)]
 modesClauses chosen m = Foldable.concatMap (\(mi, mode) -> zipWith (\n clause -> (mi, ClauseIndex.MkClauseIndex n, clause)) [0 ..] (Foldable.toList (Mode.clauses mode))) (chosenModes chosen m)

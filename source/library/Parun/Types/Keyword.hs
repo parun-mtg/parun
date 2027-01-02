@@ -71,6 +71,12 @@ data Keyword
     Landwalk (Filter.Filter Keyword)
   | -- | 702.15b: damage dealt also gains life.
     Lifelink
+  | -- | Earl of Squirrel, no rule: damage dealt also creates that many 1/1 green Squirrels.
+    Squirrellink
+  | -- | Phyrexian Seedling, no rule: damage dealt also proliferates that many times.
+    Proliferatelink
+  | -- | The Vegetable Car, no rule: damage becomes Food tokens for the source's controller.
+    Onionfect
   | -- | 702.161a: an artifact creature on your turn, in layer 4 (CR 613.1d) but no CDA (CR 604.3).
     LivingMetal
   | -- | 702.162a: the cost to cast this card converted, read off the front face (CR 712.8d).

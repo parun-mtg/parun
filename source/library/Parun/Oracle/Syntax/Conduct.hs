@@ -206,6 +206,7 @@ countered =
   let counters = TriggerCondition.Countered
    in Grammar.choice
         [ fixed [("a spell or ability you control counters a spell", counters CounteringTrigger.defaultValue {CounteringTrigger.counterer = PlayerRelation.You})],
+          fixed [("a spell an opponent controls is countered by a spell or ability you control", counters CounteringTrigger.defaultValue {CounteringTrigger.counterer = PlayerRelation.You, CounteringTrigger.holder = PlayerRelation.Opponent})],
           fixed [("a spell you've cast is countered", counters CounteringTrigger.defaultValue {CounteringTrigger.caster = PlayerRelation.You})]
         ]
 

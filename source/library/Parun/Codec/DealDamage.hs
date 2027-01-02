@@ -20,10 +20,11 @@ import qualified Parun.Types.DealDamage as DealDamage
 -- without one.
 --
 -- Unprinted: a sweep beside @excess@ or @excessTally@, which several dealers
--- would misread, and @excess@ beside @unpreventable@, whose redirected half
--- Parun.Engine.Damage.splitExcess builds without the flag. Both are refused,
--- and Parun.Codec.DealDamageSpec's "rejects dealers beside excess" and
--- "rejects unpreventable beside excess" prove the refusals.
+-- would misread, and @excess@ beside @unpreventable@ or @psychic@, whose
+-- redirected half Parun.Engine.Damage.splitExcess builds without the flag. All
+-- are refused, and Parun.Codec.DealDamageSpec's "rejects dealers beside
+-- excess", "rejects unpreventable beside excess" and "rejects psychic beside
+-- excess" prove the refusals.
 codec :: Codec.Codec DealDamage.DealDamage
 codec =
   Fields.objectWith sweepIsNamed $
@@ -39,10 +40,12 @@ codec =
       <*> Fields.defaulted "damaged" Nothing (Common.maybe SlotName.codec) DealDamage.damaged
       <*> Fields.defaulted "excessTally" Nothing (Common.maybe SlotName.codec) DealDamage.excessTally
       <*> Fields.defaulted "unpreventable" False Common.boolean DealDamage.unpreventable
+      <*> Fields.defaulted "psychic" False Common.boolean DealDamage.psychic
 
 sweepIsNamed :: DealDamage.DealDamage -> Either Text.Text DealDamage.DealDamage
 sweepIsNamed damage
   | Maybe.isJust (DealDamage.dealers damage) && Maybe.isNothing (DealDamage.dealer damage) = Left (Text.pack "DealDamage: dealers needs a dealer to bind each one under")
   | Maybe.isJust (DealDamage.dealers damage) && (Maybe.isJust (DealDamage.excess damage) || Maybe.isJust (DealDamage.excessTally damage)) = Left (Text.pack "DealDamage: dealers beside excess or excessTally is unprinted and not supported")
   | DealDamage.unpreventable damage && Maybe.isJust (DealDamage.excess damage) = Left (Text.pack "DealDamage: unpreventable beside excess is unprinted and not supported")
+  | DealDamage.psychic damage && Maybe.isJust (DealDamage.excess damage) = Left (Text.pack "DealDamage: psychic beside excess is unprinted and not supported")
   | otherwise = Right damage

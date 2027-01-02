@@ -1125,7 +1125,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- excess damage (CR 120.4a, 120.10). Its dealer stays one object, so
   -- Parun.AbilitySlotLintSpec's "every slot that may take more than one target
   -- is read where a set fits" refuses a plural dealer slot there.
-  Effect.DealDamage (DealDamage.MkDealDamage parts dealer sweep excess _ _ excessTally _) ->
+  Effect.DealDamage (DealDamage.MkDealDamage parts dealer sweep excess _ _ excessTally _ _) ->
     let amounts = joinSlots (fmap (quantitySlots . DamagePart.quantity) (Foldable.toList parts))
      in case dealer of
           Just slot | Maybe.isJust sweep -> Map.delete slot amounts
@@ -2030,7 +2030,7 @@ triggerConditionSlots =
 -- Parun.Engine.Children: a classification.
 ownSlotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ownSlotsAreExhaustive effect = case effect of
-  Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> Foldable.all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
+  Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _ _) -> Foldable.all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
   Effect.Fight {} -> True
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification _ _) ->
     durationSlotsAreExhaustive duration
@@ -2344,7 +2344,7 @@ hasRead wanted =
       filterHasRead f = isX && Map.member Binding.variableX (filterSlotsOf f)
       classHasRead restricted = isX && Map.member Binding.variableX (matchingSlots restricted)
       effectOwnHasRead effect = case effect of
-        Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted . DamagePart.quantity) parts
+        Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted . DamagePart.quantity) parts
         Effect.Fight {} -> False
         Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> Foldable.any (Quantity.hasRead wanted) (Projection.quantitiesOf modification)
         Effect.ChangeText {} -> False
@@ -2654,7 +2654,7 @@ boundSlots effect = case effect of
   Effect.Connive {} -> Set.empty
   -- The damage actually dealt over every recipient (CR 120.4b), the objects it
   -- reached, and the excess (CR 120.10).
-  Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally _) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
+  Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally _ _) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
   -- CR 120.10's excess.
   Effect.Fight (Fight.MkFight _ _ _ mExcessTally _) -> foldMap Set.singleton mExcessTally
   Effect.ModifyTarget {} -> Set.empty

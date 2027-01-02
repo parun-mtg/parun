@@ -53266,6 +53266,7 @@
       "33": {"card":"Paradoxical Outcome","rarity":"rare","border":"white","marks":"f"},
       "15": {"card":"Path to Exile","rarity":"uncommon","border":"white","marks":"f"},
       "580": {"card":"Penumbra Umbra","rarity":"rare","marks":"p"},
+      "581": {"card":"Phyrexian Seedling","rarity":"rare","marks":"rp"},
       "552": {"card":"Pinchy McStingbutt","rarity":"rare","marks":"rp"},
       "46": {"card":"Pitiless Plunderer","rarity":"uncommon","border":"white","marks":"f"},
       "522": {"card":"Plain Walker","rarity":"rare","marks":"rp"},
@@ -87554,6 +87555,9 @@
     "PUSG": {
       "202": {"card":"Lightning Dragon","rarity":"rare","watermark":"wotc","marks":"ro"}
     },
+    "PUST": {
+      "108": {"card":"Earl of Squirrel","rarity":"rare","border":"silver","marks":"r"}
+    },
     "PVAN": {
       "401": {"card":"Ashnod","rarity":"rare","marks":"fo"},
       "201": {"card":"Barrin","rarity":"rare","marks":"fo"},
@@ -105823,6 +105827,7 @@
       "54": {"card":"Angelic Rocket","rarity":"rare","border":"silver"},
       "33": {"card":"As Luck Would Have It","rarity":"rare","border":"silver"},
       "27": {"card":"Blast from the Past","rarity":"rare","border":"silver","marks":"o"},
+      "108": {"card":"Earl of Squirrel","rarity":"rare","border":"silver","marks":"r"},
       "19": {"card":"Enter the Dungeon","rarity":"rare","border":"silver"},
       "36": {"card":"Hydradoodle","rarity":"rare","border":"silver","watermark":"crossbreedlabs","marks":"f"},
       "16": {"card":"Incite Insight","rarity":"rare","border":"silver","watermark":"orderofthewidget","marks":"f"},
@@ -106829,6 +106834,7 @@
       "20241040": {"card":"The Cobra King","rarity":"rare","marks":"p","year":2024},
       "20230738": {"card":"The Colossal Dreadmaw","rarity":"rare","marks":"rp"},
       "20260527": {"card":"The Cookout Creator","rarity":"rare","marks":"p","year":2026},
+      "20241013": {"card":"The Countering Runner","rarity":"rare","marks":"rp","year":2024},
       "20261103": {"card":"The Countess of Counterspells","rarity":"rare","marks":"rp","year":2026},
       "20241014": {"card":"The Covert Blue Mage","rarity":"rare","marks":"rp","year":2024},
       "20240212": {"card":"The Crab Queen","rarity":"rare","marks":"fp","year":2024},
@@ -106877,6 +106883,7 @@
       "20260706": {"card":"The Swamp Kitten","rarity":"rare","marks":"rp","year":2026},
       "20260510": {"card":"The Underworld Fantasy Queen","rarity":"rare","marks":"p","year":2026},
       "20240215": {"card":"The Value Knight","rarity":"rare","marks":"fp","year":2024},
+      "20250629": {"card":"The Vegetable Car","rarity":"rare","marks":"p","year":2025},
       "20240240": {"card":"The Water Maro","rarity":"rare","marks":"fp","year":2024},
       "20241034": {"card":"The Weekly Princess","rarity":"rare","marks":"rp","year":2024},
       "20241025": {"card":"The Wiley Speedster","rarity":"rare","marks":"p","year":2024},
@@ -107310,6 +107317,7 @@
       "179": {"card":"Dual Doomsuits","rarity":"rare","border":"borderless","watermark":"leagueofdastardlydoom"},
       "180": {"card":"Duplication Device","rarity":"rare","border":"borderless","watermark":"orderofthewidget"},
       "107": {"card":"Eager Beaver","border":"silver"},
+      "108": {"card":"Earl of Squirrel","rarity":"rare","border":"silver","marks":"r"},
       "145d": {"card":"Enraged Killbot","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"},
       "54a": {"card":"Extremely Slow Zombie","border":"silver","marks":"fr"},
       "54b": {"card":"Extremely Slow Zombie","border":"silver","marks":"fr"},
@@ -114544,6 +114552,7 @@
     "PUNK": {"name":"Prismatic Pride","released":"2026-11-13","type":"funny"},
     "PURL": {"name":"URL/Convention Promos","released":"2009-02-08","type":"promo"},
     "PUSG": {"name":"Urza's Saga Promos","released":"1998-10-12","type":"promo"},
+    "PUST": {"name":"Unstable Promos","released":"2017-12-08","type":"promo"},
     "PVAN": {"name":"Vanguard Series","released":"1997-05-01","type":"vanguard"},
     "PVOW": {"name":"Innistrad: Crimson Vow Promos","released":"2021-11-19","type":"promo"},
     "PW11": {"name":"Wizards Play Network 2011","released":"2011-01-01","type":"promo"},

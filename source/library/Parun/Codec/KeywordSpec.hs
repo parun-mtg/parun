@@ -1158,6 +1158,24 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.Infect
       " {\"type\":\"Infect\"} "
+  Spec.it s "Squirrellink" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Squirrellink
+      " {\"type\":\"Squirrellink\"} "
+  Spec.it s "Proliferatelink" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Proliferatelink
+      " {\"type\":\"Proliferatelink\"} "
+  Spec.it s "Onionfect" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Onionfect
+      " {\"type\":\"Onionfect\"} "
   -- CR 702.80d makes multiple instances redundant, so wither is a bare tag with
   -- nothing to count.
   Spec.it s "Wither" $

@@ -209,7 +209,7 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     let lap reader =
           let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
               gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
-              hit = DamageEvent.MkDamageEvent bearsId (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+              hit = DamageEvent.MkDamageEvent bearsId (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.DamageDealt hit] gs2)
     Spec.assertEqWith s "CR 733.3 Hercules reads the lap's damage" (lap (Just hercules)) True
     Spec.assertEqWith s "CR 733.3 Stensia reads the lap's damage" (lap (Just stensia)) True
@@ -267,7 +267,7 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     let lap reader =
           let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
               gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
-              countering = Countering.MkCountering {Countering.countered = bearsId, Countering.source = bearsId, Countering.controller = S.bob, Countering.caster = Just S.alice}
+              countering = Countering.MkCountering {Countering.countered = bearsId, Countering.source = bearsId, Countering.controller = S.bob, Countering.caster = Just S.alice, Countering.holder = S.alice}
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCountered countering] gs2)
     Spec.assertEqWith s "CR 733.3 Summoning Trap reads the lap's countering" (lap (Just trap)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's countering is unread" (lap Nothing) False

@@ -895,6 +895,7 @@ filterChildren children predicate = case predicate of
   Filter.IsPrototyped -> pure predicate
   Filter.IsPreparedSpell -> pure predicate
   Filter.IsModal -> pure predicate
+  Filter.WouldCounterSpell -> pure predicate
   Filter.HasInsetFrame _ -> pure predicate
   Filter.And fs -> fmap Filter.And (traverse (connective children) fs)
   Filter.Or fs -> fmap Filter.Or (traverse (connective children) fs)
@@ -1356,8 +1357,8 @@ effectDesignator c designator = case designator of
 effectChildren :: (Applicative f) => EffectChildren card ability f -> Effect.Effect card ability -> f (Effect.Effect card ability)
 {-# SPECIALIZE effectChildren :: EffectChildren card ability (Const.Const [a]) -> Effect.Effect card ability -> Const.Const [a] (Effect.Effect card ability) #-}
 effectChildren c effect = case effect of
-  Effect.DealDamage (DealDamage.MkDealDamage parts dealer dealers excess tally damaged excessTally unpreventable) ->
-    fmap Effect.DealDamage (DealDamage.MkDealDamage <$> traverse (damagePartChildren c) parts <*> traverse (onSlot c) dealer <*> traverse (onObjectRef c) dealers <*> pure excess <*> traverse (onSlot c) tally <*> traverse (onSlot c) damaged <*> traverse (onSlot c) excessTally <*> pure unpreventable)
+  Effect.DealDamage (DealDamage.MkDealDamage parts dealer dealers excess tally damaged excessTally unpreventable psychic) ->
+    fmap Effect.DealDamage (DealDamage.MkDealDamage <$> traverse (damagePartChildren c) parts <*> traverse (onSlot c) dealer <*> traverse (onObjectRef c) dealers <*> pure excess <*> traverse (onSlot c) tally <*> traverse (onSlot c) damaged <*> traverse (onSlot c) excessTally <*> pure unpreventable <*> pure psychic)
   Effect.Fight (Fight.MkFight first second hop excessTally paired) -> fmap Effect.Fight (Fight.MkFight <$> onSlot c first <*> onSlot c second <*> pure hop <*> traverse (onSlot c) excessTally <*> pure paired)
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification ref each) ->
     fmap Effect.ModifyTarget (ModifyTarget.MkModifyTarget <$> onDuration c duration <*> onModification c modification <*> onObjectRef c ref <*> traverse (onSlot c) each)
@@ -2421,6 +2422,9 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp cost -> fmap Keyword.LevelUp (keywordCost c cost)
   Keyword.Infect -> pure keyword_
+  Keyword.Squirrellink -> pure keyword_
+  Keyword.Proliferatelink -> pure keyword_
+  Keyword.Onionfect -> pure keyword_
   Keyword.BattleCry -> pure keyword_
   Keyword.LivingWeapon -> pure keyword_
   Keyword.Undying -> pure keyword_

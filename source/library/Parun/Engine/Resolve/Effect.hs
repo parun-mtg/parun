@@ -1146,7 +1146,8 @@ settleWith runSubgame =
       Settle.rollDie = rollOne runSubgame,
       Settle.reflipWindow = reflipWindow runSubgame,
       Settle.observed = Common.observeAction (settleWith runSubgame) Nothing,
-      Settle.entering = \_ -> pure ()
+      Settle.entering = \_ -> pure (),
+      Settle.proliferate = \source pid times -> Monad.void (Common.inTurn (List.genericReplicate times (Common.proliferate source pid)))
     }
 
 -- One queued row's effects, in printed order: for damage, one run for all of a

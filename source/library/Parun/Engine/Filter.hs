@@ -748,6 +748,8 @@ data View = MkView
     -- controller chose a mode for it, repeats counted, 0 when another player
     -- chose; Nothing for every other candidate.
     modesChosen :: Maybe Natural.Natural,
+    -- CR 701.6a: could this spell counter a spell (Modal.countersSpell)?
+    countersSpell :: Bool,
     -- CR 601.2i: for a spell, its place among every spell any player cast this
     -- turn, itself included; Nothing for an object that was never cast (CR
     -- 707.10) and for a permanent, whose id is not the spell's (CR 400.7).
@@ -1039,6 +1041,7 @@ nobodyView =
       prototyped = False,
       preparedSpell = False,
       modesChosen = Nothing,
+      countersSpell = False,
       castOrdinal = Nothing,
       insetFrames = Set.empty,
       manaSpentTagColors = Map.empty,
@@ -3178,6 +3181,7 @@ matches context view predicate = case predicate of
   Filter.IsPrototyped -> prototyped view
   Filter.IsPreparedSpell -> preparedSpell view
   Filter.IsModal -> Maybe.isJust (modesChosen view)
+  Filter.WouldCounterSpell -> countersSpell view
   Filter.HasInsetFrame layout -> Set.member layout (insetFrames view)
   -- CR 701.54e's designation conjunct, asked of the perspective (CR 109.5). A
   -- live read of Object.ringBearerFor, never a stamp: CR 701.54a ends the
@@ -3606,6 +3610,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsPrototyped -> []
   Filter.IsPreparedSpell -> []
   Filter.IsModal -> []
+  Filter.WouldCounterSpell -> []
   Filter.HasInsetFrame _ -> []
 
 -- CR 701.23b vs CR 701.23d: does this predicate state a QUALITY? A search whose
@@ -3785,6 +3790,7 @@ statesAQuality predicate = case predicate of
   Filter.IsPrototyped -> True
   Filter.IsPreparedSpell -> True
   Filter.IsModal -> True
+  Filter.WouldCounterSpell -> True
   Filter.HasInsetFrame _ -> True
 
 -- Does the Filter compare a candidate against anything Context holds about the
@@ -3982,6 +3988,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsPrototyped -> False
   Filter.IsPreparedSpell -> False
   Filter.IsModal -> False
+  Filter.WouldCounterSpell -> False
   Filter.HasInsetFrame _ -> False
 
 -- CR 800.4i: does this player Filter ask what HAPPENED to a candidate earlier
@@ -4146,6 +4153,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsPrototyped {} -> False
   Filter.IsPreparedSpell {} -> False
   Filter.IsModal {} -> False
+  Filter.WouldCounterSpell {} -> False
   Filter.HasInsetFrame {} -> False
 
 -- Does the operand read a value of the source the Context carries?

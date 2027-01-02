@@ -281,6 +281,7 @@ codec keywordCodec =
       Arm.nullary "IsPrototyped" Filter.IsPrototyped,
       Arm.nullary "IsPreparedSpell" Filter.IsPreparedSpell,
       Arm.nullary "IsModal" Filter.IsModal,
+      Arm.nullary "WouldCounterSpell" Filter.WouldCounterSpell,
       Arm.payload "HasInsetFrame" Layout.codec Filter.HasInsetFrame (\x -> case x of Filter.HasInsetFrame y -> Just y; _ -> Nothing),
       Arm.payload "And" (Common.list (codec keywordCodec)) Filter.And (\x -> case x of Filter.And y -> Just y; _ -> Nothing),
       Arm.payload "Or" (Common.list (codec keywordCodec)) Filter.Or (\x -> case x of Filter.Or y -> Just y; _ -> Nothing),
@@ -599,6 +600,7 @@ tagOf x = case x of
   Filter.IsPrototyped {} -> "IsPrototyped"
   Filter.IsPreparedSpell {} -> "IsPreparedSpell"
   Filter.IsModal {} -> "IsModal"
+  Filter.WouldCounterSpell {} -> "WouldCounterSpell"
   Filter.HasInsetFrame {} -> "HasInsetFrame"
   Filter.And {} -> "And"
   Filter.Or {} -> "Or"
