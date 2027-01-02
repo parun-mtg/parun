@@ -8,7 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ExileMark as ExileMark
 
-spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExileMark" $ do
   Spec.it s "Foretold" $
     CommonSpec.assertCodec
@@ -16,3 +16,9 @@ spec s = Spec.describe s "Parun.Codec.ExileMark" $ do
       ExileMark.codec
       ExileMark.Foretold
       " \"Foretold\" "
+  Spec.it s "OnAdventure" $
+    CommonSpec.assertCodec
+      s
+      ExileMark.codec
+      ExileMark.OnAdventure
+      " \"OnAdventure\" "

@@ -429,6 +429,7 @@ manaProduced effect = case effect of
   Effect.Forage -> Nothing
   Effect.Populate _ -> Nothing
   Effect.TimeTravel -> Nothing
+  Effect.HoldTurnEffect -> Nothing
   Effect.Recruit -> Nothing
   Effect.Discover _ -> Nothing
   Effect.Learn -> Nothing
@@ -526,11 +527,12 @@ manaProduced effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -658,6 +660,7 @@ playerChoice effect = case effect of
   Effect.Forage -> Nothing
   Effect.Populate _ -> Nothing
   Effect.TimeTravel -> Nothing
+  Effect.HoldTurnEffect -> Nothing
   Effect.Recruit -> Nothing
   Effect.Discover _ -> Nothing
   Effect.Learn -> Nothing
@@ -752,11 +755,12 @@ playerChoice effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -895,6 +899,7 @@ settles effect = case effect of
   Effect.Forage -> Nothing
   Effect.Populate _ -> Nothing
   Effect.TimeTravel -> Nothing
+  Effect.HoldTurnEffect -> Nothing
   Effect.Recruit -> Nothing
   Effect.Discover _ -> Nothing
   Effect.Learn -> Nothing
@@ -994,11 +999,12 @@ settles effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -1188,6 +1194,7 @@ movesLibraryCard effect = case effect of
   Effect.Forage -> False
   Effect.Populate _ -> False
   Effect.TimeTravel -> False
+  Effect.HoldTurnEffect -> False
   -- CR 701.70a draws a card.
   Effect.Recruit -> True
   -- CR 701.57a.
@@ -1294,11 +1301,12 @@ movesLibraryCard effect = case effect of
   Effect.Host _ -> False
   Effect.Detain _ -> False
   Effect.Goad _ -> False
+  Effect.TriggerAbilityOf _ -> False
   Effect.ChooseSides _ -> False
   Effect.Pair _ -> False
   Effect.GrantLookAtExiled _ -> False
   Effect.MakePlotted _ -> False
-  Effect.PromoteToCommander _ -> False
+  Effect.ChangeCommander _ -> False
   Effect.MakeForetold _ -> False
   Effect.MakeWarped _ -> False
   Effect.DoesNotUntapNext _ -> False
@@ -1395,6 +1403,7 @@ refReachesLibrary ref = case ref of
   -- TRUE for its library, among the other zones it names; a regression fence
   -- for the reason above.
   ObjectRef.EachCard _ -> True
+  ObjectRef.EachCommander _ -> True
   ObjectRef.EachAnywhere _ -> True
   ObjectRef.InSlot _ -> False
   ObjectRef.EachMatching _ -> False

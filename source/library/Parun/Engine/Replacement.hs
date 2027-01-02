@@ -3097,6 +3097,7 @@ zoneAccess over criterion =
           EventShape.CardArrivedIn arrived -> moves (CardArrivedIn.to arrived)
           EventShape.Sacrificed -> moves Zone.Battlefield
           EventShape.SpellCast _ -> mempty
+          EventShape.Played -> mempty
           EventShape.AttackerDeclared _ -> mempty
           EventShape.TappedToPay -> mempty
           EventShape.PermanentActed _ -> mempty

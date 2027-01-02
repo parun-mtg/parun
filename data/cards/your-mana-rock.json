@@ -33,7 +33,7 @@
           }
         }
       ],
-      "circlesTwo": true,
+      "circles": 2,
       "manaCost": [
         {
           "type": "Generic",

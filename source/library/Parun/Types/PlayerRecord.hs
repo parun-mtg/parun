@@ -2,11 +2,13 @@
 
 module Parun.Types.PlayerRecord where
 
--- | Which game-long tally on Parun.Types.Player that Parun.Types.Quantity's
+-- | Which of a player's own facts that outlast a turn Parun.Types.Quantity's
 -- Recorded reads.
 data PlayerRecord
   = -- | CR 309.7: dungeons completed (Player.completedDungeons).
     DungeonsCompleted
+  | -- | CR 903.3: the cards and tokens in the game that are that player's commanders.
+    Commanders
   | -- | CR 903.8: commander casts from the command zone, every commander's summed.
     CommanderCasts
   | -- | CR 903.8: the highest commander tax among that player's commanders, in mana.

@@ -331,7 +331,7 @@ sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 -- creature", sacrificedPermanent: what "sacrifice this" took, the Food a forage
 -- did (CR 701.61a), and what a part another effect's cost lent did
 -- (Parun.Engine.Cost.payKeeping). Read only by Game.sacrificedToPay. Not a CR
--- 609.7a referent: Parun.Engine.Resolve.Common.referentsOfBindings drops it.
+-- 609.7a referent: `referents` drops it.
 sacrificedBeside :: SlotName.SlotName
 sacrificedBeside = SlotName.MkSlotName (Text.pack "thatPermanentSacrificedBeside")
 
@@ -720,7 +720,7 @@ beheldObject = SlotName.MkSlotName (Text.pack "thatBeheldObject")
 -- 701.59c's linked "if evidence was collected" asks after, through
 -- Quantity.WasBound. Carried onto the permanent the spell becomes by
 -- paidCostRecord. Not a CR 609.7a referent:
--- Parun.Engine.Resolve.Common.referentsOfBindings drops it.
+-- `referents` drops it.
 collectedEvidence :: SlotName.SlotName
 collectedEvidence = SlotName.MkSlotName (Text.pack "thatCollectedEvidence")
 
@@ -986,7 +986,7 @@ castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
 -- Not `triggerSource` (CR 113.7), an object with its own records: CR 400.7d's
 -- mana is the source's, the activation's the ability's.
 --
--- NOT a CR 609.7a referent, and Parun.Engine.Resolve.Common.referentsOfBindings
+-- NOT a CR 609.7a referent, and `referents`
 -- drops it by name: the text reads the activation's own record, and counting it
 -- would undo rule 609.7a's stop at "a spell on the stack".
 thisAbility :: SlotName.SlotName
@@ -1252,6 +1252,12 @@ toPlayer pid = toRecipients (Set.singleton (Recipient.ToPlayer pid))
 -- the objects field holds ObjectIds.
 toPlayers :: Set.Set PlayerId.PlayerId -> Binding.Binding
 toPlayers = toRecipients . Set.map Recipient.ToPlayer
+
+-- What a missing event would have bound (Parun.Engine.Event.Delayed.force):
+-- nothing, answered so, its number 0 (CR 107.2). A clause reading only such
+-- slots is inert (Resolve.clauseIsInert), as one whose targets are all gone is.
+unfilled :: Binding.Binding
+unfilled = (toAmount 0) {Binding.targets = Just Set.empty}
 
 toAmount :: Natural.Natural -> Binding.Binding
 toAmount = toSignedAmount . toInteger
@@ -1578,6 +1584,33 @@ groupsOf = Map.mapMaybe Binding.objects
 -- the rest read an announcement or a payment rather than a resolution.
 slotObjects :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId)
 slotObjects m = objectsBySlot (targetsOf m) m
+
+-- Every object a binding environment names: every target a slot holds
+-- (CR 601.2c) and every member of a group a clause defines without targeting it
+-- (CR 115.10a).
+--
+-- FOUR SLOTS ARE DROPPED, by NAME rather than by comparing ids:
+--
+--  - thisAbility holds the ability's OWN id (CR 602.2a, 603.3).
+--    Counting it would undo CR 609.7a's second class, which stops short of an
+--    ability (Parun.ReplacementSpec).
+--  - announcedTargets repeats the targets the target slots already name.
+--  - collectedEvidence records whether evidence was collected, all CR
+--    701.59c's linked text asks
+--    (cr-609-7a-the-evidence-the-inspector-collected-is-not-a-source-it-refers-to).
+--  - sacrificedBeside is what another effect's added cost sacrificed,
+--    which that effect's text names and this object's does not; a foraged Food
+--    (docs/decisions/whether-forage-refers-to-the-food-it-sacrificed.md); and
+--    what "sacrifice this" took, which Parun.Engine.Resolve.Common.sourceObjectOf already names
+--    (data/scenarios/cost/cr-609-7a-*-is-not-a-source-*).
+--
+-- The other paid-cost slots stay, whether or not the effect reads them again:
+-- the cost's own words refer to the object it paid with, and the ability on the
+-- stack carries that text.
+referents :: Map.Map SlotName.SlotName Binding.Binding -> [ObjectId.ObjectId]
+referents bindings =
+  let named = Map.withoutKeys bindings (Set.fromList [thisAbility, collectedEvidence, announcedTargets, sacrificedBeside])
+   in foldMap Set.toList (slotObjects named)
 
 -- THE answer to "what does each slot name", for every
 -- Parun.Engine.Filter.Context (Parun.Engine.Projection.framedBySlots): every

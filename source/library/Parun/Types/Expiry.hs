@@ -7,6 +7,7 @@ import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.Held as Held
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -89,4 +90,6 @@ data Expiry
     WhenUsed (Maybe SlotName.SlotName) WhileLimit.WhileLimit
   | -- | CR 611.2a: Duration.UntilEvent, stored: ends when its event happens, never to resume.
     OnEvent EventExpiry.EventExpiry
+  | -- | CR 611.2b: one that ends at cleanup, kept from ending there while a permanent remains tapped.
+    Held (Held.Held Expiry)
   deriving (Eq, Ord, Show)

@@ -533,7 +533,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   -- domain's read alone.
   Spec.it s "CR 608.2h slotsOf finds the slot a copy rewrite's domain reads" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
-        copying among = Resolve.slotsOf (Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR (Filter.Type.HasCardType CardType.Creature) (EntryRewrite.AsCopy (AsCopy.MkAsCopy (Filter.Type.HasCardType CardType.Creature) Nothing [] False Seq.empty among Nothing CopyRecipient.ThisObject False))))))
+        copying among = Resolve.slotsOf (Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR (Filter.Type.HasCardType CardType.Creature) (EntryRewrite.AsCopy (AsCopy.MkAsCopy (Filter.Type.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False Seq.empty among Nothing CopyRecipient.ThisObject False))))))
     Spec.assertEqWith s "the domain's slot is a read" (copying (CopyDomain.InSlot slot)) (Map.singleton slot SlotArity.Many)
     Spec.assertEqWith s "and the battlefield reads none" (copying (CopyDomain.InZone Zone.Battlefield)) Map.empty
   Spec.it s "CR 605 manaProduced reads AddMana whole, and nothing else" $ do
@@ -1841,7 +1841,8 @@ subgameSpellOn borrowed name effects gs0 =
             Face.additionalHand = Nothing,
             Face.startingHandSize = Nothing,
             Face.anteOnly = False,
-            Face.circlesTwo = False,
+            Face.circles = 0,
+            Face.deckOptions = Nothing,
             Face.deckLimit = Nothing,
             Face.deckRules = Set.empty,
             Face.pregameExile = Nothing,

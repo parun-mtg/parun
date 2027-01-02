@@ -396,7 +396,7 @@ resolveSpellWith runSubgame oid = do
                           let instanceView :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
                               instanceView = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode)
                               legalHere = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
-                              boundHere = Map.keysSet (instanceView (Set.empty <$ gateBindings))
+                              boundHere = Map.keysSet (instanceView (Set.empty <$ Map.filter (/= Binding.unfilled) gateBindings))
                           gated <- gateHolds effectController oid oid (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings limb
                           let act = asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne limb)
                           before <- State.get
@@ -412,7 +412,7 @@ resolveSpellWith runSubgame oid = do
                               else pure (False, Seq.empty, False, answers)
                           Monad.when (admitted && not (clauseRunsWithOffer limb)) act
                           after <- State.get
-                          pure (answers2, recordTaken limb admitted before after limbIdx ran)
+                          pure (answers2, recordTaken (namedByCouldnt indexedClauses limbIdx && Common.asksForNone (Resolution.ofSource oid effectController legalHere) before limb) limb admitted before after limbIdx ran)
                   -- CR 608.2e: each gate is asked once per clause. The fold
                   -- carries this mode INSTANCE's CR 118.12 answers and the
                   -- clauses whose instructions ran, since a mode chosen twice
@@ -489,7 +489,7 @@ resolveSpellWith runSubgame oid = do
                                       else pure (False, prior, False, answersIn)
                                   Monad.when (admitted && not (clauseRunsWithOffer clause)) act
                                   after <- State.get
-                                  pure ((answers2, recordTaken clause admitted before after cIdx ranIn), made, taken)
+                                  pure ((answers2, recordTaken (namedByCouldnt indexedClauses cIdx && Common.asksForNone (Resolution.ofSource oid effectController legalNowForMay) before clause) clause admitted before after cIdx ranIn), made, taken)
                             (answers2, ran2) <- mayPass (Resolution.ofSource oid effectController legalNowForMay) announced clause attempt (answers, ran)
                             pure (answers2, picked2, ran2)
                     )
@@ -788,7 +788,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                     Just limb -> do
                       gateBindings <- State.gets (liveBindings obj stackId)
                       let legalHere = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
-                          boundHere = Map.keysSet (instanceView (Set.empty <$ gateBindings))
+                          boundHere = Map.keysSet (instanceView (Set.empty <$ Map.filter (/= Binding.unfilled) gateBindings))
                       gated <- gateHolds effectController stackId srcId (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings limb
                       let act = asCostWhenNamed indexedClauses limbIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne limb)
                       before <- State.get
@@ -804,7 +804,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                           else pure (False, Seq.empty, False, answers)
                       Monad.when (admitted && not (clauseRunsWithOffer limb)) act
                       after <- State.get
-                      pure (answers2, recordTaken limb admitted before after limbIdx ran)
+                      pure (answers2, recordTaken (namedByCouldnt indexedClauses limbIdx && Common.asksForNone (resolutionWith legalHere) before limb) limb admitted before after limbIdx ran)
                in -- CR 608.2e's clause is what each gate covers. Run only when
                   -- `removed` is False. Its last component is the clauses taken.
                   foldActions
@@ -824,7 +824,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                         -- spell loop. It is scoped to its own clause
                         -- (Parun.LibraryOrderSpec's Eccentric Farmer case).
                         let legalNowForMay = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
-                            boundNowForMay = Map.keysSet (instanceView (Set.empty <$ gateBindings))
+                            boundNowForMay = Map.keysSet (instanceView (Set.empty <$ Map.filter (/= Binding.unfilled) gateBindings))
                         -- CR 608.2d's "or" BEFORE the "may", with the branches
                         -- filtered as in the spell loop (Parun.ResolveSpec's
                         -- "an untapped Piker leaves Teardrop Kami").
@@ -860,7 +860,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                                       else pure (False, prior, False, answersIn)
                                   Monad.when (admitted && not (clauseRunsWithOffer clause)) act
                                   after <- State.get
-                                  pure ((answers2, recordTaken clause admitted before after cIdx ranIn), made, taken)
+                                  pure ((answers2, recordTaken (namedByCouldnt indexedClauses cIdx && Common.asksForNone (resolutionWith legalNowForMay) before clause) clause admitted before after cIdx ranIn), made, taken)
                             (answers2, ran2) <- mayPass (resolutionWith legalNowForMay) announced clause attempt (answers, ran)
                             pure (answers2, picked2, ran2)
                     )
@@ -933,7 +933,8 @@ recordAbilityFinished controller obj = case Object.source obj of
                   AbilityTriggered.causers = Map.empty,
                   AbilityTriggered.printed = TriggeredAbilitySource.printed triggered,
                   AbilityTriggered.acquisition = TriggeredAbilitySource.acquisition triggered,
-                  AbilityTriggered.audience = TriggeredAbilitySource.audience triggered
+                  AbilityTriggered.audience = TriggeredAbilitySource.audience triggered,
+                  AbilityTriggered.firedIn = Nothing
                 }
           )
       )
@@ -973,12 +974,16 @@ asCostWhenNamed indexed cIdx body =
 -- face-down pile names only a card it admits
 -- (docs/decisions/a-resolution-time-draw-out-of-a-face-down-pile.md).
 --
+-- `vacuous` marks the "[do something]" of an "If you can't" that asked for none
+-- (CR 107.2), which changes no board and was done all the same
+-- (trigger-happy-on-lich-sacrifices-nothing-and-loses-nobody-the-game).
+--
 -- (Parun.ResolveSpec's "Victimize with no creature to sacrifice", on both
 -- loops; no test observes the two CR 701.55d limb sites.)
-recordTaken :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool -> GameState.GameState -> GameState.GameState -> ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex
-recordTaken clause admitted before after cIdx ran =
+recordTaken :: Bool -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool -> GameState.GameState -> GameState.GameState -> ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex
+recordTaken vacuous clause admitted before after cIdx ran =
   let happened = case Clause.optionality clause of
-        Optionality.Mandatory -> Common.carriedOut (Clause.effects clause) before after
+        Optionality.Mandatory -> vacuous || Common.carriedOut (Clause.effects clause) before after
         Optionality.Optional _ _ -> True
    in if admitted && happened then Set.insert cIdx ran else ran
 

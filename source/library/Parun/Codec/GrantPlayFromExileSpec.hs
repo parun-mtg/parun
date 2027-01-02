@@ -24,6 +24,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayAllowance as PlayAllowance
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -53,7 +54,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}} "
@@ -77,7 +79,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"spending\":\"AnyType\"} "
@@ -102,7 +105,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]}} "
@@ -127,7 +131,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}} "
@@ -152,7 +157,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"verb\":\"Cast\"} "
@@ -176,7 +182,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
   -- Hama, the Bloodbender's: CR 118.9's waterbend alternative, open only
@@ -200,7 +207,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"alternativeCost\":{\"type\":\"PayManaValue\",\"value\":\"Waterbend\"},\"condition\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"Exactly\",\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"verb\":\"Cast\"} "
@@ -225,7 +233,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"Indefinite\"},\"player\":{\"type\":\"InSlot\",\"value\":\"opponent\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"increase\":1,\"landEnters\":\"Tapped\"} "
@@ -250,7 +259,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Graveyard,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"verb\":\"Cast\",\"increase\":8,\"increaseUnless\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"zone\":\"Graveyard\"} "
@@ -273,7 +283,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Just (PlayAllowance.Plays 2),
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfYourNextTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"upTo\":{\"type\":\"Plays\",\"value\":2}} "
@@ -297,7 +308,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [Keyword.Undaunted],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"verb\":\"Cast\",\"keywords\":[{\"type\":\"Undaunted\"}]} "
@@ -321,7 +333,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Graveyard,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"verb\":\"Cast\",\"zone\":\"Graveyard\"} "
@@ -345,7 +358,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Exile,
-            GrantPlayFromExile.matching = Filter.HasCardType CardType.Creature
+            GrantPlayFromExile.matching = Filter.HasCardType CardType.Creature,
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"verb\":\"Cast\",\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
@@ -369,7 +383,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.upTo = Nothing,
             GrantPlayFromExile.keywords = [],
             GrantPlayFromExile.zone = GrantZone.Graveyard,
-            GrantPlayFromExile.matching = Filter.And []
+            GrantPlayFromExile.matching = Filter.And [],
+            GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"landEnters\":\"Tapped\",\"spellEnters\":\"Tapped\",\"zone\":\"Graveyard\"} "
