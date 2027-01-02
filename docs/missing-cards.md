@@ -65,7 +65,6 @@ section 6 says what is out of scope and why.
 | B.F.M. (Big Furry Monster) | UGL | Not yet | Two cards cast together as one spell and one 99/99 permanent | #16669 |
 | Bicycle Elemental | PF26 | Impossible | Whether letters spell a word, which the players settle |  |
 | B-I-N-G-O | ULST, UND, UNH | Not yet | Counters on numbers printed on a card | #16629 |
-| Biting Remark | CMB1, CMB2 | Not yet | Scrycast, a cast in the middle of a scry | #16663 |
 | Blacker Lotus | OLEP, SLD, UGL | Impossible | A physical act or object (the card torn up) |  |
 | Blue Ribbon | UNF | Impossible | People outside the game |  |
 | Blue Screen of Death | UNK | Impossible | A physical act or object (the seconds taken) |  |
@@ -316,7 +315,6 @@ section 6 says what is out of scope and why.
 | Magical Hacker | UNH | Not yet | A text change of + to -, in abilities, loyalty costs and counters | #16682 |
 | Magik, Illyana Rasputin // Darkchild, Demon Uncaged | MDD | Not yet | Its release: the set is not out yet |  |
 | Man of Measure | UNH | Impossible | What a player says, does, knows or is |  |
-| Mana Abundance | CMB1, CMB2 | Not yet | Mana a player would add goes to every player instead, restrictions and riders with it | #16678 |
 | Mana Flair | UNH | Not yet | A card's artist | #16625 |
 | Map to Lorthos's Temple | MB2 | Not yet | Three objectives checked off on the card itself, and what happens once all are | #16691 |
 | Marchesa's Surprise Party | MB2 | Not yet | A secret mission, chosen before the game, revealed as its condition is met, the card then turned face down | #16691 |
@@ -384,7 +382,6 @@ section 6 says what is out of scope and why.
 | Our Market Research Shows That Players Like Really Long Card Names So We Made this Card to Have the Absolute Longest Card Name Ever Elemental | UNH | Impossible | Its art |  |
 | Over My Dead Bodies | ULST, UST | Impossible | Cards in graveyards attacking and blocking |  |
 | Ow | UGL | Impossible | What a player says, does, knows or is |  |
-| Panglacial Shinobi | MB2 | Not yet | Library ninjutsu, an activated ability used in the middle of a search | #16691 |
 | Park Map | UNF | Not yet | Whether two cards have the same art, a fact of the printing as the artist is | #16625 |
 | Park Re-Entry | UNF | Impossible | Its art |  |
 | Party Crasher | UST | Not yet | An attack in an opponent's combat | #16689 |
@@ -429,7 +426,6 @@ section 6 says what is out of scope and why.
 | Richard Garfield, Ph.D. | P30M, ULST, UND, UNH | Not yet | A spell cast as another card of the same mana cost | #16507 |
 | Rift | CMB1, CMB2 | Not yet | A card put into the opening hand before the draw, for one fewer card | #16678 |
 | Ring of Unity | NAU | Not yet | Its release: the set is not out yet |  |
-| Ring Out | UNK | Not yet | A cast from a search of the library whose target is fixed | #16727 |
 | Rings a Bell | UND | Impossible | What a player says, does, knows or is |  |
 | Rip to Pieces | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Rise from the Nether | MDD | Not yet | Its release: the set is not out yet |  |
@@ -476,13 +472,12 @@ section 6 says what is out of scope and why.
 | S.N.O.T. | UNH | Not yet | A creature entering merged with another by its own words | #16682 |
 | Sol, Advocate Eternal | PH18 | Not yet | Legendary partner, beside any creature, which becomes legendary; "attack or block with both Sol and its partner" | #16697 |
 | Solaflora, Intergalactic Icon | UNF | Impossible | Auras, Equipment, counters and stickers on it affect other creatures as though they were on them, with nothing in fact attached to or on those (its rulings) |  |
-| Sole Performer | UNF | Not yet | {T} as something a player has and spends for a {T} cost in place of tapping, though not under CR 302.6 and only for the symbol (its rulings) | #16726 |
+| Sole Performer | UNF | Not yet | {T} as something a player has and spends for a {T} cost in place of tapping, though not under CR 302.6 and only for the symbol (its rulings). The payment planner prices a mana ability's {T} as a claim on its source (`Parun.Engine.Cost.claimOf`), at most once (`uncountedCeiling`), so each such route needs a second way to be paid out of an amount every source shares: a field of `Activations` and `Commitment` read wherever `Parun.Engine.Mana` walks `energy`, beside the cost checks and the payment | #16726 |
 | Some Disassembly Required | HHO | Impossible | The players' surroundings or belongings (whether it is December) |  |
 | Sorin's Remastered Manor | OUNK | Impossible | Which creatures could be a horror movie monster |  |
 | Sorry | UGL | Impossible | What a player says, does, knows or is |  |
 | Sort of \_\_\_\_\_ and \_\_\_\_\_ | UNK | Not yet | Halves of two Swords' triggers, taken at random | #16731 |
 | Soulmates | CMB1, CMB2 | Not yet | Enchant two creatures | #16678 |
-| Southport Keep | PH23 | Not yet | A mana ability choosing a hybrid symbol "on a permanent" and adding one mana of each of its colors | #16697 |
 | Souvenir T-Shirt | UNF | Impossible | What a player says, does, knows or is |  |
 | Spare Changeling | UNK | Not yet | A trigger on paying an additional cost | #16731 |
 | Spear of the General | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -515,7 +510,6 @@ section 6 says what is out of scope and why.
 | Success! | UST | Not yet | Whether a creature is a host or has augment | #16624 |
 | Sue, Everlasting Dinosaur | UNK | Not yet | Fossilize, given to cards at their mana cost less {2} | #16731 |
 | Summon the Pack | ULST, UST | Impossible | Opening a booster pack |  |
-| Sunimret | CMB1, CMB2 | Not yet | Reverse miracle, a cast from the bottom of the library as you begin to search it, for its own cost | #16678 |
 | Super Secret Tech | UNH | Impossible | Foils |  |
 | Super-Duper Lost | UNF | Impossible | The players' surroundings or belongings |  |
 | Supersize | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |

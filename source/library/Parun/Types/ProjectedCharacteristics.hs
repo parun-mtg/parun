@@ -38,6 +38,7 @@ import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
@@ -338,6 +339,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     copyability :: Copyability.Copyability,
     -- | CR 207.5 / 613.1: the colours circled on Cryptic Spires, copiable rules text (CR 707.2).
     circled :: Set.Set Color.Color,
+    -- | CR 107.4 / 207.1: the mana symbols printed in its text box, copiable (CR 707.2).
+    textSymbols :: Set.Set ManaSymbol.ManaSymbol,
     -- | CR 604.3 / 613.3: its colour-defining ability, copiable; devoid is in `keywords` instead.
     --
     -- A colour chosen before the game is read off the object itself

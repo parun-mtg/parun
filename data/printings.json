@@ -19973,6 +19973,7 @@
       "113": {"card":"Barry's Land","rarity":"rare","marks":"p"},
       "71": {"card":"Bear with Set's Mechanic","rarity":"rare","marks":"rp"},
       "88": {"card":"Bind // Liberate (playtest)","rarity":"rare","marks":"p"},
+      "17": {"card":"Biting Remark","rarity":"rare","marks":"rp"},
       "53": {"card":"Bombardment","rarity":"rare","marks":"p"},
       "36": {"card":"Buried Ogre","rarity":"rare","marks":"p"},
       "37": {"card":"Celestine Cave Witch","rarity":"rare","marks":"rp"},
@@ -20009,6 +20010,7 @@
       "106": {"card":"Lantern of Undersight","rarity":"rare","marks":"p"},
       "57": {"card":"Lightning Colt","rarity":"rare","marks":"p"},
       "95": {"card":"Louvaq, the Aberrant","rarity":"rare","marks":"rp"},
+      "58": {"card":"Mana Abundance","rarity":"rare","marks":"p"},
       "107": {"card":"Mirrored Lotus","rarity":"rare","marks":"rp"},
       "118": {"card":"Noxious Bayou","rarity":"rare","marks":"p"},
       "45": {"card":"One with Death","rarity":"rare","marks":"p"},
@@ -20029,6 +20031,7 @@
       "99": {"card":"Sliv-Mizzet, Hivemind","rarity":"rare","marks":"fp"},
       "102": {"card":"Slivdrazi Monstrosity","rarity":"rare","marks":"p"},
       "101": {"card":"Start // Fire (playtest)","rarity":"rare","marks":"p"},
+      "47": {"card":"Sunimret","rarity":"rare","marks":"p"},
       "48": {"card":"Swarm of Locus","rarity":"rare","marks":"p"},
       "120": {"card":"Taiga Stadium","rarity":"rare","marks":"p"},
       "30": {"card":"The Grand Tour","rarity":"rare","marks":"p"},
@@ -20055,6 +20058,7 @@
       "113": {"card":"Barry's Land","rarity":"rare","marks":"p"},
       "71": {"card":"Bear with Set's Mechanic","rarity":"rare","marks":"rp"},
       "88": {"card":"Bind // Liberate (playtest)","rarity":"rare","marks":"p"},
+      "17": {"card":"Biting Remark","rarity":"rare","marks":"rp"},
       "53": {"card":"Bombardment","rarity":"rare","marks":"p"},
       "36": {"card":"Buried Ogre","rarity":"rare","marks":"p"},
       "37": {"card":"Celestine Cave Witch","rarity":"rare","marks":"rp"},
@@ -20091,6 +20095,7 @@
       "106": {"card":"Lantern of Undersight","rarity":"rare","marks":"p"},
       "57": {"card":"Lightning Colt","rarity":"rare","marks":"p"},
       "95": {"card":"Louvaq, the Aberrant","rarity":"rare","marks":"rp"},
+      "58": {"card":"Mana Abundance","rarity":"rare","marks":"p"},
       "107": {"card":"Mirrored Lotus","rarity":"rare","marks":"rp"},
       "118": {"card":"Noxious Bayou","rarity":"rare","marks":"p"},
       "45": {"card":"One with Death","rarity":"rare","marks":"p"},
@@ -20111,6 +20116,7 @@
       "99": {"card":"Sliv-Mizzet, Hivemind","rarity":"rare","marks":"fp"},
       "102": {"card":"Slivdrazi Monstrosity","rarity":"rare","marks":"p"},
       "101": {"card":"Start // Fire (playtest)","rarity":"rare","marks":"p"},
+      "47": {"card":"Sunimret","rarity":"rare","marks":"p"},
       "48": {"card":"Swarm of Locus","rarity":"rare","marks":"p"},
       "120": {"card":"Taiga Stadium","rarity":"rare","marks":"p"},
       "30": {"card":"The Grand Tour","rarity":"rare","marks":"p"},
@@ -53295,6 +53301,7 @@
       "71": {"card":"Once Upon a Time","rarity":"rare","border":"white"},
       "259": {"card":"Oracle of the Alpha","rarity":"uncommon"},
       "169": {"card":"Pact of Negation","rarity":"rare","marks":"f"},
+      "534": {"card":"Panglacial Shinobi","rarity":"rare","marks":"rp"},
       "33": {"card":"Paradoxical Outcome","rarity":"rare","border":"white","marks":"f"},
       "15": {"card":"Path to Exile","rarity":"uncommon","border":"white","marks":"f"},
       "580": {"card":"Penumbra Umbra","rarity":"rare","marks":"rp"},
@@ -70722,7 +70729,8 @@
       "1": {"card":"Treizeci, Sun of Serra","rarity":"mythic","marks":"ro"}
     },
     "PH23": {
-      "1": {"card":"Mr. Monopoly, On the Go","rarity":"mythic"}
+      "1": {"card":"Mr. Monopoly, On the Go","rarity":"mythic"},
+      "4": {"card":"Southport Keep","rarity":"mythic","year":2023}
     },
     "PHEL": {
       "6": {"card":"Avacyn, Angel of Hope","rarity":"mythic","marks":"f"},
@@ -106890,6 +106898,7 @@
       "20250616": {"card":"Reverse Ninja","marks":"rp","year":2025},
       "20250604": {"card":"Rideable Mantis","rarity":"uncommon","marks":"p","year":2025},
       "20230545": {"card":"Riku and Riku","rarity":"rare","marks":"rp"},
+      "20230715": {"card":"Ring Out","rarity":"uncommon","marks":"p"},
       "20250208": {"card":"Rinta, Cousin of Sitka","rarity":"rare","marks":"p","year":2025},
       "20230539": {"card":"Riven Turnbull and Princess Lucrezia","rarity":"rare","marks":"p"},
       "20260703": {"card":"Robby, Another Dwarf","rarity":"rare","marks":"rp","year":2026},
