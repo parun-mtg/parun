@@ -8605,6 +8605,7 @@ damagedCardTypes gs recipient =
         Recipient.ToObject _ -> Set.empty
         Recipient.ToPlayer _ -> Set.empty
         Recipient.ToPile _ -> Set.empty
+        Recipient.ToTracker _ -> Set.empty
       projected = case Recipient.objectOf recipient of
         Nothing -> Set.empty
         Just oid -> Set.intersection Count.damageableCardTypes (cardTypesOf oid gs)

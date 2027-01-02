@@ -1650,6 +1650,7 @@ recipientNames asking x = case x of
   Recipient.ToPlayer _playerId -> mempty
   Recipient.ToObject objectId -> names asking (== objectId)
   Recipient.ToPile _pile -> mempty
+  Recipient.ToTracker _tracker -> mempty
 
 removalCountNames :: (Monoid r) => Asking r -> RemovalCount.RemovalCount -> r
 removalCountNames asking = Const.getConst . Children.removalCountChildren (countVisitors asking)
