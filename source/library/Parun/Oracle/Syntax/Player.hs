@@ -296,6 +296,7 @@ tokened who kind =
         PlayerCounterKind.Point -> named
         PlayerCounterKind.Contract -> named
         PlayerCounterKind.Merch -> sigil "\10070"
+        PlayerCounterKind.Spark -> named
    in Grammar.embed
         (\n -> Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = who, PlayerCounters.kind = kind, PlayerCounters.quantity = n, PlayerCounters.also = []})
         (\e -> case e of Effect.GainPlayerCounters c -> Just (PlayerCounters.quantity c); _ -> Nothing)

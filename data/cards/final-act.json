@@ -246,6 +246,46 @@
                               }
                             }
                           }
+                        },
+                        {
+                          "type": "RemovePlayerCounters",
+                          "value": {
+                            "kind": "Merch",
+                            "player": {
+                              "type": "InSlot",
+                              "value": "player"
+                            },
+                            "quantity": {
+                              "type": "PlayerCounters",
+                              "value": {
+                                "kind": "Merch",
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "RemovePlayerCounters",
+                          "value": {
+                            "kind": "Spark",
+                            "player": {
+                              "type": "InSlot",
+                              "value": "player"
+                            },
+                            "quantity": {
+                              "type": "PlayerCounters",
+                              "value": {
+                                "kind": "Spark",
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                }
+                              }
+                            }
+                          }
                         }
                       ],
                       "ref": {

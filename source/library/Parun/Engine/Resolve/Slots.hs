@@ -402,6 +402,7 @@ import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.VotePlayers as VotePlayers
 import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -1527,8 +1528,8 @@ durationSlots duration = case duration of
   Duration.DuringThatCombatPhase _ -> Map.empty
   Duration.ForAsLongAs condition _ -> conditionSlots condition
   -- A Cost reads no slot: CR 116.2c's price is paid outside any resolution, so
-  -- there is no binding environment for it to name.
-  Duration.UntilPaid _ -> Map.empty
+  -- there is no binding environment for it to name. The event beside it may.
+  Duration.UntilPaid untilPaid -> foldMap (\event -> durationSlots (Duration.UntilEvent event WhileLimit.Unlimited)) (UntilPaid.orEvent untilPaid)
   Duration.UntilEndOfCombat -> Map.empty
   Duration.UntilEndOfCombatOnYourNextTurn -> Map.empty
   -- Expiry.WhenUsed reads the effect's own Filter, walked wherever that

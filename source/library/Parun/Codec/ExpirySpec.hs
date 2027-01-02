@@ -210,7 +210,7 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
     CommonSpec.assertCodec
       s
       Expiry.codec
-      (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry (PlayerId.MkPlayerId 2) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)])) []) (ObjectId.MkObjectId 7)))
+      (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry (PlayerId.MkPlayerId 2) (Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)])) [])) (ObjectId.MkObjectId 7) Nothing))
       " {\"type\":\"WhenPaid\",\"value\":{\"player\":2,\"cost\":{\"mana\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}]},\"resolution\":7}} "
   -- CR 611.2a: the one-shot Duration.UntilUsed arms into, distinct from
   -- AtCleanup, which it also honours.

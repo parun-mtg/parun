@@ -514,6 +514,7 @@ dirtied pid object =
       Object.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),
       Object.detainedUntil = Set.singleton pid,
       Object.goadedBy = Set.empty,
+      Object.motivatedBy = Set.empty,
       Object.doesNotUntapFor = 3,
       Object.exertedBy = Set.singleton pid,
       Object.activatedOnce = Map.empty

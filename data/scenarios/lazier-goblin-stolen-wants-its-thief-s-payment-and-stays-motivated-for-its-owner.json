@@ -1,0 +1,295 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lazier Goblin",
+            "label": "goblin",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m4",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "n1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "n2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "n3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "n4",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "n5",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "n6",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "n7",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Act of Treason",
+            "label": "treason"
+          }
+        ],
+        "library": [
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Lazier Goblin, stolen, wants its thief's payment and stays motivated for its owner",
+  "note": "The 2019-11-12 ruling's second sentence. Bob holds the four Mountains a payment would take, so he is offered it and only his not paying keeps the Goblin from attacking; alice then attacks with no further payment, her lands untapped.",
+  "timeline": [
+    {
+      "do": {
+        "Take": {
+          "action": "Motivate $goblin",
+          "mana": [
+            "$m1",
+            "$m2",
+            "$m3",
+            "$m4"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$n1",
+            "$n2",
+            "$n3",
+            null
+          ],
+          "object": "$treason",
+          "targets": [
+            "$goblin"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "$goblin",
+          "of": "Controller"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Motivate $goblin",
+            "ActivateManaAbility $n4",
+            "ActivateManaAbility $n5",
+            "ActivateManaAbility $n6",
+            "ActivateManaAbility $n7"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Attack": [
+          "$goblin"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "object": "$goblin",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $m1",
+            "ActivateManaAbility $m2",
+            "ActivateManaAbility $m3",
+            "ActivateManaAbility $m4"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Attack": [
+          "$goblin"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 3
+    }
+  ]
+}

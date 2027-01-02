@@ -68,6 +68,7 @@ action f chosen = case chosen of
   Action.EndEffect paid ended -> Action.EndEffect <$> f paid <*> f ended
   Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
+  Action.Motivate oid -> Action.Motivate <$> f oid
   Action.PayLifeForMana _ _ -> pure chosen
   Action.RollPlanarDie -> pure chosen
   Action.RepeatPass -> pure chosen

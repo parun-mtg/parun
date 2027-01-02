@@ -204,6 +204,8 @@ data Quantity
     ControlGained ControlWindow.ControlWindow PlayerRef.PlayerRef
   | -- | CR 305.1 / 601.2a: 1 if that player played the object, else 0.
     PlayedBy PlayerRef.PlayerRef
+  | -- | Keyword.Motivate: 1 if that player has paid the object's motivate cost, else 0.
+    MotivatedBy PlayerRef.PlayerRef
   | -- | CR 508.3b: how many opponents that player alone (CR 805.10a) attacked in that window.
     OpponentsAttacked AttackWindow.AttackWindow PlayerRef.PlayerRef
   | -- | CR 508.1a / 608.2i: how many distinct creatures that player declared attacking this turn.

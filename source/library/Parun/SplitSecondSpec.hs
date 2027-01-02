@@ -107,6 +107,7 @@ isCast action = case action of
   A.Unlock _ _ -> False
   A.DiscardFromHand _ -> False
   A.PerformAsASorcery _ -> False
+  A.Motivate _ -> False
   A.TurnConspiracyFaceUp _ -> False
   A.Plot {} -> False
   A.Foretell _ -> False

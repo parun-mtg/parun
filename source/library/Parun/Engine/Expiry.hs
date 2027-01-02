@@ -128,6 +128,22 @@ arm :: Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.R
 arm resolution targets controller source duration gs =
   let resolving = Maybe.fromMaybe source resolution
       reading = Game.readingAcquisition resolving source gs
+      armedEvent limit event =
+        EventExpiry.MkEventExpiry
+          { EventExpiry.controller = controller,
+            EventExpiry.limit = limit,
+            EventExpiry.event = case event of
+              DurationEvent.SourceTurnedFaceDown -> event
+              DurationEvent.Planeswalked _ -> event
+              DurationEvent.SourceExiledCard -> event
+              DurationEvent.SourceLeftBattlefield -> event
+              DurationEvent.SpellCast criterion -> DurationEvent.SpellCast (Filter.bakeBound (Binding.playersIn targets) Map.empty Map.empty (const Nothing) criterion)
+              -- CR 400.7. Left standing where the slot is unbound: the card
+              -- never arrived, so no cast of it can end the effect.
+              DurationEvent.BoundCardCast slot -> maybe event DurationEvent.CardCast (Map.lookup slot (Binding.objectsIn targets))
+              DurationEvent.CardCast _ -> event
+              DurationEvent.DieRolled _ -> event
+          }
    in case duration of
         Duration.UntilEndOfTurn -> Just Expiry.AtCleanup
         Duration.Indefinite -> Just Expiry.Never
@@ -234,8 +250,8 @@ arm resolution targets controller source duration gs =
         -- CR 116.2c. The SEAT is baked: a Licid's "you" is the player who
         -- activated the ability (CR 109.5, 602.2a) and must not follow the
         -- source's control afterwards. A payer naming nobody offers nothing.
-        Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost) ->
-          fmap (\pid -> Expiry.WhenPaid (PaidExpiry.MkPaidExpiry pid cost resolving)) (seatOf reading source targets controller gs payer)
+        Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost orEvent) ->
+          fmap (\pid -> Expiry.WhenPaid (PaidExpiry.MkPaidExpiry pid cost resolving (fmap (armedEvent WhileLimit.Unlimited) orEvent))) (seatOf reading source targets controller gs payer)
         -- CR 611.2a: Parun.Engine.PlayerEffect's spentByCast, spentByLandPlay and
         -- adaptIgnoringCounters end this, as does a delayed trigger's own firing
         -- (`usesLeft`). They read only a player effect on PlayerEffect.castUse's or
@@ -246,21 +262,7 @@ arm resolution targets controller source duration gs =
         -- so is any seat the criterion names by slot, since the sweep has no
         -- resolution to read one off.
         Duration.UntilEvent event limit ->
-          Just
-            ( Expiry.OnEvent
-                ( (\baked -> EventExpiry.MkEventExpiry controller baked limit) $ case event of
-                    DurationEvent.SourceTurnedFaceDown -> event
-                    DurationEvent.Planeswalked _ -> event
-                    DurationEvent.SourceExiledCard -> event
-                    DurationEvent.SourceLeftBattlefield -> event
-                    DurationEvent.SpellCast criterion -> DurationEvent.SpellCast (Filter.bakeBound (Binding.playersIn targets) Map.empty Map.empty (const Nothing) criterion)
-                    -- CR 400.7. Left standing where the slot is unbound: the card
-                    -- never arrived, so no cast of it can end the effect.
-                    DurationEvent.BoundCardCast slot -> maybe event DurationEvent.CardCast (Map.lookup slot (Binding.objectsIn targets))
-                    DurationEvent.CardCast _ -> event
-                    DurationEvent.DieRolled _ -> event
-                )
-            )
+          Just (Expiry.OnEvent (armedEvent limit event))
 
 -- CR 611.2b. The ONE reading arm, every sweep and Parun.Engine.WaitingPeriod
 -- share.
@@ -564,8 +566,9 @@ endsAt gs moment source expiry =
         -- docs/decisions/what-ends-a-duration-until-combat-on-your-next-turn-when-it-has-no-combat-phase.md.
         Expiry.AtEndOfCombatOn afterTurn ->
           namedTurn (moment == EndOf PhaseSelector.CombatPhase) afterTurn || namedTurnEnds afterTurn
-        -- CR 116.2c: only a payment ends this, and CR 800.4m does not reach it.
-        Expiry.WhenPaid paid -> moment == PaidFor (PaidExpiry.resolution paid)
+        -- CR 116.2c: only a payment ends this, or the event stated beside it, and
+        -- CR 800.4m does not reach it.
+        Expiry.WhenPaid paid -> moment == PaidFor (PaidExpiry.resolution paid) || Foldable.any (endsAt gs moment source . Expiry.OnEvent) (PaidExpiry.orEvent paid)
         -- CR 611.2a: ended by its use, and at cleanup where it says "this turn".
         Expiry.WhenUsed _ limit -> moment == Used || (turnEffectsEnd && limit == WhileLimit.UntilEndOfTurn)
         -- CR 514.2: a stated "until end of turn" ends it at cleanup as well.

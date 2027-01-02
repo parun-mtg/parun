@@ -820,6 +820,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.PlayedBy ref -> case (playersOf ref, mOid) of
           (Just [pid], Just oid) -> Just (if Map.lookup oid (Links.cardsPlayed (GameState.links gs)) == Just pid then 1 else 0)
           _ -> Nothing
+        -- Off the BOARD for ControlGained's reason; an object that is gone was
+        -- motivated by nobody.
+        Quantity.MotivatedBy ref -> case (playersOf ref, mOid) of
+          (Just [pid], Just oid) -> Just (if Foldable.any (Set.member pid . Object.motivatedBy) (Game.lookupObject oid gs) then 1 else 0)
+          _ -> Nothing
         -- CR 120.1's damage by the other side of each event, read off the event
         -- log for the object the quantity is aimed at
         -- (Game.damageDealtThisTurn) rather than off its view: CR 608.2i makes
@@ -1667,6 +1672,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.Convokers -> False
   Quantity.ControlGained _ _ -> False
   Quantity.PlayedBy _ -> False
+  Quantity.MotivatedBy _ -> False
   Quantity.DamageDealtThisTurn damage -> Maybe.isJust (ObjectDamage.to damage)
   Quantity.OpponentsAttacked _ _ -> False
   Quantity.AttackersDeclaredThisTurn _ -> False

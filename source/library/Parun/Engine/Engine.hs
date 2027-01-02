@@ -68,6 +68,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Monarch as Monarch
+import qualified Parun.Engine.Motivate as Motivate
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
@@ -2110,6 +2111,10 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- effects run without the stack.
                         Action.Type.PerformAsASorcery oid -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSorcerySpeedAction playSubgame p oid
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
+                        -- Lazier Goblin's ruling: a special action.
+                        Action.Type.Motivate oid -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Motivate.motivate performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c / 116.3: Channel's life for mana.
                         Action.Type.PayLifeForMana life mana -> do

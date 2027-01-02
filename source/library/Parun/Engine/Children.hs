@@ -1135,6 +1135,7 @@ quantityChildren children quantity =
         Quantity.Convokers -> pure quantity
         Quantity.ControlGained window ref -> fmap (Quantity.ControlGained window) (player children ref)
         Quantity.PlayedBy ref -> fmap Quantity.PlayedBy (player children ref)
+        Quantity.MotivatedBy ref -> fmap Quantity.MotivatedBy (player children ref)
         Quantity.OpponentsAttacked window ref -> fmap (Quantity.OpponentsAttacked window) (player children ref)
         Quantity.AttackersDeclaredThisTurn ref -> fmap Quantity.AttackersDeclaredThisTurn (player children ref)
         Quantity.AttackersDeclaredThisCombat -> pure quantity
@@ -2504,6 +2505,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials count orMore whichObjects oneEach sharing)) -> fmap Keyword.Craft (Craft.MkCraft <$> keywordCost c cost <*> (ExileMaterials.MkExileMaterials count orMore <$> keywordFilter c whichObjects <*> traverse (keywordFilter c) oneEach <*> pure sharing))
   Keyword.Specialize (Specialize.MkSpecialize cost forms condition fromGraveyard) -> fmap (\cost' -> Keyword.Specialize (Specialize.MkSpecialize cost' forms condition fromGraveyard)) (keywordCost c cost)
   Keyword.Augment cost -> fmap Keyword.Augment (keywordCost c cost)
+  Keyword.Motivate cost -> fmap Keyword.Motivate (keywordCost c cost)
+  Keyword.Ransom cost -> fmap Keyword.Ransom (keywordCost c cost)
   Keyword.Disguise cost -> fmap Keyword.Disguise (keywordCost c cost)
   Keyword.Plot cost -> fmap Keyword.Plot (keywordCost c cost)
   Keyword.Saddle _natural -> pure keyword_
@@ -2519,6 +2522,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Freerunning cost -> keywordLooksBack c HistoryRead.Damage *> fmap Keyword.Freerunning (keywordCost c cost)
   Keyword.Impending (Impending.MkImpending counters cost) -> fmap (Keyword.Impending . Impending.MkImpending counters) (keywordCost c cost)
   Keyword.Exhaust -> pure keyword_
+  Keyword.Spark -> keyword_ <$ keywordLooksBack c HistoryRead.Activations
   Keyword.Boast -> keyword_ <$ keywordLooksBack c HistoryRead.Attacks
   Keyword.PowerUp -> keyword_ <$ keywordLooksBack c HistoryRead.Entries
   Keyword.ClassLevel _classLevel -> pure keyword_
@@ -3357,7 +3361,7 @@ durationChildren c duration = case duration of
   Duration.ForAsLongAs condition limit -> (\x -> Duration.ForAsLongAs x limit) <$> durationCondition c condition
   Duration.UntilEndOfCombat -> pure duration
   Duration.UntilEndOfCombatOnYourNextTurn -> pure duration
-  Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost) -> fmap Duration.UntilPaid (UntilPaid.MkUntilPaid <$> durationPlayer c payer <*> durationCost c cost)
+  Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost orEvent) -> fmap Duration.UntilPaid (UntilPaid.MkUntilPaid <$> durationPlayer c payer <*> traverse (durationCost c) cost <*> traverse (durationEventChildren c) orEvent)
   Duration.UntilUsed used limit -> flip Duration.UntilUsed limit <$> traverse (durationSlot c) used
   Duration.UntilEvent event limit -> flip Duration.UntilEvent limit <$> durationEventChildren c event
 
@@ -3998,9 +4002,13 @@ expiryChildren c expiry = case expiry of
   Expiry.DuringAddedCombatPhase _behind -> pure expiry
   Expiry.AtEndOf _phaseSelector -> pure expiry
   Expiry.AtEndOfCombatOn _afterTurn -> pure expiry
-  Expiry.WhenPaid (PaidExpiry.MkPaidExpiry payer cost resolution) -> fmap Expiry.WhenPaid (PaidExpiry.MkPaidExpiry payer <$> storedCost c cost <*> storedObject c resolution)
+  Expiry.WhenPaid (PaidExpiry.MkPaidExpiry payer cost resolution orEvent) -> fmap Expiry.WhenPaid (PaidExpiry.MkPaidExpiry payer <$> traverse (storedCost c) cost <*> storedObject c resolution <*> traverse (storedEventExpiry c) orEvent)
   Expiry.WhenUsed used limit -> flip Expiry.WhenUsed limit <$> traverse (storedSlot c) used
-  Expiry.OnEvent (EventExpiry.MkEventExpiry controller event limit) -> (\x -> Expiry.OnEvent (EventExpiry.MkEventExpiry controller x limit)) <$> storedDurationEvent c event
+  Expiry.OnEvent ending -> Expiry.OnEvent <$> storedEventExpiry c ending
+
+-- | The event that ends a stored effect (CR 611.2a).
+storedEventExpiry :: (Applicative f) => StoredChildren f -> EventExpiry.EventExpiry -> f EventExpiry.EventExpiry
+storedEventExpiry c (EventExpiry.MkEventExpiry controller event limit) = (\x -> EventExpiry.MkEventExpiry controller x limit) <$> storedDurationEvent c event
 
 traverseSlots :: (Applicative f) => StoredChildren f -> (a -> f a) -> Map.Map SlotName.SlotName a -> f (Map.Map SlotName.SlotName a)
 traverseSlots c onValue = fmap Map.fromList . traverse (\(name, value) -> (,) <$> storedSlot c name <*> onValue value) . Map.toList

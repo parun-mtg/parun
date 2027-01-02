@@ -75,7 +75,6 @@ section 6 says what is out of scope and why.
 | B-I-N-G-O | ULST, UND, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Biting Remark | CMB1, CMB2 | Not yet | Scrycast, a cast in the middle of a scry | #16663 |
 | Blacker Lotus | OLEP, SLD, UGL | Impossible | A physical act or object (the card torn up) |  |
-| Blood Poet | CMB1, CMB2 | Not yet | Spark, loyalty-like abilities paid in spark counters, one a turn among all your permanents | #16663 |
 | Blu, Mansion Prince | UNK | Not yet | A token copy of one half of a random Room card, unlocked | #16705 |
 | Blue Ribbon | UNF | Impossible | People outside the game |  |
 | Blue Screen of Death | UNK | Impossible | A physical act or object (the seconds taken) |  |
@@ -358,7 +357,6 @@ section 6 says what is out of scope and why.
 | Last-Minute Chopping | HHO | Impossible | What a player says, does, knows or is |  |
 | Laughing Hyena | UNH | Impossible | What a player says, does, knows or is |  |
 | Lava, Axe | UNK | Not yet | One slug with Lava Axe, Rampant Growth and Ransack the Lab | #16705 |
-| Lazier Goblin | CMB1, CMB2 | Not yet | Motivate, a special action paid once for each controller before the creature can attack or block | #16663 |
 | Learned Learner | CMB1, CMB2 | Not yet | Whether your maximum hand size is other than seven, asked as a static ability's condition | #16663 |
 | Leech Medic | UNK | Impossible | A token card put into a hand, as Bone Rattler and Gunk Slug want |  |
 | Letter Bomb | UNH | Impossible | A physical act or object (a signature on the card) |  |
@@ -591,7 +589,6 @@ section 6 says what is out of scope and why.
 | Split Screen | ULST, UST | Impossible | Four libraries |  |
 | Spuzzem Strategist | MB2 | Not yet | An ability saying only what the rules already do, its ruling says, but for a game with R&D's Secret Lair. Written with no ability, it renders as an empty text, and `Parun.IngestSpec`'s "each card that renders says what its Oracle text says" exempts no card | #16691 |
 | Spy Eye | UST | Not yet | A card in a hand that isn't its owner's | #16689 |
-| Squidnapper | CMB1, CMB2 | Not yet | Control until the source leaves or that player pays a ransom, an ability the source can lose | #16678 |
 | Squirrel Dealer | UST | Impossible | People outside the game |  |
 | Squirrel Farm | OLEP, UGL, UND | Not yet | A card's artist, guessed | #16625 |
 | Squirrel Stack | UNF | Impossible | A physical act or object |  |

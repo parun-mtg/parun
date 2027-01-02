@@ -5755,6 +5755,7 @@ quantityReads q = case q of
   Quantity.Type.Convokers -> Set.empty
   Quantity.Type.ControlGained _ _ -> Set.empty
   Quantity.Type.PlayedBy _ -> Set.empty
+  Quantity.Type.MotivatedBy _ -> Set.empty
   Quantity.Type.DamageDealtThisTurn _ -> Set.empty
   Quantity.Type.OpponentsAttacked _ _ -> Set.empty
   Quantity.Type.AttackersDeclaredThisTurn _ -> Set.empty

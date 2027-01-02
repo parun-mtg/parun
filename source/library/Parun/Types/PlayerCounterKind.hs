@@ -23,4 +23,6 @@ data PlayerCounterKind
     Contract
   | -- | CR 122.1: The Merch Booth's symbol, got and spent as energy is (CR 107.14).
     Merch
+  | -- | CR 122.1: got and spent by Keyword.Spark's abilities.
+    Spark
   deriving (Bounded, Enum, Eq, Ord, Show)

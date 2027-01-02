@@ -225,6 +225,7 @@ codec =
       Arm.payload "ControlGainedSinceLastUpkeep" PlayerRef.codec (Quantity.ControlGained ControlWindow.SinceLastUpkeep) (\x -> case x of Quantity.ControlGained ControlWindow.SinceLastUpkeep y -> Just y; _ -> Nothing),
       Arm.payload "ControlGainedThisTurn" PlayerRef.codec (Quantity.ControlGained ControlWindow.ThisTurn) (\x -> case x of Quantity.ControlGained ControlWindow.ThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "PlayedBy" PlayerRef.codec Quantity.PlayedBy (\x -> case x of Quantity.PlayedBy y -> Just y; _ -> Nothing),
+      Arm.payload "MotivatedBy" PlayerRef.codec Quantity.MotivatedBy (\x -> case x of Quantity.MotivatedBy y -> Just y; _ -> Nothing),
       Arm.nullary "ClassLevel" Quantity.ClassLevel,
       -- CR 508.3b's record, with only a PlayerRef on the wire: what is counted
       -- comes from the combat record rather than from anything the card names.
@@ -510,6 +511,7 @@ tagOf x = case x of
   Quantity.ControlGained ControlWindow.SinceLastUpkeep _ -> "ControlGainedSinceLastUpkeep"
   Quantity.ControlGained ControlWindow.ThisTurn _ -> "ControlGainedThisTurn"
   Quantity.PlayedBy {} -> "PlayedBy"
+  Quantity.MotivatedBy {} -> "MotivatedBy"
   Quantity.ClassLevel {} -> "ClassLevel"
   Quantity.OpponentsAttacked AttackWindow.ThisCombat _ -> "OpponentsAttackedThisCombat"
   Quantity.OpponentsAttacked AttackWindow.ThisTurn _ -> "OpponentsAttackedThisTurn"

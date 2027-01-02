@@ -221,6 +221,10 @@ data KeywordFamily
     Specialize
   | -- | Augment [cost].
     Augment
+  | -- | Motivate [cost].
+    Motivate
+  | -- | Ransom--[cost].
+    Ransom
   | -- | CR 717.2: a class level bar, whatever its level (CR 717.2c).
     ClassLevel
   | -- | CR 701.43d: exert, gated or not.

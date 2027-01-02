@@ -22,6 +22,7 @@ import qualified Parun.Engine.Foretell as Foretell
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Ignore as Ignore
 import qualified Parun.Engine.LaterPayment as LaterPayment
+import qualified Parun.Engine.Motivate as Motivate
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
@@ -235,6 +236,8 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       endings = fmap (uncurry Action.EndEffect) (EndEffect.endable pid gs)
       -- CR 307.5: Talon Gates' special action, on sorcery timing, repeatable.
       sorcerySpeedActions = fmap Action.PerformAsASorcery (sorcerySpeedGrants pid gs)
+      -- Lazier Goblin's ruling: sorcery timing, asked inside Motivate.canMotivate.
+      motivations = fmap Action.Motivate (Motivate.motivatable pid gs)
       -- CR 116.2c again: one action per stored offer, repeatable.
       laterPayments = fmap (uncurry Action.MakeLaterPayment) (LaterPayment.payable pid gs)
       -- CR 116.2c again, with the timing restriction that rule leaves room for:
@@ -308,7 +311,7 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- so no offer can be taken forever (data/scenarios/mana's "CR 605.3a the
       -- menu carries one activation per untapped source").
       manaAbilityActivations = fmap Action.ActivateManaAbility manaSources
-      groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
+      groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, motivations, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
       -- The same groups, cheapest first: only their emptiness is read.
       probed = lands : manaAbilityActivations : groups
    in (Action.Pass : Foldable.concat groups, not (Foldable.all Foldable.null probed))

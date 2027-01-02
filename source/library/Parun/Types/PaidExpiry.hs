@@ -3,6 +3,7 @@
 module Parun.Types.PaidExpiry where
 
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -18,7 +19,10 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- stored and nothing else from the same source.
 data PaidExpiry = MkPaidExpiry
   { player :: PlayerId.PlayerId,
-    cost :: Cost.Cost Keyword.Keyword,
-    resolution :: ObjectId.ObjectId
+    -- | UntilPaid.cost: Nothing is the source's ransom, read as it is paid.
+    cost :: Maybe (Cost.Cost Keyword.Keyword),
+    resolution :: ObjectId.ObjectId,
+    -- | UntilPaid.orEvent, armed.
+    orEvent :: Maybe EventExpiry.EventExpiry
   }
   deriving (Eq, Ord, Show)

@@ -8,6 +8,7 @@ import qualified Parun.Codec.UntilPaid as Codec
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -22,11 +23,17 @@ spec s = Spec.describe s "Parun.Codec.UntilPaid" $ do
     CommonSpec.assertCodec
       s
       Codec.codec
-      (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) one)
+      (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) (Just one) Nothing)
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
   Spec.it s "MkUntilPaid, a payer named by slot" $
     CommonSpec.assertCodec
       s
       Codec.codec
-      (UntilPaid.MkUntilPaid (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) one)
+      (UntilPaid.MkUntilPaid (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (Just one) Nothing)
       " {\"payer\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+  Spec.it s "MkUntilPaid, the source's ransom or an event" $
+    CommonSpec.assertCodec
+      s
+      Codec.codec
+      (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) Nothing (Just DurationEvent.SourceLeftBattlefield))
+      " {\"orEvent\":{\"type\":\"SourceLeftBattlefield\"}} "

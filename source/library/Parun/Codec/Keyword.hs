@@ -236,6 +236,7 @@ codec =
       Arm.nullary "Assist" Keyword.Assist,
       Arm.nullary "Storied" Keyword.Storied,
       Arm.nullary "Exhaust" Keyword.Exhaust,
+      Arm.nullary "Spark" Keyword.Spark,
       Arm.nullary "Boast" Keyword.Boast,
       Arm.nullary "Forecast" Keyword.Forecast,
       Arm.nullary "PowerUp" Keyword.PowerUp,
@@ -247,6 +248,8 @@ codec =
       Arm.payload "Craft" (Craft.codec codec) Keyword.Craft (\x -> case x of Keyword.Craft y -> Just y; _ -> Nothing),
       Arm.payload "Specialize" (Specialize.codec codec) Keyword.Specialize (\x -> case x of Keyword.Specialize y -> Just y; _ -> Nothing),
       Arm.payload "Augment" (Cost.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
+      Arm.payload "Motivate" (Cost.codec codec) Keyword.Motivate (\x -> case x of Keyword.Motivate y -> Just y; _ -> Nothing),
+      Arm.payload "Ransom" (Cost.codec codec) Keyword.Ransom (\x -> case x of Keyword.Ransom y -> Just y; _ -> Nothing),
       Arm.nullary "Spree" Keyword.Spree,
       Arm.nullary "JobSelect" Keyword.JobSelect,
       Arm.nullary "Tiered" Keyword.Tiered,
@@ -451,6 +454,7 @@ tagOf x = case x of
   Keyword.Assist {} -> "Assist"
   Keyword.Storied {} -> "Storied"
   Keyword.Exhaust {} -> "Exhaust"
+  Keyword.Spark {} -> "Spark"
   Keyword.Boast {} -> "Boast"
   Keyword.Forecast {} -> "Forecast"
   Keyword.PowerUp {} -> "PowerUp"
@@ -462,6 +466,8 @@ tagOf x = case x of
   Keyword.Craft {} -> "Craft"
   Keyword.Specialize {} -> "Specialize"
   Keyword.Augment {} -> "Augment"
+  Keyword.Motivate {} -> "Motivate"
+  Keyword.Ransom {} -> "Ransom"
   Keyword.Spree {} -> "Spree"
   Keyword.JobSelect {} -> "JobSelect"
   Keyword.Tiered {} -> "Tiered"

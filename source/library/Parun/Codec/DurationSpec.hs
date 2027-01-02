@@ -160,7 +160,7 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
     CommonSpec.assertCodec
       s
       Duration.codec
-      (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)])) [])))
+      (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) (Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)])) [])) Nothing))
       " {\"type\":\"UntilPaid\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}]}}} "
   -- CR 611.2a / Scout's Warning: "the next ... this turn", ended by its own use.
   Spec.it s "UntilUsed" $

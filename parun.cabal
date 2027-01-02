@@ -2556,6 +2556,7 @@ library
     Parun.Engine.Mint
     Parun.Engine.Modal
     Parun.Engine.Monarch
+    Parun.Engine.Motivate
     Parun.Engine.MoveDuration
     Parun.Engine.Mulligan
     Parun.Engine.NameWords

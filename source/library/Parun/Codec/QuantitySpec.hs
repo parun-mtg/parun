@@ -756,6 +756,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.PlayedBy (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))))
       " {\"type\":\"PlayedBy\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}} "
+  Spec.it s "MotivatedBy" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.MotivatedBy (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))))
+      " {\"type\":\"MotivatedBy\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}} "
   -- CR 120.1's damage total, on the wire the same way and for the same reason.
   Spec.it s "DamageDealtThisTurn, to and by" $ do
     CommonSpec.assertCodec

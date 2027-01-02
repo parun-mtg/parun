@@ -610,6 +610,18 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       (Keyword.Augment (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
       " {\"type\":\"Augment\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
+  Spec.it s "Motivate carries its cost" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Motivate (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
+      " {\"type\":\"Motivate\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
+  Spec.it s "Ransom carries its cost" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Ransom (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
+      " {\"type\":\"Ransom\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
   -- CR 702.128a's and CR 702.129a's payloads are a Cost, Unearth's shape.
   Spec.it s "Embalm carries its cost" $ do
     let embalm n = Keyword.Embalm (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
@@ -1581,6 +1593,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.Exhaust
       " {\"type\":\"Exhaust\"} "
+  Spec.it s "Spark" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Spark
+      " {\"type\":\"Spark\"} "
   -- CR 702.142a. Nullary for exhaust's reason: the rider boast adds belongs to
   -- the ability printed after it, not to this value.
   Spec.it s "Boast" $

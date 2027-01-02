@@ -256,6 +256,46 @@
                         }
                       },
                       {
+                        "type": "RemovePlayerCounters",
+                        "value": {
+                          "kind": "Merch",
+                          "player": {
+                            "type": "InSlot",
+                            "value": "opponent"
+                          },
+                          "quantity": {
+                            "type": "PlayerCounters",
+                            "value": {
+                              "kind": "Merch",
+                              "player": {
+                                "type": "InSlot",
+                                "value": "opponent"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "RemovePlayerCounters",
+                        "value": {
+                          "kind": "Spark",
+                          "player": {
+                            "type": "InSlot",
+                            "value": "opponent"
+                          },
+                          "quantity": {
+                            "type": "PlayerCounters",
+                            "value": {
+                              "kind": "Spark",
+                              "player": {
+                                "type": "InSlot",
+                                "value": "opponent"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
                         "type": "AffectPlayers",
                         "value": {
                           "duration": {
