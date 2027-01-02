@@ -861,6 +861,21 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.Shows _ -> False
    in Foldable.any prohibits effects
 
+-- Both of a CantSearchLibraries row's scopes, read from the searcher `pid`.
+searchReached :: PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> CantSearchLibraries.CantSearchLibraries -> Bool
+searchReached pid owner causeController gs narrowing =
+  inScope owner pid gs (CantSearchLibraries.library narrowing)
+    && inScope causeController pid gs (CantSearchLibraries.cause narrowing)
+
+-- The prices on the search prohibitsSearching asks about, each with the object
+-- asking it.
+searchPrices :: PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> [(Maybe ObjectId.ObjectId, ManaCost.ManaCost)]
+searchPrices pid owner causeController gs = do
+  (source, PlayerEffect.CantSearchLibraries narrowing) <- applying pid gs
+  Monad.guard (searchReached pid owner causeController gs narrowing)
+  price <- Maybe.maybeToList (CantSearchLibraries.price narrowing)
+  pure (RowSource.object source, price)
+
 -- CR 614.1a, 701.23f: how many of a library's top cards `pid` searches instead
 -- of the library, or Nothing where no effect replaces the search. The LEAST of
 -- several: each replacement narrows what the one before left, so the order CR
@@ -960,13 +975,13 @@ searchPortion pid gs =
 -- narrowings are read from the PROHIBITED player, which is NOT CR 109.5's
 -- "you". See Parun.Types.CantSearchLibraries.
 --
--- A DISJUNCTION (CR 101.2).
+-- A DISJUNCTION (CR 101.2). A row with a price prohibits nothing here; it is
+-- searchPrices'.
 prohibitsSearching :: PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsSearching pid owner causeController gs =
   let prohibits effect = case effect of
         PlayerEffect.CantSearchLibraries narrowing ->
-          inScope owner pid gs (CantSearchLibraries.library narrowing)
-            && inScope causeController pid gs (CantSearchLibraries.cause narrowing)
+          Maybe.isNothing (CantSearchLibraries.price narrowing) && searchReached pid owner causeController gs narrowing
         -- CR 701.23f: a narrowed search is still a search (searchPortion).
         PlayerEffect.SearchesTopOfLibraries _ -> False
         -- CR 702.16 states no clause about searching.
@@ -3240,9 +3255,15 @@ outsideGrants pid gs =
   do
     (source, effect) <- applying pid gs
     Just grant <- [castFromGrantOf effect]
-    Monad.guard (CastFromZone.outsideTheGame grant)
+    Monad.guard (opensOutside gs grant)
     Just sid <- [RowSource.object source]
     pure sid
+
+-- CR 400.11 / 903.11: does this permission open cards outside the game? In a
+-- Commander game, only one that specifically says so:
+-- docs/decisions/whether-playtest-wish-reaches-into-a-commander-game.md
+opensOutside :: GameState.GameState -> CastFromZone.CastFromZone -> Bool
+opensOutside gs grant = CastFromZone.outsideTheGame grant && (CastFromZone.intoCommanderGames grant || not (Commander.isCommanderGame gs))
 
 -- CR 601.3e: mayCastFrom on the card as printed or as an announcement could
 -- make it (announcedReadings), for a gate asked before the candidate is chosen.
@@ -3373,7 +3394,7 @@ castPermissionsFrom variable pid origin oid gs =
         -- Parun.Engine.Event.Outside.offerOutside stands in for it, owned by `from`'s
         -- player, or by the holder where it names no zone (CR 400.11a).
         CastOrigin.OutsideTheGame ->
-          CastFromZone.outsideTheGame grant
+          opensOutside gs grant
             && Map.member oid (GameState.outsideFinds gs)
             && maybe False (\obj -> Foldable.elem (Object.owner obj) (outsideOwners (CastFromZone.from grant))) (Game.lookupObject oid gs)
       outsideOwners = maybe [pid] (\inZone -> zoneOwners pid (InZone.player inZone) gs)

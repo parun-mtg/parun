@@ -8,14 +8,22 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Play.Removed as Removed
 import qualified Parun.Play.Series as Series
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Banked as Banked
+import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.GameSettings as GameSettings
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Web.Intermission as Intermission
 import qualified Parun.Web.Link as Link
+import qualified Parun.Web.PacksSpec as PacksSpec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Intermission" $ do
@@ -41,6 +49,21 @@ spec s = Spec.describe s "Parun.Web.Intermission" $ do
     Spec.assertEqWith s "the guest's" (Intermission.listsOf guest less) (Just (shocks 1, shocks 1))
     Spec.assertEqWith s "the host's" (Intermission.listsOf host less) (Just (shocks 3, shocks 3))
     Spec.assertEqWith s "a rematch" (fmap snd (Link.seats (Link.afresh less))) (shocks 3 :| [shocks 2])
+
+  Spec.it s "CR 100.6a has the next game begin with what the last one banked and decided, and a rematch with neither" $ do
+    let playing = dealt {Link.seats = (list "Mine", list "2 Shock\n") :| [(list "Theirs", list "2 Shock\n")], Link.series = Just (Series.new [list "2 Shock\n", list "2 Shock\n"])}
+        game = Setup.emptyGame (host :| [guest])
+        shock = Printing.ofCard (PacksSpec.card "Shock")
+        (printing, interned) = Game.intern shock game
+        ended = interned {GameState.match = (GameState.match interned) {MatchScope.decides = True, MatchScope.banked = Map.singleton (CardIdentity.MkCardIdentity 1 guest) (Banked.MkBanked printing False)}}
+        next outcome = Intermission.following Set.singleton outcome ended playing
+        lists of' = fmap snd (Link.seats of')
+        less = list "1 Shock\n\nBanked\n1 Shock\n"
+    Spec.assertEqWith s "the guest's list" (lists (next (Series.MkWonBy host))) (list "2 Shock\n" :| [less])
+    Spec.assertEqWith s "what sideboarding is held to" (Intermission.listsOf guest (next (Series.MkWonBy host))) (Just (less, less))
+    Spec.assertEqWith s "the match is won" (Link.series (next (Series.MkWonBy host)) >>= Series.winner) (Just host)
+    Spec.assertEqWith s "a stopped game did nothing" (next Series.MkStopped) playing
+    Spec.assertEqWith s "a rematch" (lists (Link.afresh (next (Series.MkWonBy host)))) (list "2 Shock\n" :| [list "2 Shock\n"])
 
   Spec.it s "never starts on a list refused, and tells the guest why" $ do
     let refused = Intermission.done host (list "a3") fresh

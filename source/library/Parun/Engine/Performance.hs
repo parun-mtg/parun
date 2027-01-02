@@ -12,6 +12,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Cost as Cost
@@ -19,6 +20,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Game as Game.Type
@@ -35,11 +37,12 @@ import qualified Parun.Types.Zone as Zone
 
 -- The objects granting this player such an action they may take now: a face-up
 -- plane whose "you" they are (CR 311.4, 901.6; either member of the planar team,
--- CR 901.12c), or their conspiracy, a face-down one having none (CR 315.5b,
--- 315.6). data/scenarios/planechase's "CR 901.12c Talon Gates lets the planar
+-- CR 901.12c), their conspiracy, a face-down one having none (CR 315.5b, 315.6),
+-- or a permanent they control with a plane's abilities
+-- (polis-the-planeshifter-suspends-a-card-with-talon-gates). data/scenarios/planechase's "CR 901.12c Talon Gates lets the planar
 -- controller's teammate suspend a card" proves the teammate's.
 --
--- Unprinted: such an action on anything else, which this does not read;
+-- Unprinted: such an action printed on anything else, which this does not read;
 -- Parun.EffectLintSpec's "only a plane or a conspiracy grants a special action
 -- of instructions" keeps it out of card data.
 --
@@ -49,7 +52,11 @@ performable :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 performable pid gs =
   let isYours oid = Foldable.any (\controller -> Foldable.elem pid (Plane.planarYous oid controller gs)) (Planechase.controllerOfFaceUp oid gs)
       conspiracies = filter (\oid -> Conspiracy.isConspiracy oid gs) (Game.zoneMembers Zone.Command pid gs)
-   in filter (\oid -> Maybe.isJust (available pid oid gs)) (filter isYours (Planechase.faceUp gs) <> conspiracies)
+      performs action = case action of
+        SpecialAction.Perform _ -> True
+        _ -> False
+      lentTo oid = Foldable.any performs (Projection.chosenCardActions oid gs) && Projection.controllerOf oid gs == Just pid
+   in filter (\oid -> Maybe.isJust (available pid oid gs)) (filter isYours (Planechase.faceUp gs) <> conspiracies <> filter lentTo (Set.toAscList (GameState.battlefield gs)))
 
 -- The first such action of this object the player may take and pay for now: no
 -- printing prints two. Cost.canPay and not CR 601.2f's adjustments, a special

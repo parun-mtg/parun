@@ -17,6 +17,8 @@ data PayOffer
     ForNumber Natural.Natural
   | -- | CR 614.6: a draw replacement's offer; the offering object is the replacement's source.
     InsteadOfDraw
+  | -- | CR 701.23: a price on searching a library, asked as the search would begin.
+    ToSearch
   | -- | CR 508.1j / 509.1f: a combat toll, asked if another player chose the creature owing it.
     CombatToll
   | -- | CR 118.12: an instruction's own gate.

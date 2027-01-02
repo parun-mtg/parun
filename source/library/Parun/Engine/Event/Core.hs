@@ -185,7 +185,6 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
-import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OrTapped as OrTapped
@@ -2282,7 +2281,7 @@ apply settle batch applied batchPrevented candidate event =
     -- CR 609.1 / 614.1: what a rewrite does in the draw's place is the effect
     -- of the row's ability (candidateCause), but a gain or a draw it
     -- substitutes is substitutedCause's, of the replaced draw's cause.
-    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind settledOn) -> Caused.asRowEffect candidate $ \replaced -> case rewrite of
+    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind settledOn) -> Caused.asRowEffect candidate $ \replaced -> case rewrite of
       -- Words of Worship. Through resolveLifeGainSpent, so a LifeGainR row
       -- resizes it.
       DrawRewrite.GainLife n -> do
@@ -2361,6 +2360,13 @@ apply settle batch applied batchPrevented candidate event =
             Foldable.for_ revealed $ \oid ->
               Monad.when (Foldable.elem oid (Game.zoneMembers Zone.Library pid after)) (changeZone settle oid Zone.Graveyard)
             pure Nothing
+      -- CR 614.10: The Pleasant Taxer. Paid, the event is left standing with its
+      -- kind, for whatever else would replace it (CR 616.1f).
+      -- docs/decisions/what-an-action-with-no-cost-costing-more-asks.md.
+      DrawRewrite.UnlessPays price -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        paid <- Settle.payMana settle PayOffer.InsteadOfDraw pid [(ReplacementCandidate.source candidate, price)]
+        pure (if paid then Just event else Nothing)
       -- CR 614.6 / 104.3e: Forbidden Crypt, and Out of the Tombs to the
       -- battlefield. CR 608.2d: a card that can't enter the battlefield is not
       -- offered.
@@ -3333,7 +3339,7 @@ putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems
 -- osseous-sticktwister-s-infect-puts-no-counters-on-pariah-s-host-beside-a-sacrificed-solemnity).
 --
 -- Loyalty on a permanent whose loyalty is its toughness moves that instead,
--- past the loop (Modification.LoyaltyIsToughness).
+-- past the loop (LoyaltyMeasure.Toughness).
 putCountersTogether :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
 putCountersTogether totalAtMost cause placements =
   -- Every share, one a replacement made its own included (Replacement.replaceShares).
@@ -3355,7 +3361,7 @@ putSharesTogether totalAtMost placements = do
     pure (oid, fmap fst split, settled)
   board <- State.get
   let capped target = maybe id (\total -> Replacement.reshare board (Just . CounterCause.putter) (\kind n -> min n (Natural.minusSaturating total (already target kind)))) totalAtMost
-      already target kind = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target board)
+      already target kind = Projection.counterCount kind target board
       settling (_, _, settled) = case settled of
         Nothing -> []
         Just (target, shares) -> fmap (\(cause, kinds) -> (cause, target, kinds)) (Map.toAscList (capped target shares))
@@ -4023,22 +4029,11 @@ changeZoneWithCause settle seat relocation = do
                     Object.castBy = carriedBy,
                     -- CR 305.1: who played it as a land (`under`, CR 110.2).
                     Object.landPlayedBy = if carrying == CarryOver.Played && dest == Zone.Battlefield then under else Nothing,
-                    Object.chosen =
-                      (Object.chosen arriving)
-                        { -- CR 400.7d, for CR 702.174b: the opponent the caster
-                          -- chose for each gift cost (CR 702.174a). An entry
-                          -- rewrite's choice (CR 614.1c) is written after this.
-                          ObjectChoices.players = if resolvedOnto then ObjectChoices.players (Object.chosen obj) else Map.empty,
-                          -- CR 400.7d: the type a cost chose
-                          -- (CostComponent.ChooseQuality). An entry rewrite's
-                          -- choice is written after it.
-                          --
-                          -- Unprinted: another quality a permanent spell's cost
-                          -- chose. Parun.CardSpec's "no permanent card chooses
-                          -- a quality other than a subtype as a cost" keeps it
-                          -- out.
-                          ObjectChoices.subtype = if resolvedOnto then ObjectChoices.subtype (Object.chosen obj) else Map.empty
-                        },
+                    -- CR 400.7d: the choices a permanent spell's costs made (CR
+                    -- 702.174b, CostComponent.ChooseQuality), and those its
+                    -- cast was handed (OfferCast.handingChoices). An entry
+                    -- rewrite's choice (CR 614.1c) is written after this.
+                    Object.chosen = if resolvedOnto then Object.chosen obj else Object.chosen arriving,
                     -- CR 123.5 / 400.7m: stickers stay on an object moving to
                     -- a public zone and apply to the new object; a hidden zone
                     -- drops them. Restamped after placeObject (CR 613.7k).

@@ -20,9 +20,10 @@ data ConjureDestination
     Battlefield ConjureEntry.ConjureEntry
   | -- | "Into exile" (CR 406.1), face down for True (CR 406.3).
     Exile Bool
-  | -- | CR 408.1: a plane or scheme face up in the command zone, in no deck, and not conjured.
+  | -- | CR 408.1: face up in the command zone, in no side deck, and not conjured.
     --
-    -- No card represents it ('Parun.Types.Object.identity'), so it ceases to
-    -- exist where a card would go to the bottom of a deck.
+    -- No card represents it ('Parun.Types.Object.identity'), so a plane or
+    -- scheme ceases to exist where a card would go to the bottom of a deck, and
+    -- a whammy deck lasts for the one effect that refers to it (whammy-burn-*).
     Command
   deriving (Eq, Ord, Show)

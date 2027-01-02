@@ -338,7 +338,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "revealed")) (Filter.HasCardType CardType.Land)))
+      (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "revealed")) (Filter.HasCardType CardType.Land) False))
       " {\"type\":\"EachCardFromAmong\",\"value\":{\"slot\":\"revealed\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
   Spec.it s "ChosenCardFromAmong rejects a bare slot name" $
     Spec.assertBool

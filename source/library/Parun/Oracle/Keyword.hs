@@ -477,6 +477,7 @@ printed self keyword = case keyword of
     KeywordCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Madness") c
     KeywordCost.ManaCostReducedBy _ -> []
   Keyword.Rebound -> [Text.pack "Rebound"]
+  Keyword.Bank -> [Text.pack "Bank"]
   Keyword.Scavenge c -> Cost.keyworded self (keywordWord self) (Text.pack "Scavenge") c
   Keyword.Encore c -> Cost.keyworded self (keywordWord self) (Text.pack "Encore") c
   Keyword.Teamwork n -> [numbered "Teamwork" n]
@@ -534,6 +535,7 @@ startingLoyalty loyalty =
   Text.pack "has starting loyalty " <> case loyalty of
     Loyalty.Literal n -> Text.pack (show n)
     Loyalty.Variable -> Text.pack "X"
+    Loyalty.Star -> Text.pack "*"
 
 -- | What a gift is (CR 702.174d-i).
 gift :: Gift.Gift -> Text.Text
@@ -773,6 +775,7 @@ standalone =
     Keyword.UmbraArmor,
     Keyword.Retrace,
     Keyword.Rebound,
+    Keyword.Bank,
     Keyword.Increment,
     Keyword.Storied,
     Keyword.Mayhem Nothing

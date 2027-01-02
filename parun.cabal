@@ -480,6 +480,8 @@ library
     Parun.Codec.ChangeTextSpec
     Parun.Codec.ChangeWord
     Parun.Codec.ChangeWordSpec
+    Parun.Codec.ChaosCause
+    Parun.Codec.ChaosCauseSpec
     Parun.Codec.ChapterMoment
     Parun.Codec.ChapterMomentSpec
     Parun.Codec.CharacteristicColors
@@ -598,6 +600,8 @@ library
     Parun.Codec.CommittedCrimeSpec
     Parun.Codec.CompanionCondition
     Parun.Codec.CompanionConditionSpec
+    Parun.Codec.CompanionUse
+    Parun.Codec.CompanionUseSpec
     Parun.Codec.CompanyCount
     Parun.Codec.CompanyCountSpec
     Parun.Codec.ComparedTo
@@ -719,6 +723,8 @@ library
     Parun.Codec.CountedAgainstSpec
     Parun.Codec.CountedDiscard
     Parun.Codec.CountedDiscardSpec
+    Parun.Codec.CountedLoyalty
+    Parun.Codec.CountedLoyaltySpec
     Parun.Codec.Counter
     Parun.Codec.Counterability
     Parun.Codec.CounterabilitySpec
@@ -1376,6 +1382,8 @@ library
     Parun.Codec.LoyaltyGrantSpec
     Parun.Codec.LoyaltyKind
     Parun.Codec.LoyaltyKindSpec
+    Parun.Codec.LoyaltyMeasure
+    Parun.Codec.LoyaltyMeasureSpec
     Parun.Codec.LoyaltySpec
     Parun.Codec.MakeForetold
     Parun.Codec.MakeForetoldSpec
@@ -1442,6 +1450,8 @@ library
     Parun.Codec.ManifestDread
     Parun.Codec.ManifestedDread
     Parun.Codec.ManifestedDreadSpec
+    Parun.Codec.MarkTracker
+    Parun.Codec.MarkTrackerSpec
     Parun.Codec.Measure
     Parun.Codec.Measures
     Parun.Codec.MeasureSpec
@@ -2270,6 +2280,8 @@ library
     Parun.Codec.TotalPowerActSpec
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
+    Parun.Codec.TrackerPlace
+    Parun.Codec.TrackerPlaceSpec
     Parun.Codec.Trait
     Parun.Codec.TraitSpec
     Parun.Codec.Transformed
@@ -2500,6 +2512,7 @@ library
     Parun.Engine.AttackCost
     Parun.Engine.AttackRequirement
     Parun.Engine.Attraction
+    Parun.Engine.Bank
     Parun.Engine.Battle
     Parun.Engine.Binding
     Parun.Engine.Blight
@@ -2575,6 +2588,7 @@ library
     Parun.Engine.Event.LoopOutcome
     Parun.Engine.Event.LoopProgress
     Parun.Engine.Event.LoopScope
+    Parun.Engine.Event.Loyalty
     Parun.Engine.Event.Match
     Parun.Engine.Event.Meld
     Parun.Engine.Event.Merge
@@ -2848,6 +2862,7 @@ library
     Parun.ManaSpec
     Parun.ManaSymbolSpec
     Parun.MassEffectSpec
+    Parun.MatchScopeSpec
     Parun.MatchSpec
     Parun.MeldSpec
     Parun.MetaSpec
@@ -2981,6 +2996,8 @@ library
     Parun.Play.Ab.Score
     Parun.Play.Ab.ScoreSpec
     Parun.Play.AbSpec
+    Parun.Play.Banked
+    Parun.Play.BankedSpec
     Parun.Play.Booster
     Parun.Play.BoosterSpec
     Parun.Play.Bot
@@ -3260,6 +3277,7 @@ library
     Parun.Types.Backup
     Parun.Types.Ballot
     Parun.Types.BallotChoice
+    Parun.Types.Banked
     Parun.Types.Batching
     Parun.Types.BattlefieldCandidate
     Parun.Types.BeamMeUp
@@ -3358,6 +3376,7 @@ library
     Parun.Types.ChangeTargets
     Parun.Types.ChangeText
     Parun.Types.ChangeWord
+    Parun.Types.ChaosCause
     Parun.Types.ChapterMoment
     Parun.Types.CharacteristicColors
     Parun.Types.CharacteristicPT
@@ -3430,6 +3449,7 @@ library
     Parun.Types.CommittedCrime
     Parun.Types.Companion
     Parun.Types.CompanionCondition
+    Parun.Types.CompanionUse
     Parun.Types.CompanyCount
     Parun.Types.ComparedTo
     Parun.Types.Compares
@@ -3506,6 +3526,7 @@ library
     Parun.Types.CountedAct
     Parun.Types.CountedAgainst
     Parun.Types.CountedDiscard
+    Parun.Types.CountedLoyalty
     Parun.Types.Counter
     Parun.Types.Counterability
     Parun.Types.CounterAct
@@ -3917,6 +3938,7 @@ library
     Parun.Types.LoyaltyClause
     Parun.Types.LoyaltyGrant
     Parun.Types.LoyaltyKind
+    Parun.Types.LoyaltyMeasure
     Parun.Types.MakeForetold
     Parun.Types.Mana
     Parun.Types.ManaAbilityPerformer
@@ -3960,6 +3982,7 @@ library
     Parun.Types.ManaWindow
     Parun.Types.ManifestDread
     Parun.Types.ManifestedDread
+    Parun.Types.MarkTracker
     Parun.Types.MatchOptions
     Parun.Types.MatchRemovals
     Parun.Types.MatchScope
@@ -4074,6 +4097,7 @@ library
     Parun.Types.OutsideOffer
     Parun.Types.OutsidePick
     Parun.Types.OwedDraw
+    Parun.Types.OwedLoyalty
     Parun.Types.OwnedZone
     Parun.Types.OwnershipChange
     Parun.Types.OwnPrice
@@ -4526,6 +4550,7 @@ library
     Parun.Types.TotalCap
     Parun.Types.TotalPowerAct
     Parun.Types.Toughness
+    Parun.Types.TrackerPlace
     Parun.Types.Trait
     Parun.Types.Transformed
     Parun.Types.TransformR

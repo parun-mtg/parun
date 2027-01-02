@@ -47,6 +47,7 @@ picked gs prompt answer =
         Prompt.OrderActivations _ _ permanents -> each ShortcutPick.Objects permanents answer
         Prompt.OrderEntries _ _ permanents -> each ShortcutPick.Objects permanents answer
         Prompt.ArrangeLibraryCards _ _ cards -> each ShortcutPick.Objects cards answer
+        Prompt.ArrangeHandCards _ _ cards -> each ShortcutPick.Objects cards answer
         Prompt.ArrangeLibraryArrivals _ _ _ cards -> each ShortcutPick.Objects cards answer
         Prompt.ArrangeGraveyardCards _ _ cards -> case answer of
           GraveyardArrangement.AnyOrder -> Nothing

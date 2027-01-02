@@ -11,6 +11,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CompanionCondition as CompanionCondition
+import qualified Parun.Types.CompanionUse as CompanionUse
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Crew as Crew
@@ -376,7 +377,7 @@ data Keyword
   | -- | 702.138a: escape--[cost], an alternative cost from your graveyard.
     Escape (Cost.Cost Keyword)
   | -- | 702.139a: companion--[Condition], asked of the starting deck (CR 103.2b).
-    Companion (CompanionCondition.CompanionCondition Keyword)
+    Companion CompanionUse.CompanionUse (CompanionCondition.CompanionCondition Keyword)
   | -- | 702.143a: foretell [cost], the later CAST's cost and not the {2} to exile it (CR 116.2h).
     Foretell (KeywordCost.KeywordCost Keyword)
   | -- | 702.144a: a cast trigger, a copy for you and one for an opponent you choose.
@@ -536,6 +537,10 @@ data Keyword
     ReverseMiracle (Cost.Cost Keyword)
   | -- | Playtest (Biting Remark): cast for [cost] from among the cards its owner scries.
     Scrycast (Cost.Cost Keyword)
+  | -- | Playtest (Memory Bank): cast from hand, it is exiled until the end of the match (CR 100.6a).
+    --
+    -- Its owner may cast it from there in each later game (Parun.Engine.Bank).
+    Bank
   deriving (Eq, Ord, Show)
 
 -- Devoid takes TWO routes, decided by where the instance came from. A PRINTED

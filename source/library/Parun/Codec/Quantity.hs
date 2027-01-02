@@ -64,6 +64,7 @@ import qualified Parun.Codec.SquareRoot as SquareRoot
 import qualified Parun.Codec.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Codec.Times as Times
 import qualified Parun.Codec.TimesHappened as TimesHappened
+import qualified Parun.Codec.TrackerPlace as TrackerPlace
 import qualified Parun.Codec.VotesReceived as VotesReceived
 import qualified Parun.Codec.WhichTurn as WhichTurn
 import qualified Parun.Codec.Zone as Zone
@@ -187,6 +188,7 @@ codec =
       -- CR 701.37c's number, with the same designation on the wire that
       -- HasDesignation above carries: which mark's value is asked is a value.
       Arm.nullary "StoredResultsOfSameValue" Quantity.StoredResultsOfSameValue,
+      Arm.payload "Tracked" (TrackerPlace.codec codec) Quantity.Tracked (\x -> case x of Quantity.Tracked y -> Just y; _ -> Nothing),
       Arm.nullary "ItsDieResult" Quantity.ItsDieResult,
       Arm.payload "DesignationValue" Designation.codec Quantity.DesignationValue (\x -> case x of Quantity.DesignationValue y -> Just y; _ -> Nothing),
       -- CR 702.143c, nothing on the wire: the object is whichever one the
@@ -312,6 +314,7 @@ codec =
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
       Arm.payload "CompanionsAdded" PlayerRef.codec (Quantity.Recorded PlayerRecord.CompanionsAdded) (\x -> case x of Quantity.Recorded PlayerRecord.CompanionsAdded y -> Just y; _ -> Nothing),
       Arm.payload "Coolness" PlayerRef.codec (Quantity.Recorded PlayerRecord.Coolness) (\x -> case x of Quantity.Recorded PlayerRecord.Coolness y -> Just y; _ -> Nothing),
+      Arm.payload "GamesLost" PlayerRef.codec (Quantity.Recorded PlayerRecord.GamesLost) (\x -> case x of Quantity.Recorded PlayerRecord.GamesLost y -> Just y; _ -> Nothing),
       Arm.payload "CommanderColors" CommanderColors.codec Quantity.CommanderColors (\x -> case x of Quantity.CommanderColors y -> Just y; _ -> Nothing),
       -- CR 309.7 asked of ONE dungeon, so a player and a printed name go on the
       -- wire together -- PlayerCounters' payload shape. The threshold that turns
@@ -521,6 +524,7 @@ tagOf x = case x of
   Quantity.HasDesignation {} -> "HasDesignation"
   Quantity.DesignationValue {} -> "DesignationValue"
   Quantity.StoredResultsOfSameValue {} -> "StoredResultsOfSameValue"
+  Quantity.Tracked {} -> "Tracked"
   Quantity.ItsDieResult {} -> "ItsDieResult"
   Quantity.WasForetold {} -> "WasForetold"
   Quantity.TributeWasPaid {} -> "TributeWasPaid"
@@ -585,6 +589,7 @@ tagOf x = case x of
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.Recorded PlayerRecord.CompanionsAdded _ -> "CompanionsAdded"
   Quantity.Recorded PlayerRecord.Coolness _ -> "Coolness"
+  Quantity.Recorded PlayerRecord.GamesLost _ -> "GamesLost"
   Quantity.CommanderColors {} -> "CommanderColors"
   Quantity.CompletedDungeon {} -> "CompletedDungeon"
   Quantity.NoteTally {} -> "NoteTally"

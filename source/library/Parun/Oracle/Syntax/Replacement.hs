@@ -484,7 +484,7 @@ losing timed =
 -- | "If you would draw a card, draw two cards instead" (CR 121.6).
 drawing :: Saying -> Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
 drawing saying timed =
-  let make ((who, except), rewrite) = ReplacementEffect.DrawR DrawR.MkDrawR {DrawR.whose = ControllerRelation.Related who, DrawR.exceptFirstInDrawStep = except, DrawR.firstEachTurn = False, DrawR.sourceKeyword = Nothing, DrawR.sourceFilter = Nothing, DrawR.rewrite = rewrite}
+  let make ((who, except), rewrite) = ReplacementEffect.DrawR DrawR.MkDrawR {DrawR.whose = ControllerRelation.Related who, DrawR.exceptFirstInDrawStep = except, DrawR.firstEachTurn = False, DrawR.exceptFirstEachTurn = False, DrawR.sourceKeyword = Nothing, DrawR.sourceFilter = Nothing, DrawR.rewrite = rewrite}
       match r = case r of
         ReplacementEffect.DrawR d | ControllerRelation.Related who <- DrawR.whose d -> Just ((who, DrawR.exceptFirstInDrawStep d), DrawR.rewrite d)
         _ -> Nothing
@@ -666,7 +666,7 @@ lasting saying =
       arriving = Grammar.embed (\(duration, r) -> lasts duration Uses.Unlimited (PrintedReplacement.effect r)) (\e -> case e of Effect.Replace r -> Just (Replace.duration r, printed Set.empty (Nothing, Replace.effect r)); _ -> Nothing)
       -- "The next time you would draw a card this turn".
       nextDraw :: Grammar Replacement
-      nextDraw = Grammar.embed (\rewrite -> ReplacementEffect.DrawR DrawR.MkDrawR {DrawR.whose = ControllerRelation.Related PlayerRelation.You, DrawR.exceptFirstInDrawStep = False, DrawR.firstEachTurn = False, DrawR.sourceKeyword = Nothing, DrawR.sourceFilter = Nothing, DrawR.rewrite = rewrite}) (\r -> case r of ReplacementEffect.DrawR d -> Just (DrawR.rewrite d); _ -> Nothing) (Grammar.before "the next time you would draw a card this turn, " (undrawn saying))
+      nextDraw = Grammar.embed (\rewrite -> ReplacementEffect.DrawR DrawR.MkDrawR {DrawR.whose = ControllerRelation.Related PlayerRelation.You, DrawR.exceptFirstInDrawStep = False, DrawR.firstEachTurn = False, DrawR.exceptFirstEachTurn = False, DrawR.sourceKeyword = Nothing, DrawR.sourceFilter = Nothing, DrawR.rewrite = rewrite}) (\r -> case r of ReplacementEffect.DrawR d -> Just (DrawR.rewrite d); _ -> Nothing) (Grammar.before "the next time you would draw a card this turn, " (undrawn saying))
    in Grammar.choice
         [ Grammar.embed (make Uses.Unlimited) match (ungated (replaced saying turn)),
           Grammar.embed (make Uses.Unlimited) match (Grammar.before "until end of turn, " (Grammar.choice [ungated (replaced saying untimed), floored])),

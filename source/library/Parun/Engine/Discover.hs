@@ -58,7 +58,7 @@ stopsOn n = Filter.And [Filter.Not (Filter.HasCardType CardType.Land), atMost n]
 -- | The process after the walk: the offer, the hand move and the bottom.
 afterWalk :: PlayerRef.PlayerRef -> Integer -> Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
 afterWalk discoverer n =
-  let discovered = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Binding.discoveredCards, EachCardFromAmong.filter = stopsOn n}
+  let discovered = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Binding.discoveredCards, EachCardFromAmong.filter = stopsOn n, EachCardFromAmong.first = False}
       free =
         CastOffer.MkCastOffer
           { CastOffer.transformed = False,
@@ -88,6 +88,7 @@ afterWalk discoverer n =
                 OfferCast.repetition = CastRepetition.Once,
                 OfferCast.copied = False,
                 OfferCast.controlWhileResolving = False,
+                OfferCast.handingChoices = False,
                 OfferCast.targeting = Nothing,
                 OfferCast.slot = Nothing
               },

@@ -59,7 +59,7 @@ drafting key =
 won :: Natural.Natural -> Tournament.Tournament -> Tournament.Tournament
 won seat event = case Tournament.current event of
   Nothing -> event
-  Just (round', yours) -> Tournament.report round' (Series.number (Tournament.series yours)) Nothing (Series.MkWonBy (PlayerId.MkPlayerId seat)) (Series.started (Tournament.series yours)) (Tournament.lists yours) event
+  Just (round', yours) -> Tournament.report round' (Tournament.series yours) Nothing (Series.MkWonBy (PlayerId.MkPlayerId seat)) (Tournament.lists yours) event
 
 -- | The event after each of the player's matches went to these seats, two
 -- games to none.
@@ -127,7 +127,9 @@ spec s = Spec.describe s "Parun.Play.Tournament" $ do
   Spec.it s "counts a game reported twice once, and one of another round not at all" $ do
     let first = begun (keyed 2)
         lists = [Text.pack "a", Text.pack "b"]
-        report round' game = Tournament.report round' game Nothing (Series.MkWonBy (PlayerId.MkPlayerId 0)) [Text.pack "less"] lists
+        -- The match in its first game, and in its second.
+        games = iterate (Series.after Nothing (Series.MkWonBy (PlayerId.MkPlayerId 0))) (Series.new []) {Series.started = [Text.pack "less"]}
+        report round' game = Tournament.report round' (games !! (game - 1)) Nothing (Series.MkWonBy (PlayerId.MkPlayerId 0)) lists
         once = report 1 1 first
         score event = fmap (Series.wins (PlayerId.MkPlayerId 0) . Tournament.series . snd) (Tournament.current event)
     Spec.assertEqWith s "once" (score once, Tournament.awaits 1 2 once, Tournament.awaits 1 1 once) (Just 1, True, False)
@@ -146,8 +148,8 @@ spec s = Spec.describe s "Parun.Play.Tournament" $ do
     Spec.assertEqWith s "the same from the same event" (fst (Tournament.dealing one) == first) True
 
   Spec.it s "starts each match from the decks the entrants entered with" $ do
-    let swapped = Tournament.report 1 1 Nothing (Series.MkWonBy (PlayerId.MkPlayerId 0)) [] [Text.pack "swapped", Text.pack "too"] (begun (keyed 6))
-        next = Tournament.report 1 2 Nothing (Series.MkWonBy (PlayerId.MkPlayerId 0)) [] [Text.pack "swapped", Text.pack "too"] swapped
+    let swapping event = maybe event (\(round', yours) -> Tournament.report round' (Tournament.series yours) Nothing (Series.MkWonBy (PlayerId.MkPlayerId 0)) [Text.pack "swapped", Text.pack "too"] event) (Tournament.current event)
+        next = swapping (swapping (begun (keyed 6)))
     Spec.assertEq s (fmap (\(r, p) -> (r, Tournament.lists p, Series.began (Tournament.series p))) (Tournament.current next)) (fmap (\(_, p) -> let held = Tournament.listsOf next [0, Tournament.two p] in (2, held, held)) (Tournament.current next))
 
   Spec.describe s "standings" $ do
