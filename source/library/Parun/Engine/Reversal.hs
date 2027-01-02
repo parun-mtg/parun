@@ -299,6 +299,7 @@ withoutAnnouncement before entry between closed =
         loopInvolvement <- newest GameState.loopInvolvement
         drewFromEmpty <- setOf GameState.drewFromEmpty
         drawnModes <- newest (Bookkeeping.drawnModes . GameState.bookkeeping)
+        drawnTargets <- newest (Bookkeeping.drawnTargets . GameState.bookkeeping)
         fellShort <- newest (Bookkeeping.fellShort . GameState.bookkeeping)
         drawingFromBottom <- newest (Bookkeeping.drawingFromBottom . GameState.bookkeeping)
         loopGroups <- mapOf (Bookkeeping.loopGroups . GameState.bookkeeping)
@@ -383,6 +384,7 @@ withoutAnnouncement before entry between closed =
         substituting <- mapOf (Scratch.substituting . GameState.scratch)
         spentReplacements <- one (Scratch.spentReplacements . GameState.scratch)
         bracketsAroundReplacement <- one (Scratch.bracketsAroundReplacement . GameState.scratch)
+        manaFrame <- one (Scratch.manaFrame . GameState.scratch)
         activating <- one (Scratch.activating . GameState.scratch)
         removing <- one (Scratch.removing . GameState.scratch)
         casting <- one (Scratch.casting . GameState.scratch)
@@ -492,7 +494,8 @@ withoutAnnouncement before entry between closed =
                     Scratch.replacementAcquisitions = replacementAcquisitions,
                     Scratch.substituting = substituting,
                     Scratch.spentReplacements = spentReplacements,
-                    Scratch.bracketsAroundReplacement = bracketsAroundReplacement
+                    Scratch.bracketsAroundReplacement = bracketsAroundReplacement,
+                    Scratch.manaFrame = manaFrame
                   },
               GameState.bookkeeping =
                 Bookkeeping.MkBookkeeping
@@ -511,6 +514,7 @@ withoutAnnouncement before entry between closed =
                     Bookkeeping.repeatPicks = repeatPicks,
                     Bookkeeping.undone = undone,
                     Bookkeeping.drawnModes = drawnModes,
+                    Bookkeeping.drawnTargets = drawnTargets,
                     Bookkeeping.fellShort = fellShort,
                     Bookkeeping.drawingFromBottom = drawingFromBottom,
                     Bookkeeping.loopGroups = loopGroups,
@@ -729,6 +733,7 @@ objectWith before entry between closed =
         castCostChanges <- field Object.castCostChanges
         detainedUntil <- field Object.detainedUntil
         goadedBy <- field Object.goadedBy
+        motivatedBy <- field Object.motivatedBy
         doesNotUntapFor <- field Object.doesNotUntapFor
         exertedBy <- field Object.exertedBy
         returnsDuringUntap <- field Object.returnsDuringUntap
@@ -821,6 +826,7 @@ objectWith before entry between closed =
               Object.castCostChanges = castCostChanges,
               Object.detainedUntil = detainedUntil,
               Object.goadedBy = goadedBy,
+              Object.motivatedBy = motivatedBy,
               Object.doesNotUntapFor = doesNotUntapFor,
               Object.exertedBy = exertedBy,
               Object.returnsDuringUntap = returnsDuringUntap,

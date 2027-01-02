@@ -16,7 +16,8 @@ codec =
     [ Arm.payload "Supertype" Supertype.codec ProductionTag.Supertype (\x -> case x of ProductionTag.Supertype y -> Just y; _ -> Nothing),
       Arm.payload "Subtype" Subtype.codec ProductionTag.Subtype (\x -> case x of ProductionTag.Subtype y -> Just y; _ -> Nothing),
       Arm.payload "CardType" CardType.codec ProductionTag.CardType (\x -> case x of ProductionTag.CardType y -> Just y; _ -> Nothing),
-      Arm.nullary "Rainbow" ProductionTag.Rainbow
+      Arm.nullary "Rainbow" ProductionTag.Rainbow,
+      Arm.nullary "CostLife" ProductionTag.CostLife
     ]
 
 tagOf :: ProductionTag.ProductionTag -> String
@@ -25,3 +26,4 @@ tagOf x = case x of
   ProductionTag.Subtype {} -> "Subtype"
   ProductionTag.CardType {} -> "CardType"
   ProductionTag.Rainbow {} -> "Rainbow"
+  ProductionTag.CostLife {} -> "CostLife"

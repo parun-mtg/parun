@@ -44,6 +44,7 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
+import qualified Parun.Engine.Keyword as KeywordEngine
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
@@ -438,6 +439,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undesignate as Undesignate
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.Uses as Uses
@@ -597,6 +599,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.Convokers -> False
   Quantity.Type.ControlGained {} -> False
   Quantity.Type.PlayedBy {} -> False
+  Quantity.Type.MotivatedBy {} -> False
   Quantity.Type.DamageDealtThisTurn _ -> False
   Quantity.Type.OpponentsAttacked {} -> False
   Quantity.Type.AttackersDeclaredThisTurn {} -> False
@@ -1405,6 +1408,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BearersTrigger _ -> False
   PlayerEffect.ControlledWhileSearching -> False
   PlayerEffect.BlocksFromPiles -> False
+  PlayerEffect.TargetsAtRandom -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1496,6 +1500,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BearersTrigger _ -> False
   PlayerEffect.ControlledWhileSearching -> False
   PlayerEffect.BlocksFromPiles -> False
+  PlayerEffect.TargetsAtRandom -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1840,7 +1845,7 @@ effectObjectRefs effect =
         -- ChosenAmong: the Zack Fair scenarios.
         Effect.AttachAll (AttachAll.MkAttachAll ref _) -> [(ChosenAmong : permanentQuestions, ref)]
         -- The dealers are swept through the pure objectRefObjects too.
-        Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _ _) -> read_ (Foldable.toList dealers <> fmap DamagePart.ref (Foldable.toList parts))
+        Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _ _ _) -> read_ (Foldable.toList dealers <> fmap DamagePart.ref (Foldable.toList parts))
         -- CardInHand: the scenario
         -- riveteers-provocateur-perpetually-gives-a-creature-card-in-hand-blitz-at-its-own-mana-cost.
         Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ _ ref _) -> [(CardInHand : permanentQuestions, ref)]
@@ -2057,7 +2062,7 @@ effectObjectRefs effect =
         -- The scenario
         -- mist-of-stagnation-untaps-a-permanent-per-graveyard-card-the-upkeep-player-chooses
         -- reaches SeveralPermanents.
-        Effect.Untap ref -> [(SeveralPermanents : permanentQuestions, ref)]
+        Effect.Untap untap -> [(SeveralPermanents : permanentQuestions, Untap.ref untap)]
         Effect.Unattach ref -> [(permanentQuestions, ref)]
         Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
@@ -2492,7 +2497,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Goblin Swine-Rider's groups.
   Spec.it s "no card deals one amount to two card types as two parts" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any splitsOneAmount . CardSpec.surveyedAuthoredEffects) . snd) pool)
-        damage parts = Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList parts) Nothing Nothing Nothing Nothing Nothing Nothing False)
+        damage parts = Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList parts) Nothing Nothing Nothing Nothing Nothing Nothing False False)
         each cardType n = DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.Type.HasCardType cardType)) (Quantity.Type.Literal n)
     Spec.assertEqWith s "one amount over a union of card types is one part" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the split shape offends, and two amounts do not.
@@ -2799,7 +2804,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- Nothing about the opcode matters: what is on trial is the atom inside
         -- the number.
         counting quantity = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) quantity Nothing Nothing Nothing Nothing False)
-        dealing dealer quantity = Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot elsewhereSlot) quantity)) (Just dealer) Nothing Nothing Nothing Nothing Nothing False)
+        dealing dealer quantity = Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot elsewhereSlot) quantity)) (Just dealer) Nothing Nothing Nothing Nothing Nothing False False)
         against slot = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Type.Measure Measure.Power))
         -- The corpus half of the number leg: does any card read ANY slot inside a
         -- number? A presence probe over the traversal rather than over the arm,
@@ -3424,7 +3429,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the battlefield subset is allowed by transform, move and untap and by neither other site"
-      (inert [Effect.Transform anyNumber, moves anyNumber, Effect.Untap anyNumber, reveals anyNumber, Effect.Tap (Tap.plain anyNumber)])
+      (inert [Effect.Transform anyNumber, moves anyNumber, Effect.Untap (Untap.plain anyNumber), reveals anyNumber, Effect.Tap (Tap.plain anyNumber)])
       [False, False, False, True, True]
     -- The singular of the arm above -- Hanweir Battlements' "exile them, then
     -- meld them" -- at the same sites, plus Pair, which allows ONLY the singular
@@ -3447,14 +3452,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- An exact count other than one: a move's test (Split the Party), a tap's
     -- (Saji's Torrent) and an untap's (Mist of Stagnation) reach it.
     let exactlyTwo = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Type.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move, a tap and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Tap (Tap.plain exactlyTwo), Effect.Untap exactlyTwo]) [False, True, False, False]
+    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move, a tap and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Tap (Tap.plain exactlyTwo), Effect.Untap (Untap.plain exactlyTwo)]) [False, True, False, False]
     -- A choice out of exile is not a battlefield question at any count, so the
     -- permanent opcodes refuse it and a move alone allows it.
     let exiled count = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Exile Set.empty CardSelection.ByChoice Set.empty)
     Spec.assertEqWith
       s
       "an exile choice is allowed by a move alone"
-      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (exiled (HowMany.UpTo Nothing)), Effect.Pair (exiled HowMany.one)])
+      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (Untap.plain (exiled (HowMany.UpTo Nothing))), Effect.Pair (exiled HowMany.one)])
       [False, True, True, True]
     -- Hanweir Battlements' "exile them": the source beside one chosen
     -- permanent, fenced by its member's question, and refused outside a move, a
@@ -3467,7 +3472,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "AllOf is refused outside a move, a play grant, a loop, a shuffle-in, a tap or an untap"
-      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap sourceAndOne, Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
+      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap (Untap.plain sourceAndOne), Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
       [False, False, False, False, True, True]
     -- A reveal's may be an AllOf (Psychotic Episode), but not one holding a
     -- from-among pick, which its shower would misread.
@@ -5293,6 +5298,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
     Spec.assertBool s (grants gates && not (offends gates)) "the real Talon Gates is accepted"
     Spec.assertBool s (offends bears {Face.specialActions = Face.specialActions gates}) "Grizzly Bears granting it is rejected"
+  -- Parun.Engine.Motivate.motivateCost and Parun.Engine.EndEffect.priceOf charge
+  -- the first cost they find.
+  Spec.it s "no card has two motivate or two ransom costs" $ do
+    ps <- S.allPrintings s corpus
+    let keywordsOn = Map.keysSet . Face.keywords
+        offends c = Foldable.any ((> 1) . Foldable.length) [KeywordEngine.motivateCosts (keywordsOn c), KeywordEngine.ransomCosts (keywordsOn c)]
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
+        free = Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []
+        also keyword c = c {Face.keywords = Map.insert keyword 1 (Face.keywords c)}
+    Spec.assertEqWith s "no card in the pool has two" (fmap (S.nameOf . Printing.card) offenders) []
+    goblin <- S.combinedFace <$> S.printingOf s registry "Lazier Goblin"
+    squid <- S.combinedFace <$> S.printingOf s registry "Squidnapper"
+    Spec.assertBool s (not (offends goblin || offends squid)) "the real Lazier Goblin and Squidnapper are accepted"
+    Spec.assertBool s (offends (also (Keyword.Motivate free) goblin)) "a second motivate cost is rejected"
+    Spec.assertBool s (offends (also (Keyword.Ransom free) squid)) "a second ransom is rejected"
   -- CR 310.4 / 210.1: a battle without a printed defense has nothing for CR
   -- 310.4b's intrinsic replacement to place; a non-battle with one carries a
   -- number no rule reads. Projection.intrinsicReplacementsOf leans on both

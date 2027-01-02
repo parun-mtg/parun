@@ -53,6 +53,7 @@ import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Stack as Stack
+import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
@@ -495,6 +496,7 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.PayAny as PayAny
@@ -651,6 +653,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TargetRestriction as TargetRestriction
+import qualified Parun.Types.TargetSelection as TargetSelection
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.TargetedSubject as TargetedSubject
@@ -682,6 +685,7 @@ import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.UntapRewrite as UntapRewrite
@@ -828,6 +832,7 @@ splitCard =
   Card.Type.MkCard
     { Card.Type.layout = Layout.Split,
       Card.Type.synthetic = False,
+      Card.Type.unCard = False,
       Card.Type.faces = waxFace :| [waneFace]
     }
 
@@ -877,6 +882,7 @@ cardSpec s = Spec.describe s "Card" $ do
           Card.Type.MkCard
             { Card.Type.layout = Layout.Normal,
               Card.Type.synthetic = False,
+              Card.Type.unCard = False,
               Card.Type.faces = wax :| [wane]
             }
         named = CardName.MkCardName . Text.pack
@@ -961,7 +967,7 @@ objectRefPositions :: [(String, Effect.Effect () (), [ObjectRef.ObjectRef])]
 objectRefPositions =
   let plainRiders = EntryRiders.defaultValue
       handChoice = ChosenCardInHand.MkChosenCardInHand (plantedPlayer "xh") (Filter.Type.And []) HowMany.one Nothing
-   in [ ("deal-damage", Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList [DamagePart.MkDamagePart (plantedRef "dd1") (Quantity.Type.Literal 1), DamagePart.MkDamagePart (plantedRef "dd2") (Quantity.Type.Literal 1)]) (Just (SlotName.MkSlotName (Text.pack "dd"))) (Just (plantedRef "dd3")) Nothing Nothing Nothing Nothing False), [plantedRef "dd1", plantedRef "dd2", plantedRef "dd3"]),
+   in [ ("deal-damage", Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList [DamagePart.MkDamagePart (plantedRef "dd1") (Quantity.Type.Literal 1), DamagePart.MkDamagePart (plantedRef "dd2") (Quantity.Type.Literal 1)]) (Just (SlotName.MkSlotName (Text.pack "dd"))) (Just (plantedRef "dd3")) Nothing Nothing Nothing Nothing False False), [plantedRef "dd1", plantedRef "dd2", plantedRef "dd3"]),
         ("modify-target", Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainKeyword Keyword.Flying) (plantedRef "mt") Nothing), [plantedRef "mt"]),
         ("restart-game", Effect.RestartGame (Just (plantedRef "rg")), [plantedRef "rg"]),
         ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup (Grouping.Piles (SlotName.MkSlotName (Text.pack "cg1") :| [SlotName.MkSlotName (Text.pack "cg2")])) (SlotName.MkSlotName (Text.pack "cg")) (Just (plantedRef "cg-about")) (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice), [plantedRef "cg1", plantedRef "cg2", plantedRef "cg-about"]),
@@ -1004,7 +1010,7 @@ objectRefPositions =
         ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) KindsPut.Every False (plantedRef "pk-ref") Nothing), [plantedRef "pk-among", plantedRef "pk-ref"]),
         ("put-counter-of-each-keyword", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KeywordsOn (KeywordDesignator.OfFamily KeywordFamily.Hexproof) (plantedRef "pw-among")) KindsPut.Every False (plantedRef "pw-ref") Nothing), [plantedRef "pw-among", plantedRef "pw-ref"]),
         ("tap", Effect.Tap (Tap.plain (plantedRef "ta")), [plantedRef "ta"]),
-        ("untap", Effect.Untap (plantedRef "un"), [plantedRef "un"]),
+        ("untap", Effect.Untap (Untap.plain (plantedRef "un")), [plantedRef "un"]),
         ("set-half-locked", Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked False False (plantedRef "hl")), [plantedRef "hl"]),
         ("unattach", Effect.Unattach (plantedRef "ua"), [plantedRef "ua"]),
         ("host", Effect.Host (plantedRef "ho"), [plantedRef "ho"]),
@@ -1042,7 +1048,7 @@ objectRefPositions =
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (PlayerRef.Relative PlayerRelation.You) (plantedRef "so")), [plantedRef "so"]),
         ("exchange-ownership", Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership (plantedRef "eo") (plantedRef "ep")), [plantedRef "eo", plantedRef "ep"]),
         ("exchange-card-zones", Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (plantedRef "ec") (ObjectRef.ChosenCardInHand handChoice)), [plantedRef "ec", ObjectRef.ChosenCardInHand handChoice]),
-        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc")) False (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedRef "oc"]),
+        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc")) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedRef "oc"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
@@ -1146,7 +1152,7 @@ playerRefPositions =
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
         ("choose-counter-kind", Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (Just (NonEmpty.singleton CounterKind.Shield)) (plantedPlayer "ck-chooser")), [plantedPlayer "ck-chooser"]),
-        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) False (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedPlayer "oc-caster"]),
+        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) (Just (OutsideOffer.Sideboard (plantedPlayer "oc-sideboard") Nothing)) (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedPlayer "oc-caster", plantedPlayer "oc-sideboard"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (plantedPlayer "gp-player") (plantedRef "gp-ref") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedPlayer "gp-player"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl-ref") (plantedPlayer "gl-player") False), [plantedPlayer "gl-player"]),
         -- CR 611.2a's reference nested in the DURATION rather than in a field of
@@ -1156,7 +1162,7 @@ playerRefPositions =
         -- join it in are the same ones slotsOf joins durationSlots in --
         -- ModifyTarget, BecomeCopy, Replace, the three prevention opcodes,
         -- RedirectDamage and this one.
-        ("arm-delayed-trigger", Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger (AbilityName.MkAbilityName (Text.pack "ad")) (Onset.FromNextTurnOf (Just (plantedPlayer "ad-onset"))) (Just (Duration.UntilPaid (UntilPaid.MkUntilPaid (plantedPlayer "ad-payer") (Cost.Type.MkCost Nothing [])))) Nothing (Just (Boon.MkBoon (plantedPlayer "ad-recipient") 1))), [plantedPlayer "ad-payer", plantedPlayer "ad-recipient", plantedPlayer "ad-onset"]),
+        ("arm-delayed-trigger", Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger (AbilityName.MkAbilityName (Text.pack "ad")) (Onset.FromNextTurnOf (Just (plantedPlayer "ad-onset"))) (Just (Duration.UntilPaid (UntilPaid.MkUntilPaid (plantedPlayer "ad-payer") (Just (Cost.Type.MkCost Nothing [])) Nothing))) Nothing (Just (Boon.MkBoon (plantedPlayer "ad-recipient") 1))), [plantedPlayer "ad-payer", plantedPlayer "ad-recipient", plantedPlayer "ad-onset"]),
         ("grant-play-from-exile-duration", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile (Duration.UntilEndOfNextTurnOf (plantedPlayer "gp-duration")) (plantedPlayer "gp-player") (plantedRef "gp-ref") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedPlayer "gp-duration", plantedPlayer "gp-player"]),
         -- CR 400.1's reference nested in the PLAYER EFFECT rather than in a field of
         -- the opcode -- the CR 601.3 / 305.1 / 702.170f permissions that name whose
@@ -1165,7 +1171,7 @@ playerRefPositions =
         -- there answers [] rather than failing to compile.
         ("affect-players-named", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Named (plantedPlayer "ap-named")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-named"]),
         ("affect-players-all-but", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.AllBut (plantedPlayer "ap-all-but")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-all-but"]),
-        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False)), [plantedPlayer "ap-cast"]),
+        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing)), [plantedPlayer "ap-cast"]),
         ("affect-players-play-lands-from", affecting (PlayerEffect.PlayLandsFrom (InZone.MkInZone Zone.Graveyard (plantedPlayer "ap-land"))), [plantedPlayer "ap-land"]),
         ("affect-players-plot-from", affecting (PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone (InZone.MkInZone Zone.Library (plantedPlayer "ap-plot")) (Filter.Type.And []))), [plantedPlayer "ap-plot"]),
         -- And an arm carrying none, so the traversal is shown answering nothing where
@@ -3645,6 +3651,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Deworded -> []
   Keyword.Nimble -> []
   Keyword.Thoughtweft -> []
+  Keyword.CommanderEnchantment -> []
   Keyword.LivingMetal -> []
   -- CR 702.16a's "[quality]", which every protection ability states, and CR
   -- 702.16n's exception, which Spectra Ward and White Ward state.
@@ -3734,6 +3741,9 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Extort -> []
   Keyword.Increment -> []
   Keyword.Infect -> []
+  Keyword.Squirrellink -> []
+  Keyword.Proliferatelink -> []
+  Keyword.Onionfect -> []
   -- CR 702.80a names no quality either: what it changes is where damage goes.
   Keyword.Wither -> []
   -- CR 702.82c's [quality] IS a card-written Filter (Caprichrome's artifacts).
@@ -3812,6 +3822,7 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.177a is payload-free: the rider it adds is the rules', and the ability
   -- it modifies is the CARD's own, so any Filter in it is swept there.
   Keyword.Exhaust -> []
+  Keyword.Spark -> []
   -- CR 702.142a is payload-free for rule 702.177a's reason: the two riders it
   -- adds are the rules', and the ability it modifies is the CARD's own.
   Keyword.Boast -> []
@@ -3911,6 +3922,8 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Craft crafting -> costFilters (Craft.cost crafting) <> (ExileMaterials.whichObjects (Craft.materials crafting) : ExileMaterials.oneEach (Craft.materials crafting))
   Keyword.Specialize specializing -> costFilters (Specialize.cost specializing)
   Keyword.Augment cost -> costFilters cost
+  Keyword.Motivate cost -> costFilters cost
+  Keyword.Ransom cost -> costFilters cost
   -- CR 702.47a's payload is a [quality] and a Cost, both printed.
   Keyword.Splice splicing -> Splice.onto splicing : costFilters (Splice.cost splicing)
 
@@ -4364,6 +4377,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.Convokers -> []
   Quantity.Type.ControlGained _ _ -> []
   Quantity.Type.PlayedBy _ -> []
+  Quantity.Type.MotivatedBy _ -> []
   Quantity.Type.DamageDealtThisTurn damage -> fmap ((,) Unframed) (Foldable.toList (ObjectDamage.by damage))
   -- CR 122.1's PER-PLAYER tally, whose kind is a Parun.Types.PlayerCounterKind --
   -- a disjoint domain from the object kinds, carrying no Keyword and so no
@@ -4483,7 +4497,7 @@ durationFilters duration =
   Foldable.concatMap conditionFilters (durationConditions duration)
     <> slotlessCost
       ( case duration of
-          Duration.UntilPaid untilPaid -> costFilters (UntilPaid.cost untilPaid)
+          Duration.UntilPaid untilPaid -> foldMap costFilters (UntilPaid.cost untilPaid)
           Duration.UntilEndOfTurn -> []
           Duration.Indefinite -> []
           Duration.Perpetual -> []
@@ -5021,6 +5035,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BearersTrigger e -> [BearersTrigger.bearers e]
   PlayerEffect.ControlledWhileSearching -> []
   PlayerEffect.BlocksFromPiles -> []
+  PlayerEffect.TargetsAtRandom -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures _ -> []
@@ -5925,6 +5940,7 @@ restrictionFilters restriction =
     <> Maybe.maybeToList (ManaRestriction.unlocks restriction)
     <> Maybe.maybeToList (ManaRestriction.turnsFaceUp restriction)
     <> Maybe.maybeToList (ManaRestriction.foretells restriction)
+    <> Maybe.maybeToList (ManaRestriction.resolutions restriction)
 
 -- The predicate a CR 106.6 rider carries. Prefixed, because `riderFilters`
 -- above is Parun.Types.EntryRiders, what a permanent enters WITH, which is
@@ -5992,7 +6008,7 @@ effectFilters effect = case effect of
   Effect.AttachTargetToEach (AttachTarget.MkAttachTarget _ f) -> [(AttachDestination, f)]
   -- The dealer is a SlotName and carries no Filter; a sweep of dealers is
   -- framed like a recipient's ref.
-  Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _ _) -> foldMap (frame SourceHostFramed . objectRefFilters) dealers <> foldMap (\part -> frame SourceHostFramed (objectRefFilters (DamagePart.ref part)) <> frame ResolutionAmountFramed (quantityFilters (DamagePart.quantity part))) parts
+  Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _ _ _) -> foldMap (frame SourceHostFramed . objectRefFilters) dealers <> foldMap (\part -> frame SourceHostFramed (objectRefFilters (DamagePart.ref part)) <> frame ResolutionAmountFramed (quantityFilters (DamagePart.quantity part))) parts
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification ref _) ->
     frame Unframed (durationFilters duration) <> frame Unframed (modificationFilters ResolutionAmountFramed modification) <> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChangeText x -> frame Unframed (durationFilters (ChangeText.duration x))
@@ -6299,7 +6315,7 @@ effectFilters effect = case effect of
   Effect.BindObjects payload -> frame SourceHostFramed (objectRefFilters (BindObjects.objects payload)) <> foldMap pickedActFilters (BindObjects.act payload)
   Effect.BindLeaders _ -> []
   Effect.Tap tap -> frame SourceHostFramed (objectRefFilters (Tap.ref tap))
-  Effect.Untap ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Untap untap -> frame SourceHostFramed (objectRefFilters (Untap.ref untap))
   Effect.Unattach ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
@@ -6422,6 +6438,7 @@ effectFilters effect = case effect of
   -- be (Projection.viewOfSpell).
   Effect.OfferCast offer ->
     frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer))
+      <> outsideTheGameFramed (foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard _ until_ -> Maybe.maybeToList until_) (OfferCast.outsideTheGame offer))
       <> slotlessCost (foldMap insteadFilters (CastOffer.payingInstead (OfferCast.offer offer)))
       <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))
       <> Foldable.concatMap quantityFilters (Resolve.repetitionQuantities (OfferCast.repetition offer))
@@ -6855,7 +6872,7 @@ faceFilters surveyed =
 -- A lint fixture built as a FACE, put back into the one-face card an
 -- Effect.Create's token payload has to be.
 oneFaced :: Face.Face Card.Type.Card -> Card.Type.Card
-oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
+oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
 
 -- CR 701.16a: do a face's Oracle text and its Create.investigate flags
 -- disagree, ability by ability? As many abilities outside reminder text say
@@ -8169,12 +8186,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Giant doctored to choose a second target proves the lint is not vacuous.
   Spec.it s "CR 601.2c no ability mixes a target drawn at random with a chosen one" $ do
     giant <- S.combinedFace <$> S.printingOf s registry "Scab-Clan Giant"
-    let selections modal = foldMap (Set.fromList . fmap TargetSlot.selection . Map.elems . Mode.targetSlots) (Modal.modes modal)
+    let selections modal = foldMap (Set.fromList . fmap (TargetSelection.drawn . TargetSlot.selection) . Map.elems . Mode.targetSlots) (Modal.modes modal)
         offending f = Foldable.any ((> 1) . Set.size . selections) (faceAndGrantedModals f)
-        beside slots = Map.union slots (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "second"))) (fmap (\slot -> slot {TargetSlot.selection = CardSelection.ByChoice}) slots))
+        beside slots = Map.union slots (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "second"))) (fmap (\slot -> slot {TargetSlot.selection = TargetSelection.ByChoice}) slots))
         doctored = giant {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.targetSlots = beside (Mode.targetSlots m)}) (Modal.modes (TriggeredAbility.modal a))}}) (Face.triggeredAbilities giant)}
         offenders = fmap fst (filter (anySurveyedOrMinted offending . snd) pool)
-    Spec.assertBool s (Foldable.any (Set.member CardSelection.AtRandom . selections) (faceAndGrantedModals giant) && not (offending giant)) "Scab-Clan Giant draws its one target at random, and is accepted"
+    Spec.assertBool s (Foldable.any (Set.member True . selections) (faceAndGrantedModals giant) && not (offending giant)) "Scab-Clan Giant draws its one target at random, and is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a second, chosen target"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 734.1 with CR 508.1g: a mana ability exerting an attacker exerted as it
@@ -8266,6 +8283,39 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = elves {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.cost = (ActivatedAbility.cost a) {Cost.Type.mana = Just (ManaCost.MkManaCost [colorless])}}) (Face.activatedAbilities elves)}
     Spec.assertBool s (not (offending elves)) "Llanowar Elves is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a mana ability costing {C}"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
+  -- A mana ability's payment never says it could make a token
+  -- (ManaNarrowing.makesTokens), so Mishra's Toy Workshop's mana could not pay
+  -- one that did.
+  Spec.it s "CR 106.6 no card writes a mana ability that costs mana and makes a token" $ do
+    elves <- S.combinedFace <$> S.printingOf s registry "Llanowar Elves"
+    foundry <- S.combinedFace <$> S.printingOf s registry "Retrofitter Foundry"
+    let costsMana ability = Foldable.any (not . Foldable.null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost ability))
+        makes f ability = ManaAbility.isManaAbility ability && costsMana ability && TokenMaking.abilityMakesTokens (Face.delayedAbilities (ownFace f)) Nothing ability
+        offending f = Foldable.any (makes f) (Face.activatedAbilities (ownFace f) <> grantedActivatedAbilities f)
+        effects = Foldable.concatMap (Modal.allEffects . ActivatedAbility.modal) (Face.activatedAbilities elves <> take 1 (drop 1 (Face.activatedAbilities foundry)))
+        doctored = foundry {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.modal = Mint.oneMode (Seq.fromList effects)}) (take 1 (Face.activatedAbilities foundry))}
+    Spec.assertBool s (not (offending elves) && not (offending foundry)) "Llanowar Elves and Retrofitter Foundry are accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches the one's mana and the other's Servo for {3}"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
+  -- Parun.Engine.Mana.producing opens on an ability that uses the stack as it
+  -- resolves, when its cost is long paid.
+  Spec.it s "CR 605.1a no card writes an activated ability using the stack that costs life and adds mana" $ do
+    gods <- S.combinedFace <$> S.printingOf s registry "Priest of Forgotten Gods"
+    let paysLife component = case component of
+          CostComponent.PayLife _ -> True
+          _ -> False
+        isPhyrexian symbol = case symbol of
+          ManaSymbol.Phyrexian _ -> True
+          ManaSymbol.HybridPhyrexian _ -> True
+          _ -> False
+        costsLife cost = Foldable.any paysLife (Cost.Type.components cost) || Foldable.any (Foldable.any isPhyrexian . ManaCost.unwrap) (Cost.Type.mana cost)
+        adds ability = Foldable.any (Maybe.isJust . ManaAbility.manaProduced) (Modal.allEffects (ActivatedAbility.modal ability))
+        offending f = Foldable.any (\a -> not (ManaAbility.isManaAbility a) && adds a && costsLife (ActivatedAbility.cost a)) (Face.activatedAbilities (ownFace f) <> grantedActivatedAbilities f)
+        life = CostComponent.PayLife (CostAmount.Fixed 1)
+        doctored = gods {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.cost = (ActivatedAbility.cost a) {Cost.Type.components = life : Cost.Type.components (ActivatedAbility.cost a)}}) (Face.activatedAbilities gods)}
+    Spec.assertBool s (not (offending gods)) "Priest of Forgotten Gods is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches its ability costing life"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
   -- Unprinted: a ManaProducer.SpellOrAbility row resizing, scaling,
   -- offering a color choice, reading a chosen color or keyed to an amount. Replacement.resolutionUnit
@@ -9086,7 +9136,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
      in Spec.assertEqWith
           s
           "the dealer slot is read"
-          (Map.keysSet (Resolve.slotsOf (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Type.Literal 3))) (Just ghost) Nothing Nothing Nothing Nothing Nothing False))))
+          (Map.keysSet (Resolve.slotsOf (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Type.Literal 3))) (Just ghost) Nothing Nothing Nothing Nothing Nothing False False))))
           (Set.singleton ghost)
   -- CR 608.2c: a group anchor's pool can range over a slot (Creeping Dread's
   -- "the card you discarded"), a read the same lint has to reach.

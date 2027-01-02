@@ -32,7 +32,6 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.AttackedBy as AttackedBy
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
@@ -70,6 +69,7 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TargetSelection as TargetSelection
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
@@ -969,7 +969,7 @@ targetDamaged =
           ( Grammar.choice
               [ Grammar.exactly "target opponent or planeswalker" (TargetSlot.required Pool.AnyTarget (Just opponentOrPlaneswalker)),
                 Grammar.exactly "target opponent, creature an opponent controls, or planeswalker an opponent controls" (TargetSlot.required Pool.AnyTarget (Just (Filter.Or [opponent, Filter.And [Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Planeswalker], Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]]))),
-                Grammar.exactly "any target chosen at random" (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.selection = CardSelection.AtRandom},
+                Grammar.exactly "any target chosen at random" (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.selection = TargetSelection.AtRandom},
                 Grammar.exactly "any target" (TargetSlot.required Pool.AnyTarget Nothing),
                 Grammar.exactly "any target that was dealt damage this turn" (TargetSlot.required Pool.AnyTarget (Just (Past.damaged Nothing Nothing False))),
                 Grammar.embed (TargetSlot.required Pool.AnyTarget . Just . Filter.Not) (\t -> case TargetSlot.filter t of Just (Filter.Not f) -> Just f; _ -> Nothing) (let noun = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular) in Grammar.choice [Grammar.before "any target that isn't a " noun, Scope.rarely (Grammar.before "any target that isn't an " noun)]),

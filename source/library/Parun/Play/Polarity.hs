@@ -226,6 +226,8 @@ enchanted affected =
    in case affected of
         Affected.Attached -> True
         Affected.Matching condition -> hosting condition
+        -- Commander enchantment's, which follows its creature between zones.
+        Affected.MatchingAnywhere condition -> hosting condition
         _ -> False
 
 -- | Every effect a face's spell, activated and triggered abilities carry out.

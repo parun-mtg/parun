@@ -35,6 +35,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SoleDesignation as SoleDesignation
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
@@ -59,13 +60,13 @@ data Modification ability
     GainCastingPermission CastingPermission.CastingPermission
   | -- | Layer 6, CR 613.1f: gains a whole quoted ability, the gaining object its source (CR 113.7).
     GainAbility ability
-  | -- | Layer 6, CR 613.1f / 702.165a: gains the source's abilities below backup, so not these.
+  | -- | Layer 6, CR 613.1f / 702.165a: gains the non-backup abilities a backup ability shares.
     --
     -- Expanded as the ability resolves into one GainKeyword or GainAbility per
     -- copiable ability (CR 702.165d), so this arm never reaches
     -- Parun.Engine.Projection (data/scenarios/keyword-trigger's CR 702.165a
     -- scenarios).
-    GainAbilitiesOfSource (Set.Set Keyword.Keyword)
+    GainAbilitiesOfSource SourceAbilities.SourceAbilities
   | -- | Layer 6, CR 613.1f: gains the triggered or activated ability this effect is written inside.
     --
     -- Expanded as the ability resolves, as GainAbilitiesOfSource is, into a

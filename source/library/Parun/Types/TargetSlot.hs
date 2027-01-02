@@ -3,7 +3,6 @@
 module Parun.Types.TargetSlot where
 
 import qualified Numeric.Natural as Natural
-import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.IllegalTarget as IllegalTarget
@@ -17,6 +16,7 @@ import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TargetSelection as TargetSelection
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
 
@@ -55,8 +55,8 @@ data TargetSlot = MkTargetSlot
     --
     -- (Enthralling Hold's ruling, 2020-06-23)
     asCast :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | CR 601.2c: whether the chooser names the targets or randomness does among the legal ones.
-    selection :: CardSelection.CardSelection,
+    -- | CR 601.2c: whether the chooser names the targets or randomness does, and how it draws.
+    selection :: TargetSelection.TargetSelection,
     -- | CR 608.2b: whether this slot counts toward "all its targets are now illegal".
     illegal :: IllegalTarget.IllegalTarget
   }
@@ -64,20 +64,20 @@ data TargetSlot = MkTargetSlot
 
 -- The ordinary "target creature" slot: exactly one recipient.
 required :: Pool.Pool -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot
-required p f = MkTargetSlot p f (SlotCount.Printed TargetCount.one) Nothing Nothing Nothing Nothing DivisionBound.Exactly Nothing Nothing Nothing CardSelection.ByChoice IllegalTarget.Removes
+required p f = MkTargetSlot p f (SlotCount.Printed TargetCount.one) Nothing Nothing Nothing Nothing DivisionBound.Exactly Nothing Nothing Nothing TargetSelection.ByChoice IllegalTarget.Removes
 
 -- CR 115.6 / 601.2c: "up to N targets", the empty answer included.
 upTo :: Natural.Natural -> Pool.Pool -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot
-upTo n p f = MkTargetSlot p f (SlotCount.Printed (TargetCount.upTo n)) Nothing Nothing Nothing Nothing DivisionBound.Exactly Nothing Nothing Nothing CardSelection.ByChoice IllegalTarget.Removes
+upTo n p f = MkTargetSlot p f (SlotCount.Printed (TargetCount.upTo n)) Nothing Nothing Nothing Nothing DivisionBound.Exactly Nothing Nothing Nothing TargetSelection.ByChoice IllegalTarget.Removes
 
 -- CR 601.2c: "any number of target ...", bounded only by the board's
 -- candidates.
 anyNumber :: Pool.Pool -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot
-anyNumber p f = MkTargetSlot p f (SlotCount.Printed TargetCount.anyNumber) Nothing Nothing Nothing Nothing DivisionBound.Exactly Nothing Nothing Nothing CardSelection.ByChoice IllegalTarget.Removes
+anyNumber p f = MkTargetSlot p f (SlotCount.Printed TargetCount.anyNumber) Nothing Nothing Nothing Nothing DivisionBound.Exactly Nothing Nothing Nothing TargetSelection.ByChoice IllegalTarget.Removes
 
 -- CR 601.2b / CR 601.2c: a slot taking exactly the X the caster announced.
 announcedX :: Pool.Pool -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot
-announcedX p f = MkTargetSlot p f SlotCount.AnnouncedX Nothing Nothing Nothing Nothing DivisionBound.Exactly Nothing Nothing Nothing CardSelection.ByChoice IllegalTarget.Removes
+announcedX p f = MkTargetSlot p f SlotCount.AnnouncedX Nothing Nothing Nothing Nothing DivisionBound.Exactly Nothing Nothing Nothing TargetSelection.ByChoice IllegalTarget.Removes
 
 -- CR 601.2c: the same slot with the computed bound its Filter compares against.
 withAmount :: Quantity.Quantity -> TargetSlot -> TargetSlot

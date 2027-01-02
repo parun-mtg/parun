@@ -5222,6 +5222,7 @@ filterReads f = case f of
   Filter.Type.IsCard -> Set.empty
   -- No Modification writes CR 903.3's designation.
   Filter.Type.IsCommander -> Set.empty
+  Filter.Type.IsUnCard -> Set.empty
   -- CR 113.3's two kinds are told apart by Parun.Types.Source, which no
   -- Modification writes.
   Filter.Type.IsActivatedAbility _ -> Set.empty
@@ -5284,6 +5285,7 @@ filterReads f = case f of
   Filter.Type.IsPreparedSpell -> Set.empty
   -- CR 700.2: the modes a spell prints and was cast with, no layer's Aspect.
   Filter.Type.IsModal -> Set.empty
+  Filter.Type.WouldCounterSpell -> Set.empty
   -- CR 716.2b / 721.2b / 723.2b: a copiable value, IsPrototyped's reason.
   Filter.Type.HasInsetFrame _ -> Set.empty
   -- CR 701.54b: a designation (Object.ringBearerFor), which no Modification
@@ -5489,6 +5491,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsToken -> False
   Filter.Type.IsCard -> False
   Filter.Type.IsCommander -> False
+  Filter.Type.IsUnCard -> False
   Filter.Type.IsActivatedAbility _ -> False
   Filter.Type.IsAbility -> False
   Filter.Type.IsEmblem -> False
@@ -5508,6 +5511,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsPrototyped -> False
   Filter.Type.IsPreparedSpell -> False
   Filter.Type.IsModal -> False
+  Filter.Type.WouldCounterSpell -> False
   Filter.Type.HasInsetFrame _ -> False
   Filter.Type.IsRingBearer -> False
   Filter.Type.IsPaired -> False
@@ -5853,6 +5857,7 @@ quantityReads q = case q of
   Quantity.Type.Convokers -> Set.empty
   Quantity.Type.ControlGained _ _ -> Set.empty
   Quantity.Type.PlayedBy _ -> Set.empty
+  Quantity.Type.MotivatedBy _ -> Set.empty
   Quantity.Type.DamageDealtThisTurn _ -> Set.empty
   Quantity.Type.OpponentsAttacked _ _ -> Set.empty
   Quantity.Type.AttackersDeclaredThisTurn _ -> Set.empty

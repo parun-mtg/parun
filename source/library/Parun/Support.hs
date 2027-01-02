@@ -767,6 +767,7 @@ playLandAnswer p = case p of
           A.Activate _ _ -> False
           A.DiscardFromHand _ -> False
           A.PerformAsASorcery _ -> False
+          A.Motivate _ -> False
           A.TurnConspiracyFaceUp _ -> False
           A.Plot {} -> False
           A.Foretell _ -> False
@@ -1846,6 +1847,7 @@ isCastOf oid action = case action of
   A.Unlock _ _ -> False
   A.DiscardFromHand _ -> False
   A.PerformAsASorcery _ -> False
+  A.Motivate _ -> False
   A.TurnConspiracyFaceUp _ -> False
   A.Plot {} -> False
   A.Foretell _ -> False
@@ -2043,6 +2045,7 @@ stubView table oid =
                 Filter.token = False,
                 Filter.isCard = False,
                 Filter.commander = False,
+                Filter.unCard = False,
                 Filter.startingDeckOf = Nothing,
                 Filter.activatedAbility = Nothing,
                 Filter.activationCost = Nothing,
@@ -2081,6 +2084,7 @@ stubView table oid =
                 Filter.prototyped = False,
                 Filter.preparedSpell = False,
                 Filter.modesChosen = Nothing,
+                Filter.countersSpell = False,
                 Filter.castOrdinal = Nothing,
                 Filter.insetFrames = Set.empty,
                 Filter.manaSpentTagColors = Map.empty,

@@ -443,6 +443,7 @@ communeWithLavaSpec s registry =
                       Nothing
                       Nothing
                       False
+                      False
                   )
           Spec.assertEqWith
             s

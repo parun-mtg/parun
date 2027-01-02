@@ -205,6 +205,7 @@ printed self keyword = case keyword of
   Keyword.Deworded -> [Text.pack "Deworded"]
   Keyword.Nimble -> [Text.pack "Nimble"]
   Keyword.Thoughtweft -> [Text.pack "Thoughtweft"]
+  Keyword.CommanderEnchantment -> [Text.pack "Commander enchantment"]
   Keyword.LivingMetal -> [Text.pack "Living metal"]
   Keyword.MoreThanMeetsTheEye c -> Cost.keyworded self (keywordWord self) (Text.pack "More Than Meets the Eye") c
   Keyword.Protection p -> case Protection.spares p of
@@ -326,6 +327,9 @@ printed self keyword = case keyword of
   Keyword.Annihilator n -> counted "Annihilator" n
   Keyword.LevelUp c -> Cost.keyworded self (keywordWord self) (Text.pack "Level up") c
   Keyword.Infect -> [Text.pack "Infect"]
+  Keyword.Squirrellink -> [Text.pack "Squirrellink"]
+  Keyword.Proliferatelink -> [Text.pack "Proliferatelink"]
+  Keyword.Onionfect -> [Text.pack "Onionfect"]
   Keyword.BattleCry -> [Text.pack "Battle cry"]
   Keyword.LivingWeapon -> [Text.pack "Living weapon"]
   Keyword.Undying -> [Text.pack "Undying"]
@@ -379,6 +383,8 @@ printed self keyword = case keyword of
   Keyword.Aftermath -> [Text.pack "Aftermath"]
   Keyword.Embalm c -> Cost.keyworded self (keywordWord self) (Text.pack "Embalm") c
   Keyword.Augment c -> Cost.keyworded self (keywordWord self) (Text.pack "Augment") c
+  Keyword.Motivate c -> Cost.keyworded self (keywordWord self) (Text.pack "Motivate") c
+  Keyword.Ransom c -> Cost.keyworded self (keywordWord self) (Text.pack "Ransom") c
   Keyword.Eternalize c -> Cost.keyworded self (keywordWord self) (Text.pack "Eternalize") c
   Keyword.Afflict n -> [numbered "Afflict" n]
   Keyword.Ascend -> [Text.pack "Ascend"]
@@ -441,6 +447,7 @@ printed self keyword = case keyword of
     text <- Cost.cost self (keywordWord self) (Impending.cost i)
     [numbered "Impending" (Impending.counters i) <> Text.pack "\8212" <> text]
   Keyword.Exhaust -> [Text.pack "Exhaust"]
+  Keyword.Spark -> [Text.pack "Spark"]
   Keyword.Boast -> [Text.pack "Boast"]
   Keyword.PowerUp -> [Text.pack "Power-up"]
   Keyword.ClassLevel {} -> []
@@ -664,6 +671,7 @@ standalone =
     Keyword.Deworded,
     Keyword.Nimble,
     Keyword.Thoughtweft,
+    Keyword.CommanderEnchantment,
     Keyword.LivingMetal,
     Keyword.Reach,
     Keyword.Shroud,
@@ -695,6 +703,9 @@ standalone =
     Keyword.Exalted,
     Keyword.Cascade,
     Keyword.Infect,
+    Keyword.Squirrellink,
+    Keyword.Proliferatelink,
+    Keyword.Onionfect,
     Keyword.BattleCry,
     Keyword.LivingWeapon,
     Keyword.Undying,
@@ -740,6 +751,7 @@ standalone =
     Keyword.SpaceSculptor,
     Keyword.Spree,
     Keyword.Exhaust,
+    Keyword.Spark,
     Keyword.Boast,
     Keyword.PowerUp,
     Keyword.Forecast,
@@ -853,6 +865,8 @@ costedKeywords =
     Keyword.Escalate,
     Keyword.Embalm,
     Keyword.Augment,
+    Keyword.Motivate,
+    Keyword.Ransom,
     Keyword.Eternalize,
     Keyword.Spectacle,
     Keyword.Escape,

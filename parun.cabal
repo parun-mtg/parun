@@ -332,6 +332,8 @@ library
     Parun.Codec.BecameTappedSpec
     Parun.Codec.BecameTarget
     Parun.Codec.BecameUnattached
+    Parun.Codec.BecameUntapped
+    Parun.Codec.BecameUntappedSpec
     Parun.Codec.BecomeCopy
     Parun.Codec.BecomeCopySpec
     Parun.Codec.BecomesBlocked
@@ -1576,6 +1578,8 @@ library
     Parun.Codec.OutsideCardSpec
     Parun.Codec.OutsideDestination
     Parun.Codec.OutsideDestinationSpec
+    Parun.Codec.OutsideOffer
+    Parun.Codec.OutsideOfferSpec
     Parun.Codec.OutsidePick
     Parun.Codec.OutsidePickSpec
     Parun.Codec.OwnedZone
@@ -2055,6 +2059,8 @@ library
     Parun.Codec.SlotStepSpec
     Parun.Codec.SoleDesignation
     Parun.Codec.SoleDesignationSpec
+    Parun.Codec.SourceAbilities
+    Parun.Codec.SourceAbilitiesSpec
     Parun.Codec.SourceChoices
     Parun.Codec.SourceChoicesSpec
     Parun.Codec.SourceDealtDamage
@@ -2187,6 +2193,8 @@ library
     Parun.Codec.TargetedSubjectSpec
     Parun.Codec.TargetRestriction
     Parun.Codec.TargetRestrictionSpec
+    Parun.Codec.TargetSelection
+    Parun.Codec.TargetSelectionSpec
     Parun.Codec.TargetSlot
     Parun.Codec.TargetSlotSpec
     Parun.Codec.TargetStance
@@ -2282,6 +2290,7 @@ library
     Parun.Codec.UndesignateSpec
     Parun.Codec.Undoing
     Parun.Codec.UndoingSpec
+    Parun.Codec.Untap
     Parun.Codec.UntapHold
     Parun.Codec.UntapHoldSpec
     Parun.Codec.UntapR
@@ -2292,6 +2301,7 @@ library
     Parun.Codec.UntapRSpec
     Parun.Codec.UntapScope
     Parun.Codec.UntapScopeSpec
+    Parun.Codec.UntapSpec
     Parun.Codec.Untargetable
     Parun.Codec.UntargetableSpec
     Parun.Codec.UntilPaid
@@ -2575,6 +2585,7 @@ library
     Parun.Engine.Mint
     Parun.Engine.Modal
     Parun.Engine.Monarch
+    Parun.Engine.Motivate
     Parun.Engine.MoveDuration
     Parun.Engine.Mulligan
     Parun.Engine.NamesApart
@@ -2654,6 +2665,7 @@ library
     Parun.Engine.TextWord
     Parun.Engine.Throwing
     Parun.Engine.TimeTravel
+    Parun.Engine.TokenMaking
     Parun.Engine.Turn
     Parun.Engine.TurnEffect
     Parun.Engine.UntapRestriction
@@ -3057,6 +3069,7 @@ library
     Parun.Test.FlagSpec
     Parun.Test.Runner
     Parun.Test.RunnerSpec
+    Parun.TokenMakingSpec
     Parun.TransformSpec
     Parun.TriggerSpec
     Parun.Trustworthy.Directory
@@ -3206,6 +3219,7 @@ library
     Parun.Types.BecameTapped
     Parun.Types.BecameTarget
     Parun.Types.BecameUnattached
+    Parun.Types.BecameUntapped
     Parun.Types.BecomeCopy
     Parun.Types.BecomesBlocked
     Parun.Types.BecomesTapState
@@ -3854,6 +3868,7 @@ library
     Parun.Types.ManaCostSource
     Parun.Types.ManaCount
     Parun.Types.ManaFilter
+    Parun.Types.ManaFrame
     Parun.Types.ManaInstead
     Parun.Types.ManaNarrowing
     Parun.Types.ManaOption
@@ -3988,6 +4003,7 @@ library
     Parun.Types.OutsideCard
     Parun.Types.OutsideDestination
     Parun.Types.OutsideObject
+    Parun.Types.OutsideOffer
     Parun.Types.OutsidePick
     Parun.Types.OwedDraw
     Parun.Types.OwnedZone
@@ -4313,6 +4329,7 @@ library
     Parun.Types.Snapshots
     Parun.Types.SoleDesignation
     Parun.Types.Source
+    Parun.Types.SourceAbilities
     Parun.Types.SourceChoices
     Parun.Types.SourceDealtDamage
     Parun.Types.SourceLink
@@ -4399,6 +4416,7 @@ library
     Parun.Types.TargetCount
     Parun.Types.TargetedSubject
     Parun.Types.TargetRestriction
+    Parun.Types.TargetSelection
     Parun.Types.TargetSlot
     Parun.Types.TargetStance
     Parun.Types.TeamId
@@ -4472,6 +4490,7 @@ library
     Parun.Types.Undoing
     Parun.Types.UnlistedSubtype
     Parun.Types.UnlistedSupertype
+    Parun.Types.Untap
     Parun.Types.UntapHold
     Parun.Types.UntapR
     Parun.Types.UntapRestriction
