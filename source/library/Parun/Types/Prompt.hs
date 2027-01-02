@@ -207,6 +207,12 @@ data Prompt r where
   -- unclamped, CR 706.2 clamping nothing before the last modifier; no amount
   -- moves the planar die's face (CR 901.9d).
   AdjustDieRoll :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Either PlanarDieFace.PlanarDieFace Integer) -> Natural.Natural -> NonEmpty.NonEmpty RollAdjustment.RollAdjustment -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
+  -- | CR 706.2: on which die, by index, a number is put in place of the result, and which, by index.
+  --
+  -- Nothing declines. The object is the one stating the swap; each number is
+  -- its base power or toughness, which takes the result in exchange
+  -- (CR 701.12g), or a result stored on it (CR 706.8a).
+  SwapDieRoll :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Integer -> NonEmpty.NonEmpty (Maybe Measure.Measure, Integer) -> Prompt (Maybe (Natural.Natural, Natural.Natural))
   -- | CR 706.2b: which competing modifier the roller applies next, an index into the candidates.
   --
   -- Each is the object stating it and the die it reaches, by its place in the

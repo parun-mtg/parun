@@ -203,6 +203,7 @@ import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.ThrownBeside as ThrownBeside
+import qualified Parun.Types.ThrownDie as ThrownDie
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerSource as TriggerSource
@@ -1284,21 +1285,20 @@ rollOne runSubgame pid sides = do
 -- CR 706.6 ignore and `perDie` its own modifier (CR 706.2). Records nothing but
 -- the rerolls: each caller records its own events.
 --
--- Answers what the INSTRUCTION reads; each kept die's thrower, beside the
--- natural result of the die's first roll with its thrower, none where a coin
--- gave it; and what was actually ROLLED, which is what a caller records. The
+-- Answers what the INSTRUCTION reads; each kept die's own numbers; and what was
+-- actually ROLLED, which is what a caller records. The
 -- first and last part where Pokey, the Scallywagg replaced the roll (CR 614.6):
 -- a coin flipped instead reads as 1 or 20 and rolls nothing, and a roll
 -- standing for that flip is recorded as rolled and read back through the face
 -- it is, or nothing where it was neither.
-throwDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])
+throwDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])
 throwDice runSubgame controller sides named ignore perDie = do
   throw <- proposeDice runSubgame controller sides named ignore perDie
   Foldable.fold . Maybe.listToMaybe <$> Throwing.together [throw]
 
 -- | `throwDice` in steps, for the dice several players throw at once
 -- (CR 608.2f): the outer settles CR 614's loop, the inner lands the dice.
-proposeDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])))
+proposeDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])))
 proposeDice runSubgame controller sides named ignore perDie = do
   settled <- Event.proposeDiceRoll (reflipWindow runSubgame) controller sides named ignore
   pure $ case settled of
@@ -1306,7 +1306,7 @@ proposeDice runSubgame controller sides named ignore perDie = do
       let events = fmap snd flipped
       flipping <- State.gets (\gs -> Event.flipAct gs events)
       Foldable.for_ (events <> Foldable.toList flipping) (State.modify' . Event.recordEvent)
-      pure (fmap fst flipped, fmap (const (controller, [])) flipped, [])
+      pure (fmap fst flipped, fmap (const (ThrownDie.MkThrownDie {ThrownDie.thrower = controller, ThrownDie.first = [], ThrownDie.natural = Nothing})) flipped, [])
     Right roll ->
       -- A roll standing for Pokey's flip throws with no modifier of the
       -- instruction's own: the flip named none.
@@ -1418,7 +1418,7 @@ settledSlots closed held slots =
 -- is the action; the offers, CR 706.6's ignore and the adjustments are the
 -- steps it leaves (LandedThrow), so dice another player throws at the same time
 -- have landed by then.
-throwSettled :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game Integer -> Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])]))
+throwSettled :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game Integer -> Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [ThrownDie.ThrownDie]))
 throwSettled runSubgame roll perDie = do
   let controller = Throw.thrower roll
       sides = sidesOf (Throw.kind roll)
@@ -1454,10 +1454,11 @@ throwSettled runSubgame roll perDie = do
       -- is why it is recorded late, over the board it came up on
       -- (`recordRerolls`).
       --
-      -- Answers each die's natural result with the player who THREW it, the
-      -- face of the die's first roll with its thrower, none where a coin gave
-      -- it, and the die's rerolls not yet recorded, each with its own natural
-      -- result. Each roll is read at the face it came up
+      -- Answers each die's natural result, repeated where no coin gave it, with
+      -- the player who THREW it, the face of the die's first roll with its
+      -- thrower, none where a coin gave it, and the die's rerolls not yet
+      -- recorded, each with its own natural result. Each roll is read at the
+      -- face it came up
       -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md). The
       -- static offers and the activations in the window below compete in the
       -- one step.
@@ -1474,7 +1475,7 @@ throwSettled runSubgame roll perDie = do
             <> faces,
           pending
         )
-      closed (_, thrower, natural, _, finish) = finish (thrower, natural, [], [])
+      closed (byNumber, thrower, natural, _, finish) = finish (thrower, (natural, Monad.guard byNumber *> Just natural), [], [])
       -- The standing offers over one open die, each tagged with the die's place
       -- and natural result. A declined candidate is not asked again over the
       -- same die, nor is another stating the same question.
@@ -1577,7 +1578,7 @@ throwSettled runSubgame roll perDie = do
       -- What every die of the roll shows now, in roll order, for the seat
       -- deciding on one of them. Defensive: no slot at all shows the die the
       -- offer reaches.
-      shownDice natural slots = Maybe.fromMaybe (showing natural :| []) (NonEmpty.nonEmpty (fmap (showing . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
+      shownDice natural slots = Maybe.fromMaybe (showing natural :| []) (NonEmpty.nonEmpty (fmap (showing . either (\(_, (number, _), _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
       -- The places with each die asked for rerolled by the player asking, in
       -- order. A die is asked for by its place as the window opened: `origins`
       -- holds that of each die now standing, a reroll's dice taking the place
@@ -1657,7 +1658,7 @@ throwSettled runSubgame roll perDie = do
       rethrow by key count =
         let -- Defensive: a short answer is filled with a die of 1.
             padded filler xs = take (Natural.toIntSaturating count) (xs <> repeat filler)
-            rerolled stamp again face (thrower, natural, faces, pending) = (thrower, readBack again natural, [], pending <> foldMap (\(came, landed) -> (stamp, key, Right (by, came), landed) : fmap (\(who, shown) -> (stamp, Nothing, Left (Common.naturalResult sides who shown), landed)) faces) face)
+            rerolled stamp again face (thrower, (natural, shown), faces, pending) = (thrower, (readBack again natural, shown), [], pending <> foldMap (\(up, landed) -> (stamp, key, Right (by, up), landed) : fmap (\(who, came) -> (stamp, Nothing, Left (Common.naturalResult sides who came), landed)) faces) face)
          in do
               -- Tells this reroll apart from the roll's others where a CR 706.6
               -- tie asks between dice carrying them (`asOption`).
@@ -1683,7 +1684,7 @@ throwSettled runSubgame roll perDie = do
                   | Foldable.all (== 1) (Throw.units again) && Throw.ignored again == 0 && Foldable.null (Throw.ignoredAtWill again) && not (Throw.instead again) -> do
                       faces <- traverse (const (fmap faceOf (Game.ask (Prompt.RollDie sides)))) (Foldable.toList (Throw.units again))
                       landed <- State.gets Trigger.battlefieldCandidates
-                      pure (padded (DoneDie (by, 1, [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (readFace face, landed)))) faces))
+                      pure (padded (DoneDie (by, (1, Nothing), [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (readFace face, landed)))) faces))
                 Right again -> do
                   (thrownFaces, landed, dice) <- throwing again
                   -- `count` kept: every die a row adds comes with an ignore. A
@@ -1701,7 +1702,7 @@ throwSettled runSubgame roll perDie = do
                   -- roll.
                   let keeping done = do
                         kept <- settling False again (pure 0) thrownFaces landed done
-                        pure (padded (by, 1, [], []) (fmap (\((total, thrower, faces, pending), face) -> rerolled stamp again face (thrower, Integer.toNaturalSaturating total, faces, pending)) kept))
+                        pure (padded (by, (1, Nothing), [], []) (fmap (\((total, thrower, faces, pending), (face, shown)) -> rerolled stamp again face (thrower, (Integer.toNaturalSaturating total, shown), faces, pending)) kept))
                   pure [RerolledDice dice keeping]
       -- CR 706.1's event for each reroll a kept die carries, once the roll's
       -- own CR 706.6 ignore is done: an ignored die's rerolls never happened
@@ -1762,7 +1763,7 @@ throwSettled runSubgame roll perDie = do
         Foldable.for_ (groups Set.empty pending <> flips) $ \(event, landed) ->
           State.modify' (Event.recordEventOver landed event)
       planarRolled by face = GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by face PlanarRollCause.Instruction Nothing)
-      rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, 1, [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural.Type.Natural))
+      rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, (1, Nothing), [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural.Type.Natural))
       readBack again natural = if Throw.instead again then maybe natural Event.resultOfFace (Event.faceOfResult natural) else natural
       -- Whether an offer can still go through; an activation passes the gate a
       -- priority activation takes.
@@ -1785,16 +1786,25 @@ throwSettled runSubgame roll perDie = do
       -- over the number that left (`waiting`). The budget and the cost are
       -- re-read before each question.
       --
+      -- A swap is taken among them, in the order the roller picks
+      -- (docs/decisions/when-a-result-is-exchanged-or-replaced-by-a-stored-one.md),
+      -- and reaches no planar die (CR 706.7). It stands while it has a number to
+      -- give, and is taken once a roll (Vedalken Squirrel-Whacker's ruling).
+      --
+      -- Unprinted: a permanent with this offer and several results stored on it,
+      -- each of which would be a use of its own.
+      --
       -- What nobody is asked about (CR 706.2a) moves every result first, sums
       -- commuting, so the numbers shown are what a choice is made over.
       --
       -- Unprinted: a mana cost here, whose window would want the roll open as a
       -- reroll's does. Parun.CardSpec's "CR 706.2a no card writes an increase or
-      -- decrease of a die roll with a mana cost" keeps it out of card data.
+      -- decrease of a die roll with a mana cost, or a swap with any" keeps it out
+      -- of card data.
       adjusting results = do
         modifiers <- Dice.modifiersFor controller
         gs <- State.get
-        adjustingThrough (fmap (\(stated, offer, shift) -> (payerOf gs stated, stated, (offer, shift, []))) (Dice.adjustOffers sides modifiers)) [] (if numbered then fmap (+ Dice.mandatoryShift sides modifiers) results else results)
+        adjustingThrough (fmap (\(stated, offer, how) -> (payerOf gs stated, stated, (offer, how, []))) (Dice.adjustOffers numbered sides modifiers)) [] (if numbered then fmap (+ Dice.mandatoryShift sides modifiers) results else results)
       -- An offer with no budget stands once for each die (Xenosquirrels), each
       -- carrying the places of the dice it has moved
       -- (xenosquirrels-moves-each-die-of-a-roll-once).
@@ -1802,12 +1812,25 @@ throwSettled runSubgame roll perDie = do
         Nothing -> pure results
         Just shown -> do
           gs <- State.get
-          let standing (payer, stated, (offer, _, _)) = Dice.withinLimit gs payer stated offer && payable gs payer stated (ModifiedRoll.cost offer)
+          let standing (payer, stated, (offer, how, _)) = Dice.withinLimit gs payer stated offer && payable gs payer stated (ModifiedRoll.cost offer) && either (not . Foldable.null . Dice.swapNumbers sides stated gs) (const True) how
               (up, idle) = List.partition standing offers
           picked <- Dice.pickModifier controller (const Nothing) up
           case picked of
             Nothing -> pure results
-            Just (chosen@(payer, stated, (offer, shifting@(RollShift.MkRollShift amount ways _), moved)), rest) -> do
+            Just (chosen@(payer, Just source, (offer, Left swap, _)), rest)
+              | Just numbers <- NonEmpty.nonEmpty (Dice.swapNumbers sides (Just source) gs swap) -> do
+                  (taken, _) <- askPaying (fmap (flip (,) [])) Set.empty controller payer (Just source) offer (Game.choose (Prompt.SwapDieRoll (Decide.deciderFor payer gs) payer source shown numbers))
+                  case taken of
+                    Nothing -> adjustingThrough rest (chosen : idle <> waiting) results
+                    Just (index, which) -> do
+                      -- FILTERED, NOT TRUSTED: an index past the end is the first.
+                      let at = if index < List.genericLength results then index else 0
+                          number@(_, given) = Maybe.fromMaybe (NonEmpty.head numbers) (Maybe.listToMaybe (List.genericDrop which (Foldable.toList numbers)))
+                      State.modify' (Dice.takeSwapped source sides number (Maybe.fromMaybe (NonEmpty.head shown) (Maybe.listToMaybe (List.genericDrop at results))))
+                      adjustingThrough (rest <> idle <> waiting) [] (zipWith (\i n -> if i == at then given else n) [0 :: Natural.Type.Natural ..] results)
+            -- Unreachable: a swap with no object behind it has no number to give.
+            Just ((_, _, (_, Left _, _)), rest) -> adjustingThrough (rest <> idle) waiting results
+            Just (chosen@(payer, stated, (offer, Right shifting@(RollShift.MkRollShift amount ways _), moved)), rest) -> do
               let mCost = ModifiedRoll.cost offer
                   places = filter (\(i, _) -> Foldable.notElem i moved) (zip [0 :: Natural.Type.Natural ..] (Foldable.toList shown))
                   openDice = Maybe.fromMaybe (NonEmpty.zip (0 NonEmpty.:| [1 ..]) shown) (NonEmpty.nonEmpty places)
@@ -1819,7 +1842,7 @@ throwSettled runSubgame roll perDie = do
                   -- FILTERED, NOT TRUSTED: an index past the end shifts
                   -- the first die offered, and a way not offered is the first offered.
                   let at = maybe (fst (NonEmpty.head openDice)) fst (Maybe.listToMaybe (List.genericDrop index (Foldable.toList openDice)))
-                      further = Monad.guard (ModifiedRoll.limit offer == PermissionLimit.Unlimited && Foldable.length openDice > 1) *> [(payer, stated, (offer, shifting, at : moved))]
+                      further = Monad.guard (ModifiedRoll.limit offer == PermissionLimit.Unlimited && Foldable.length openDice > 1) *> [(payer, stated, (offer, Right shifting, at : moved))]
                       way = if Foldable.elem direction ways then direction else NonEmpty.head ways
                       shift n
                         | not numbered = n
@@ -1982,11 +2005,11 @@ throwSettled runSubgame roll perDie = do
         --
         -- Left unclamped: CR 706.2's result is the number after EVERY modifier,
         -- so only the final figure is clamped below.
-        units <- traverse (traverse (\((thrower, natural, rolls, pending), face) -> fmap (\modifier -> ((toInteger natural + modifier, thrower, rolls, pending), face)) modifierOf)) (zipWith zip thrown faces)
+        units <- traverse (traverse (\((thrower, (natural, shown), rolls, pending), face) -> fmap (\modifier -> ((toInteger natural + modifier, thrower, rolls, pending), (face, shown))) modifierOf)) (zipWith zip thrown faces)
         picked <- Traversable.for units $ \dice -> case NonEmpty.nonEmpty dice of
           -- Unreachable: a unit starts at one die and only a scaling that
           -- cannot reach zero resizes it.
-          Nothing -> pure ((1, Throw.thrower settled, [], []), Nothing)
+          Nothing -> pure ((1, Throw.thrower settled, [], []), (Nothing, Nothing))
           Just offered
             | Foldable.all ((== unstamped (NonEmpty.head offered)) . unstamped) (NonEmpty.tail offered) -> pure (NonEmpty.head offered)
             | otherwise -> do
@@ -2017,7 +2040,7 @@ throwSettled runSubgame roll perDie = do
       -- which tells apart the dice Dice.ignoreLowest's key does. A planar die's
       -- number is no result (CR 901.9d): its events are the face it shows and
       -- each reroll of it.
-      asOption by made ((total, thrower, rolls, pending), face) =
+      asOption by made ((total, thrower, rolls, pending), (face, _)) =
         ( Integer.toNaturalSaturating total,
           thrower,
           (if numbered then foldMap (\(came, _) -> [Common.naturalResult sides by came]) face else [planarRolled thrower (Just (Planechase.faceOf (Integer.toNaturalSaturating total)))])
@@ -2039,7 +2062,7 @@ throwSettled runSubgame roll perDie = do
       shownAs = ThrownBeside.MkThrownBeside controller . fmap ((,) Nothing . showing)
       landedDice thrownFaces landed next slots =
         LandedThrow.MkLandedThrow
-          { LandedThrow.showing = shownAs (fmap (either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) (Foldable.concatMap slotDice slots)),
+          { LandedThrow.showing = shownAs (fmap (either (\(_, (number, _), _, _) -> number) (\(_, _, number, _, _) -> number)) (Foldable.concatMap slotDice slots)),
             LandedThrow.offers = do
               (taken, next', slots') <- offeringAll False next (fmap reopened slots)
               pure (taken, landedDice thrownFaces landed next' slots'),
@@ -2062,7 +2085,7 @@ throwSettled runSubgame roll perDie = do
                     -- (data/scenarios/dice's "a shift applies to the unclamped
                     -- sum").
                     results <- fmap (fmap Integer.toNaturalSaturating) (adjusting totals)
-                    pure (shownAs results, (results, fmap (\((_, thrower, faces, _), _) -> (thrower, faces)) kept))
+                    pure (shownAs results, (results, fmap (\((_, thrower, faces, _), (_, shown)) -> ThrownDie.MkThrownDie {ThrownDie.thrower = thrower, ThrownDie.first = faces, ThrownDie.natural = shown}) kept))
                 )
           }
   (thrownFaces, landed, dice) <- throwing roll

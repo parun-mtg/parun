@@ -138,6 +138,7 @@ checkable prompt answer = case prompt of
   Prompt.ArrangeGraveyardCards {} -> answer == GraveyardArrangement.AnyOrder
   Prompt.AllocateDamage {} -> False
   Prompt.AdjustDieRoll {} -> False
+  Prompt.SwapDieRoll {} -> False
   Prompt.ChooseClash {} -> False
   Prompt.ChooseReadAheadChapter {} -> False
   _ -> True

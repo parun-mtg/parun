@@ -148,6 +148,7 @@ import qualified Parun.Codec.SuperlativeSpec
 import qualified Parun.Codec.SupertypeSpec
 import qualified Parun.Codec.SuspendCountersSpec
 import qualified Parun.Codec.SuspendSpec
+import qualified Parun.Codec.SwapSourceSpec
 import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -294,5 +295,6 @@ spec s = do
   Parun.Codec.SupertypeSpec.spec s
   Parun.Codec.SuspendCountersSpec.spec s
   Parun.Codec.SuspendSpec.spec s
+  Parun.Codec.SwapSourceSpec.spec s
   Parun.Codec.SpentOnSpec.spec s
   Parun.Codec.RestrictedActionSpec.spec s

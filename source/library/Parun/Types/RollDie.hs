@@ -32,8 +32,13 @@ import qualified Parun.Types.SlotName as SlotName
 -- `extreme` binds the players whose used results were at one end of the
 -- instruction's rollers'.
 --
+-- `natural` binds the natural result of the one die kept (CR 706.2), as its last
+-- reroll left it, unbound where a coin gave it or where several dice or rollers
+-- did.
+--
 -- `store` is CR 706.8a's "store those results on it": the slot naming the
 -- permanent every kept result is stored on. `slot` then binds nothing.
+-- `emptying` has the results already stored there stop being stored first.
 data RollDie = MkRollDie
   { sides :: Natural.Natural,
     count :: Quantity.Quantity,
@@ -44,7 +49,9 @@ data RollDie = MkRollDie
     other :: Maybe SlotName.SlotName,
     roller :: PlayerRef.PlayerRef,
     extreme :: Maybe RollExtreme.RollExtreme,
-    store :: Maybe SlotName.SlotName
+    store :: Maybe SlotName.SlotName,
+    emptying :: Bool,
+    natural :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)
 

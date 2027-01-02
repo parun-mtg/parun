@@ -126,6 +126,8 @@ data Response
     ChoseRerolledDice (Set.Set Natural.Natural)
   | -- | CR 706.2b: the die adjusted and in which direction, or Nothing for declining.
     ChoseRollAdjustment (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
+  | -- | Answers SwapDieRoll.
+    ChoseRollSwap (Maybe (Natural.Natural, Natural.Natural))
   | -- | CR 706.2b: the index of the die-roll modifier the roller chose to apply next.
     ChoseRollModifier Natural.Natural
   | -- | CR 507.1: the opponent the active player chose to attack.

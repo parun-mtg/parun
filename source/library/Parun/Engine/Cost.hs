@@ -309,6 +309,7 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TallyShare as TallyShare
@@ -2638,6 +2639,7 @@ componentDemandGrowsWith slot component =
         CostComponent.RevealTopOfLibrary _ -> False
         CostComponent.DrawCard -> False
         CostComponent.RevealSecretChoice -> False
+        CostComponent.UnstoreResult _ -> False
         CostComponent.GiveUpLandPlay -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X,
@@ -3024,6 +3026,7 @@ causedActOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -3129,6 +3132,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
@@ -3279,6 +3283,10 @@ revealPaying paidFor pid card = do
   case paidFor of
     Just sid -> Event.stampReveal (RevealWindow.WhileOnStack sid) card
     Nothing -> pure ()
+
+-- | CR 706.8a: a result of this value stored on the permanent.
+storedAt :: Natural.Type.Natural -> ObjectId.ObjectId -> GameState.GameState -> Maybe StoredResult.StoredResult
+storedAt value oid gs = Foldable.find ((== value) . StoredResult.value) (foldMap (Map.keys . Game.storedResultsUnder (Game.acquisitionOf oid gs)) (Game.lookupObject oid gs))
 
 -- A Killer Among Us's ruling: what `pid` secretly chose for `oid`,
 -- through its last known information (CR 608.2h) for a source the same cost
@@ -4137,6 +4145,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
         -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
@@ -5600,6 +5609,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
         -- Counted by `lifeCeiling`, CR 119.4.
         CostComponent.PayLife _ -> Nothing
@@ -5911,6 +5921,7 @@ drawsOnCards component = case component of
   CostComponent.RevealTopOfLibrary _ -> True
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
@@ -6094,6 +6105,7 @@ costReads component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.TapThis -> Nothing
@@ -6306,6 +6318,7 @@ targetComputed component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
@@ -6374,6 +6387,7 @@ announcedRecord component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -6463,6 +6477,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
+  CostComponent.UnstoreResult _ -> 0
   CostComponent.GiveUpLandPlay -> 0
 
 -- CR 107.14's payments a cost owes outside its mana part, added up. Total for
@@ -6530,6 +6545,7 @@ energyOwedByComponent component = case component of
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
+  CostComponent.UnstoreResult _ -> 0
   CostComponent.GiveUpLandPlay -> 0
 
 -- The counters a cost removes (CR 118.3, 122.1): what the mana paying the cost
@@ -6622,6 +6638,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
 
 -- CR 118.3 for ONE component. `slots` is what CR 601.2c has bound, or would bind
@@ -6959,6 +6976,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- The card's ruling: only the player who secretly chose can reveal the
   -- choice, so a new controller can't pay, nor anyone where none was made.
   CostComponent.RevealSecretChoice -> Maybe.isJust (secretChoiceOf pid oid gs)
+  CostComponent.UnstoreResult value -> Maybe.isJust (storedAt value oid gs)
   -- Boulder Jockey's rulings: only on the payer's own turn, and only a land play
   -- they still have.
   --
@@ -7235,6 +7253,7 @@ criteriaOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
 
 -- CR 734.1: put back what an action the player could not legally complete did.
@@ -8294,6 +8313,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- CR 121.1: into the hand, a hidden zone (CR 400.2).
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.RevealThis -> False
   -- Only at random. Proved by the scenario
@@ -8617,6 +8637,7 @@ sourceOnly component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
+  CostComponent.UnstoreResult _ -> Just False
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
@@ -8731,6 +8752,7 @@ orderSensitive component = case component of
   -- could spend.
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
@@ -10012,6 +10034,17 @@ payPayable perform moment paidFor slots pid oid component = case component of
     gs <- State.get
     Foldable.traverse_ (revealPaying paidFor pid) (List.genericTake n (Game.cardsIn Zone.Library pid gs))
     pure bindsNothing
+  -- CR 706.8c: one the abilities linked to this one stored.
+  --
+  -- Unprinted: a card storing results of two kinds of die, two of which could be
+  -- this value and the payer's to choose between.
+  CostComponent.UnstoreResult value -> do
+    gs <- State.get
+    case storedAt value oid gs of
+      Nothing -> pure Payment.Unpaid
+      Just stored -> do
+        State.modify' (\g -> g {GameState.objects = Map.adjust (Game.unstoring (Game.acquisitionOf oid g) (Map.singleton stored 1)) oid (GameState.objects g)})
+        pure bindsNothing
   -- A Killer Among Us's ruling: the secret choice, shown to every player.
   -- Binds no slot: the reading ability asks ObjectChoices.subtype itself.
   CostComponent.RevealSecretChoice -> do

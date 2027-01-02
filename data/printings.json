@@ -70671,6 +70671,7 @@
       "3": {"card":"M'Odo, the Gnarled Oracle","rarity":"mythic","marks":"f"}
     },
     "PH18": {
+      "1": {"card":"Kharis & the Beholder","rarity":"mythic","marks":"r"},
       "2": {"card":"Optimus Prime, Inspiring Leader","rarity":"mythic","watermark":"transformers","marks":"f"},
       "4": {"card":"The Legend of Arena","rarity":"mythic"},
       "4†": {"card":"The Legend of Arena","rarity":"mythic"}
@@ -106549,6 +106550,8 @@
       "524": {"card":"Tusk and Whiskers","rarity":"uncommon","watermark":"set","marks":"b"},
       "348": {"card":"Unlawful Entry","marks":"fb"},
       "62": {"card":"Unlawful Entry","marks":"f"},
+      "349": {"card":"Vedalken Squirrel-Whacker","rarity":"rare","marks":"b"},
+      "63": {"card":"Vedalken Squirrel-Whacker","rarity":"rare"},
       "160": {"card":"Vegetation Abomination","marks":"f"},
       "446": {"card":"Vegetation Abomination","marks":"fb"},
       "278": {"card":"Watery Grave","rarity":"rare","border":"borderless","marks":"rb"},
@@ -107428,6 +107431,7 @@
       "203": {"card":"Sap Sucker","border":"borderless","watermark":"crossbreedlabs"},
       "22": {"card":"Shaggy Camel","border":"silver"},
       "68": {"card":"Snickering Squirrel","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"},
+      "44": {"card":"Socketed Sprocketer","rarity":"uncommon","border":"silver","watermark":"orderofthewidget","marks":"r"},
       "45": {"card":"Spell Suck","border":"silver","watermark":"agentsofsneak","marks":"f"},
       "70": {"card":"Squirrel-Powered Scheme","rarity":"uncommon","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"},
       "159": {"card":"Staff of the Letter Magus","rarity":"uncommon","border":"silver","marks":"f"},

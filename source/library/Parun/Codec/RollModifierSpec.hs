@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollModifier as RollModifier
 import qualified Parun.Types.RollShift as RollShift
+import qualified Parun.Types.SwapSource as SwapSource
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollModifier" $ do
@@ -26,3 +27,10 @@ spec s = Spec.describe s "Parun.Codec.RollModifier" $ do
       RollModifier.codec
       (RollModifier.Shift (RollShift.MkRollShift 1 RollShift.eitherWay False))
       " {\"type\":\"Shift\",\"value\":{\"amount\":1}} "
+  -- CR 706.8a: Socketed Sprocketer.
+  Spec.it s "Swap" $
+    CommonSpec.assertCodec
+      s
+      RollModifier.codec
+      (RollModifier.Swap SwapSource.StoredResult)
+      " {\"type\":\"Swap\",\"value\":\"StoredResult\"} "

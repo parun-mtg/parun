@@ -1643,7 +1643,7 @@ effectChildren c effect = case effect of
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act secret) ->
     fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked <*> traverse (pickedActChildren c) act <*> pure secret)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
-  Effect.RollDie (RollDie.MkRollDie sides count keep modifier reading named other roller extreme store) ->
+  Effect.RollDie (RollDie.MkRollDie sides count keep modifier reading named other roller extreme store emptying natural) ->
     fmap
       Effect.RollDie
       ( RollDie.MkRollDie sides
@@ -1656,6 +1656,8 @@ effectChildren c effect = case effect of
           <*> onPlayer c roller
           <*> traverse (\(RollExtreme.MkRollExtreme end players) -> RollExtreme.MkRollExtreme end <$> onSlot c players) extreme
           <*> traverse (onSlot c) store
+          <*> pure emptying
+          <*> traverse (onSlot c) natural
       )
   Effect.Rethrow -> pure effect
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
@@ -2677,6 +2679,7 @@ costComponentChildren c component = case component of
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
+  CostComponent.UnstoreResult _ -> pure component
   CostComponent.GiveUpLandPlay -> pure component
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, left as written rather than through

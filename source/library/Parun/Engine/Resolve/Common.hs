@@ -360,6 +360,7 @@ import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.ThrownBeside as ThrownBeside
+import qualified Parun.Types.ThrownDie as ThrownDie
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
@@ -4647,7 +4648,7 @@ storeOn acquisition target sides results gs =
 
 -- | CR 706.1's roll, as the log records it once throwDice's results are
 -- settled.
-recordRoll :: PlayerId.PlayerId -> Natural.Type.Natural -> [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])] -> [Natural.Type.Natural] -> Game.Type.Game ()
+recordRoll :: PlayerId.PlayerId -> Natural.Type.Natural -> [ThrownDie.ThrownDie] -> [Natural.Type.Natural] -> Game.Type.Game ()
 recordRoll controller sides throwers results = do
   State.modify' (Event.recordEvent (rolledDice controller results))
   -- CR 706.2's final number, one entry per die the instruction kept, after
@@ -4658,7 +4659,7 @@ recordRoll controller sides throwers results = do
   -- resolute-veggiesaur-counts-a-rerolled-die-once). Beside it the natural
   -- result of the die's first roll, under the player who threw it
   -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
-  Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
+  Foldable.for_ (zip throwers results) $ \(ThrownDie.MkThrownDie thrower naturals _, result) -> do
     nth <- State.gets (Game.nextDie thrower)
     let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth}
     State.modify' (Event.recordEvent (GameEvent.DieResultSettled settled))
