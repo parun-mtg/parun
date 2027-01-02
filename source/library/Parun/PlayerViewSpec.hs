@@ -85,6 +85,7 @@ import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CreateEmblem as CreateEmblem
@@ -148,6 +149,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
@@ -157,9 +159,15 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as Reply
 import qualified Parun.Types.Resolving as Resolving
+import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
+import qualified Parun.Types.RollKind as RollKind
+import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RollWatch as RollWatch
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
@@ -878,6 +886,26 @@ spec s registry = Spec.describe s "PlayerView" $ do
         gs = g2 {GameState.links = (GameState.links g2) {Links.encoded = Map.singleton card bearer}}
     linkedBoth s gs card (ObjectLink.EncodedOn bearer) "Encoded on Hill Giant" "Encoded on it: Last Thoughts"
     Spec.assertEqWith s "CR 702.99c once the Giant leaves, Last Thoughts links to nothing" (linksOf S.bob (destroying bearer gs) card) []
+  -- Immersturm Battlefield's 2024-11-08 ruling.
+  Spec.it s "a hosted creature links to its Realm until the Realm leaves" $ do
+    battlefield <- S.printingOf s registry "Immersturm Battlefield"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (realm, g1) = S.addPermanent battlefield S.alice (Setup.emptyGame S.bothPlayers)
+        (guest, g2) = S.addPermanent giant S.bob g1
+        gs = g2 {GameState.links = (GameState.links g2) {Links.hostedAt = Map.singleton guest realm}}
+    linkedBoth s gs guest (ObjectLink.HostedAt realm) "Hosted at Immersturm Battlefield" "Hosted at it: Hill Giant"
+    Spec.assertEqWith s "once the Realm leaves, the Giant links to nothing" (linksOf S.bob (destroying realm gs) guest) []
+  -- Ferris Wheel: what it has phased out, and what it is waiting for.
+  Spec.it s "CR 610.4 a creature on a Ferris Wheel links to it and waits for a roll to visit" $ do
+    attraction <- S.printingOf s registry "Ferris Wheel"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (wheel, g1) = S.addPermanent attraction S.alice (Setup.emptyGame S.bothPlayers)
+        (rider, g2) = S.addPermanent giant S.bob g1
+        gs = g2 {GameState.links = (GameState.links g2) {Links.phasedOutWith = Map.singleton rider (Set.singleton wheel)}}
+        watch = RollWatch.MkRollWatch {RollWatch.controller = S.alice, RollWatch.roll = RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.AtMost, RollTrigger.result = RolledNumber.Stated 3, RollTrigger.roll = RollKind.ToVisit, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult, RollTrigger.nth = Nothing}, RollWatch.due = Nothing}
+        riding = Phasing.phaseOutSet S.alice (Just (ReturnEnding.DieRolled watch)) Nothing (Set.singleton rider) gs
+    linkedBoth s gs rider (ObjectLink.PhasedOutWith wheel) "Has been phased out with Ferris Wheel" "Has phased out: Hill Giant"
+    Spec.assertEqWith s "its sheet says what phases it in" (comebacks S.bob riding) [Text.pack "Phases in when Player 1 rolls a 3 or less to visit their Attractions"]
   -- CR 702.95b: each paired creature carries the pairing, so neither sheet
   -- words it twice.
   Spec.it s "CR 702.95b paired creatures link to each other, each sheet naming the other once" $ do

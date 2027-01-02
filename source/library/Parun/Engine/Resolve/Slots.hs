@@ -327,6 +327,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
@@ -843,6 +844,7 @@ effectPlayerRefs effect = case effect of
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
+  Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
   Effect.DrawGame -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
@@ -881,6 +883,7 @@ effectPlayerRefs effect = case effect of
   Effect.Tap tap -> Maybe.maybeToList (Tap.tapper tap)
   Effect.Untap {} -> []
   Effect.Unattach {} -> []
+  Effect.Host {} -> []
   Effect.Detain {} -> []
   Effect.Goad {} -> []
   Effect.Pair {} -> []
@@ -941,6 +944,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetHalfLocked {} -> []
   Effect.CounterAndMark {} -> []
   Effect.Specialize _ -> []
+  Effect.Combine _ -> []
   Effect.BecomeProtector {} -> []
   Effect.Mentor {} -> []
   Effect.Exploit -> []
@@ -1269,6 +1273,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LoseGame {} -> Map.empty
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
+  Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
@@ -1349,6 +1354,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Tap _ -> Map.empty
   Effect.Untap _ -> Map.empty
   Effect.Unattach _ -> Map.empty
+  Effect.Host _ -> Map.empty
   Effect.Detain _ -> Map.empty
   Effect.Goad _ -> Map.empty
   Effect.Pair _ -> Map.empty
@@ -1401,12 +1407,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.SetHalfLocked _ -> Map.empty
   Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () () () ()) -> oneSlot slot
   Effect.Specialize _ -> Map.empty
+  Effect.Combine _ -> Map.empty
   Effect.BecomeProtector slot -> oneSlot slot
   Effect.Mentor slot -> oneSlot slot
   Effect.Exploit -> Map.empty
   Effect.GiveGift -> Map.empty
   Effect.ItBecomes _ -> Map.empty
-  Effect.ExileHaunting (ExileHaunting.MkExileHaunting card slot) -> joinSlots [oneSlot card, oneSlot slot]
+  Effect.ExileHaunting (ExileHaunting.MkExileHaunting card slot duration) -> joinSlots (oneSlot card : oneSlot slot : fmap moveDurationSlots (Foldable.toList duration))
   Effect.Attach slot -> oneSlot slot
   Effect.AttachAsThoughCreature slot -> oneSlot slot
   Effect.AttachTarget (AttachTarget.MkAttachTarget slot _) -> oneSlot slot
@@ -1498,6 +1505,7 @@ moveDurationSlots duration = case duration of
   MoveDuration.UntilLeavesTheBattlefield watched -> foldMap oneSlot watched
   MoveDuration.UntilAnOpponentBecomesTheMonarch -> Map.empty
   MoveDuration.UntilAPlayerPlaneswalks _ -> Map.empty
+  MoveDuration.UntilDieRolled _ -> Map.empty
 
 -- CR 611.2b: only ForAsLongAs carries a Quantity, through its Condition.
 durationSlots :: Duration.Duration -> Map.Map SlotName.SlotName SlotArity.SlotArity
@@ -2120,6 +2128,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.LoseGame {} -> True
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
+  Effect.RemoveCommanderDamage {} -> True
   Effect.DrawGame {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
@@ -2173,6 +2182,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Tap _ -> True
   Effect.Untap _ -> True
   Effect.Unattach _ -> True
+  Effect.Host _ -> True
   Effect.Detain _ -> True
   Effect.Goad _ -> True
   Effect.Pair _ -> True
@@ -2227,12 +2237,13 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> True
   Effect.CounterAndMark _ -> True
   Effect.Specialize _ -> True
+  Effect.Combine _ -> True
   Effect.BecomeProtector _ -> True
   Effect.Mentor _ -> True
   Effect.Exploit -> True
   Effect.GiveGift -> True
   Effect.ItBecomes _ -> True
-  Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ _) -> True
+  Effect.ExileHaunting (ExileHaunting.MkExileHaunting {}) -> True
   Effect.Attach _ -> True
   Effect.AttachAsThoughCreature _ -> True
   Effect.AttachTarget (AttachTarget.MkAttachTarget _ _) -> True
@@ -2428,6 +2439,7 @@ hasRead wanted =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.RemoveCommanderDamage {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
@@ -2470,6 +2482,7 @@ hasRead wanted =
         Effect.Tap _ -> False
         Effect.Untap _ -> False
         Effect.Unattach _ -> False
+        Effect.Host _ -> False
         Effect.Detain _ -> False
         Effect.Goad _ -> False
         Effect.Pair _ -> False
@@ -2509,6 +2522,7 @@ hasRead wanted =
         Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> False
         Effect.CounterAndMark _ -> False
         Effect.Specialize _ -> False
+        Effect.Combine _ -> False
         Effect.BecomeProtector _ -> False
         Effect.Mentor _ -> False
         Effect.Exploit -> False
@@ -2738,6 +2752,7 @@ boundSlots effect = case effect of
   Effect.LoseGame {} -> Set.empty
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
+  Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
@@ -2777,6 +2792,7 @@ boundSlots effect = case effect of
   Effect.Tap tap -> foldMap Set.singleton (Tap.tapped tap)
   Effect.Untap _ -> Set.empty
   Effect.Unattach _ -> Set.empty
+  Effect.Host _ -> Set.empty
   Effect.Detain _ -> Set.empty
   Effect.Goad _ -> Set.empty
   Effect.Pair _ -> Set.empty
@@ -2823,6 +2839,7 @@ boundSlots effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
   Effect.CounterAndMark _ -> Set.empty
   Effect.Specialize _ -> Set.empty
+  Effect.Combine _ -> Set.empty
   Effect.BecomeProtector _ -> Set.empty
   Effect.Mentor _ -> Set.empty
   Effect.Exploit -> Set.empty
@@ -3971,6 +3988,7 @@ foreseen effect = case effect of
   Effect.Counter {} -> Nothing
   Effect.CounterAndMark {} -> Nothing
   Effect.Specialize _ -> Nothing
+  Effect.Combine _ -> Nothing
   Effect.Crank {} -> Nothing
   Effect.Create {} -> Nothing
   Effect.CreateCopy {} -> Nothing
@@ -4111,12 +4129,14 @@ foreseen effect = case effect of
   Effect.TurnFaceDown {} -> Nothing
   Effect.TurnFaceUp {} -> Nothing
   Effect.Unattach {} -> Nothing
+  Effect.Host {} -> Nothing
   Effect.Undesignate {} -> Nothing
   Effect.Untap {} -> Nothing
   Effect.Venture {} -> Nothing
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.RemoveCommanderDamage {} -> Nothing
   Effect.ResetModes -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made

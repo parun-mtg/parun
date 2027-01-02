@@ -98,6 +98,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost.Type
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceLink as SourceLink
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as ZoneType
 
@@ -223,7 +224,9 @@ codec keywordCodec =
       Arm.payload "IsAttachedTo" (Anchor.codec (codec keywordCodec)) Filter.IsAttachedTo (\x -> case x of Filter.IsAttachedTo y -> Just y; _ -> Nothing),
       Arm.nullary "IsEvaluated" Filter.IsEvaluated,
       Arm.nullary "IsHostOfSource" Filter.IsHostOfSource,
-      Arm.nullary "EnteredWithSource" Filter.EnteredWithSource,
+      Arm.nullary "EnteredWithSource" (Filter.LinkedToSource SourceLink.EnteredWith),
+      Arm.nullary "HostedAtSource" (Filter.LinkedToSource SourceLink.HostedAt),
+      Arm.nullary "PhasedOutWithSource" (Filter.LinkedToSource SourceLink.PhasedOutWith),
       Arm.payload "CounterLinkedToSource" (CounterLinked.codec keywordCodec) Filter.CounterLinkedToSource (\x -> case x of Filter.CounterLinkedToSource y -> Just y; _ -> Nothing),
       Arm.nullary "AttachedNoLaterThanSource" Filter.AttachedNoLaterThanSource,
       Arm.nullary "CanHostSubject" Filter.CanHostSubject,
@@ -252,6 +255,7 @@ codec keywordCodec =
       Arm.nullary "IsDoubleFaced" Filter.IsDoubleFaced,
       Arm.nullary "IsRingBearer" Filter.IsRingBearer,
       Arm.nullary "IsPaired" Filter.IsPaired,
+      Arm.nullary "IsHaunted" Filter.IsHaunted,
       Arm.payload "IsPairedWith" (Anchor.codec (codec keywordCodec)) Filter.IsPairedWith (\x -> case x of Filter.IsPairedWith y -> Just y; _ -> Nothing),
       Arm.nullary "BandmateOfSource" Filter.BandmateOfSource,
       Arm.payload "IsBlockPartnerOf" (blockPartnerOf (codec keywordCodec)) (uncurry Filter.IsBlockPartnerOf) (\x -> case x of Filter.IsBlockPartnerOf a r -> Just (a, r); _ -> Nothing),
@@ -544,7 +548,9 @@ tagOf x = case x of
   Filter.IsAttachedTo {} -> "IsAttachedTo"
   Filter.IsEvaluated {} -> "IsEvaluated"
   Filter.IsHostOfSource {} -> "IsHostOfSource"
-  Filter.EnteredWithSource {} -> "EnteredWithSource"
+  Filter.LinkedToSource SourceLink.EnteredWith -> "EnteredWithSource"
+  Filter.LinkedToSource SourceLink.HostedAt -> "HostedAtSource"
+  Filter.LinkedToSource SourceLink.PhasedOutWith -> "PhasedOutWithSource"
   Filter.CounterLinkedToSource {} -> "CounterLinkedToSource"
   Filter.AttachedNoLaterThanSource {} -> "AttachedNoLaterThanSource"
   Filter.CanHostSubject {} -> "CanHostSubject"
@@ -567,6 +573,7 @@ tagOf x = case x of
   Filter.IsDoubleFaced {} -> "IsDoubleFaced"
   Filter.IsRingBearer {} -> "IsRingBearer"
   Filter.IsPaired {} -> "IsPaired"
+  Filter.IsHaunted {} -> "IsHaunted"
   Filter.IsPairedWith {} -> "IsPairedWith"
   Filter.IsBlockPartnerOf {} -> "IsBlockPartnerOf"
   Filter.BandmateOfSource {} -> "BandmateOfSource"

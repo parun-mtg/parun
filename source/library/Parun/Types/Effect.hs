@@ -38,6 +38,7 @@ import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Cloak as Cloak
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayer as ControlPlayer
@@ -119,6 +120,7 @@ import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RedirectDamage as RedirectDamage
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -205,6 +207,8 @@ data Effect card ability
     AttachAll AttachAll.AttachAll
   | -- | CR 701.3d: each object named becomes unattached and stays on the battlefield.
     Unattach ObjectRef.ObjectRef
+  | -- | Each object named is hosted at the source, a Realm, and no longer at another.
+    Host ObjectRef.ObjectRef
   | -- | CR 400.7: move the objects named to a zone, as the payload says.
     MoveToZone (MoveToZone.MoveToZone ability)
   | -- | CR 121.1: the players named each draw this many cards, one at a time (CR 121.2).
@@ -261,6 +265,8 @@ data Effect card ability
     WinGame PlayerRef.PlayerRef
   | -- | CR 903.8: how often the players named have cast each commander from the command zone becomes 0.
     ResetCommanderTax PlayerRef.PlayerRef
+  | -- | CR 903.10a: the damage these commanders have dealt the players named is counted no more.
+    RemoveCommanderDamage RemoveCommanderDamage.RemoveCommanderDamage
   | -- | CR 104.4c / 801.15: the game is a draw for the controller and each player in range.
     DrawGame
   | -- | CR 119.7 / 119.8: redistribute any number of players' life totals, picked on resolution.
@@ -426,6 +432,8 @@ data Effect card ability
     CounterAndMark (PermanentActed.PermanentActed () () () () SlotName.SlotName)
   | -- | Alchemy's "perpetually specializes" and "unspecializes": it becomes another card, in every zone.
     Specialize SpecializeInto.SpecializeInto
+  | -- | Augment: a card joins a host as one permanent (docs/decisions/what-a-host-and-its-augment-card-become.md).
+    Combine Combine.Combine
   | -- | CR 702.134a / 702.134c: a +1/+1 counter, the creature mentored even if none lands.
     Mentor SlotName.SlotName
   | -- | CR 702.189a / 702.189b: add the mana and record that this ability's controller firebent.

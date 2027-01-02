@@ -53,6 +53,7 @@ import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
+import qualified Parun.Types.AwaitedRoll as AwaitedRoll
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -119,6 +120,7 @@ import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
+import qualified Parun.Types.RollWatch as RollWatch
 import qualified Parun.Types.RuleChange as RuleChange
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.ShownComponent as ShownComponent
@@ -761,8 +763,10 @@ objectLinks gs oid =
       -- - notes, notedCards, namedCopyChoices, cardsPlayed, damagePreventedBy:
       --   what is recorded is a value, a card's name or printing, a player or an
       --   amount, and no other object.
-      Links.MkLinks _movedUntil haunting encoded _exiledWith _enteredWith _counteredWith _exilePiles _exiledBeforeGame _notes _notedCards _namedCopyChoices _cardsPlayed _damagePreventedBy = GameState.links gs
-   in Seq.fromList . Maybe.catMaybes $
+      Links.MkLinks _movedUntil haunting encoded hostedAt phasedOutWith _exiledWith _enteredWith _counteredWith _exilePiles _exiledBeforeGame _notes _notedCards _namedCopyChoices _cardsPlayed _damagePreventedBy = GameState.links gs
+      -- Of a permanent, phased out or not, to one that is not gone.
+      standing x = Game.zoneOf x gs == Just Zone.Battlefield
+   in Seq.fromList . (<> fmap ObjectLink.PhasedOutWith (filter standing (Set.toList (Map.findWithDefault Set.empty oid phasedOutWith)))) . Maybe.catMaybes $
         [ fmap ObjectLink.ExiledWith (Exile.exiledWith oid gs),
           -- CR 610.3 / 610.4: the object returns the moment the permanent
           -- leaves, which its phasing out is not (CR 702.26d).
@@ -783,6 +787,10 @@ objectLinks gs oid =
             x <- Map.lookup oid encoded
             Monad.guard (inExile && onBattlefield x)
             pure (ObjectLink.EncodedOn x),
+          do
+            x <- Map.lookup oid hostedAt
+            Monad.guard (standing x)
+            pure (ObjectLink.HostedAt x),
           -- CR 702.95e: unpaired once the partner leaves, before
           -- Parun.Engine.Soulbond's sweep clears both rows.
           do
@@ -821,6 +829,7 @@ awaitedEvent gs oid = do
     ReturnEnding.Leaves _ -> Nothing
     ReturnEnding.OpponentCrowned watch -> Just (AwaitedEvent.OpponentCrowned (MonarchWatch.controller watch))
     ReturnEnding.Planeswalked _ _ -> Just AwaitedEvent.Planeswalked
+    ReturnEnding.DieRolled watch -> Just (AwaitedEvent.DieRolled AwaitedRoll.MkAwaitedRoll {AwaitedRoll.controller = RollWatch.controller watch, AwaitedRoll.roll = RollWatch.roll watch})
 
 -- | CR 731.2: a component of a merged permanent by the face it shows: its
 -- own (ShownComponent.face), a conjured duplicate's name (Object.duplicate),

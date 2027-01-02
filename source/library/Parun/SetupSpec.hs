@@ -1046,7 +1046,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         outerId = ObjectId.MkObjectId 9001
         parent =
           g2
-            { GameState.outsideObjects = Map.singleton outerId (OutsideObject.MkOutsideObject S.alice printingId Facing.FaceUp (ComponentCard.MkComponentCard printingId Nothing Nothing :| []))
+            { GameState.outsideObjects = Map.singleton outerId (OutsideObject.MkOutsideObject S.alice printingId Facing.FaceUp (ComponentCard.MkComponentCard printingId Nothing Nothing Nothing :| []))
             }
         sub0 = Setup.subgameStateFrom S.alice parent
         (_, crossedSub) = Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice outerId sub0

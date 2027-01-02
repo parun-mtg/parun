@@ -5104,7 +5104,7 @@ filterReads f = case f of
   Filter.Type.IsAttachedTo anchor -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.IsEvaluated -> Set.empty
   Filter.Type.IsHostOfSource -> Set.empty
-  Filter.Type.EnteredWithSource -> Set.empty
+  Filter.Type.LinkedToSource _ -> Set.empty
   Filter.Type.CounterLinkedToSource _ -> Set.empty
   Filter.Type.AttachedNoLaterThanSource -> Set.empty
   -- Over-declared deliberately (Aspect's note): the characteristics behind this
@@ -5192,6 +5192,7 @@ filterReads f = case f of
   -- writes.
   Filter.Type.IsRingBearer -> Set.empty
   Filter.Type.IsPaired -> Set.empty
+  Filter.Type.IsHaunted -> Set.empty
   Filter.Type.IsPairedWith anchor -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.IsBlockPartnerOf anchor _ -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.BandmateOfSource -> Set.empty
@@ -5383,7 +5384,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsAttachedTo anchor -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.IsEvaluated -> False
   Filter.Type.IsHostOfSource -> False
-  Filter.Type.EnteredWithSource -> False
+  Filter.Type.LinkedToSource _ -> False
   Filter.Type.CounterLinkedToSource _ -> False
   Filter.Type.AttachedNoLaterThanSource -> False
   Filter.Type.IsToken -> False
@@ -5409,6 +5410,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasInsetFrame _ -> False
   Filter.Type.IsRingBearer -> False
   Filter.Type.IsPaired -> False
+  Filter.Type.IsHaunted -> False
   Filter.Type.IsPairedWith anchor -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.IsBlockPartnerOf anchor _ -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.BandmateOfSource -> False

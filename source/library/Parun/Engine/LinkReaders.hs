@@ -23,8 +23,8 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 
 -- | CR 607.1 / 607.5 / 608.2h: can `source`, live or gone, read what its own
 -- effects linked to objects -- the counters they moved
--- (Filter.CounterLinkedToSource) or the permanents they put onto the
--- battlefield (Filter.EnteredWithSource)? Asked of everything `readsOwn`
+-- (Filter.CounterLinkedToSource), or the permanents they put onto the
+-- battlefield, hosted or phased out (Filter.LinkedToSource)? Asked of everything `readsOwn`
 -- gathers, its abilities on the stack included, which keep what they are after
 -- the source changes (CR 113.7a;
 -- data/scenarios/tetravus-copied-by-a-clone-turned-into-a-frog-in-response-still-exiles-the-tokens-it-made.json).
@@ -67,7 +67,7 @@ stackedReads asking source gs oid =
         _ -> mempty
 
 -- | CR 607.5: link `entrant` to the source `link` names, for
--- Filter.EnteredWithSource. Adds to the permanent's links rather than
+-- SourceLink.EnteredWith. Adds to the permanent's links rather than
 -- replacing them, and writes nothing where the source cannot read it
 -- (readsOwnLinks), so a row no reader reaches never parts two permanents
 -- (Parun.Engine.Interchangeable.namedByRelation; data/scenarios/mana-source's

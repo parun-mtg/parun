@@ -47,6 +47,7 @@ import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
+import qualified Parun.Types.AwaitedRoll as AwaitedRoll
 import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.BecameAttached as BecameAttached
@@ -66,6 +67,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommittedCrime as CommittedCrime
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.Convoking as Convoking
 import qualified Parun.Types.CountedAct as CountedAct
@@ -155,6 +157,8 @@ import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.RuleChange as RuleChange
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -195,6 +199,23 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- | A seat as the naming calls it, else by its number from one: "Player 1".
 player :: Naming.Naming -> PlayerId.PlayerId -> Text.Text
 player naming pid = Map.findWithDefault (Text.pack ("Player " <> show (PlayerId.unwrap pid + 1))) pid (Naming.unwrap naming)
+
+-- | CR 706.2: the roll to visit an object phased out waits for, as an event
+-- ("Alice rolls a 3 or less to visit their Attractions").
+awaitedRoll :: Naming.Naming -> AwaitedRoll.AwaitedRoll -> Text.Text
+awaitedRoll naming awaiting =
+  let watched = AwaitedRoll.roll awaiting
+      number = case RollTrigger.result watched of
+        RolledNumber.Stated n -> "a " <> show n
+        RolledNumber.Highest -> "the highest number"
+        RolledNumber.Unread -> "any number"
+      compared = case RollTrigger.comparison watched of
+        Comparison.Exactly -> number
+        Comparison.AtLeast -> number <> " or more"
+        Comparison.AtMost -> number <> " or less"
+        Comparison.LessThan -> "less than " <> number
+        Comparison.GreaterThan -> "more than " <> number
+   in player naming (AwaitedRoll.controller awaiting) <> Text.pack (" rolls " <> compared <> " to visit their Attractions")
 
 -- | No seat named, as the line protocol says them: each "Player N".
 unnamed :: Naming.Naming

@@ -219,6 +219,8 @@ data KeywordFamily
     Craft
   | -- | Alchemy's specialize [cost].
     Specialize
+  | -- | Augment [cost].
+    Augment
   | -- | CR 717.2: a class level bar, whatever its level (CR 717.2c).
     ClassLevel
   | -- | CR 701.43d: exert, gated or not.

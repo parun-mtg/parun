@@ -1,0 +1,64 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Cycling",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ]
+            },
+            "searchFor": null
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        }
+      ],
+      "name": "Spice Rack",
+      "oracleText": "As Spice Rack enters the battlefield, choose an opponent.\nThe chosen player's maximum Commander size is one. (They can only have one commander in their command zone. If they ever have more than one, they must put any excess commanders into their graveyard.)\nCycling {2}",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "OneCommanderInCommandZone"
+          },
+          "scope": {
+            "type": "NamedBySource",
+            "value": {
+              "type": "Chosen"
+            }
+          }
+        }
+      ],
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "ChoosePlayer",
+                "value": "Opponent"
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

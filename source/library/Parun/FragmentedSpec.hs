@@ -406,6 +406,8 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     adds "a chosen name" (\gs -> gs {GameState.links = (GameState.links gs) {Links.namedCopyChoices = Map.singleton islandId (Map.singleton Acquisition.Own (Set.singleton (CardName.MkCardName (Text.pack "Terror"))))}})
     adds "a haunt" (\gs -> gs {GameState.links = (GameState.links gs) {Links.haunting = Map.singleton islandId tombId}})
     adds "an encoding" (\gs -> gs {GameState.links = (GameState.links gs) {Links.encoded = Map.singleton islandId tombId}})
+    adds "a hosting" (\gs -> gs {GameState.links = (GameState.links gs) {Links.hostedAt = Map.singleton islandId tombId}})
+    adds "a phase-out" (\gs -> gs {GameState.links = (GameState.links gs) {Links.phasedOutWith = Map.singleton islandId (Set.singleton tombId)}})
     adds "an exile pile" (\gs -> gs {GameState.links = (GameState.links gs) {Links.exilePiles = Map.singleton islandId (Timestamp.MkTimestamp 0)}})
 
   Spec.it s "a player effect re-created in a later event group is no new state" $ do

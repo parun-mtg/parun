@@ -111,9 +111,9 @@ spec s registry = Spec.describe s "Meld" $ do
           Source.OfMeld
             MeldSource.MkMeldSource
               { MeldSource.result = PrintingId.MkPrintingId 8,
-                MeldSource.components = ComponentCard.MkComponentCard garrison Nothing Nothing :| [ComponentCard.MkComponentCard battlements Nothing Nothing]
+                MeldSource.components = ComponentCard.MkComponentCard garrison Nothing Nothing Nothing :| [ComponentCard.MkComponentCard battlements Nothing Nothing Nothing]
               }
-    Spec.assertEqWith s "the two cards, in order" (Game.componentsOf township) (Seq.fromList [MergeComponent.OfCard (ComponentCard.MkComponentCard garrison Nothing Nothing), MergeComponent.OfCard (ComponentCard.MkComponentCard battlements Nothing Nothing)])
+    Spec.assertEqWith s "the two cards, in order" (Game.componentsOf township) (Seq.fromList [MergeComponent.OfCard (ComponentCard.MkComponentCard garrison Nothing Nothing Nothing), MergeComponent.OfCard (ComponentCard.MkComponentCard battlements Nothing Nothing Nothing)])
     -- CR 713.5c: the combined back face is NOT one of them, so a reader summing
     -- the components under CR 202.3c cannot pick up the result's own cost.
     Spec.assertBool s (Seq.null (Seq.filter ((== PrintingId.MkPrintingId 8) . Game.printingOfComponent) (Game.componentsOf township))) "the result is not a component"
