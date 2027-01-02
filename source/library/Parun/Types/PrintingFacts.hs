@@ -4,6 +4,7 @@ module Parun.Types.PrintingFacts where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.Rarity as Rarity
@@ -16,6 +17,10 @@ data PrintingFacts = MkPrintingFacts
     border :: PrintingBorder.PrintingBorder,
     -- | PrintingEntry.watermark.
     watermark :: Maybe Text.Text,
-    marks :: Set.Set PrintingMark.PrintingMark
+    marks :: Set.Set PrintingMark.PrintingMark,
+    -- | The codes of the sets its card was originally printed in (PrintingTable.originallyAmong).
+    originally :: Set.Set Text.Text,
+    -- | How many releases its card was printed in (PrintingTable.releasesAmong).
+    releases :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

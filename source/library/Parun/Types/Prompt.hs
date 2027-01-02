@@ -871,6 +871,7 @@ data Prompt r where
   ChooseHybridHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty ManaSymbol.ManaSymbol -> Prompt ManaSymbol.ManaSymbol
   -- | CR 601.2f / 601.2h: which total the payer takes, of those the reductions' orders reach.
   --
-  -- Or a confined X's ways to be spent. Cheapest first; not filtered by
+  -- Or those its amounts reach, for a reduction by one of several
+  -- (AppliedReduction.orElse), or a confined X's ways to be spent. Cheapest first; not filtered by
   -- payability.
   ChooseReducedCost :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaCost.ManaCost -> Prompt ManaCost.ManaCost

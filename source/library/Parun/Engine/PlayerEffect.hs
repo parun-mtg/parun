@@ -2351,7 +2351,8 @@ modifierAdjustments rows counted each =
             do
               (_, modifier, times) <- applying'
               CostChange.Reduce reduction <- [CostModifier.change modifier]
-              pure (reduction {AppliedReduction.amount = ManaCost.MkManaCost (Foldable.concat (List.genericReplicate times (ManaCost.unwrap (AppliedReduction.amount reduction))))}),
+              let repeated = ManaCost.MkManaCost . Foldable.concat . List.genericReplicate times . ManaCost.unwrap
+              pure (reduction {AppliedReduction.amount = repeated (AppliedReduction.amount reduction), AppliedReduction.orElse = fmap repeated (AppliedReduction.orElse reduction)}),
           -- CR 118.8. A spell's own PRINTED additional costs are NOT among
           -- these: they arrive through Parun.Engine.Cost.plus at CR 601.2b. Nor
           -- is an OPTIONAL addition, which spellOptionalAdditions offers then.
@@ -2793,7 +2794,7 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
       -- (data/scenarios/activate/cr-702-193a-whole-card-hulk-powers-up-once-for-3-and-is-refused-the-second-time.json).
       ruleReduction
         | Foldable.any Keyword.reducesByManaCostOnEntry (AbilityFacts.keyword facts) && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
-            fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
+            fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing []) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
         | otherwise = []
       -- CR 903.8's tax, on the one ability that says it owes it.
       commanderTax = do
@@ -3506,7 +3507,7 @@ permissionReductions option =
     Just (_, grant) <- [option]
     let n = CastFromZone.reduction grant
     Monad.guard (n > 0)
-    pure (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic n]) 0 Nothing)
+    pure (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic n]) 0 Nothing [])
 
 -- CR 118.9: the alternative cost a spell cast under `option` may pay rather
 -- than its mana cost.

@@ -604,7 +604,7 @@ withOffering onStack pid oid gs candidate =
             Nothing
             candidate
               { CandidateCost.cost = (CandidateCost.cost candidate) {Cost.components = Cost.components (CandidateCost.cost candidate) <> [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.IsObject vid) Set.empty)]},
-                CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (Maybe.fromMaybe (ManaCost.MkManaCost []) (Filter.manaCost (Projection.viewOfObject vid gs))) 0 Nothing],
+                CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (Maybe.fromMaybe (ManaCost.MkManaCost []) (Filter.manaCost (Projection.viewOfObject vid gs))) 0 Nothing []],
                 CandidateCost.additional = True
               }
         )
@@ -1048,7 +1048,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       CandidateCost.MkCandidateCost
                         (Just (Keyword.Type.Emerge emerge))
                         (withAdditional (Emerge.cost emerge) {Cost.components = Cost.components (Emerge.cost emerge) <> [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.IsObject vid) Set.empty)]})
-                        [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing]
+                        [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing []]
                         False
                         Nothing
                         Nothing
@@ -1261,7 +1261,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                               CandidateCost.MkCandidateCost
                                 (Just (Keyword.Type.Harmonize cost))
                                 (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (criterion vid) Nothing TapState.Tapped)]})
-                                [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing]
+                                [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing []]
                                 False
                                 Nothing
                                 Nothing
@@ -1473,7 +1473,7 @@ spellAdjustments spell cost aiming pid oid gs =
               CostAdjustments.reductions adjustments
                 <> do
                   (CostDirection.Less, amount, _) <- self
-                  pure (AppliedReduction.MkAppliedReduction amount 0 Nothing),
+                  pure (AppliedReduction.MkAppliedReduction amount 0 Nothing []),
             CostAdjustments.increases =
               CostAdjustments.increases adjustments
                 <> do
@@ -1815,6 +1815,11 @@ adjustmentResolutions adjustments =
 -- The search branches over DISTINCT remaining reductions, so two copies of one
 -- reducer cost nothing, and the uniform-restriction prune ends every tail.
 --
+-- A reduction by one of several amounts (AppliedReduction.orElse) branches over
+-- them first, each combination once: the amount is the payer's as a hybrid
+-- symbol's half is (CR 118.7e), and a color the cost lacks comes off its
+-- generic mana (CR 118.7b), so the amounts reaching one total are one option.
+--
 -- An order reaches one total per way `confineX` spends the X (Emblazoned
 -- Golem's colors), each an entry; none where no way does (`splitX`).
 reductionOrders :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
@@ -1827,11 +1832,13 @@ reductionOrders confinement x adjustments manaCost =
         if uniform rs
           then [rs]
           else Foldable.concatMap (\r -> fmap (r :) (orders (List.delete r rs))) (ListUtils.nubOrd rs)
+      amounts r = fmap (\amount -> r {AppliedReduction.amount = amount, AppliedReduction.orElse = []}) (AppliedReduction.amount r : AppliedReduction.orElse r)
+      chosen = ListUtils.nubOrdOn List.sort (traverse amounts (CostAdjustments.reductions adjustments))
       withTotal order =
         let reordered = adjustments {CostAdjustments.reductions = order}
          in fmap ((,) reordered) (confineX confinement x reordered manaCost (CostAdjustments.Engine.applyAdjustments reordered manaCost))
       manaValue (_, ManaCost.MkManaCost symbols) = Foldable.sum (fmap Quantity.symbolValue symbols)
-   in ListUtils.nubOrdOn snd (List.sortOn manaValue (Foldable.concatMap withTotal (orders (CostAdjustments.reductions adjustments))))
+   in ListUtils.nubOrdOn snd (List.sortOn manaValue (Foldable.concatMap withTotal (Foldable.concatMap orders chosen)))
 
 -- The same totalling over adjustments the CALLER already has: CR 118.7e's
 -- answers (`announceReductions`) have to reach applyAdjustments rather than

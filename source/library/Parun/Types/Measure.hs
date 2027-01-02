@@ -54,6 +54,8 @@ data Measure
     CastOrdinal
   | -- | CR 123.6a: how many words its names together have, a blank not being one.
     NameWords
+  | -- | How many releases its card was printed in (PrintingFacts.releases), no characteristic (CR 109.3).
+    ReleaseCount
   deriving (Eq, Ord, Show)
 
 -- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
@@ -81,6 +83,7 @@ every =
     TargetCount,
     ActivatedAbilityCount,
     CastOrdinal,
-    NameWords
+    NameWords,
+    ReleaseCount
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]

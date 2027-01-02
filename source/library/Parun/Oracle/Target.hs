@@ -387,6 +387,7 @@ measure m = case m of
   Measure.TotalKeywordValue _ -> []
   Measure.CastOrdinal -> []
   Measure.NameWords -> []
+  Measure.ReleaseCount -> []
 
 -- | What a name or pronoun owns: "its", "Spark's".
 possessive :: Text.Text -> Text.Text

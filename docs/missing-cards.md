@@ -122,7 +122,6 @@ section 6 says what is out of scope and why.
 | Cover the Spot | UNF | Impossible | A physical act or object |  |
 | Cramped Bunker | ULST, UST | Impossible | A physical act or object |  |
 | Creature Guy | UNH | Impossible | What a player says, does, knows or is |  |
-| Crux of Mirrodin | UNK | Not yet | The sets a card was first printed in | #16705 |
 | Curse of the Fire Penguin // Curse of the Fire Penguin Creature | UNH | Not yet | An Aura that flips and gives its lower half to the creature it enchants, which then returns the card as it dies | #16682 |
 | D00-DL, Caricaturist | UNF | Impossible | A physical act or object |  |
 | Dance of Flame | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -293,7 +292,6 @@ section 6 says what is out of scope and why.
 | Little Girl | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | LobbyCon | OUNK | Impossible | What a player says, does, knows or is |  |
 | Log Flume | UNF | Not yet | Creatures "in a log" until end of turn | #16718 |
-| Lona, Tracker of the Known | UNK | Not yet | How many different English-language releases a card was printed in | #16727 |
 | Look at Me, I'm R&D | UND, UNH | Not yet | A number changed everywhere in the text of every card | #16631 |
 | Loose Lips | UNH | Impossible | What a player says, does, knows or is |  |
 | Lutri, Pauper Otter | MB2 | Impossible | The colors of expansion symbols, which its ruling tells apart from rarity |  |
@@ -428,7 +426,6 @@ section 6 says what is out of scope and why.
 | Sharp Eraser | UNK | Impossible | A card's text with words erased by its player, so long as it still makes sense |  |
 | Shellephant | UST | Impossible | An ability working in every zone that sets power and toughness there for good, and "and/or" creature types |  |
 | Shen, Wish Granter | UNK | Impossible | Seven token cards shuffled into a library, as Bone Rattler and Gunk Slug want, once a game for each player |  |
-| Sheoldred's Terror | UNK | Not yet | The names first printed in the seven Argentum expansions, as Crux of Mirrodin wants | #16705 |
 | Shimmering Citadel | NAU | Not yet | Its release: the set is not out yet |  |
 | Shrinking Plane | OUNK | Impossible | A physical act or object |  |
 | Side Quest | UST | Impossible | People outside the game |  |

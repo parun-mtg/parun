@@ -1909,6 +1909,8 @@ measureOf measure = case measure of
   Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
   Measure.NameWords -> Just . toInteger . Foldable.sum . fmap NameWords.wordCount . Set.toList . names
+  -- None for a card of no known printing.
+  Measure.ReleaseCount -> fmap (toInteger . PrintingFacts.releases) . (Printing.facts Monad.<=< printing)
 
 -- CR 306.5a: the printed loyalty of an object in zone `at`, Nothing on the
 -- battlefield (CR 306.5c). A printed X is 0 (CR 107.2) unless the stack
@@ -2504,6 +2506,7 @@ printedAs fact view =
       facts = printing view >>= Printing.facts
    in case fact of
         PrintedFact.InSet code -> fmap PrintingIdentity.set identified == Just code
+        PrintedFact.OriginallyIn code -> Foldable.any (Set.member code . PrintingFacts.originally) facts
         PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity facts == Just rarity
         PrintedFact.Bordered border -> fmap PrintingFacts.border facts == Just border
         PrintedFact.Marked mark
@@ -3506,6 +3509,7 @@ manaValueThresholds predicate = case predicate of
       Measure.TotalKeywordValue _ -> []
       Measure.CastOrdinal -> []
       Measure.NameWords -> []
+      Measure.ReleaseCount -> []
       Measure.Power -> []
       Measure.Toughness -> []
       Measure.TotalPowerAndToughness -> []

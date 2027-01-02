@@ -1,6 +1,9 @@
 {
   "date": "2026-12-30",
   "cards": {
+    "Crux of Mirrodin": {},
+    "Lona, Tracker of the Known": {},
+    "Sheoldred's Terror": {},
     "\"Lifetime\" Pass Holder": {"commander":"Legal","duel":"Banned","legacy":"Banned","oathbreaker":"Banned","vintage":"Banned"},
     "\"Name Sticker\" Goblin": {"commander":"Legal","legacy":"Banned","pauper":"Banned","vintage":"Banned"},
     "\"Rumors of My Death . . .\"": {},

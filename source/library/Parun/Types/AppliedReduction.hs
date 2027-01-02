@@ -21,6 +21,8 @@ data AppliedReduction = MkAppliedReduction
     --
     -- A confinement stops a typed reduction's spill onto the generic component,
     -- and drops a typed reducing symbol it does not admit.
-    reducesOnly :: Maybe ManaFilter.ManaFilter
+    reducesOnly :: Maybe ManaFilter.ManaFilter,
+    -- | CR 118.7e / 601.2f: amounts the payer may have come off in `amount`'s place ("{W} or {U} less").
+    orElse :: [ManaCost.ManaCost]
   }
   deriving (Eq, Ord, Show)

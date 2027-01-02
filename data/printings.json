@@ -106703,6 +106703,8 @@
       "70": {"card":"Zzzyxas's Abyss","rarity":"rare","border":"silver","marks":"f"}
     },
     "UNK": {
+      "20230201": {"card":"Crux of Mirrodin","rarity":"rare","marks":"p"},
+      "20230732": {"card":"Lona, Tracker of the Known","rarity":"rare","marks":"fp"},
       "20230510": {"card":"Shadowmoor Draw Spell","marks":"p"},
       "20250901": {"card":"17-Year Cicadas","rarity":"uncommon","marks":"p","year":2025},
       "20260506": {"card":"A Chaotic Night in Vegas","rarity":"rare","marks":"rp","year":2026},
@@ -106936,6 +106938,7 @@
       "20230558": {"card":"Segovian Sword","rarity":"uncommon","marks":"rp"},
       "20230538": {"card":"Shahrazad and Sindbad","rarity":"rare","marks":"p"},
       "20230721": {"card":"Shedding Snake","marks":"p"},
+      "20230223": {"card":"Sheoldred's Terror","rarity":"uncommon","marks":"p"},
       "20261115": {"card":"Shroomsday, Feast Spoiler","rarity":"mythic","marks":"frp","year":2026},
       "20240249": {"card":"Simic Slaw","marks":"p","year":2024},
       "20230749": {"card":"Simic, Value Engine","rarity":"rare","marks":"p"},

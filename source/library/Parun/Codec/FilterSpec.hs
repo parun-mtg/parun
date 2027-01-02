@@ -1072,6 +1072,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.Printed (PrintedFact.InSet (Text.pack "MOM")))
       " {\"type\":\"Printed\",\"value\":{\"type\":\"InSet\",\"value\":\"MOM\"}} "
+  Spec.it s "Printed, its card originally in a set" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.OriginallyIn (Text.pack "MRD")))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"OriginallyIn\",\"value\":\"MRD\"}} "
   Spec.it s "Printed, at a rarity" $
     CommonSpec.assertCodec
       s
