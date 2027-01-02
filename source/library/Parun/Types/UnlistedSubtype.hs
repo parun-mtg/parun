@@ -208,6 +208,7 @@ cardTypes subtype = case subtype of
   Autobot -> Set.fromList [CardType.Creature, CardType.Kindred]
   Booster -> Set.fromList [CardType.Creature, CardType.Kindred]
   Brainiac -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Bureaucrat -> Set.fromList [CardType.Creature, CardType.Kindred]
   Cephalid -> Set.fromList [CardType.Creature, CardType.Kindred]
   Chef -> Set.fromList [CardType.Creature, CardType.Kindred]
   Chicken -> Set.fromList [CardType.Creature, CardType.Kindred]

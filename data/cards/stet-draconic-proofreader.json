@@ -90,7 +90,7 @@
                               },
                               "ref": {
                                 "type": "InSlot",
-                                "value": "target"
+                                "value": "victim"
                               }
                             }
                           ]
@@ -100,7 +100,7 @@
                   }
                 ],
                 "targetSlots": {
-                  "target": {
+                  "victim": {
                     "filter": {
                       "type": "Shares",
                       "value": {

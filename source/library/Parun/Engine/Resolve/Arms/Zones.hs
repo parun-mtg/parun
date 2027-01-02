@@ -1790,12 +1790,12 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
     -- CR 201.4: one name for each card, told only how many there are. Right
     -- where the names and the cards pair off, in any order, so two cards of one
     -- name want it twice (Memory Test's ruling of 2022-10-07); a card with
-    -- several names answers to any. No card is no guess (CR 609.3).
+    -- several names answers to any. No card is no answer (CR 609.3). Not
+    -- recorded as a guess: no card that names a pile says "guess".
     GuessSubject.Names cards -> do
       named <- State.gets (\gs -> Slots.objectRefObjects resolution gs cards)
       asked <- if Foldable.null named then pure Nothing else Common.askedChooser resolution guesser
       Foldable.for_ asked $ \pid -> do
-        State.modify' (guessed (Just pid))
         before <- State.get
         let ask made _ = do
               name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor pid before) pid (Resolution.source resolution) (Filter.Type.And []) made) >>= Game.lookUpChosenName

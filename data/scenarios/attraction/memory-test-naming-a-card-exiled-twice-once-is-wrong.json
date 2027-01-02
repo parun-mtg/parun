@@ -90,7 +90,12 @@
             "card": "Ornithopter"
           }
         ],
-        "battlefield": []
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "doomed"
+          }
+        ]
       }
     ]
   },
@@ -114,11 +119,10 @@
     },
     {
       "do": {
-        "ChooseTargets": {
-          "target": [
-            "$bob"
-          ]
-        }
+        "OrderTriggers": [
+          "Memory Test",
+          "$gamer"
+        ]
       },
       "step": "DeclareAttackers",
       "turn": 1,
@@ -143,6 +147,18 @@
           "count": 1,
           "player": "bob",
           "zone": "Exile"
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Seers",
+          "object": "Ornithopter",
+          "is": []
         }
       },
       "step": "DeclareAttackers",

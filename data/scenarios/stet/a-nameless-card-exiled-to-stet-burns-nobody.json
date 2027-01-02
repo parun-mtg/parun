@@ -104,11 +104,9 @@
     },
     {
       "check": {
-        "Count": {
-          "card": "_____",
-          "count": 1,
-          "player": "bob",
-          "zone": "Battlefield"
+        "Names": {
+          "object": "$other",
+          "names": []
         }
       },
       "step": "DeclareAttackers",

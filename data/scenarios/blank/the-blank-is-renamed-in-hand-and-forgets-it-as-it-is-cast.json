@@ -142,11 +142,15 @@
     },
     {
       "check": {
-        "Count": {
-          "card": "_____",
-          "count": 1,
+        "View": {
+          "of": "Zone",
           "player": "alice",
-          "zone": "Battlefield"
+          "zone": "Battlefield",
+          "is": [
+            "$i1",
+            "$i2",
+            "_____"
+          ]
         }
       },
       "step": "PrecombatMain",

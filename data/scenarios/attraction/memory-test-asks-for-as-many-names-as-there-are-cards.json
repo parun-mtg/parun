@@ -69,6 +69,10 @@
         "battlefield": [
           {
             "card": "Platinum Angel"
+          },
+          {
+            "card": "Mountain",
+            "label": "doomed"
           }
         ]
       }
@@ -94,11 +98,10 @@
     },
     {
       "do": {
-        "ChooseTargets": {
-          "target": [
-            "$bob"
-          ]
-        }
+        "OrderTriggers": [
+          "Memory Test",
+          "$gamer"
+        ]
       },
       "step": "DeclareAttackers",
       "turn": 1,
@@ -128,6 +131,34 @@
       "step": "DeclareAttackers",
       "turn": 1,
       "player": "alice"
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Seers",
+          "object": "Ornithopter",
+          "is": []
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "player": "bob"
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "step": "DeclareAttackers",
+      "turn": 2,
+      "player": "bob"
     },
     {
       "do": {
@@ -162,6 +193,29 @@
         "Answer": {
           "prompt": "ChooseCardName",
           "with": "Hill Giant"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "OrderTriggers": [
+          "$gamer",
+          "$gamer"
+        ]
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$doomed"
+          ]
         }
       },
       "step": "PrecombatMain",

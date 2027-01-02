@@ -155,7 +155,7 @@
     {
       "refuse": {
         "ChooseTargets": {
-          "target": [
+          "victim": [
             "$bob"
           ]
         }
@@ -167,7 +167,7 @@
     {
       "do": {
         "ChooseTargets": {
-          "target": [
+          "victim": [
             "$wraith"
           ]
         }

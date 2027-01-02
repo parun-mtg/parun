@@ -94,7 +94,7 @@
     {
       "refuse": {
         "ChooseTargets": {
-          "target": [
+          "victim": [
             "$stet"
           ]
         }
@@ -106,7 +106,7 @@
     {
       "do": {
         "ChooseTargets": {
-          "target": [
+          "victim": [
             "$bob"
           ]
         }
