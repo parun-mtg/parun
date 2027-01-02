@@ -278,6 +278,7 @@ codec cardCodec abilityCodec =
           Arm.payload "LoseGame" PlayerRef.codec Effect.LoseGame (\x -> case x of Effect.LoseGame y -> Just y; _ -> Nothing),
           Arm.payload "WinGame" PlayerRef.codec Effect.WinGame (\x -> case x of Effect.WinGame y -> Just y; _ -> Nothing),
           Arm.payload "ResetCommanderTax" PlayerRef.codec Effect.ResetCommanderTax (\x -> case x of Effect.ResetCommanderTax y -> Just y; _ -> Nothing),
+          Arm.payload "BecomeStartingPlayer" PlayerRef.codec Effect.BecomeStartingPlayer (\x -> case x of Effect.BecomeStartingPlayer y -> Just y; _ -> Nothing),
           Arm.payload "RemoveCommanderDamage" RemoveCommanderDamage.codec Effect.RemoveCommanderDamage (\x -> case x of Effect.RemoveCommanderDamage y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
@@ -497,6 +498,7 @@ tagOf x = case x of
   Effect.LoseGame {} -> "LoseGame"
   Effect.WinGame {} -> "WinGame"
   Effect.ResetCommanderTax {} -> "ResetCommanderTax"
+  Effect.BecomeStartingPlayer {} -> "BecomeStartingPlayer"
   Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.DrawGame {} -> "DrawGame"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"

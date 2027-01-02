@@ -1531,7 +1531,7 @@ settlePasses = Restart.from $ do
   -- Before placePendingTriggers, whose CR 603.3b order is the turn order.
   -- Stamp-only, and a departure the SBA pass makes is seen on the pass it
   -- forces.
-  State.modify' PlayerEffect.sampleTurnOrder
+  State.modify' PlayerEffect.sampleStatics
   -- Unlike the other samples here it MAKES WORK: a GameEvent.ControlChanged
   -- it mints has to be scanned, so it runs before placePendingTriggers and joins
   -- the recursion guard below.
@@ -1609,7 +1609,8 @@ settlePasses = Restart.from $ do
 --
 -- What a projection can read is compared:
 --
--- - Bookkeeping.turnOrderReversedByStatic (PlayerEffect.sampleTurnOrder)
+-- - Bookkeeping.turnOrderReversedByStatic and Bookkeeping.librariesTurnedOver,
+--   without which no library changed (PlayerEffect.sampleStatics)
 -- - Snapshots.controlBarred and Snapshots.controlSample (Event.sampleControl).
 --   An equal sample also means no Object.controlClock was opened and no
 --   GameEvent.ControlChanged logged, each taking a permanent whose sampled
@@ -1622,6 +1623,7 @@ projectsLike taken now =
   let alike :: (Eq a) => (GameState.GameState -> a) -> Bool
       alike field = field taken == field now
    in alike (Bookkeeping.turnOrderReversedByStatic . GameState.bookkeeping)
+        && alike (Bookkeeping.librariesTurnedOver . GameState.bookkeeping)
         && alike (Snapshots.controlBarred . GameState.snapshots)
         && alike (Snapshots.controlSample . GameState.snapshots)
         && alike GameState.revealedTops

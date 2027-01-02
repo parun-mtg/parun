@@ -190,6 +190,8 @@ data PlayerEffect
     StackReversed
   | -- | CR 101.4: the turn order is reversed.
     TurnOrderReversed
+  | -- | CR 401.2: this player's library is turned over, its bottom card now its top.
+    LibraryTurnedOver
   | -- | CR 504.1 / 613.11: draws a card in the draw step of each player in this relation to them.
     DrawsDuringDrawSteps PlayerRelation.PlayerRelation
   | -- | CR 121.1 / 613.11: where this player draws from, rather than the top of their library.

@@ -1308,6 +1308,14 @@ restartGame performHandAction runSubgame resolution exempt = do
         Just ref -> Set.fromList (Slots.objectRefObjects resolution gs ref)
   Setup.restartGame (performHandAction runSubgame) exempted (Resolution.controller resolution)
 
+-- CR 103.1. One player at most: of several named, none is the one.
+becomeStartingPlayer :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
+becomeStartingPlayer resolution ref = do
+  named <- State.gets (\gs -> Slots.playerRefPlayers resolution gs ref)
+  case named of
+    [pid] -> Setup.changeStartingPlayer pid
+    _ -> pure ()
+
 -- CR 730.1/730.5: run the nested game to completion, then bind its WINNERS
 -- (CR 730.1b, 104.2c). A Drawn subgame binds nothing, which
 -- PlayerRef.EachPlayerExcept over the slot reads as everyone.

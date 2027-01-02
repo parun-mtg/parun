@@ -274,7 +274,6 @@ section 6 says what is out of scope and why.
 | Illuminating Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | I'm Rubber, You're Glue | UGL | Impossible | What a player says, does, knows or is |  |
 | Imaginary Friends (Plane) | PSSC | Not yet | A spell cast as another card legal in the format | #16507 |
-| Impatient Iguana | CMB1, CMB2 | Not yet | Revealed from an opening hand to become the starting player, and what follows when several are | #16663 |
 | Impounding Lot-Bot | UNF | Impossible | What a player says, does, knows or is |  |
 | Impulsive Charge | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Impulsive Destruction | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -451,7 +450,6 @@ section 6 says what is out of scope and why.
 | Retto, Family Racer | UNK | Impossible | What a player says, does, knows or is (a phrase said aloud) |  |
 | Rhino- | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Richard Garfield, Ph.D. | P30M, ULST, UND, UNH | Not yet | A spell cast as another card of the same mana cost | #16507 |
-| Rift | CMB1, CMB2 | Not yet | A card put into the opening hand before the draw, for one fewer card | #16678 |
 | Ring of Unity | NAU | Not yet | Its release: the set is not out yet |  |
 | Ring Out | UNK | Not yet | A cast from a search of the library whose target is fixed | #16727 |
 | Rings a Bell | UND | Impossible | What a player says, does, knows or is |  |
@@ -701,7 +699,6 @@ section 6 says what is out of scope and why.
 | Water Gun Balloon Game | UND, UNF, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Watermarket | ULST, UST | Not yet | Watermarks | #16689 |
 | Weaponized Scrap | CMB1, CMB2 | Impossible | Upgrade, a card that moves onto a permanent without entering and stays joined to it |  |
-| Welcome to Australia | UNK | Not yet | Libraries flipped over, and every power and toughness switched by a static ability | #16731 |
 | Werewhat | MB2 | Not yet | A card exiled as it enters becomes its back face, and the two are one double-faced permanent until it leaves | #16691 |
 | Wet Willie of the Damned | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Whammy Burn | CMB1, CMB2 | Not yet | A whammy deck, and revealing cards one at a time until its owner stops | #16678 |

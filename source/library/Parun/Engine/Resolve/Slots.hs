@@ -857,6 +857,7 @@ effectPlayerRefs effect = case effect of
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
+  Effect.BecomeStartingPlayer ref -> [ref]
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
   Effect.DrawGame -> []
   Effect.ReverseTurnOrder -> []
@@ -1292,6 +1293,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LoseGame {} -> Map.empty
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
+  Effect.BecomeStartingPlayer {} -> Map.empty
   Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
@@ -2157,6 +2159,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.LoseGame {} -> True
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
+  Effect.BecomeStartingPlayer {} -> True
   Effect.RemoveCommanderDamage {} -> True
   Effect.DrawGame {} -> True
   Effect.ReverseTurnOrder {} -> True
@@ -2472,6 +2475,7 @@ hasRead wanted =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.BecomeStartingPlayer {} -> False
         Effect.RemoveCommanderDamage {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
@@ -2788,6 +2792,7 @@ boundSlots effect = case effect of
   Effect.LoseGame {} -> Set.empty
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
+  Effect.BecomeStartingPlayer {} -> Set.empty
   Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
@@ -4189,6 +4194,7 @@ foreseen effect = case effect of
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.ResetModes -> Nothing
 

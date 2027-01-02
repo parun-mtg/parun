@@ -1455,6 +1455,7 @@ effectChildren c effect = case effect of
   Effect.LoseGame who -> fmap Effect.LoseGame (onPlayer c who)
   Effect.WinGame who -> fmap Effect.WinGame (onPlayer c who)
   Effect.ResetCommanderTax who -> fmap Effect.ResetCommanderTax (onPlayer c who)
+  Effect.BecomeStartingPlayer who -> fmap Effect.BecomeStartingPlayer (onPlayer c who)
   Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) -> fmap Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage <$> onObjectRef c commanders <*> onPlayer c from)
   Effect.DrawGame -> pure effect
   Effect.ReverseTurnOrder -> pure effect
@@ -2895,6 +2896,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
   PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
+  PlayerEffect.LibraryTurnedOver -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger entrants bearers move triggering tapping) ->
     fmap PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger <$> playerFilter c entrants <*> playerFilter c bearers <*> pure move <*> pure triggering <*> traverse (playerFilter c) tapping)

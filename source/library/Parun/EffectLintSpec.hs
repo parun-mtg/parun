@@ -1400,6 +1400,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
+  PlayerEffect.LibraryTurnedOver -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
   PlayerEffect.BearersTrigger _ -> False
@@ -1492,6 +1493,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
+  PlayerEffect.LibraryTurnedOver -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
   PlayerEffect.BearersTrigger _ -> False
@@ -1965,6 +1967,7 @@ effectObjectRefs effect =
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
+        Effect.BecomeStartingPlayer {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.DrawGame {} -> []
         Effect.ReverseTurnOrder {} -> []

@@ -580,6 +580,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       PlayerEffect.TurnOrderReversed
       " {\"type\":\"TurnOrderReversed\"} "
+  -- CR 401.2 / Welcome to Australia.
+  Spec.it s "LibraryTurnedOver" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      PlayerEffect.LibraryTurnedOver
+      " {\"type\":\"LibraryTurnedOver\"} "
   -- CR 504.1 / Teferi, Who Slows the Sunset's emblem.
   Spec.it s "DrawsDuringDrawSteps" $
     CommonSpec.assertCodec

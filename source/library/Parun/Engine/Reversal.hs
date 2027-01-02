@@ -304,6 +304,7 @@ withoutAnnouncement before entry between closed =
         drawingFromBottom <- newest (Bookkeeping.drawingFromBottom . GameState.bookkeeping)
         loopGroups <- mapOf (Bookkeeping.loopGroups . GameState.bookkeeping)
         turnOrderReversedByStatic <- one (Bookkeeping.turnOrderReversedByStatic . GameState.bookkeeping)
+        librariesTurnedOver <- one (Bookkeeping.librariesTurnedOver . GameState.bookkeeping)
         landsPlayed <- mapOf GameState.landsPlayed
         landPlaysGivenUp <- mapOf GameState.landPlaysGivenUp
         cardsPlayed <- mapOf (Links.cardsPlayed . GameState.links)
@@ -518,7 +519,8 @@ withoutAnnouncement before entry between closed =
                     Bookkeeping.fellShort = fellShort,
                     Bookkeeping.drawingFromBottom = drawingFromBottom,
                     Bookkeeping.loopGroups = loopGroups,
-                    Bookkeeping.turnOrderReversedByStatic = turnOrderReversedByStatic
+                    Bookkeeping.turnOrderReversedByStatic = turnOrderReversedByStatic,
+                    Bookkeeping.librariesTurnedOver = librariesTurnedOver
                   },
               GameState.snapshots =
                 Snapshots.MkSnapshots
