@@ -227,11 +227,13 @@ totalsOf events = Map.fromListWith (+) (fmap (\ev -> (DamageEvent.target ev, Dam
 -- everyone (tiersCleared's `lethal`), but only once the whole step has been
 -- announced.
 lethalFrom :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Natural.Type.Natural
-lethalFrom gs source creature =
+lethalFrom gs source = lethalGiven (Projection.hasKeyword Keyword.Deathtouch source gs) gs
+
+-- lethalFrom, told whether the source has deathtouch.
+lethalGiven :: Bool -> GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural
+lethalGiven deathtouch gs creature =
   let lethal = lethalRemaining gs creature
-   in if lethal > 0 && Projection.hasKeyword Keyword.Deathtouch source gs
-        then 1
-        else lethal
+   in if lethal > 0 && deathtouch then 1 else lethal
 
 -- CR 120.6: how much more damage this creature can take before it is lethal.
 -- Read through the projection the way the CR 704.5g SBA reads it:
@@ -1060,13 +1062,17 @@ processDamage settle events = do
   let -- The events CR 120.4b deals, each carrying its CR 120.10 excess.
       -- CR 120.3's recipient card types and controller are stamped, read off
       -- the same board, so a later reader sees what the recipient was.
-      survivors = fmap (\ev -> ev {DamageEvent.recipientCardTypes = Projection.damagedCardTypes board (DamageEvent.target ev), DamageEvent.recipientController = Recipient.objectOf (DamageEvent.target ev) >>= (\x -> Projection.controllerOf x board), DamageEvent.recipientToughness = toughnessOf ev}) (settleExcess board resolved)
+      survivors = fmap (\ev -> ev {DamageEvent.recipientCardTypes = Projection.damagedCardTypes board (DamageEvent.target ev), DamageEvent.recipientController = Recipient.objectOf (DamageEvent.target ev) >>= (\x -> Projection.controllerOf x board), DamageEvent.recipientToughness = toughnessOf ev, DamageEvent.lethal = lethalOn ev}) (settleExcess board resolved)
       -- CR 120.4b: read before `counterResults` lowers it:
       -- docs/decisions/when-a-damage-trigger-reads-the-damaged-creatures-toughness.md.
-      toughnessOf ev = do
+      toughnessOf ev = creatureHit ev >>= \oid -> Projection.toughnessOf oid board
+      creatureHit ev = do
         oid <- Recipient.objectOf (DamageEvent.target ev)
-        Monad.guard (Set.member CardType.Creature (Projection.damagedCardTypes board (DamageEvent.target ev)))
-        Projection.toughnessOf oid board
+        oid <$ Monad.guard (Set.member CardType.Creature (Projection.damagedCardTypes board (DamageEvent.target ev)))
+      -- CR 120.6, each event by itself, the damage already marked and its
+      -- source's deathtouch (CR 702.2e) counting:
+      -- docs/decisions/which-damage-a-biting-creature-deals-and-when-it-is-lethal.md.
+      lethalOn ev = maybe False (\oid -> DamageEvent.amount ev >= lethalGiven (DamageEvent.dealtByDeathtouch ev) board oid) (creatureHit ev)
       -- CR 120.3e: mark the damage. CR 120.3d's -1/-1 counters are in
       -- `counterResults` below.
       --

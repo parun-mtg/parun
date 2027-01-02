@@ -779,7 +779,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
     Spec.assertEq s (Face.canBeYourCommander <$> decodeFace v) (Right True)
   Spec.it s "MkFace, a commander's starting life total" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Theopholos\",\"typeLine\":{\"types\":[\"Creature\"]},\"commanderLife\":{\"identity\":[\"White\"],\"change\":{\"type\":\"IncreasedBy\",\"value\":10}}} "
-    Spec.assertEq s (Face.commanderLife <$> decodeFace v) (Right (Just (CommanderLife.MkCommanderLife (Set.singleton Color.White) (StartingLifeChange.IncreasedBy 10))))
+    Spec.assertEq s (Face.commanderLife <$> decodeFace v) (Right (Just (CommanderLife.MkCommanderLife (Just (Set.singleton Color.White)) (StartingLifeChange.IncreasedBy 10))))
   -- CR 103.1c, for the same reason: the True half needs its own case.
   Spec.it s "MkFace, CR 103.1c's starting-player claim" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Power Play\",\"typeLine\":{\"types\":[\"Conspiracy\"]},\"claimsStartingPlayer\":true} "

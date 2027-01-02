@@ -947,6 +947,7 @@ deckRuleNames asking x = case x of
   DeckRule.AnyColorIdentity matching -> filterNames asking matching
   DeckRule.ChosenExtraColor matching -> filterNames asking matching
   DeckRule.MinimumReducedBy _ -> mempty
+  DeckRule.MinimumSetTo _ -> mempty
   DeckRule.AnyNumberOf matching -> filterNames asking matching
   DeckRule.NoneMatching matching -> filterNames asking matching
   DeckRule.AlsoCommander also -> filterNames asking (AlsoCommander.matching also)
