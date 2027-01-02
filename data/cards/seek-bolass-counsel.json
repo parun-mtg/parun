@@ -1,0 +1,471 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Seek Bolas's Counsel",
+      "oracleText": "Choose one at random —\n• You get an emblem with \"At the beginning of your upkeep, pay {U}{B}{R}. If you don't, you lose the game.\"\n• Each player discards their hand.\n• Planeswalk to Pools of Becoming. (Once there, you can roll the planar die only if you're playing Planechase.)\n• For each opponent, exile cards from the top of their library until you exile a nonland card. You may cast those cards without paying their mana costs.\n• Destroy all creatures and non-Bolas planeswalkers.\n• You get an emblem with \"You can cast nonland cards from your sideboard.\"",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "CreateEmblem",
+                    "value": {
+                      "card": {
+                        "faces": [
+                          {
+                            "name": "Seek Bolas's Counsel Emblem",
+                            "triggeredAbilities": [
+                              {
+                                "condition": {
+                                  "type": "StepBegins",
+                                  "value": {
+                                    "phase": {
+                                      "type": "Beginning",
+                                      "value": "Upkeep"
+                                    },
+                                    "scope": {
+                                      "type": "PlayersTurn",
+                                      "value": {
+                                        "type": "Relative",
+                                        "value": "You"
+                                      }
+                                    }
+                                  }
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "LoseGame",
+                                              "value": {
+                                                "type": "Relative",
+                                                "value": "You"
+                                              }
+                                            }
+                                          ],
+                                          "payGate": {
+                                            "branch": "IfNotPaid",
+                                            "cost": {
+                                              "mana": [
+                                                {
+                                                  "type": "OfType",
+                                                  "value": {
+                                                    "type": "Colored",
+                                                    "value": "Blue"
+                                                  }
+                                                },
+                                                {
+                                                  "type": "OfType",
+                                                  "value": {
+                                                    "type": "Colored",
+                                                    "value": "Black"
+                                                  }
+                                                },
+                                                {
+                                                  "type": "OfType",
+                                                  "value": {
+                                                    "type": "Colored",
+                                                    "value": "Red"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            "payer": {
+                                              "type": "Relative",
+                                              "value": "You"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "These",
+                      "value": {
+                        "cards": {
+                          "type": "EachCardInHiddenZone",
+                          "value": {
+                            "scope": {
+                              "type": "Scoped",
+                              "value": {
+                                "type": "AnyPlayer"
+                              }
+                            },
+                            "zone": "Hand"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Conjure",
+                    "value": {
+                      "cards": {
+                        "type": "Written",
+                        "value": [
+                          {
+                            "faces": [
+                              {
+                                "name": "Pools of Becoming",
+                                "triggeredAbilities": [
+                                  {
+                                    "condition": {
+                                      "type": "StepBegins",
+                                      "value": {
+                                        "phase": {
+                                          "type": "Ending",
+                                          "value": "EndStep"
+                                        },
+                                        "scope": {
+                                          "type": "PlayersTurn",
+                                          "value": {
+                                            "type": "Relative",
+                                            "value": "You"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "MoveToZone",
+                                                  "value": {
+                                                    "ref": {
+                                                      "type": "EachCardInYourHand"
+                                                    },
+                                                    "slot": "moved",
+                                                    "zone": "Library"
+                                                  }
+                                                },
+                                                {
+                                                  "type": "Draw",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "You"
+                                                    },
+                                                    "quantity": {
+                                                      "type": "BoundCount",
+                                                      "value": "moved"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "condition": {
+                                      "type": "ChaosEnsues"
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "Reveal",
+                                                  "value": {
+                                                    "ref": {
+                                                      "type": "TopOfLibrary",
+                                                      "value": {
+                                                        "count": {
+                                                          "type": "Literal",
+                                                          "value": 3
+                                                        },
+                                                        "deck": "Planar",
+                                                        "player": {
+                                                          "type": "Relative",
+                                                          "value": "You"
+                                                        }
+                                                      }
+                                                    },
+                                                    "slot": "revealed"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "ChaosEnsues",
+                                                  "value": {
+                                                    "type": "InSlot",
+                                                    "value": "revealed"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "Arrange",
+                                                  "value": {
+                                                    "end": "Bottom",
+                                                    "ref": {
+                                                      "type": "InSlot",
+                                                      "value": "revealed"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ],
+                                "typeLine": {
+                                  "subtypes": [
+                                    "BolassMeditationRealm"
+                                  ],
+                                  "types": [
+                                    "Plane"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "destination": {
+                        "type": "Command"
+                      },
+                      "slot": "made"
+                    }
+                  },
+                  {
+                    "type": "Planeswalk",
+                    "value": {
+                      "to": {
+                        "type": "InSlot",
+                        "value": "made"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "TopOfLibraryUntil",
+                        "value": {
+                          "count": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          },
+                          "player": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          }
+                        }
+                      },
+                      "slot": "exiled",
+                      "zone": "Exile"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "OfferCast",
+                    "value": {
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      },
+                      "ref": {
+                        "type": "EachCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          },
+                          "slot": "exiled"
+                        }
+                      },
+                      "repetition": {
+                        "type": "AnyNumber"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "Or",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Planeswalker"
+                                },
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "HasSubtype",
+                                    "value": "Bolas"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "regenerability": "Regenerable"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "CreateEmblem",
+                    "value": {
+                      "card": {
+                        "faces": [
+                          {
+                            "name": "Seek Bolas's Counsel Emblem",
+                            "playerAbilities": [
+                              {
+                                "effect": {
+                                  "type": "CastFrom",
+                                  "value": {
+                                    "matching": {
+                                      "type": "Not",
+                                      "value": {
+                                        "type": "HasCardType",
+                                        "value": "Land"
+                                      }
+                                    },
+                                    "outsideTheGame": true
+                                  }
+                                },
+                                "scope": {
+                                  "type": "You"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "type": "ChooseExactlyAtRandom",
+          "value": 1
+        }
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

@@ -24,6 +24,7 @@ import qualified Parun.Codec.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Gift as Gift
 import qualified Parun.Codec.ManaCostSource as ManaCostSource
+import qualified Parun.Codec.ManaSubstitute as ManaSubstitute
 import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Codec.MoveCardsFromHand as MoveCardsFromHand
@@ -121,12 +122,13 @@ codec keywordCodec =
       Arm.payload "RevealTopOfLibrary" Common.natural CostComponent.RevealTopOfLibrary (\x -> case x of CostComponent.RevealTopOfLibrary y -> Just y; _ -> Nothing),
       Arm.nullary "DrawCard" CostComponent.DrawCard,
       Arm.nullary "RevealSecretChoice" CostComponent.RevealSecretChoice,
+      Arm.payload "UnstoreResult" Common.natural CostComponent.UnstoreResult (\x -> case x of CostComponent.UnstoreResult y -> Just y; _ -> Nothing),
       Arm.nullary "GiveUpLandPlay" CostComponent.GiveUpLandPlay,
       Arm.payload "ChooseOpponent" Gift.codec CostComponent.ChooseOpponent (\x -> case x of CostComponent.ChooseOpponent y -> Just y; _ -> Nothing),
       Arm.payload "ChooseQuality" (chosenQuality keywordCodec) CostComponent.ChooseQuality (\x -> case x of CostComponent.ChooseQuality y -> Just y; _ -> Nothing),
       Arm.payload "Waterbend" CostAmount.codec CostComponent.Waterbend (\x -> case x of CostComponent.Waterbend y -> Just y; _ -> Nothing),
       Arm.payload "WaterbendInstead" (Common.list CostAmount.codec) CostComponent.WaterbendInstead (\x -> case x of CostComponent.WaterbendInstead y -> Just y; _ -> Nothing),
-      Arm.payload "TapInsteadOfMana" (Filter.codec keywordCodec) CostComponent.TapInsteadOfMana (\x -> case x of CostComponent.TapInsteadOfMana y -> Just y; _ -> Nothing),
+      Arm.payload "InsteadOfMana" (ManaSubstitute.codec keywordCodec) CostComponent.InsteadOfMana (\x -> case x of CostComponent.InsteadOfMana y -> Just y; _ -> Nothing),
       Arm.payload "VariableAtLeast" Common.natural CostComponent.VariableAtLeast (\x -> case x of CostComponent.VariableAtLeast y -> Just y; _ -> Nothing),
       Arm.payload "VariableIs" Common.natural CostComponent.VariableIs (\x -> case x of CostComponent.VariableIs y -> Just y; _ -> Nothing),
       Arm.payload "OneInstruction" Common.natural CostComponent.OneInstruction (\x -> case x of CostComponent.OneInstruction y -> Just y; _ -> Nothing),
@@ -184,12 +186,13 @@ tagOf x = case x of
   CostComponent.RevealTopOfLibrary {} -> "RevealTopOfLibrary"
   CostComponent.DrawCard {} -> "DrawCard"
   CostComponent.RevealSecretChoice {} -> "RevealSecretChoice"
+  CostComponent.UnstoreResult {} -> "UnstoreResult"
   CostComponent.GiveUpLandPlay {} -> "GiveUpLandPlay"
   CostComponent.ChooseOpponent {} -> "ChooseOpponent"
   CostComponent.ChooseQuality {} -> "ChooseQuality"
   CostComponent.Waterbend {} -> "Waterbend"
   CostComponent.WaterbendInstead {} -> "WaterbendInstead"
-  CostComponent.TapInsteadOfMana {} -> "TapInsteadOfMana"
+  CostComponent.InsteadOfMana {} -> "InsteadOfMana"
   CostComponent.VariableAtLeast {} -> "VariableAtLeast"
   CostComponent.VariableIs {} -> "VariableIs"
   CostComponent.OneInstruction {} -> "OneInstruction"

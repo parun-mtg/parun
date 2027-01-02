@@ -80,6 +80,7 @@ import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.ExileMark as ExileMark
+import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
@@ -103,6 +104,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
@@ -362,10 +364,12 @@ printedHasNamedAbility name face =
 
 printedHasAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
 printedHasAnyAbility activated face =
-  not (Foldable.null activated)
-    || not (Map.null (Face.keywords face))
-    || not (Foldable.null (Face.enchant face))
-    || printedHasNonkeywordAbility face
+  not (Map.member Keyword.Type.Deworded (Face.keywords face))
+    && ( not (Foldable.null activated)
+           || not (Map.null (Face.keywords face))
+           || not (Foldable.null (Face.enchant face))
+           || printedHasNonkeywordAbility face
+       )
 
 -- Count.characteristicsHaveNonkeywordAbility off the face's own lists.
 printedHasNonkeywordAbility :: Face.Face Card.Type.Card -> Bool
@@ -443,7 +447,7 @@ settledUnder oid controller gs = case (Game.lookupObject oid gs, controller) of
   (Just object, Just pid) -> Object.sickness object == Sickness.Settled pid
   _ -> False
 
--- CR 702.185b / 702.143c: the exile marks an object carries, one per stamp.
+-- CR 702.185b / 702.143c / 716.3d: the exile marks an object carries.
 exileMarksOf :: Object.Object -> Set.Set ExileMark.ExileMark
 exileMarksOf obj =
   Set.fromList
@@ -452,6 +456,7 @@ exileMarksOf obj =
           [ExileMark.Warped]
       )
         <> (Monad.guard (Maybe.isJust (Object.foretold obj)) *> [ExileMark.Foretold])
+        <> (Monad.guard (Foldable.any ((== PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin) (Object.playPermissions obj)) *> [ExileMark.OnAdventure])
     )
 
 -- Shared assembly: fill a View from a projection's characteristics, a supplied
@@ -1876,6 +1881,7 @@ noCharacteristics =
       PC.lostAbilities = Set.empty,
       PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
+      PC.barredAbilities = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,
       PC.wordChanges = [],
@@ -2068,6 +2074,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.lostAbilities = Set.empty,
               PC.lostRulesText = False,
               PC.barredKeywords = Set.empty,
+              PC.barredAbilities = Set.empty,
               -- CR 707.2: what Vecna's text records, so a copy has it too.
               PC.lentKeywords = Face.lentKeywords face,
               PC.hasFullText = False,

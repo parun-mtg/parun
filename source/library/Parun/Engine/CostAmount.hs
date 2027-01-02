@@ -109,7 +109,7 @@ traverseAmount f component = case component of
   CostComponent.GainControl _ -> pure component
   CostComponent.ChooseQuality _ -> pure component
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse f amounts
-  CostComponent.TapInsteadOfMana _ -> pure component
+  CostComponent.InsteadOfMana _ -> pure component
   CostComponent.VariableAtLeast _ -> pure component
   CostComponent.VariableIs _ -> pure component
   CostComponent.OneInstruction _ -> pure component
@@ -136,6 +136,7 @@ traverseAmount f component = case component of
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
+  CostComponent.UnstoreResult _ -> pure component
   CostComponent.GiveUpLandPlay -> pure component
 
 traverseCount :: (Applicative f) => (CostAmount.CostAmount -> f CostAmount.CostAmount) -> ObjectCount.ObjectCount -> f ObjectCount.ObjectCount
