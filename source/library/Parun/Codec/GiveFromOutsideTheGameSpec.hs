@@ -15,10 +15,8 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s =
   Spec.describe s "Parun.Codec.GiveFromOutsideTheGame"
-    . Spec.it
-      s
-      "MkGiveFromOutsideTheGame"
-      CommonSpec.assertCodec
+    . Spec.it s "MkGiveFromOutsideTheGame"
+    $ CommonSpec.assertCodec
       s
       GiveFromOutsideTheGame.codec
       ( GiveFromOutsideTheGame.MkGiveFromOutsideTheGame
