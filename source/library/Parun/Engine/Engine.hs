@@ -1130,7 +1130,7 @@ placeBorne srcId pending = do
         TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _ _) -> Game.announcedXOf srcId gs
         TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger ActingPermanent.Self _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
         TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self _ _ _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Maybe.fromMaybe 0 (Game.lookupObject srcId gs >>= Binding.amountOf Binding.variableX . Object.bindings)
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _ _) -> Maybe.fromMaybe 0 (Game.lookupObject srcId gs >>= Binding.amountOf Binding.variableX . Object.bindings)
         _ -> 0
       -- CR 107.3m / 107.3i: the X these two abilities' effects read, as their
       -- target count does (inheritedX;
@@ -1139,7 +1139,7 @@ placeBorne srcId pending = do
       -- 107.3n) is not overwritten.
       enteredX = case TriggeredAbility.condition ability of
         TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _ _) -> Just inheritedX
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Just inheritedX
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _ _) -> Just inheritedX
         _ -> Nothing
       -- CR 700.2b: a mode an earlier choice bars "can't be chosen", like an
       -- unfillable one, so CR 603.3c removes an ability left with none. A

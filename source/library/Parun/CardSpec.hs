@@ -4866,6 +4866,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.PlayerFacesDilemma _ -> []
         TriggerCondition.PlayerCommitsCrime _ -> []
         TriggerCondition.PlayerExpends _ -> []
+        TriggerCondition.CostAnswered _ -> []
         TriggerCondition.PlayerRollsResult _ -> []
         TriggerCondition.Visit -> []
         TriggerCondition.ChaosEnsues -> []
