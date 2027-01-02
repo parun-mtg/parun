@@ -55,6 +55,7 @@ import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Response as Response
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
@@ -197,6 +198,7 @@ encode p answer = case p of
   Prompt.ActivateWhileSearching {} -> Response.ActivatedWhileSearching answer
   Prompt.ChooseX {} -> Response.ChoseX answer
   Prompt.ChooseMutateSide {} -> Response.ChoseMutateSide answer
+  Prompt.ChooseSide {} -> Response.ChoseSide answer
   Prompt.ChooseForage {} -> Response.ChoseForage answer
   Prompt.ChooseLearn {} -> Response.ChoseLearn answer
   Prompt.ChooseClash {} -> Response.ChoseClash answer
@@ -853,6 +855,9 @@ decode p response = case p of
   Prompt.ChooseMutateSide {} -> case response of
     Response.ChoseMutateSide side -> Just side
     _ -> Nothing
+  Prompt.ChooseSide {} -> case response of
+    Response.ChoseSide side -> Just side
+    _ -> Nothing
   Prompt.ChooseForage {} -> case response of
     Response.ChoseForage mode -> Just mode
     _ -> Nothing
@@ -1332,6 +1337,7 @@ defaultAnswer p = case p of
   Prompt.ChooseReducedCost _ _ _ offers -> NonEmpty.head offers
   -- CR 702.140c.
   Prompt.ChooseMutateSide {} -> MutateSide.Over
+  Prompt.ChooseSide {} -> SeatSide.Leftward
   -- CR 701.61a.
   Prompt.ChooseForage {} -> ForageMode.ExileCards
   -- CR 701.48a.

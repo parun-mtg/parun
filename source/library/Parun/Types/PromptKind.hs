@@ -123,6 +123,7 @@ data PromptKind
   | ActivateWhileSearching
   | ChooseX
   | ChooseMutateSide
+  | ChooseSide
   | ChooseForage
   | ChooseLearn
   | ChooseTimeTravel

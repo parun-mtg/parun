@@ -61,6 +61,7 @@ import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.SlotName as SlotName
@@ -469,6 +470,8 @@ data Response
     ArrangedGraveyardCards GraveyardArrangement.GraveyardArrangement
   | -- | CR 702.140c: which side of the target creature a mutating spell was put on.
     ChoseMutateSide MutateSide.MutateSide
+  | -- | Which side of a permanent a creature was put to (Problematic Volcano).
+    ChoseSide SeatSide.SeatSide
   | -- | CR 701.61a's answer: which half of forage the forager took.
     ChoseForage ForageMode.ForageMode
   | -- | CR 607.2d's answer to Prompt.ChooseParity: odd or even.

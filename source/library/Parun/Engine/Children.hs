@@ -258,7 +258,6 @@ import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
-import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawCountR as DrawCountR
 import qualified Parun.Types.DrawR as DrawR
@@ -357,6 +356,7 @@ import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
@@ -436,6 +436,7 @@ import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.NoteReading as NoteReading
+import qualified Parun.Types.NoteTally as NoteTally
 import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectDamage as ObjectDamage
@@ -871,6 +872,7 @@ filterChildren children predicate = case predicate of
   Filter.HasExileMark _ -> pure predicate
   Filter.Transformed -> pure predicate
   Filter.IsDoubleFaced -> pure predicate
+  Filter.Printed _ -> pure predicate
   Filter.IsRingBearer -> pure predicate
   Filter.IsPaired -> pure predicate
   Filter.IsHaunted -> pure predicate
@@ -878,6 +880,7 @@ filterChildren children predicate = case predicate of
   Filter.IsBlockPartnerOf anchor role -> fmap (\x -> Filter.IsBlockPartnerOf x role) (anchorChildren children anchor)
   Filter.BandmateOfSource -> pure predicate
   Filter.HasDesignation _ -> pure predicate
+  Filter.OnSideOfSource _ -> pure predicate
   Filter.HasCounters comparison operand kind -> Filter.HasCounters comparison <$> operandChildren children operand <*> counterKindChildren children kind
   Filter.HasCountersOfAnyKind -> pure predicate
   Filter.HasSticker _ -> pure predicate
@@ -1157,7 +1160,7 @@ quantityChildren children quantity =
         Quantity.Recorded record ref -> fmap (Quantity.Recorded record) (player children ref)
         Quantity.CommanderColors (CommanderColors.MkCommanderColors ref colors) -> fmap (\renamed -> Quantity.CommanderColors (CommanderColors.MkCommanderColors renamed colors)) (player children ref)
         Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon ref name) -> fmap (\renamed -> Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon renamed name)) (player children ref)
-        Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally ref name fold) -> fmap (\renamed -> Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally renamed name fold)) (player children ref)
+        Quantity.NoteTally (NoteTally.MkNoteTally ref list fold) -> fmap (\renamed -> Quantity.NoteTally (NoteTally.MkNoteTally renamed list fold)) (player children ref)
         Quantity.EnteredThisTurn -> pure quantity
         Quantity.PlaneswalkedTo ref -> fmap Quantity.PlaneswalkedTo (player children ref)
         Quantity.EnteredFrom from -> fmap Quantity.EnteredFrom (inZoneChildren children from)
@@ -1558,6 +1561,7 @@ effectChildren c effect = case effect of
   Effect.Untap ref -> fmap Effect.Untap (onObjectRef c ref)
   Effect.Detain ref -> fmap Effect.Detain (onObjectRef c ref)
   Effect.Goad ref -> fmap Effect.Goad (onObjectRef c ref)
+  Effect.ChooseSides ref -> fmap Effect.ChooseSides (onObjectRef c ref)
   Effect.Pair ref -> fmap Effect.Pair (onObjectRef c ref)
   Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext ref steps) -> fmap (\rewritten -> Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext rewritten steps)) (onObjectRef c ref)
   Effect.ReturnDuringNextUntap ref -> fmap Effect.ReturnDuringNextUntap (onObjectRef c ref)
@@ -1669,6 +1673,11 @@ effectChildren c effect = case effect of
       ( case kind of
           NoteKind.ManaSpent -> pure kind
           NoteKind.Number quantity for -> NoteKind.Number <$> onQuantity c quantity <*> traverse (onPlayer c) for
+          NoteKind.InGame card note ->
+            NoteKind.InGame card <$> case note of
+              KeptNote.Number quantity -> KeptNote.Number <$> onQuantity c quantity
+              KeptNote.ChosenName -> pure note
+              KeptNote.CreatureTypeOf named -> KeptNote.CreatureTypeOf <$> onSlot c named
       )
   Effect.Proliferate targeted ->
     let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named
@@ -2031,7 +2040,7 @@ stepBeginsChildren c (StepBegins.MkStepBegins phase ordinal turn) =
 -- nested condition is handed to triggerNested and not descended here.
 triggerConditionChildren :: (Applicative f) => TriggerChildren f -> TriggerCondition.TriggerCondition -> f TriggerCondition.TriggerCondition
 triggerConditionChildren c condition = case condition of
-  TriggerCondition.Enters (EntersTrigger.MkEntersTrigger permanent batching excluding transformed) -> fmap TriggerCondition.Enters (EntersTrigger.MkEntersTrigger <$> actingChildren c permanent <*> pure batching <*> pure excluding <*> pure transformed)
+  TriggerCondition.Enters (EntersTrigger.MkEntersTrigger permanent batching excluding created transformed) -> fmap TriggerCondition.Enters (EntersTrigger.MkEntersTrigger <$> actingChildren c permanent <*> pure batching <*> pure excluding <*> pure created <*> pure transformed)
   TriggerCondition.StepBegins step -> fmap TriggerCondition.StepBegins (stepBeginsChildren c step)
   TriggerCondition.StateIs (StateTrigger.MkStateTrigger subject state) -> fmap TriggerCondition.StateIs (StateTrigger.MkStateTrigger <$> actingChildren c subject <*> triggerState c state)
   TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients comparison amount perRecipient frequency batching) -> (\renamed qualified often -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger renamed kind qualified comparison amount perRecipient often batching)) <$> actingChildren c actor <*> traverseSet (damageRecipientChildren (triggerPlayer c) (triggerFilter c)) recipients <*> triggerFrequency c HistoryRead.Damage frequency
@@ -3082,6 +3091,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.Riot -> pure rewrite
   EntryRewrite.ReadAhead -> pure rewrite
   EntryRewrite.Unleash -> pure rewrite
+  EntryRewrite.ChooseSide -> pure rewrite
   EntryRewrite.Sunburst -> pure rewrite
   EntryRewrite.ModularSunburst -> pure rewrite
   -- CR 702.54a: bloodthirst reads whether an opponent was dealt damage this turn.

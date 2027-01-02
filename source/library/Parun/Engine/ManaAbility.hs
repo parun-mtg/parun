@@ -512,6 +512,7 @@ manaProduced effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
@@ -737,6 +738,7 @@ playerChoice effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
@@ -977,6 +979,7 @@ settles effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
@@ -1276,6 +1279,7 @@ movesLibraryCard effect = case effect of
   Effect.Host _ -> False
   Effect.Detain _ -> False
   Effect.Goad _ -> False
+  Effect.ChooseSides _ -> False
   Effect.Pair _ -> False
   Effect.GrantLookAtExiled _ -> False
   Effect.MakePlotted _ -> False

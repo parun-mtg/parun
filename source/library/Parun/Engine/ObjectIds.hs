@@ -280,6 +280,7 @@ response f answer = case answer of
   Response.ArrangedLibraryCards _ -> pure answer
   Response.ArrangedGraveyardCards _ -> pure answer
   Response.ChoseMutateSide _ -> pure answer
+  Response.ChoseSide _ -> pure answer
   Response.ChoseForage _ -> pure answer
   Response.ChoseParity _ -> pure answer
   Response.ChoseWord _ -> pure answer
