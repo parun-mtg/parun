@@ -163,6 +163,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackTop as StackTop
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TallyShare as TallyShare
@@ -368,11 +369,13 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseCounterRemovalUpTo _ _ source n carried -> amounts namer prompt (Just source) [] (Nothing, Just n) carried
   -- CR 122.1 / 601.2h: each kind each permanent carries, off one permanent
   -- where the cost says a permanent.
-  Prompt.ChooseMixedCounterRemoval _ _ source spread n carried -> case spread of
-    CounterSpread.FromOne -> amounts namer prompt (Just source) [("fromOne", R.Boolean True)] (Just n, Just n) carried
-    CounterSpread.FromAmong -> amounts namer prompt (Just source) [] (Just n, Just n) carried
-    CounterSpread.FromAmongAtLeast -> amounts namer prompt (Just source) [] (Just n, Nothing) carried
-    CounterSpread.FromAmongAtMost -> amounts namer prompt (Just source) [] (Nothing, Just n) carried
+  Prompt.ChooseMixedCounterRemoval _ _ source spread n carried earlier ->
+    let told = Monad.guard (not (Seq.null earlier)) *> [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.shapeOf prompt))) namer earlier)]
+     in case spread of
+          CounterSpread.FromOne -> amounts namer prompt (Just source) (("fromOne", R.Boolean True) : told) (Just n, Just n) carried
+          CounterSpread.FromAmong -> amounts namer prompt (Just source) told (Just n, Just n) carried
+          CounterSpread.FromAmongAtLeast -> amounts namer prompt (Just source) told (Just n, Nothing) carried
+          CounterSpread.FromAmongAtMost -> amounts namer prompt (Just source) told (Nothing, Just n) carried
   -- CR 122.1 / 608.2d: the same for each kind each player carries.
   Prompt.ChoosePlayerCounterRemoval _ _ source spread n carried -> case spread of
     CounterSpread.FromOne -> amounts namer prompt (Just source) [("fromOne", R.Boolean True)] (Just n, Just n) carried
@@ -468,6 +471,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseSticker _ _ source stickers -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList stickers)
   Prompt.ChooseStickerOrNone _ _ source stickers -> choosing namer prompt "options" (Just source) [] (orNone stickers)
   Prompt.ChooseNamePosition _ _ source positions -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList positions)
+  Prompt.ChooseHostAbility _ _ source places -> choosing namer prompt "options" (Just source) (hostTexts gs source) (NonEmpty.toList places)
   -- CR 702.139a: each companion by its card, and under @"entries"@ its name,
   -- then none.
   Prompt.ChooseCompanion _ _ companions -> choosing namer prompt "options" Nothing [("entries", R.Array (fmap (R.Text . outsideName gs) (NonEmpty.toList companions) <> [R.Text (Text.pack "No companion")]))] (orNone companions)
@@ -616,6 +620,10 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseEntryOption _ _ source options -> indexing namer prompt (Just source) [] (fmap (Reply.encode (Reply.viaCodec Codec.EntryOption.codec) namer) options)
   -- CR 603.7b: each event, or null for one the seat did not witness.
   Prompt.ChooseDelayedTriggerEvent _ _ source events -> indexing namer prompt (Just source) [] (fmap (delayedEvent namer (AskedOf.deciderOf prompt)) (NonEmpty.toList events))
+  -- CR 611.2: each effect by its source and what it applies to.
+  Prompt.ChooseTurnEffect _ _ source effects -> indexing namer prompt (Just source) [] (fmap (statedEffect namer gs) (NonEmpty.toList effects))
+  -- CR 603.1: each ability as an ordering of triggers lists it.
+  Prompt.ChooseTriggeredAbility _ _ source entries -> indexing namer prompt (Just source) [] (fmap (triggerEntry namer gs) (NonEmpty.toList entries))
   -- CR 706.2b: each modifier by the object stating it and the die it
   -- reaches, its natural result and its place in the roll as Rethrow's
   -- `result` and `place`, null for none and for the whole roll.
@@ -1147,6 +1155,20 @@ triggerEntry namer gs entry =
         TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False ability)
    in fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
 
+-- | CR 611.2: a stored effect as its source, by name too where that has left
+-- (CR 113.7a), and the objects and players it names under @"appliesTo"@.
+statedEffect :: Reply.Namer -> GameState.GameState -> StatedEffect.StatedEffect -> R.Reply
+statedEffect namer gs effect =
+  let source = StatedEffect.source effect
+      known = case Game.lookupObject source gs of
+        Just _ -> Nothing
+        Nothing -> fmap (snapshotName . LastKnown.characteristics) (Game.lastKnownOf source gs)
+   in fields
+        ( ("source", object namer source)
+            : foldMap (\name -> [("name", R.Text name)]) known
+              <> [("appliesTo", R.Array (fmap (object namer) (Set.toList (StatedEffect.objects effect)) <> fmap (Reply.encode Reply.player namer) (Set.toList (StatedEffect.players effect))))]
+        )
+
 -- | CR 607.2h: the Oracle text of what exerting through the paragraph of that
 -- name triggers, where it renders, which tells apart two paragraphs of one
 -- creature.
@@ -1159,6 +1181,15 @@ exertText gs source name =
       worded = Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c))
       texts = Foldable.concatMap (take 1 . worded) (filter watches (ProjectedCharacteristics.triggeredAbilities c))
    in Monad.guard (not (Foldable.null texts)) *> [("text", R.Text (Text.unwords texts))]
+
+-- | The Oracle text of each "When this creature enters" ability of a combined
+-- host, numbered as Prompt.ChooseHostAbility's places are.
+hostTexts :: GameState.GameState -> ObjectId.ObjectId -> [(String, R.Reply)]
+hostTexts gs source =
+  let c = Projection.project source gs
+      worded = Text.unwords . take 1 . Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c))
+      numbered n ability = Text.pack (show n <> ". ") <> worded ability
+   in [("text", R.Text (Text.unwords (zipWith numbered [1 :: Int ..] (fmap snd (Projection.View.hostAbilities c)))))]
 
 -- | CR 702.51a / 702.66a / 702.126a: the keywords of the spell `payer` is
 -- casting that let part of this cost be paid other than with mana, which

@@ -3565,14 +3565,15 @@ viewAsEntering base gs =
 gatherGiven :: (GameState.GameState -> [Gathered] -> [Gathered]) -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
 gatherGiven typesSettled stripped waited functioning gs =
   let -- A stored effect carries exactly one modification, and its set is CR
-      -- 611.2c's TheseObjects: every writer of StoredEffects.continuousEffects
-      -- stores that arm.
+      -- 611.2c's TheseObjects, or a class: a rules-modifying effect's, or a
+      -- game-start action's (ObjectRef.EachAnywhere).
       --
       -- grantedDefiningParts splits a devoid or a changeling in two here, as
       -- gatherStatic does for a static ability's grant (CR 604.3a). Both parts
       -- carry no effect key and their own layer as gLowest: a fixed id set
       -- answers the same question at every layer, so there is no affected-set
-      -- decision to share (CR 613.6).
+      -- decision to share (CR 613.6), and no class is stored with a
+      -- modification that splits.
       --
       -- A lingering static effect arrives already expanded by
       -- frozenStaticParts, so its keyword half is split a second time here: a
@@ -5246,6 +5247,7 @@ filterReads f = case f of
   Filter.Type.Transformed -> Set.empty
   -- CR 109.3: what represents an object is no characteristic.
   Filter.Type.IsDoubleFaced -> Set.empty
+  Filter.Type.IsCombined -> Set.empty
   -- CR 109.3: nor is the printing, which no Modification writes.
   Filter.Type.Printed _ -> Set.empty
   -- CR 109.3 / 613.1f: the aspect GainAbility, LoseNamedAbility and
@@ -5495,6 +5497,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasExileMark _ -> False
   Filter.Type.Transformed -> False
   Filter.Type.IsDoubleFaced -> False
+  Filter.Type.IsCombined -> False
   Filter.Type.Printed _ -> False
   Filter.Type.IsInZone _ -> False
   Filter.Type.WasCastFrom _ -> False
@@ -5883,6 +5886,8 @@ quantityReads q = case q of
   Quantity.Type.WasCastFrom _ -> Set.empty
   -- CR 601.2i: frozen as the spell became cast, so no projection changes it.
   Quantity.Type.AsCast _ -> Set.empty
+  -- CR 608.2h: last known information, which no projection changes.
+  Quantity.Type.AsLastIn _ _ -> Set.empty
   Quantity.Type.BlockersBeyond _ -> Set.empty
 
 -- What an Aggregation reads off each member the Filter kept.

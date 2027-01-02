@@ -44,6 +44,7 @@ import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
@@ -126,6 +127,27 @@ startingLifeOf settings seats pid commander modifier =
    in case Map.lookup pid teams of
         Just team | GameSettings.sharedTeamLife settings -> teamStartingLife commander (Foldable.length (filter (== team) (Map.elems teams)))
         _ -> startingLife settings seats commander modifier
+
+-- CR 103.4: what commanders add to this player's starting life total, each
+-- teammate's included where they share one (CR 810.4):
+-- docs/decisions/what-a-commanders-life-bonus-adds-to-a-shared-life-total.md.
+commanderIncreaseOf :: PlayerId.PlayerId -> GameState.GameState -> Integer
+commanderIncreaseOf pid gs =
+  let settings = MatchScope.settings (GameState.match gs)
+      teams = Teams.unwrap (GameSettings.teams settings)
+      sharing = case Map.lookup pid teams of
+        Just team | GameSettings.sharedTeamLife settings -> Map.keys (Map.filter (== team) teams)
+        _ -> [pid]
+   in Foldable.sum (fmap (\x -> Commander.startingLifeIncrease x gs) sharing)
+
+-- commanderIncreaseOf for each player, once every commander of the new game is
+-- designated and in it.
+increaseStartingLife :: GameState.GameState -> GameState.GameState
+increaseStartingLife gs =
+  let increased pid player = case Player.status player of
+        Status.Playing -> let n = commanderIncreaseOf pid gs in player {Player.life = Player.life player + n, Player.startingLife = Player.startingLife player + n}
+        _ -> player
+   in gs {GameState.players = Map.mapWithKey increased (GameState.players gs)}
 
 -- CR 902.4 / 904.5, read off a board where CR 313.2 has kept every vanguard in
 -- the command zone.
@@ -514,6 +536,7 @@ newGame perform matchup = Restart.untilDecided $ do
   communal <- State.gets (GameSettings.singlePlanarDeck . MatchScope.settings . GameState.match)
   let ownDecks = filter (\kind -> not (communal && kind == SideDeck.Planar)) [minBound .. maxBound]
   Foldable.for_ (NonEmpty.toList matchup) (\(pid, deck) -> Restart.forPlayer pid () (createDeck pid deck))
+  State.modify' increaseStartingLife
   -- CR 809.4 and CR 808.4, ahead of CR 103.1c's claim.
   randomEmperorFirst
   randomTeamFirst
@@ -554,17 +577,30 @@ newGame perform matchup = Restart.untilDecided $ do
   Planechase.setStartingPlanes
   beginGame
 
--- CR 902.7: what each player's vanguard gives them at the start, in turn order
--- (CR 103.6). With the starting life totals (CR 103.4, 103.4b), before CR
--- 103.5's opening hands:
+-- CR 902.7: what each player's vanguard gives them at the start, and then what
+-- their commanders do "as the game begins", in turn order (CR 103.6). With the
+-- starting life totals (CR 103.4, 103.4b), before CR 103.5's opening hands:
 -- docs/decisions/when-a-vanguards-game-start-actions-are-taken.md. No stack, so
 -- a creature put onto the battlefield is under its controller's control when
 -- their first turn begins (CR 302.6).
 takeGameStartActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 takeGameStartActions perform seated =
   Foldable.for_ seated $ \pid -> Restart.forPlayer pid () $ do
-    actions <- State.gets (Vanguard.gameStartActionsOf pid)
+    actions <- State.gets (\gs -> Vanguard.gameStartActionsOf pid gs <> commanderActionsOf pid gs)
     Foldable.for_ actions (\(oid, action) -> perform oid pid (HandAction.effects action))
+
+-- The game-start actions this player's commanders print, each beside its card.
+-- One stating no condition is an offer made of its owner's deck
+-- (Mulligan.deckActions), which CR 103.2c took the card out of
+-- (Parun.CommanderSpec's "a promoted Buried Ogre"); "if this creature is your
+-- commander" is the condition one taken here states.
+commanderActionsOf :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, HandAction.HandAction Card.Card)]
+commanderActionsOf pid gs = do
+  oid <- Commander.inCommandZone pid gs
+  face <- Maybe.maybeToList (Game.faceOf oid gs)
+  action <- Face.gameStartActions face
+  Monad.guard (Maybe.isJust (HandAction.condition action) && Mulligan.allows pid oid action gs)
+  pure (oid, action)
 
 -- The event a vanguard's "at the beginning of the game" triggers on
 -- (TriggerCondition.GameBegins), recorded once every CR 103 step before CR
@@ -1142,6 +1178,7 @@ restartGame perform exempt starter = do
   State.modify' $ \gs ->
     let staying oid = Set.member oid exempt && Set.member oid (GameState.exile gs)
      in gs {GameState.objects = Map.mapWithKey (\oid obj -> if staying oid then obj else obj {Object.stickers = Seq.empty}) (GameState.objects gs)}
+  State.modify' increaseStartingLife
   startGameFromCards perform exempt
 
 -- CR 730.2: build a fresh subgame state from the parent's LIBRARY cards, plus

@@ -463,6 +463,8 @@ shapeOf prompt = case prompt of
   Prompt.ChooseReadAheadChapter {} -> natural
   Prompt.ChooseDamageSource {} -> object
   Prompt.ChooseDelayedTriggerEvent {} -> natural
+  Prompt.ChooseTurnEffect {} -> natural
+  Prompt.ChooseTriggeredAbility {} -> natural
   Prompt.ChooseCardInGraveyard {} -> object
   Prompt.ChooseCardInHand {} -> object
   Prompt.ChooseCardFromAmong {} -> object
@@ -471,6 +473,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseSticker {} -> stickerRef
   Prompt.ChooseStickerOrNone {} -> maybeOf stickerRef
   Prompt.ChooseNamePosition {} -> natural
+  Prompt.ChooseHostAbility {} -> natural
   Prompt.ChooseCompanion {} -> maybeOf (viaCodec Codec.OutsideCard.codec)
   Prompt.ChooseFromOutsideTheGame {} -> list (viaCodec Codec.OutsideCard.codec)
   Prompt.ChooseRoom {} -> wrapped RoomIndex.MkRoomIndex RoomIndex.unwrap

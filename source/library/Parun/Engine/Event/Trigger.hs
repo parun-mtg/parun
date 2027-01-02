@@ -222,7 +222,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- (data/scenarios/leaves-trigger/cr-603-10-a-sludge-strider-handed-back-sees-the-artifact-that-left-not-the-one-that-entered.json)
 battlefieldCandidates :: GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
 battlefieldCandidates unswept =
-  let gs = Expiry.sweep Expiry.Settle unswept
+  let gs = Expiry.sweep (PlayerEffect.settling unswept) unswept
       pcs = Projection.projectAll gs
       sampled board = battlefieldCandidatesGiven board (Projection.controlGrants gs)
    in case PlayerDesignation.owing pcs gs of
@@ -626,6 +626,7 @@ movedOf event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -725,6 +726,7 @@ participants event =
         GameEvent.AttackerDeclared a -> one (AttackerDeclared.attacker a)
         GameEvent.BecameAttacked a -> ([], [BecameAttacked.attacker a]) <> attacked (BecameAttacked.target a)
         GameEvent.AttackersDeclared pid -> player pid
+        GameEvent.BandDeclared members -> (Set.toList members, [])
         GameEvent.BecameBlocking b -> ([BecameBlocking.blocker b, BecameBlocking.attacker b], [])
         GameEvent.AttackerBlocked b -> one (AttackerBlocked.attacker b)
         GameEvent.AttackerUnblocked u -> one (AttackerUnblocked.attacker u)
@@ -1400,6 +1402,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.PermanentActed _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
         GameEvent.AttackersDeclared _ -> Map.empty
+        GameEvent.BandDeclared _ -> Map.empty
         GameEvent.BecameTapped _ -> Map.empty
         GameEvent.TappedToPay _ -> Map.empty
         GameEvent.BecameUntapped _ -> Map.empty
@@ -1827,6 +1830,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Plotted _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
         GameEvent.AttackersDeclared _ -> Map.empty
+        GameEvent.BandDeclared _ -> Map.empty
         GameEvent.BecameTapped _ -> Map.empty
         GameEvent.TappedToPay _ -> Map.empty
         GameEvent.BecameUntapped _ -> Map.empty
@@ -1939,6 +1943,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Plotted _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
         GameEvent.AttackersDeclared _ -> Map.empty
+        GameEvent.BandDeclared _ -> Map.empty
         GameEvent.BecameTapped _ -> Map.empty
         GameEvent.TappedToPay _ -> Map.empty
         GameEvent.BecameUntapped _ -> Map.empty
@@ -2711,6 +2716,33 @@ hasLapsed entry = case DelayedTrigger.window entry of
 isReflexive :: DelayedTrigger.DelayedTrigger -> Bool
 isReflexive entry = TriggeredAbility.condition (DelayedTrigger.ability entry) == TriggerCondition.Reflexive
 
+-- CR 603.2: is this an object's own ability an effect said triggers
+-- (Parun.Engine.Event.Delayed.force)? It fires once, at the first gather
+-- after, whatever its condition.
+isForced :: DelayedTrigger.DelayedTrigger -> Bool
+isForced entry = DelayedTrigger.kind entry == DelayedKind.Forced
+
+-- Does this entry fire at the next gather, waiting for no event?
+firesAtOnce :: DelayedTrigger.DelayedTrigger -> Bool
+firesAtOnce entry = isReflexive entry || isForced entry
+
+-- What such an entry fires: a reflexive one under CR 603.4's check, a forced
+-- one without it.
+firingAtOnce :: GameState.GameState -> DelayedTrigger.DelayedTrigger -> [PendingTrigger.PendingTrigger]
+firingAtOnce gs entry
+  | not (delayedArmed gs entry) = []
+  | isForced entry = [forcedFiring gs entry]
+  | otherwise = Maybe.maybeToList (asTriggered gs (reflexiveFiring entry))
+
+-- The pending trigger of a forced entry: its bearer's own ability and no
+-- delayed one (CR 603.7a), so it names no creation moment.
+forcedFiring :: GameState.GameState -> DelayedTrigger.DelayedTrigger -> PendingTrigger.PendingTrigger
+forcedFiring gs entry =
+  let bearer = DelayedTrigger.source entry
+      ability = DelayedTrigger.ability entry
+      borne = if Set.member bearer (GameState.battlefield gs) then copiesIn (abilitiesOf (Projection.project bearer gs)) ability else 1
+   in (reflexiveFiring entry) {PendingTrigger.createdAt = Nothing, PendingTrigger.copies = max 1 borne}
+
 -- One firing, whatever the batch holds (CR 603.12a's second sentence). Its
 -- FIRST sentence, once per occurrence, is one entry armed per occurrence.
 reflexiveFiring :: DelayedTrigger.DelayedTrigger -> PendingTrigger.PendingTrigger
@@ -2754,7 +2786,7 @@ delayedMatches grouped gs =
          in -- The entry's own bindings, which is CR 603.7c's captured environment:
             -- a Bound ControlChanges asks about an object only the store
             -- still remembers.
-            if delayedArmed gs entry
+            if delayedArmed gs entry && not (isForced entry)
               then
                 filter
                   ( \logged ->
@@ -2842,7 +2874,7 @@ delayedPending grouped gs =
       -- Which entries `firedBy` will prompt for, known ahead for the CR 101.4c
       -- ordering below. A controller who has left is not asked (CR 800.4d).
       asks entry =
-        not (isReflexive entry)
+        not (firesAtOnce entry)
           && Foldable.elem (DelayedTrigger.controller entry) (Game.stillPlaying gs)
           && Foldable.any (\uses -> Foldable.any (\(quota, block) -> quota < Natural.length block) (allotted uses entry)) (Expiry.usesLeft gs entry)
       -- The groups `uses` triggers reach, each beside how many are left for it.
@@ -2885,7 +2917,7 @@ delayedPending grouped gs =
       -- 603.7b's chooser named, then triggers or does not, never skipping to a
       -- later one. The choice is not narrowed to those whose "if" holds.
       triggered entry
-        | isReflexive entry = pure (Maybe.mapMaybe (asTriggered gs) (if delayedArmed gs entry then [reflexiveFiring entry] else []))
+        | firesAtOnce entry = pure (firingAtOnce gs entry)
         | otherwise = fmap (Maybe.mapMaybe (asTriggered gs . pend entry)) (firedBy entry)
       -- A reflexive entry's one shot is spent by the check itself, its "if" false
       -- or not (CR 603.12).
@@ -2900,9 +2932,10 @@ delayedPending grouped gs =
               Just
                 ( case DelayedTrigger.kind entry of
                     DelayedKind.Ordinary -> entry
+                    DelayedKind.Forced -> entry
                     DelayedKind.Boon _ -> entry {DelayedTrigger.kind = DelayedKind.Boon (Natural.minusSaturating uses (Natural.length fired))}
                 )
-      checked entry = isReflexive entry && delayedArmed gs entry
+      checked entry = firesAtOnce entry && delayedArmed gs entry
    in do
         -- One pass, because `triggered` can ASK: once per entry, `remaining` reading
         -- the answer.
@@ -2966,17 +2999,21 @@ interveningHolds live pending =
 -- (data/scenarios/kodama-of-the-center-tree-soulshifts-counting-itself.json)
 asTriggered :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe PendingTrigger.PendingTrigger
 asTriggered live pending
-  | interveningHolds live pending =
-      let (after, oid, context) = triggerFrame live pending
-          condition = TriggeredAbility.condition (PendingTrigger.ability pending)
-          gs = Maybe.fromMaybe after $ do
-            fired <- PendingTrigger.firedBy pending
-            Monad.guard (looksBack condition)
-            Match.bearerBoard live oid (LoggedEvent.group (NonEmpty.head fired)) True
-          fix bindings (BindAmount.MkBindAmount quantity slot) =
-            maybe bindings (\n -> Map.insert slot (Binding.toSignedAmount n) bindings) (Quantity.evaluate (Projection.viewWithLastKnownAnywhere gs) context gs oid quantity)
-       in Just pending {PendingTrigger.bindings = Foldable.foldl' fix (PendingTrigger.bindings pending) (TriggeredAbility.fixed (PendingTrigger.ability pending))}
+  | interveningHolds live pending = Just (amountsFixed live pending)
   | otherwise = Nothing
+
+-- `asTriggered`'s second half, for a trigger no CR 603.4 check refused.
+amountsFixed :: GameState.GameState -> PendingTrigger.PendingTrigger -> PendingTrigger.PendingTrigger
+amountsFixed live pending =
+  let (after, oid, context) = triggerFrame live pending
+      condition = TriggeredAbility.condition (PendingTrigger.ability pending)
+      gs = Maybe.fromMaybe after $ do
+        fired <- PendingTrigger.firedBy pending
+        Monad.guard (looksBack condition)
+        Match.bearerBoard live oid (LoggedEvent.group (NonEmpty.head fired)) True
+      fix bindings (BindAmount.MkBindAmount quantity slot) =
+        maybe bindings (\n -> Map.insert slot (Binding.toSignedAmount n) bindings) (Quantity.evaluate (Projection.viewWithLastKnownAnywhere gs) context gs oid quantity)
+   in pending {PendingTrigger.bindings = Foldable.foldl' fix (PendingTrigger.bindings pending) (TriggeredAbility.fixed (PendingTrigger.ability pending))}
 
 -- The board, subject and frame both CR 603.4's check and `asTriggered` read a
 -- pending trigger against.
@@ -3182,6 +3219,7 @@ resnapshot gs without event =
         GameEvent.AttackerDeclared d -> fmap (\resampled -> GameEvent.AttackerDeclared d {AttackerDeclared.snapshot = resampled}) (resampleObject (AttackerDeclared.snapshot d))
         GameEvent.BecameAttacked {} -> Just event
         GameEvent.AttackersDeclared {} -> Just event
+        GameEvent.BandDeclared {} -> Just event
         -- Kept, snapshots and all: no trigger's match reads them, only
         -- Count.blockPartnersThisTurn's look-back.
         GameEvent.BecameBlocking {} -> Just event

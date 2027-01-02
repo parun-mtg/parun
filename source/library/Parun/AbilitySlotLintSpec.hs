@@ -2712,6 +2712,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count counted) Nothing LibraryPosition.Top (Filter.Type.And [])))
                 (MovedKinds.EveryOfKind CounterKind.PlusOnePlusOne)
                 Nothing
+                Nothing
                 (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "recipient")))
             )
     Spec.assertEqWith s "a counter move's giver yields its depth's Count" (CardSpec.effectCounts moving) [counted]

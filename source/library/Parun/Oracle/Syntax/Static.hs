@@ -1152,7 +1152,8 @@ capped =
    in Grammar.choice
         [ said (attacking Nothing) " can attack each combat",
           said (attacking (Just (AttackLimitScope.Players yourself))) " can attack you each combat",
-          said blocking " can block each combat"
+          said blocking " can block each combat",
+          Grammar.exactly "you can't attack with an odd number of creatures" (laying (CombatRestriction.CantAttackOddly yourself))
         ]
 
 -- | "Creatures with flying can't attack you or block creatures you control": a
@@ -1395,7 +1396,7 @@ elective :: Grammar Statics
 elective =
   Grammar.exactly
     ("You may choose not to untap " <> Reference.self <> " during your untap step")
-    mempty {rules = mempty {RuleAbilities.untapRestrictions = [UntapRestriction.MkUntapRestriction {UntapRestriction.affected = Affected.Matching Filter.IsSource, UntapRestriction.hold = UntapHold.Elective, UntapRestriction.while = Nothing}]}}
+    mempty {rules = mempty {RuleAbilities.untapRestrictions = [UntapRestriction.MkUntapRestriction {UntapRestriction.affected = Affected.Matching Filter.IsSource, UntapRestriction.hold = UntapHold.Elective Nothing, UntapRestriction.while = Nothing}]}}
 
 -- | "Damage isn't removed from creatures your opponents control during cleanup
 -- steps" (CR 514.2).

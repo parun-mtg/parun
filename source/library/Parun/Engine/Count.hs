@@ -1388,6 +1388,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   -- CR 601.2h / 608.2i: the permanent as it was tapped, off the event's
   -- snapshot (adrestia-draws-*), with this one payment as its turn's.
@@ -1672,6 +1673,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.targetCount = Foldable.sum (fmap Natural.Extra.length (Map.elems (LastKnown.targets lastKnown))),
           Filter.isCard = Game.sourceIsCard (LastKnown.source lastKnown),
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
+          Filter.combined = Game.sourceIsCombined (LastKnown.source lastKnown),
           Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.source lastKnown) gs,
           Filter.tapped = LastKnown.tapped lastKnown,
           Filter.faceDown = LastKnown.faceDown lastKnown,
@@ -2275,6 +2277,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- CR 712.1: each caller holding the object overlays it, as `isCard`
       -- above.
       Filter.doubleFaced = False,
+      Filter.combined = False,
       -- Likewise.
       Filter.printing = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c

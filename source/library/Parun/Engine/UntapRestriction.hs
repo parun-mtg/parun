@@ -146,10 +146,13 @@ heldWholeStep = RestrictedCreatures.prohibited (Prohibition.Untap UntapScope.Who
 -- ruling lets an animated land be the one creature and the one land.
 settle :: [(Natural.Type.Natural, Set.Set ObjectId.ObjectId)] -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId
 settle caps elective offered chosen =
-  let fits taken oid = Foldable.all (\(n, counted) -> not (Set.member oid counted) || Natural.length (Set.intersection counted taken) < n) caps
-      add taken oid = if fits taken oid then Set.insert oid taken else taken
+  let add taken oid = if fits caps taken oid then Set.insert oid taken else taken
       kept = Foldable.foldl' add Set.empty (filter (\x -> Set.member x chosen) offered)
    in Foldable.foldl' add kept (filter (\oid -> not (Set.member oid elective) && not (Set.member oid kept)) offered)
+
+-- CR 101.2: do the caps let `oid` untap beside `taken`?
+fits :: [(Natural.Type.Natural, Set.Set ObjectId.ObjectId)] -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
+fits caps taken oid = Foldable.all (\(n, counted) -> not (Set.member oid counted) || Natural.length (Set.intersection counted taken) < n) caps
 
 -- CR 701.26b with CR 101.2: does an effect in force say `oid` can't become
 -- untapped? Asked by Parun.Engine.Event's untap funnel, so the untap step,

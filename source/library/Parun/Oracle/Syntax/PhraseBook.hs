@@ -47,7 +47,10 @@ import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttachBound as AttachBound
+import qualified Parun.Types.AttackCount as AttackCount
+import qualified Parun.Types.AttackMeasure as AttackMeasure
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
+import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Batching as Batching
@@ -1740,6 +1743,12 @@ entries =
           power = Quantity.Measure Measure.Power
           itself = standing (Filter.And [creature, Filter.IsBound Trigger.attackingCreature])
        in Condition.All [least 1 (Quantity.Count itself), Condition.Compares (Compares.MkCompares (Quantity.Count itself {Count.aggregation = Aggregation.Total power}) Comparison.AtLeast (Quantity.Count (standing creature) {Count.aggregation = Aggregation.Greatest power}))],
+    entry "two or more creatures you control attack in a band" . Happens . TriggerCondition.Attacks . AttackTrigger.Banded $
+      AttackCount.MkAttackCount {AttackCount.measure = AttackMeasure.Creatures, AttackCount.floor = 2, AttackCount.filter = Filter.And [Filter.HasCardType CardType.Creature, yours]},
+    entry "each creature in that band gets +1/+1 until end of turn for each creature in that band" $
+      let banded = Filter.And [Filter.IsAttacking Nothing, Filter.HasCardType CardType.Creature, Filter.IsBound Trigger.attackingCreatures]
+          size = Quantity.Count (standing banded)
+       in Instructed [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness size size), ModifyTarget.ref = ObjectRef.EachMatching banded, ModifyTarget.each = Nothing}],
     entry "choose creatures you control one at a time until each creature you control has been chosen. each of those creatures gets +1/+1 until end of turn for each creature chosen before it" $
       let (line, next) = (slot "line", slot "next")
           creature = Filter.HasCardType CardType.Creature
@@ -2310,7 +2319,7 @@ entries =
     -- CR 121.2b: how many are drawn is not known as the removal is offered.
     entry "you may remove up to three stun counters from among all permanents. draw cards equal to the number of stun counters removed this way" $
       Told
-        [ (clause [Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.UpTo (Quantity.Literal 3), RemoveCountersAmong.from = ObjectRef.EachMatching (Filter.And []), RemoveCountersAmong.kind = WhichCounters.OfKind CounterKind.Stun, RemoveCountersAmong.tally = Just (slot "removed")}]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
+        [ (clause [Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.UpTo (Quantity.Literal 3), RemoveCountersAmong.from = ObjectRef.EachMatching (Filter.And []), RemoveCountersAmong.kind = WhichCounters.OfKind CounterKind.Stun, RemoveCountersAmong.tally = Just (slot "removed"), RemoveCountersAmong.removers = Nothing}]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
           clause [drawing you (Quantity.InSlot (slot "removed"))]
         ],
     after [slot "removed"] "you draw cards and lose life equal to the number of counters removed this way" $
@@ -2720,7 +2729,7 @@ with = EntryRewrite.WithCounters . WithCounters.MkWithCounters . Map.fromList
 
 -- | A copy of a permanent, not that it must be one.
 copying :: Filter.Filter Keyword.Keyword -> [CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Card)] -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
-copying f cs = AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.amount = Nothing, AsCopy.clauses = cs, AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
+copying f cs = AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.count = Quantity.Literal 1, AsCopy.amount = Nothing, AsCopy.clauses = cs, AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
 
 -- | What a copy is besides.
 excepting :: [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Card)] -> CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Card)

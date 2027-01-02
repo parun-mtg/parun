@@ -3,6 +3,7 @@
 module Parun.Types.PrintedFact where
 
 import qualified Data.Text as Text
+import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.Rarity as Rarity
 
@@ -13,6 +14,8 @@ data PrintedFact
     InSet Text.Text
   | -- | It was printed at this rarity.
     AtRarity Rarity.Rarity
+  | -- | It has this border.
+    Bordered PrintingBorder.PrintingBorder
   | -- | It bears this mark.
     Marked PrintingMark.PrintingMark
   deriving (Eq, Ord, Show)

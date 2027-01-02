@@ -577,7 +577,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (CounterKind.Shield :| []) (PlayerRef.Relative PlayerRelation.You)))
+      (Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (Just (CounterKind.Shield :| [])) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ChooseCounterKind\",\"value\":{\"slot\":\"kind\",\"among\":[{\"type\":\"Shield\"}]}} "
   Spec.it s "BindAmount" $
     CommonSpec.assertJsonCodec
@@ -1663,7 +1663,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (MovedKinds.Chosen (Quantity.Literal 1)) Nothing (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became")))))
+      (Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (MovedKinds.Chosen (Quantity.Literal 1)) Nothing Nothing (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became")))))
       " {\"type\":\"MoveCounters\",\"value\":{\"from\":{\"type\":\"InSlot\",\"value\":\"self\"},\"to\":{\"type\":\"InSlot\",\"value\":\"became\"}}} "
   -- CR 122.8: a fourth tag, and the only counter opcode whose payload names
   -- neither a kind nor a count -- the whole tally the read object had is what
@@ -1693,7 +1693,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"RemoveCounters\",\"value\":{\"kind\":{\"type\":\"MinusOneMinusOne\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- Each RemovalCount arm, and the tally written only where it is bound.
   Spec.it s "RemoveCountersAmong" $ do
-    let among count tally = Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count (ObjectRef.EachMatching Filter.IsSource) (WhichCounters.OfKind CounterKind.Stun) tally)
+    let among count tally = Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count (ObjectRef.EachMatching Filter.IsSource) (WhichCounters.OfKind CounterKind.Stun) tally Nothing)
     CommonSpec.assertJsonCodec
       s
       toJson
@@ -1860,6 +1860,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Airbend (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       )
       "Assimilate and Airbend of the same slot encode differently"
+  Spec.it s "HoldTurnEffect" $
+    CommonSpec.assertJsonCodec s toJson fromJson Effect.HoldTurnEffect " {\"type\":\"HoldTurnEffect\"} "
+  Spec.it s "TriggerAbilityOf" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.TriggerAbilityOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+      " {\"type\":\"TriggerAbilityOf\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- CR 701.15a, which shares Detain's wire shape down to the field: both are a
   -- bare ObjectRef whose duration and whose actor the rulebook fixes, so the tag
   -- is the only thing telling them apart. data/cards prints the slot arm (Jeering
@@ -2011,7 +2020,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "melding"))) (Text.pack "Hanweir, the Writhing Township") EntryRiders.defaultValue))
+      (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "melding"))) (Just (Text.pack "Hanweir, the Writhing Township")) EntryRiders.defaultValue))
       " {\"type\":\"Meld\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"melding\"},\"result\":\"Hanweir, the Writhing Township\"}} "
     -- The combined face reaches the wire only through the SUPPLIED card codec,
     -- CreateEmblem's case one payload over: two different `card` types encode
@@ -2020,8 +2029,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertEqWith
       s
       "the result payload comes from the argument, not the card"
-      (Codec.encode (Effect.codec (constCodec sentinel) abilityCodec) (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "melding"))) (Text.pack "a wholly different card type") EntryRiders.defaultValue)))
-      (Codec.encode (Effect.codec (constCodec sentinel) abilityCodec) (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "melding"))) (0 :: Int) EntryRiders.defaultValue)))
+      (Codec.encode (Effect.codec (constCodec sentinel) abilityCodec) (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "melding"))) (Just (Text.pack "a wholly different card type")) EntryRiders.defaultValue)))
+      (Codec.encode (Effect.codec (constCodec sentinel) abilityCodec) (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "melding"))) (Just (0 :: Int)) EntryRiders.defaultValue)))
   -- CR 702.26b. Both ObjectRef arms, since the pool prints one of each: Reality
   -- Ripple's "target artifact, creature, or land phases out" is the slot, and
   -- Teferi's Protection's "all permanents you control phase out" is the filter,

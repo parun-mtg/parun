@@ -137,9 +137,9 @@ exiling =
 -- N is is known, which this text alone does not say.
 melding :: Grammar Effect
 melding =
-  let make (card, riders) = Effect.Meld Meld.MkMeld {Meld.objects = ObjectRef.InSlot meldedSlot, Meld.result = card, Meld.riders = riders}
+  let make (card, riders) = Effect.Meld Meld.MkMeld {Meld.objects = ObjectRef.InSlot meldedSlot, Meld.result = Just card, Meld.riders = riders}
       match e = case e of
-        Effect.Meld m | Meld.objects m == ObjectRef.InSlot meldedSlot -> Just (Meld.result m, Meld.riders m)
+        Effect.Meld m | Meld.objects m == ObjectRef.InSlot meldedSlot -> fmap (\card -> (card, Meld.riders m)) (Meld.result m)
         _ -> Nothing
       titled = CardName.unwrap . Face.name . NonEmpty.head . Card.faces
       -- Its name may open with the source's (Titania, Gaea Incarnate).
@@ -162,4 +162,4 @@ results :: Face.Face Card.Card -> [Card.Card]
 results face = do
   m <- fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face)
   Effect.Meld x <- foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m)
-  [Meld.result x]
+  Maybe.maybeToList (Meld.result x)

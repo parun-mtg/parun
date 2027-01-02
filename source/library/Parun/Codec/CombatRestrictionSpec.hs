@@ -137,6 +137,12 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
       CombatRestriction.codec
       (CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless 3 (Just (AttackLimitScope.Players (PlayerScope.Related PlayerRelation.You))) Nothing))
       " {\"type\":\"CantAttackMoreThan\",\"value\":{\"limit\":3,\"defenders\":{\"type\":\"Players\",\"value\":{\"type\":\"You\"}}}} "
+  Spec.it s "CantAttackOddly carries its players" $
+    CommonSpec.assertCodec
+      s
+      CombatRestriction.codec
+      (CombatRestriction.CantAttackOddly (PlayerScope.Related PlayerRelation.You))
+      " {\"type\":\"CantAttackOddly\",\"value\":{\"type\":\"You\"}} "
   -- CR 508.1c's second clause: the gated form.
   Spec.it s "CantAttack carries its condition" $
     CommonSpec.assertCodec

@@ -519,6 +519,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             let isBoon entry = case DelayedTrigger.kind entry of
                   DelayedKind.Boon _ -> True
                   DelayedKind.Ordinary -> False
+                  DelayedKind.Forced -> False
                 held entry = isBoon entry && Foldable.elem (DelayedTrigger.controller entry) pids
              in Just (toInteger (Foldable.length (Seq.filter held (StoredEffects.delayedTriggers (GameState.stored gs)))))
         -- CR 732.1: the neither-state (Nothing) answers 0.
@@ -1125,6 +1126,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- (Projection.withCastBoard frames it). An object never cast, a spell
         -- copy included, answers 0 (Draconic Roar's ruling of 2015-02-25).
         Quantity.AsCast inner -> Filter.asCast context inner
+        -- CR 400.7 / 608.2h: the card before the move out of that zone, by its
+        -- last known information. A permanent's spell is seen through (CR
+        -- 400.7d): a plotted card is one on the way from exile.
+        Quantity.AsLastIn zone inner ->
+          let wasIn view = case Filter.beforeMoveView view of
+                Just before
+                  | Filter.zone before == Just zone -> Just before
+                  | Filter.zone before == Just Zone.Stack -> wasIn before
+                _ -> Nothing
+              reading before = evaluateAgainst viewOf context gs announcedOn (Filter.identity before) (Just before) inner
+           in mView >>= maybe (Just 0) reading . wasIn
         -- CR 601.2a / 400.3: was the object this evaluation is aimed at cast,
         -- by a player `caster` names, out of a copy of the zone `from` names,
         -- if it names one?
@@ -1704,6 +1716,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.AgainstLastCardExiledWith _ -> False
   -- A compound: the fence above.
   Quantity.AsCast _ -> False
+  Quantity.AsLastIn _ _ -> False
 
 -- CR 202.3. A land normally has no mana cost (CR 202.1b), so its mana value is 0
 -- (CR 202.3a); Glade of the Pump Spells' ruling gives it 3 for the one it has.

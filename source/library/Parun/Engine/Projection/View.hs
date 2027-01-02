@@ -34,6 +34,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.NamesApart as NamesApart
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity
@@ -51,6 +52,7 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockStatus as BlockStatus
@@ -101,6 +103,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
@@ -136,6 +139,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
 import qualified Parun.Types.Zone as Zone
 
 -- The characteristics view of a printed card, from the FACE alone. An axis only
@@ -281,6 +285,7 @@ viewOfCardLapsed lapsed face =
           -- Unprinted: a card asking it of a token lot (Parun.Engine.Replacement)
           -- or of CR 612.7's reference faces would need the card here.
           Filter.doubleFaced = False,
+          Filter.combined = False,
           -- The CARD's too, and a reader holding its printing takes
           -- viewOfPrinting.
           Filter.printing = Nothing,
@@ -785,6 +790,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       --
       -- CR 712.1, for `doubleFaced`; Count.lastKnownView answers over it.
       Filter.doubleFaced = Game.isDoubleFacedCard oid gs,
+      Filter.combined = Foldable.any (Game.sourceIsCombined . Object.source) (Game.lookupObject oid gs),
       -- CR 109.3, as `doubleFaced` is; Count.lastKnownView answers over it.
       Filter.printing = Game.shownPrintingOf oid gs,
       Filter.transformed =
@@ -2244,6 +2250,11 @@ withMergedAbilities donor base =
           PC.actsBeforeGame = PC.actsBeforeGame base || PC.actsBeforeGame donor
         }
 
+-- A host's "When this creature enters" abilities, each with its place among its
+-- triggered ones.
+hostAbilities :: PC.ProjectedCharacteristics -> [(Int, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+hostAbilities = filter ((== TriggerCondition.Enters EntersTrigger.defaultValue) . TriggeredAbility.condition . snd) . zip [0 ..] . PC.triggeredAbilities
+
 -- withMergedAbilities for augment: `donor` is the host and `base` the card
 -- combined with it, which covers the host's supertypes, card types and the
 -- first word of its name.
@@ -2251,12 +2262,13 @@ withMergedAbilities donor base =
 --
 -- The card's half of an ability takes the body of the host's "When this
 -- creature enters", which goes. A host with no such ability leaves no ability
--- of the half.
-withAugment :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-withAugment donor base =
-  let entering ability = TriggeredAbility.condition ability == TriggerCondition.Enters EntersTrigger.defaultValue
-      (before, found) = List.break entering (PC.triggeredAbilities donor)
-      body = fmap TriggeredAbility.modal (Maybe.listToMaybe found)
+-- of the half. `nth` picks among hostAbilities, two hosts combined having one
+-- each.
+withAugment :: Int -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withAugment nth donor base =
+  let taken = Maybe.listToMaybe (drop nth (hostAbilities donor))
+      kept = fmap snd (filter ((/= fmap fst taken) . Just . fst) (zip [0 ..] (PC.triggeredAbilities donor)))
+      body = fmap (TriggeredAbility.modal . snd) taken
       completed half = if isHalf half then body else Just half
       summed box = case (box donor, box base) of
         (Just x, Just y) -> Just (x + y)
@@ -2266,7 +2278,7 @@ withAugment donor base =
       spaced left right = if Text.null right || Text.isSuffixOf (Text.pack "-") left then left <> right else left <> Text.pack " " <> right
       renamed hostName = Set.map (\name -> CardName.MkCardName (spaced (CardName.unwrap name) (uncovered (CardName.unwrap hostName)))) (PC.names base)
    in withMergedAbilities
-        donor {PC.triggeredAbilities = before <> drop 1 found}
+        donor {PC.triggeredAbilities = kept}
         base
           { PC.names = if Set.null (PC.names donor) then PC.names base else foldMap renamed (PC.names donor),
             PC.subtypes = Set.union (PC.subtypes base) (PC.subtypes donor),
@@ -2284,6 +2296,79 @@ withAugment donor base =
             PC.activatedAbilities = Maybe.mapMaybe (\ability -> fmap (\modal -> ability {ActivatedAbility.modal = modal}) (completed (ActivatedAbility.modal ability))) (PC.activatedAbilities base),
             PC.triggeredAbilities = Maybe.mapMaybe (\ability -> fmap (\modal -> ability {TriggeredAbility.modal = modal}) (completed (TriggeredAbility.modal ability))) (PC.triggeredAbilities base)
           }
+
+-- Combining two cards, or copying several creatures as one: `base` and `donor`
+-- as one creature with the sizes, names, types, mana costs and text boxes of
+-- both.
+-- docs/decisions/what-two-creature-cards-combined-into-one-become.md
+--
+-- PC.power and its siblings hold the numbers alone and PC.characteristicPT the
+-- sum each defined box reads (totalPT), so losing a side's defining ability
+-- leaves the other side's number (CR 613.4a).
+--
+-- Not implemented: two sides' as-enters choices, and the cards two sides
+-- exiled, are not kept apart for each side's own abilities (CR 607.2) (#16954).
+withTotal :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withTotal donor base =
+  let oneOf box = Foldable.asum [box base, box donor]
+      summed :: (Num n) => (PC.ProjectedCharacteristics -> Maybe n) -> Maybe n
+      summed box = case (box base, box donor) of
+        (Just x, Just y) -> Just (x + y)
+        _ -> oneOf box
+      plain pc = pc {PC.flipped = Nothing}
+      flippedOf pc = Maybe.fromMaybe (plain pc) (PC.flipped pc)
+      -- CR 731.2h: one status for the whole creature, so a side with nothing to
+      -- flip stays as it is.
+      bothFlipped = withTotal (flippedOf donor) (flippedOf base) <$ Foldable.asum [PC.flipped base, PC.flipped donor]
+      total = totalPT base donor . withMergedAbilities (plain (NamesApart.namesApart base donor))
+      added =
+        base
+          { PC.names = Set.union (PC.names base) (PC.names donor),
+            PC.supertypes = Set.union (PC.supertypes base) (PC.supertypes donor),
+            PC.cardTypes = Set.union (PC.cardTypes base) (PC.cardTypes donor),
+            PC.subtypes = Set.union (PC.subtypes base) (PC.subtypes donor),
+            PC.printedSubtypes = ListUtils.nubOrd (PC.printedSubtypes base <> PC.printedSubtypes donor),
+            PC.underlyingColors = Set.union (PC.underlyingColors base) (PC.underlyingColors donor),
+            PC.strippedColors = Set.union (PC.strippedColors base) (PC.strippedColors donor),
+            PC.manaCost = fmap ManaCost.MkManaCost (fmap ManaCost.unwrap (PC.manaCost base) <> fmap ManaCost.unwrap (PC.manaCost donor)),
+            PC.manaValue = summed PC.manaValue,
+            PC.power = summed PC.power,
+            PC.toughness = summed PC.toughness,
+            PC.basePower = summed PC.basePower,
+            PC.baseToughness = summed PC.baseToughness,
+            PC.printedPower = summed PC.printedPower,
+            PC.printedToughness = summed PC.printedToughness,
+            PC.loyalty = oneOf PC.loyalty,
+            PC.defense = oneOf PC.defense,
+            PC.intensity = summed PC.intensity,
+            PC.prepare = oneOf PC.prepare,
+            PC.alternativeSpell = oneOf PC.alternativeSpell,
+            PC.prototyped = PC.prototyped base || PC.prototyped donor,
+            PC.circled = Set.union (PC.circled base) (PC.circled donor)
+          }
+   in (total added) {PC.flipped = bothFlipped}
+
+-- CR 208.2a: the boxes of withTotal's two sides added up, where either side
+-- defines its own: a defined box is its definition and any other its number.
+totalPT :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+totalPT base donor pc =
+  let side number box x = maybe (Quantity.Type.Literal (Maybe.fromMaybe 0 (number x))) box (PC.characteristicPT x)
+      added number box = Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus (side number box base) (side number box donor)))
+   in case (PC.characteristicPT base, PC.characteristicPT donor) of
+        (Nothing, Nothing) -> pc
+        _ -> pc {PC.characteristicPT = Just (CharacteristicPT.MkCharacteristicPT (added PC.power CharacteristicPT.power) (added PC.toughness CharacteristicPT.toughness))}
+
+-- Two cards combined into one creature: a card with augment and a host as
+-- augment combines them (Grusilda, Monster Masher's ruling, 2018-01-19), any
+-- other two as withTotal does.
+withCombined :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withCombined donor base
+  | isUncombined base && isHost donor = withAugment 0 donor base
+  | isUncombined donor && isHost base = withAugment 0 base donor
+  | otherwise = withTotal donor base
+
+isHost :: PC.ProjectedCharacteristics -> Bool
+isHost = Set.member (Supertype.Unlisted UnlistedSupertype.Host) . PC.supertypes
 
 -- Augment: is this an ability's first half alone, "Whenever a nontoken creature
 -- you control dies,"? It does nothing until a host gives it the rest.
