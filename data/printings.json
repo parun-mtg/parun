@@ -53171,6 +53171,7 @@
       "243": {"card":"Foil","marks":"f"},
       "206": {"card":"Forest Bear"},
       "264": {"card":"Forsaken Crossroads","rarity":"uncommon"},
+      "514": {"card":"Friarball","rarity":"rare","marks":"p"},
       "122": {"card":"Future Sight","rarity":"rare","marks":"f"},
       "251": {"card":"Gerrard, Weatherlight Hero","rarity":"rare","marks":"f"},
       "109": {"card":"Ghost Quarter","rarity":"uncommon","border":"white","marks":"f"},
@@ -105640,6 +105641,7 @@
       "59": {"card":"Write into Being"}
     },
     "UGL": {
+      "40": {"card":"Burning Cinder Fury of Crimson Chaos Fire","rarity":"rare","border":"silver","marks":"o"},
       "54": {"card":"Cardboard Carapace","rarity":"rare","border":"silver","marks":"fo"},
       "16": {"card":"Checks and Balances","rarity":"uncommon","border":"silver","marks":"o"},
       "41": {"card":"Chicken Egg","border":"silver","marks":"fo"},

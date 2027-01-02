@@ -363,9 +363,10 @@ tap cause tapper oid = do
       | Object.tapped obj == TapState.Untapped && Status.tapPermitted cause oid before -> do
           Monad.when (Status.turnsUpBefore TurnUpEvent.BecomesTapped oid before) (turnFaceUpByStatus oid)
           gs <- State.get
-          State.put
-            . Record.recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped oid tapper cause))
-            $ gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
+          let after = gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
+          -- The types stay a thunk, so a tap nothing looks back at pays for no
+          -- projection.
+          State.put (Record.recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped oid tapper cause (Projection.cardTypesOf oid after))) after)
     _ -> pure ()
 
 -- CR 614: settle a proposed zone change. Nothing means it does not happen.

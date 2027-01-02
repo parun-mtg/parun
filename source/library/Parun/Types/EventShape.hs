@@ -33,6 +33,8 @@ data EventShape keyword
     CardArrivedIn CardArrivedIn.CardArrivedIn
   | -- | CR 601.2i: a spell became cast; all else a cast count narrows by is a Filter atom.
     SpellCast CastWindow.CastWindow
+  | -- | CR 701.18b / 601.2i: a spell cast or land played this turn, but the one that is the asker.
+    Played
   | -- | CR 508.1a / 608.2i: a creature was declared as an attacker, each member as it was declared.
     AttackerDeclared AttackWindow.AttackWindow
   | -- | CR 122.6 / 608.2i: counters of one kind moved on an object, each member as they moved.

@@ -976,6 +976,18 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied (TurnTally.LandsPlayed (Set.singleton Zone.Hand)) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"LandsPlayedThisTurn\",\"value\":{\"excluding\":[\"Hand\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+  -- CR 701.26a: any permanent, and Burning Cinder Fury's nonland ones.
+  Spec.it s "PermanentsTappedThisTurn" $ do
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.PermanentsTapped Set.empty) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"PermanentsTappedThisTurn\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.PermanentsTapped (Set.singleton CardType.Land)) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"PermanentsTappedThisTurn\",\"value\":{\"excluding\":[\"Land\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 107.14 / 122.1, Izzet Generatorium's.
   Spec.it s "CountersLostThisTurn" $
     CommonSpec.assertCodec

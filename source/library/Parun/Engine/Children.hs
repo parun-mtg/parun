@@ -1065,6 +1065,7 @@ quantityChildren children quantity =
         TurnTally.AttractionsVisited -> pure tally
         TurnTally.LandsPlayed _ -> pure tally
         TurnTally.CountersLost _ -> pure tally
+        TurnTally.PermanentsTapped _ -> pure tally
         TurnTally.LifeGains -> pure tally
    in case quantity of
         Quantity.Literal _ -> pure quantity
