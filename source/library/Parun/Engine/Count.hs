@@ -1662,6 +1662,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.targetViews = targetViewsOf peers gs (Set.unions (Map.elems (LastKnown.targets lastKnown))),
           Filter.targetCount = Foldable.sum (fmap Natural.Extra.length (Map.elems (LastKnown.targets lastKnown))),
           Filter.isCard = Game.sourceIsCard (LastKnown.source lastKnown),
+          Filter.unCard = Game.sourceIsUnCard gs (LastKnown.source lastKnown),
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
           Filter.tapped = LastKnown.tapped lastKnown,
           Filter.faceDown = LastKnown.faceDown lastKnown,
@@ -2235,6 +2236,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.isCard = False,
       -- CR 903.3: lastKnownView fills it from the record for a departed object.
       Filter.commander = False,
+      -- lastKnownView fills it from the record for a departed object.
+      Filter.unCard = False,
       -- CR 103.2a: the SpellCast arm supplies it.
       Filter.startingDeckOf = Nothing,
       -- CR 113.3b: a snapshot is of no ability on the stack.

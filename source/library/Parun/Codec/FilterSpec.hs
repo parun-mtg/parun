@@ -950,6 +950,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.IsCommander
       " {\"type\":\"IsCommander\"} "
+  Spec.it s "IsUnCard" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Filter.IsUnCard
+      " {\"type\":\"IsUnCard\"} "
   Spec.it s "IsToken" $
     CommonSpec.assertCodec
       s

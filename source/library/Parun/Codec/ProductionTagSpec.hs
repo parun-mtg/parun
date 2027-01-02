@@ -39,3 +39,9 @@ spec s = Spec.describe s "Parun.Codec.ProductionTag" $ do
       ProductionTag.codec
       ProductionTag.Rainbow
       " \"Rainbow\" "
+  Spec.it s "CostLife" $
+    CommonSpec.assertCodec
+      s
+      ProductionTag.codec
+      ProductionTag.CostLife
+      " \"CostLife\" "

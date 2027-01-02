@@ -19,6 +19,7 @@ import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
+import qualified Parun.Types.ManaFrame as ManaFrame
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.OpenThrow as OpenThrow
@@ -116,6 +117,8 @@ data Scratch = MkScratch
     -- | CR 614.5: rows spent on the replaced event, not offered the events its effects make.
     spentReplacements :: !(Set.Set CandidateId.CandidateId),
     -- | CR 603.8 / 614.1a: how many simultaneity brackets surround a replaced loss's effects.
-    bracketsAroundReplacement :: !Natural.Natural
+    bracketsAroundReplacement :: !Natural.Natural,
+    -- | CR 106.3 / 119.3: the spell or ability under way, innermost; Nothing if no card asks.
+    manaFrame :: !(Maybe ManaFrame.ManaFrame)
   }
   deriving (Eq, Ord, Show)

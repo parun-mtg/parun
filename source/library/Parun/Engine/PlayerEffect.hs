@@ -124,6 +124,7 @@ import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaRestriction as ManaRestriction
+import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -3254,7 +3255,7 @@ permissionOptions linked exiles open differs usable =
       free = do
         Monad.guard open
         [Nothing]
-      key option = (differs && Maybe.isNothing option, permissionSpent option, option >>= \(sid, _) -> if linked sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, fmap (CastFromZone.spellEnters . snd) option == Just TapState.Tapped, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
+      key option = (differs && Maybe.isNothing option, permissionSpent option, option >>= \(sid, _) -> if linked sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, permissionSpendOnly option, option >>= CastFromZone.entersWith . snd, fmap (CastFromZone.spellEnters . snd) option == Just TapState.Tapped, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
    in ListUtils.nubOrdOn
         key
         ( if differs
@@ -3284,6 +3285,10 @@ permissionAlternative option = CastFromZone.alternativeCost . snd =<< option
 -- for a cast made under no permission.
 permissionSpending :: Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ManaSpending.ManaSpending
 permissionSpending = maybe ManaSpending.AsProduced (CastFromZone.spending . snd)
+
+-- CR 601.2h: the only mana that may pay for a spell cast under `option`.
+permissionSpendOnly :: Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Maybe ManaSpecification.ManaSpecification
+permissionSpendOnly option = CastFromZone.spendOnly . snd =<< option
 
 -- The budget a play made under `option` spends.
 permissionSpent :: Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)

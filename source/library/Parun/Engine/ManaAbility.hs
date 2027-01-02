@@ -1074,6 +1074,13 @@ gainsLife effect = case effect of
   Effect.GainLife {} -> True
   _ -> False
 
+-- CR 119.3 / 120.3a: could this effect of a mana ability take life from someone?
+takesLife :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+takesLife effect = case effect of
+  Effect.DealDamage {} -> True
+  Effect.LoseLife {} -> True
+  _ -> False
+
 -- CR 605.1a's library clause, asked of one effect: does it move a card to or
 -- from a library?
 --

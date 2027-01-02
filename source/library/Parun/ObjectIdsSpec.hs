@@ -324,7 +324,7 @@ freeCast =
     }
 
 castFromZone :: CastFromZone.CastFromZone
-castFromZone = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (criterion 2) PermissionLimit.Unlimited PermissionVerb.Play PermissionPool.EveryCard [sacrifice 4] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False
+castFromZone = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (criterion 2) PermissionLimit.Unlimited PermissionVerb.Play PermissionPool.EveryCard [sacrifice 4] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing
 
 permission :: ExilePlayPermission.ExilePlayPermission
 permission =

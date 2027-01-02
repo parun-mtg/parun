@@ -19,7 +19,8 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 -- Both producers must stamp every field:
 -- Parun.Engine.Production.manaOptionsOfGiven for a mana ability paid inline
 -- (CR 605.3b), and Parun.Engine.Resolve.Arms.Damage.addMana for one that
--- resolves (CR 605.4a, 605.5a). CR 106.13's transfer moves whole units
+-- resolves (CR 605.4a, 605.5a). One tag waits for the whole ability
+-- (Parun.Engine.Mana.producing). CR 106.13's transfer moves whole units
 -- (Parun.Engine.Mana.moveMana).
 data ManaUnit = MkManaUnit
   { manaType :: ManaType.ManaType,

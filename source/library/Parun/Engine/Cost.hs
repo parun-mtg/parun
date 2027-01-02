@@ -4783,14 +4783,14 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                     -- CR 605.4a: with what the mana triggers it fires add.
                     bonus <- Mana.triggeredYields watch (Set.intersection (Mana.watchHolders watch) (Set.fromList taken)) pid Map.empty source priced (Mana.Type.MkMana units) board
                     let resolving = do
-                          State.modify' (Mana.addMana pid (units <> Production.unitsOf bonus))
+                          State.modify' (Mana.addMana pid units . Mana.poolMana pid (Production.unitsOf bonus))
                           ambient <- State.gets (Scratch.ambientAmounts . GameState.scratch)
                           let setAmbient amounts = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.ambientAmounts = amounts}})
                           setAmbient (Map.union (Map.mapMaybe Binding.Type.amount slots) ambient)
                           livesMoved pid source (fmap fst (ManaOption.steps priced))
                           setAmbient ambient
                           Foldable.for_ (ManaOption.ability option) (State.modify' . ActivationRestriction.recordActivation source)
-                    ((), after) <- Maybe.maybeToList (Mana.foreseen resolving paid)
+                    ((), after) <- Maybe.maybeToList (Mana.foreseen (Mana.producing resolving) paid)
                     Monad.guard (not lifeBarred || PlayerEffect.prohibitsPayingLife subject pid after)
                     pure (after, sweep after)
               ((), paid) <- Maybe.maybeToList (Mana.foreseen paying charged)
@@ -5776,7 +5776,7 @@ lifeForManaOffers effects pid gs = filter (Event.lifePayable pid gs . fst) (fmap
 -- watching the mana reaches the stack through CR 117.5's scan. Answers the
 -- entry CR 734.1 keeps for it where a window took it (ManaActivation.reversible).
 payLifeForMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Natural.Type.Natural -> ManaType.ManaType -> Game.Type.Game ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
-payLifeForMana perform pid life manaType = do
+payLifeForMana perform pid life manaType = Mana.setApart $ do
   start <- State.get
   case ( do
            (oid, price, mana) <- PlayerEffect.lifeForMana (PlayerEffect.applying pid start)
@@ -9219,7 +9219,7 @@ tapForMana perform pid oid = fmap (\(produced, _, _, _) -> produced) (tapForMana
 -- cost: the nested activations that stand (`payActivation`) and the mana it
 -- took from the pool.
 tapForManaWith :: ManaAbilityPerformer.ManaAbilityPerformer -> (Mana.Capacity -> Mana.Capacity) -> (ObjectId.ObjectId -> Bool) -> Mana.InFlight -> Mana.InFlight -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Bool, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit], Mana.InFlight)
-tapForManaWith perform window singled inFlight refused activator oid = do
+tapForManaWith perform window singled inFlight refused activator oid = Mana.producing $ do
   gs <- State.get
   -- Every route of this permanent, which is what a source with no route left to
   -- choose answers as refused. A FENCE: the offer and the filter below agree,
@@ -9720,12 +9720,16 @@ uncausedAt moment = case moment of
 -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 payingToward :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> Game.Type.Game a -> Game.Type.Game a
 payingToward pid subject = case subject of
-  PaymentSubject.Casting oid _ -> Event.payingFor (Just (Cause.MkCause pid oid Nothing (Just StackObjectKind.Spell)))
+  PaymentSubject.Casting oid _ -> Mana.setApart . Event.payingFor (Just (Cause.MkCause pid oid Nothing (Just StackObjectKind.Spell)))
   PaymentSubject.Activating source kind _ keyword _ ->
     let stacked = case kind of
           AbilityKind.NonManaAbility -> Just StackObjectKind.ActivatedAbility
           AbilityKind.ManaAbility -> Nothing
-     in Event.payingFor (Just (Cause.MkCause pid source (Keyword.familyOf =<< keyword) stacked))
+        -- CR 106.3: a mana ability's own cost counts toward its mana.
+        framed = case kind of
+          AbilityKind.NonManaAbility -> Mana.setApart
+          AbilityKind.ManaAbility -> id
+     in framed . Event.payingFor (Just (Cause.MkCause pid source (Keyword.familyOf =<< keyword) stacked))
   PaymentSubject.ForNeither _ _ -> id
   PaymentSubject.Unlocking _ -> id
   PaymentSubject.TurningFaceUp {} -> id

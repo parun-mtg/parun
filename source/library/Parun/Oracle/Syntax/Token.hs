@@ -168,7 +168,7 @@ bearing card s =
 emblem :: Grammar [Modification] -> Grammar Card.Card
 emblem quotation =
   let given = Grammar.before "an emblem with " (Grammar.admitting (const (Foldable.all isAbility)) (Becoming.granted quotation))
-      bare s = Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = Face.bare (CardName.MkCardName (Scope.title s <> Text.pack " Emblem")) Nothing Nothing Set.empty (TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.empty, TypeLine.subtypes = []}) Nothing Nothing Map.empty :| []}
+      bare s = Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = Face.bare (CardName.MkCardName (Scope.title s <> Text.pack " Emblem")) Nothing Nothing Set.empty (TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.empty, TypeLine.subtypes = []}) Nothing Nothing Map.empty :| []}
       within s = s {Scope.bearer = Set.singleton Filter.IsEmblem}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens given,
@@ -237,4 +237,4 @@ created (p, t) colors subtypes types keywords =
   let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList types, TypeLine.subtypes = ListUtils.nubOrd subtypes}
       name = CardName.MkCardName (Text.unwords (fmap Subtype.subtypeWord subtypes <> [Text.pack "Token"]))
       face = Face.bare name Nothing Nothing (Set.fromList colors) line (Just (Power.MkPower p)) (Just (Toughness.MkToughness t)) (Map.fromListWith (+) (fmap (\k -> (k, 1)) keywords))
-   in Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = face :| []}
+   in Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = face :| []}

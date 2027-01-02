@@ -5127,6 +5127,7 @@ filterReads f = case f of
   Filter.Type.IsCard -> Set.empty
   -- No Modification writes CR 903.3's designation.
   Filter.Type.IsCommander -> Set.empty
+  Filter.Type.IsUnCard -> Set.empty
   -- CR 113.3's two kinds are told apart by Parun.Types.Source, which no
   -- Modification writes.
   Filter.Type.IsActivatedAbility _ -> Set.empty
@@ -5390,6 +5391,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsToken -> False
   Filter.Type.IsCard -> False
   Filter.Type.IsCommander -> False
+  Filter.Type.IsUnCard -> False
   Filter.Type.IsActivatedAbility _ -> False
   Filter.Type.IsAbility -> False
   Filter.Type.IsEmblem -> False

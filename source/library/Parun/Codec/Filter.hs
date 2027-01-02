@@ -233,6 +233,7 @@ codec keywordCodec =
       Arm.nullary "CanEnterBattlefield" Filter.CanEnterBattlefield,
       Arm.payload "HostOfSubjectHasCardType" CardType.codec Filter.HostOfSubjectHasCardType (\x -> case x of Filter.HostOfSubjectHasCardType y -> Just y; _ -> Nothing),
       Arm.nullary "IsCommander" Filter.IsCommander,
+      Arm.nullary "IsUnCard" Filter.IsUnCard,
       Arm.nullary "IsToken" Filter.IsToken,
       Arm.nullary "IsCard" Filter.IsCard,
       -- No payload is every activated ability, the criteria all Nothing, which
@@ -557,6 +558,7 @@ tagOf x = case x of
   Filter.CanEnterBattlefield {} -> "CanEnterBattlefield"
   Filter.HostOfSubjectHasCardType {} -> "HostOfSubjectHasCardType"
   Filter.IsCommander {} -> "IsCommander"
+  Filter.IsUnCard {} -> "IsUnCard"
   Filter.IsToken {} -> "IsToken"
   Filter.IsCard {} -> "IsCard"
   Filter.IsActivatedAbility {} -> "IsActivatedAbility"

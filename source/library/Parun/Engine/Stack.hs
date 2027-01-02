@@ -31,6 +31,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LoopTally as LoopTally
+import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
@@ -170,7 +171,7 @@ outlivesResolution stack =
 -- THE INVARIANT: this dispatches on a CLASSIFICATION -- is-it-a-permanent, read
 -- off the type line -- and never on the card's identity.
 resolveOneWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
-resolveOneWith runSubgame = do
+resolveOneWith runSubgame = Mana.producing $ do
   State.modify' rereadCastX
   gs <- State.get
   case TurnRegisters.stack (GameState.turn gs) of

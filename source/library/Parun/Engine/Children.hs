@@ -860,6 +860,7 @@ filterChildren children predicate = case predicate of
   Filter.IsToken -> pure predicate
   Filter.IsCard -> pure predicate
   Filter.IsCommander -> pure predicate
+  Filter.IsUnCard -> pure predicate
   Filter.IsActivatedAbility criteria -> fmap Filter.IsActivatedAbility (activationCriteriaChildren children criteria)
   Filter.IsAbility -> pure predicate
   Filter.IsEmblem -> pure predicate
@@ -2853,8 +2854,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_
   PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs)
-  PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours) ->
-    fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours)
+  PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly) ->
+    fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours <*> pure spendOnly)
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
   PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone from matching) ->
     fmap PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone <$> playerZone c from <*> playerFilter c matching)
@@ -3828,7 +3829,7 @@ listFaceChildren c = Const.getConst . faceChildren c
 
 -- | A card's children: each of its faces (CR 712.6), whole.
 cardChildren :: (Applicative f) => (Face.Face Card.Card -> f (Face.Face Card.Card)) -> Card.Card -> f Card.Card
-cardChildren onFace (Card.MkCard layout faces synthetic) = (\walked -> Card.MkCard layout walked synthetic) <$> traverse onFace faces
+cardChildren onFace (Card.MkCard layout faces synthetic unCard) = (\walked -> Card.MkCard layout walked synthetic unCard) <$> traverse onFace faces
 
 -- | One visitor per kind of child a stored row holds: a replacement or
 -- prevention effect in force (CR 614.1a, 615.1a), a delayed triggered ability
@@ -4562,11 +4563,10 @@ manaProductionChildren c production = case production of
   ManaProduction.ColorAmong (ColorAmong.MkColorAmong among spread) -> fmap ManaProduction.ColorAmong (ColorAmong.MkColorAmong <$> manaCriterion c among <*> pure spread)
   ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf among symbols) -> fmap ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf <$> manaCriterion c among <*> pure symbols)
 
--- | A spending restriction's children (CR 106.6). Whether it prohibits and
--- whether it pays generic mana or costs containing a symbol are left as they
--- are.
+-- | A spending restriction's children (CR 106.6). Its flags and the symbols it
+-- names are left as they are.
 manaRestrictionChildren :: (Applicative f) => ManaChildren f -> ManaRestriction.ManaRestriction -> f ManaRestriction.ManaRestriction
-manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations keywordAbilities unlocks turnsFaceUp turnUpProcedures foretells prohibits paysGeneric paysCostsContaining nthCast) =
+manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations keywordAbilities unlocks turnsFaceUp turnUpProcedures foretells prohibits paysGeneric paysCostsContaining nthCast makesTokens resolutions) =
   ManaRestriction.MkManaRestriction
     <$> traverse (manaCriterion c) casts
     <*> traverse (manaCriterion c) activations
@@ -4579,6 +4579,8 @@ manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations k
     <*> pure paysGeneric
     <*> pure paysCostsContaining
     <*> traverse (\n -> n <$ manaLooksBack c HistoryRead.Casts) nthCast
+    <*> pure makesTokens
+    <*> traverse (manaCriterion c) resolutions
 
 -- | A mana rider's children (CR 106.6).
 manaRiderChildren :: (Applicative f) => ManaChildren f -> ManaRider.ManaRider -> f ManaRider.ManaRider

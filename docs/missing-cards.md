@@ -409,7 +409,6 @@ section 6 says what is out of scope and why.
 | Minnea, Planar Tourist | UNK | Impossible | Its art (a card's plane) |  |
 | Mirror Mirror | OLEP, UGL | Not yet | Two players exchange hands, libraries and graveyards | #16669 |
 | Mirrored Lotus | CMB1, CMB2 | Not yet | Reflect, a payment offered to each opponent as the permanent enters, each payment creating a token copy that lacks reflect | #16678 |
-| Mishra's Toy Workshop | HHO | Not yet | Mana spendable only on spells and abilities that put tokens onto the battlefield | #16646 |
 | Miss Demeanor | UGL | Impossible | What a player says, does, knows or is |  |
 | Mistakes Were Made | UNF | Impossible | The players' surroundings or belongings |  |
 | Mobile Clone | UNF | Impossible | A physical act or object |  |
@@ -594,7 +593,6 @@ section 6 says what is out of scope and why.
 | Southport Keep | PH23 | Not yet | A mana ability choosing a hybrid symbol "on a permanent" and adding one mana of each of its colors | #16697 |
 | Souvenir T-Shirt | UNF | Impossible | What a player says, does, knows or is |  |
 | Spare Changeling | UNK | Not yet | A trigger on paying an additional cost | #16731 |
-| Spatula of the Ages | UGL | Not yet | Whether a card is silver-bordered or acorn | #16636 |
 | Spear of the General | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Spell Counter | UNH | Impossible | What a player says, does, knows or is |  |
 | Spelling Bee | UNF | Impossible | What a player says, does, knows or is |  |
@@ -804,7 +802,6 @@ section 6 says what is out of scope and why.
 | Unclaimed Cat | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Unclaimed Tanadon | UNK | Impossible | Which team a player was on at one 2023 event |  |
 | Underdog Racer | UNK | Impossible | How a team stood at one 2023 event |  |
-| Underdome | UND | Not yet | Mana spendable only on un-card costs | #16636 |
 | Unicycling Automaton | UNK | Not yet | Backup from a hand onto a card in a hand | #16731 |
 | Unified Lunge | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Unknown Event | OUNK | Impossible | Opening a booster pack |  |
@@ -848,7 +845,6 @@ section 6 says what is out of scope and why.
 | Xenagos's Scorn | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Xenagos's Strike | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Xerex Squire | UNK | Not yet | A square root, rounded up | #16731 |
-| Yawgmoth's Day Planner | MB2 | Not yet | Mana that only an ability which cost you life may have made | #16691 |
 | Yeah Nah // Nah Yeah | UNK | Not yet | A spell that resolves at once, out of turn, and a copy for each player by a vote | #16731 |
 | Yet Another Aether Vortex | ULST, UND, UNH | Impossible | The top cards of libraries, also on the battlefield |  |
 | You, Iterative Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |

@@ -62,6 +62,7 @@ import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.SplitSecond as SplitSecond
 import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Target as Target
+import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -143,6 +144,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaPayment as ManaPayment
+import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -709,14 +711,23 @@ bindAnnounced counts oid gs
 -- (CandidateCost.spendOnly). The total's {X} is added where the total is priced
 -- (payableCostAt) or announced (castProposed's chosenNarrowing), so a kicker's
 -- {X} counts.
-candidateNarrowing :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> ManaNarrowing.ManaNarrowing
-candidateNarrowing oid gs candidate = ActivationRestriction.narrowingOfAll oid (CandidateCost.spendOnly candidate) gs
+--
+-- `way` is the spend rule of the permission the cast is made under
+-- (PlayerEffect.permissionSpendOnly).
+candidateNarrowing :: ObjectId.ObjectId -> GameState.GameState -> Maybe ManaSpecification.ManaSpecification -> CandidateCost.CandidateCost -> ManaNarrowing.ManaNarrowing
+candidateNarrowing oid gs way candidate = ActivationRestriction.narrowingOfAll oid (CandidateCost.spendOnly candidate <> Maybe.maybeToList way) gs
+
+-- CR 111.1: the narrowing knowing whether the spell, cast for these modes
+-- (Nothing for any), could create a token. `board` carries the announced costs.
+tokened :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> ManaNarrowing.ManaNarrowing -> ManaNarrowing.ManaNarrowing
+tokened modes pid oid board spell narrowing =
+  narrowing {ManaNarrowing.makesTokens = Foldable.any (\face -> TokenMaking.spellMakesTokens (announcedConditionAt pid oid board) modes (Face.spell face) spell) (Game.faceOf oid board)}
 
 -- `payableCostAt` once every count beside X is announced.
 payableCountedAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> Snapshot.Snapshot -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCountedAtGiven modes window board@(Snapshot.MkSnapshot {Snapshot.state = gs}) sources x extra spending narrowing (MkProposalReads here spell _) pid oid cost =
   let substituted = Cost.substituteX x cost
-      subject = PaymentSubject.Casting oid narrowing
+      subject = PaymentSubject.Casting oid (tokened modes pid oid priced pricedSpell narrowing)
       -- Mana.costClausesFor's answer for `subject`, once for every completion
       -- asked. With the X bound, on the board it is a spell on, for a clause
       -- reading its mana value (CR 202.3e):
@@ -2188,7 +2199,7 @@ castableUnderHeld shared given pid oid name facing gs =
           (windowOpen candidate)
           ( \paid modes stampedReads@(MkProposalReads here _ _) stamped priced ->
               targetable Map.empty (CandidateCost.keyword candidate) here pid oid name stamped modes
-                && payable (CandidateCost.castAs candidate) (wayXs paid modes candidate way) modes (aimedWindow cardWindow oid proposed candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid oid (proposedFace oid name proposed) candidate {CandidateCost.cost = cost} proposed (spendingWith wayGives pid oid proposed)) (candidateNarrowing oid proposed candidate) stampedReads stamped priced
+                && payable (CandidateCost.castAs candidate) (wayXs paid modes candidate way) modes (aimedWindow cardWindow oid proposed candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid oid (proposedFace oid name proposed) candidate {CandidateCost.cost = cost} proposed (spendingWith wayGives pid oid proposed)) (candidateNarrowing oid proposed (PlayerEffect.permissionSpendOnly way) candidate) stampedReads stamped priced
           )
           boardReads
           pid
@@ -2633,7 +2644,7 @@ castableWhenOffered spending pid oid name candidates proposed =
             && let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
                 in payableDeclaring
                      (const True)
-                     (\paid modes boardReads@(MkProposalReads here _ _) stamped cost -> targetable Map.empty (CandidateCost.keyword candidate) here pid oid name stamped modes && payableCost (fillableXs modes pid oid name (Cost.stampPaidCosts paid oid proposed) candidate) modes Nothing (CandidateCost.reductions candidate) (manaCostSpending pid oid (proposedFace oid name proposed) candidate proposed (spendingWith spending pid oid proposed)) (candidateNarrowing oid proposed candidate) boardReads pid oid stamped cost)
+                     (\paid modes boardReads@(MkProposalReads here _ _) stamped cost -> targetable Map.empty (CandidateCost.keyword candidate) here pid oid name stamped modes && payableCost (fillableXs modes pid oid name (Cost.stampPaidCosts paid oid proposed) candidate) modes Nothing (CandidateCost.reductions candidate) (manaCostSpending pid oid (proposedFace oid name proposed) candidate proposed (spendingWith spending pid oid proposed)) (candidateNarrowing oid proposed Nothing candidate) boardReads pid oid stamped cost)
                      (proposalReads pid oid board)
                      pid
                      oid
@@ -3359,7 +3370,8 @@ ownGraveyardWays pid oid face gs family =
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
             CastFromZone.outsideTheGame = False,
-            CastFromZone.asThoughYours = False
+            CastFromZone.asThoughYours = False,
+            CastFromZone.spendOnly = Nothing
           }
       )
 
@@ -3669,7 +3681,12 @@ isCastAnnouncementCondition condition = case condition of
 -- A triggered ability's source may have left before the ability is put on the
 -- stack, so it is read as it last existed (CR 113.7a).
 clauseAppliesAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-clauseAppliesAt pid sid gs clause = case Clause.condition clause of
+clauseAppliesAt pid sid gs = announcedConditionAt pid sid gs . Clause.condition
+
+-- The same question of an "if" wherever it is printed, an intervening one
+-- included.
+announcedConditionAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe Condition.Type.Condition -> Bool
+announcedConditionAt pid sid gs stated = case stated of
   Nothing -> True
   Just condition
     | isCastAnnouncementCondition condition -> Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Projection.sourceContext gs (Just pid) sid) gs sid condition
@@ -3942,7 +3959,11 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- CR 609.4b: each with a North Star row's widening where it pays the
       -- mana cost, for the offers below; the payability check after the
       -- announcement asks the chosen one's.
-      candidates = fmap (fmap (\(_, candidate) -> (CandidateCost.reductions candidate, candidateNarrowing sid gs candidate, manaCostSpending pid sid (Just face) candidate gs permitted, CandidateCost.cost candidate))) offeredCosts
+      candidates = fmap (fmap (\(ways, candidate) -> (CandidateCost.reductions candidate, candidateNarrowing sid gs (commonRule ways) candidate, manaCostSpending pid sid (Just face) candidate gs permitted, CandidateCost.cost candidate))) offeredCosts
+      -- CR 601.2h: the spend rule every way a candidate could be cast shares.
+      commonRule ways = case ListUtils.nubOrd (fmap PlayerEffect.permissionSpendOnly ways) of
+        [rule] -> rule
+        _ -> Nothing
       decider = Decide.deciderFor pid gs
       -- CR 601.2a: the spell's keywords as it stands on the stack, which every
       -- announcement below reads but the optional costs' (optionalUnder).
@@ -3987,7 +4008,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
         Just cost ->
           let own = underHeldWay (CandidateCost.castAs candidate) way
               board = termsBoard (CandidateCost.castAs candidate, own)
-              payable paid _ boardReads = payableCost (xsAiming (Set.singleton mode) [way] candidate paid) Nothing (windowAt candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending (spendingUnder own) wayGives)) (candidateNarrowing sid gs candidate) boardReads pid sid
+              payable paid _ boardReads = payableCost (xsAiming (Set.singleton mode) [way] candidate paid) Nothing (windowAt candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending (spendingUnder own) wayGives)) (candidateNarrowing sid gs (PlayerEffect.permissionSpendOnly way) candidate) boardReads pid sid
            in payableDeclaring (const True) payable (proposalReads pid sid board) pid sid board (withPermissionCosts extra cost)
       announcingBoard candidate = proposedUnder held pid sid (CandidateCost.castAs candidate) gs
       -- CR 601.2b / 601.2c / 601.2e: the X's `candidate` is priced at, less
@@ -4058,7 +4079,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
          in case underAlternative allowed face alternative candidate of
               Nothing -> False
               Just cost ->
-                allowsPaid (optionalUnder (CandidateCost.castAs candidate, own)) paid && settledAs paid laden modes candidate cost && payableAmong (xsAiming (Set.fromList (Foldable.toList modes)) [way] candidate paid) (pricing (CandidateCost.castAs candidate, own)) (Just modes) (windowAt candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending (spendingUnder own) wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (laden cost))
+                allowsPaid (optionalUnder (CandidateCost.castAs candidate, own)) paid && settledAs paid laden modes candidate cost && payableAmong (xsAiming (Set.fromList (Foldable.toList modes)) [way] candidate paid) (pricing (CandidateCost.castAs candidate, own)) (Just modes) (windowAt candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending (spendingUnder own) wayGives)) (candidateNarrowing sid gs (PlayerEffect.permissionSpendOnly way) candidate) pid sid (withPermissionCosts extra (laden cost))
       -- CR 702.103b: the optional costs each candidate's own spell has, read
       -- off the board it is priced on: a bestowed Boon Satyr has the conspire
       -- Raiding Schemes gives and not the offspring Zinnia, Valley's Voice does
@@ -4343,7 +4364,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   waySpending = widerSpending (spendingUnder usedHeld) (PlayerEffect.permissionSpending permissionUsed)
                   -- CR 601.2h: the chosen alternative cost's spend rule, and
                   -- CR 601.2f's total with its {X}, additional costs included.
-                  chosenNarrowing = Cost.announcing unannouncedCost (candidateNarrowing sid gs chosenCandidate)
+                  chosenNarrowing = Cost.announcing unannouncedCost (candidateNarrowing sid gs (PlayerEffect.permissionSpendOnly permissionUsed) chosenCandidate)
               -- CR 611.2a / 609.4b: whether this is North Star's "one spell",
               -- asked where a row would widen the mana cost the cast pays: the
               -- caster's choice, since a row kept serves a later spell. Of two
@@ -4522,6 +4543,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   castForGranted = Event.castForGrant castFor (CandidateCost.instanced chosenCandidate) sid gsChosen {GameState.objects = Map.adjust withX sid (GameState.objects gsChosen)}
                   -- The board's reads, one gather each for every reader below.
                   announcedReads@(MkProposalReads _ announcedSpell _) = proposalReads pid sid announcedBoard
+                  spentOn = PaymentSubject.Casting sid (tokened (Just chosenModes) pid sid announcedBoard announcedSpell chosenNarrowing)
                   -- CR 601.3d: the chosen candidate's window re-asked of the
                   -- spell with X announced and its optional costs declared (CR
                   -- 601.2b). One naming a target slot waits for CR 601.2c's
@@ -4583,8 +4605,8 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                       confinement = xConfinement announcedSpell sid announcedBoard
                       routeTotals mana = Foldable.concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
-                      assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
-                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid (Cost.asItStands announcedBoard)) (foldMap assistedTotal . routeTotals)) totalledCost
+                      assistedTotal = Cost.assistable announcedSpell spentOn pid sid announcedBoard
+                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce spentOn chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid (Cost.asItStands announcedBoard)) (foldMap assistedTotal . routeTotals)) totalledCost
                   -- CR 400.7d's cost record, stamped on the SPELL and carried
                   -- onto the permanent it becomes by
                   -- Parun.Engine.Event.Core.changeZoneWithCause, for rule
@@ -4732,9 +4754,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                           -- player pays before the caster begins to
                           -- (data/scenarios/cost's
                           -- cr-702-132a-the-chosen-player-pays-before-*).
-                          assist <- Cost.offerAssist perform (PaymentSubject.Casting sid chosenNarrowing) pid sid paidCost
+                          assist <- Cost.offerAssist perform spentOn pid sid paidCost
                           let assisting c = do
-                                assisted <- maybe (pure c) (\(h, _) -> Cost.payAssist h (PaymentSubject.Casting sid chosenNarrowing) sid c) assist
+                                assisted <- maybe (pure c) (\(h, _) -> Cost.payAssist h spentOn sid c) assist
                                 Cost.announceSubstitutions substituting pid sid assisted
                               -- CR 734.1: a decline in the window rewinds the
                               -- cast only where neither could still pay
@@ -4755,9 +4777,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- The spell's keywords on the board each is asked on,
                               -- which a mana ability in CR 601.2g's window may change.
                               substituting components named p o g =
-                                Cost.withoutSpending (PaymentSubject.Casting sid chosenNarrowing) named p o paidCost {Cost.Type.components = components} g
+                                Cost.withoutSpending spentOn named p o paidCost {Cost.Type.components = components} g
                                   . Cost.manaSubstitutions (Cost.asSpellProjected p o g) components named p o (Cost.asItStands g)
-                          (payment, substitutedBindings, manaPayment) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) announcedSpending pid sid assisting follows granters lent paidCost
+                          (payment, substitutedBindings, manaPayment) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution spentOn (Just sid) announcedSpending pid sid assisting follows granters lent paidCost
                           case payment of
                             -- CR 601.2h / 734.1: the payment already reversed
                             -- the cast to `before`, keeping what each payer

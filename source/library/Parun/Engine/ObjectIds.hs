@@ -348,8 +348,8 @@ freeCast f (FreeCast.MkFreeCast spells price instead amount from onlyNth limit a
   (\spells' instead' -> FreeCast.MkFreeCast spells' price instead' amount from onlyNth limit asThoughFlash) <$> criterion f spells <*> traverse (component f) instead
 
 castFromZone :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> CastFromZone.CastFromZone -> f CastFromZone.CastFromZone
-castFromZone f (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours) =
-  (\matching' additionalCosts' -> CastFromZone.MkCastFromZone from matching' limit verb pool additionalCosts' reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours)
+castFromZone f (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly) =
+  (\matching' additionalCosts' -> CastFromZone.MkCastFromZone from matching' limit verb pool additionalCosts' reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly)
     <$> criterion f matching
     <*> traverse (component f) additionalCosts
 

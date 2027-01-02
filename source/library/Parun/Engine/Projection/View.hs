@@ -249,6 +249,8 @@ viewOfCardLapsed lapsed face =
           -- CR 108.2: a printed face is a card's.
           Filter.isCard = True,
           Filter.commander = False,
+          -- The card the face is of says it, not the face.
+          Filter.unCard = False,
           Filter.startingDeckOf = Nothing,
           Filter.activatedAbility = Nothing,
           Filter.activationCost = Nothing,
@@ -713,6 +715,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.isCard = Game.isCardObject oid gs,
       -- CR 903.3.
       Filter.commander = Commander.isCommander oid gs,
+      Filter.unCard = Game.isUnCard oid gs,
       -- CR 103.2a.
       Filter.startingDeckOf = Game.lookupObject oid gs >>= \obj -> Ante.startingDeckOf obj gs,
       -- CR 113.3b.

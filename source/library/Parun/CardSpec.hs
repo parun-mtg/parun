@@ -49,6 +49,7 @@ import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Stack as Stack
+import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
@@ -815,6 +816,7 @@ splitCard =
   Card.Type.MkCard
     { Card.Type.layout = Layout.Split,
       Card.Type.synthetic = False,
+      Card.Type.unCard = False,
       Card.Type.faces = waxFace :| [waneFace]
     }
 
@@ -864,6 +866,7 @@ cardSpec s = Spec.describe s "Card" $ do
           Card.Type.MkCard
             { Card.Type.layout = Layout.Normal,
               Card.Type.synthetic = False,
+              Card.Type.unCard = False,
               Card.Type.faces = wax :| [wane]
             }
         named = CardName.MkCardName . Text.pack
@@ -1151,7 +1154,7 @@ playerRefPositions =
         -- there answers [] rather than failing to compile.
         ("affect-players-named", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Named (plantedPlayer "ap-named")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-named"]),
         ("affect-players-all-but", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.AllBut (plantedPlayer "ap-all-but")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-all-but"]),
-        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False)), [plantedPlayer "ap-cast"]),
+        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing)), [plantedPlayer "ap-cast"]),
         ("affect-players-play-lands-from", affecting (PlayerEffect.PlayLandsFrom (InZone.MkInZone Zone.Graveyard (plantedPlayer "ap-land"))), [plantedPlayer "ap-land"]),
         ("affect-players-plot-from", affecting (PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone (InZone.MkInZone Zone.Library (plantedPlayer "ap-plot")) (Filter.Type.And []))), [plantedPlayer "ap-plot"]),
         -- And an arm carrying none, so the traversal is shown answering nothing where
@@ -5876,6 +5879,7 @@ restrictionFilters restriction =
     <> Maybe.maybeToList (ManaRestriction.unlocks restriction)
     <> Maybe.maybeToList (ManaRestriction.turnsFaceUp restriction)
     <> Maybe.maybeToList (ManaRestriction.foretells restriction)
+    <> Maybe.maybeToList (ManaRestriction.resolutions restriction)
 
 -- The predicate a CR 106.6 rider carries. Prefixed, because `riderFilters`
 -- above is Parun.Types.EntryRiders, what a permanent enters WITH, which is
@@ -6799,7 +6803,7 @@ faceFilters surveyed =
 -- A lint fixture built as a FACE, put back into the one-face card an
 -- Effect.Create's token payload has to be.
 oneFaced :: Face.Face Card.Type.Card -> Card.Type.Card
-oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
+oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
 
 -- CR 701.16a: do a face's Oracle text and its Create.investigate flags
 -- disagree, ability by ability? As many abilities outside reminder text say
@@ -8175,6 +8179,39 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = elves {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.cost = (ActivatedAbility.cost a) {Cost.Type.mana = Just (ManaCost.MkManaCost [colorless])}}) (Face.activatedAbilities elves)}
     Spec.assertBool s (not (offending elves)) "Llanowar Elves is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a mana ability costing {C}"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
+  -- A mana ability's payment never says it could make a token
+  -- (ManaNarrowing.makesTokens), so Mishra's Toy Workshop's mana could not pay
+  -- one that did.
+  Spec.it s "CR 106.6 no card writes a mana ability that costs mana and makes a token" $ do
+    elves <- S.combinedFace <$> S.printingOf s registry "Llanowar Elves"
+    foundry <- S.combinedFace <$> S.printingOf s registry "Retrofitter Foundry"
+    let costsMana ability = Foldable.any (not . Foldable.null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost ability))
+        makes f ability = ManaAbility.isManaAbility ability && costsMana ability && TokenMaking.abilityMakesTokens (Face.delayedAbilities (ownFace f)) Nothing ability
+        offending f = Foldable.any (makes f) (Face.activatedAbilities (ownFace f) <> grantedActivatedAbilities f)
+        effects = Foldable.concatMap (Modal.allEffects . ActivatedAbility.modal) (Face.activatedAbilities elves <> take 1 (drop 1 (Face.activatedAbilities foundry)))
+        doctored = foundry {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.modal = Mint.oneMode (Seq.fromList effects)}) (take 1 (Face.activatedAbilities foundry))}
+    Spec.assertBool s (not (offending elves) && not (offending foundry)) "Llanowar Elves and Retrofitter Foundry are accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches the one's mana and the other's Servo for {3}"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
+  -- Parun.Engine.Mana.producing opens on an ability that uses the stack as it
+  -- resolves, when its cost is long paid.
+  Spec.it s "CR 605.1a no card writes an activated ability using the stack that costs life and adds mana" $ do
+    gods <- S.combinedFace <$> S.printingOf s registry "Priest of Forgotten Gods"
+    let paysLife component = case component of
+          CostComponent.PayLife _ -> True
+          _ -> False
+        isPhyrexian symbol = case symbol of
+          ManaSymbol.Phyrexian _ -> True
+          ManaSymbol.HybridPhyrexian _ -> True
+          _ -> False
+        costsLife cost = Foldable.any paysLife (Cost.Type.components cost) || Foldable.any (Foldable.any isPhyrexian . ManaCost.unwrap) (Cost.Type.mana cost)
+        adds ability = Foldable.any (Maybe.isJust . ManaAbility.manaProduced) (Modal.allEffects (ActivatedAbility.modal ability))
+        offending f = Foldable.any (\a -> not (ManaAbility.isManaAbility a) && adds a && costsLife (ActivatedAbility.cost a)) (Face.activatedAbilities (ownFace f) <> grantedActivatedAbilities f)
+        life = CostComponent.PayLife (CostAmount.Fixed 1)
+        doctored = gods {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.cost = (ActivatedAbility.cost a) {Cost.Type.components = life : Cost.Type.components (ActivatedAbility.cost a)}}) (Face.activatedAbilities gods)}
+    Spec.assertBool s (not (offending gods)) "Priest of Forgotten Gods is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches its ability costing life"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
   -- Unprinted: a ManaProducer.SpellOrAbility row resizing, scaling,
   -- offering a color choice, reading a chosen color or keyed to an amount. Replacement.resolutionUnit

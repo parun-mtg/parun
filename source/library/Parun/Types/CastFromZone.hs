@@ -8,6 +8,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
@@ -69,6 +70,11 @@ data CastFromZone = MkCastFromZone
     --
     -- A permission reading "your graveyard", flashback's included, then reaches
     -- it too.
-    asThoughYours :: Bool
+    asThoughYours :: Bool,
+    -- | CR 601.2h: the only mana that may pay for a spell cast under it; Nothing for any.
+    --
+    -- Unprinted: the color chosen for the source, which
+    -- Parun.Codec.CastFromZone refuses.
+    spendOnly :: Maybe ManaSpecification.ManaSpecification
   }
   deriving (Eq, Ord, Show)

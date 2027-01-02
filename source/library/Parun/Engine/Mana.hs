@@ -65,6 +65,7 @@ import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activations as Activations
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
@@ -95,6 +96,7 @@ import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
@@ -103,6 +105,7 @@ import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaFrame as ManaFrame
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -137,6 +140,7 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellWasCast as SpellWasCast
@@ -260,6 +264,10 @@ data Yield = MkYield
     yieldLender :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)
+
+-- The same yield as an ability that cost its player life makes it.
+markYield :: Yield -> Yield
+markYield yield = yield {yieldMana = Mana.MkMana (fmap costingLife (Production.unitsOf (yieldMana yield))), yieldDoubling = fmap (fmap costingLife) (yieldDoubling yield)}
 
 plainYield :: Mana.Mana -> Yield
 plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX = Nothing, yieldLender = Nothing}
@@ -615,8 +623,16 @@ manaSuppliesGiven xCeiling capacity watch readings board@(Snapshot.MkSnapshot {S
                 | otherwise -> [Mana.MkMana []]
       -- CR 613.1f: each yield says which card lent its ability, so `covers`
       -- never drops a lent ability's yield for another's.
+      -- CR 119.3: what `producing` will stamp on it, if no replacement or
+      -- prevention steps in; the grant's share alone, a trigger's its own
+      -- (triggerAdds).
+      foretold route@(activations, yield, manaCost, own)
+        | asksLife && Foldable.any costly [activations, own] = (activations, markYield yield, manaCost, own)
+        | otherwise = route
+      costly each = Activations.life each > 0 || Activations.harms each > 0
+      asksLife = KnownPrintings.asksLifeCost (Bookkeeping.printings (GameState.bookkeeping gs))
       lent option (activations, yield, manaCost, own) = (activations, yield {yieldLender = Binding.acquiredSource =<< ActivatedAbility.name =<< ManaOption.ability option}, manaCost, own)
-      counted = Foldable.concatMap (\option -> foldMap (\extra -> Foldable.concatMap (fmap (lent option) . triggered option . fmap (restricted extra)) (perCandidate option)) (routeAccess (mayTakeRoute controls pid oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option))) options
+      counted = Foldable.concatMap (\option -> foldMap (\extra -> Foldable.concatMap (fmap (lent option) . triggered option . fmap (foretold . restricted extra)) (perCandidate option)) (routeAccess (mayTakeRoute controls pid oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option))) options
       available = filter (\(activations, _, _, _) -> Activations.times activations > 0) counted
       -- A mana-free route claiming what another with its yield does, spending no
       -- more and there as often, leaves the other nothing to add.
@@ -751,12 +767,13 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
         resolutionReads = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (\x -> Game.acquisitionOf x gs) bound (Plane.rangePerspective source controller gs) controller gs
         context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Just controller) source)
         sourceHere = Projection.project source gs
+        costsLife = KnownPrintings.asksLifeCost (Bookkeeping.printings (GameState.bookkeeping gs)) && Foldable.any ManaAbility.takesLife (Modal.allEffects modal)
         reached (_, _, clause) = if Foldable.all (Condition.holds (Projection.fullView gs) context gs source) (Clause.condition clause) then Foldable.toList (Clause.effects clause) else []
         unitOf answer addition manaType =
           Replacement.resolutionUnit gs controller source $
             ManaUnit.MkManaUnit
               { ManaUnit.manaType = manaType,
-                ManaUnit.tags = Production.productionTagsGiven (Production.typesAdding controller source gs answer) sourceHere source gs,
+                ManaUnit.tags = (if costsLife then Set.insert ProductionTag.CostLife else id) (Production.productionTagsGiven (Production.typesAdding controller source gs answer) sourceHere source gs),
                 ManaUnit.retention = ManaAddition.retention addition,
                 ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
                 ManaUnit.rider = ManaAddition.rider addition,
@@ -889,8 +906,65 @@ setPool pid pool gs = gs {GameState.manaPool = Map.insert pid pool (GameState.ma
 
 addMana :: PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> GameState.GameState -> GameState.GameState
 addMana pid units gs =
+  let scratch = GameState.scratch gs
+      noted frame = frame {ManaFrame.added = ManaFrame.added frame <> Seq.fromList (fmap ((,) pid) units)}
+   in poolMana pid units (if Maybe.isNothing (Scratch.manaFrame scratch) then gs else gs {GameState.scratch = scratch {Scratch.manaFrame = fmap noted (Scratch.manaFrame scratch)}})
+
+-- Put these units in a pool, produced by nothing under way.
+poolMana :: PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> GameState.GameState -> GameState.GameState
+poolMana pid units gs =
   let Mana.MkMana existing = Game.poolOf pid gs
    in setPool pid (Mana.MkMana (existing <> units)) gs
+
+-- CR 106.3: run a spell's resolution, or a mana ability from its cost to its
+-- last instruction, stamping ProductionTag.CostLife on the mana it adds to the
+-- pool of a player who lost life to it, whichever came first. One inside another
+-- answers for itself.
+--
+-- Not implemented: mana already in a pool as a random conjure brings in the
+-- first card asking (#16928).
+--
+-- Unprinted: an activated ability that uses the stack, costs life and adds mana,
+-- which resolves after the loss and so goes unstamped. Parun.CardSpec's "CR 605.1a no card
+-- writes an activated ability using the stack that costs life and adds mana"
+-- keeps it out of card data.
+producing :: Game.Type.Game a -> Game.Type.Game a
+producing act = do
+  asked <- State.gets (KnownPrintings.asksLifeCost . Bookkeeping.printings . GameState.bookkeeping)
+  if not asked
+    then act
+    else do
+      outer <- State.gets (Scratch.manaFrame . GameState.scratch)
+      State.modify' (framing (Just ManaFrame.empty))
+      answer <- act
+      State.modify' (\gs -> framing outer (maybe id settleLifeCost (Scratch.manaFrame (GameState.scratch gs)) gs))
+      pure answer
+
+-- Run a payment that is no part of what is under way: another spell's or
+-- ability's, or a special action's.
+setApart :: Game.Type.Game a -> Game.Type.Game a
+setApart act = do
+  outer <- State.gets (Scratch.manaFrame . GameState.scratch)
+  if Maybe.isNothing outer
+    then act
+    else do
+      State.modify' (framing Nothing)
+      answer <- act
+      State.modify' (framing outer)
+      pure answer
+
+framing :: Maybe ManaFrame.ManaFrame -> GameState.GameState -> GameState.GameState
+framing frame gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.manaFrame = frame}}
+
+settleLifeCost :: ManaFrame.ManaFrame -> GameState.GameState -> GameState.GameState
+settleLifeCost frame gs =
+  let stamp state (pid, unit) = case List.break (== unit) (Production.unitsOf (Game.poolOf pid state)) of
+        (before, found : after) -> setPool pid (Mana.MkMana (before <> (costingLife found : after))) state
+        (_, []) -> state
+   in Foldable.foldl' stamp gs (Seq.filter (\(pid, _) -> Set.member pid (ManaFrame.lostLife frame)) (ManaFrame.added frame))
+
+costingLife :: ManaUnit.ManaUnit -> ManaUnit.ManaUnit
+costingLife unit = unit {ManaUnit.tags = Set.insert ProductionTag.CostLife (ManaUnit.tags unit)}
 
 -- CR 106.13. Whole ManaUnits: production tags, retention and restrictions
 -- arrive as they left (Parun.ManaSpec's snow assertion). Nothing is retyped as
@@ -908,7 +982,7 @@ movedMana answers losers gainers gs =
   let split pid = partitionLoss (replacedLoss answers pid gs) (Production.unitsOf (Game.poolOf pid gs))
       moved = Foldable.concatMap (snd . split) losers
       emptied = Foldable.foldl' (\g pid -> setPool pid (Mana.MkMana (fst (split pid))) g) gs losers
-   in Foldable.foldl' (\g pid -> addMana pid moved g) emptied gainers
+   in Foldable.foldl' (\g pid -> poolMana pid moved g) emptied gainers
 
 -- CR 106.13's move whole: the transfer above, and the life a player-axis static
 -- charges for mana lost, read on the state the move happens in. A self-targeted
@@ -1285,7 +1359,7 @@ spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pi
 admitsUnder :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
 admitsUnder subject cost pid gs =
   let paidFor = case subject of
-        PaymentSubject.ForNeither _ _ -> Nothing
+        PaymentSubject.ForNeither _ narrowing -> fmap ((,) ManaRestriction.resolutions) (ManaNarrowing.resolving narrowing)
         PaymentSubject.Casting oid _ -> Just (ManaRestriction.casts, oid)
         PaymentSubject.Activating oid _ _ _ _ -> Just (ManaRestriction.activations, oid)
         PaymentSubject.Unlocking oid -> Just (ManaRestriction.unlocks, oid)
@@ -1315,6 +1389,8 @@ admitsUnder subject cost pid gs =
       -- secluded-courtyard-still-pays-for-a-creature-sacrificed-for-mana).
       viewOf oid = case subject of
         PaymentSubject.Activating {} -> Projection.viewOfAbilitySource oid board
+        -- CR 608.2h: the source of what resolves may be gone likewise.
+        PaymentSubject.ForNeither _ _ -> Projection.viewOfAbilitySource oid board
         _ -> Projection.viewOfObject oid board
       asked = fmap (\(half, oid) -> (half, Filter.contextIn board (Just pid) Nothing, viewOf oid)) paidFor
       -- CR 601.2h before CR 601.2i: the spell being paid for is not yet among
@@ -1323,6 +1399,8 @@ admitsUnder subject cost pid gs =
       nth restriction = case subject of
         PaymentSubject.Casting _ _ -> Foldable.all (== ordinal) (ManaRestriction.nthCast restriction)
         _ -> True
+      -- CR 111.1, as the announcement answered it.
+      tokened restriction = not (ManaRestriction.makesTokens restriction) || ManaNarrowing.makesTokens (narrowingOf subject)
       symbols = ManaCost.unwrap cost <> ManaCost.unwrap (ManaNarrowing.announcedCost (narrowingOf subject))
       contains kind = Foldable.any (ManaSymbolText.isOfKind kind) symbols
    in \unit ->
@@ -1332,7 +1410,7 @@ admitsUnder subject cost pid gs =
                       Nothing -> False
                       Just (half, context, view) -> case half restriction of
                         Nothing -> False
-                        Just wanted -> Filter.matches ((maybe id SourceContext.withChoices (ManaUnit.sourceChoices unit) context) {Filter.sourceLastExiled = ManaUnit.sourceLastExiled unit}) view wanted && nth restriction
+                        Just wanted -> Filter.matches ((maybe id SourceContext.withChoices (ManaUnit.sourceChoices unit) context) {Filter.sourceLastExiled = ManaUnit.sourceLastExiled unit}) view wanted && nth restriction && tokened restriction
                in -- A prohibition (Hydraulic Helper) admits exactly the payments a
                   -- permission would refuse, ForNeither among them.
                   if ManaRestriction.prohibits restriction then not named else named
@@ -3644,7 +3722,13 @@ suppliesWithLife :: Set.Set Color.Color -> PlayerId.PlayerId -> ObjectId.ObjectI
 suppliesWithLife colors pid oid gs supplies =
   let allowed = PlayerEffect.lifeForSymbolsOf colors (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) pid gs
       withLife activations = activations {Activations.charges = fmap (payableWithLife allowed) (Activations.charges activations), Activations.chargesNext = fmap (payableWithLife allowed) (Activations.chargesNext activations)}
-   in if Set.null colors then supplies else fmap (\(activations, yield, cost, own) -> (withLife activations, yield, cost, withLife own)) supplies
+      -- CR 119.4: paid for with life, its mana says so (`producing`).
+      asksLife = KnownPrintings.asksLifeCost (Bookkeeping.printings (GameState.bookkeeping gs))
+      costing activations = Foldable.any (\(_, _, life) -> life > 0) (eatenWays (everyCharge activations))
+      loading (activations, yield, cost, own) =
+        let paying = withLife own
+         in (withLife activations, if asksLife && costing paying then markYield yield else yield, cost, paying)
+   in if Set.null colors then supplies else fmap loading supplies
 
 -- One board's supplies as they stand, each source asked alone.
 data Sweep = MkSweep

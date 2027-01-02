@@ -570,6 +570,9 @@ data View = MkView
     -- Parun.Engine.Commander.isCommander, never from a projection: the
     -- designation is no characteristic.
     commander :: Bool,
+    -- CR 108.2: is this candidate an Un-card (Card.unCard)? Read from
+    -- Object.source (Parun.Engine.Game.isUnCard) for `token`'s reason.
+    unCard :: Bool,
     -- CR 103.2a: whose starting deck the candidate's card is from, off
     -- Parun.Engine.Ante.startingDeckOf. No characteristic either.
     startingDeckOf :: Maybe PlayerId.PlayerId,
@@ -910,6 +913,7 @@ nobodyView =
       controller = Nothing,
       owner = Nothing,
       commander = False,
+      unCard = False,
       startingDeckOf = Nothing,
       zone = Nothing,
       castFrom = Nothing,
@@ -3106,6 +3110,7 @@ matches context view predicate = case predicate of
   -- CR 903.3's designation, read off the owner's deck: made before the game
   -- begins (CR 702.124a), so immutable.
   Filter.IsCommander -> commander view
+  Filter.IsUnCard -> unCard view
   -- CR 113.3b against rule 113.3c, read off Object.source, which no layer
   -- rewrites.
   Filter.IsActivatedAbility criteria -> Foldable.any (abilityMeets criteria) (activatedAbility view)
@@ -3544,6 +3549,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CanEnterBattlefield -> []
   Filter.HostOfSubjectHasCardType _ -> []
   Filter.IsCommander -> []
+  Filter.IsUnCard -> []
   Filter.IsToken -> []
   Filter.IsCard -> []
   Filter.IsActivatedAbility _ -> []
@@ -3718,6 +3724,7 @@ statesAQuality predicate = case predicate of
   -- whether the predicate is trivially true, which no atom is.
   Filter.HostOfSubjectHasCardType _ -> True
   Filter.IsCommander -> True
+  Filter.IsUnCard -> True
   Filter.IsToken -> True
   Filter.IsCard -> True
   Filter.IsActivatedAbility _ -> True
@@ -3915,6 +3922,7 @@ readsSourceValues predicate = case predicate of
   Filter.CanEnterBattlefield -> False
   Filter.HostOfSubjectHasCardType _ -> False
   Filter.IsCommander -> False
+  Filter.IsUnCard -> False
   Filter.IsToken -> False
   Filter.IsCard -> False
   Filter.IsActivatedAbility _ -> False
@@ -4077,6 +4085,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.CanEnterBattlefield {} -> False
   Filter.HostOfSubjectHasCardType {} -> False
   Filter.IsCommander {} -> False
+  Filter.IsUnCard {} -> False
   Filter.IsToken {} -> False
   Filter.IsCard {} -> False
   Filter.IsActivatedAbility {} -> False

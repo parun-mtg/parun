@@ -397,6 +397,10 @@ data Filter keyword
     IsCard
   | -- | CR 903.3: it is one of the cards its owner designated as a commander.
     IsCommander
+  | -- | It is a silver-bordered or acorn card, as Parun.Types.Card.unCard says of the card itself.
+    --
+    -- (docs/decisions/which-cards-are-un-cards.md)
+    IsUnCard
   | -- | CR 113.3b: it is an activated ability on the stack, meeting the criteria.
     IsActivatedAbility (ActivationCriteria.ActivationCriteria keyword)
   | -- | CR 113.1c: it is an ability on the stack, of either of CR 113.3's kinds.

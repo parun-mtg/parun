@@ -881,6 +881,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.CanEnterBattlefield {} -> False
   Filter.Type.HostOfSubjectHasCardType {} -> False
   Filter.Type.IsCommander {} -> False
+  Filter.Type.IsUnCard {} -> False
   Filter.Type.IsToken {} -> False
   Filter.Type.IsCard {} -> False
   Filter.Type.IsActivatedAbility {} -> False
@@ -3050,7 +3051,8 @@ asksQuality quality face =
    in Foldable.any (\needle -> occurrences needle (CardSpec.surveyedEncoding face) > 0) needles
 
 -- A face naming ManaSpecification.ProducedBy or NoMana anywhere but a spend rule
--- on casting it: an alternative cost's, or its own CastingRestriction.SpendOnly.
+-- on casting it: an alternative cost's, its own CastingRestriction.SpendOnly or
+-- a casting permission's (CastFromZone.spendOnly).
 castOnlySpendRuleOffends :: Face.Face Card.Type.Card -> Bool
 castOnlySpendRuleOffends face =
   let tagged name = Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack name)))
@@ -3065,7 +3067,10 @@ castOnlySpendRuleOffends face =
       spendRule restriction = case restriction of
         CastingRestriction.SpendOnly _ -> True
         _ -> False
-   in go (CardSpec.encodeFace face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.alternativeCosts = []}, Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
+      unruled ability = case PlayerStaticAbility.effect ability of
+        PlayerEffect.CastFrom grant -> ability {PlayerStaticAbility.effect = PlayerEffect.CastFrom grant {CastFromZone.spendOnly = Nothing}}
+        _ -> ability
+   in go (CardSpec.encodeFace face {Face.playerAbilities = fmap unruled (Face.playerAbilities face), Face.castingCosts = (Face.castingCosts face) {CastingCosts.alternativeCosts = []}, Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
 
 -- A face asking about mana from a supertype, subtype or card type
 -- Parun.Engine.Production.productionTagsGiven never stamps, which would answer 0
@@ -7552,9 +7557,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         rejected quality = offends (piker, [counting (Production.qualityTag quality)])
     Spec.assertBool s (rejected SourceQuality.Legendary) "a count of legendary sources' mana alone is an offence"
     Spec.assertBool s (rejected SourceQuality.Rainbow) "and so is one of rainbow mana"
+  -- Parun.Engine.Mana.producing stamps ProductionTag.CostLife only where
+  -- KnownPrintings.lifeCostIn finds a casting permission asking for it.
+  Spec.it s "no card asks for mana that cost life only where KnownPrintings does not look" $ do
+    let asks face = occurrences (Codec.encode ProductionTag.Codec.codec ProductionTag.CostLife) (CardSpec.surveyedEncoding face) > 0
+        offends (printing, faces) = not (KnownPrintings.lifeCostIn (Printing.card printing)) && Foldable.any asks faces
+    Spec.assertEqWith s "every card asking has such a permission" (fmap (S.nameOf . Printing.card . fst) (filter offends pool)) []
+    planner <- S.printingOf s registry "Yawgmoth's Day Planner"
+    Spec.assertBool s (asks (CardSpec.survey (S.combinedFace planner))) "Yawgmoth's Day Planner is seen"
+    Spec.assertBool s (KnownPrintings.lifeCostIn (Printing.card planner)) "and found"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let counting = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged ProductionTag.CostLife)) Nothing Nothing Nothing Nothing False)))}
+    Spec.assertBool s (offends (piker, [CardSpec.survey counting])) "a count of such mana alone is an offence"
   -- Unprinted: ManaSpecification.ProducedBy and NoMana are spent only by a spend
-  -- rule on casting a spell, an alternative cost's (Security Rhox) or the
-  -- spell's own (Myr Superion, Hogaak); a mana trigger's
+  -- rule on casting a spell, an alternative cost's (Security Rhox), the
+  -- spell's own (Myr Superion, Hogaak) or a casting permission's (Yawgmoth's
+  -- Day Planner); a mana trigger's
   -- (Parun.Engine.Event.Match's producedSpecified) or an activation's would go
   -- unread or unproved.
   Spec.it s "no card narrows a mana trigger or an activation to mana a kind of source produced, or to none" $ do

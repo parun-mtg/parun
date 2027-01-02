@@ -649,7 +649,8 @@ blankScratch =
       Scratch.replacementAcquisitions = Map.empty,
       Scratch.substituting = Map.empty,
       Scratch.spentReplacements = Set.empty,
-      Scratch.bracketsAroundReplacement = 0
+      Scratch.bracketsAroundReplacement = 0,
+      Scratch.manaFrame = Nothing
     }
 
 -- | CR 702.55b: is this permanent haunted, by a card still in exile (Kaya,
@@ -3012,6 +3013,14 @@ cardsIn zone pid gs = filter (\x -> isCardObject x gs) (zoneMembers zone pid gs)
 -- (cr-108-2b-processor-assault-is-not-cast-with-only-a-token-in-exile).
 cardsInExile :: GameState.GameState -> [ObjectId.ObjectId]
 cardsInExile gs = filter (\x -> isCardObject x gs) (Set.toAscList (GameState.exile gs))
+
+-- Is this object an Un-card (Card.unCard)? Asked of the card it is and never of
+-- what it copies: no border or stamp is copiable (CR 707.2).
+isUnCard :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isUnCard oid gs = maybe False (sourceIsUnCard gs . Object.source) (lookupObject oid gs)
+
+sourceIsUnCard :: GameState.GameState -> Source.Source -> Bool
+sourceIsUnCard gs source = sourceIsCard source && maybe False Card.Type.unCard (cardOfSource gs (Just source))
 
 sourceIsCard :: Source.Source -> Bool
 sourceIsCard source = case source of

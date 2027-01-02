@@ -261,7 +261,7 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- action; like one it uses no stack and the player keeps priority.
       shownDieRerolls =
         ListUtils.nubOrd
-          (fmap (\(stated, _, die, _) -> Action.RerollShownDie stated die) (filter (\(stated, offer, _, _) -> (Projection.controllerOf stated gs == Just pid) && Dice.withinLimit gs pid (Just stated) offer && Foldable.all (\cost -> Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid stated cost gs) (ModifiedRoll.cost offer)) (Dice.shownDieRerolls gs)))
+          (fmap (\(stated, _, die, _) -> Action.RerollShownDie stated die) (filter (\(stated, offer, _, _) -> (Projection.controllerOf stated gs == Just pid) && Dice.withinLimit gs pid (Just stated) offer && Foldable.all (\cost -> Cost.canPay (PaymentSubject.ForNeither Nothing (ManaNarrowing.resolvingFrom stated)) pid stated cost gs) (ModifiedRoll.cost offer)) (Dice.shownDieRerolls gs)))
       -- CR 116.2j / 702.106c: any time they have priority, CR 116.2b's window.
       conspiracies = fmap Action.TurnConspiracyFaceUp (Conspiracy.turnable pid gs)
       -- The control-grant walk and the whole-board projection are taken once

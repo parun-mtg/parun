@@ -48,8 +48,10 @@ import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
+import qualified Parun.Types.ManaFrame as ManaFrame
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.Modification as Modification
@@ -200,7 +202,7 @@ recordEventOver sample event gs =
       recorded =
         ( Game.overTurn
             (\registers -> registers {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> logged})
-            (involveActedOn event (exposeShown event gs))
+            (involveActedOn event (exposeShown event (noteLifeLost event gs)))
         )
           { GameState.snapshots =
               (GameState.snapshots gs)
@@ -210,6 +212,14 @@ recordEventOver sample event gs =
           }
    in -- Forced, as the log lasts the turn and a thunk in it would hold the state.
       seq logged (if eventOpen gs then recorded else endEventGroup recorded)
+
+-- CR 119.3: a loss of life noted for the spell or ability under way
+-- (Parun.Engine.Mana.producing).
+noteLifeLost :: GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
+noteLifeLost event gs = case (event, Scratch.manaFrame (GameState.scratch gs)) of
+  (GameEvent.LifeLost change, Just frame) ->
+    gs {GameState.scratch = (GameState.scratch gs) {Scratch.manaFrame = Just frame {ManaFrame.lostLife = Set.insert (LifeChange.player change) (ManaFrame.lostLife frame)}}}
+  _ -> gs
 
 -- CR 607.2e: note the cards the next event's group put into exile, judged once
 -- for the whole group as it ends (CR 608.2f), on the board its triggers are read

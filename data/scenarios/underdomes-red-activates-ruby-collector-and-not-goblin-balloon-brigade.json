@@ -1,0 +1,206 @@
+{
+  "description": "CR 106.6 / 602.2b Underdome's red activates Ruby Collector and not Goblin Balloon Brigade",
+  "note": "The ability is the Un-card's where its source is one. The Mountain pays the Collector's other mana.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underdome",
+            "label": "dome",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain",
+            "ready": true
+          },
+          {
+            "card": "Ruby Collector",
+            "label": "collector",
+            "ready": true
+          },
+          {
+            "card": "Goblin Balloon Brigade",
+            "label": "brigade",
+            "ready": true
+          },
+          {
+            "card": "Underdome",
+            "label": "second",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $dome",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Red"
+                },
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": {
+                  "casts": {
+                    "type": "IsUnCard"
+                  },
+                  "activations": {
+                    "type": "IsUnCard"
+                  },
+                  "unlocks": {
+                    "type": "IsUnCard"
+                  },
+                  "turnsFaceUp": {
+                    "type": "IsUnCard"
+                  },
+                  "foretells": {
+                    "type": "IsUnCard"
+                  },
+                  "resolutions": {
+                    "type": "IsUnCard"
+                  }
+                },
+                "rider": null,
+                "sourceChoices": null
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$collector",
+          "mana": [
+            "$mountain",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$brigade",
+          "power": 2,
+          "toughness": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $second",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Red"
+                },
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": {
+                  "casts": {
+                    "type": "IsUnCard"
+                  },
+                  "activations": {
+                    "type": "IsUnCard"
+                  },
+                  "unlocks": {
+                    "type": "IsUnCard"
+                  },
+                  "turnsFaceUp": {
+                    "type": "IsUnCard"
+                  },
+                  "foretells": {
+                    "type": "IsUnCard"
+                  },
+                  "resolutions": {
+                    "type": "IsUnCard"
+                  }
+                },
+                "rider": null,
+                "sourceChoices": null
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$brigade",
+          "mana": []
+        }
+      }
+    }
+  ]
+}
