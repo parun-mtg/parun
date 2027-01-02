@@ -1942,6 +1942,7 @@ stubView table oid =
                 -- vacuously False against this stub.
                 Filter.names = Set.empty,
                 Filter.countsAsNamedFor = Set.empty,
+                Filter.countsAsCreatures = Nothing,
                 Filter.cardTypes = ts,
                 Filter.supertypes = Set.empty,
                 Filter.colors = Set.empty,

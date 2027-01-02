@@ -1589,7 +1589,7 @@ effectChildren c effect = case effect of
   Effect.Tap (Tap.MkTap ref tapped tapper) -> fmap Effect.Tap (Tap.MkTap <$> onObjectRef c ref <*> traverse (onSlot c) tapped <*> traverse (onPlayer c) tapper)
   Effect.Untap (Untap.MkUntap ref untapper) -> fmap Effect.Untap (Untap.MkUntap <$> onObjectRef c ref <*> traverse (onPlayer c) untapper)
   Effect.Detain ref -> fmap Effect.Detain (onObjectRef c ref)
-  Effect.Goad ref -> fmap Effect.Goad (onObjectRef c ref)
+  Effect.Goad ref named -> Effect.Goad <$> onObjectRef c ref <*> traverse (onSlot c) named
   Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf ref which) -> fmap (\named -> Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf named which)) (onObjectRef c ref)
   Effect.ChooseSides ref -> fmap Effect.ChooseSides (onObjectRef c ref)
   Effect.Pair ref -> fmap Effect.Pair (onObjectRef c ref)
@@ -3834,7 +3834,7 @@ faceLeaves =
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
 {-# SPECIALIZE faceChildren :: FaceChildren card (Const.Const [a]) -> Face.Face card -> Const.Const [a] (Face.Face card) #-}
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander commanderLife claimsStartingPlayer additionalHand startingHandSize anteOnly circles deckOptions deckLimit banned deckRules pregameExile draftAbilities countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices becomesAsPaid optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander commanderLife claimsStartingPlayer additionalHand startingHandSize anteOnly circles deckOptions deckLimit banned deckRules pregameExile draftAbilities countsAsNamedFor countsAsCreatures keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices becomesAsPaid optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3856,6 +3856,7 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> traverse (facePregameExile c) pregameExile
     <*> pure draftAbilities
     <*> pure countsAsNamedFor
+    <*> pure countsAsCreatures
     <*> fmap (Map.fromListWith (+)) (traverse (\(printed, count) -> (\k -> (k, count)) <$> faceKeyword c printed) (Map.toList keywords))
     <*> traverseSet (faceColor c) colorIndicator
     <*> traverse (faceCharacteristicPT c) characteristicPT
@@ -4420,6 +4421,7 @@ affectedChildren c affected = case affected of
   Affected.Attached -> pure affected
   Affected.AttachedPlayerControls filter_ -> Affected.AttachedPlayerControls <$> affectedFilter c filter_
   Affected.PlayedThisWay duration -> Affected.PlayedThisWay <$> affectedDuration c duration
+  Affected.SharedByHost attachment host others -> Affected.SharedByHost <$> affectedFilter c attachment <*> affectedFilter c host <*> affectedFilter c others
 
 -- | One visitor per kind of child a Modification holds (CR 613.1).
 data ModificationChildren ability f = MkModificationChildren
@@ -4571,6 +4573,8 @@ modificationChildren c modification = case modification of
   Modification.LoyaltyIsToughness -> pure modification
   Modification.ExchangeCounterBonuses -> pure modification
   Modification.NotesExiled -> pure modification
+  Modification.CantBeGoaded -> pure modification
+  Modification.SharesBonuses filter_ -> Modification.SharesBonuses <$> modificationFilter c filter_
   Modification.LethalDamage _ -> pure modification
   Modification.Goaded _ -> pure modification
   Modification.Intensify quantity -> Modification.Intensify <$> modificationQuantity c quantity

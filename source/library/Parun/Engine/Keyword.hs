@@ -6844,6 +6844,7 @@ tokenCard name typeLine colors stats abilities =
               Face.pregameExile = Nothing,
               Face.draftAbilities = [],
               Face.countsAsNamedFor = Set.empty,
+              Face.countsAsCreatures = Nothing,
               Face.keywords = Map.empty,
               Face.colorIndicator = colors,
               Face.characteristicPT = Nothing,

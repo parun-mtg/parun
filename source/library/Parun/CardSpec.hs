@@ -748,6 +748,7 @@ vanillaFace name typeLine =
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
       Face.countsAsNamedFor = Set.empty,
+      Face.countsAsCreatures = Nothing,
       Face.keywords = Map.empty,
       Face.colorIndicator = Set.empty,
       Face.staticAbilities = [],
@@ -1027,7 +1028,7 @@ objectRefPositions =
         ("airbend", Effect.Airbend (plantedRef "ab"), [plantedRef "ab"]),
         ("assimilate", Effect.Assimilate (plantedRef "as"), [plantedRef "as"]),
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
-        ("goad", Effect.Goad (plantedRef "go"), [plantedRef "go"]),
+        ("goad", Effect.Goad (plantedRef "go") Nothing, [plantedRef "go"]),
         ("choose-sides", Effect.ChooseSides (plantedRef "cs"), [plantedRef "cs"]),
         ("does-not-untap-next", Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (plantedRef "du") 1), [plantedRef "du"]),
         ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
@@ -4114,6 +4115,7 @@ affectedFilters affected = case affected of
   Affected.Attached -> []
   Affected.AttachedPlayerControls f -> [f]
   Affected.PlayedThisWay _ -> []
+  Affected.SharedByHost attachment host others -> [attachment, host, others]
 
 -- CR 508.1h's per-attacker share: the Counted arm reaches a Filter through its
 -- Quantity (Sphere of Safety), and the Fixed arm through its cost's components
@@ -4649,6 +4651,9 @@ modificationFilters amounts modification = case modification of
   Modification.LoyaltyIsToughness -> []
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
+  Modification.CantBeGoaded -> []
+  -- Matched against an attachment of the source, by Projection's SharedByHost arm.
+  Modification.SharesBonuses f -> unframed [f]
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
   -- The permanent each keyword's cost sits on, card text like any other.
@@ -6364,7 +6369,7 @@ effectFilters effect = case effect of
   Effect.Unattach ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Goad ref _ -> frame SourceHostFramed (objectRefFilters ref)
   Effect.TriggerAbilityOf payload -> frame SourceHostFramed (objectRefFilters (TriggerAbilityOf.ref payload))
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)

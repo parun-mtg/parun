@@ -2028,7 +2028,7 @@ entries =
     after [slot "chosen"] "tap and goad the chosen creatures" $
       Instructed
         [ Effect.Tap (Tap.MkTap (ObjectRef.EachMatching (Filter.IsBound (slot "chosen"))) Nothing Nothing),
-          Effect.Goad (ObjectRef.EachMatching (Filter.IsBound (slot "chosen")))
+          Effect.Goad (ObjectRef.EachMatching (Filter.IsBound (slot "chosen"))) Nothing
         ],
     aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "target opponent chooses a player. until your next turn, only you and the chosen player can cast spells and attack with creatures" $
       Instructed

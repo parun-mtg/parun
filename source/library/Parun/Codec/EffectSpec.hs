@@ -1911,17 +1911,17 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
-      " {\"type\":\"Goad\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+      (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing)
+      " {\"type\":\"Goad\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Goad (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
-      " {\"type\":\"Goad\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+      (Effect.Goad (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Just (SlotName.MkSlotName (Text.pack "goaded"))))
+      " {\"type\":\"Goad\",\"value\":{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"goaded\":\"goaded\"}} "
     Spec.assertBool
       s
-      ( toJson (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+      ( toJson (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing)
           /= toJson (Effect.Detain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       )
       "Goad and Detain of the same slot encode differently"
@@ -1952,7 +1952,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Pair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
-          /= toJson (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
+          /= toJson (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))) Nothing)
       )
       "Pair and Goad of the same slot encode differently"
   -- CR 502.3's one-shot prohibition, which must not collapse into Tap or

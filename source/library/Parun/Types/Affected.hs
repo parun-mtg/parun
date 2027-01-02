@@ -53,4 +53,12 @@ data Affected
     AttachedPlayerControls (Filter.Filter Keyword.Keyword)
   | -- | CR 611.3d: the card the source's own permission was used for, for this long.
     PlayedThisWay Duration.Duration
+  | -- | CR 303.4m: the source's host where it matches, and what the host shares the effect with.
+    --
+    -- The filters, in order: the source, for the host to share it
+    -- (Modification.SharesBonuses); the host, for it to be affected itself; and
+    -- the others, read from the HOST as source. Runtime-only: Parun.Engine.Projection
+    -- writes it over a host-naming set (`sharingBonuses`), and Parun.EffectLintSpec
+    -- lints the pool against it.
+    SharedByHost (Filter.Filter Keyword.Keyword) (Filter.Filter Keyword.Keyword) (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)

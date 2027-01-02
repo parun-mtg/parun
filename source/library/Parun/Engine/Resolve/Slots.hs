@@ -1388,7 +1388,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Unattach _ -> Map.empty
   Effect.Host _ -> Map.empty
   Effect.Detain _ -> Map.empty
-  Effect.Goad _ -> Map.empty
+  Effect.Goad {} -> Map.empty
   Effect.TriggerAbilityOf _ -> Map.empty
   Effect.ChooseSides _ -> Map.empty
   Effect.Pair _ -> Map.empty
@@ -2233,7 +2233,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Unattach _ -> True
   Effect.Host _ -> True
   Effect.Detain _ -> True
-  Effect.Goad _ -> True
+  Effect.Goad {} -> True
   Effect.TriggerAbilityOf _ -> True
   Effect.ChooseSides _ -> True
   Effect.Pair _ -> True
@@ -2541,7 +2541,7 @@ hasRead wanted =
         Effect.Unattach _ -> False
         Effect.Host _ -> False
         Effect.Detain _ -> False
-        Effect.Goad _ -> False
+        Effect.Goad {} -> False
         Effect.TriggerAbilityOf _ -> False
         Effect.ChooseSides _ -> False
         Effect.Pair _ -> False
@@ -2675,6 +2675,8 @@ boundSlots effect = case effect of
   -- CR 705.2: the flips won (or heads), and those lost; where the coins belong
   -- to objects or players, those on either side.
   Effect.FlipCoin flipCoin -> Set.singleton (FlipCoin.slot flipCoin) <> foldMap Set.singleton (FlipCoin.misses flipCoin)
+  -- CR 701.15a: the creatures goaded this way.
+  Effect.Goad _ named -> foldMap Set.singleton named
   -- CR 701.8: how many permanents it ACTUALLY destroyed, the cards it put into
   -- a graveyard (CR 400.7's incarnations), and the PERMANENTS it destroyed.
   Effect.Destroy (Destroy.MkDestroy _ _ mSlot mBuried mPermanents) -> foldMap Set.singleton mSlot <> foldMap Set.singleton mBuried <> foldMap (Set.singleton . destroyedPermanentsSlot) mPermanents
@@ -2858,7 +2860,6 @@ boundSlots effect = case effect of
   Effect.Unattach _ -> Set.empty
   Effect.Host _ -> Set.empty
   Effect.Detain _ -> Set.empty
-  Effect.Goad _ -> Set.empty
   Effect.TriggerAbilityOf _ -> Set.empty
   Effect.ChooseSides _ -> Set.empty
   Effect.Pair _ -> Set.empty
