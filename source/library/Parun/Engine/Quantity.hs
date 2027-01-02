@@ -69,6 +69,7 @@ import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
+import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DiscardTally as DiscardTally
@@ -682,8 +683,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- an object that is gone (CR 702.112a, CR 701.37a).
         Quantity.HasDesignation d -> fmap (\view -> if Set.member d (Filter.designations view) then 1 else 0) mView
         -- CR 701.37c: the value X had as the permanent became monstrous. A mark
-        -- set with no number reads 0.
-        Quantity.DesignationValue d -> fmap (toInteger . Map.findWithDefault 0 d . Filter.designationValues) mView
+        -- set with no number reads 0. What has moved to no stage is at stage 1
+        -- (Loopy Lobster's rulings).
+        Quantity.DesignationValue d -> fmap (toInteger . Map.findWithDefault (if d == Designation.Stage then 1 else 0) d . Filter.designationValues) mView
         Quantity.StoredResultsOfSameValue -> fmap (toInteger . greatestOfOneValue . Filter.storedResults) mView
         Quantity.ItsDieResult -> fmap (maybe 0 toInteger . Filter.dieResult) mView
         -- CR 717.2d's default is applied at the read, not in the field

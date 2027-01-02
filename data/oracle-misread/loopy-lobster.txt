@@ -1,0 +1,1 @@
+Each stage's line is that stage's alone, so the card grants it only while the Stage designation's value is that stage.

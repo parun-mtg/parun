@@ -1259,7 +1259,7 @@ hostsNamed resolution entry live board hosts =
    in case EntryRiders.attachedTo entry of
         Nothing -> hosts
         Just (EntryHost.Chosen _ _ filter_) -> among (fmap Recipient.ToObject (Slots.matchingFromAmong resolution board filter_ (Maybe.mapMaybe Recipient.objectOf hosts)))
-        Just (EntryHost.Specified slot) ->
+        Just (EntryHost.Specified _ slot) ->
           let objects = filter (not . Count.lostToHiddenZone live) (Maybe.fromMaybe [] (boundMembers (Resolution.legal resolution) (Resolution.resolving resolution) slot live))
            in among (fmap Recipient.ToObject objects <> playersIn slot (Resolution.legal resolution))
 
@@ -2841,7 +2841,8 @@ groupAttaches resolution filter_ movers gs =
 -- by Objects.designate and the CR 608.2d offers and choices of what to mark.
 mayGainDesignation :: Designation.Designation -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayGainDesignation designation oid gs =
-  maybe False (not . Set.member designation . Object.designations) (Game.lookupObject oid gs)
+  -- A stage is moved to from another (Loopy Lobster); any other mark is had once.
+  maybe False (\obj -> designation == Designation.Stage || Set.notMember designation (Object.designations obj)) (Game.lookupObject oid gs)
     && Prepare.mayGain designation oid gs
     && not (ObjectRestriction.prohibited (RestrictedAction.BecomeDesignated designation) oid gs)
 

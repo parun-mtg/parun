@@ -47,8 +47,8 @@ codec abilityCodec effectCodec =
   Arm.tagged
     tagOf
     [ Arm.payload "AsCopy" (AsCopy.codec abilityCodec effectCodec) EntryRewrite.AsCopy (\x -> case x of EntryRewrite.AsCopy y -> Just y; _ -> Nothing),
-      Arm.payload "ChoiceOf" (Common.list EntryOption.codec) EntryRewrite.ChoiceOf (\x -> case x of EntryRewrite.ChoiceOf y -> Just y; _ -> Nothing),
-      Arm.payload "ChoiceByCoinFlip" EntryFlip.codec EntryRewrite.ChoiceByCoinFlip (\x -> case x of EntryRewrite.ChoiceByCoinFlip y -> Just y; _ -> Nothing),
+      Arm.payload "ChoiceOf" (Common.list (EntryOption.codec abilityCodec)) EntryRewrite.ChoiceOf (\x -> case x of EntryRewrite.ChoiceOf y -> Just y; _ -> Nothing),
+      Arm.payload "ChoiceByCoinFlip" (EntryFlip.codec abilityCodec) EntryRewrite.ChoiceByCoinFlip (\x -> case x of EntryRewrite.ChoiceByCoinFlip y -> Just y; _ -> Nothing),
       Arm.payload "WithCounters" WithCounters.codec EntryRewrite.WithCounters (\x -> case x of EntryRewrite.WithCounters y -> Just y; _ -> Nothing),
       Arm.payload "ChoiceOfCounters" ChoiceOfCounters.codec EntryRewrite.ChoiceOfCounters (\x -> case x of EntryRewrite.ChoiceOfCounters y -> Just y; _ -> Nothing),
       Arm.payload "WithCounterOfEachKind" (Filter.codec Keyword.codec) EntryRewrite.WithCounterOfEachKind (\x -> case x of EntryRewrite.WithCounterOfEachKind y -> Just y; _ -> Nothing),
@@ -86,6 +86,7 @@ codec abilityCodec effectCodec =
       Arm.payload "ExileFromGraveyard" ExileFromGraveyard.codec EntryRewrite.ExileFromGraveyard (\x -> case x of EntryRewrite.ExileFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "EntersAttachedTo" (Filter.codec Keyword.codec) EntryRewrite.EntersAttachedTo (\x -> case x of EntryRewrite.EntersAttachedTo y -> Just y; _ -> Nothing),
       Arm.payload "RunEffects" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.AsEnters) (\x -> case x of EntryRewrite.RunEffects EntryRun.AsEnters y -> Just y; _ -> Nothing),
+      Arm.payload "RunAlongside" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.Alongside) (\x -> case x of EntryRewrite.RunEffects EntryRun.Alongside y -> Just y; _ -> Nothing),
       Arm.payload "ThenPutterRuns" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.ThenByPutter) (\x -> case x of EntryRewrite.RunEffects EntryRun.ThenByPutter y -> Just y; _ -> Nothing),
       Arm.payload "InOrder" (Common.nonEmpty (codec abilityCodec effectCodec)) (EntryRewrite.InOrder False) (\x -> case x of EntryRewrite.InOrder False y -> Just y; _ -> Nothing),
       Arm.payload "MayInOrder" (Common.nonEmpty (codec abilityCodec effectCodec)) (EntryRewrite.InOrder True) (\x -> case x of EntryRewrite.InOrder True y -> Just y; _ -> Nothing)
@@ -145,6 +146,7 @@ tagOf x = case x of
   EntryRewrite.ExileFromGraveyard {} -> "ExileFromGraveyard"
   EntryRewrite.EntersAttachedTo {} -> "EntersAttachedTo"
   EntryRewrite.RunEffects EntryRun.AsEnters _ -> "RunEffects"
+  EntryRewrite.RunEffects EntryRun.Alongside _ -> "RunAlongside"
   EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> "ThenPutterRuns"
   EntryRewrite.InOrder False _ -> "InOrder"
   EntryRewrite.InOrder True _ -> "MayInOrder"

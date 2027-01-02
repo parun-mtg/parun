@@ -124,6 +124,7 @@ import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
@@ -389,7 +390,7 @@ combatReplaySpec s =
         -- this exercises the transcript codec directly, matching the shape
         -- of every other payload-carrying prompt above.
         Spec.it s "ChooseEntryOption records and replays a Natural" $ do
-          let options = [EntryOption.MkEntryOption {EntryOption.power = 3, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}]
+          let options = [EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 3 3), EntryOption.keywords = Set.empty, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}]
               p = Prompt.ChooseEntryOption decider S.alice oid options
           Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p 1)) (Just (1 :: Natural.Natural))
         -- CR 702.136a: riot's "may", answered as a permanent enters. Its payload

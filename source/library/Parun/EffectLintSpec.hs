@@ -3961,7 +3961,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "each attachment rider is on the opcode that reads it" $ do
     ps <- S.allPrintings s corpus
     let specified riders = case EntryRiders.attachedTo riders of
-          Just (EntryHost.Specified _) -> True
+          Just (EntryHost.Specified {}) -> True
           _ -> False
         chosenAmong riders = case EntryRiders.attachedTo riders of
           Just (EntryHost.Chosen {}) -> True
@@ -3971,7 +3971,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> chosenAmong riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ original riders _ _ _ _ _) -> case (EntryRiders.attachedTo riders, original) of
             (Nothing, _) -> False
-            (Just (EntryHost.Specified _), _) -> False
+            (Just (EntryHost.Specified {}), _) -> False
             (_, CopyOriginal.OfObject _) -> True
             (Just (EntryHost.Chosen CardSelection.AtRandom Nothing _), _) -> False
             (Just _, _) -> True

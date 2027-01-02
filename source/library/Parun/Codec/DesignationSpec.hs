@@ -70,6 +70,12 @@ spec s = Spec.describe s "Parun.Codec.Designation" $ do
       Designation.codec
       Designation.SharedFeelings
       " \"SharedFeelings\" "
+  Spec.it s "Stage" $
+    CommonSpec.assertCodec
+      s
+      Designation.codec
+      Designation.Stage
+      " \"Stage\" "
   Spec.it s "AlphaSector" $
     CommonSpec.assertCodec
       s

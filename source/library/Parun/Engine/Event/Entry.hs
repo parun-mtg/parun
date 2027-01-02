@@ -43,6 +43,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
@@ -379,6 +380,22 @@ findDeclinedMadness old new gs =
 queueEntryEffect :: PendingEntryEffect.PendingEntryEffect -> GameState.GameState -> GameState.GameState
 queueEntryEffect pending g =
   g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = StoredEffects.pendingEntryEffects (GameState.stored g) |> pending}}
+
+-- CR 614.1c: run the work that is part of an entry's own event
+-- (EntryRun.Alongside), the entry being recorded and its event still open. A
+-- batch's waits for every member to have entered, for its mover to run
+-- (cr-614-1c-two-mammoths-returning-together-each-bring-a-pacifism).
+runAlongside :: Settle.Settle -> Game.Type.Game ()
+runAlongside settle = do
+  amid <- State.gets (Maybe.isJust . Scratch.enteringSince . GameState.scratch)
+  Monad.unless amid (Settle.entryEffects settle (== EntryRun.Alongside))
+
+-- Record what was minted onto the battlefield, with what enters alongside it in
+-- one event (`runAlongside`).
+recordingAlongside :: Settle.Settle -> Game.Type.Game () -> Game.Type.Game ()
+recordingAlongside settle record = do
+  due <- State.gets (Foldable.any ((== EntryRun.Alongside) . PendingEntryEffect.run) . StoredEffects.pendingEntryEffects . GameState.stored)
+  if due then Record.simultaneously (record <* runAlongside settle) else record
 
 -- CR 614.1c / 616.1f: run an as-enters rewrite's work where it applies, inside
 -- the entry loop, so the search for applicable effects repeats over what it

@@ -1,0 +1,263 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Catch of the Day",
+      "oracleText": "As Catch of the Day enters the battlefield, choose one for each of the following.\nKeyword → Vigilance; ward {3}; or islandwalk.\nWhenever this creature attacks → Scry 2; goad target creature an opponent controls; or tap target creature an opponent controls.\nSize → 6/2; 4/4; or 2/6.",
+      "power": {
+        "type": "Literal",
+        "value": 0
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "InOrder",
+                "value": [
+                  {
+                    "type": "ChoiceOf",
+                    "value": [
+                      {
+                        "keywords": [
+                          {
+                            "type": "Vigilance"
+                          }
+                        ]
+                      },
+                      {
+                        "keywords": [
+                          {
+                            "type": "Ward",
+                            "value": {
+                              "cost": {
+                                "mana": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 3
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "keywords": [
+                          {
+                            "type": "Landwalk",
+                            "value": {
+                              "type": "HasSubtype",
+                              "value": "Island"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "ChoiceOf",
+                    "value": [
+                      {
+                        "abilities": [
+                          {
+                            "type": "Triggered",
+                            "value": {
+                              "condition": {
+                                "type": "Attacks",
+                                "value": {
+                                  "type": "Attacker",
+                                  "value": {}
+                                }
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "Scry",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "You"
+                                              },
+                                              "quantity": {
+                                                "type": "Literal",
+                                                "value": 2
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "abilities": [
+                          {
+                            "type": "Triggered",
+                            "value": {
+                              "condition": {
+                                "type": "Attacks",
+                                "value": {
+                                  "type": "Attacker",
+                                  "value": {}
+                                }
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "Goad",
+                                            "value": {
+                                              "type": "InSlot",
+                                              "value": "target"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "targetSlots": {
+                                      "target": {
+                                        "filter": {
+                                          "type": "HeldBy",
+                                          "value": {
+                                            "holder": "Controller",
+                                            "relation": "Opponent"
+                                          }
+                                        },
+                                        "pool": {
+                                          "type": "Creatures"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "abilities": [
+                          {
+                            "type": "Triggered",
+                            "value": {
+                              "condition": {
+                                "type": "Attacks",
+                                "value": {
+                                  "type": "Attacker",
+                                  "value": {}
+                                }
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "Tap",
+                                            "value": {
+                                              "ref": {
+                                                "type": "InSlot",
+                                                "value": "target"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "targetSlots": {
+                                      "target": {
+                                        "filter": {
+                                          "type": "HeldBy",
+                                          "value": {
+                                            "holder": "Controller",
+                                            "relation": "Opponent"
+                                          }
+                                        },
+                                        "pool": {
+                                          "type": "Creatures"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "ChoiceOf",
+                    "value": [
+                      {
+                        "size": {
+                          "power": 6,
+                          "toughness": 2
+                        }
+                      },
+                      {
+                        "size": {
+                          "power": 4,
+                          "toughness": 4
+                        }
+                      },
+                      {
+                        "size": {
+                          "power": 2,
+                          "toughness": 6
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 0
+      },
+      "typeLine": {
+        "subtypes": [
+          "Serpent"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

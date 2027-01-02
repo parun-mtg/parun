@@ -28,8 +28,10 @@
                       "Artifact",
                       "Creature"
                     ],
-                    "power": 3,
-                    "toughness": 3
+                    "size": {
+                      "power": 3,
+                      "toughness": 3
+                    }
                   },
                   {
                     "cardTypes": [
@@ -41,8 +43,10 @@
                         "type": "Flying"
                       }
                     ],
-                    "power": 2,
-                    "toughness": 2
+                    "size": {
+                      "power": 2,
+                      "toughness": 2
+                    }
                   },
                   {
                     "cardTypes": [
@@ -54,11 +58,13 @@
                         "type": "Defender"
                       }
                     ],
-                    "power": 1,
+                    "size": {
+                      "power": 1,
+                      "toughness": 6
+                    },
                     "subtypes": [
                       "Wall"
-                    ],
-                    "toughness": 6
+                    ]
                   }
                 ]
               }

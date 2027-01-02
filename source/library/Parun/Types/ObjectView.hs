@@ -77,6 +77,8 @@ data ObjectView = MkObjectView
     unlockedHalves :: Set.Set RoomHalf.RoomHalf,
     -- | CR 702.112b / 701.37b / 701.60b / 720.3b: the permanent's designations.
     designations :: Set.Set Designation.Designation,
+    -- | CR 701.37c: the numbers held with those designations (Object.designationValues).
+    designationValues :: Map.Map Designation.Designation Natural.Natural,
     -- | CR 716.3d: exiled as its Adventure resolved, so that spell's controller may play it.
     onAdventure :: Bool,
     -- | CR 309.4: the room of a dungeon its venture marker is on.

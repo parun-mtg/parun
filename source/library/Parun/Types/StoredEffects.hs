@@ -68,8 +68,9 @@ data StoredEffects = MkStoredEffects
     -- | CR 614.1c: as-enters rewrites whose effects or CR 508.4 entry into combat haven't run.
     --
     -- An EntryRun.AsEnters one drains as it applies (CR 616.1f) or after its
-    -- batch member (CR 616.1g), the rest once no event is open; empty at every
-    -- priority window.
+    -- batch member (CR 616.1g), an EntryRun.Alongside one before its entry's
+    -- event closes, the rest once no event is open; empty at every priority
+    -- window.
     pendingEntryEffects :: Seq.Seq PendingEntryEffect.PendingEntryEffect
   }
   deriving (Eq, Ord, Show)

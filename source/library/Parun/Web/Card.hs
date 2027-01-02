@@ -422,7 +422,7 @@ marked naming o =
            Monad.guard (ObjectView.onAdventure o)
            [("On an adventure", "On an adventure: it may be played from exile, though not as its Adventure (CR 716.3d)")]
        )
-    <> fmap (\d -> (designationWord d, designationWord d)) (Set.toList (ObjectView.designations o))
+    <> fmap (\d -> Monad.join (,) (designationWord d <> foldMap (\n -> " " <> show n) (Map.lookup d (ObjectView.designationValues o)))) (Set.toList (ObjectView.designations o))
     <> ( do
            Just n <- [ObjectView.beneathCopy o]
            pure ("Copy", "A copy: beneath the copy effect, it is " <> Text.unpack (CardName.unwrap n) <> " (CR 707.2)")
@@ -506,6 +506,7 @@ designationWord d = case d of
   Designation.Sprocket2 -> "Sprocket 2"
   Designation.Sprocket3 -> "Sprocket 3"
   Designation.SharedFeelings -> "Shared its feelings"
+  Designation.Stage -> "Stage"
 
 -- | What on the stack targets the object, by name (CR 601.2c, 602.2b, 603.3d).
 targetedBy :: PlayerView.PlayerView -> ObjectId.ObjectId -> [Text.Text]

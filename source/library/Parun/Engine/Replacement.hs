@@ -209,7 +209,6 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
-import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -2956,7 +2955,8 @@ entryAccess counting gs seat oid =
         EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
         EntryRewrite.EntersTransformed -> mempty
         EntryRewrite.RunEffects EntryRun.AsEnters effects -> touchesEverything {takes = if Foldable.all Children.choosesOnly effects then Set.empty else GameState.battlefield gs}
-        -- Runs once the whole batch has entered.
+        -- Each runs once the whole batch has entered.
+        EntryRewrite.RunEffects EntryRun.Alongside _ -> mempty
         EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> mempty
       reading pools = mempty {records = Set.fromList pools}
       spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
@@ -3447,8 +3447,8 @@ affectedChooserOf gs event = case event of
 
 -- CR 208.2b / 613.2a / 707.2: stamp an entry shape, chosen or totalled, into
 -- the object's copiable snapshot. Power and toughness are set; card types,
--- keywords and subtypes are unioned into whatever is already there, which
--- Primal Plasma's Gatherer ruling requires: a 1/6 with flying and defender.
+-- keywords, abilities and subtypes are added to whatever is already there, which
+-- Primal Plasma's and Catch of the Day's rulings require.
 --
 -- Over the face-up values, layer 1a's: a face-down permanent shows none of the
 -- shape until it turns up (CR 613.2b, 708.8).
@@ -3466,16 +3466,18 @@ affectedChooserOf gs event = case event of
 -- (CR 701.27c), one entering face down included (CR 712.12a), and a flip card
 -- on both halves (CR 710.2) (data/scenarios/displaced-dinosaurs' cr-701-27c and
 -- cr-710-2 cases).
-applyEntryOption :: ObjectId.ObjectId -> ObjectId.ObjectId -> EntryOption.EntryOption -> GameState.GameState -> GameState.GameState
+applyEntryOption :: ObjectId.ObjectId -> ObjectId.ObjectId -> EntryOption.EntryOption (GrantedAbility.GrantedAbility Card.Type.Card) -> GameState.GameState -> GameState.GameState
 applyEntryOption source oid option =
   applyEntryShape
     source
     oid
     (EntryOption.keywords option)
-    [ CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (EntryOption.power option) (EntryOption.toughness option))),
-      CopyException.CardTypes ChangeMode.InAddition (EntryOption.cardTypes option),
-      CopyException.AddSubtypes (EntryOption.subtypes option)
-    ]
+    ( fmap (CopyException.SetPowerToughness . CopyPowerToughness.Numbers) (Maybe.maybeToList (EntryOption.size option))
+        <> [ CopyException.CardTypes ChangeMode.InAddition (EntryOption.cardTypes option),
+             CopyException.AddSubtypes (EntryOption.subtypes option)
+           ]
+        <> fmap CopyException.GainAbility (EntryOption.abilities option)
+    )
 
 -- applyEntryOption's write for any characteristics, a name among them
 -- (EntryRewrite.NameIt).

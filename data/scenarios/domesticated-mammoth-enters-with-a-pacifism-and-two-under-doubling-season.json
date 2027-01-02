@@ -1,0 +1,244 @@
+{
+  "description": "Domesticated Mammoth enters with a token copy of Pacifism attached to it, and with two beside Doubling Season",
+  "note": "Ruling of 2019-11-12: the token is created, so Doubling Season doubles it. Pacifism is a token of its controller's, and its Mammoth is not offered as an attacker.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "l1"
+          },
+          {
+            "card": "Forest",
+            "label": "l2"
+          },
+          {
+            "card": "Forest",
+            "label": "l3"
+          },
+          {
+            "card": "Forest",
+            "label": "l4"
+          },
+          {
+            "card": "Forest",
+            "label": "l5"
+          },
+          {
+            "card": "Forest",
+            "label": "l6"
+          },
+          {
+            "card": "Forest",
+            "label": "l7"
+          },
+          {
+            "card": "Forest",
+            "label": "l8"
+          },
+          {
+            "card": "Forest",
+            "label": "l9"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Domesticated Mammoth",
+            "label": "m1"
+          },
+          {
+            "card": "Doubling Season",
+            "label": "ds"
+          },
+          {
+            "card": "Domesticated Mammoth",
+            "label": "m2"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest",
+            "label": "d0"
+          },
+          {
+            "card": "Swamp",
+            "label": "d1"
+          },
+          {
+            "card": "Plains",
+            "label": "d2"
+          },
+          {
+            "card": "Mountain",
+            "label": "d3"
+          },
+          {
+            "card": "Shock",
+            "label": "d4"
+          },
+          {
+            "card": "Divination",
+            "label": "d5"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$m1",
+          "mana": [
+            "$l1",
+            "$l2",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Pacifism",
+          "zone": "Battlefield",
+          "count": 1,
+          "player": "alice"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "AttachedTo",
+          "object": "Pacifism",
+          "is": "Domesticated Mammoth#2"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$ds",
+          "mana": [
+            "$l3",
+            "$l4",
+            "$l5",
+            "$l6",
+            "$l7",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$m2",
+          "mana": [
+            "$l8",
+            "$l9"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Pacifism",
+          "zone": "Battlefield",
+          "count": 3,
+          "player": "alice"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "AttachedTo",
+          "object": "Pacifism#2",
+          "is": "Domesticated Mammoth#2"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "AttachedTo",
+          "object": "Pacifism#3",
+          "is": "Domesticated Mammoth#2"
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PostcombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Domesticated Mammoth",
+          "zone": "Battlefield",
+          "count": 2,
+          "player": "alice"
+        }
+      }
+    }
+  ]
+}

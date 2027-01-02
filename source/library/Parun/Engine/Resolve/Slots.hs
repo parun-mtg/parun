@@ -508,7 +508,7 @@ riderPlayerRefs riders =
   let instructed = entryControllerRefs (EntryRiders.under riders)
       chooser = case EntryRiders.attachedTo riders of
         Just (EntryHost.Chosen _ who _) -> Maybe.maybeToList who
-        Just (EntryHost.Specified _) -> []
+        Just (EntryHost.Specified {}) -> []
         Nothing -> []
    in instructed <> chooser
 
@@ -537,7 +537,7 @@ riderSlots riders =
         Just EntryBlock.Chosen -> Map.empty
         Nothing -> Map.empty
       hosted = case EntryRiders.attachedTo riders of
-        Just (EntryHost.Specified slot) -> oneSlot slot
+        Just (EntryHost.Specified _ slot) -> oneSlot slot
         Just (EntryHost.Chosen _ _ filter_) -> filterSlotsOf filter_
         Nothing -> Map.empty
       divided = case EntryRiders.under riders of

@@ -61,12 +61,16 @@
                 "type": "ChoiceOf",
                 "value": [
                   {
-                    "power": 5,
-                    "toughness": 1
+                    "size": {
+                      "power": 5,
+                      "toughness": 1
+                    }
                   },
                   {
-                    "power": 1,
-                    "toughness": 5
+                    "size": {
+                      "power": 1,
+                      "toughness": 5
+                    }
                   }
                 ]
               }
@@ -84,12 +88,16 @@
                 "type": "ChoiceOf",
                 "value": [
                   {
-                    "power": 5,
-                    "toughness": 1
+                    "size": {
+                      "power": 5,
+                      "toughness": 1
+                    }
                   },
                   {
-                    "power": 1,
-                    "toughness": 5
+                    "size": {
+                      "power": 1,
+                      "toughness": 5
+                    }
                   }
                 ]
               }

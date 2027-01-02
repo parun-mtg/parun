@@ -43,4 +43,6 @@ data Designation
     Sprocket3
   | -- | It shared its feelings, which no rule defines (The Sad Creaturez).
     SharedFeelings
+  | -- | Four-faced's stage, which no rule defines: its number is the designation's value, 1 without one.
+    Stage
   deriving (Bounded, Enum, Eq, Ord, Show)

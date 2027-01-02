@@ -35,7 +35,7 @@ data ShortcutPick
   | -- | CR 601.2h: parts of a cost, the first paid first.
     CostParts [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Keyword)]
   | -- | CR 208.2b: the shape an object enters with.
-    Shape EntryOption.EntryOption
+    Shape (EntryOption.EntryOption (GrantedAbility.GrantedAbility Card.Card))
   | -- | CR 614.1a: a kind of token, by name.
     TokenKind CardName.CardName
   | Printings [PrintingId.PrintingId]

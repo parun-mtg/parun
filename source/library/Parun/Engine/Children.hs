@@ -3136,9 +3136,9 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Keyword holders -> ChosenQuality.Keyword <$> onCards holders
 
 -- | One option an entering permanent may be (CR 208.2b).
-entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption -> f EntryOption.EntryOption
-entryOptionChildren c (EntryOption.MkEntryOption power toughness keywords subtypes cardTypes) =
-  EntryOption.MkEntryOption power toughness <$> traverseSet (replacementKeyword c) keywords <*> traverseSet (replacementSubtype c) subtypes <*> pure cardTypes
+entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption ability -> f (EntryOption.EntryOption ability)
+entryOptionChildren c (EntryOption.MkEntryOption size keywords abilities subtypes cardTypes) =
+  EntryOption.MkEntryOption size <$> traverseSet (replacementKeyword c) keywords <*> traverse (replacementAbility c) abilities <*> traverseSet (replacementSubtype c) subtypes <*> pure cardTypes
 
 -- | The price an entering permanent's controller may pay to avoid entering tapped (CR 614.1c).
 entryPriceChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryPrice.EntryPrice -> f EntryPrice.EntryPrice
@@ -4819,7 +4819,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         EntryBlock.Specified name -> EntryBlock.Specified <$> copySlot c name
         EntryBlock.SameAs name -> EntryBlock.SameAs <$> copySlot c name
       host h = case h of
-        EntryHost.Specified name -> EntryHost.Specified <$> copySlot c name
+        EntryHost.Specified regardless name -> EntryHost.Specified regardless <$> copySlot c name
         EntryHost.Chosen selection chooser filter_ -> EntryHost.Chosen selection <$> traverse (copyPlayer c) chooser <*> copyFilter c filter_
    in EntryRiders.MkEntryRiders tapped
         <$> traverse attack attacking

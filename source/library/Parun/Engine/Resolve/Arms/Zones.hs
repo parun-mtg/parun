@@ -36,6 +36,7 @@ import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Entry as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Outside as Event
@@ -333,7 +334,7 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
          in case EntryRiders.attachedTo riders of
               Just (EntryHost.Chosen CardSelection.AtRandom _ _) -> fmap (fmap Recipient.ToObject) (Game.drawAmong Prompt.RandomObject (Maybe.mapMaybe Recipient.objectOf hosts))
               Just (EntryHost.Chosen CardSelection.ByChoice chooser _) -> byChoice chooser
-              Just (EntryHost.Specified _) -> byChoice Nothing
+              Just (EntryHost.Specified {}) -> byChoice Nothing
               Nothing -> byChoice Nothing
       -- CR 303.4f, 303.4i: the same choice for what becomes an Aura only as it
       -- enters, made once it is one (Entry.seatEnteringAura; Flickerform's
@@ -473,7 +474,7 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
                       then Event.orderEntries (fst . mover) (Set.fromList (fmap fst arrivals)) (fmap fst arrivals)
                       else pure (fmap fst (Event.inAskingOrder before (fmap (\(oid, _) -> (oid, zone)) arrivals)))
                   let inOrder = Maybe.mapMaybe (\oid -> fmap ((,) oid) (lookup oid arrivals)) ordered
-                  batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending (fst . mover) (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder)))
+                  batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending (fst . mover) (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder) <* Event.runAlongside settle))
                   -- CR 613.7m: the members that entered together take their
                   -- stamps in APNAP order, each seat choosing its own. Not on
                   -- the one-at-a-time road above.

@@ -1,0 +1,200 @@
+{
+  "description": "CR 704.5m a Mammoth a black Pacifism can't be attached to still enters with it, and loses it to state-based actions",
+  "note": "Ruling of 2019-11-12, against CR 303.4i, which would create no token: Eidolon of Blossoms sees the token enter and draws. Painter's Servant makes Pacifism black, and Akroma's Memorial gives the Mammoth protection from black.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Eidolon of Blossoms",
+            "label": "eidolon",
+            "ready": true
+          },
+          {
+            "card": "Akroma's Memorial",
+            "label": "memorial",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "l1"
+          },
+          {
+            "card": "Forest",
+            "label": "l2"
+          },
+          {
+            "card": "Forest",
+            "label": "l3"
+          },
+          {
+            "card": "Forest",
+            "label": "l4"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Painter's Servant",
+            "label": "servant"
+          },
+          {
+            "card": "Domesticated Mammoth",
+            "label": "m1"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest",
+            "label": "d0"
+          },
+          {
+            "card": "Swamp",
+            "label": "d1"
+          },
+          {
+            "card": "Plains",
+            "label": "d2"
+          },
+          {
+            "card": "Mountain",
+            "label": "d3"
+          },
+          {
+            "card": "Shock",
+            "label": "d4"
+          },
+          {
+            "card": "Divination",
+            "label": "d5"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$servant",
+          "mana": [
+            "$l1",
+            "$l2",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseColor",
+          "with": "Black"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$m1",
+          "mana": [
+            "$l3",
+            "$l4"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Pacifism",
+          "zone": "Battlefield",
+          "count": 0,
+          "player": "alice"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "trigger of $eidolon"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "zone": "Hand",
+          "count": 1,
+          "player": "alice"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Domesticated Mammoth",
+          "zone": "Battlefield",
+          "count": 1,
+          "player": "alice"
+        }
+      }
+    }
+  ]
+}

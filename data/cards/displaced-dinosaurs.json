@@ -68,11 +68,13 @@
                     "cardTypes": [
                       "Creature"
                     ],
-                    "power": 7,
+                    "size": {
+                      "power": 7,
+                      "toughness": 7
+                    },
                     "subtypes": [
                       "Dinosaur"
-                    ],
-                    "toughness": 7
+                    ]
                   }
                 ]
               }

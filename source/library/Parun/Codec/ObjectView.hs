@@ -2,6 +2,7 @@
 
 module Parun.Codec.ObjectView where
 
+import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Codec.AbilityView as AbilityView
@@ -70,6 +71,7 @@ codec =
       <*> Fields.defaulted "classLevel" Nothing (Common.maybe ClassLevel.codec) ObjectView.classLevel
       <*> Fields.defaulted "unlockedHalves" Set.empty (Common.set RoomHalf.codec) ObjectView.unlockedHalves
       <*> Fields.defaulted "designations" Set.empty (Common.set Designation.codec) ObjectView.designations
+      <*> Fields.defaulted "designationValues" Map.empty (Common.keyedList (Common.keyValue Designation.codec Common.natural)) ObjectView.designationValues
       <*> Fields.defaulted "onAdventure" False Common.boolean ObjectView.onAdventure
       <*> Fields.defaulted "ventureRoom" Nothing (Common.maybe RoomIndex.codec) ObjectView.ventureRoom
       <*> Fields.contramap ObjectView.chosen ObjectChoices.fields

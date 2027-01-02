@@ -34,6 +34,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Announced as Announced
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
+import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
@@ -52,6 +53,7 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.ManaType as ManaType
@@ -121,7 +123,7 @@ chooseQualityAs candidate relation quality oid = do
 -- CR 208.2b / 614.1c / 614.1e: an "as this enters" or "as this is turned face
 -- up" choice of shape, made by the object's controller and stamped into its
 -- COPIABLE snapshot (CR 707.2).
-chooseEntryOptionAs :: ReplacementCandidate.ReplacementCandidate -> [EntryOption.EntryOption] -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseEntryOptionAs :: ReplacementCandidate.ReplacementCandidate -> [EntryOption.EntryOption (GrantedAbility.GrantedAbility Card.Type.Card)] -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseEntryOptionAs candidate options oid = do
   gs <- State.get
   case options of

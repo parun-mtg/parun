@@ -162,6 +162,7 @@ import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NamedHosts as NamedHosts
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
@@ -501,7 +502,7 @@ conjure settle resolution chosen payload =
               _ -> id
         -- CR 303.4i's "attached to", read once ahead of the minting.
         attached <- case Conjure.destination payload of
-          ConjureDestination.Battlefield entry -> traverse (hostsNamed (Resolution.resolving resolution) (Resolution.legal resolution) chosen) (ConjureEntry.attachedTo entry)
+          ConjureDestination.Battlefield entry -> traverse (fmap (\named -> NamedHosts.MkNamedHosts named False) . hostsNamed (Resolution.resolving resolution) (Resolution.legal resolution) chosen) (ConjureEntry.attachedTo entry)
           _ -> pure Nothing
         conjured <- batch (traverse (\conjurer -> (,) conjurer . Foldable.concat <$> sequenceA (conjureFor gs attached payload <$> Conjure.parts payload <*> pure conjurer <*> ownersFor conjurer)) conjurers)
         Common.bindObjects (Resolution.resolving resolution) (Conjure.slot payload) (foldMap snd conjured)
@@ -518,11 +519,11 @@ conjure settle resolution chosen payload =
 -- Event.createTokens to judge: Nothing where the effect specified none; an
 -- empty list for the rules' undefined object; several for a CR 608.2d choice
 -- among the legal ones, made there once the token exists.
-specifiedHosts :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> EntryRiders.EntryRiders count ability -> Game.Type.Game (Maybe [Recipient.Recipient])
+specifiedHosts :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> EntryRiders.EntryRiders count ability -> Game.Type.Game (Maybe NamedHosts.NamedHosts)
 specifiedHosts resolving legal chosen entry = case EntryRiders.attachedTo entry of
   Nothing -> pure Nothing
   Just (EntryHost.Chosen {}) -> pure Nothing
-  Just (EntryHost.Specified slot) -> Just <$> hostsNamed resolving legal chosen slot
+  Just (EntryHost.Specified regardless slot) -> (\named -> Just (NamedHosts.MkNamedHosts named regardless)) <$> hostsNamed resolving legal chosen slot
 
 -- | CR 303.4i: every object or player a slot names, as hosts
 -- (selenia-the-cursed-heart-*).
@@ -616,7 +617,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
               (Just (EntryHost.Chosen CardSelection.AtRandom Nothing filter_), Just (subject, board)) -> do
                 let offered = Maybe.mapMaybe Recipient.objectOf (Attach.entryHostsFor creating subject board)
                 drawn <- Game.drawAmong Prompt.RandomObject (Slots.matchingFromAmong resolution gs filter_ offered)
-                pure (Just (fmap Recipient.ToObject (Maybe.maybeToList drawn)))
+                pure (Just (NamedHosts.MkNamedHosts (fmap Recipient.ToObject (Maybe.maybeToList drawn)) False))
               _ -> pure mSpecified
             case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
               Nothing -> pure []

@@ -1055,6 +1055,9 @@ recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \cond
 -- (deadpool-trading-card-enters-with-the-counters-of-spike-feeder-s-text-box),
 -- and so do a batch's members in turn (CR 616.1g).
 --
+-- EntryRun.Alongside's run in the entry's event once it is recorded
+-- (Event.runAlongside).
+--
 -- EntryRun.ThenByPutter's follow the whole event (CR 614.12, 616.1), so they
 -- run once the batch has entered
 -- (cr-614-12-splendid-reclamation-s-two-lands-are-both-replaced-before-either-sacrifice)
@@ -1071,9 +1074,12 @@ recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \cond
 runEntryEffects :: Game.Type.Game Result.Result -> (EntryRun.EntryRun -> Bool) -> Game.Type.Game ()
 runEntryEffects runSubgame which = do
   open <- State.gets Event.eventOpen
-  let runs run = which run && (run == EntryRun.AsEnters || not open)
-  (queued, waiting) <- State.gets (Seq.partition (runs . PendingEntryEffect.run) . StoredEffects.pendingEntryEffects . GameState.stored)
+  let runs run = which run && (run /= EntryRun.ThenByPutter || not open)
+  (drained, waiting) <- State.gets (Seq.partition (runs . PendingEntryEffect.run) . StoredEffects.pendingEntryEffects . GameState.stored)
+  onBattlefield <- State.gets GameState.battlefield
   let setQueue q gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingEntryEffects = q}}
+      -- CR 614.6: an entry a redirect took brings nothing with it.
+      queued = Seq.filter (\pending -> PendingEntryEffect.run pending /= EntryRun.Alongside || Set.member (PendingEntryEffect.object pending) onBattlefield) drained
   State.modify' (setQueue Seq.empty)
   -- CR 603.4 / 614.12: the effects are part of the entry, so a board their own
   -- instructions file (Trigger.fileBoards) is dropped: the siblings are still
@@ -1107,7 +1113,7 @@ runEntryEffect runSubgame pending = do
   outer <- State.gets (Scratch.enteringBeside . GameState.scratch)
   outerSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
   beside <- State.gets (Common.enteredBeside oid)
-  -- CR 614.1a: EntryRun.ThenByPutter's effects follow the entry, so the
+  -- CR 614.1a: the other runs' effects follow the entry, so the
   -- permanent and its batch are on the battlefield for them (Land
   -- Equilibrium's ruling, 2009-10-01;
   -- cr-614-12-rise-of-the-dark-realms-s-sacrifice-sees-ashaya-s-batch-mate).
@@ -1115,6 +1121,7 @@ runEntryEffect runSubgame pending = do
   -- ignore Scratch.enteringSubjects.
   let (held, subjects) = case PendingEntryEffect.run pending of
         EntryRun.AsEnters -> (Set.union outer beside, Map.insert oid Nothing outerSubjects)
+        EntryRun.Alongside -> (outer, outerSubjects)
         EntryRun.ThenByPutter -> (outer, outerSubjects)
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = held, Scratch.enteringSubjects = subjects}})
   Monad.void (runCarrying runSubgame oid (PendingEntryEffect.controller pending) (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid))) Map.empty (PendingEntryEffect.effects pending))

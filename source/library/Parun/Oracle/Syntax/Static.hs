@@ -195,6 +195,7 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
@@ -2010,8 +2011,8 @@ rewarded with =
 shaped :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
 shaped =
   let make kinds ((power, toughness), (tribes, ks)) =
-        EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = toughness, EntryOption.keywords = Set.fromList ks, EntryOption.subtypes = Set.fromList tribes, EntryOption.cardTypes = Set.fromList kinds}
-      match o = Just ((EntryOption.power o, EntryOption.toughness o), (Set.toList (EntryOption.subtypes o), Set.toList (EntryOption.keywords o)))
+        EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness power toughness), EntryOption.keywords = Set.fromList ks, EntryOption.abilities = [], EntryOption.subtypes = Set.fromList tribes, EntryOption.cardTypes = Set.fromList kinds}
+      match o = fmap (\pt -> ((SetPowerToughness.power pt, SetPowerToughness.toughness pt), (Set.toList (EntryOption.subtypes o), Set.toList (EntryOption.keywords o)))) (EntryOption.size o)
       tribe = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) Subtype.everyWorded)
       one noun kinds =
         Grammar.embed (make kinds) match . Grammar.before "a " . Grammar.both (Grammar.both Grammar.digits (Grammar.before "/" Grammar.digits)) . Grammar.before " " $

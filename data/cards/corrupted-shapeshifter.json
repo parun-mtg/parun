@@ -41,8 +41,10 @@
                         "type": "Flying"
                       }
                     ],
-                    "power": 3,
-                    "toughness": 3
+                    "size": {
+                      "power": 3,
+                      "toughness": 3
+                    }
                   },
                   {
                     "keywords": [
@@ -50,8 +52,10 @@
                         "type": "Vigilance"
                       }
                     ],
-                    "power": 2,
-                    "toughness": 5
+                    "size": {
+                      "power": 2,
+                      "toughness": 5
+                    }
                   },
                   {
                     "keywords": [
@@ -59,8 +63,10 @@
                         "type": "Defender"
                       }
                     ],
-                    "power": 0,
-                    "toughness": 12
+                    "size": {
+                      "power": 0,
+                      "toughness": 12
+                    }
                   }
                 ]
               }

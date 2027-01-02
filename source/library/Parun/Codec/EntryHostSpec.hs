@@ -19,8 +19,14 @@ spec s = Spec.describe s "Parun.Codec.EntryHost" $ do
     CommonSpec.assertCodec
       s
       EntryHost.codec
-      (EntryHost.Specified (SlotName.MkSlotName (Text.pack "target")))
+      (EntryHost.Specified False (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"Specified\",\"value\":\"target\"} "
+  Spec.it s "SpecifiedRegardless" $
+    CommonSpec.assertCodec
+      s
+      EntryHost.codec
+      (EntryHost.Specified True (SlotName.MkSlotName (Text.pack "target")))
+      " {\"type\":\"SpecifiedRegardless\",\"value\":\"target\"} "
   Spec.it s "Chosen" $
     CommonSpec.assertCodec
       s

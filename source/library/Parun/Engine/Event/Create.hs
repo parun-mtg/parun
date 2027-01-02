@@ -20,6 +20,7 @@ import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Counters as Counters
+import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Outside as Outside
 import qualified Parun.Engine.Event.Record as Record
@@ -43,6 +44,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.NamedHosts as NamedHosts
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -84,7 +86,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Do not split the body out: a second top-level name would be a public door
 -- past the departed-player check.
-conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe [Recipient.Recipient] -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
+conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe NamedHosts.NamedHosts -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 conjureOntoBattlefield settle controller card copied count tapped entering attached = do
   gs <- State.get
   if Foldable.notElem controller (Game.stillPlaying gs)
@@ -124,7 +126,7 @@ playFromOutside settle pid oid shown = do
       case refusal of
         Nothing -> do
           State.modify' spend
-          settleMinted start [land]
+          Entry.recordingAlongside settle (settleMinted start [land])
           pure (Seq.singleton land)
         Just EntryRefusal.Unpaid -> do
           State.modify' spend
@@ -180,7 +182,7 @@ resolveTokens pid lots = do
 -- `marks` is what the creating ability gives the tokens (CR 702.128b).
 --
 -- Not an event bracket of its own: the caller is the one CR 608.2f event.
-createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy, Natural.Type.Natural) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe [Recipient.Recipient] -> Set.Set Designation.Designation -> Game.Type.Game [ObjectId.ObjectId]
+createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy, Natural.Type.Natural) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe NamedHosts.NamedHosts -> Set.Set Designation.Designation -> Game.Type.Game [ObjectId.ObjectId]
 createTokens settle controller shapes die tapped entering attached marks = do
   gs <- State.get
   if Foldable.notElem controller (Game.stillPlaying gs)
@@ -296,16 +298,21 @@ createTokens settle controller shapes die tapped entering attached marks = do
 -- An Equipment in the same position enters unattached (CR 301.5e).
 -- (cr-301-5e-arna-copies-an-equipment-unattached-once-the-attacker-dies)
 --
+-- NamedHosts.regardless: one with no legal host enters attached to the named one
+-- all the same, for CR 704.5m to put into the graveyard (Domesticated Mammoth's
+-- ruling;
+-- entry-replacement/cr-704-5m-a-mammoth-with-protection-from-black-sheds-its-black-pacifism).
+--
 -- SEVERAL named: `controller` picks among the hosts this permanent could
 -- legally enchant (CR 608.2d).
 --
 -- CR 303.4: an Aura ENTERS attached, so the host is written before the entry
 -- loop, with no fresh timestamp (CR 701.3c's is for a permanent that MOVES onto
 -- a host). settleMinted records that it became attached.
-seatSpecified :: PlayerId.PlayerId -> Maybe [Recipient.Recipient] -> [ObjectId.ObjectId] -> Game.Type.Game Bool
+seatSpecified :: PlayerId.PlayerId -> Maybe NamedHosts.NamedHosts -> [ObjectId.ObjectId] -> Game.Type.Game Bool
 seatSpecified controller attached kept = case attached of
   Nothing -> pure True
-  Just named -> do
+  Just (NamedHosts.MkNamedHosts named regardless) -> do
     minted <- State.get
     hosts <- Traversable.for kept $ \oid -> do
       let legalHosts = Maybe.mapMaybe (\destination -> Attach.attachmentFor oid destination minted) named
@@ -314,6 +321,7 @@ seatSpecified controller attached kept = case attached of
         ( oid,
           case legalHosts of
             [only] -> Just only
+            [] | regardless -> Maybe.listToMaybe named
             _ -> picked >>= \host -> Foldable.find ((== Just host) . Recipient.objectOf) legalHosts
         )
     let unhostable (oid, host) = Maybe.isNothing host && Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf oid minted)
@@ -370,7 +378,7 @@ enterLots settle start lots = do
         Monad.guard (not (Mint.isDiverted refusal))
         pure oid
     )
-  settleMinted start entered
+  Entry.recordingAlongside settle (settleMinted start entered)
   pure entered
 
 -- CR 616.1 / 608.2f: run `body`, one action that may create tokens or conjure

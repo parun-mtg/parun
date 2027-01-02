@@ -79,6 +79,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Scaling as Scaling
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TokenPattern as TokenPattern
@@ -169,13 +170,13 @@ spec s =
                 ( EntryR.MkEntryR
                     Filter.IsSource
                     ( EntryRewrite.ChoiceOf
-                        [ EntryOption.MkEntryOption {EntryOption.power = 3, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
-                          EntryOption.MkEntryOption {EntryOption.power = 1, EntryOption.toughness = 6, EntryOption.keywords = Set.singleton Keyword.Defender, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
+                        [ EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 3 3), EntryOption.keywords = Set.empty, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
+                          EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 1 6), EntryOption.keywords = Set.singleton Keyword.Defender, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
                         ]
                     )
                 )
             )
-            " {\"type\":\"EntryR\",\"value\":{\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"ChoiceOf\",\"value\":[{\"power\":3,\"toughness\":3},{\"power\":1,\"toughness\":6,\"keywords\":[{\"type\":\"Defender\"}]}]}}} "
+            " {\"type\":\"EntryR\",\"value\":{\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"ChoiceOf\",\"value\":[{\"size\":{\"power\":3,\"toughness\":3}},{\"size\":{\"power\":1,\"toughness\":6},\"keywords\":[{\"type\":\"Defender\"}]}]}}} "
         -- CR 614.1d / 616.1b: the other-objects form, whose Filter is a real
         -- characteristic predicate rather than an identity test.
         Spec.it s "EntryR (Gather Specimens, an opponent's creature + UnderControlOf You)" $

@@ -3349,7 +3349,7 @@ protectionOffences face =
 riderFilters :: Framing -> EntryRiders.EntryRiders Quantity.Type.Quantity (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 riderFilters hostFraming riders =
   let hostFilters host = case host of
-        EntryHost.Specified _ -> []
+        EntryHost.Specified {} -> []
         EntryHost.Chosen _ _ f -> [(hostFraming, f)]
    in Foldable.concatMap (counterKindFilters . EntryCounter.kind) (Map.keys (EntryRiders.counters riders))
         <> Foldable.concatMap (foldMap (\f -> [(Unframed, f)]) . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
@@ -5126,7 +5126,7 @@ entryPriceFilters price = case price of
 
 -- CR 208.2b's entry option. The P/T pair narrows nothing; the keywords reach a
 -- Filter apiece, copyExceptionFilters' road one rule over.
-entryOptionFilters :: EntryOption.EntryOption -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+entryOptionFilters :: EntryOption.EntryOption ability -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 entryOptionFilters option = Foldable.concatMap keywordFilters (Set.toList (EntryOption.keywords option))
 
 -- The Filters an EntryRewrite carries: CR 201.4a's restriction on an as-enters

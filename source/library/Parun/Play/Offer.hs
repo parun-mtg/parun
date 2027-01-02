@@ -18,6 +18,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.CounterKind as Codec.CounterKind
@@ -25,6 +26,7 @@ import qualified Parun.Codec.EntryOption as Codec.EntryOption
 import qualified Parun.Codec.FaceDownReason as Codec.FaceDownReason
 import qualified Parun.Codec.Facing as Codec.Facing
 import qualified Parun.Codec.GameEvent as Codec.GameEvent
+import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
 import qualified Parun.Codec.ManaSymbol as Codec.ManaSymbol
@@ -55,7 +57,6 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DieResult as DieResult
-import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
@@ -666,11 +667,10 @@ orderNote kind offer = case Text.unpack kind of
 
 -- | An entry of an offer naming what each option picks
 -- (Parun.Scenario.PromptOffer.indexing): a cast as actionName names it, an
--- entering shape (Parun.Types.EntryOption) by its power and toughness, keywords
--- and subtypes, an event as the log tells it, an object stating something as
--- sourcedName names it, a roll modifier as modifierName does, a die adjustment
--- by its way, die and amount, an unwitnessed event (null) as unseen, and
--- anything else as an option is named.
+-- entering shape as PromptOffer.shapeName does, an event as the log tells it, an
+-- object stating something as sourcedName names it, a roll modifier as
+-- modifierName does, a die adjustment by its way, die and amount, an unwitnessed
+-- event (null) as unseen, and anything else as an option is named.
 entryName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 entryName naming view entry
   | Maybe.isJust (Protocol.field "action" entry) = actionName (Just naming) view entry
@@ -680,8 +680,8 @@ entryName naming view entry
       way <> Text.pack " the die showing " <> landedName result <> foldMap (\amount -> Text.pack (" by " <> show amount)) (Protocol.field "amount" entry >>= Protocol.naturalOf)
   | Just measure <- Protocol.field "measure" entry >>= decoded Codec.Measure.codec =
       Text.concat (take 1 (Oracle.Target.measure measure)) <> foldMap (\amount -> Text.pack (" (" <> show amount <> ")")) (Protocol.field "amount" entry >>= Protocol.naturalOf)
-  | Just shape <- decoded Codec.EntryOption.codec entry =
-      Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : Foldable.concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))
+  | Just shape <- decoded (Codec.EntryOption.codec (Codec.GrantedAbility.codec Codec.Card.codec)) entry =
+      PromptOffer.shapeName shape
   | Just event <- decoded Codec.GameEvent.codec entry =
       Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event naming Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
   | Maybe.isJust (Protocol.field "source" entry) = sourcedName Text.empty view entry

@@ -96,11 +96,11 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       ( EntryRewrite.ChoiceOf
-          [ EntryOption.MkEntryOption {EntryOption.power = 3, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
-            EntryOption.MkEntryOption {EntryOption.power = 1, EntryOption.toughness = 6, EntryOption.keywords = Set.singleton Keyword.Defender, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
+          [ EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 3 3), EntryOption.keywords = Set.empty, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
+            EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 1 6), EntryOption.keywords = Set.singleton Keyword.Defender, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
           ]
       )
-      " {\"type\":\"ChoiceOf\",\"value\":[{\"power\":3,\"toughness\":3},{\"power\":1,\"toughness\":6,\"keywords\":[{\"type\":\"Defender\"}]}]} "
+      " {\"type\":\"ChoiceOf\",\"value\":[{\"size\":{\"power\":3,\"toughness\":3}},{\"size\":{\"power\":1,\"toughness\":6},\"keywords\":[{\"type\":\"Defender\"}]}]} "
   -- CR 614.1c with CR 705.2: the same two shapes picked by a coin instead of by
   -- a player, keyed by face rather than listed.
   Spec.it s "ChoiceByCoinFlip (Molten Sentry)" $
@@ -109,11 +109,11 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       ( EntryRewrite.ChoiceByCoinFlip
           EntryFlip.MkEntryFlip
-            { EntryFlip.heads = EntryOption.MkEntryOption {EntryOption.power = 5, EntryOption.toughness = 2, EntryOption.keywords = Set.singleton Keyword.Haste, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
-              EntryFlip.tails = EntryOption.MkEntryOption {EntryOption.power = 2, EntryOption.toughness = 5, EntryOption.keywords = Set.singleton Keyword.Defender, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
+            { EntryFlip.heads = EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 5 2), EntryOption.keywords = Set.singleton Keyword.Haste, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
+              EntryFlip.tails = EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 2 5), EntryOption.keywords = Set.singleton Keyword.Defender, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
             }
       )
-      " {\"type\":\"ChoiceByCoinFlip\",\"value\":{\"heads\":{\"power\":5,\"toughness\":2,\"keywords\":[{\"type\":\"Haste\"}]},\"tails\":{\"power\":2,\"toughness\":5,\"keywords\":[{\"type\":\"Defender\"}]}}} "
+      " {\"type\":\"ChoiceByCoinFlip\",\"value\":{\"heads\":{\"size\":{\"power\":5,\"toughness\":2},\"keywords\":[{\"type\":\"Haste\"}]},\"tails\":{\"size\":{\"power\":2,\"toughness\":5},\"keywords\":[{\"type\":\"Defender\"}]}}} "
   -- CR 614.1c: an as-enters choice of a quality.
   Spec.it s "ChooseQuality (Tablet of the Guilds)" $
     CommonSpec.assertCodec
@@ -437,6 +437,14 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.RunEffects EntryRun.ThenByPutter (Seq.fromList [Effect.Type.Mill (Mill.MkMill (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 4) Nothing Nothing)]))
       " {\"type\":\"ThenPutterRuns\",\"value\":[{\"type\":\"Mill\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":4}}}]} "
+  -- CR 614.1c: the same effects run in the entry's own event, as Domesticated
+  -- Mammoth's token is created.
+  Spec.it s "RunAlongside" $
+    CommonSpec.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.RunEffects EntryRun.Alongside (Seq.fromList [Effect.Type.Mill (Mill.MkMill (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 4) Nothing Nothing)]))
+      " {\"type\":\"RunAlongside\",\"value\":[{\"type\":\"Mill\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":4}}}]} "
   -- CR 614.1c: one ability's rewrites in printed order, Multiversal Passage's
   -- choice and then its life payment.
   Spec.it s "InOrder (Multiversal Passage)" $

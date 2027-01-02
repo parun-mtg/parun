@@ -158,7 +158,7 @@ data Quantity
     CountersMovedThisTurn CounterMotion.CounterMotion (Maybe (CounterKind.CounterKind Keyword.Keyword))
   | -- | CR 702.112a: 1 if the object has that designation, else 0.
     HasDesignation Designation.Designation
-  | -- | CR 701.37c: the value the object became designated with; a mark set with no number reads 0.
+  | -- | CR 701.37c: the value the object became designated with; none reads 0, or 1 for a stage.
     DesignationValue Designation.Designation
   | -- | CR 706.8a: the most stored results on the object sharing one value, whatever their dice.
     StoredResultsOfSameValue

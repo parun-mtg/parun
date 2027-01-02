@@ -393,8 +393,8 @@ performed quotation person who =
       -- "A Royal Role token attached to target creature" (CR 303.4i).
       hosted =
         Grammar.partial
-          (\(e, slot) -> case e of Effect.Create c | Foldable.null (Create.also c), Create.quantity c == Quantity.Literal 1 -> Just (Effect.Create (attachedTo (Just (EntryHost.Specified slot)) c)); _ -> Nothing)
-          (\e -> case e of Effect.Create c | Just (EntryHost.Specified slot) <- EntryRiders.attachedTo (Create.riders c) -> Just (Effect.Create (attachedTo Nothing c), slot); _ -> Nothing)
+          (\(e, slot) -> case e of Effect.Create c | Foldable.null (Create.also c), Create.quantity c == Quantity.Literal 1 -> Just (Effect.Create (attachedTo (Just (EntryHost.Specified False slot)) c)); _ -> Nothing)
+          (\e -> case e of Effect.Create c | Just (EntryHost.Specified False slot) <- EntryRiders.attachedTo (Create.riders c) -> Just (Effect.Create (attachedTo Nothing c), slot); _ -> Nothing)
           (Grammar.mentioning " attached to " (Grammar.both created Attaching.entering))
       -- "That's blocking target creature attacking you" (CR 509.4).
       guarding =

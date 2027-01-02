@@ -46,6 +46,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForageMode as ForageMode
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.HandActionIndex as HandActionIndex
@@ -520,7 +521,7 @@ data Prompt r where
   -- | CR 707.5 / 614.1c / 614.12a: which permanent an entering object copies, Nothing declining.
   ChooseCopyTarget :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Prompt (Maybe ObjectId.ObjectId)
   -- | CR 208.2b / 614.1c: which of the shapes an entering object becomes, an index into the list.
-  ChooseEntryOption :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [EntryOption.EntryOption] -> Prompt Natural.Natural
+  ChooseEntryOption :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [EntryOption.EntryOption (GrantedAbility.GrantedAbility Card.Card)] -> Prompt Natural.Natural
   -- | CR 702.136a / 614.1c: whether riot takes the +1\/+1 counter (Exercises) or haste (Declines).
   ChooseRiot :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
   -- | CR 702.98a / 614.1c: whether unleash takes the +1\/+1 counter.

@@ -1151,6 +1151,7 @@ designation d = Text.pack $ case d of
   Designation.Sprocket2 -> "is assigned to sprocket 2"
   Designation.Sprocket3 -> "is assigned to sprocket 3"
   Designation.SharedFeelings -> "shares its feelings"
+  Designation.Stage -> "moves to another stage"
 
 planarFace :: PlanarDieFace.PlanarDieFace -> Text.Text
 planarFace f = Text.pack $ case f of

@@ -387,6 +387,7 @@ asLastSeen owner oid c =
       ObjectView.classLevel = Nothing,
       ObjectView.unlockedHalves = Set.empty,
       ObjectView.designations = Set.empty,
+      ObjectView.designationValues = Map.empty,
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,
@@ -523,6 +524,7 @@ objectView viewpoint gs oid = do
         ObjectView.classLevel = Object.classLevel object,
         ObjectView.unlockedHalves = Object.unlockedHalves object,
         ObjectView.designations = Object.designations object,
+        ObjectView.designationValues = Object.designationValues object,
         ObjectView.onAdventure = Foldable.any ((== PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin) (Object.playPermissions object),
         ObjectView.ventureRoom = Object.ventureRoom object,
         ObjectView.chosen =
