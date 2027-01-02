@@ -149,6 +149,7 @@ import qualified Parun.ManaSourceSpec
 import qualified Parun.ManaSpec
 import qualified Parun.ManaSymbolSpec
 import qualified Parun.MassEffectSpec
+import qualified Parun.MatchScopeSpec
 import qualified Parun.MatchSpec
 import qualified Parun.MeldSpec
 import qualified Parun.MetaSpec
@@ -171,6 +172,7 @@ import qualified Parun.Play.Ab.RecordSpec
 import qualified Parun.Play.Ab.ReportSpec
 import qualified Parun.Play.Ab.ScoreSpec
 import qualified Parun.Play.AbSpec
+import qualified Parun.Play.BankedSpec
 import qualified Parun.Play.BoosterSpec
 import qualified Parun.Play.Command.ConfigSpec
 import qualified Parun.Play.Command.FlagSpec
@@ -434,6 +436,7 @@ spec s dataRoot reference cards corpus = do
   Parun.Extra.Word32Spec.spec s
   Parun.Extra.Word64Spec.spec s
   Parun.LimitedSpec.spec s dataRoot registry
+  Parun.Play.BankedSpec.spec s
   Parun.Play.DraftSpec.spec s
   Parun.Play.GeneratorSpec.spec s
   Parun.Play.KeySpec.spec s
@@ -499,6 +502,7 @@ spec s dataRoot reference cards corpus = do
   Parun.ManaSpec.spec s registry
   Parun.ManaSymbolSpec.spec s registry
   Parun.MassEffectSpec.spec s registry
+  Parun.MatchScopeSpec.spec s registry
   Parun.MeldSpec.spec s registry
   Parun.ModalSpec.spec s registry
   Parun.MoveCounterSpec.spec s registry

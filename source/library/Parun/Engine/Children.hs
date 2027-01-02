@@ -1150,6 +1150,7 @@ quantityChildren children quantity =
           NoteReading.Latest -> pure quantity
           NoteReading.TotalFor ref -> fmap (Quantity.NotedNumber . NoteReading.TotalFor) (player children ref)
           NoteReading.GreatestThisTurn -> pure quantity
+        Quantity.Tracked place -> fmap Quantity.Tracked (traverse (term children) place)
         Quantity.ManaSpent spent -> fmap Quantity.ManaSpent (manaSpentChildren (colorWord children) spent)
         Quantity.WasToken -> pure quantity
         Quantity.LaterPaymentsOffered -> pure quantity
@@ -1477,6 +1478,7 @@ effectChildren c effect = case effect of
     RemoveFromGame.ChosenName -> pure removal
     RemoveFromGame.FromSideboard owner count -> fmap (\rewritten -> RemoveFromGame.FromSideboard rewritten count) (onPlayer c owner)
   Effect.DrawGame -> pure effect
+  Effect.WinnerWinsMatch -> pure effect
   Effect.ReverseTurnOrder -> pure effect
   Effect.RedistributeLifeTotals -> pure effect
   Effect.IncreaseSpeed x -> fmap Effect.IncreaseSpeed (playerQuantityChildren c x)
@@ -1707,6 +1709,7 @@ effectChildren c effect = case effect of
           <*> onSlot c right
       )
   Effect.ExileHandThenDraw -> pure effect
+  Effect.MarkTracker mark -> fmap Effect.MarkTracker (traverse (onQuantity c) mark)
   Effect.Note kind ->
     fmap
       Effect.Note
@@ -1775,7 +1778,7 @@ effectChildren c effect = case effect of
   Effect.PutSticker (PutSticker.MkPutSticker who ref kinds cap free bound optional from) ->
     fmap Effect.PutSticker (PutSticker.MkPutSticker <$> onPlayer c who <*> onObjectRef c ref <*> pure kinds <*> traverse (onQuantity c) cap <*> pure free <*> traverse (onSlot c) bound <*> pure optional <*> traverse (onObjectRef c) from)
   Effect.Shuffle who -> fmap Effect.Shuffle (onPlayer c who)
-  Effect.OfferCast (OfferCast.MkOfferCast ref outside caster optionality verb offer repetition copied controlWhileResolving targeting named) ->
+  Effect.OfferCast (OfferCast.MkOfferCast ref outside caster optionality verb offer repetition copied controlWhileResolving handingChoices targeting named) ->
     fmap
       Effect.OfferCast
       ( OfferCast.MkOfferCast
@@ -1788,6 +1791,7 @@ effectChildren c effect = case effect of
           <*> castRepetitionChildren c repetition
           <*> pure copied
           <*> pure controlWhileResolving
+          <*> pure handingChoices
           <*> traverse (onObjectRef c) targeting
           <*> traverse (onSlot c) named
       )
@@ -1922,6 +1926,7 @@ copyOriginalChildren c original = case original of
   CopyOriginal.ChosenName -> pure CopyOriginal.ChosenName
   CopyOriginal.Defined card -> fmap CopyOriginal.Defined (onCard c card)
   CopyOriginal.AtRandom part from -> fmap (CopyOriginal.AtRandom part) (fromReferenceChildren c from)
+  CopyOriginal.Choosing from -> fmap CopyOriginal.Choosing (fromReferenceChildren c from)
 
 namedCopySourceChildren :: (Applicative f) => EffectChildren card ability f -> NamedCopySource.NamedCopySource -> f NamedCopySource.NamedCopySource
 namedCopySourceChildren c names = case names of
@@ -2273,7 +2278,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger end direction other) -> (\renamed qualified -> TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger renamed direction qualified)) <$> attachmentEndChildren c end <*> triggerFilter c other
   TriggerCondition.Reflexive -> pure condition
   TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action permanent revealed () payer linked) batching) -> (\p r -> TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action p r () payer linked) batching)) <$> actingChildren c permanent <*> traverse (triggerFilter c) revealed
-  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _ ()) frequency others) -> fmap (\often -> TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted often others)) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
+  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _ ()) frequency cards) -> fmap (\often -> TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted often cards)) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
   TriggerCondition.PlacesSticker (PlacesSticker.MkPlacesSticker placer kinds stickered) -> fmap (TriggerCondition.PlacesSticker . PlacesSticker.MkPlacesSticker placer kinds) (triggerFilter c stickered)
 
 attackTriggerChildren :: (Applicative f) => TriggerChildren f -> AttackTrigger.AttackTrigger -> f AttackTrigger.AttackTrigger
@@ -2609,6 +2614,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Madness (KeywordCost.Stated cost) -> fmap (Keyword.Madness . KeywordCost.Stated) (keywordCost c cost)
   Keyword.Madness (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Rebound -> pure keyword_
+  Keyword.Bank -> pure keyword_
   Keyword.Scavenge cost -> fmap Keyword.Scavenge (keywordCost c cost)
   Keyword.Encore cost -> fmap Keyword.Encore (keywordCost c cost)
   Keyword.Teamwork _natural -> pure keyword_
@@ -3133,8 +3139,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR onWhat kind floor_) ->
     fmap ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR <$> replacementFilter c onWhat <*> replacementCounterKind c kind <*> pure floor_)
   -- CR 504.1: "except the first in your draw step" reads the turn's log back to the step's beginning.
-  ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst firstEachTurn sourceKeyword sourceFilter rewrite) ->
-    fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure firstEachTurn <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
+  ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst firstEachTurn exceptFirstEachTurn sourceKeyword sourceFilter rewrite) ->
+    fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure firstEachTurn <*> pure exceptFirstEachTurn <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR whose atLeast rewrite) -> fmap ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR <$> replacementWhose c whose <*> pure atLeast <*> pure rewrite)
   ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose spellFilter rewrite) ->
     fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> traverse (replacementFilter c) spellFilter <*> instructionRewriteChildren c rewrite)
@@ -3258,6 +3264,7 @@ drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.Dredge _ -> pure rewrite
   DrawRewrite.YouDraw -> pure rewrite
   DrawRewrite.OthersMayPayLife _ -> pure rewrite
+  DrawRewrite.UnlessPays _ -> pure rewrite
   DrawRewrite.FromGraveyardOrLose filter_ destination -> fmap (\rewritten -> DrawRewrite.FromGraveyardOrLose rewritten destination) (replacementFilter c filter_)
   DrawRewrite.RevealUntilChosenKind _ -> pure rewrite
   DrawRewrite.DrawInstead _ -> pure rewrite
@@ -4589,6 +4596,8 @@ modificationChildren c modification = case modification of
   Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
   Modification.IncreaseCost _ -> pure modification
+  Modification.SetManaCost _ -> pure modification
+  Modification.SetManaValue _ -> pure modification
   Modification.LoyaltyIsToughness -> pure modification
   Modification.ExchangeCounterBonuses -> pure modification
   Modification.NotesExiled -> pure modification

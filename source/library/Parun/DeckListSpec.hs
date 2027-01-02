@@ -498,6 +498,16 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       again <- deckOf s "exiled-with-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
 
+  -- Memory Bank, which the pool here lacks: any card may be written there.
+  Spec.it s "a Banked section banks its cards, outside the deck, and a rendered list writes it back"
+    . withPool dataRoot "banked"
+    $ \registry -> do
+      deck <- deckOf s "banked" registry "4 Goblin Piker\n\nBanked\n2 Wax // Wane\n"
+      Spec.assertEqWith s "banked" (entriesOf (Deck.banked deck)) [(Text.pack "Wax//Wane", 2)]
+      Spec.assertEqWith s "and the deck" (entriesOf (Deck.cards deck)) [(Text.pack "Goblin Piker", 4)]
+      again <- deckOf s "banked-again" registry (Text.unpack (DeckList.render registry Nothing deck))
+      Spec.assertEqWith s "the same deck" again deck
+
   -- CR 905.2b: a note that is no number is braced after the card's name, one
   -- kind each, a noted name resolved as a card's is; a rendered list writes
   -- one note a line, in order, and reads back the same.

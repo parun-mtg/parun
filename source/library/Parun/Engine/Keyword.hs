@@ -1390,6 +1390,10 @@ expansionOf keyword = case keyword of
         -- reach: `handReplacementsOf` mints it.
         KeywordExpansion.replacements = const []
       }
+  -- Its exile is minted at the move, as rebound's is
+  -- (Parun.Engine.Replacement.installBankExile), and its permission as the next
+  -- game begins (Parun.Engine.Bank).
+  Keyword.Bank -> mempty
   Keyword.Rebound ->
     mempty
       { -- CR 702.88a grants no standing permission: the free cast from exile is the
@@ -2579,6 +2583,7 @@ numberOf keyword = case keyword of
   Keyword.Mayhem _ -> Nothing
   Keyword.Madness _ -> Nothing
   Keyword.Rebound -> Nothing
+  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Nothing
   Keyword.Encore _ -> Nothing
 
@@ -3966,7 +3971,7 @@ handReplacementsOf keywords = Monad.guard (not (Foldable.null (madnessCosts keyw
 -- has no controller, and CR 108.4a substitutes its owner.
 graveyardReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 graveyardReplacementsOf =
-  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
+  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
 
 -- CR 702.35a's FIRST ability. `whenDestination = Just Graveyard`, because rule
 -- 702.35a redirects the graveyard alone, so a discard some other effect has
@@ -4788,6 +4793,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Prototype _ -> False
   Keyword.Prowl _ -> False
   Keyword.Rebound -> False
+  Keyword.Bank -> False
   Keyword.Replicate _ -> False
   Keyword.Ripple _ -> False
   Keyword.Sneak _ -> False
@@ -5276,6 +5282,7 @@ familyOf keyword = case keyword of
   Keyword.Mayhem _ -> Just KeywordFamily.Mayhem
   Keyword.Madness _ -> Just KeywordFamily.Madness
   Keyword.Rebound -> Nothing
+  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Just KeywordFamily.Scavenge
   Keyword.Encore _ -> Just KeywordFamily.Encore
 
@@ -7196,6 +7203,7 @@ miracle cost =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7539,6 +7547,7 @@ cascade =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7617,6 +7626,7 @@ ripple n =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7700,6 +7710,7 @@ suspendLastCounter keyword =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7763,6 +7774,7 @@ reboundUpkeep =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7779,6 +7791,10 @@ reboundSlot = SlotName.MkSlotName (Text.pack "rebounded")
 -- printed face.
 hasRebound :: Set.Set Keyword.Keyword -> Bool
 hasRebound = Set.member Keyword.Rebound
+
+-- Memory Bank: does this object have bank? Read where 'hasRebound' is.
+hasBank :: Set.Set Keyword.Keyword -> Bool
+hasBank = Set.member Keyword.Bank
 
 -- CR 702.50a: does this object have epic? Read by Parun.Engine.Resolve.applyEpic
 -- off Projection.keywordsOf and never off the printed face (CR 613.1f).
@@ -7806,6 +7822,7 @@ cipherTrigger card =
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7897,6 +7914,7 @@ paradigmCopy =
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7940,6 +7958,7 @@ madnessCast payload =
               -- which Parun.Engine.Resolve.Effect's land offers confine to it.
               OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }

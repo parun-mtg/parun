@@ -27,6 +27,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 
 -- | CR 400.2 / 708.2: an object as one seat sees it, its status always, its
 -- characteristics only when that seat may see them, and the card behind a
@@ -79,6 +80,8 @@ data ObjectView = MkObjectView
     designations :: Set.Set Designation.Designation,
     -- | CR 701.37c: the numbers held with those designations (Object.designationValues).
     designationValues :: Map.Map Designation.Designation Natural.Natural,
+    -- | What is marked on the tracker printed on it now (Object.tracker).
+    tracker :: Map.Map (TrackerPlace.TrackerPlace Natural.Natural) Natural.Natural,
     -- | CR 716.3d: on an adventure in exile, so a player may play it, though not as the Adventure.
     onAdventure :: Bool,
     -- | CR 309.4: the room of a dungeon its venture marker is on.

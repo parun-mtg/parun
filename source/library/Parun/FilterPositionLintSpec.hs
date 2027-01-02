@@ -32,6 +32,7 @@ import qualified Parun.Codec.KeywordTally as KeywordTally.Codec
 import qualified Parun.Codec.ManaSymbol as ManaSymbol.Codec
 import qualified Parun.Codec.Modification as Modification.Codec
 import qualified Parun.Codec.Operand as Operand.Codec
+import qualified Parun.Codec.PlayerActsTrigger as PlayerActsTrigger.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
 import qualified Parun.Codec.ProductionTag as ProductionTag.Codec
 import qualified Parun.Codec.Quantity as Quantity.Codec
@@ -64,6 +65,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -614,6 +616,23 @@ manaOnlyLosses = CardSpec.surveyedWalk (Text.pack "LoseAllAbilities") (occurrenc
 -- Every "can't have abilities" a face's encoding carries that names one kind.
 oneKindBars :: CardSpec.Surveyed -> Int
 oneKindBars = Foldable.sum . (\face -> fmap (\kind -> CardSpec.surveyedWalk (Text.pack "CantHaveAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.CantHaveAbilities (Just kind)))) face) [minBound .. maxBound])
+
+-- Every mana cost with an {X} a face's modifications set.
+variableCostsSet :: CardSpec.Surveyed -> Int
+variableCostsSet =
+  let sets m = case m of
+        Modification.SetManaCost (ManaCost.MkManaCost symbols) -> Foldable.elem ManaSymbol.Variable symbols
+        _ -> False
+   in Foldable.length . filter sets . CardSpec.surveyedModifications
+
+-- Every trigger a face's encoding carries on its own card being in an act that
+-- is not collecting evidence.
+selfInOtherActs :: CardSpec.Surveyed -> Int
+selfInOtherActs face = Foldable.sum $ do
+  action <- filter (/= PlayerAction.CollectEvidence) [minBound .. maxBound]
+  relation <- [minBound .. maxBound]
+  frequency <- [minBound .. maxBound]
+  pure (CardSpec.surveyedWalk (Text.pack "Itself") (occurrences (Codec.encode PlayerActsTrigger.Codec.codec (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed action relation ()) frequency ActedCards.Itself))) face)
 
 -- Every PlayerRef.AtGrant and ObjectRef.AtGrant a face's encoding carries.
 atGrants :: CardSpec.Surveyed -> Int
@@ -3268,7 +3287,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- CR 609.1: no event, so no cause, for a CR 603.8 state.
     let causing toController c = TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.AnyPlayer, CausedBy.toController = toController, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = c}
         causedBy = causing False
-        shuffles = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Shuffle PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime False)
+        shuffles = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Shuffle PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime ActedCards.Any)
     Spec.assertBool s (not (anyOfOffends (causing True shuffles))) "the control: an act names its player"
     Spec.assertBool s (anyOfOffends (causing True (TriggerCondition.RoomFullyUnlocked PlayerRelation.You))) "a condition naming no player is rejected under toController"
     Spec.assertBool s (not (anyOfOffends (causedBy (TriggerCondition.Enters EntersTrigger.defaultValue)))) "the control: a CausedBy around an event trigger is fine"
@@ -6675,6 +6694,30 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
     Spec.assertEqWith s "the real Margle is accepted" (oneKindBars (CardSpec.survey (S.combinedFace margle))) 0
     Spec.assertEqWith s "the restated Margle is seen" (oneKindBars (CardSpec.survey (planted (S.combinedFace margle)))) 1
+  -- Unprinted: a mana cost set to one with an {X} (Modification.SetManaCost).
+  Spec.it s "CR 107.3 no card sets a mana cost with an X" $ do
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . variableCostsSet) . snd) pool)
+    Spec.assertEqWith s "no cost set has an {X}" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Thought Partition's cost, restated as {X}, is seen.
+    partition <- S.printingOf s registry "Thought Partition"
+    let restate clause = clause {Clause.effects = fmap restated (Clause.effects clause)}
+        restated effect = case effect of
+          Effect.ModifyTarget m | Modification.SetManaCost _ <- ModifyTarget.modification m -> Effect.ModifyTarget m {ModifyTarget.modification = Modification.SetManaCost (ManaCost.MkManaCost [ManaSymbol.Variable])}
+          _ -> effect
+        planted face = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap restate (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
+    Spec.assertEqWith s "the real Thought Partition is accepted" (variableCostsSet (CardSpec.survey (S.combinedFace partition))) 0
+    Spec.assertEqWith s "the restated Thought Partition is seen" (variableCostsSet (CardSpec.survey (planted (S.combinedFace partition)))) 1
+  -- Unprinted: a card watching for itself in an act other than collecting
+  -- evidence (ActedCards.Itself).
+  Spec.it s "CR 701.59a no card watches for itself in another act" $ do
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . selfInOtherActs) . snd) pool)
+    Spec.assertEqWith s "only evidence is watched for so" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Irrefutable Evidence's trigger, restated to watch a conjure, is seen.
+    evidence <- S.printingOf s registry "Irrefutable Evidence"
+    let conjures = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Conjure PlayerRelation.You ()) TriggerFrequency.EveryTime ActedCards.Itself)
+        planted face = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.condition = conjures}) (Face.triggeredAbilities face)}
+    Spec.assertEqWith s "the real Irrefutable Evidence is accepted" (selfInOtherActs (CardSpec.survey (S.combinedFace evidence))) 0
+    Spec.assertEqWith s "the restated Irrefutable Evidence is seen" (selfInOtherActs (CardSpec.survey (planted (S.combinedFace evidence)))) 1
   -- Unprinted: a PlayerRef.AtGrant or ObjectRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
   -- not reach -- outside a granted triggered ability's trigger, askers and
   -- effects, outside a ModifyTarget's or an entry rider's grant, in a

@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityWatch as AbilityWatch
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.AttachDirection as AttachDirection
 import qualified Parun.Types.AttachmentEnd as AttachmentEnd
@@ -721,12 +722,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You ()) TriggerFrequency.EveryTime False))
+      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You ()) TriggerFrequency.EveryTime ActedCards.Any))
       " {\"type\":\"PlayerActs\",\"value\":{\"action\":\"Scry\",\"player\":\"You\"}} "
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Firebend PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime False))
+      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Firebend PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime ActedCards.Any))
       " {\"type\":\"PlayerActs\",\"value\":{\"action\":\"Firebend\",\"player\":\"AnyPlayer\"}} "
   -- CR 305.1: Urianger Augurelt's "whenever you play a land from exile".
   Spec.it s "PlayerPlaysLand" $

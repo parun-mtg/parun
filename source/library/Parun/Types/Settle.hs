@@ -2,13 +2,16 @@
 
 module Parun.Types.Settle where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.LandedThrow as LandedThrow
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Throw as Throw
@@ -33,7 +36,9 @@ data Settle = MkSettle
     -- | CR 701.22a: offer a scryer the casts scrycast allows among the cards they look at.
     scrycast :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Game (),
     -- | CR 701.34a: this object's proliferation, this many times in turn, by this player.
-    proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Natural -> Game.Game ()
+    proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Natural -> Game.Game (),
+    -- | CR 608.2g: offer a player these objects' prices as one cost; whether none is left unpaid.
+    payMana :: PayOffer.PayOffer -> PlayerId.PlayerId -> [(ObjectId.ObjectId, ManaCost.ManaCost)] -> Game.Game Bool
   }
 
 -- | Reaches no resolver; an event is observed at the next settle instead.
@@ -48,5 +53,6 @@ none =
       observed = pure (),
       entering = \_ -> pure (),
       scrycast = \_ _ -> pure (),
-      proliferate = \_ _ _ -> pure ()
+      proliferate = \_ _ _ -> pure (),
+      payMana = \_ _ prices -> pure (Foldable.null prices)
     }

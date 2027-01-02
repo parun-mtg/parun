@@ -189,6 +189,7 @@ import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TokenLot as TokenLot
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -2687,6 +2688,11 @@ frozenAcquisition source = case source of
 storedResultsUnder :: Acquisition.Acquisition -> Object.Object -> Map.Map StoredResult.StoredResult Natural.Type.Natural
 storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Object.storedResults
 
+-- | The marks the abilities acquired as `acquisition` made on the object's
+-- tracker (CR 607.5), or had as it left (CR 608.2h).
+trackerUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (TrackerPlace.TrackerPlace Natural.Type.Natural) Natural.Type.Natural
+trackerUnder acquisition oid = Maybe.fromMaybe Map.empty . (Map.lookup acquisition Monad.<=< liveOrLastKnown Object.tracker LastKnown.tracker oid)
+
 -- | The object with so many of each of these results stored on it no more
 -- (CR 706.8b).
 unstoring :: Acquisition.Acquisition -> Map.Map StoredResult.StoredResult Natural.Type.Natural -> Object.Object -> Object.Object
@@ -4778,10 +4784,11 @@ lifeChangedAmong direction events admits =
 -- PlayerAction.RollDice is a CountedAct only for a numbered die (CR 901.9d), so
 -- it is not here (Parun.Engine.Event.Binding.eventBindingSlotsSometimes).
 countedActions :: Set.Set PlayerAction.PlayerAction
-countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom, PlayerAction.Seek]
+countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.CollectEvidence, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom, PlayerAction.Seek]
 
--- | Those whose event names the cards too (CountedAct.cards), which a trigger
--- watching one binds under Binding.became.
+-- | Those whose event names the cards as they arrived (CountedAct.cards), which a
+-- trigger watching one binds under Binding.became. CollectEvidence's are named as
+-- they left, so they are not here.
 cardedActions :: Set.Set PlayerAction.PlayerAction
 cardedActions = Set.fromList [PlayerAction.Conjure, PlayerAction.Seek]
 

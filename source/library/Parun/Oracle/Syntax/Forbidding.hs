@@ -51,7 +51,7 @@ act =
             Grammar.exactly "draw cards" (limited LimitedAct.Draw 0),
             Grammar.exactly "draw more than one card each turn" (limited LimitedAct.Draw 1),
             Grammar.exactly "venture into the dungeon more than once each turn" (limited LimitedAct.Venture 1),
-            Grammar.exactly "search libraries" (PlayerEffect.CantSearchLibraries CantSearchLibraries.MkCantSearchLibraries {CantSearchLibraries.library = anyone, CantSearchLibraries.cause = anyone}),
+            Grammar.exactly "search libraries" (PlayerEffect.CantSearchLibraries CantSearchLibraries.MkCantSearchLibraries {CantSearchLibraries.library = anyone, CantSearchLibraries.cause = anyone, CantSearchLibraries.price = Nothing}),
             Grammar.exactly "win the game" (PlayerEffect.Precluded GameOutcome.Win),
             Grammar.exactly "lose the game" (PlayerEffect.Precluded GameOutcome.Lose)
           ]

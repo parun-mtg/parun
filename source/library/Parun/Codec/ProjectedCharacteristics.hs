@@ -126,6 +126,7 @@ codec =
       <*> Fields.defaulted "actsBeforeGame" False Common.boolean PC.actsBeforeGame
       <*> Fields.defaulted "grantedCostReductions" [] (Common.list CostReduction.codec) PC.grantedCostReductions
       <*> Fields.defaulted "costIncreases" [] (Common.list ManaCost.codec) PC.costIncreases
+      <*> Fields.defaulted "setManaCost" Nothing (Common.maybe ManaCost.codec) PC.setManaCost
       <*> Fields.defaulted "grantedAlternativeCosts" [] (Common.list AlternativeCost.codec) PC.grantedAlternativeCosts
       <*> Fields.defaulted "grantedSpendManaAsThough" [] (Common.list SpendManaAsThough.codec) PC.grantedSpendManaAsThough
       <*> Fields.defaulted "halves" Nothing (Common.maybe Card.codec) PC.halves

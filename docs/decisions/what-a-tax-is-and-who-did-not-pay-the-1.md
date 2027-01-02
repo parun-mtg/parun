@@ -12,13 +12,16 @@
   - for a declaration of attackers or blockers, or for the cost increases of one
     spell or ability (Elite Spellbinder's on the card it lets a player cast
     included), once for each player whose effects asked it, and only the share
-    theirs asked.
+    theirs asked;
+  - for what The Pleasant Taxer puts on a search or a draw, once for each
+    offer, whether the {1} is asked alone or joins a cost that draws.
 
   An increase counts before any reduction, in any kind of mana, and never for
   more than the mana paid. "The 1" goes unpaid when a player does not pay an
   optional cost offered as a spell or ability resolves that comes to {1} and
   nothing else, "{1} for each" of one thing included, whether they declined or
-  could not pay. In a loop each offer counts.
+  could not pay. In a loop each offer counts. So does The Pleasant Taxer's {1} for
+  a search or a draw, but not two Taxers' {1}{1} for one search, which is {2}.
 - **Rejected**: Reductions taken off the taxes first, which would have a
   Sapphire Medallion refuse Thalia's controller a Treasure its owner's mana still
   paid for. A floor under a cost (Trinisphere) or a mana payment of any amount
@@ -31,5 +34,7 @@
 - **Site**: `Parun.Engine.Resolve.Effect.recordAnswer`,
   `Parun.Engine.Combat.payTolls`, `Parun.Engine.PlayerEffect.spellTaxes` and
   `activationTaxes`, and `Parun.Engine.Cost.permissionTaxes`, proved by the
-  `tax-taker-*` and `the-rhystic-friends-*` scenarios.
-- **Issue**: #16921.
+  `tax-taker-*` and `the-rhystic-friends-*` scenarios; `offerMana` and
+  `Parun.Engine.Cost.payReadingThen` for The Pleasant Taxer, by the same
+  scenarios of `data/scenarios/pleasant-taxer/`.
+- **Issue**: #16921, #16917.

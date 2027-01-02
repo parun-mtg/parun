@@ -31,6 +31,7 @@ import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.NoteList as NoteList
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.Acquisition as Acquisition
@@ -759,6 +760,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           let acquisition = Count.readerAcquisition context src gs
           noted <- Map.lookup src (Turn.keyedThisTurn Set.union TurnRegisters.notedThisTurn gs)
           Set.lookupMax (Set.map snd (Set.filter ((== acquisition) . fst) noted))
+        -- What is on the tracker is no characteristic of its permanent (Bucket
+        -- List's rulings), so it is read by id, under the reader's own
+        -- acquisition (CR 607.5), and as it left for a source that is gone (CR
+        -- 608.2h; a-second-instant-finds-bucket-list-already-full-and-draws-one-more).
+        Quantity.Tracked place -> do
+          src <- Filter.source context
+          at <- traverse (fmap Integer.toNaturalSaturating . recur) place
+          pure (toInteger (Map.findWithDefault 0 at (Game.trackerUnder (Count.readerAcquisition context src gs) src gs)))
         -- CR 702.191a's amount: zero for a spell cast for no mana.
         Quantity.ManaSpent part -> case part of
           ManaSpent.Total -> fmap (toInteger . Foldable.length . Mana.unwrap . Filter.manaSpent) mView
@@ -1564,6 +1573,7 @@ recordOf record pid gs p = toInteger $ case record of
   PlayerRecord.RingTemptations -> Player.ringTemptations p
   PlayerRecord.CompanionsAdded -> Natural.length (filter Companion.made (Foldable.toList (Player.companions p)))
   PlayerRecord.Coolness -> Player.coolness p
+  PlayerRecord.GamesLost -> Map.findWithDefault 0 pid (MatchScope.losses (GameState.match gs))
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
 -- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX.
@@ -1699,6 +1709,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.ChosenSubtypes -> False
   Quantity.ChosenNumber {} -> False
   Quantity.NotedNumber _ -> False
+  Quantity.Tracked place -> Foldable.any talliesWhatHappened place
   Quantity.ManaSpent _ -> False
   Quantity.WasToken -> False
   Quantity.WasAttacking _ -> False

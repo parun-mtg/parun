@@ -291,6 +291,7 @@ codec =
       Arm.optionalPayload "Mayhem" (Cost.codec codec) Keyword.Mayhem (\x -> case x of Keyword.Mayhem y -> Just y; _ -> Nothing),
       Arm.payload "Madness" (KeywordCost.codec codec) Keyword.Madness (\x -> case x of Keyword.Madness y -> Just y; _ -> Nothing),
       Arm.nullary "Rebound" Keyword.Rebound,
+      Arm.nullary "Bank" Keyword.Bank,
       Arm.payload "Scavenge" (Cost.codec codec) Keyword.Scavenge (\x -> case x of Keyword.Scavenge y -> Just y; _ -> Nothing),
       Arm.payload "Transmute" (Cost.codec codec) Keyword.Transmute (\x -> case x of Keyword.Transmute y -> Just y; _ -> Nothing),
       Arm.payload "Ustujnin" (Cost.codec codec) Keyword.Ustujnin (\x -> case x of Keyword.Ustujnin y -> Just y; _ -> Nothing),
@@ -520,6 +521,7 @@ tagOf x = case x of
   Keyword.Mayhem {} -> "Mayhem"
   Keyword.Madness {} -> "Madness"
   Keyword.Rebound {} -> "Rebound"
+  Keyword.Bank {} -> "Bank"
   Keyword.Scavenge {} -> "Scavenge"
   Keyword.Transmute {} -> "Transmute"
   Keyword.Ustujnin {} -> "Ustujnin"

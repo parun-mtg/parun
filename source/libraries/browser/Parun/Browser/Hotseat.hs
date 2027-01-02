@@ -162,7 +162,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
             -- The page has no data/legalities.json, only the table as `table` loads it.
             let lookUp name = table >>= either (pure . Left) (\loaded -> Legality.namedIn Browser.dataRoot loaded name)
             settled <- Command.settleBy lookUp Browser.dataRoot settings Nothing (zip (fmap fst (NonEmpty.toList seats)) (NonEmpty.toList lists))
-            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe playing pooled -> fmap (Bifunctor.bimap (fmap (Bifunctor.first Just)) (\recorded -> (Command.rendered recorded, Command.pickedIn recorded))) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe playing pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
+            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe playing pooled -> fmap (Bifunctor.bimap (fmap (Bifunctor.first Just)) (\recorded -> (Command.rendered recorded, Command.pickedIn recorded))) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe playing pooled registry settings {GameSettings.format = format, GameSettings.losses = foldMap Series.losses match} (fmap DeckList.deck lists) seed))
       MkBranched scenario at _ ->
         let format = case Scenario.Type.start scenario of
               Start.FromDecks settings _ _ _ -> GameSettings.format settings

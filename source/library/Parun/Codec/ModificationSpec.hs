@@ -550,6 +550,18 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.IncreaseCost (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
       " {\"type\":\"IncreaseCost\",\"value\":[{\"type\":\"Generic\",\"value\":1}]} "
+  Spec.it s "SetManaCost" $
+    CommonSpec.assertCodec
+      s
+      (Modification.codec Common.text)
+      (Modification.SetManaCost (ManaCost.MkManaCost [ManaSymbol.Generic 5]))
+      " {\"type\":\"SetManaCost\",\"value\":[{\"type\":\"Generic\",\"value\":5}]} "
+  Spec.it s "SetManaValue" $
+    CommonSpec.assertCodec
+      s
+      (Modification.codec Common.text)
+      (Modification.SetManaValue 10)
+      " {\"type\":\"SetManaValue\",\"value\":10} "
   Spec.it s "CantBeGoaded" $
     CommonSpec.assertCodec
       s
