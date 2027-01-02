@@ -178,6 +178,8 @@ data Prompt r where
   -- (CR 612.7), since the projection that reads the answer cannot ask, and by a
   -- random card name (CR 201.4).
   ReferenceNames :: NameReading.NameReading -> Filter.Filter Keyword.Keyword -> Prompt [CardName.CardName]
+  -- | Every watermark a printing in the reference's table has, in order, one to be chosen.
+  ReferenceWatermarks :: Prompt [Text.Text]
   -- | CR 706.4: which of a roll's results the roller uses, an index in roll order.
   --
   -- Or, by the Bool, which die is ignored (CR 706.6).

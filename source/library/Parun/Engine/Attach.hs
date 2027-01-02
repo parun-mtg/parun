@@ -219,9 +219,9 @@ hostsFor :: Filter.Context -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Ty
 hostsFor context subject filter_ gs = hostsAmong (Set.toList (GameState.battlefield gs)) context subject filter_ gs
 
 -- CR 303.4f: what an Aura entering by any means but resolving may enchant. The
--- battlefield hostsFor offers, every graveyard card and every commander in the
--- command zone besides, since CR 702.5a names no zone, then every player still
--- in the game (CR 702.5d).
+-- battlefield hostsFor offers, every graveyard card, every commander in the
+-- command zone and the chooser's own hand besides, since CR 702.5a names no
+-- zone, then every player still in the game (CR 702.5d).
 --
 -- CR 801.5a: `chooser` is CR 109.5's "you", and a player or object outside
 -- their range is not offered
@@ -234,7 +234,8 @@ entryHostsFor chooser subject before =
       inReach oid = Projection.objectInRangeGiven grants chooser oid gs
       graveyards = Foldable.concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (Game.stillPlaying gs)
       commanders = filter (\oid -> Commander.isCommander oid gs) (Set.toList (GameState.command gs))
-      objects = filter inReach (hostsAmong (Set.toList (GameState.battlefield gs) <> graveyards <> commanders) context subject Filter.Type.CanHostSubject gs)
+      hand = Game.cardsIn Zone.Hand chooser gs
+      objects = filter inReach (hostsAmong (Set.toList (GameState.battlefield gs) <> graveyards <> commanders <> hand) context subject Filter.Type.CanHostSubject gs)
       players = filter (\pid -> canHostPlayer subject pid gs) (Players.table (Just chooser) gs)
    in fmap Recipient.ToObject objects <> fmap Recipient.ToPlayer players
 

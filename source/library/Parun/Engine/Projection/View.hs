@@ -119,7 +119,6 @@ import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingFacts as PrintingFacts
-import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -145,6 +144,7 @@ import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextBox as TextBox
+import qualified Parun.Types.TextBoxPrint as TextBoxPrint
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -305,7 +305,7 @@ viewOfCardLapsed lapsed face =
           -- The CARD's too, and a reader holding its printing takes
           -- viewOfPrinting.
           Filter.printing = Nothing,
-          Filter.textMarks = Nothing,
+          Filter.textBoxPrint = Nothing,
           Filter.counters = Map.empty,
           Filter.stickers = Seq.empty,
           Filter.ringBearerFor = Nothing,
@@ -839,7 +839,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.combined = Foldable.any (Game.sourceIsCombined . Object.source) (Game.lookupObject oid gs),
       -- CR 109.3, as `doubleFaced` is; Count.lastKnownView answers over it.
       Filter.printing = Game.shownPrintingOf oid gs,
-      Filter.textMarks = textMarksOf oid pc gs,
+      Filter.textBoxPrint = textBoxPrintOf oid pc gs,
       Filter.transformed =
         Game.isTransformedPermanent oid gs,
       Filter.counters = counters,
@@ -1779,32 +1779,35 @@ exiledTextBoxes stamp src gs = do
             TextBox.acquisition = Game.acquisitionOf card gs,
             TextBox.text = text {PC.staticAbilities = filter (not . hasExiledTextBoxes) (PC.staticAbilities text)},
             TextBox.wordChanges = [],
-            TextBox.marks = printedTextMarks card gs,
+            TextBox.printed = ownTextBoxPrint card gs,
             TextBox.beside = True
           }
       )
     )
 
--- CR 207.2: the marks of the text box `oid`'s own printing bears.
-printedTextMarks :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PrintingMark.PrintingMark
-printedTextMarks oid gs = Set.filter Filter.inTextBox (foldMap PrintingFacts.marks (Game.shownPrintingOf oid gs >>= Printing.facts))
+-- CR 207.2 / 207.3: what the text box of `oid`'s own printing bears beside rules
+-- text.
+ownTextBoxPrint :: ObjectId.ObjectId -> GameState.GameState -> TextBoxPrint.TextBoxPrint
+ownTextBoxPrint oid gs =
+  let bears facts = TextBoxPrint.MkTextBoxPrint {TextBoxPrint.marks = Set.filter Filter.inTextBox (PrintingFacts.marks facts), TextBoxPrint.watermarks = foldMap Set.singleton (PrintingFacts.watermark facts)}
+   in foldMap bears (Game.shownPrintingOf oid gs >>= Printing.facts)
 
--- CR 207.2 / 612.5: the marks of the text box `oid` has, where an effect moved
--- it or gave it another; Nothing where its printing answers.
+-- CR 207.2 / 207.3 / 612.5: what the text box `oid` has bears beside rules text,
+-- where an effect moved it or gave it another; Nothing where its printing answers.
 --
 -- CR 612.6: under a full text, the top card's, and those of the text boxes
 -- gained since.
-textMarksOf :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> GameState.GameState -> Maybe (Set.Set PrintingMark.PrintingMark)
-textMarksOf oid pc gs =
+textBoxPrintOf :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> GameState.GameState -> Maybe TextBoxPrint.TextBoxPrint
+textBoxPrintOf oid pc gs =
   let added = addedTextBoxes oid gs
-      marksOf :: [(Timestamp.Timestamp, TextBox.TextBox)] -> Set.Set PrintingMark.PrintingMark
-      marksOf = foldMap (TextBox.marks . snd)
+      printsOf :: [(Timestamp.Timestamp, TextBox.TextBox)] -> TextBoxPrint.TextBoxPrint
+      printsOf = foldMap (TextBox.printed . snd)
       -- The graveyard is its controller's in the one card that reads one.
       top = controllerOf oid gs >>= \pid -> Game.topOfGraveyard pid gs
    in case Game.textBoxOn oid gs of
-        _ | PC.hasFullText pc -> Just (foldMap (\card -> printedTextMarks card gs) top <> marksOf (textBoxesStanding True oid gs))
+        _ | PC.hasFullText pc -> Just (foldMap (\card -> ownTextBoxPrint card gs) top <> printsOf (textBoxesStanding True oid gs))
         Nothing | Foldable.null added -> Nothing
-        moved -> Just (maybe (printedTextMarks oid gs) (TextBox.marks . snd) moved <> marksOf added)
+        moved -> Just (maybe (ownTextBoxPrint oid gs) (TextBox.printed . snd) moved <> printsOf added)
 
 -- addedTextBoxes, but where the object has a full text only those added since,
 -- CR 612.6 having replaced the others.

@@ -796,6 +796,7 @@ filterChildren children predicate = case predicate of
   Filter.Noted _ -> pure predicate
   Filter.HasChosenSubtype _ -> pure predicate
   Filter.HasChosenCardType _ -> pure predicate
+  Filter.HasChosenWatermark -> pure predicate
   Filter.IsExiledWithSource _ -> pure predicate
   Filter.IsLastExiledWithSource -> pure predicate
   Filter.IsChosenObject -> pure predicate
@@ -3201,6 +3202,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
   ChosenQuality.Keyword holders -> ChosenQuality.Keyword <$> onCards holders
+  ChosenQuality.Watermark -> pure quality
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption ability -> f (EntryOption.EntryOption ability)
@@ -5056,6 +5058,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         Pool.CardsInGraveyard zones -> Pool.CardsInGraveyard <$> permissionZones c zones
         Pool.CardsInExile -> pure p
         Pool.CardsInAnte -> pure p
+        Pool.CardsInHand -> pure p
         Pool.CardsInGraveyardAnd partner zones -> Pool.CardsInGraveyardAnd partner <$> permissionZones c zones
       slotCountChildren n = case n of
         SlotCount.Printed _ -> pure n

@@ -17,7 +17,6 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
@@ -512,6 +511,14 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       answers <- traverse picked [Just "ECL", Just "LEA", Just "ECX", Nothing]
       Spec.assertEq s answers [["Ashling, Rekindled", "Spell Snare"], ["Lightning Bolt"], [], ["Ashling, Rekindled", "Lightning Bolt", "Spell Snare"]]
 
+  Spec.it s "the watermarks a choice offers are those the table's printings have, each once" $ do
+    let marked number watermark = (Text.pack number, (PrintingEntry.plain (Text.pack "Forest") Rarity.MkCommon) {PrintingEntry.watermark = fmap Text.pack watermark})
+        table = Map.fromList [(Text.pack "GK1", Map.fromList [marked "76" (Just "golgari"), marked "127" (Just "selesnya")]), (Text.pack "RAV", Map.fromList [marked "1" (Just "golgari"), marked "2" Nothing])]
+        registry :: Registry.Registry IO
+        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table}) (Registry.registryOver "" [])
+    offered <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceWatermarks}
+    Spec.assertEq s offered (fmap Text.pack ["golgari", "selesnya"])
+
   -- Swamp's file fails if parsed whole, so an answer read no more of the pool
   -- than its characteristics and the cards holding the name.
   Spec.it s "CR 201.4e / 723.5 a chosen name no one card owns is found without reading every card whole" $ do
@@ -558,20 +565,22 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- The second set's printings do not decode, which costs the first's nothing.
   Spec.it s "a registry over bundles decodes each set's printings apart" $ do
     let record key json = ByteString.Char8.pack key <> ByteString.singleton 0 <> ByteString.Char8.pack json <> ByteString.singleton 0
-        printings = record "LEA" "{\"161\":{\"card\":\"Lightning Bolt\",\"artists\":[1]}}" <> record "M10" "{oh no"
+        printings = record "LEA" "{\"161\":{\"card\":\"Lightning Bolt\"}}" <> record "M10" "{oh no"
         firsts = record "Lightning Bolt" "{\"set\":\"LEA\",\"number\":\"161\"}"
         at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
-        bolt = (PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon) {PrintingEntry.artists = [1]}
+        bolt = PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon
         credits = record "credits" "[[\"Dan Frazier\"],[\"Christopher Rush\"]]"
+        drawn = record "LEA" "{\"numbers\":[\"161\"],\"artists\":[[1]]}" <> record "M10" "{oh no"
     S.withCorpusDir "bundled" [] $ \root -> do
       Directory.createDirectoryIfMissing True (root <> "/sticker-sheets")
       ByteString.writeFile (root <> "/printings.bundle") printings
       ByteString.writeFile (root <> "/first-printings.bundle") firsts
       ByteString.writeFile (root <> "/credits.bundle") credits
+      ByteString.writeFile (root <> "/printing-art.bundle") drawn
       registry <- Registry.bundledRegistry (DataRoot.MkDataRoot root) [] :: IO (Registry.Registry IO)
       Spec.assertEqWith s "a printing" (Registry.printingAt registry (at "LEA" "161")) (Just bolt)
       Spec.assertEqWith s "a card's first" (Registry.firstPrinted registry (Text.pack "Lightning Bolt")) (Just (at "LEA" "161", bolt))
-      Spec.assertEqWith s "the artists its credits name" (Seq.lookup 1 (PrintingTable.credits (Registry.printings registry))) (Just (Set.singleton (Text.pack "Christopher Rush")))
+      Spec.assertEqWith s "its artists" (Registry.artistsOf (at "LEA" "161") (PrintingTable.art (Registry.printings registry))) [Set.singleton (Text.pack "Christopher Rush")]
       Spec.assertEqWith s "no such set" (Registry.printingAt registry (at "M11" "149")) Nothing
       Spec.assertEqWith s "a set that does not decode" (Registry.printingAt registry (at "M10" "146")) Nothing
 

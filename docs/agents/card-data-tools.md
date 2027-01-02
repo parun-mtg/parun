@@ -51,9 +51,11 @@ throughout. Rules only: the incidents behind them are in git history.
   it after adding cards by hand. `script/ingest/printings.jq` over
   `AllPrintings.json` likewise regenerates `data/printings.json`, which a deck
   list's `(SET) NUMBER` suffix, what a card asks of a printing
-  (`Filter.Printed`, `Trait.Artist`) and a conjure from one expansion are read from; its header has the command. Then
+  (`Filter.Printed`) and a conjure from one expansion are read from; its header has the command. Then
   `script/ingest/printed-texts.jq` regenerates `data/printed-texts.json`, the
-  words printed on each, from the new table: the two must share a date. And
+  words printed on each, from the new table: the two must share a date. Who drew
+  each is `data/printing-art.json`, from `script/ingest/printing-art.jq`: it covers
+  every printing there is, so only a new dump changes it, never a new card. And
   `script/ingest/boosters.jq` rebuilds `data/boosters`, what each set's
   boosters hold, which gains a set once the pool has its every card. After
   adding a silver-bordered or acorn card, `script/ingest/un-cards.sh` marks it

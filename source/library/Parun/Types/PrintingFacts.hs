@@ -15,6 +15,8 @@ import qualified Parun.Types.Rarity as Rarity
 data PrintingFacts = MkPrintingFacts
   { rarity :: Rarity.Rarity,
     border :: PrintingBorder.PrintingBorder,
+    -- | PrintingEntry.watermark.
+    watermark :: Maybe Text.Text,
     marks :: Set.Set PrintingMark.PrintingMark,
     -- | Each face's artists in printed order, one set where all have the same.
     artists :: [Set.Set Text.Text],

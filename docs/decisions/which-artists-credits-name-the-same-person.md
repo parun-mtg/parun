@@ -17,7 +17,7 @@
 - **Rejected**: Each credit as it is printed, by which Erase, a Pete Venters
   card itself, would not match his others. Both faces of a double-faced card:
   only one is there to be seen.
-- **Site**: `script/ingest/printings.jq`'s `credit`, and
+- **Site**: `script/ingest/printing-art.jq`'s `credit`, and
   `Parun.Engine.Game.printingShowing`. Proved by the scenarios named
   `bursting-beebles-*`, `artful-looter-*` and `park-map-*`.
 - **Issue**: #16825.

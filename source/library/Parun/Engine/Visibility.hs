@@ -17,12 +17,16 @@ import qualified Parun.Engine.Shown as Shown
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.Audience as Audience
+import qualified Parun.Types.BecameAttached as BecameAttached
+import qualified Parun.Types.BecameTarget as BecameTarget
+import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
@@ -33,6 +37,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
@@ -95,10 +100,12 @@ revealedNow oid gs =
 -- the open (CR 400.2) is seen by everyone: a draw as the act alone (CR 121.1),
 -- a move only when everyone saw the card leave (CR 603.10a) or arrive, and a
 -- departure from the game only when everyone saw it leave. A triggered ability
--- is seen by its audience (triggerAudience).
+-- is seen by its audience (triggerAudience), and an entry that has one of its
+-- own by no one else (eventAudience).
 witnessed :: Viewpoint.Viewpoint -> LoggedEvent.LoggedEvent -> Visibility.Visibility
 witnessed viewpoint logged =
   visibleIf (viewpoint == Viewpoint.Everything) <> case LoggedEvent.event logged of
+    _ | not (maybe True (within viewpoint) (LoggedEvent.audience logged)) -> Visibility.Obscured
     GameEvent.Revealed _ -> Visibility.Visible
     GameEvent.KeptDrawUnrevealed {} -> Visibility.Visible
     GameEvent.Looked looked -> visibleIf (within viewpoint (Looked.audience looked))
@@ -207,6 +214,29 @@ triggerAudience controller source gs = do
       { TriggerAudience.seats = Set.union (Decide.privyTo controller gs) (Set.fromList (filter (seenBy . Viewpoint.Seat) (Game.stillPlaying gs))),
         TriggerAudience.name = Set.lookupMin (ProjectedCharacteristics.names (View.copiableCharacteristics source gs))
       }
+
+-- | CR 400.2: the only players told that this event happened to a card, where
+-- saying so would single one out in a hand: becoming a target, enchanted or no
+-- longer enchanted.
+eventAudience :: GameEvent.GameEvent -> GameState.GameState -> Maybe (Set.Set PlayerId.PlayerId)
+eventAudience event gs = case event of
+  GameEvent.BecameTarget became -> recipientAudience (BecameTarget.targeted became) gs
+  GameEvent.BecameAttached became -> recipientAudience (BecameAttached.host became) gs
+  GameEvent.BecameUnattached became -> recipientAudience (BecameUnattached.host became) gs
+  _ -> Nothing
+
+-- | CR 400.2: the only players told which object a target or a host is, Nothing
+-- for no limit: of a card in a hidden zone, its owner and whoever sees it there;
+-- of one that has left it, its owner
+-- (docs/decisions/whether-targeting-a-card-in-a-hand-reveals-it.md).
+recipientAudience :: Recipient.Recipient -> GameState.GameState -> Maybe (Set.Set PlayerId.PlayerId)
+recipientAudience recipient gs = do
+  oid <- Recipient.objectOf recipient
+  (zone, owner) <- Game.liveOrLastKnown (\obj -> (Object.zone obj, Object.owner obj)) (\known -> (LastKnown.zone known, LastKnown.owner known)) oid gs
+  Monad.guard (Game.isHiddenZone zone && sees Viewpoint.Public oid gs /= Visibility.Visible)
+  let seats = Set.union (Decide.privyTo owner gs) (Set.fromList (filter (\pid -> sees (Viewpoint.Seat pid) oid gs == Visibility.Visible) (Game.stillPlaying gs)))
+  -- Forced: the log would keep a thunk, and this state with it.
+  seq seats (pure seats)
 
 -- | CR 400.2.
 seenByEveryone :: ObjectId.ObjectId -> GameState.GameState -> Bool

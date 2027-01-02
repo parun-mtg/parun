@@ -116,6 +116,13 @@ spec s = Spec.describe s "Parun.Codec.Pool" $ do
       Pool.codec
       Pool.CardsInAnte
       " {\"type\":\"CardsInAnte\"} "
+  -- CR 402.1: nullary, being the chooser's own alone.
+  Spec.it s "CardsInHand" $
+    CommonSpec.assertCodec
+      s
+      Pool.codec
+      Pool.CardsInHand
+      " {\"type\":\"CardsInHand\"} "
   -- The battlefield and CR 404.1's graveyard in one slot, so the graveyard half's
   -- scope is what the payload carries.
   Spec.it s "CreaturesAndCardsInGraveyard" $

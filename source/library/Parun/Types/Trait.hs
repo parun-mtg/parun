@@ -38,4 +38,6 @@ data Trait
     Artist
   | -- | The illustration of the printing it is, a land's alone; none with an art sticker on it (CR 123.9).
     Illustration
+  | -- | Its printing's watermark, no characteristic (CR 109.3).
+    Watermark
   deriving (Eq, Ord, Show)

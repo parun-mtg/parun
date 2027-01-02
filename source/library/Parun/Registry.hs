@@ -29,9 +29,12 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Card as Card
+import qualified Parun.Codec.PrintingArt as PrintingArt.Codec
 import qualified Parun.Codec.PrintingIdentity as PrintingIdentity.Codec
 import qualified Parun.Codec.PrintingTable as PrintingTable.Codec
+import qualified Parun.Codec.SetArt as SetArt.Codec
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
@@ -50,11 +53,13 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingArt as PrintingArt
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Rarity as Rarity
+import qualified Parun.Types.SetArt as SetArt
 import qualified Parun.Types.StickerSheet as StickerSheet
 
 -- Nothing says only that no card has that name, and the caller supplied the
@@ -104,7 +109,8 @@ rootIn :: DataRoot.DataRoot -> FilePath
 rootIn dataRoot = DataRoot.unwrap dataRoot <> "/cards"
 
 -- The registry parun ships: 'registryOver' the cards 'loadRoot' read from
--- 'rootIn' the data directory, knowing the printings its printings.json holds
+-- 'rootIn' the data directory, knowing the printings its printings.json holds,
+-- drawn as its printing-art.json says,
 -- and the sheets its sticker-sheets does. Taking the cards loaded lets a
 -- caller that also reads them, the test suite's lints, share each file's one
 -- parse with it.
@@ -113,7 +119,8 @@ defaultRegistry dataRoot loaded = do
   let path = printingsPath dataRoot
   table <- loadPrintings path
   known <- either (failing . (,) path) pure table
-  withShippedSheets dataRoot (withPrintings known (registryOver (rootIn dataRoot) loaded))
+  art <- loadTable PrintingArt.Codec.codec (artPath dataRoot) >>= either (failing . (,) (artPath dataRoot)) pure
+  withShippedSheets dataRoot (withPrintings known {PrintingTable.art = art} (registryOver (rootIn dataRoot) loaded))
 
 -- | 'defaultRegistry' from the bundles the web client ships
 -- (script/bundle-data.js) in place of printings.json: each set's printings are
@@ -124,10 +131,15 @@ bundledRegistry dataRoot loaded = do
   sets <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/printings.bundle")
   firsts <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/first-printings.bundle")
   credits <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/credits.bundle")
+  drawn <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/printing-art.bundle")
   let known =
         PrintingTable.empty
           { PrintingTable.printings = Bundle.orEmpty (Bundle.table PrintingTable.Codec.setCodec sets),
-            PrintingTable.credits = Foldable.fold (Bundle.orEmpty (Bundle.table PrintingTable.Codec.creditsCodec credits))
+            PrintingTable.art =
+              PrintingArt.MkPrintingArt
+                { PrintingArt.credits = Foldable.fold (Bundle.orEmpty (Bundle.table PrintingArt.Codec.creditsCodec credits)),
+                  PrintingArt.sets = Map.mapMaybe (either (const Nothing) Just) (Bundle.table SetArt.Codec.codec drawn)
+                }
           }
       found = Bundle.table PrintingIdentity.Codec.codec firsts
       first key = do
@@ -189,11 +201,26 @@ printedAs table card identity entry =
           PrintingFacts.MkPrintingFacts
             { PrintingFacts.rarity = PrintingEntry.rarity entry,
               PrintingFacts.border = PrintingEntry.border entry,
+              PrintingFacts.watermark = PrintingEntry.watermark entry,
               PrintingFacts.marks = PrintingEntry.marks entry,
-              PrintingFacts.artists = fmap (\place -> Maybe.fromMaybe Set.empty (Natural.Extra.toInt place >>= flip Seq.lookup (PrintingTable.credits table))) (PrintingEntry.artists entry),
-              PrintingFacts.illustrations = PrintingEntry.illustrations entry
+              PrintingFacts.artists = artistsOf identity (PrintingTable.art table),
+              PrintingFacts.illustrations = illustrationsOf identity (PrintingTable.art table)
             }
     }
+
+-- | Each face's artists, as PrintingFacts.artists has them.
+artistsOf :: PrintingIdentity.PrintingIdentity -> PrintingArt.PrintingArt -> [Set.Set Text.Text]
+artistsOf identity art =
+  let credited place = Maybe.fromMaybe Set.empty (Natural.Extra.toInt place >>= flip Seq.lookup (PrintingArt.credits art))
+   in fmap credited (facesOf SetArt.artists identity art)
+
+-- | Each face's illustration, as PrintingFacts.illustrations has them.
+illustrationsOf :: PrintingIdentity.PrintingIdentity -> PrintingArt.PrintingArt -> [Natural.Natural]
+illustrationsOf = facesOf SetArt.illustrations
+
+facesOf :: (SetArt.SetArt -> Map.Map Text.Text [Natural.Natural]) -> PrintingIdentity.PrintingIdentity -> PrintingArt.PrintingArt -> [Natural.Natural]
+facesOf part (PrintingIdentity.MkPrintingIdentity set number) art =
+  Maybe.fromMaybe [] (Map.lookup set (PrintingArt.sets art) >>= Map.lookup number . part)
 
 -- | How rare this printing is, if the table says.
 rarityAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe Rarity.Rarity
@@ -216,6 +243,10 @@ sheetsBySlug = fmap Map.fromList . traverse (\(file, parsed) -> either (Left . (
 -- Where the shipped printing table is, script/ingest/printings.jq's output.
 printingsPath :: DataRoot.DataRoot -> FilePath
 printingsPath dataRoot = DataRoot.unwrap dataRoot <> "/printings.json"
+
+-- Where who drew each printing is, script/ingest/printing-art.jq's output.
+artPath :: DataRoot.DataRoot -> FilePath
+artPath dataRoot = DataRoot.unwrap dataRoot <> "/printing-art.json"
 
 -- The registry parun ships, its cards read from the data directory
 -- ('defaultRegistry' over 'loadRoot'), and their characteristics from the same
@@ -269,11 +300,15 @@ withCharacteristics root several loaded read' registry =
 
 -- The printing table a file holds.
 loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
-loadPrintings path = do
+loadPrintings = loadTable PrintingTable.Codec.codec
+
+-- What a table's file holds.
+loadTable :: Codec.Codec a -> FilePath -> IO (Either Text.Text a)
+loadTable codec path = do
   bytes <- ByteString.readFile path
   pure $ do
     contents <- Encoding.Extra.decodeUtf8 bytes
-    Common.parse contents >>= Codec.decode PrintingTable.Codec.codec
+    Common.parse contents >>= Codec.decode codec
 
 -- A registry over a directory of one-card-per-file JSON, read once, here:
 -- 'registryOver' what 'loadRoot' reads.
