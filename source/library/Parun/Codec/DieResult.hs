@@ -3,6 +3,7 @@
 module Parun.Codec.DieResult where
 
 import qualified Data.Typeable as Typeable
+import qualified Parun.Codec.RollCause as RollCause
 import qualified Parun.Codec.RollReading as RollReading
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -21,3 +22,4 @@ codec player =
       <*> Fields.required "result" Common.natural DieResult.result
       <*> Fields.defaulted "reading" RollReading.Type.FinalResult RollReading.codec DieResult.reading
       <*> Fields.defaulted "nth" Nothing (Common.maybe Common.natural) DieResult.nth
+      <*> Fields.defaulted "cause" Nothing (Common.maybe RollCause.codec) DieResult.cause

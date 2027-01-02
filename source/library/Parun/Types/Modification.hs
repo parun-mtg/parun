@@ -43,6 +43,7 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TextBoxMove as TextBoxMove
 
 -- | Continuous-effect specifications, classified by layer. `ability` is always
 -- Parun.Types.GrantedAbility: naming it here would be a module cycle.
@@ -149,12 +150,14 @@ data Modification ability
   | ChangeWord ChangeWord.ChangeWord -- layer 3, CR 612
   | -- | Layer 3, CR 612.2: every colour word becomes the one chosen for this effect's source.
     ChosenColorWord
-  | -- | Layer 3, CR 613.1c / 612.5: the two objects affected exchange their text boxes.
+  | -- | Layer 3, CR 613.1c / 612.5: the objects affected exchange their text boxes, or lose them.
     --
-    -- One effect makes both rewrites, CR 611.2c having frozen the set at two
-    -- ids; ContinuousEffect.textBoxes holds what each side receives, taken as
-    -- it began.
-    ExchangeTextBoxes
+    -- One effect makes every rewrite, CR 611.2c having frozen the set;
+    -- ContinuousEffect.textBoxes holds what each object receives, taken as it
+    -- began.
+    MoveTextBoxes TextBoxMove.TextBoxMove
+  | -- | Layer 3, CR 613.1c: has the text box of each card exiled with the source beside its own.
+    HasExiledTextBoxes
   | -- | Layer 3, CR 613.1c / 612.7: also has the name of every card whose face matches the filter.
     AddNamesMatching (Filter.Filter Keyword.Keyword)
   | -- | Layer 3, CR 613.1c / 612.6: has the full text of the top card of a graveyard.
@@ -184,6 +187,15 @@ data Modification ability
     AssignCombatDamageAs CombatDamageObligation.CombatDamageObligation CombatDamageOption.CombatDamageOption
   | -- | CR 701.15b: goaded by this player; card data writes Nothing, for the source's controller.
     Goaded (Maybe PlayerId.PlayerId)
+  | -- | CR 101.2 / 701.15a: can't be goaded; a goad already on it stays (Parun.Engine.Goad).
+    CantBeGoaded
+  | -- | CR 611.3a: gains what the matching attachments of this effect's source confer on their host.
+    --
+    -- What is conferred is a static ability's effect on "equipped creature"
+    -- (docs/decisions/which-bonuses-the-kami-knight-shares.md). The host is not
+    -- this ability's to name: Parun.Engine.Projection widens the attachment's
+    -- own affected set (Affected.SharedByHost).
+    SharesBonuses (Filter.Filter Keyword.Keyword)
   | -- | CR 702.184c / 702.179d: while its controller controls it, that player has the grant.
     GrantsController ControllerGrant.ControllerGrant
   | -- | CR 613.11: counts toward each named keyword that taps it, on a match, as the TapCount says.

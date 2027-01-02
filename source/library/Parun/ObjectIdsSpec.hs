@@ -172,6 +172,7 @@ samples =
          Response.ChoseTargets (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.fromList recipients)),
          Response.Searched [o2, o1],
          Response.CastWhileSearched (Just (o1, name, Facing.FaceUp)),
+         Response.ActivatedWhileSearching (Just o1),
          Response.ChoseCopyTarget (Just o1),
          Response.ChoseRevealOnEntry (Just o1),
          Response.ChoseDredge (Just (o1, 2)),
@@ -236,6 +237,7 @@ actions =
     Action.MakeLaterPayment o1 (Timestamp.MkTimestamp 9),
     Action.PerformAsASorcery o1,
     Action.Motivate o1,
+    Action.SuperHaste o1,
     Action.RerollShownDie o1 o2
   ]
 

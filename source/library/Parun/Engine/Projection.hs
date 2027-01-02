@@ -211,6 +211,7 @@ import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextBox as TextBox
+import qualified Parun.Types.TextBoxMove as TextBoxMove
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Trait as Trait
@@ -221,6 +222,7 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.WithCounters as WithCounters
@@ -281,7 +283,8 @@ layer m = case m of
   Modification.ChangeWord {} -> Layer.Text
   Modification.ChosenColorWord -> Layer.Text
   -- CR 613.1c: CR 612.5 is a text-changing effect.
-  Modification.ExchangeTextBoxes -> Layer.Text
+  Modification.MoveTextBoxes _ -> Layer.Text
+  Modification.HasExiledTextBoxes -> Layer.Text
   Modification.AddNamesMatching _ -> Layer.Text
   Modification.SetName _ -> Layer.Text
   Modification.InsertNameWords _ -> Layer.Text
@@ -309,6 +312,11 @@ layer m = case m of
   Modification.IncreaseCost _ -> Layer.Rules
   Modification.LoyaltyIs _ -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules
+  -- CR 613.11: a rule about a designation. Marked a layer early, so that it is
+  -- read before any static ability's Goaded.
+  Modification.CantBeGoaded -> Layer.Ability
+  -- CR 613.11: it moves other effects' affected sets and writes nothing itself.
+  Modification.SharesBonuses _ -> Layer.Rules
   Modification.LethalDamage _ -> Layer.Rules
   -- CR 613.11: goaded is a designation (CR 701.15b), not a characteristic.
   Modification.Goaded _ -> Layer.Rules
@@ -331,6 +339,9 @@ admittingKeyword gs m oids = case m of
   Modification.GainKeyword k -> filter (\oid -> not (barred (PC.barredKeywords (project oid gs)) k)) oids
   -- Unproven: no board bars a keyword Quicksilver Elemental borrows.
   Modification.GainLentKeyword lent -> filter (\oid -> not (barred (PC.barredKeywords (project oid gs)) (LentKeyword.keyword lent))) oids
+  -- CR 101.2 / 701.15a
+  -- (the-kami-knight-keeps-kang-suspicious-captain-from-goading).
+  Modification.Goaded _ -> filter (\oid -> not (PC.cantBeGoaded (project oid gs))) oids
   _ -> oids
 
 -- CR 613.1f: does this layer 6 modification give an ability? Every one does but
@@ -345,6 +356,7 @@ givesAbility m = case m of
   Modification.CantHaveKeyword _ -> False
   Modification.CantHaveAbilities _ -> False
   Modification.GrantsController _ -> False
+  Modification.CantBeGoaded -> False
   _ -> layer m == Layer.Ability
 
 -- CR 612.1: the word swaps a modification makes, read off its SOURCE where the
@@ -420,6 +432,7 @@ losingAbilities loses pc =
           PC.characteristicPT = if nonMana then Nothing else PC.characteristicPT pc,
           PC.characteristicColors = if nonMana then Nothing else PC.characteristicColors pc,
           PC.countsAsNamedFor = wiped (PC.countsAsNamedFor pc),
+          PC.countsAsCreatures = if nonMana then Nothing else PC.countsAsCreatures pc,
           PC.activatedAbilities = filter (not . loses . ManaAbility.activatedKind) (PC.activatedAbilities pc),
           PC.replacementEffects = wiped (PC.replacementEffects pc),
           PC.triggeredAbilities = filter (not . loses . ManaAbility.triggeredKind) (PC.triggeredAbilities pc),
@@ -539,6 +552,20 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
             if Keyword.qualityAdmitsNothing baked || barred (PC.barredKeywords receiver) baked
               then receiver
               else receiver {PC.keywords = Map.insertWith (+) baked 1 (PC.keywords receiver)}
+      -- CR 612.5: these text boxes join this one. What they define apart (CR
+      -- 604.3) is the last added's whichever effect applies last
+      -- (phoebe-with-a-seraph-s-text-is-sized-by-the-text-box-added-last).
+      besides texts =
+        let joined = Foldable.foldl' (flip View.withTextBox) pc texts
+            -- Dated by the ability that gives them, not by the effect applying
+            -- now: its own, or the full text's that brought it (CR 613.7a).
+            saying = fmap fst (filter (View.hasExiledTextBoxes . snd) (View.stampedStaticsOf oid gs)) <> Foldable.toList (View.fullTextSince oid gs)
+            exiled = case saying of
+              since : _ | Foldable.any View.hasExiledTextBoxes (PC.staticAbilities joined) -> View.exiledTextBoxes since oid gs
+              _ -> []
+            standing = View.sinceFullText (PC.hasFullText pc) oid gs (Game.textBoxesBeside oid gs)
+            inOrder = View.inOrderAdded (fmap (\added -> (fst added, added)) standing <> exiled)
+         in View.definedBy (fmap (TextBox.text . snd . snd) inOrder) joined
    in keepingBarred $ case m of
         -- CR 613.1f: two grants of the same keyword count twice.
         -- Keyword.grantedBy bakes the granter, its entry choices, its
@@ -934,16 +961,18 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 612.1 / 612.2, the colour word read off the source's choice
         -- (wordSwapsOf). An unchosen source changes nothing.
         Modification.ChosenColorWord -> applyWordSwaps (wordSwapsOf src gs m) pc
-        -- CR 612.5: this object's text box becomes the one the exchange took
-        -- for it as it began (exchangedTextBoxes), so nothing that later
-        -- changes the other object's reaches it. CR 707.2: the copiable values
-        -- are untouched
+        -- CR 612.5: this object's text box becomes the one the effect took for
+        -- it as it began (movedTextBoxes), or is joined by it, so nothing that
+        -- later changes the other object's reaches it. CR 707.2: the copiable
+        -- values are untouched
         -- (data/scenarios/projection/cr-707-2-a-clone-of-an-exchanged-creature-copies-the-printed-text.json).
-        Modification.ExchangeTextBoxes -> case Map.lookup oid =<< boxesStampedAt stamp gs of
+        Modification.MoveTextBoxes _ -> case Map.lookup oid =<< boxesStampedAt stamp gs of
           Nothing -> pc
-          Just box ->
-            let from = Foldable.foldl' (\p swap -> applyWordSwaps [swap] p) (TextBox.text box) (TextBox.wordChanges box)
-             in exchangeTextBoxFrom from pc
+          Just box
+            | TextBox.beside box -> besides [TextBox.text box]
+            | otherwise -> exchangeTextBoxFrom (Foldable.foldl' (\p swap -> applyWordSwaps [swap] p) (TextBox.text box) (TextBox.wordChanges box)) pc
+        -- CR 607.2a: read live, and off the cards' copiable values (CR 707.2).
+        Modification.HasExiledTextBoxes -> besides (fmap (TextBox.text . snd . snd) (View.exiledTextBoxes stamp src gs))
         -- CR 612.6: the top card's copiable values are what is read (CR 707.2),
         -- and the extra text the card writes beside it lands in the same step,
         -- so it is text (CR 612.3) rather than a layer-6 grant. A graveyard
@@ -1046,14 +1075,25 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 607.2e: a bare marker, read as a card is put into exile.
         Modification.NotesExiled ->
           pc {PC.notesExiled = True}
+        -- CR 101.2: a marker, read by the Goaded arm below, `admittingKeyword`
+        -- and Parun.Engine.Goad.goadable.
+        Modification.CantBeGoaded ->
+          pc {PC.cantBeGoaded = True}
+        -- Read where effects are gathered (`sharingBonuses`).
+        Modification.SharesBonuses _ -> pc
         -- CR 120.6 / 704.5g: a marker, read wherever lethal damage is.
         Modification.LethalDamage reading ->
           pc {PC.lethalDamage = Set.insert reading (PC.lethalDamage pc)}
         -- CR 701.15b: goaded by the seat freezeQuantities baked at resolution,
         -- or, for a static ability, by the source's controller. A second goad
         -- by the same player does nothing (CR 701.15d).
-        Modification.Goaded goader ->
-          pc {PC.goadedBy = Foldable.foldr Set.insert (PC.goadedBy pc) (Foldable.asum [goader, View.controllerOf src gs])}
+        --
+        -- CR 101.2: under CantBeGoaded a static ability's goad, the one with no
+        -- seat baked, is none; a resolution's was there first or was never
+        -- stored (`admitting`).
+        Modification.Goaded goader
+          | PC.cantBeGoaded pc, Maybe.isNothing goader -> pc
+          | otherwise -> pc {PC.goadedBy = Foldable.foldr Set.insert (PC.goadedBy pc) (Foldable.asum [goader, View.controllerOf src gs])}
 
 -- CR 201.5a: the granter's id (Binding.grantingPermanent) baked into every
 -- Filter and clause condition of an ability it grants, however deep. By id, so
@@ -1282,6 +1322,8 @@ cardTypesAfter m types = case m of
   Modification.LoyaltyIs _ -> types
   Modification.ExchangeCounterBonuses -> types
   Modification.NotesExiled -> types
+  Modification.CantBeGoaded -> types
+  Modification.SharesBonuses _ -> types
   Modification.LethalDamage _ -> types
   Modification.Goaded _ -> types
   Modification.LandSubtype {} -> types
@@ -1298,7 +1340,8 @@ cardTypesAfter m types = case m of
   -- Every word it writes is a colour word.
   Modification.ChosenColorWord -> types
   -- CR 612.1 / 612.5: the text box moves and the type line does not.
-  Modification.ExchangeTextBoxes -> types
+  Modification.MoveTextBoxes _ -> types
+  Modification.HasExiledTextBoxes -> types
   Modification.AddNamesMatching _ -> types
   Modification.SetName _ -> types
   Modification.InsertNameWords _ -> types
@@ -1312,31 +1355,46 @@ cardTypesAfter m types = case m of
   Modification.SetController _ -> types
   Modification.SetControllerToSource _ -> types
 
--- CR 612.5: the text boxes the stored exchange timestamped `stamp` took, by the
--- object each went to; Nothing where no exchange has that timestamp.
+-- CR 612.5: the text boxes the stored effect timestamped `stamp` took, by the
+-- object each went to; Nothing where no such effect has that timestamp.
 boxesStampedAt :: Timestamp.Timestamp -> GameState.GameState -> Maybe (Map.Map ObjectId.ObjectId TextBox.TextBox)
 boxesStampedAt stamp gs = ContinuousEffect.textBoxes =<< Foldable.find ((== stamp) . ContinuousEffect.timestamp) (StoredEffects.continuousEffects (GameState.stored gs))
 
--- CR 612.5: the text boxes an exchange beginning now puts on `objs`, each
--- object's under the other's id. Nothing for any other effect, and where the
--- set is not two objects (Exchange of Words' ruling).
+-- CR 612.5: the text boxes an effect of `src` beginning now puts on objects,
+-- by the object each goes to. An exchange puts each of `objs`' on the other,
+-- and nothing where the set is not two objects (Exchange of Words' ruling). A
+-- steal leaves each of them none and joins it to `src`'s, where that is still
+-- on the battlefield (CR 101.3); `src` taking its own changes nothing. Nothing
+-- for any other effect.
 --
 -- Taken with the word changes CR 613.7 has applied to each, a temporary one
--- included, and kept until the exchange ends
+-- included, and kept until the effect ends
 -- (docs/decisions/an-exchanged-text-box-stays-as-the-exchange-took-it.md).
-exchangedTextBoxes :: Rewrite.Modification -> [ObjectId.ObjectId] -> GameState.GameState -> Maybe (Map.Map ObjectId.ObjectId TextBox.TextBox)
-exchangedTextBoxes m objs gs = case (m, objs) of
-  (Modification.ExchangeTextBoxes, [a, b]) ->
-    let cands = gather gs
-        boxOf oid =
-          TextBox.MkTextBox
-            { TextBox.holder = maybe oid (TextBox.holder . snd) (Game.textBoxOn oid gs),
-              TextBox.acquisition = maybe (Game.acquisitionOf oid gs) (TextBox.acquisition . snd) (Game.textBoxOn oid gs),
-              TextBox.text = printedTextOf oid gs,
-              TextBox.wordChanges = PC.wordChanges (fst (projectDeciding (<= Layer.Text) cands oid gs))
-            }
-     in Just (Map.fromList [(a, boxOf b), (b, boxOf a)])
-  _ -> Nothing
+movedTextBoxes :: ObjectId.ObjectId -> Rewrite.Modification -> [ObjectId.ObjectId] -> GameState.GameState -> Maybe (Map.Map ObjectId.ObjectId TextBox.TextBox)
+movedTextBoxes src m objs gs =
+  let cands = gather gs
+      boxOf oid =
+        let pc = fst (projectDeciding (<= Layer.Text) cands oid gs)
+         in TextBox.MkTextBox
+              { TextBox.holder = maybe oid (TextBox.holder . snd) (Game.textBoxOn oid gs),
+                TextBox.acquisition = maybe (Game.acquisitionOf oid gs) (TextBox.acquisition . snd) (Game.textBoxOn oid gs),
+                TextBox.text = printedTextOf oid gs,
+                TextBox.wordChanges = PC.wordChanges pc,
+                TextBox.marks = Maybe.fromMaybe (View.printedTextMarks oid gs) (View.textMarksOf oid pc gs),
+                TextBox.beside = False
+              }
+      emptied box = box {TextBox.text = View.noCharacteristics, TextBox.wordChanges = [], TextBox.marks = Set.empty}
+      -- The word changes go into the text, which later ones reach as part of one
+      -- text box.
+      joining box = box {TextBox.text = Foldable.foldl' (\p swap -> applyWordSwaps [swap] p) (TextBox.text box) (TextBox.wordChanges box), TextBox.wordChanges = [], TextBox.beside = True}
+   in case (m, objs) of
+        (Modification.MoveTextBoxes TextBoxMove.Exchange, [a, b]) -> Just (Map.fromList [(a, boxOf b), (b, boxOf a)])
+        (Modification.MoveTextBoxes TextBoxMove.Steal, [victim])
+          | victim /= src ->
+              let box = boxOf victim
+                  gained = if Set.member src (GameState.battlefield gs) then Map.singleton src (joining box) else Map.empty
+               in Just (Map.insert victim (emptied box) gained)
+        _ -> Nothing
 
 -- CR 612.5: replace every text-box characteristic of `pc` with `from`'s. The
 -- name, mana cost, colour, type line and P/T box are untouched, unlike CR
@@ -1346,6 +1404,9 @@ exchangedTextBoxes m objs gs = case (m, objs) of
 -- the word changes CR 613.7 applied to `from`'s text before this effect are
 -- part of the text that moves, and textChangesAffecting reads the list back for
 -- the gather.
+--
+-- A power or toughness the incoming ability leaves undefined stays this
+-- object's (View.definedOver).
 --
 -- The four ability lists no other layer writes move here too, though an
 -- exchange's are gathered from the text box through
@@ -1367,9 +1428,7 @@ exchangeTextBoxFrom from pc =
       PC.castingPermissions = PC.castingPermissions from,
       PC.actsBeforeGame = PC.actsBeforeGame from,
       -- CR 604.3: a characteristic-defining ability is printed in the text box.
-      -- Unproven: the one producer's test board uses two literal
-      -- power/toughness boxes.
-      PC.characteristicPT = PC.characteristicPT from,
+      PC.characteristicPT = fmap (View.definedOver pc {PC.characteristicPT = Nothing}) (PC.characteristicPT from),
       PC.textChangedKeywords = PC.keywords from,
       -- Unproven: a payment is asked about as the permanent enters, before an
       -- exchange can reach it.
@@ -1383,7 +1442,8 @@ exchangeTextBoxFrom from pc =
       PC.circled = PC.circled from,
       PC.textSymbols = PC.textSymbols from,
       PC.characteristicColors = PC.characteristicColors from,
-      PC.countsAsNamedFor = PC.countsAsNamedFor from
+      PC.countsAsNamedFor = PC.countsAsNamedFor from,
+      PC.countsAsCreatures = PC.countsAsCreatures from
     }
 
 -- CR 612.6: `from`'s full text over `pc`: its text box as exchangeTextBoxFrom
@@ -1398,7 +1458,8 @@ exchangeTextBoxFrom from pc =
 fullTextFrom :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 fullTextFrom from pc =
   (exchangeTextBoxFrom from pc)
-    { PC.names = PC.names from,
+    { PC.characteristicPT = PC.characteristicPT from,
+      PC.names = PC.names from,
       PC.manaCost = Foldable.asum [PC.manaCost from, PC.manaCost pc],
       PC.manaValue = maybe (PC.manaValue pc) (const (PC.manaValue from)) (PC.manaCost from),
       PC.colors = PC.colors from,
@@ -1499,6 +1560,7 @@ setLandSubtypeTo types s pc
           PC.characteristicPT = Nothing,
           PC.characteristicColors = Nothing,
           PC.countsAsNamedFor = Set.empty,
+          PC.countsAsCreatures = Nothing,
           PC.activatedAbilities = [],
           PC.replacementEffects = [],
           PC.triggeredAbilities = [],
@@ -1622,13 +1684,13 @@ affectsOn = affectsOnFramed id
 
 -- affectsOn through affectsFramed's `frame`.
 affectsOnFramed :: (Filter.Context -> Filter.Context) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [View.ControlGrant] -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> GameState.GameState -> Bool
-affectsOnFramed frame pcs grants source oid a gs = affectsFramed frame grants (fullViewGiven pcs grants gs) source oid a (projectGiven pcs oid gs) gs
+affectsOnFramed frame pcs grants source oid a gs = affectsFramed frame grants (fullViewGiven pcs grants gs) source oid (sharedOutsideLayers pcs gs source a) (projectGiven pcs oid gs) gs
 
 -- affects for a caller asking about ONE object under many sources: the
 -- object's projection is the caller's, taken once, and the grant walk is shared
 -- across the sources.
 affectsUnder :: [View.ControlGrant] -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.ProjectedCharacteristics -> GameState.GameState -> Bool
-affectsUnder grants source oid a partial gs = affectsWith grants (fullViewGiven Map.empty grants gs) source oid a partial gs
+affectsUnder grants source oid a partial gs = affectsWith grants (fullViewGiven Map.empty grants gs) source oid (sharedOutsideLayers Map.empty gs source a) partial gs
 
 -- affects with the reader for the objects a filter reaches past the candidate:
 -- an ATTACHED candidate's host and the permanents attached TO a candidate (CR
@@ -1681,6 +1743,7 @@ namesHost a =
         Affected.Attached -> False
         Affected.AttachedPlayerControls _ -> False
         Affected.PlayedThisWay _ -> False
+        Affected.SharedByHost {} -> False
 
 -- affectsFramed with the candidate's reads supplied: its characteristics view
 -- (the controller inside it), whether it is on the battlefield, and whether it
@@ -1768,6 +1831,21 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
         -- CR 611.3d: a rider, applied by storing it (Event.permissionRiders) and never
         -- derived, so a projection's own read of the template names nothing.
         Affected.PlayedThisWay _ -> False
+        -- CR 303.4m / 611.3a: the host as its own affected set says, and, where
+        -- that set holds the host, each permanent the host shares with, "other"
+        -- and "you" being the host's. All three are judged at the candidate's
+        -- depth, so every layer's part is shared in its own layer and at its own
+        -- timestamp (CR 613.7a).
+        Affected.SharedByHost attachment hosted others ->
+          onBattlefield && case Game.hostOf source gs of
+            Nothing -> False
+            Just host
+              | host == oid -> inReach && matchesOnBattlefield hosted
+              | otherwise ->
+                  let matching f o = maybe False (\v -> Filter.matches framedContext v f) (peers o)
+                   in matching attachment source
+                        && matching hosted host
+                        && affectsCandidate id grants peers host oid (Affected.Matching others) view onBattlefield (View.inSourceRangeGiven grants host oid gs) gs
 
 -- The Filter.Context an affected set is matched through: CR 109.5's "you" is
 -- the source's controller, and CR 607.2d's link puts the source's choices
@@ -2534,7 +2612,8 @@ freezeQuantities viewOf gs announcedOn source context m =
             <$> Game.choiceWithLastKnown Chosen.Colors (Game.readingAcquisition announcedOn source gs source) source gs
         Modification.SwitchPowerToughness -> Just m
         Modification.FixPowerToughness {} -> Just m
-        Modification.ExchangeTextBoxes -> Just m
+        Modification.MoveTextBoxes _ -> Just m
+        Modification.HasExiledTextBoxes -> Just m
         Modification.AddNamesMatching _ -> Just m
         -- Nothing frozen: no resolution stores a chosen name.
         Modification.SetName _ -> Just m
@@ -2550,6 +2629,8 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.LoyaltyIs _ -> Just m
         Modification.ExchangeCounterBonuses -> Just m
         Modification.NotesExiled -> Just m
+        Modification.CantBeGoaded -> Just m
+        Modification.SharesBonuses _ -> Just m
         Modification.LethalDamage _ -> Just m
         -- CR 701.15b / 608.2h: the goader is the resolving ability's
         -- controller, fixed now so a goad outliving its source keeps it
@@ -2605,7 +2686,8 @@ quantitiesOf m = case m of
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
   Modification.FixPowerToughness {} -> []
-  Modification.ExchangeTextBoxes -> []
+  Modification.MoveTextBoxes _ -> []
+  Modification.HasExiledTextBoxes -> []
   Modification.AddNamesMatching _ -> []
   Modification.SetName _ -> []
   Modification.InsertNameWords _ -> []
@@ -2621,6 +2703,8 @@ quantitiesOf m = case m of
     LoyaltyMeasure.Permanents counted -> [countedLoyalty counted]
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
+  Modification.CantBeGoaded -> []
+  Modification.SharesBonuses _ -> []
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
 
@@ -2674,7 +2758,8 @@ referenceQuery m = case m of
   Modification.ChosenColor _ -> Nothing
   Modification.SwitchPowerToughness -> Nothing
   Modification.FixPowerToughness {} -> Nothing
-  Modification.ExchangeTextBoxes -> Nothing
+  Modification.MoveTextBoxes _ -> Nothing
+  Modification.HasExiledTextBoxes -> Nothing
   Modification.AssignCombatDamage _ -> Nothing
   Modification.GrantsController _ -> Nothing
   Modification.TapsCounting {} -> Nothing
@@ -2684,6 +2769,8 @@ referenceQuery m = case m of
   Modification.LoyaltyIs _ -> Nothing
   Modification.ExchangeCounterBonuses -> Nothing
   Modification.NotesExiled -> Nothing
+  Modification.CantBeGoaded -> Nothing
+  Modification.SharesBonuses _ -> Nothing
   Modification.LethalDamage _ -> Nothing
   Modification.Goaded _ -> Nothing
 
@@ -2767,7 +2854,8 @@ setsLandSubtype m = case m of
   Modification.ModifyPowerToughness {} -> False
   Modification.SwitchPowerToughness -> False
   Modification.FixPowerToughness {} -> False
-  Modification.ExchangeTextBoxes -> False
+  Modification.MoveTextBoxes _ -> False
+  Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
   Modification.InsertNameWords _ -> False
@@ -2783,6 +2871,8 @@ setsLandSubtype m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.CantBeGoaded -> False
+  Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -2908,7 +2998,7 @@ textChangesGiven statics oid gs =
       reaches c = affectsGiven (baseView gs) (gSource c) oid (gAffected c) (View.copiableCharacteristics oid gs) gs
       swapping = filter (\c -> not (Foldable.null (swapsOf c)) && reaches c) candidates
       exchanges c = case (gModification c, gAffected c) of
-        (Modification.ExchangeTextBoxes, Affected.TheseObjects pair) -> Set.member oid pair
+        (Modification.MoveTextBoxes _, Affected.TheseObjects held) -> Set.member oid held
         _ -> False
       pairsOf :: [ChangeWord.ChangeWord] -> [(TextWord.TextWord, TextWord.TextWord)]
       pairsOf = fmap (\c -> (ChangeWord.from c, ChangeWord.to c))
@@ -2945,7 +3035,7 @@ printedTextOf oid gs =
       asPrinted = gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = fmap unworded (StoredEffects.continuousEffects (GameState.stored gs))}}
    in if fullText
         then fst (projectDecidingFrom View.controlGrants noncreaturePT textBoxSeed (<= Layer.Text) (filter keepsWords (gather gs)) oid asPrinted)
-        else maybe (textBoxSeed oid gs) (TextBox.text . snd) (Game.textBoxOn oid gs)
+        else View.withTextBoxes (fmap (TextBox.text . snd) (View.addedTextBoxes oid gs)) (maybe (textBoxSeed oid gs) (TextBox.text . snd) (Game.textBoxOn oid gs))
 
 -- CR 113.2c: which triggered ability a memory of one is kept under: the
 -- acquisition it came with, since an ability copied again is a new one
@@ -3022,11 +3112,11 @@ textChangeStaticsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty
 textChangeStaticsGiven functioning sources gs =
   let fromPermanent permId = case Game.lookupObject permId gs of
         Nothing -> []
-        Just permObj -> partsOf permId (View.staticTimestampOf permId permObj gs) (filter (View.functionsFromZone Zone.Battlefield) (View.staticAbilitiesOf permId gs))
-      partsOf permId stamp statics =
+        Just _ -> partsOf permId (filter (View.functionsFromZone Zone.Battlefield . snd) (View.stampedStaticsOf permId gs))
+      partsOf permId statics =
         let lives sa = staticLives (functioning permId) (textChangesGiven [] permId gs) (Foldable.minimum (fmap layer (StaticAbility.modifications sa))) sa
          in do
-              sa <- statics
+              (stamp, sa) <- statics
               m <- NonEmpty.toList (StaticAbility.modifications sa)
               Monad.guard (not (Foldable.null (wordSwapsOf permId gs m)))
               Monad.guard (lives sa)
@@ -3047,7 +3137,7 @@ textChangeStaticsGiven functioning sources gs =
                     }
                 )
    in Foldable.concatMap fromPermanent sources
-        <> Foldable.concatMap (\(oid, obj, statics) -> partsOf oid (Object.timestamp obj) (fmap snd statics)) (commandStatics gs)
+        <> Foldable.concatMap (\(oid, obj, statics) -> partsOf oid (fmap ((,) (Object.timestamp obj) . snd) statics)) (commandStatics gs)
 
 -- The CR 612 word swap a modification makes, for CR 613.8a's exact test between
 -- two of them.
@@ -3095,6 +3185,7 @@ offBattlefieldAbilityFilters gs =
         Affected.Attached -> []
         Affected.AttachedPlayerControls _ -> []
         Affected.PlayedThisWay _ -> []
+        Affected.SharedByHost {} -> []
    in Foldable.concatMap (filterOf . gAffected) (filter ((== Layer.Ability) . gLayer) (gatherUngated gs))
 
 -- gather's seed pass: every effect gathered with every gate open, whatever its
@@ -3291,6 +3382,7 @@ modificationReadsCards modification =
           LentCards.OnTheBattlefield -> False
           LentCards.Bound -> False
         Modification.HasFullText _ -> True
+        Modification.HasExiledTextBoxes -> True
         Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> True
         _ -> False
       nested = Children.modificationLeaves {Children.modificationFilter = Const.Const . Monoid.Any . filterReadsCards, Children.modificationQuantity = Const.Const . Monoid.Any . quantityReadsCards}
@@ -3451,7 +3543,11 @@ clauseReadsThrough condition =
         -- CR 700.5: mana costs and control, which only copy, control and
         -- text-changing effects write (Parun.Engine.Quantity's Devotion arm).
         Quantity.Type.Devotion _ -> Just Layer.Text
-        Quantity.Type.Count (Count.Type.MkCount (Scope.InZone _) f Aggregation.Members) -> filterThrough f
+        -- CR 613.1f: layer 6 can take the ability that makes one creature count
+        -- as several (PC.countsAsCreatures).
+        Quantity.Type.Count (Count.Type.MkCount (Scope.InZone _) f Aggregation.Members)
+          | Count.countsCreatures f -> highest [Just Layer.Ability, filterThrough f]
+          | otherwise -> filterThrough f
         _ -> Nothing
       filterThrough f = case f of
         Filter.Type.And fs -> highest (fmap filterThrough fs)
@@ -3466,6 +3562,8 @@ clauseReadsThrough condition =
         Filter.Type.IsInZone _ -> Just Layer.Copy
         _ -> Nothing
    in case condition of
+        -- Whether there is any at all, which counting one as several leaves.
+        Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone _) f Aggregation.Members)) Comparison.AtLeast (Quantity.Type.Literal 1)) -> filterThrough f
         Condition.Type.Compares (Compares.MkCompares measured _ threshold) -> highest [quantity measured, quantity threshold]
         Condition.Type.Any cs -> highest (fmap clauseReadsThrough cs)
         Condition.Type.All cs -> highest (fmap clauseReadsThrough cs)
@@ -3724,7 +3822,92 @@ gatherGiven typesSettled stripped waited functioning gs =
       castGrants = castGrantGathered gs
       encodings = encodedGathered gs
       stickers = stickerGathered gs
-   in withStaticGrants typesSettled stripped waited functioning gs (stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers)
+      gathered = stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers
+   in withStaticGrants typesSettled stripped waited functioning gs (gathered <> Maybe.mapMaybe continuousLoss gathered)
+
+-- "As long as a continuous artifact is tapped, it loses all abilities" (Orb of
+-- Origin): a layer-6 loss beside each effect granting the supertype, at that
+-- effect's timestamp. The rule is the supertype's and no part of the granting
+-- ability, so it is an effect of its own (gEffect Nothing), its set read at
+-- layer 6: an artifact animated in layer 4 is not continuous by then, and two
+-- tapped Orbs each lose their abilities while CR 613.6 keeps the other's grant.
+--
+-- Unprinted: the supertype from anywhere but a static ability's Matching set;
+-- Parun.CardSpec's "only a static ability makes a permanent continuous" keeps
+-- it out of card data.
+continuousLoss :: Gathered -> Maybe Gathered
+continuousLoss c = case (gModification c, gAffected c) of
+  (Modification.AddSupertype (Supertype.Unlisted UnlistedSupertype.Continuous), Affected.Matching granted) ->
+    Just
+      c
+        { gEffect = Nothing,
+          gAffected = Affected.Matching (Filter.Type.And [Filter.Type.HasSupertype (Supertype.Unlisted UnlistedSupertype.Continuous), Filter.Type.IsTapped, granted]),
+          gLayer = Layer.Ability,
+          gLowest = Layer.Ability,
+          gRulesText = False,
+          gOrder = Nothing,
+          gModification = Modification.LoseAllAbilities Nothing
+        }
+  _ -> Nothing
+
+-- CR 611.3a / 303.4m: each static ability's set that names its source's host,
+-- widened to what the host shares it with (Modification.SharesBonuses). Widened
+-- and not copied, so CR 613.6 keeps one decision for one effect.
+--
+-- A host whose ability a layer-6 effect removed has no such part in `cands`, so
+-- it shares nothing in any layer:
+-- docs/decisions/which-bonuses-the-kami-knight-shares.md.
+sharingBonuses :: GameState.GameState -> [Gathered] -> [Gathered]
+sharingBonuses gs cands =
+  let widened sharers c = case gEffect c of
+        Nothing -> c
+        Just _ -> c {gAffected = sharedBy sharers gs (gSource c) (gAffected c)}
+   in case sharersAmong cands of
+        [] -> cands
+        sharers -> fmap (widened sharers) cands
+
+-- Each permanent sharing what its attachments confer, the attachments it shares
+-- and the permanents it shares with.
+--
+-- Unprinted: a sharing ability whose own set is anything but a battlefield
+-- Filter, which would share with nothing; Parun.EffectLintSpec's "a card that shares its
+-- attachments' bonuses" keeps it out of card data.
+sharersAmong :: [Gathered] -> [(ObjectId.ObjectId, (Filter.Type.Filter Keyword.Type.Keyword, Filter.Type.Filter Keyword.Type.Keyword))]
+sharersAmong cands = do
+  c <- cands
+  Modification.SharesBonuses attachment <- [gModification c]
+  Affected.Matching others <- [gAffected c]
+  pure (gSource c, (attachment, others))
+
+-- The affected set of an ability of `source`, widened where it names the
+-- source's host and the host is among the sharers; itself otherwise.
+--
+-- Unprinted: a host with two sharing abilities, the first of which would answer;
+-- the same lint keeps it out.
+sharedBy :: [(ObjectId.ObjectId, (Filter.Type.Filter Keyword.Type.Keyword, Filter.Type.Filter Keyword.Type.Keyword))] -> GameState.GameState -> ObjectId.ObjectId -> Affected.Affected -> Affected.Affected
+sharedBy sharers gs source a = Maybe.fromMaybe a $ do
+  hosted <- case a of
+    Affected.Attached -> Just (Filter.Type.And [])
+    Affected.Matching f | namesHost a -> Just f
+    _ -> Nothing
+  host <- Game.hostOf source gs
+  (attachment, others) <- lookup host sharers
+  pure (Affected.SharedByHost attachment hosted others)
+
+-- `sharedBy` for a carrier outside the layer fold (CR 613.11), whose affected
+-- sets the gather never sees: a restriction on "equipped creature" reaches whom
+-- the host shares it with. The board is gathered only for a host whose text has
+-- a sharing ability.
+sharedOutsideLayers :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> Affected.Affected -> Affected.Affected
+sharedOutsideLayers pcs gs source a =
+  let shares m = case m of
+        Modification.SharesBonuses _ -> True
+        _ -> False
+      mayShare host = Foldable.any (Foldable.any shares . StaticAbility.modifications) (PC.staticAbilities (projectGiven pcs host gs))
+      naming = case a of
+        Affected.Attached -> True
+        _ -> namesHost a
+   in if naming && Foldable.any mayShare (Game.hostOf source gs) then sharedBy (sharersAmong (gather gs)) gs source a else a
 
 -- CR 613.1f / 113.7: `base` with the effects of the static abilities that other
 -- static abilities grant appended. Only the layer fold knows who such a grant
@@ -3775,9 +3958,15 @@ withStaticGrants typesSettled stripped waited functioning gs base =
             -- as layer 3 left them.
             record oid =
               let (pc, (decided, _)) = forObject oid gs
-               in ( if PC.hasFullText pc then PC.staticAbilities pc <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.textChangedKeywords pc)) else [],
+               in ( if PC.hasFullText pc then written oid (PC.staticAbilities pc) <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.textChangedKeywords pc)) else [],
                     PC.grantedStaticAbilities pc <> mintedFor oid pc decided
                   )
+            -- The full text's own, permanentParts having gathered those of the
+            -- text boxes the object has gained since, which the fold put last
+            -- (volraths-shapeshifter-with-phoebe-s-text-steals-an-anthem-once).
+            written oid statics =
+              let gained = Foldable.concatMap (PC.staticAbilities . TextBox.text . snd) (View.textBoxesStanding True oid gs)
+               in List.genericTake (Foldable.length statics - Foldable.length gained) statics
             -- CR 702: a keyword a static ability gives mints its static ability
             -- here, once however many give it, at the latest grant's timestamp
             -- (CR 613.7a), since an earlier one a removal may have ended.
@@ -3814,17 +4003,17 @@ withStaticGrants typesSettled stripped waited functioning gs base =
           let offset = List.genericLength (View.staticAbilitiesOf oid gs) + List.genericLength (View.grantedStaticAbilitiesOf oid gs) :: Natural.Type.Natural
               fromText n sa =
                 if View.functionsFromZone Zone.Battlefield sa
-                  then gatherStatic (functioning oid) oid (View.staticTimestampOf oid obj gs) [] (removedFrom stripped waited oid n sa) True n sa
+                  then gatherStatic (functioning oid) oid (Maybe.fromMaybe (Object.timestamp obj) (View.fullTextSince oid gs)) [] (removedFrom stripped waited oid n sa) True n sa
                   else []
               one n (stamp, sa) =
                 if View.functionsFromZone Zone.Battlefield sa
                   then gatherStatic (functioning oid) oid (max (Object.timestamp obj) stamp) [] (const False) False n (asGranted sa)
                   else []
            in Foldable.concat (zipWith fromText [offset ..] text) <> Foldable.concat (zipWith one [offset + List.genericLength text ..] abilities)
-      settledBase = typesSettled gs base
+      settledBase = typesSettled gs (sharingBonuses gs base)
       settle rounds received =
         let granted = partsOf received
-            cands = typesSettled gs (base <> granted)
+            cands = typesSettled gs (sharingBonuses gs (base <> granted))
          in if rounds <= (0 :: Natural.Type.Natural) || Foldable.all (\c -> gLayer c > Layer.Ability) granted
               then cands
               else
@@ -3941,7 +4130,7 @@ spellStaticTypes = Set.fromList [CardType.Instant, CardType.Sorcery]
 -- only those applied after the grant.
 permanentParts :: [Gathered] -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> [(Natural.Type.Natural, Gathered)]
 permanentParts statics stripped waited functioning gs permId =
-  let printedParts printed permObj =
+  let printedParts printed =
         let -- CR 612: rewrite each static ability's subtype words by the text
             -- changes the text box THIS source carries has taken, before its
             -- effect is folded on.
@@ -3958,21 +4147,19 @@ permanentParts statics stripped waited functioning gs permId =
             removed n sa lowest =
               (removalReaches sa lowest && maybe wiped (\nm -> stripped (Just nm) (const True) permId) (StaticAbility.name sa))
                 || (waitsOnRemoval sa lowest && waited (permId, n))
-            -- Bound here, OUTSIDE the zipWith, so every ability shares it.
-            ts = View.staticTimestampOf permId permObj gs
-            partsOf n sa = gatherStatic (functioning permId) permId ts changes (removed n sa) True n sa
+            partsOf n ts sa = gatherStatic (functioning permId) permId ts changes (removed n sa) True n sa
             -- CR 113.6b, applied WITHOUT disturbing the index: `n` is the key
             -- half of CR 613.6's decision memo, and
             -- Event.Leave.lingeringHandover indexes the SAME staticAbilitiesOf
             -- list by it, so an ability this rule drops must leave a hole
             -- rather than shift its neighbours up. Were the two walks to index
             -- different lists, the join would be silently wrong.
-            tagged n sa = if View.functionsFromZone Zone.Battlefield sa then fmap ((,) n) (partsOf n sa) else []
+            tagged n (ts, sa) = if View.functionsFromZone Zone.Battlefield sa then fmap ((,) n) (partsOf n ts sa) else []
          in Foldable.concat (zipWith tagged [0 ..] printed)
    in case Game.lookupObject permId gs of
         Nothing -> []
         Just permObj ->
-          let printed = View.staticAbilitiesOf permId gs
+          let printed = View.stampedStaticsOf permId gs
               -- CR 613.1f / 113.3d: a static ability a stored grant gave this
               -- permanent generates its effect from here (CR 113.7). Indexed
               -- after the printed list, so no printed ability's `n` moves. CR
@@ -3995,7 +4182,7 @@ permanentParts statics stripped waited functioning gs permId =
                       then fmap ((,) n) (gatherStatic (functioning permId) permId (max (Object.timestamp permObj) grantTs) [] removedAfter False n (asGranted sa))
                       else []
               grantedParts = Foldable.concat (zipWith granted [List.genericLength printed ..] (View.grantedStaticAbilitiesOf permId gs))
-           in printedParts printed permObj <> grantedParts
+           in printedParts printed <> grantedParts
 
 -- CR 611.2c's freeze, by analogy over a static ability's effect
 -- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md):
@@ -4052,6 +4239,7 @@ candidatesFor a gs = case a of
   -- Names nothing on any board (affectsWith): the stored rider carries its own
   -- fixed set instead.
   Affected.PlayedThisWay _ -> Set.empty
+  Affected.SharedByHost {} -> GameState.battlefield gs
 
 -- CR 613.1f: "were this object's abilities removed by the time layer 6
 -- finished?", for a caller outside the layer machine that asks it once per
@@ -4243,7 +4431,8 @@ removesAbilities m = case m of
   Modification.SwitchPowerToughness -> False
   Modification.FixPowerToughness {} -> False
   -- CR 612.5 REPLACES a text box, at layer 3, rather than removing abilities.
-  Modification.ExchangeTextBoxes -> False
+  Modification.MoveTextBoxes _ -> False
+  Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
   Modification.InsertNameWords _ -> False
@@ -4261,6 +4450,8 @@ removesAbilities m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.CantBeGoaded -> False
+  Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
   Modification.ChangeWord {} -> False
@@ -4320,7 +4511,8 @@ removesNamed name m = case m of
 -- not at layer 6. For a static ability's remover it is not re-derived:
 -- decisionsUpTo hands back projectWith's own memo, so this gate and the fold
 -- cannot drift. An unkeyed remover is a stored effect, whose set CR 611.2c
--- fixed, so the projectUpTo reading answers it. Parun.ProjectionSpec's
+-- fixed, or a continuous artifact's loss (continuousLoss), whose set is decided
+-- at layer 6, so the projectUpTo reading answers it. Parun.ProjectionSpec's
 -- "Silencing Fog strips a creature" proves the single-part case.
 --
 -- A wipe counts for every ability (wipesAbilities); a named removal only for
@@ -5279,7 +5471,8 @@ filterReads f = case f of
   Filter.Type.IsFaceDown -> Set.empty
   -- NOTHING even though the nest names characteristics, and it must not be
   -- descended into: CR 708.12 reads the PRINTED card
-  -- (Parun.Engine.Game.faceUpFaceOf), which no layer can reach.
+  -- (Parun.Engine.Game.faceUpFaceOf), or what a token was created with, which
+  -- no layer can reach.
   Filter.Type.RepresentedByCard _ _ -> Set.empty
   -- CR 406.3a: being exiled face down is no characteristic.
   Filter.Type.IsExiledFaceDown -> Set.empty
@@ -5583,6 +5776,8 @@ affectedReadsPeers a = case a of
   Affected.MatchingOffBattlefield f _ amount -> filterReadsPeers f || Maybe.isJust amount
   Affected.AttachedPlayerControls f -> filterReadsPeers f
   Affected.PlayedThisWay _ -> False
+  -- The host is read through a view.
+  Affected.SharedByHost {} -> True
 
 -- The aspects a word swap reads and writes: a card type word is in the type
 -- line's card types, and any other in its subtypes (CR 612.1). The card type arm
@@ -5662,7 +5857,8 @@ modificationWrites m = case m of
   Modification.ChosenColorWord -> Set.singleton Keywords
   -- CR 612.5 writes the ability lists and PC.keywords. Not Subtypes: the type
   -- line stays where it was.
-  Modification.ExchangeTextBoxes -> Set.singleton Keywords
+  Modification.MoveTextBoxes _ -> Set.singleton Keywords
+  Modification.HasExiledTextBoxes -> Set.singleton Keywords
   -- PC.names, which no Aspect covers: dependency is within a layer (CR 613.8a),
   -- and no layer-3 effect's affected set reads a name.
   Modification.AddNamesMatching _ -> Set.empty
@@ -5706,6 +5902,9 @@ modificationWrites m = case m of
   Modification.IncreaseCost _ -> Set.empty
   -- PC.notesExiled, which no Filter atom reads.
   Modification.NotesExiled -> Set.empty
+  -- PC.cantBeGoaded, which no Filter atom reads.
+  Modification.CantBeGoaded -> Set.empty
+  Modification.SharesBonuses _ -> Set.empty
   -- PC.lethalDamage, which no Filter atom reads.
   Modification.LethalDamage _ -> Set.empty
   -- PC.goadedBy, which Filter.IsGoaded reads under Keywords.
@@ -5764,7 +5963,10 @@ modificationReads m = case m of
   -- A regression fence: data/scenarios/projection's "CR 613.8b a text change
   -- waits for the exchange that gives it a word" turns on the text change's
   -- reads instead.
-  Modification.ExchangeTextBoxes -> Set.singleton Keywords
+  Modification.MoveTextBoxes TextBoxMove.Exchange -> Set.singleton Keywords
+  -- It leaves no text, or adds some, whatever text is there.
+  Modification.MoveTextBoxes TextBoxMove.Steal -> Set.empty
+  Modification.HasExiledTextBoxes -> Set.empty
   -- Its filter is put to card faces outside the fold, never to this object.
   Modification.AddNamesMatching _ -> Set.empty
   Modification.SetName _ -> Set.empty
@@ -5782,6 +5984,8 @@ modificationReads m = case m of
     LoyaltyMeasure.Permanents counted -> quantityReads (countedLoyalty counted)
   Modification.ExchangeCounterBonuses -> Set.empty
   Modification.NotesExiled -> Set.empty
+  Modification.CantBeGoaded -> Set.empty
+  Modification.SharesBonuses _ -> Set.empty
   Modification.LethalDamage _ -> Set.empty
   Modification.Goaded _ -> Set.empty
   -- CR 205.3d: whether the object gains the subtype turns on its card types
@@ -5904,6 +6108,7 @@ quantityReads q = case q of
   Quantity.Type.ControlGained _ _ -> Set.empty
   Quantity.Type.PlayedBy _ -> Set.empty
   Quantity.Type.MotivatedBy _ -> Set.empty
+  Quantity.Type.LaterPaymentsOffered -> Set.empty
   Quantity.Type.DamageDealtThisTurn _ -> Set.empty
   Quantity.Type.OpponentsAttacked _ _ -> Set.empty
   Quantity.Type.AttackersDeclaredThisTurn _ -> Set.empty
@@ -5999,6 +6204,7 @@ movableAspects c =
         Affected.AttachedPlayerControls f -> Just (Set.insert Controller (filterReads f))
         -- Names nothing to move (affectsWith).
         Affected.PlayedThisWay _ -> Nothing
+        Affected.SharedByHost attachment host others -> moved (foldMap filterReads [attachment, host, others])
 
 -- Could anything in this one's layer, which writes `written`, move its affected
 -- set? movesSet's own screen, asked of the whole layer, so a layer of anthems,
@@ -6037,6 +6243,7 @@ reachOnly c =
         Affected.Attached -> Nothing
         Affected.AttachedPlayerControls _ -> Nothing
         Affected.PlayedThisWay _ -> Nothing
+        Affected.SharedByHost {} -> Nothing
 
 -- The aspects one effect's parts at a layer write, and the aspects they read:
 -- CR 613.8's unit is the whole effect (effectUnits).
@@ -6140,7 +6347,7 @@ type Lenders = ObjectId.ObjectId -> Maybe PC.ProjectedCharacteristics
 -- CR 612.5.
 exchangesText :: Rewrite.Modification -> Bool
 exchangesText m = case m of
-  Modification.ExchangeTextBoxes -> True
+  Modification.MoveTextBoxes TextBoxMove.Exchange -> True
   _ -> False
 
 -- modificationReads for CR 613.4a's sublayer, over-declaring likewise.
@@ -7592,7 +7799,7 @@ type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.Replacement
 -- (copiableMintsType), a static ability writing one of those three
 -- (grantsMintingType), a static ability granting a quoted replacement ability
 -- outright (grantsReplacement), or an exchange of text boxes (CR 612.5,
--- grantsKeywordWhere's ExchangeTextBoxes arm). The disjuncts that read a face
+-- grantsKeywordWhere's MoveTextBoxes arm). The disjuncts that read a face
 -- are copy-aware, through copiableReplacementsOf, copiableMintsType,
 -- anyCopiableKeyword and staticAbilitiesOf, so a copy answers off the text it
 -- copied rather than the copier's (CR 707.2; data/scenarios/copy's Unstable
@@ -7998,7 +8205,8 @@ grantsKeywordWhere p m = case m of
   -- a projection
   -- (data/scenarios/projection/cr-612-5-anafenza-s-replacement-effect-moves-to-the-bears.json,
   -- cr-612-5-the-bears-keep-white-knight-s-protection-after-it-dies.json).
-  Modification.ExchangeTextBoxes -> True
+  Modification.MoveTextBoxes _ -> True
+  Modification.HasExiledTextBoxes -> True
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
   Modification.InsertNameWords _ -> False
@@ -8016,6 +8224,8 @@ grantsKeywordWhere p m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.CantBeGoaded -> False
+  Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -8080,7 +8290,8 @@ grantsMintingType m = case m of
   Modification.SwitchPowerToughness -> False
   Modification.FixPowerToughness {} -> False
   -- CR 612.5: the exchange leaves the type line alone.
-  Modification.ExchangeTextBoxes -> False
+  Modification.MoveTextBoxes _ -> False
+  Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
   Modification.InsertNameWords _ -> False
@@ -8098,6 +8309,8 @@ grantsMintingType m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.CantBeGoaded -> False
+  Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -8188,7 +8401,8 @@ grantsAbilityWhere p m = case m of
   Modification.ChosenColor _ -> False
   Modification.SwitchPowerToughness -> False
   Modification.FixPowerToughness {} -> False
-  Modification.ExchangeTextBoxes -> False
+  Modification.MoveTextBoxes _ -> False
+  Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
   Modification.InsertNameWords _ -> False
@@ -8203,6 +8417,8 @@ grantsAbilityWhere p m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.CantBeGoaded -> False
+  Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 

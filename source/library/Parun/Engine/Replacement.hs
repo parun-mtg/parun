@@ -810,6 +810,7 @@ unspent rewrite = case rewrite of
   -- Turning the permanent face up ends the status the row is minted from.
   DamageRewrite.TurnFaceUp -> True
   DamageRewrite.AlsoToSourceController -> True
+  DamageRewrite.AddDieRoll _ -> True
   DamageRewrite.HealSourceFirst -> True
 
 -- CR 122.1c: does this damage rewrite admit the event's recipient? The shield
@@ -837,6 +838,7 @@ admitsRecipient src rewrite de = case rewrite of
   -- source and one the recipient (Projection.turnUpOf).
   DamageRewrite.TurnFaceUp -> True
   DamageRewrite.AlsoToSourceController -> True
+  DamageRewrite.AddDieRoll _ -> True
   DamageRewrite.HealSourceFirst -> True
 
 -- CR 614.1: does this replacement apply to this event -- its printed pattern
@@ -1777,6 +1779,14 @@ permanentContext gs you slots source =
 sacrificeCandidates :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (Snapshot.each gs) you slots pid source filter_
 
+-- sacrificeCandidates for a sacrifice of EVERY permanent matching, which
+-- chooses nothing and so leaves nothing to exchange
+-- (docs/decisions/what-slobad-lets-a-sacrifice-take.md).
+sacrificesOfEvery :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+sacrificesOfEvery you slots pid source filter_ gs =
+  let board = Snapshot.each gs
+   in filter (\oid -> not (Set.member oid (Snapshot.unsacrificeable board))) (controlledMatching board you slots pid source filter_)
+
 -- CR 614.12a: the permanents an as-enters sacrifice may take, sacrificeCandidates
 -- read on Projection.boardAsEntering's board, since the choice is made before
 -- the permanent enters: no entering permanent is there (CR 614.13a), and none's
@@ -1803,10 +1813,16 @@ sacrificeCandidatesGiven board you slots pid source filter_ =
 sacrificePool :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificePool you slots pid source filter_ gs = sacrificePoolGiven (Snapshot.each gs) you slots pid source filter_
 
+-- The one place a picked sacrifice's filter meets PlayerEffect.sacrificeFilter,
+-- asked of the player who sacrifices.
+sacrificePoolGiven :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+sacrificePoolGiven board you slots pid source filter_ =
+  controlledMatching board you slots pid source (PlayerEffect.sacrificeFilter pid (Snapshot.state board) filter_)
+
 -- CR 608.2d: the OfEachOtherCandidate operand compares against the permanents
 -- the edict would offer were it absent (Filter.amongCandidates).
-sacrificePoolGiven :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
-sacrificePoolGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) you slots pid source filter_ =
+controlledMatching :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+controlledMatching board@(Snapshot.MkSnapshot {Snapshot.state = gs}) you slots pid source filter_ =
   List.sort (Filter.amongCandidates (permanentContext gs you slots source) (Snapshot.views board) filter_ (Projection.controlsGiven (Snapshot.grants board) pid gs))
 
 -- CR 614.1c: the cards in the graveyards of the players `scope` names, read
@@ -2541,6 +2557,8 @@ computedAmount rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  -- The applier rolls it, and is whose modifiers reach it (CR 706.2).
+  DamageRewrite.AddDieRoll _ -> True
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 616.1: the rows this player has applied to the token creations of the CR
@@ -3980,6 +3998,7 @@ remainingOf rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> Nothing
   DamageRewrite.TurnFaceUp -> Nothing
   DamageRewrite.AlsoToSourceController -> Nothing
+  DamageRewrite.AddDieRoll _ -> Nothing
   DamageRewrite.HealSourceFirst -> Nothing
 
 -- CR 614.9 / 615.7: how much of this damage event the candidate's rewrite will
@@ -4026,6 +4045,7 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
     DamageRewrite.RedirectMatching _ -> Nothing
     DamageRewrite.TurnFaceUp -> Nothing
     DamageRewrite.AlsoToSourceController -> Nothing
+    DamageRewrite.AddDieRoll _ -> Nothing
     DamageRewrite.HealSourceFirst -> Nothing
   _ -> Nothing
 
@@ -4122,6 +4142,7 @@ prevents rewrite = case rewrite of
   -- The damage is dealt, so nothing is prevented.
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 615.12: applied to damage that can't be prevented, does this rewrite still
@@ -4159,6 +4180,7 @@ spentInertly rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 801.13b: does this prevention reach this damage from its controller's
@@ -4321,6 +4343,7 @@ inertRedirect gs candidate de rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 615.12: could a prevention effect prevent any of this damage event, or is
@@ -4374,6 +4397,7 @@ redirects rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 614.9: may a redirection effect move this damage event, or does a card
@@ -5050,6 +5074,7 @@ ceilingLeft gs (earlier, _, _, drawn) candidate event = case (ReplacementCandida
     DamageRewrite.RedirectMatching _ -> Nothing
     DamageRewrite.TurnFaceUp -> Nothing
     DamageRewrite.AlsoToSourceController -> Nothing
+    DamageRewrite.AddDieRoll _ -> Nothing
     DamageRewrite.HealSourceFirst -> Nothing
   _ -> Nothing
 
@@ -5078,6 +5103,7 @@ floorLeft (_, passed, _, _) candidate event = case (ReplacementCandidate.effect 
     DamageRewrite.RedirectMatching _ -> Nothing
     DamageRewrite.TurnFaceUp -> Nothing
     DamageRewrite.AlsoToSourceController -> Nothing
+    DamageRewrite.AddDieRoll _ -> Nothing
     DamageRewrite.HealSourceFirst -> Nothing
   _ -> Nothing
 
@@ -5233,6 +5259,7 @@ takesWhole rewrite = case rewrite of
   DamageRewrite.Scale _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- Does `passageBy` record what this row lets through, `takesWhole` aside? No
@@ -5253,6 +5280,7 @@ tallied rewrite = case rewrite of
   DamageRewrite.RedirectMatching _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 616.1 / 101.4: group a batch by whose CR 616.1 choice each event is, in

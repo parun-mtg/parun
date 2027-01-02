@@ -1941,6 +1941,15 @@ apply settle batch applied batchPrevented candidate event =
             Replacement.holdUse (ReplacementCandidate.identity candidate)
             gs <- State.gets Game.eventBoard
             pure (Damage.dealing de {DamageEvent.amount = Replacement.scale gs candidate scaling (DamageEvent.amount de)})
+          -- CR 614.1a / 706.1: Goblin Bowling Team. Its controller rolls
+          -- (CR 109.5), through the resolver's own road, so every modifier
+          -- reaches the die. No spell or ability on the stack rolled it
+          -- (Goblin Blastronauts' ruling), even where one dealt the damage.
+          DamageRewrite.AddDieRoll sides -> do
+            Replacement.holdUse (ReplacementCandidate.identity candidate)
+            rolled <- fmap Monad.join . Traversable.for (ReplacementCandidate.controller candidate) $ \pid ->
+              Caused.causedBy (Caused.candidateCause candidate) (Settle.rollDie settle pid sides)
+            pure (Damage.dealing de {DamageEvent.amount = DamageEvent.amount de + Maybe.fromMaybe 0 rolled})
           -- CR 614.9. A dead destination hands the event straight back: Nothing
           -- here would drop the damage, which stays on its original recipient.
           -- A live one outside the damage source's controller's range is dealt
@@ -4871,7 +4880,7 @@ proposeScry :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Gam
 proposeScry settle pid n = do
   outcome <- applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPerform PlayerInstruction.Scry Nothing pid n)
   Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Scry) $ \(scryer, settled) ->
-    Library.decideScry (toInteger settled) scryer
+    Library.decideScry (Settle.scrycast settle) (toInteger settled) scryer
 
 -- CR 701.22a: one player's whole scry of a positive `n`, where nobody scries
 -- beside them. CR 701.22d's event is recorded for a scry whose move was

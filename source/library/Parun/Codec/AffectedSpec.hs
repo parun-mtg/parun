@@ -93,3 +93,10 @@ spec s = Spec.describe s "Parun.Codec.Affected" $ do
       Affected.codec
       (Affected.PlayedThisWay Duration.Indefinite)
       " {\"type\":\"PlayedThisWay\",\"value\":{\"type\":\"Indefinite\"}} "
+  -- Written by the gather alone.
+  Spec.it s "SharedByHost" $
+    CommonSpec.assertCodec
+      s
+      Affected.codec
+      (Affected.SharedByHost (Filter.And []) (Filter.HasCardType CardType.Creature) Filter.IsSource)
+      " {\"type\":\"SharedByHost\",\"value\":{\"attachment\":{\"type\":\"And\",\"value\":[]},\"host\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"others\":{\"type\":\"IsSource\"}}} "

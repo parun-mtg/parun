@@ -54,6 +54,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -366,8 +367,20 @@ performing cause paidFor body = do
   paying <- State.gets (Scratch.payingFor . GameState.scratch)
   let under c p g = g {GameState.scratch = (GameState.scratch g) {Scratch.causing = c, Scratch.payingFor = p}}
   State.modify' (under cause paidFor)
-  result <- body
+  result <- rollingFor Nothing body
   State.modify' (under causing paying)
+  pure result
+
+-- CR 706.1: run `body`, whose dice `cause` has rolled. `performing` opens it
+-- with Nothing, so a cost's roll or a static ability's inside a resolution is
+-- not that resolution's (Goblin Blastronauts' ruling).
+rollingFor :: Maybe RollCause.RollCause -> Game.Type.Game a -> Game.Type.Game a
+rollingFor cause body = do
+  outer <- State.gets (Scratch.rollCause . GameState.scratch)
+  let under c g = g {GameState.scratch = (GameState.scratch g) {Scratch.rollCause = c}}
+  State.modify' (under cause)
+  result <- body
+  State.modify' (under outer)
   pure result
 
 -- Why a resolving instruction's discard happens: ByEffect (CR 609.1), unless it

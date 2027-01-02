@@ -85,6 +85,7 @@ sampleSnapshot =
       PC.countersExchanged = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
+      PC.cantBeGoaded = False,
       PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
       PC.actsBeforeGame = False,
@@ -105,6 +106,7 @@ sampleSnapshot =
       PC.textSymbols = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
+      PC.countsAsCreatures = Nothing,
       PC.flipped = Nothing
     }
 

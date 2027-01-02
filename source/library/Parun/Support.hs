@@ -768,6 +768,7 @@ playLandAnswer p = case p of
           A.DiscardFromHand _ -> False
           A.PerformAsASorcery _ -> False
           A.Motivate _ -> False
+          A.SuperHaste _ -> False
           A.TurnConspiracyFaceUp _ -> False
           A.Plot {} -> False
           A.Foretell _ -> False
@@ -1847,6 +1848,7 @@ isCastOf oid action = case action of
   A.DiscardFromHand _ -> False
   A.PerformAsASorcery _ -> False
   A.Motivate _ -> False
+  A.SuperHaste _ -> False
   A.TurnConspiracyFaceUp _ -> False
   A.Plot {} -> False
   A.Foretell _ -> False
@@ -1941,6 +1943,7 @@ stubView table oid =
                 -- vacuously False against this stub.
                 Filter.names = Set.empty,
                 Filter.countsAsNamedFor = Set.empty,
+                Filter.countsAsCreatures = Nothing,
                 Filter.cardTypes = ts,
                 Filter.supertypes = Set.empty,
                 Filter.colors = Set.empty,
@@ -2062,6 +2065,7 @@ stubView table oid =
                 Filter.doubleFaced = False,
                 Filter.combined = False,
                 Filter.printing = Nothing,
+                Filter.textMarks = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,
                 Filter.ringBearerFor = Nothing,

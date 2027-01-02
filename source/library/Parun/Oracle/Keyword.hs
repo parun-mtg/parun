@@ -272,6 +272,7 @@ printed self keyword = case keyword of
           NinjutsuVariant.Plain -> "Ninjutsu"
           NinjutsuVariant.Commander -> "Commander ninjutsu"
           NinjutsuVariant.FixedCommander -> "Fixed commander ninjutsu"
+          NinjutsuVariant.Library -> "Library ninjutsu"
      in Cost.keyworded self (keywordWord self) (Text.pack name) (Ninjutsu.cost n)
   Keyword.Epic -> [Text.pack "Epic"]
   Keyword.Paradigm -> [Text.pack "Paradigm"]
@@ -441,6 +442,8 @@ printed self keyword = case keyword of
     Cost.keyworded self (keywordWord self) (Text.pack "Craft with " <> materials) (Craft.cost c)
   Keyword.Disguise c -> Cost.keyworded self (keywordWord self) (Text.pack "Disguise") c
   Keyword.Plot c -> Cost.keyworded self (keywordWord self) (Text.pack "Plot") c
+  Keyword.ReverseMiracle c -> Cost.keyworded self (keywordWord self) (Text.pack "Reverse miracle") c
+  Keyword.Scrycast c -> Cost.keyworded self (keywordWord self) (Text.pack "Scrycast") c
   Keyword.Saddle n -> [numbered "Saddle" n]
   Keyword.Spree -> [Text.pack "Spree"]
   Keyword.Offspring c -> Cost.keyworded self (keywordWord self) (Text.pack "Offspring") (PaidCopies.cost c)
@@ -451,6 +454,7 @@ printed self keyword = case keyword of
     [numbered "Impending" (Impending.counters i) <> Text.pack "\8212" <> text]
   Keyword.Exhaust -> [Text.pack "Exhaust"]
   Keyword.Spark -> [Text.pack "Spark"]
+  Keyword.SuperHaste -> [Text.pack "Super haste"]
   Keyword.Boast -> [Text.pack "Boast"]
   Keyword.PowerUp -> [Text.pack "Power-up"]
   Keyword.ClassLevel {} -> []
@@ -756,6 +760,7 @@ standalone =
     Keyword.Spree,
     Keyword.Exhaust,
     Keyword.Spark,
+    Keyword.SuperHaste,
     Keyword.Boast,
     Keyword.PowerUp,
     Keyword.Forecast,
@@ -840,6 +845,7 @@ costedKeywords =
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Plain},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Commander},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.FixedCommander},
+    \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Library},
     \c -> Keyword.Emerge Emerge.MkEmerge {Emerge.cost = c, Emerge.quality = Nothing},
     Keyword.MoreThanMeetsTheEye,
     \c -> Keyword.Ward Ward.MkWard {Ward.cost = NonEmpty.singleton c, Ward.perEach = Nothing},
@@ -883,6 +889,8 @@ costedKeywords =
     \c -> Keyword.Squad (PaidCopies.MkPaidCopies c False),
     Keyword.Disguise,
     Keyword.Plot,
+    Keyword.ReverseMiracle,
+    Keyword.Scrycast,
     \c -> Keyword.Offspring (PaidCopies.MkPaidCopies c False),
     Keyword.Freerunning,
     Keyword.Bestow,

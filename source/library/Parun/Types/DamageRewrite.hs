@@ -74,6 +74,11 @@ data DamageRewrite effect
     -- (data/scenarios/gisela-blade-of-goldnight-halves-the-whole-when-pariah-lands-after-her-wurm-settled.json)
     PreventHalf Rounding.Rounding
   | Scale Scaling.Scaling
+  | -- | CR 614.1a / 706.1: adds the result of a die of this many sides, rolled by the row's controller.
+    --
+    -- Rolled once for each damage event the row applies to, as it applies
+    -- (docs/decisions/how-many-dice-goblin-bowling-team-rolls-for-simultaneous-damage.md).
+    AddDieRoll Natural.Natural
   | Redirect (RedirectDestination.RedirectDestination Recipient.Recipient)
   | -- | CR 614.9's redirection with a REMAINING amount, spent in place and the row dropped at 0.
     --

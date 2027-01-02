@@ -287,6 +287,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     lethalDamage :: Set.Set LethalDamage.LethalDamage,
     -- | CR 607.2e: does this permanent note each card put into exile? Not copiable (CR 707.2).
     notesExiled :: Bool,
+    -- | CR 101.2 / 701.15a: can nothing goad this creature? Not copiable (CR 707.2).
+    cantBeGoaded :: Bool,
     -- | CR 707.2 / 601.2f: the copiable face's own (Face.castingCosts).
     castingCosts :: CastingCosts.CastingCosts,
     -- | CR 707.2 / 601.3: the printed restrictions on casting it (Face.castingRestrictions).
@@ -350,6 +352,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     characteristicColors :: Maybe CharacteristicColors.CharacteristicColors,
     -- | CR 113.6b: Face.countsAsNamedFor, copiable (CR 707.2); a layer-6 wipe empties it.
     countsAsNamedFor :: Set.Set CardName.CardName,
+    -- | CR 113.3d: Face.countsAsCreatures, copiable (CR 707.2); a layer-6 wipe empties it.
+    countsAsCreatures :: Maybe Natural.Natural,
     -- | CR 707.3 / 710.1b: a copy snapshot's reading once the copy is flipped; Nothing if no half.
     --
     -- A printed flip card's alternative half is its card's

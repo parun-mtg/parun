@@ -28,6 +28,7 @@ import qualified Parun.Types.OwedLoyalty as OwedLoyalty
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Removal as Removal
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 
@@ -47,6 +48,8 @@ data Scratch = MkScratch
     causing :: !(Maybe Cause.Cause),
     -- | CR 601.2h / 602.2b: the spell or ability whose cost is being paid, not in `causing`.
     payingFor :: !(Maybe Cause.Cause),
+    -- | CR 706.1: what a die rolled now is rolled for, as Parun.Types.DieResult's `cause` records it.
+    rollCause :: !(Maybe RollCause.RollCause),
     -- | CR 701.8a / 701.21a / 701.25a: the object a destruction, sacrifice or surveil is moving.
     removing :: !(Maybe (ObjectId.ObjectId, Removal.Removal)),
     -- | CR 616.1: what a state-based check moves, by the source contesting it; Nothing if kept.
@@ -113,6 +116,8 @@ data Scratch = MkScratch
     casting :: ![(PlayerId.PlayerId, ObjectId.ObjectId)],
     -- | CR 608.2g: spells of `casting` an effect makes their caster cast, with no withdrawal.
     mustCast :: !(Set.Set ObjectId.ObjectId),
+    -- | CR 601.2c / 608.2g: the only objects an offered cast may target; Nothing leaves it free.
+    offeredTargets :: !(Maybe (Set.Set ObjectId.ObjectId)),
     -- | CR 607.5: the acquisition a source's links are read under as its replacement's effects run.
     replacementAcquisitions :: !(Map.Map ObjectId.ObjectId Acquisition.Acquisition),
     -- | CR 609.1 / 614.1a: the cause of the event a source's queued effects substitute for.

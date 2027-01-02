@@ -1019,6 +1019,10 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- without asking who cast it
                           -- (data/scenarios/copy/cr-707-10-702-150a-a-copy-of-a-compleated-planeswalker-spell-enters-with-printed-loyalty.json).
                           Object.phyrexianLifePaid = 0,
+                          -- CR 707.10: a copy wasn't cast, so its casting
+                          -- changed nobody's cards
+                          -- (data/scenarios/toofers-controller-gains-card-advantage-from-a-copy-of-think-twice-alone.json).
+                          Object.cardsOverCast = Map.empty,
                           -- CR 109.5's "you" is RE-STAMPED for the copy's
                           -- controller. Only the RESERVED slots need a write,
                           -- this one and `stampSelf`'s; every other binding is
@@ -1361,7 +1365,7 @@ bakeAmount evaluate re =
 -- From `legal`: a target CR 608.2b dropped gets nothing from a payment either.
 -- A payer the reference names nobody for, or several, leaves no offer.
 laterPayment :: Resolution.Resolution -> LaterPayment.LaterPayment (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-laterPayment resolution (LaterPayment.MkLaterPayment duration cost payer effects) =
+laterPayment resolution (LaterPayment.MkLaterPayment duration cost payer effects uses) =
   State.modify' $ \gs -> Maybe.fromMaybe gs $ do
     who <- case Slots.playerRefPlayers resolution gs payer of
       [one] -> Just one
@@ -1383,7 +1387,8 @@ laterPayment resolution (LaterPayment.MkLaterPayment duration cost payer effects
                     PreventionRider.eachSource = False
                   },
               ActiveLaterPayment.createdAt = createdAt,
-              ActiveLaterPayment.expiry = expiry
+              ActiveLaterPayment.expiry = expiry,
+              ActiveLaterPayment.uses = uses
             }
     pure g1 {GameState.stored = (GameState.stored g1) {StoredEffects.laterPayments = StoredEffects.laterPayments (GameState.stored g1) <> [row]}}
 

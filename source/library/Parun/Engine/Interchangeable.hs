@@ -801,6 +801,8 @@ affectedNames oid source gs affected = case affected of
   -- CR 611.3d: applied by storing a TheseObjects row (Event.permissionRiders),
   -- and Parun.Engine.Projection applies this template to nothing.
   Affected.PlayedThisWay _duration -> False
+  -- Written by the gather, never on a card or a stored row.
+  Affected.SharedByHost attachment host others -> Game.hostOf source gs == Just oid || Monoid.getAny (foldMap (Mentions.filterNames (unread oid)) [attachment, host, others])
 
 -- Whether one of the board's ID-KEYED RELATIONS names this object. The ids a
 -- row names are its KEY plus whatever ids its value holds, and both are read
