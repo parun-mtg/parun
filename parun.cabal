@@ -1810,6 +1810,8 @@ library
     Parun.Codec.PrintedCard
     Parun.Codec.PrintedCardSpec
     Parun.Codec.PrintedFact
+    Parun.Codec.PrintedQuality
+    Parun.Codec.PrintedQualitySpec
     Parun.Codec.PrintedReplacement
     Parun.Codec.PrintedReplacementSpec
     Parun.Codec.PrintedTexts
@@ -4201,6 +4203,7 @@ library
     Parun.Types.PreventNextDamage
     Parun.Types.PrintedCard
     Parun.Types.PrintedFact
+    Parun.Types.PrintedQuality
     Parun.Types.PrintedReplacement
     Parun.Types.PrintedTexts
     Parun.Types.Printing
