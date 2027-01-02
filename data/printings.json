@@ -37833,6 +37833,9 @@
       "30": {"card":"Wild Pair","rarity":"rare"},
       "4": {"card":"Winged Sliver"}
     },
+    "H17": {
+      "3": {"card":"Sword of Dungeons & Dragons","rarity":"mythic"}
+    },
     "H1R": {
       "7": {"card":"Archmage's Charm","rarity":"rare"},
       "19": {"card":"Ayula, Queen Among Bears","rarity":"rare"},
@@ -105824,6 +105827,7 @@
       "7": {"card":"Rules Lawyer","rarity":"rare"},
       "8": {"card":"Staying Power","rarity":"rare"},
       "30": {"card":"Steamflogger of the Month","rarity":"rare"},
+      "61": {"card":"Sword of Dungeons & Dragons","rarity":"mythic"},
       "28": {"card":"The Countdown Is at One","rarity":"rare"},
       "31": {"card":"Three-Headed Goblin","rarity":"rare"}
     },
@@ -106126,6 +106130,7 @@
       "59": {"card":"Super-Duper Death Ray","rarity":"uncommon"},
       "91": {"card":"Swamp"},
       "92": {"card":"Swamp"},
+      "84": {"card":"Sword of Dungeons & Dragons","rarity":"mythic"},
       "28": {"card":"Time Out"},
       "73": {"card":"Timmy, Power Gamer","rarity":"rare"},
       "29": {"card":"Topsy Turvy","rarity":"uncommon"},
@@ -106293,6 +106298,8 @@
       "212f": {"card":"Fortune Teller","lights":[4,5,6]},
       "213a": {"card":"Gallery of Legends","rarity":"rare","lights":[3,6]},
       "213b": {"card":"Gallery of Legends","rarity":"rare","lights":[5,6]},
+      "214a": {"card":"Gift Shop","rarity":"rare","lights":[2,3,6]},
+      "214b": {"card":"Gift Shop","rarity":"rare","lights":[4,5,6]},
       "334": {"card":"Glitterflitter"},
       "48": {"card":"Glitterflitter"},
       "108": {"card":"Goblin Airbrusher","rarity":"uncommon"},
@@ -106405,6 +106412,8 @@
       "57": {"card":"Prize Wall"},
       "120": {"card":"Proficient Pyrodancer","rarity":"uncommon"},
       "406": {"card":"Proficient Pyrodancer","rarity":"uncommon"},
+      "224a": {"card":"Push Your Luck","rarity":"rare","lights":[2,3,6]},
+      "224b": {"card":"Push Your Luck","rarity":"rare","lights":[4,5,6]},
       "371": {"card":"Quick Fixer","rarity":"uncommon"},
       "85": {"card":"Quick Fixer","rarity":"uncommon"},
       "121": {"card":"Rad Rascal"},
@@ -107364,6 +107373,7 @@
       "97": {"card":"Super-Duper Death Ray","rarity":"uncommon"},
       "47": {"card":"Suspicious Nanny","rarity":"uncommon"},
       "214": {"card":"Swamp"},
+      "163": {"card":"Sword of Dungeons & Dragons","rarity":"mythic"},
       "98a": {"card":"Target Minotaur"},
       "98b": {"card":"Target Minotaur"},
       "98c": {"card":"Target Minotaur"},

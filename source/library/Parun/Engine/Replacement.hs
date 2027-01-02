@@ -77,6 +77,7 @@ import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.CoEntering as CoEntering
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -640,7 +641,7 @@ manaRewrites gs =
             -- none keeps the type.
             instead chosen produces = case produces of
               ManaInstead.OfType manaType _ -> [manaType]
-              ManaInstead.AnyColor -> fmap ManaType.Colored [minBound .. maxBound]
+              ManaInstead.AnyColor -> fmap ManaType.Colored Color.five
               ManaInstead.ChosenColor -> fmap ManaType.Colored (Set.toList chosen)
             scaled by outcome = case by of
               ManaScale.Keeps -> outcome

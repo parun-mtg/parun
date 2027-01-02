@@ -3289,21 +3289,21 @@ protectionDomains qualities =
   let unwritten quality = case quality of
         Filter.Type.Unwritten nested -> nested
         _ -> quality
-      domain :: (Bounded a, Enum a, Ord a) => String -> [a] -> Maybe (String, Bool)
-      domain label named =
+      domain :: (Ord a) => String -> [a] -> [a] -> Maybe (String, Bool)
+      domain label universe named =
         let size = Set.size (Set.fromList named)
-         in if size < 2 then Nothing else Just (label, size == Foldable.length (universe named))
-      universe :: (Bounded a, Enum a) => [a] -> [a]
-      universe _ = [minBound .. maxBound]
+         in if size < 2 then Nothing else Just (label, size == Foldable.length universe)
    in Maybe.catMaybes
         [ domain
             "color"
+            Color.five
             ( do
                 Filter.Type.HasColor color <- fmap unwritten qualities
                 pure color
             ),
           domain
             "card type"
+            [minBound .. maxBound]
             ( do
                 Filter.Type.HasCardType cardType <- fmap unwritten qualities
                 pure cardType

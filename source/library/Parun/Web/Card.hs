@@ -764,6 +764,8 @@ letter c = case c of
   Color.Black -> "b"
   Color.Red -> "r"
   Color.Green -> "g"
+  Color.Gold -> "gold"
+  Color.Pink -> "pink"
 
 -- | CR 205.4d: whether the object is legendary, so subject to the legend rule.
 isLegendary :: ObjectView.ObjectView -> Bool

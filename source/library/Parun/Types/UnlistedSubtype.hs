@@ -65,6 +65,7 @@ data UnlistedSubtype
   | Scotsman -- The Urza Finder
   | Shrimp -- Auspicious Aquarium's list
   | StainedGlass -- Sagrada Familiar's token
+  | Teddy -- Gift Shop's token
   | Tree -- Maître Tree
   | Windmill -- Windmill Slam's token
   | -- The planar types (Mojave Desert).
@@ -143,6 +144,7 @@ word subtype = case subtype of
   Scotsman -> Text.pack "Scotsman"
   Shrimp -> Text.pack "Shrimp"
   StainedGlass -> Text.pack "Stained Glass"
+  Teddy -> Text.pack "Teddy"
   Tree -> Text.pack "Tree"
   Windmill -> Text.pack "Windmill"
   Amsterdam -> Text.pack "Amsterdam"
@@ -220,6 +222,7 @@ cardTypes subtype = case subtype of
   Scotsman -> Set.fromList [CardType.Creature, CardType.Kindred]
   Shrimp -> Set.fromList [CardType.Creature, CardType.Kindred]
   StainedGlass -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Teddy -> Set.fromList [CardType.Creature, CardType.Kindred]
   Tree -> Set.fromList [CardType.Creature, CardType.Kindred]
   Windmill -> Set.fromList [CardType.Creature, CardType.Kindred]
   Amsterdam -> Set.singleton CardType.Plane

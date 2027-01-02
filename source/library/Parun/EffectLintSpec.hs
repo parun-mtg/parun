@@ -6095,7 +6095,7 @@ ownHistoryOffends card =
         Quantity.Type.RollTotalsThisTurn _ -> True
         _ -> False
       swaps everything = zip everything (drop 1 everything <> take 1 everything)
-      changes = swaps (fmap TextWord.ColorWord [minBound .. maxBound]) <> swaps (fmap TextWord.SubtypeWord Subtype.Type.every)
+      changes = swaps (fmap TextWord.ColorWord Color.five) <> swaps (fmap TextWord.SubtypeWord Subtype.Type.every)
       changeable ability = Foldable.any (\swap -> Rewrite.rewriteActivatedAbility [swap] ability /= ability) changes
       alone ability = CardSpec.survey ((CardSpec.vanillaFace "Alone" CardSpec.instantLine) {Face.activatedAbilities = [ability]})
    in readsHistory card && Foldable.any (\ability -> readsHistory (alone ability) && changeable ability) (Face.activatedAbilities (CardSpec.surveyedFace card))

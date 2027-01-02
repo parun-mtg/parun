@@ -216,7 +216,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
           pure (max least (min most answer))
     let pick (chosen, colorless) _ = do
           -- CR 612.1: a text change can leave the list naming one colour twice, which is one option.
-          let remaining = filter (\x -> Set.notMember x chosen && maybe True (Foldable.elem x) among) [minBound .. maxBound :: Color.Color]
+          let remaining = filter (\x -> Set.notMember x chosen && maybe True (Foldable.elem x) among) Color.five
           case (offered, colorless) of
             (ColorlessOption.OrColorless, Nothing) -> do
               picked <- Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who oid) chooser (ManaType.Colorless : fmap ManaType.Colored remaining)

@@ -33,6 +33,7 @@ import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
@@ -668,7 +669,7 @@ spent c =
           | Foldable.elem k [1, 2] -> [Text.replicate (Integer.toIntSaturating k) (Cost.braced (Cost.manaType t)) <> castIt]
         Condition.Any cs@(Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) : _)
           | k > 1,
-            List.sort cs == List.sort (fmap (ofColor k) [minBound .. maxBound]) ->
+            List.sort cs == List.sort (fmap (ofColor k) Color.five) ->
               [Text.pack "at least " <> Prose.cardinal k <> Text.pack " mana of the same color" <> castIt]
         _ -> []
 

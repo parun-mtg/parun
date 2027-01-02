@@ -326,7 +326,7 @@ wordSwapsOf :: ObjectId.ObjectId -> GameState.GameState -> Modification.Modifica
 wordSwapsOf src gs m = case m of
   Modification.ChangeWord swap -> [swap]
   Modification.ChosenColorWord -> case fmap Set.toList (Game.currentChoice Chosen.Colors src gs) of
-    Just [chosen] -> fmap (\c -> ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen)) (filter (\c -> c /= chosen) [minBound .. maxBound])
+    Just [chosen] -> fmap (\c -> ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen)) (filter (\c -> c /= chosen) Color.five)
     _ -> []
   _ -> []
 
