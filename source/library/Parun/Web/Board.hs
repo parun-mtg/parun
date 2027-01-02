@@ -442,7 +442,7 @@ seatHead naming marks board own s =
                 ]
             )
       -- CR 905.2b: each list of notes the seat keeps, which every player may
-      -- look at, opening to what is on it; a list of each game's apart.
+      -- look at, opening to what is on it: the draft's, then this game's.
       notes =
         do
           (said, lists) <- [("drafting", SeatView.draftNotes s), ("this game", SeatView.gameNotes s)]

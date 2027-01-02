@@ -1155,7 +1155,7 @@ quantityChildren children quantity =
         Quantity.Recorded record ref -> fmap (Quantity.Recorded record) (player children ref)
         Quantity.CommanderColors (CommanderColors.MkCommanderColors ref colors) -> fmap (\renamed -> Quantity.CommanderColors (CommanderColors.MkCommanderColors renamed colors)) (player children ref)
         Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon ref name) -> fmap (\renamed -> Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon renamed name)) (player children ref)
-        Quantity.NoteTally (NoteTally.MkNoteTally ref name fold) -> fmap (\renamed -> Quantity.NoteTally (NoteTally.MkNoteTally renamed name fold)) (player children ref)
+        Quantity.NoteTally (NoteTally.MkNoteTally ref list fold) -> fmap (\renamed -> Quantity.NoteTally (NoteTally.MkNoteTally renamed list fold)) (player children ref)
         Quantity.EnteredThisTurn -> pure quantity
         Quantity.PlaneswalkedTo ref -> fmap Quantity.PlaneswalkedTo (player children ref)
         Quantity.EnteredFrom from -> fmap Quantity.EnteredFrom (inZoneChildren children from)
