@@ -1105,6 +1105,7 @@ quantityChildren children quantity =
         Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> fmap (\renamed -> Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally renamed mark)) (player children ref)
         Quantity.IsStartingPlayer ref -> fmap Quantity.IsStartingPlayer (player children ref)
         Quantity.PlayedWholePool ref -> fmap Quantity.PlayedWholePool (player children ref)
+        Quantity.WasWayBehind ref -> fmap Quantity.WasWayBehind (player children ref)
         Quantity.NamedOutsideTheGame name ref -> fmap (Quantity.NamedOutsideTheGame name) (player children ref)
         Quantity.IsActivePlayer ref -> fmap Quantity.IsActivePlayer (player children ref)
         Quantity.TurnsBegun kind since ref -> fmap (Quantity.TurnsBegun kind since) (player children ref)
@@ -1157,6 +1158,7 @@ quantityChildren children quantity =
         Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn ref source criteria) -> fmap Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn <$> player children ref <*> nest children source <*> activationCriteriaChildren children criteria)
         Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn ref total) -> fmap Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn <$> player children ref <*> term children total)
         Quantity.PermanentsDiedThisTurn -> pure quantity
+        Quantity.MostSourcesOnStack -> pure quantity
         Quantity.DamagePreventedThisWay -> pure quantity
         Quantity.CardsExiledWithSource -> pure quantity
         Quantity.SpellsCastUsingThisTurn _ -> pure quantity
@@ -1452,6 +1454,7 @@ effectChildren c effect = case effect of
   Effect.ReverseTurnOrder -> pure effect
   Effect.RedistributeLifeTotals -> pure effect
   Effect.IncreaseSpeed x -> fmap Effect.IncreaseSpeed (playerQuantityChildren c x)
+  Effect.SetCoolness x -> fmap Effect.SetCoolness (playerQuantityChildren c x)
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease who quantity floor_) -> fmap Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease <$> onPlayer c who <*> onQuantity c quantity <*> pure floor_)
   Effect.Create (Create.MkCreate quantity card riders named creator linked investigate die lenders individually also madeUp commanding) ->
     fmap Effect.Create (Create.MkCreate <$> onQuantity c quantity <*> onCard c card <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> onPlayer c creator <*> pure linked <*> pure investigate <*> traverse (\shown -> fmap (\r -> shown {ShownDie.result = r}) (onQuantity c (ShownDie.result shown))) die <*> traverse (onObjectRef c) lenders <*> pure individually <*> traverse (createPartChildren c) also <*> pure madeUp <*> pure commanding)

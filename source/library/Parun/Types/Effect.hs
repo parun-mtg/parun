@@ -278,6 +278,8 @@ data Effect card ability
     -- Whether an effect may push speed past 4 is IncreaseSpeed's question;
     -- docs/synthetic-readings/whether-an-effect-can-raise-speed-past-4.md.
     DecreaseSpeed SpeedDecrease.SpeedDecrease
+  | -- | The players named each have this percentage for their coolness (Player.coolness).
+    SetCoolness PlayerQuantity.PlayerQuantity
   | -- | CR 111: create this many tokens of this text, binding every one made (CR 603.7c, 614.16).
     Create (Create.Create card ability)
   | -- | Alchemy's conjure: create a card in a zone, which unlike CR 111.1's token is a card.

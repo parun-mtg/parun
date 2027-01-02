@@ -46,12 +46,12 @@ spec s = Spec.describe s "Parun.Codec.SeatView" $ do
       testSeat {SeatView.gameNotes = Map.singleton (CardName.MkCardName (Text.pack "The Keeper of Dark Pacts")) (Seq.singleton (DraftNote.Number 2))}
       (CommonSpec.withMembers testSeatJson "\"gameNotes\":[{\"key\":\"The Keeper of Dark Pacts\",\"value\":[{\"type\":\"Number\",\"value\":2}]}]")
   -- CR 701.54c / 702.179b / 702.131c / 309.7.
-  Spec.it s "the Ring, speed, the city's blessing and completed dungeons" $
+  Spec.it s "the Ring, speed, coolness, the city's blessing and completed dungeons" $
     CommonSpec.assertCodec
       s
       SeatView.codec
-      testSeat {SeatView.ringTemptations = 2, SeatView.speed = Just 3, SeatView.designations = Set.singleton PlayerDesignation.CitysBlessing, SeatView.completedDungeons = 1}
-      (CommonSpec.withMembers testSeatJson "\"ringTemptations\":2,\"speed\":3,\"designations\":[\"CitysBlessing\"],\"completedDungeons\":1")
+      testSeat {SeatView.ringTemptations = 2, SeatView.speed = Just 3, SeatView.coolness = 40, SeatView.designations = Set.singleton PlayerDesignation.CitysBlessing, SeatView.completedDungeons = 1}
+      (CommonSpec.withMembers testSeatJson "\"ringTemptations\":2,\"speed\":3,\"coolness\":40,\"designations\":[\"CitysBlessing\"],\"completedDungeons\":1")
   -- Two seats' commanders, one a partner pair, so both levels key apart.
   Spec.it s "CR 903.10a commander damage" $
     CommonSpec.assertCodec
@@ -126,6 +126,7 @@ testSeat =
       SeatView.emptying = Mana.MkMana [],
       SeatView.ringTemptations = 0,
       SeatView.speed = Nothing,
+      SeatView.coolness = 0,
       SeatView.designations = Set.empty,
       SeatView.completedDungeons = 0,
       SeatView.draftNotes = Map.empty,

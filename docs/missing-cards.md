@@ -230,7 +230,6 @@ section 6 says what is out of scope and why.
 | Garruk the Slayer | PPC1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Gather, the Townsfolk | UNK | Not yet | One slug with Gather the Townsfolk, as Clear, the Mind has with Clear the Mind | #16705 |
 | Gen, Confider of Ages | UNK | Not yet | The different years your other nontoken permanents' printings were released in | #16682 |
-| Geometric Weird | CMB1, CMB2 | Not yet | The most different sources the stack held at once this turn, which nothing records | #16663 |
 | Get Your Head in the Game | UNF | Impossible | What a player says, does, knows or is |  |
 | Ghazbán Ogress | UGL | Impossible | Games won that day |  |
 | Gimme Five | UST | Impossible | What a player says, does, knows or is |  |
@@ -328,7 +327,6 @@ section 6 says what is out of scope and why.
 | Kindly Cognician | UST | Not yet | Whether a spell's rules text has a word | #16689 |
 | Kindslaver | ULST, UST | Impossible | People outside the game |  |
 | Knife and Death | UNF | Impossible | A physical act or object |  |
-| Knight of Lost Causes | MB2 | Not yet | Whether an opponent was ahead at any point this turn, which nothing records | #16673 |
 | Knight of the Hokey Pokey | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Knight of the Kitchen Sink | UST | Not yet | A way to tell the variants apart (a collector number, say); variants read borders, collector numbers and watermarks, and one an open mouth in a card's art | #16689 |
 | Knight of the Widget | UST | Not yet | Watermarks | #16689 |
@@ -473,7 +471,6 @@ section 6 says what is out of scope and why.
 | Question Elemental? | UNH | Impossible | What a player says, does, knows or is |  |
 | Questionable Cuisine | UNF | Impossible | The players' surroundings or belongings |  |
 | Rafi, Retro Racer | UNK | Impossible | Combat damage that uses the stack, as Stack of Paperwork |  |
-| Rainbow Dash | SLD | Not yet | A percentage of coolness each player has from 0%, raised 20 at a time, tested at 100% and reset | #16646 |
 | Rampant, Growth | UNK | Not yet | One slug with Lava Axe, Rampant Growth and Ransack the Lab | #16705 |
 | Ransack, the Lab | UNK | Not yet | One slug with Lava Axe, Rampant Growth and Ransack the Lab | #16705 |
 | Rarity | PTG | Impossible | What a player says, does, knows or is |  |
@@ -529,7 +526,6 @@ section 6 says what is out of scope and why.
 | Shrinking Plane | OUNK | Impossible | A physical act or object |  |
 | Side Quest | UST | Impossible | People outside the game |  |
 | Side to Side | UNH | Impossible | What a player says, does, knows or is |  |
-| Simic, Value Engine | UNK | Not yet | The lands an opponent had enter in their last turn | #16731 |
 | Sixth Stage of Magic Design | UNK | Impossible | The colors of expansion symbols, as Lutri, Pauper Otter |  |
 | Skull Saucer | UND, UST | Impossible | What a player says, does, knows or is |  |
 | Skyshroud Ambush | J21 | Not yet | Whether a creature won a fight | #16616 |

@@ -43,6 +43,11 @@ data Player = MkPlayer
     -- may pass it. Nothing lowers it unless a spell or ability says so
     -- (Hazoret, Godseeker's ruling, 2025-02-07).
     speed :: Maybe Natural.Natural,
+    -- | Rainbow Dash: how cool this player is, as a percentage.
+    --
+    -- NOT a PlayerCounterKind: proliferate (CR 701.34a) would find it if it
+    -- were.
+    coolness :: Natural.Natural,
     -- | CR 702.131c \/ 702.195b: the rest-of-game marks this player has, which others may share.
     designations :: Set.Set PlayerDesignation.PlayerDesignation,
     -- | CR 903.3 / 702.124a: this player's commanders, designated by their deck or promoted since.

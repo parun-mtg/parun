@@ -261,6 +261,10 @@ data Quantity
     RollTotalsThisTurn (RollTotalsThisTurn.RollTotalsThisTurn Quantity)
   | -- | CR 700.4 \/ 608.2i: how many permanents, of any player, died this turn (CR 702.69a).
     PermanentsDiedThisTurn
+  | -- | CR 405.1 / 608.2i: TurnRegisters.mostOnStack, the stack's fullest moment this turn.
+    MostSourcesOnStack
+  | -- | CR 608.2i: 1 if that player was way behind at any point this turn (TurnRegisters.wayBehind), else 0.
+    WasWayBehind PlayerRef.PlayerRef
   | -- | CR 702.185c \/ 608.2i: how many spells, by any player, were cast this turn for that cost.
     SpellsCastUsingThisTurn KeywordFamily.KeywordFamily
   | -- | CR 608.2i: how many spells and abilities had any player do any of these this turn.

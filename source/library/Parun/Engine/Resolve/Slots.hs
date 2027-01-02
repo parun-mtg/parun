@@ -858,6 +858,7 @@ effectPlayerRefs effect = case effect of
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease ref _ _) -> [ref]
   Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _ _ _) -> [creator]
   Effect.Conjure x -> Conjure.conjurer x : Foldable.toList (Conjure.owner x)
@@ -1291,6 +1292,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.DecreaseSpeed d -> quantitySlots (SpeedDecrease.quantity d)
   -- Create's slot is a DEFINITION. The token's printed P/T is defined by the
   -- creating effect (CR 111.3, tokenBoxQuantities), so it is a read.
@@ -2152,6 +2154,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.DecreaseSpeed d -> Quantity.slotsAreExhaustive (SpeedDecrease.quantity d)
   -- CR 111.1's token is minted with empty bindings, so its card is literal text
   -- but for the P/T box the creating effect defines (CR 111.3).
@@ -2466,6 +2469,7 @@ hasRead wanted =
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
         Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
+        Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
         Effect.DecreaseSpeed d -> Quantity.hasRead wanted (SpeedDecrease.quantity d)
         -- The token's printed P/T box is the creating effect's number too
         -- (tokenBoxQuantities).
@@ -2782,6 +2786,7 @@ boundSlots effect = case effect of
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
   Effect.IncreaseSpeed {} -> Set.empty
+  Effect.SetCoolness {} -> Set.empty
   Effect.DecreaseSpeed {} -> Set.empty
   Effect.Replace (Replace.MkReplace _ _ _ _ re) -> foldMap boundSlots (replacementRowEffects re)
   Effect.SkipPhase {} -> Set.empty
@@ -4082,6 +4087,7 @@ foreseen effect = case effect of
   Effect.Guess {} -> Nothing
   Effect.Heal {} -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.ItBecomes {} -> Nothing
   Effect.JoinAttack {} -> Nothing
   Effect.LaterPayment {} -> Nothing

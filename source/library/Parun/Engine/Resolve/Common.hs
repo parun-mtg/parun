@@ -64,6 +64,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Goad as Goad
+import qualified Parun.Engine.HighMark as HighMark
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.LoopTally as LoopTally
@@ -863,7 +864,9 @@ happenedBetween before after =
               (GameState.turn gs)
                 { TurnRegisters.events = Seq.empty,
                   TurnRegisters.wouldCreateTokens = Set.empty,
-                  TurnRegisters.wouldDraw = Set.empty
+                  TurnRegisters.wouldDraw = Set.empty,
+                  TurnRegisters.wayBehind = Set.empty,
+                  TurnRegisters.mostOnStack = 0
                 },
             GameState.bookkeeping = GameState.bookkeeping before,
             GameState.snapshots = GameState.snapshots before,
@@ -3981,6 +3984,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals {} -> False
         Effect.IncreaseSpeed {} -> False
+        Effect.SetCoolness {} -> False
         Effect.DecreaseSpeed {} -> False
         Effect.Create {} -> False
         Effect.Conjure {} -> False
@@ -5624,6 +5628,7 @@ observeAction settle resolving = do
   let observe = do
         -- CR 611.2b: BEFORE the samples below, so the control an ended duration
         -- handed back is observed.
+        State.modify' HighMark.sampleStack
         swept <- Expiry.sweepConditional PlayerEffect.settling resolving
         State.modify' (WaitingPeriod.sample resolving)
         -- CR 702.145c/d/f/g: "any time", so a daybound permanent the next
@@ -5636,7 +5641,7 @@ observeAction settle resolving = do
         -- finds the mark this one earned (data/scenarios/player-designation's
         -- Ocelot Pride scenario).
         pcs <- if dayNight then State.gets Projection.projectAll else pure settling
-        designated <- PlayerDesignation.settle pcs
+        designated <- (||) <$> PlayerDesignation.settle pcs <*> HighMark.sampleWayBehind pcs
         -- CR 704.5k: BEFORE the returns below put anything down
         -- (cr-704-5k-of-two-world-enchantments-eureka-puts-down-in-turn-the-later-stays).
         Sba.sampleWorldSince =<< if designated then State.gets Projection.projectAll else pure pcs

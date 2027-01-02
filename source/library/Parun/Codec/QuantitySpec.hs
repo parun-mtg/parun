@@ -1083,6 +1083,18 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       " {\"type\":\"RollTotalsThisTurn\",\"value\":{\"roller\":{\"type\":\"Relative\",\"value\":\"You\"},\"total\":{\"type\":\"Literal\",\"value\":7}}} "
   -- CR 702.69a with nothing on the wire: the count reads the whole of the
   -- event log's extent and names no object at all.
+  Spec.it s "MostSourcesOnStack is nullary" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      Quantity.MostSourcesOnStack
+      " {\"type\":\"MostSourcesOnStack\"} "
+  Spec.it s "WasWayBehind" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.WasWayBehind (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"WasWayBehind\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "PermanentsDiedThisTurn is nullary" $
     CommonSpec.assertCodec
       s
@@ -1174,6 +1186,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       (Quantity.Recorded PlayerRecord.CommanderTax (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CommanderTax\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 701.54c's tally, a PlayerRef and nothing else (Frodo, Sauron's Bane).
+  Spec.it s "Coolness" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Recorded PlayerRecord.Coolness (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"Coolness\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "RingTemptations" $
     CommonSpec.assertCodec
       s

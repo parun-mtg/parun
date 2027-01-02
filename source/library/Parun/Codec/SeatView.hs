@@ -46,6 +46,7 @@ codec =
       <*> Fields.defaulted "emptying" (Mana.Type.MkMana []) Mana.codec SeatView.emptying
       <*> Fields.defaulted "ringTemptations" 0 Common.natural SeatView.ringTemptations
       <*> Fields.defaulted "speed" Nothing (Common.maybe Common.natural) SeatView.speed
+      <*> Fields.defaulted "coolness" 0 Common.natural SeatView.coolness
       <*> Fields.defaulted "designations" Set.empty (Common.set PlayerDesignation.codec) SeatView.designations
       <*> Fields.defaulted "completedDungeons" 0 Common.natural SeatView.completedDungeons
       <*> Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) SeatView.draftNotes

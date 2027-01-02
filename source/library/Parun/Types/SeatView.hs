@@ -51,6 +51,8 @@ data SeatView = MkSeatView
     ringTemptations :: Natural.Natural,
     -- | CR 702.179b: the player's speed, Nothing while they have none.
     speed :: Maybe Natural.Natural,
+    -- | Player.coolness, as a percentage.
+    coolness :: Natural.Natural,
     -- | CR 702.131c / 702.195b: the city's blessing and the enduring story.
     designations :: Set.Set PlayerDesignation.PlayerDesignation,
     -- | CR 309.7: how many dungeons the player has completed.

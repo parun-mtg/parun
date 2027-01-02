@@ -1016,6 +1016,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.RedistributeLifeTotals
       " {\"type\":\"RedistributeLifeTotals\"} "
+  Spec.it s "SetCoolness" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 0)))
+      " {\"type\":\"SetCoolness\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":0}}} "
   -- CR 702.179's speed, up and down. Synthetic Speed Boost's own value.
   Spec.it s "IncreaseSpeed" $
     CommonSpec.assertJsonCodec
