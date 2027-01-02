@@ -215,9 +215,11 @@ loadDefault dataRoot = do
 -- The registry over the cards `loaded` answering `characteristics` from the
 -- same files each parsed by 'parseCharacteristics', or InvalidCorpus naming
 -- each that will not parse. A name is answered by the card whose file is named
--- for it if that card owns it, which parses no other, and else looked for
--- among `several`, the files of the cards with several faces if the caller
--- knows them, since no other card's name differs from its file's. Two cards
+-- for it if that card has a face of exactly that name, which parses no other,
+-- and else looked for among `several`, the files of the variants and the cards
+-- with several faces if the caller knows them, since no other card's name
+-- differs from its file's: an exact match there outranks the card the file is
+-- named for ("Lava, Axe" over Lava Axe, which owns their one slug). Two cards
 -- owning one name go unreported, unlike in 'registryOver', since the index that
 -- finds them would add seconds in a browser.
 --
@@ -232,12 +234,23 @@ withCharacteristics root several loaded read' registry =
       holding name = Set.fromList . fmap fst . filter (either (const False) (Maybe.isJust . EngineCard.faceNamed name) . snd)
       byPath = Map.Lazy.fromList loaded
       filed name = case Map.lookup (cardPath root (slugFor name)) byPath of
-        Just (Right card) | Set.member (slugFor name) (Set.map slugFor (EngineCard.combinedNames card)) -> Just card
+        Just (Right card) | Set.member (slugFor name) (owned card) -> Just card
         _ -> Nothing
-      search = lookingUp root several $ \name -> do
+      exactly name = Maybe.isJust . EngineCard.faceNamed name
+      near = nearby root several
+      search name = do
         paths <- fmap (holding name) sound
-        fmap (Map.lookup (slugFor name)) (usable root (index (filter (flip Set.member paths . fst) loaded)))
-   in registry {fetchCard = \name -> pure (maybe (search name) (Right . Just) (filed name)), characteristics = pure (fmap (Maybe.mapMaybe referenceCard) sound)}
+        fmap (answerTo name) (usable root (index (filter (flip Set.member paths . fst) loaded)))
+      find name = case filed name of
+        Just card | exactly name card -> Right (Just card)
+        held -> do
+          among <- near name
+          case (among, held) of
+            (Just card, _) | exactly name card -> Right among
+            (_, Just _) -> Right held
+            (Just _, _) -> Right among
+            _ -> search name
+   in registry {fetchCard = pure . find, characteristics = pure (fmap (Maybe.mapMaybe referenceCard) sound)}
 
 -- The printing table a file holds.
 loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
@@ -267,7 +280,7 @@ fileRegistry root = do
 -- Each file's parse is a pure thunk shared by every holder of the list, so each
 -- file is parsed at most once (#265) without a lock or unsafeInterleaveIO. A
 -- lookup parses the files whose names hold its slug as a run of words, which
--- under filedAs is every file the name can belong to ('lookingUp'); failing
+-- under filedAs is every file the name can belong to ('nearby'); failing
 -- that, it falls back to one index of the whole root, built once, which finds a
 -- card in a misfiled root and answers Nothing. `cards` forces that same index.
 --
@@ -277,20 +290,18 @@ fileRegistry root = do
 registryOver :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> Registry m
 registryOver root loaded =
   let whole = usable root (index loaded)
-      find = lookingUp root loaded (\name -> fmap (Map.lookup (slugFor name)) whole)
+      near = nearby root loaded
+      find name = near name >>= maybe (fmap (answerTo name) whole) (Right . Just)
       every = fmap (const (Maybe.mapMaybe referenceCard loaded)) whole
    in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, firstPrinted = const Nothing, stickerSheets = Map.empty}
 
 -- A lookup among the files whose names hold the name's slug as a run of words,
 -- indexed at most once by a lazy thunk per run, which an application to the
--- first three arguments shares; `fallback` answers a name none of them does.
-lookingUp :: FilePath -> [(FilePath, Either Text.Text Card.Card)] -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)
-lookingUp root loaded fallback =
+-- first two arguments shares.
+nearby :: FilePath -> [(FilePath, Either Text.Text Card.Card)] -> CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)
+nearby root loaded =
   let byRun = Map.Lazy.map (usable root . index) (Map.fromListWith (<>) (Foldable.concatMap (\entry -> fmap (\run -> (run, [entry])) (Set.toList (runs (stemOf (fst entry))))) loaded))
-   in \name -> do
-        let slug = slugFor name
-        near <- Map.findWithDefault (Right Map.empty) slug byRun
-        maybe (fallback name) (Right . Just) (Map.lookup slug near)
+   in \name -> fmap (answerTo name) (Map.findWithDefault (Right Map.empty) (slugFor name) byRun)
 
 -- The problems found in a root's files, as the InvalidCorpus a lookup answers.
 usable :: FilePath -> Either [String] a -> Either InvalidCorpus.InvalidCorpus a
@@ -303,7 +314,7 @@ stemOf path = Slug.fromText (Text.pack (List.reverse (List.drop (Foldable.length
 
 -- Every run of consecutive words in a slug, each once however often it recurs.
 -- filedAs joins a card's face names, so each face name's slug is one of these
--- runs of the card's file name.
+-- runs of the card's file name, a variant's included.
 runs :: Slug.Slug -> Set.Set Slug.Slug
 runs slug =
   let segments = Text.Extra.splitOn (pure '-') (Slug.unwrap slug)
@@ -324,8 +335,8 @@ referenceCard (_, parsed) = either (const Nothing) (\card -> if Card.synthetic c
 slugFor :: CardName.CardName -> Slug.Slug
 slugFor = Slug.fromText . CardName.unwrap
 
--- Every name a lookup answers to, pointing at its card -- or every reason the
--- pool cannot be indexed.
+-- Every name a lookup answers to, pointing at the cards claiming it -- or every
+-- reason the pool cannot be indexed.
 --
 -- Two tiers. A card's OWN names are the ones it has off the stack
 -- (Parun.Engine.Card.combinedNames, CR 709.4a). Its other faces' names are
@@ -337,19 +348,32 @@ slugFor = Slug.fromText . CardName.unwrap
 -- alternative (Seed Suture, CR 723.4) answers none here, and
 -- Parun.Interpreter.chosenCard finds a card holding it.
 --
+-- A variant (Card.variant) owns its key alone, so the first card of its name or
+-- slug is found as if it were not there; see 'claims'.
+--
 -- An own name claimed by two cards is fatal, and so is a card repeating its own
 -- face name; see 'ambiguities'.
-index :: [(FilePath, Either Text.Text Card.Card)] -> Either [String] (Map.Map Slug.Slug Card.Card)
+index :: [(FilePath, Either Text.Text Card.Card)] -> Either [String] (Map.Map Slug.Slug Claimants)
 index loaded =
   let parsed = Maybe.mapMaybe (\entry -> case entry of (path, Right card) -> Just (path, card); _ -> Nothing) loaded
       claimed = claims parsed
-      answer claimants = case (Map.toList (owners claimants), Map.toList (alternatives claimants)) of
-        ([(_, card)], _) -> Just card
-        ([], [(_, card)]) -> Just card
-        _ -> Nothing
-   in case unparsed loaded <> ambiguities parsed of
-        [] -> Right (Map.mapMaybe answer claimed)
+   in case unparsed loaded <> ambiguities claimed of
+        [] -> Right claimed
         problems -> Left problems
+
+-- The card an index answers a name with. Names one slug covers can differ
+-- ("Lava, Axe", "Lava Axe"), so the cards with a face of exactly the name asked
+-- come first, and every claimant of the slug only where there is none.
+answerTo :: CardName.CardName -> Map.Map Slug.Slug Claimants -> Maybe Card.Card
+answerTo name indexed = do
+  claimants <- Map.lookup (slugFor name) indexed
+  let exact = Map.filter (Maybe.isJust . EngineCard.faceNamed name)
+      pick held others = case (Map.elems held, Map.elems others) of
+        ([card], _) -> Just card
+        ([], [card]) -> Just card
+        _ -> Nothing
+      (own, other) = (owners claimants, alternatives claimants)
+  if Map.null (exact own) && Map.null (exact other) then pick own other else pick (exact own) (exact other)
 
 -- Each file that would not parse, with why.
 unparsed :: [(FilePath, Either Text.Text Card.Card)] -> [String]
@@ -366,28 +390,45 @@ data Claimants = MkClaimants
 instance Semigroup Claimants where
   MkClaimants a b c <> MkClaimants a' b' c' = MkClaimants (Map.union a a') (Map.union b b') (Map.unionWith (+) c c')
 
--- Every face name of every card, by slug, with who claims it.
+-- The slugs a card owns: those of the names it has off the stack, or a
+-- variant's key's alone.
+owned :: Card.Card -> Set.Set Slug.Slug
+owned card
+  | Maybe.isJust (Card.variant card) = Set.singleton (filedAs card)
+  | otherwise = Set.map slugFor (EngineCard.combinedNames card)
+
+-- Every face name of every card, by slug, with who claims it. A variant claims
+-- its key too, and its faces' names joined, which Parun.DeckList.resolve asks
+-- for where no other card has every half ("Bind // Liberate"): not if another
+-- card is filed by them, as Fast // Furious is.
 claims :: [(FilePath, Card.Card)] -> Map.Map Slug.Slug Claimants
-claims parsed = Map.fromListWith (<>) $ do
-  (path, card) <- parsed
-  let own = Set.map slugFor (EngineCard.combinedNames card)
-  face <- NonEmpty.toList (Card.faces card)
-  let slug = slugFor (Face.name face)
-      held = Map.singleton path card
-      claimant = if Set.member slug own then MkClaimants held Map.empty else MkClaimants Map.empty held
-  pure (slug, claimant (Map.singleton path 1))
+claims parsed =
+  let filed = Set.fromList (fmap (filedAs . snd) (filter (Maybe.isNothing . Card.variant . snd) parsed))
+   in Map.fromListWith (<>) $ do
+        (path, card) <- parsed
+        let own = owned card
+            names = fmap (slugFor . Face.name) (NonEmpty.toList (Card.faces card))
+            joined = filedAs card {Card.variant = Nothing}
+            keyed = do
+              Monad.guard (Maybe.isJust (Card.variant card))
+              filedAs card : filter (\slug -> Foldable.length names > 1 && Set.notMember slug filed) [joined]
+        slug <- names <> keyed
+        let held = Map.singleton path card
+            claimant = if Set.member slug own then MkClaimants held Map.empty else MkClaimants Map.empty held
+        pure (slug, claimant (Map.singleton path 1))
 
 -- Every name the pool cannot answer with one card: one card repeating a face
--- name, or two cards owning one. Cards holding one name only as an alternative
--- print the same spell under it (CR 723.4), so they contest nothing ('index').
--- Over the corpus parun ships, Parun.EffectLintSpec's "no two cards own one
--- name" holds this for every file.
-ambiguities :: [(FilePath, Card.Card)] -> [String]
-ambiguities parsed = do
-  (slug, claimants) <- Map.toAscList (claims parsed)
+-- name, or two cards owning one, or two variants of one name and no card owning
+-- it, one of which should then be no variant. Other cards holding one name only
+-- as an alternative print the same spell under it (CR 723.4), so they contest
+-- nothing ('index'). Over the corpus parun ships, Parun.EffectLintSpec's "no two
+-- cards own one name" holds this for every file.
+ambiguities :: Map.Map Slug.Slug Claimants -> [String]
+ambiguities claimed = do
+  (slug, claimants) <- Map.toAscList claimed
   let name = Text.unpack (Slug.unwrap slug)
       repeats = Map.toAscList (Map.filter (> 1) (claimsPerPath claimants))
-      contested = owners claimants
+      contested = if Map.null (owners claimants) then Map.filter (Maybe.isJust . Card.variant) (alternatives claimants) else owners claimants
   fmap (\(path, n) -> name <> " is claimed by " <> path <> ", which repeats it across " <> show n <> " of its own faces") repeats
     <> (Monad.guard (Map.size contested > 1) *> [name <> " is claimed by " <> List.intercalate ", " (Map.keys contested)])
 
@@ -421,14 +462,15 @@ parseWith decode bytes = do
   contents <- Encoding.Extra.decodeUtf8 bytes
   decode contents
 
--- The slug a card's file is named for: its face names joined, slugified.
+-- The slug a card's file is named for: its face names joined, and its variant if
+-- it has one (Parun.Engine.Card.cardKey), slugified.
 --
 -- A FILING convention and not a name the card has (CR 709.4a), so this decides
 -- where a card LIVES and never what a lookup may ask for. Not
 -- Parun.Engine.Card.combined's name, which only coincidentally matches: CR
 -- 716.4 gives an adventurer card its normal face's name alone.
 filedAs :: Card.Card -> Slug.Slug
-filedAs = Slug.fromText . CardName.unwrap . CardName.join . fmap Face.name . Card.faces
+filedAs = Slug.fromText . EngineCard.cardKey
 
 -- Every card file in a root, ascending by path, each paired with what its bytes
 -- mean. Sorted so that what a caller reports first doesn't depend on the order
@@ -477,7 +519,7 @@ readBundles :: FilePath -> [ByteString.ByteString] -> [(FilePath, ByteString.Byt
 readBundles root = List.sortOn fst . Foldable.concatMap (readBundle root)
 
 -- Where the web client's bundles of the shipped cards are, 'loadBundles''s
--- input, in order: the first holds the cards with several faces
+-- input, in order: the first holds the variants and the cards with several faces
 -- ('withCharacteristics').
 bundlePaths :: DataRoot.DataRoot -> [FilePath]
 bundlePaths dataRoot = fmap (\k -> DataRoot.unwrap dataRoot <> "/cards-" <> show k <> ".bundle") [0 :: Int .. 3]

@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 723's two gates on gaining the prepared designation (CR 723.3a) and CR
--- 723.3c's mint. The rule's other halves read Object.preparedCopyOf, which
--- `mint` below is the only writer of: the casting permission in
+-- 723.3c's mint. The rule's other halves read `preparedCopyOf`, whose field
+-- `mint` below writes: the casting permission in
 -- Parun.Engine.Cast.permitsCastFromExile, the residency condition in
 -- Parun.Engine.Sba, and the loss of the designation as the spell becomes cast
 -- in Parun.Engine.Cast.
@@ -11,11 +11,15 @@ module Parun.Engine.Prepare where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Layout as Layout
@@ -23,6 +27,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Zone as Zone
 
@@ -59,6 +64,7 @@ mayGain designation oid gs = case designation of
   Designation.Sprocket2 -> True
   Designation.Sprocket3 -> True
   Designation.SharedFeelings -> True
+  Designation.Stage -> True
 
 -- CR 723.3c, run immediately after the designation is written.
 mintOnDesignated :: Designation.Designation -> ObjectId.ObjectId -> Game.Type.Game ()
@@ -98,7 +104,7 @@ mint :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 mint oid gs =
   case (Game.prepareSpellOf oid gs, Projection.controllerOf oid gs) of
     (Just face, Just controller) ->
-      let copyCard = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.layout = Layout.Normal, Card.Type.faces = pure face}
+      let copyCard = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.variant = Nothing, Card.Type.layout = Layout.Normal, Card.Type.faces = pure face}
           (printingId, gs1) = Game.intern (Printing.ofCard copyCard) gs
           (copyId, gs2) = Game.freshObjectId gs1
           (ts, gs3) = Game.freshTimestamp gs2
@@ -111,10 +117,10 @@ mint oid gs =
                 -- CR 709.3b.
                 Object.face = Nothing,
                 -- CR 723.3c's permission names the prepared permanent's
-                -- controller LIVE, so it is asked of `preparedCopyOf` below
+                -- controller LIVE, so it is asked of `exiledCopy` below
                 -- rather than frozen into an ExilePlayPermission here.
                 Object.playPermissions = [],
-                Object.preparedCopyOf = Just oid
+                Object.exiledCopy = Just (ExiledCopy.PreparedFor oid)
               }
        in Game.insertIntoZone
             Zone.Exile
@@ -124,27 +130,39 @@ mint oid gs =
             gs3 {GameState.objects = Map.insert copyId copy (GameState.objects gs3)}
     _ -> gs
 
--- CR 723.3c's residency condition, its exception to CR 704.5e.
+-- CR 723.3c: the prepared permanent this exiled copy was minted for.
+preparedCopyOf :: Object.Object -> Maybe ObjectId.ObjectId
+preparedCopyOf copy = case Object.exiledCopy copy of
+  Just (ExiledCopy.PreparedFor permanent) -> Just permanent
+  Just ExiledCopy.Suspended -> Nothing
+  Nothing -> Nothing
+
+-- Whether an exiled copy of a card is excepted from CR 704.5e for now.
 --
--- Both conjuncts are needed: the permanent can lose the designation while
--- staying on the battlefield (CR 723.3b, 601.2i), and it can leave the
--- battlefield still prepared.
+-- PreparedFor is CR 723.3c's residency condition. Both conjuncts are needed:
+-- the permanent can lose the designation while staying on the battlefield (CR
+-- 723.3b, 601.2i), and it can leave the battlefield still prepared.
 --
 -- Battlefield membership and not Object.zone: a phased-out permanent's zone
 -- still reads Zone.Battlefield (CR 702.26b, 702.26d; data/scenarios/preparation's
 -- "CR 702.26b Reality Ripple phases the Aviator out and the copy ceases to
 -- exist").
-copyStands :: Object.Object -> GameState.GameState -> Bool
-copyStands copy gs = case Object.preparedCopyOf copy of
+--
+-- Suspended is docs/decisions/what-tokens-created-in-exile-are.md, asked of the
+-- keyword and not of CR 702.62b's "suspended": the copy has to outlast its last
+-- time counter for the ability that casts it.
+copyStands :: ObjectId.ObjectId -> GameState.GameState -> Bool
+copyStands oid gs = case Game.lookupObject oid gs >>= Object.exiledCopy of
   Nothing -> False
-  Just permanentId -> case Game.lookupObject permanentId gs of
+  Just ExiledCopy.Suspended -> Maybe.isJust (Keyword.suspendKeyword (Map.keysSet (PC.keywords (Projection.project oid gs))))
+  Just (ExiledCopy.PreparedFor permanentId) -> case Game.lookupObject permanentId gs of
     Nothing -> False
     Just permanent ->
       Set.member permanentId (GameState.battlefield gs)
         && Set.member Designation.Prepared (Object.designations permanent)
 
 -- CR 601.2i by way of CR 723.3c's last sentence. Called by Parun.Engine.Cast
--- with the id the cast copy carried in `preparedCopyOf` before CR 601.2a's move,
+-- with the id `preparedCopyOf` read off the cast copy before CR 601.2a's move,
 -- the only place that id is still readable (CR 400.7).
 unprepare :: ObjectId.ObjectId -> Game.Type.Game ()
 unprepare oid =

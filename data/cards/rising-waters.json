@@ -72,10 +72,16 @@
                         }
                       },
                       {
-                        "type": "Untap",
+                        "type": "UntapBy",
                         "value": {
-                          "type": "InSlot",
-                          "value": "chosen"
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "chosen"
+                          },
+                          "untapper": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          }
                         }
                       }
                     ]

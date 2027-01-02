@@ -1089,6 +1089,7 @@ playerActed naming reader pid action =
         PlayerAction.Seek -> does "seeks"
         PlayerAction.LoseUnspentMana -> does "loses unspent mana"
         PlayerAction.GainCardAdvantage -> Nothing
+        PlayerAction.Donate -> does "donates a permanent"
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made
@@ -1155,6 +1156,7 @@ designation d = Text.pack $ case d of
   Designation.Sprocket2 -> "is assigned to sprocket 2"
   Designation.Sprocket3 -> "is assigned to sprocket 3"
   Designation.SharedFeelings -> "shares its feelings"
+  Designation.Stage -> "moves to another stage"
 
 planarFace :: PlanarDieFace.PlanarDieFace -> Text.Text
 planarFace f = Text.pack $ case f of

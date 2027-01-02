@@ -19,6 +19,7 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
@@ -273,7 +274,7 @@ data GameEvent
   | -- | CR 601.2h / 602.2b / 701.26a: it became tapped to pay a cost, beside its BecameTapped.
     TappedToPay TappedToPay.TappedToPay
   | -- | CR 701.26b: this permanent became untapped; never one that enters untapped (CR 603.2e).
-    BecameUntapped ObjectId.ObjectId
+    BecameUntapped BecameUntapped.BecameUntapped
   | -- | CR 106.12a: this permanent was tapped for mana, after CR 405.6c's non-mana effects.
     TappedForMana TappedForMana.TappedForMana
   | -- | CR 605.1b: an ability made a player add mana, whether or not {T} was in its cost.

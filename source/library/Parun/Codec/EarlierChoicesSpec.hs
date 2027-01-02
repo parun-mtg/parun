@@ -22,3 +22,9 @@ spec s = Spec.describe s "Parun.Codec.EarlierChoices" $ do
       EarlierChoices.codec
       EarlierChoices.Kept
       " \"Kept\" "
+  Spec.it s "Distinct" $
+    CommonSpec.assertCodec
+      s
+      EarlierChoices.codec
+      EarlierChoices.Distinct
+      " \"Distinct\" "

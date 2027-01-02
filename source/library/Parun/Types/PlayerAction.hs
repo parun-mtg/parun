@@ -82,4 +82,8 @@ data PlayerAction
     LoseUnspentMana
   | -- | In no CR rule: a spell left its controller up on cards (Parun.Engine.CardAdvantage), once as it resolved.
     GainCardAdvantage
+  | -- | In no CR rule: the player's spell or ability gave another player a permanent of theirs.
+    --
+    -- docs/decisions/what-donating-a-permanent-is.md.
+    Donate
   deriving (Bounded, Enum, Eq, Ord, Show)

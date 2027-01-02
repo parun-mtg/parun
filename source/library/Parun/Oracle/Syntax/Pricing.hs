@@ -402,6 +402,8 @@ spells =
         Grammar.choice
           [ narrowed Oracle.Filter.Plural casters,
             Grammar.both (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)) whoever,
+            -- "Playtest cards you cast".
+            Grammar.both (Grammar.admitting (const Noun.ofCard) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))) casters,
             Grammar.both (several Noun.Spell) whoever
           ]
       make ((f, who), ts) = (plainly CostSubject.Spells) {matching = f, payer = who, targets = ts}

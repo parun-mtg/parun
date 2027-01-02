@@ -16,7 +16,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's BecomeCopy arm. @exceptions@ is defaulted for
 -- Parun.Codec.AsCopy's reason: CR 707.9's "except ..." clause is absent from most
--- printings, @newTargets@ for the same reason, and @duration@ is optional for the same reason -- most copy effects
+-- printings, @newTargets@ and @exchange@ for the same reason, and @duration@ is optional for the same reason -- most copy effects
 -- state none.
 codec :: (Eq card, Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (BecomeCopy.BecomeCopy card ability)
 codec cardCodec abilityCodec =
@@ -27,3 +27,4 @@ codec cardCodec abilityCodec =
       <*> Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) BecomeCopy.duration
       <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec Quantity.codec abilityCodec)) BecomeCopy.exceptions
       <*> Fields.defaulted "newTargets" False Common.boolean BecomeCopy.newTargets
+      <*> Fields.defaulted "exchange" False Common.boolean BecomeCopy.exchange

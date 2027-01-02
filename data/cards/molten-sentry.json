@@ -36,8 +36,10 @@
                         "type": "Haste"
                       }
                     ],
-                    "power": 5,
-                    "toughness": 2
+                    "size": {
+                      "power": 5,
+                      "toughness": 2
+                    }
                   },
                   "tails": {
                     "keywords": [
@@ -45,8 +47,10 @@
                         "type": "Defender"
                       }
                     ],
-                    "power": 2,
-                    "toughness": 5
+                    "size": {
+                      "power": 2,
+                      "toughness": 5
+                    }
                   }
                 }
               }

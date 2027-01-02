@@ -73,6 +73,13 @@ spec s = Spec.describe s "Parun.Codec.BecomesTapState" $ do
       BecomesTapState.codec
       (BecomesTapState.MkBecomesTapState TapState.Tapped (ActingPermanent.Matching Filter.IsToken) Batching.EachOccurrence Nothing (Just PlayerRelation.You) Nothing Nothing)
       " {\"actor\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsToken\"}},\"status\":\"Tapped\",\"tapper\":\"You\"} "
+  -- Ham Sandwich's "whenever you untap".
+  Spec.it s "MkBecomesTapState, a tapper beside an untap" $
+    CommonSpec.assertCodec
+      s
+      BecomesTapState.codec
+      (BecomesTapState.MkBecomesTapState TapState.Untapped ActingPermanent.Self Batching.EachOccurrence Nothing (Just PlayerRelation.You) Nothing Nothing)
+      " {\"actor\":{\"type\":\"Self\"},\"status\":\"Untapped\",\"tapper\":\"You\"} "
   -- Verity Circle's "if it isn't being declared as an attacker".
   Spec.it s "MkBecomesTapState, a cause" $
     CommonSpec.assertCodec
@@ -99,11 +106,6 @@ spec s = Spec.describe s "Parun.Codec.BecomesTapState" $ do
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Tapped\",\"tapper\":\"You\",\"cause\":\"OtherTap\"}")))
-      "expected a decode failure"
-  Spec.it s "rejects a tapper beside an untap" $
-    Spec.assertBool
-      s
-      (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Untapped\",\"tapper\":\"You\"}")))
       "expected a decode failure"
   Spec.it s "rejects a tapper beside a paying keyword" $
     Spec.assertBool

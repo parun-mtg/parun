@@ -19,6 +19,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Cost as Cost
@@ -386,6 +387,7 @@ asLastSeen owner oid c =
       ObjectView.classLevel = Nothing,
       ObjectView.unlockedHalves = Set.empty,
       ObjectView.designations = Set.empty,
+      ObjectView.designationValues = Map.empty,
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,
@@ -522,6 +524,7 @@ objectView viewpoint gs oid = do
         ObjectView.classLevel = Object.classLevel object,
         ObjectView.unlockedHalves = Object.unlockedHalves object,
         ObjectView.designations = Object.designations object,
+        ObjectView.designationValues = Object.designationValues object,
         ObjectView.onAdventure = Set.member ExileMark.OnAdventure (Projection.View.exileMarksOf object),
         ObjectView.ventureRoom = Object.ventureRoom object,
         ObjectView.chosen =
@@ -713,6 +716,7 @@ watchedOf gs oid row =
         ReplacementEffect.InstructionR _ -> []
         ReplacementEffect.DieRollR _ -> []
         ReplacementEffect.PerformerR _ -> []
+        ReplacementEffect.BonusR _ -> []
         ReplacementEffect.GameLossR _ -> []
         ReplacementEffect.CounteringR _ -> []
         ReplacementEffect.PlaneswalkR _ -> []
@@ -802,8 +806,8 @@ objectLinks gs oid =
           -- CR 723.3c: the copy stands while its permanent stays prepared.
           do
             o <- object
-            x <- Object.preparedCopyOf o
-            Monad.guard (Prepare.copyStands o gs)
+            x <- Prepare.preparedCopyOf o
+            Monad.guard (Prepare.copyStands oid gs)
             pure (ObjectLink.PreparedCopyOf x),
           -- CR 607.1d / 201.5a: an emblem's creator, or the one a token's text
           -- names, while that is still the object it was (CR 400.7).
@@ -860,7 +864,7 @@ printedAs :: GameState.GameState -> PrintingId.PrintingId -> Seq.Seq PrintedCard
 printedAs gs card = maybe Seq.empty Seq.singleton $ do
   printing <- Game.printingOf card gs
   identity <- Printing.identity printing
-  pure (PrintedCard.MkPrintedCard (Face.name (NonEmpty.head (Card.faces (Printing.card printing)))) identity)
+  pure (PrintedCard.MkPrintedCard (Engine.Card.lookupName (Printing.card printing)) identity)
 
 -- | An ability's or effect's source, but for one in a hidden zone `viewpoint`
 -- does not see (CR 400.2).
