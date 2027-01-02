@@ -50,6 +50,7 @@ data UnlistedSubtype
   | Cow -- Krazy Kow
   | Critter -- Critter, Behind the Camera
   | Cyborg -- Rules Lawyer
+  | Deer -- Druid of the Sacred Beaker
   | Die -- Pippa, Duchess of Dice's token
   | Donkey -- Grek the Ogre's token
   | Elves -- Elvish Impersonators
@@ -132,6 +133,7 @@ word subtype = case subtype of
   Cow -> Text.pack "Cow"
   Critter -> Text.pack "Critter"
   Cyborg -> Text.pack "Cyborg"
+  Deer -> Text.pack "Deer"
   Die -> Text.pack "Die"
   Donkey -> Text.pack "Donkey"
   Elves -> Text.pack "Elves"
@@ -213,6 +215,7 @@ cardTypes subtype = case subtype of
   Cow -> Set.fromList [CardType.Creature, CardType.Kindred]
   Critter -> Set.fromList [CardType.Creature, CardType.Kindred]
   Cyborg -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Deer -> Set.fromList [CardType.Creature, CardType.Kindred]
   Die -> Set.fromList [CardType.Creature, CardType.Kindred]
   Donkey -> Set.fromList [CardType.Creature, CardType.Kindred]
   Elves -> Set.fromList [CardType.Creature, CardType.Kindred]

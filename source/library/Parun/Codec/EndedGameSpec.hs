@@ -30,7 +30,8 @@ testEnded =
         Seq.singleton
           LoggedEvent.MkLoggedEvent
             { LoggedEvent.group = EventGroup.next EventGroup.first,
-              LoggedEvent.event = GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) (PlayerId.MkPlayerId 1))
+              LoggedEvent.event = GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) (PlayerId.MkPlayerId 1)),
+              LoggedEvent.audience = Nothing
             }
     }
 

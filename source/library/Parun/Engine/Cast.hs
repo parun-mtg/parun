@@ -9,6 +9,7 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import Data.List ((\\))
 import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewL ((:<)), (<|))
@@ -101,6 +102,8 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Convoking as Convoking
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostAdjustments as CostAdjustments
+import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostStep as CostStep
@@ -444,7 +447,7 @@ targetable seed castFor here pid oid name gs = case proposedFace oid name gs of
   Nothing -> const False
   Just printed ->
     let -- CR 612.1: the spell text castProposed's announcement will read.
-        face = textChangedSpell oid (asOnStack pid oid gs) printed
+        face = instructedSpell pid oid (asOnStack pid oid gs) printed
         -- CR 700.2e: castable when SOME player the caster could have choose
         -- has a selection to make, on that player's own slots. The bake is a
         -- REGRESSION FENCE: Fatal Lore's slot admits zero targets, so its
@@ -456,8 +459,11 @@ targetable seed castFor here pid oid name gs = case proposedFace oid name gs of
 -- CR 601.2b / 700.2h: the mode selections a gate prices one at a time -- every
 -- one the instruction admits where a mode has a cost of its own, fewest modes
 -- first, and otherwise Nothing, standing for all of them at once.
-pricedSelections :: ObjectId.ObjectId -> GameState.GameState -> [Maybe (Seq.Seq ModeIndex.ModeIndex)]
-pricedSelections oid gs = case Game.faceOf oid gs of
+--
+-- instructedSpell is a REGRESSION FENCE here: each card pricing its modes may
+-- already choose the fewest Far Out lets it, which cost least.
+pricedSelections :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (Seq.Seq ModeIndex.ModeIndex)]
+pricedSelections pid oid gs = case fmap (instructedSpell pid oid gs) (Game.faceOf oid gs) of
   Just face
     | not (Map.null (Face.modeCosts face)) ->
         let modal = Face.spell face
@@ -824,8 +830,9 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- before pricing anything. A REGRESSION FENCE: Fatal Lore's cost reads
         -- no target, so nothing it prices reaches here.
         --
-        -- CR 612.1: and as the text changes reaching the spell leave them.
-        face = textChangedSpell oid (asOnStack pid oid gs) . maybe printedFace (\y -> chosenBy y printedFace) $ Game.lookupObject oid gs >>= Map.lookup Binding.modeChooser . Binding.playerSlots . Object.bindings
+        -- CR 612.1: and as the text changes reaching the spell leave them, and
+        -- the effects changing how many modes it has, a REGRESSION FENCE too.
+        face = instructedSpell pid oid (asOnStack pid oid gs) . maybe printedFace (\y -> chosenBy y printedFace) $ Game.lookupObject oid gs >>= Map.lookup Binding.modeChooser . Binding.playerSlots . Object.bindings
         -- CR 601.2c's alternative targets: the slots the cost being priced
         -- chooses, off the announcements stamped on the board. Read printed,
         -- the gate binds every reading's slot at once, and a tax on one prices
@@ -1193,7 +1200,7 @@ payableDeclaring admits payable boardReads@(MkProposalReads _ spell _) pid oid b
             onStack = Game.asSpell pid oid stamped
             splicings = List.subsequences (loweringSplices spell pid oid stamped (spliceable pid oid (Target.wholePools onStack)))
             askedWith cards modes = asked modes stampedReads (stampSpliced (fmap fst cards) oid stamped) (Foldable.foldl' Cost.plus (withModes modes (withOptionalPayments pid board (Game.faceOf oid board) paid cost)) (fmap snd cards))
-         in Foldable.any (\cards -> Foldable.any (askedWith cards) (pricedSelections oid stamped)) splicings
+         in Foldable.any (\cards -> Foldable.any (askedWith cards) (pricedSelections pid oid stamped)) splicings
    in Foldable.any declaring (filter (\paid -> admits (Cost.stampPaidCosts paid oid board)) (Cost.gateDeclarations (Map.keysSet (PC.keywords spell))))
 
 -- CR 702.47c: the printings whose rules text the spell gains, in the order CR
@@ -2047,6 +2054,13 @@ asProposed :: ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameSta
 asProposed oid name facing gs =
   turnedUpForPlay oid facing gs {GameState.objects = Map.adjust (\o -> o {Object.face = Just name, Object.facing = facing, Object.castFrom = Just (Game.castOrigin (Game.zoneOf oid gs)), Object.castFromPileOf = Game.pileHolderOf oid gs}) oid (GameState.objects gs)}
 
+-- CR 700.2: the offer `oid` is cast under lets its caster choose this many more
+-- modes than printed (instructedSpell).
+stampAdditionalModes :: Natural.Type.Natural -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+stampAdditionalModes more oid gs
+  | more == 0 = gs
+  | otherwise = gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.insert Binding.additionalModes (Binding.toAmount more) (Object.bindings o)}) oid (GameState.objects gs)}
+
 -- CR 712.9: `asProposed` for a land play, the board a permission is judged on:
 -- the land face the player chose where the card has one to choose, and per
 -- Kazandu Mammoth's ruling only that face's characteristics.
@@ -2754,6 +2768,7 @@ castSpellOnce perform door pid oid name facing = Event.announcing $ do
       bare = maybe False OfferedCast.bare offer
       obligation = maybe CastObligation.Optional OfferedCast.obligation offer
       spending = maybe ManaSpending.AsProduced OfferedCast.spending offer
+      additionalModes = maybe 0 OfferedCast.additionalModes offer
   -- CR 601.3f, asked of the card while it is still face down (faceDownGateOk).
   looks <- State.gets (Exile.mayLookAt pid oid)
   lying <- State.get
@@ -2787,7 +2802,10 @@ castSpellOnce perform door pid oid name facing = Event.announcing $ do
   let held = if offered then underHeld oid Nothing before else maybe before (\permission -> underHeld oid permission before) chosen
       -- The state the GATE measured: `held` with CR 709.3's half and CR
       -- 708.4's facing stamped on. Only read from, never written to the game.
-      proposed = asProposed oid name facing held
+      --
+      -- The additional modes are a REGRESSION FENCE: they lower no instruction's
+      -- least, which is all the gate needs.
+      proposed = stampAdditionalModes additionalModes oid (asProposed oid name facing held)
   case proposedFace oid name proposed of
     Nothing -> pure ()
     Just face -> do
@@ -2923,6 +2941,8 @@ castSpellOnce perform door pid oid name facing = Event.announcing $ do
           State.modify' (stampForetold sid (Game.lookupObject oid before >>= Object.foretold))
           -- CR 723.3d, carried across the move likewise.
           State.modify' (stampCastPrepared sid (Maybe.isJust preparedFor))
+          -- CR 700.2, carried across the move likewise.
+          State.modify' (stampAdditionalModes additionalModes sid)
           -- CR 601.2e's re-asking, at the announced mana value, of a
           -- prohibition, of the permission the cast is made under, of the
           -- effect applying its alternative cost, of the keyword ability
@@ -3926,6 +3946,20 @@ textChangedSpell oid gs face = case Projection.textChangesAffecting oid gs of
   [] -> face
   changes -> face {Face.spell = Projection.rewriteModal changes (Face.spell face)}
 
+-- CR 700.2 / 612.1: textChangedSpell's face, its instruction as what changes
+-- how many modes `pid` may choose leaves it: the offer the spell is cast under
+-- (stampAdditionalModes), then their player effects. Each speaks of a choice
+-- its caster makes, so a spell whose modes another player chooses (CR 700.2e)
+-- keeps its own
+-- (docs/decisions/whether-far-out-changes-how-many-modes-an-opponent-chooses.md).
+instructedSpell :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
+instructedSpell pid oid gs printed =
+  let face = textChangedSpell oid gs printed
+      more = Maybe.fromMaybe 0 (Binding.amountOf Binding.additionalModes . Object.bindings =<< Game.lookupObject oid gs)
+   in case Face.modeChooser face of
+        PlayerRelation.You -> face {Face.spell = PlayerEffect.withModeEffects pid gs (Modal.changingSelection (Modal.withAdditional more) (Face.spell face))}
+        _ -> face
+
 -- CR 601.2b-i for a spell already on the stack. `oid` is the card before CR
 -- 601.2a's move, named only to record the play. `sid` is the stack incarnation,
 -- the object every step below announces for; `before` is the state to return
@@ -3985,7 +4019,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
   moved <- State.get
   let modeChooser = Maybe.fromMaybe pid answeredChooser
       projectedSpell = Cost.asSpellProjected pid sid moved
-      face = textChangedSpell sid moved (Projection.faceAsCast projectedSpell (chosenBy modeChooser printedFace))
+      face = instructedSpell pid sid moved (Projection.faceAsCast projectedSpell (chosenBy modeChooser printedFace))
       stampChooser = case Face.modeChooser printedFace of
         PlayerRelation.You -> id
         _ -> Binding.setModeChooser modeChooser
@@ -4101,7 +4135,8 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
           | Foldable.all offers (Keyword.escalateCosts keywords) -> Modal.Type.selection modal
           | otherwise -> Modal.fewest (Modal.Type.selection modal)
       -- CR 118.8a: the additional costs the modes bring, entwine's included.
-      withModes modes candidate = Foldable.foldl' Cost.plus candidate (Maybe.catMaybes [entwined, escalateTotal (Keyword.escalateCosts keywords) (Natural.length modes), modeCostTotal (Face.modeCosts face) modes])
+      withModes modes candidate = Foldable.foldl' Cost.plus candidate (modeAdditions modes)
+      modeAdditions modes = Maybe.catMaybes [entwined, escalateTotal (Keyword.escalateCosts keywords) (Natural.length modes), modeCostTotal (Face.modeCosts face) modes]
       -- CR 601.4: a candidate is offered only if the chosen modes satisfy the
       -- instruction its announcement settles an unsettled one to
       -- (Modal.settle), so Widow's Bite naming both modes without teamwork, or
@@ -4113,7 +4148,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- all Quantity.WasBound asks, so the amount is a stand-in
       -- (pyrrhic-strike-chooses-both-modes-when-its-blight-was-paid).
       --
-      -- "Choose X" reads the X these modes will announce (Modal.announcedX)
+      -- "Choose X" reads the X these modes will announce (Modal.announcedXs)
       -- where the cost paid has an {X}, and 0 where it has none (CR 107.3b):
       -- data/scenarios/doomsday-confluence-cast-free-has-x-0-and-chooses-no-mode.json
       --
@@ -4123,10 +4158,13 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       settledAs paid laden modes candidate cost =
         let proposed = Cost.stampPaidCosts paid sid (proposedUnder held pid sid (CandidateCost.castAs candidate) gs)
             sourced = Projection.sourceContext proposed (Just pid) sid
-            context = sourced {Filter.boundAmounts = Map.unions [foldMap (Map.singleton Binding.variableX . toInteger) modesX, Filter.boundAmounts sourced, Map.fromSet (const 0) (Cost.announcedRecords cost)]}
-            modesX = Monad.guard (Cost.hasVariable (laden cost)) *> Modal.announcedX instructed modes
-            counting = Just . Integer.toNaturalSaturating . Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView proposed) context proposed sid
-         in Modal.selectionSatisfiedBy legal (Modal.settle (Condition.holds (Projection.fullView proposed) context proposed sid) counting instructed) modes
+            contextAt x = sourced {Filter.boundAmounts = Map.unions [foldMap (Map.singleton Binding.variableX . toInteger) x, Filter.boundAmounts sourced, Map.fromSet (const 0) (Cost.announcedRecords cost)]}
+            modesXs = maybe [Nothing] (fmap Just) (Monad.guard (Cost.hasVariable (laden cost)) *> Modal.announcedXs instructed modes)
+            admitsAt x =
+              let context = contextAt x
+                  counting = Just . Integer.toNaturalSaturating . Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView proposed) context proposed sid
+               in Modal.selectionSatisfiedBy legal (Modal.settle (Condition.holds (Projection.fullView proposed) context proposed sid) counting instructed) modes
+         in Foldable.any admitsAt modesXs
       -- Is `candidate`, `laden` with its additional costs, payable under this
       -- way for `modes`, with `paid` declared, on the boards `pricing` gives?
       payableAs pricing paid laden modes candidate (way, (extra, less, wayGives, alternative)) =
@@ -4174,7 +4212,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       | Modal.drawsModes selection -> do
           let drawable = Modal.selections legal selection
           drawn <- State.gets (Map.lookup oid . Bookkeeping.drawnModes . GameState.bookkeeping)
-          Maybe.fromMaybe Seq.empty <$> maybe (Game.drawSelection drawable) (pure . Just) (Monad.mfilter (\modes -> Foldable.elem modes drawable) drawn)
+          Maybe.fromMaybe Seq.empty <$> maybe (Game.drawModes decider pid sid drawable) (pure . Just) (Monad.mfilter (\modes -> Foldable.elem modes drawable) drawn)
     -- CR 700.2e: asked of the chooser, who need not be the caster.
     Nothing -> fmap Seq.sort (Game.choose (Prompt.ChooseModes (Decide.deciderFor modeChooser gs) modeChooser sid legal selection))
   -- Reject-not-repair: an answer that does not satisfy the printed instruction
@@ -4538,13 +4576,22 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- (Cost.variableIs;
               -- bringer-of-green-zeniths-twilight-cast-for-wubrg-*). Nor is
               -- "Choose X" asked (Doomsday Confluence): the number of modes
-              -- chosen is the only X there is (Modal.announcedX).
+              -- chosen is the only X there is, unless an effect lets its caster
+              -- choose some other number of them (Modal.announcedXs).
               announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid sid Nothing (Players.offer pid bestowedGs (PlayerSlot.players each))) (Face.chosenPlayer face)
               let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
                   defined = Foldable.asum [Cost.spellDefinedX (sequenceA =<< announcedPlayer) pid sid face bestowedGs, Cost.variableIs chargedCost]
+                  -- The X's the chosen modes leave, if they narrow them, and the
+                  -- one they leave alone.
+                  modesXs = Modal.announcedXs selection chosenModes
+                  modesX = case modesXs of
+                    Just [only] -> Just only
+                    _ -> Nothing
+                  fewestX = Foldable.foldr (max . Foldable.minimum) (leastX (Just face) chargedCost) (modesXs >>= NonEmpty.nonEmpty)
+                  mostX = Foldable.minimum <$> NonEmpty.nonEmpty (Maybe.catMaybes [affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost, fmap Foldable.maximum (modesXs >>= NonEmpty.nonEmpty)])
               xAnswer <-
                 if Cost.hasVariable chargedCost && not countWithdrawn && not unchosen
-                  then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX (leastX (Just face) chargedCost) (affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost)))) (pure . Just . XDecision.Announces) (Foldable.asum [defined, Modal.announcedX selection chosenModes])
+                  then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX fewestX mostX))) (pure . Just . XDecision.Announces) (Foldable.asum [defined, modesX])
                   else pure Nothing
               -- CR 107.3c: a defined X stands where the chosen cost left no
               -- {X} to announce, which CR 107.3b's 0 does not override.
@@ -4555,7 +4602,11 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- CR 101.1 / 101.2: an X past the card's own ceiling is REJECTED
               -- rather than clamped (CR 601.2), against the ceiling read BEFORE
               -- the prompt.
-              let overCeiling = case (mCeiling, mAmount) of
+              let -- CR 601.2b: an X the chosen modes do not leave is REJECTED too
+                  -- (your-wish-is-my-command-casts-doomsday-confluence-a-mode-past-its-x).
+                  -- A REGRESSION FENCE: the prompt's range is already theirs.
+                  unnumbered = Cost.hasVariable chargedCost && Foldable.any (\xs -> Foldable.any (\x -> Foldable.notElem x xs) mAmount) modesXs
+                  overCeiling = case (mCeiling, mAmount) of
                     (Just c, Just x) -> x > c
                     _ -> False
                   underFloor = maybe False (< leastX (Just face) chargedCost) mAmount
@@ -4616,7 +4667,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                     Nothing -> lapsed && refusedWith 0
                     Just x -> refusedWith x
                   refusedWith x = maybe False (refusedAt chosenCandidate permissionUsed lapsed x) (Filter.manaValue (Projection.viewOfObject sid announcedBoard))
-              if xWithdrawn || unchosen || overCeiling || underFloor || refused || not (payableCost (const id) (Just chosenModes) Nothing chosenReductions chosenSpending chosenNarrowing announcedReads pid sid announcedBoard announcedAtX)
+              if xWithdrawn || unchosen || unnumbered || overCeiling || underFloor || refused || not (payableCost (const id) (Just chosenModes) Nothing chosenReductions chosenSpending chosenNarrowing announcedReads pid sid announcedBoard announcedAtX)
                 then reject
                 else do
                   -- CR 601.2b's own order puts the hybrid and Phyrexian
@@ -4993,8 +5044,36 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- `pricedGs`, the board they were fixed on, so a
                               -- cost that sacrificed one still leaves it
                               -- recorded as it was.
+                              --
+                              -- CR 118.8: whether the cast had an additional
+                              -- cost, each place one comes from asked in turn;
+                              -- one reduced to nothing was still paid (CR
+                              -- 118.7).
+                              faceDown <- State.gets (maybe False (Facing.isFaceDown . Object.facing) . Game.lookupObject sid)
+                              -- A "you may" choice's last option asks nothing,
+                              -- and {0} is a payment where each option makes the
+                              -- spell a card (Banned Eldraine Card).
+                              let asksNothing cost = Foldable.null (Cost.Type.components cost) && Foldable.all (Foldable.null . ManaCost.unwrap) (Cost.Type.mana cost)
+                                  paysOption choice option =
+                                    not (Foldable.null (CastingCosts.becomesAsPaid (Face.castingCosts face)))
+                                      || Foldable.any (not . asksNothing) (take 1 (List.genericDrop option (NonEmpty.toList (CostChoice.unwrap choice))))
+                                  additionalCost =
+                                    CandidateCost.additional chosenCandidate
+                                      || (not faceDown && Foldable.any (Maybe.isNothing . Cost.variableIs . Cost.Type.MkCost Nothing . pure) (CastingCosts.additionalCosts (Face.castingCosts face)))
+                                      || Foldable.or (zipWith paysOption (CastingCosts.additionalCostChoices (Face.castingCosts face)) (CandidateCost.printedChoices chosenCandidate))
+                                      || Foldable.any ((> 0) . snd) printedPaid
+                                      || Foldable.any ((> 0) . Foldable.sum) paid
+                                      || not (Foldable.null (modeAdditions chosenModes))
+                                      || Maybe.isJust boughtBack
+                                      || not (Foldable.null spliceCosts)
+                                      || not (Foldable.null (PlayerEffect.permissionCosts permissionUsed))
+                                      || not (Foldable.null (CostAdjustments.components adjustments))
+                                      || Commander.taxedCasts pid oid before > 0
                               let aimedAt = Maybe.mapMaybe (\target -> Projection.objectSnapshot target pricedGs) (Set.toList (Set.fromList (Foldable.concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))))
-                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castFromPileOf =<< Game.lookupObject sid g) (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt (fmap fst permissionUsed) (maybe (Mana.Type.MkMana []) Object.manaSpent (Game.lookupObject sid g)) (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject sid g)) (Game.sacrificedToPay bound))) g)
+                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castFromPileOf =<< Game.lookupObject sid g) (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt (fmap fst permissionUsed) (maybe (Mana.Type.MkMana []) Object.manaSpent (Game.lookupObject sid g)) (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject sid g)) (Game.sacrificedToPay bound) additionalCost)) g)
+                              -- CR 601.2f: what others' effects added to the
+                              -- cost, out of the caster's own mana.
+                              State.modify' (Event.recordTaxes pid (Natural.length own) (Map.unionWith (+) (PlayerEffect.spellTaxes (Set.unions (Map.elems chosen)) pid sid pricedGs) (foldMap (\permission -> Cost.permissionTaxes (ExilePlayPermission.source permission) chosen pid sid pricedGs) ownHeld)))
                               -- CR 106.6: the delayed abilities on the mana spent to
                               -- cast it trigger, judged on the board it became cast on.
                               State.modify' (Cost.armSpentOnSpell pid (fmap fst assist) manaPayment sid)

@@ -17,6 +17,8 @@ data ChoosePawprints = MkChoosePawprints
   { most :: Quantity.Quantity,
     pawprints :: Seq.Seq Natural.Natural,
     -- | CR 700.2d: whether one mode may be chosen more than once.
-    repeats :: Bool
+    repeats :: Bool,
+    -- | How many modes may be chosen past the budget, whatever their worth (CastOffer.additionalModes).
+    uncounted :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

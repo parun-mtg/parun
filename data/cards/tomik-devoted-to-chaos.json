@@ -5,9 +5,10 @@
         {
           "type": "AlsoCommander",
           "value": {
-            "subtypes": [
-              "Ral"
-            ]
+            "matching": {
+              "type": "HasSubtype",
+              "value": "Ral"
+            }
           }
         }
       ],

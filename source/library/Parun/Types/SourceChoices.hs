@@ -5,6 +5,7 @@ module Parun.Types.SourceChoices where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
@@ -27,6 +28,8 @@ data SourceChoices = MkSourceChoices
     cardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
     -- | CR 607.2d: the numbers chosen, the last one newest.
     number :: Maybe (NonEmpty.NonEmpty Natural.Natural),
+    -- | CR 607.2d: the chosen watermark.
+    watermark :: Maybe Text.Text,
     -- | CR 607.5: the acquisition of the source's abilities these belong to.
     acquisition :: Acquisition.Acquisition,
     -- | CR 603.7 / 608.2c: the resolution whose entrants alone are read; Nothing reads all.

@@ -69,6 +69,7 @@ action f chosen = case chosen of
   Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
   Action.Motivate oid -> Action.Motivate <$> f oid
+  Action.SuperHaste oid -> Action.SuperHaste <$> f oid
   Action.PayLifeForMana _ _ -> pure chosen
   Action.RollPlanarDie -> pure chosen
   Action.RepeatPass -> pure chosen
@@ -92,6 +93,7 @@ response f answer = case answer of
   Response.PickedRandomNumber _ -> pure answer
   Response.LookedUpCard _ -> pure answer
   Response.ReferenceCardNames _ -> pure answer
+  Response.WatermarksInTable _ -> pure answer
   Response.FlippedCoin _ -> pure answer
   Response.CalledCoin _ -> pure answer
   Response.ChoseCoinResult _ -> pure answer
@@ -341,7 +343,7 @@ offer :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> (Objec
 offer f (oid, face, facing) = (\x -> (x, face, facing)) <$> f oid
 
 candidateCost :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> CandidateCost.CandidateCost -> f CandidateCost.CandidateCost
-candidateCost f (CandidateCost.MkCandidateCost named price reductions instantSpeed arms printedAlternative granted windowIf spendOnly entersWith instanced printedChoices prototyped permittedBy stated additionArms alternative) =
+candidateCost f (CandidateCost.MkCandidateCost named price reductions instantSpeed arms printedAlternative granted windowIf spendOnly entersWith instanced printedChoices prototyped permittedBy stated additionArms alternative additional) =
   (\named' price' granted' instanced' permittedBy' -> CandidateCost.MkCandidateCost named' price' reductions instantSpeed arms printedAlternative granted' windowIf spendOnly entersWith instanced' printedChoices prototyped permittedBy')
     <$> traverse (keyword f) named
     <*> cost f price
@@ -351,6 +353,7 @@ candidateCost f (CandidateCost.MkCandidateCost named price reductions instantSpe
     <*> traverse (component f) stated
     <*> traverse (\(source, controller, name) -> (\source' -> (source', controller, name)) <$> f source) additionArms
     <*> pure alternative
+    <*> pure additional
 
 freeCast :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> FreeCast.FreeCast -> f FreeCast.FreeCast
 freeCast f (FreeCast.MkFreeCast spells price instead amount from onlyNth limit asThoughFlash) =
@@ -387,8 +390,8 @@ mana :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Mana.Ma
 mana f (Mana.MkMana units) = Mana.MkMana <$> traverse (manaUnit f) units
 
 manaUnit :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> ManaUnit.ManaUnit -> f ManaUnit.ManaUnit
-manaUnit f (ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger sourceChoices sourceLastExiled producer undecided) =
-  (\spendTrigger' sourceChoices' sourceLastExiled' producer' -> ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger' sourceChoices' sourceLastExiled' producer' undecided)
+manaUnit f (ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger sourceChoices sourceLastExiled sourceWatermarks producer undecided) =
+  (\spendTrigger' sourceChoices' sourceLastExiled' producer' -> ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger' sourceChoices' sourceLastExiled' sourceWatermarks producer' undecided)
     <$> traverse (spendTriggered f) spendTrigger
     <*> traverse (chosenBySource f) sourceChoices
     <*> traverse f sourceLastExiled
@@ -399,8 +402,8 @@ spendTriggered f (SpendTrigger.MkSpendTrigger casts activations spender ability 
   (\casts' source' -> SpendTrigger.MkSpendTrigger casts' activations spender ability source' controller) <$> criterion f casts <*> f source <*> traverse (expiry f) duration
 
 chosenBySource :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> SourceChoices.SourceChoices -> f SourceChoices.SourceChoices
-chosenBySource f (SourceChoices.MkSourceChoices names colors subtype cardType number acquired resolution) =
-  SourceChoices.MkSourceChoices names colors subtype cardType number <$> acquisition f acquired <*> traverse f resolution
+chosenBySource f (SourceChoices.MkSourceChoices names colors subtype cardType number watermark acquired resolution) =
+  SourceChoices.MkSourceChoices names colors subtype cardType number watermark <$> acquisition f acquired <*> traverse f resolution
 
 acquisition :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Acquisition.Acquisition -> f Acquisition.Acquisition
 acquisition f acquired = case acquired of

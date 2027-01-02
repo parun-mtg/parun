@@ -15,6 +15,7 @@ import qualified Parun.Codec.CausedBy as CausedBy
 import qualified Parun.Codec.ClassLevel as ClassLevel
 import qualified Parun.Codec.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Codec.ControlTrigger as ControlTrigger
+import qualified Parun.Codec.CostAnsweredTrigger as CostAnsweredTrigger
 import qualified Parun.Codec.CounterTrigger as CounterTrigger
 import qualified Parun.Codec.CounteringTrigger as CounteringTrigger
 import qualified Parun.Codec.CrewRole as CrewRole
@@ -127,6 +128,7 @@ codec =
           Arm.payload "PlayerFacesDilemma" PlayerRelation.codec TriggerCondition.PlayerFacesDilemma (\x -> case x of TriggerCondition.PlayerFacesDilemma y -> Just y; _ -> Nothing),
           Arm.payload "PlayerCommitsCrime" PlayerRelation.codec TriggerCondition.PlayerCommitsCrime (\x -> case x of TriggerCondition.PlayerCommitsCrime y -> Just y; _ -> Nothing),
           Arm.payload "PlayerExpends" PlayerExpends.codec TriggerCondition.PlayerExpends (\x -> case x of TriggerCondition.PlayerExpends y -> Just y; _ -> Nothing),
+          Arm.payload "CostAnswered" CostAnsweredTrigger.codec TriggerCondition.CostAnswered (\x -> case x of TriggerCondition.CostAnswered y -> Just y; _ -> Nothing),
           Arm.payload "PlayerRollsResult" RollTrigger.codec TriggerCondition.PlayerRollsResult (\x -> case x of TriggerCondition.PlayerRollsResult y -> Just y; _ -> Nothing),
           Arm.nullary "Visit" TriggerCondition.Visit,
           Arm.nullary "ChaosEnsues" TriggerCondition.ChaosEnsues,
@@ -206,6 +208,7 @@ tagOf x = case x of
   TriggerCondition.PlayerFacesDilemma {} -> "PlayerFacesDilemma"
   TriggerCondition.PlayerCommitsCrime {} -> "PlayerCommitsCrime"
   TriggerCondition.PlayerExpends {} -> "PlayerExpends"
+  TriggerCondition.CostAnswered {} -> "CostAnswered"
   TriggerCondition.PlayerRollsResult {} -> "PlayerRollsResult"
   TriggerCondition.Visit {} -> "Visit"
   TriggerCondition.ChaosEnsues {} -> "ChaosEnsues"

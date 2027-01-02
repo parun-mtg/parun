@@ -565,6 +565,7 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
             ManaUnit.spendTrigger = Production.spendTriggerOf (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Slots.resolvingAbilityName (Resolution.resolving resolution) gs0) (Resolution.controller resolution) (Resolution.source resolution) gs0 =<< whenSpent,
             ManaUnit.sourceChoices = Production.sourceChoicesOf restriction (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs0 (Resolution.source resolution)) (Resolution.source resolution) gs0,
             ManaUnit.sourceLastExiled = Production.lastExiledWith restriction (Slots.resolvingAbilityName (Resolution.resolving resolution) gs0) (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs0 (Resolution.source resolution)) (Resolution.source resolution) gs0,
+            ManaUnit.sourceWatermarks = Production.sourceWatermarksOf restriction (Resolution.source resolution) gs0,
             ManaUnit.producer = Production.producerOf sourceHere (Resolution.source resolution) gs0,
             ManaUnit.undecided = False
           }

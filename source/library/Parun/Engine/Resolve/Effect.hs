@@ -31,6 +31,7 @@ import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
+import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Dice as Dice
 import qualified Parun.Engine.Event.Caused as Event
@@ -66,6 +67,7 @@ import qualified Parun.Engine.Resolve.Arms.Zones as Zones
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
+import qualified Parun.Engine.SuperHaste as SuperHaste
 import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -101,6 +103,8 @@ import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostAnswer as CostAnswer
+import qualified Parun.Types.CostAnswered as CostAnswered
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Decider as Decider
@@ -127,6 +131,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaCost as ManaCost
@@ -179,6 +184,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
@@ -467,7 +473,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             --
             -- CR 601.3 / 608.2g: and off any permission the card holds
             -- (toshiro-umezawa-offers-an-instant-mavinda-targeted-at-its-printed-cost).
-            proposed = Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs)
+            proposed = Cast.stampAdditionalModes (CastOffer.additionalModes offer) oid (Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs))
             here = Projection.project oid proposed
             -- CR 113.6d / 612.1: its costs as the spell states them.
             --
@@ -616,7 +622,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                       OfferedCast.obligation = obligation,
                       OfferedCast.admits = admitsAtValue,
                       OfferedCast.applied = applied,
-                      OfferedCast.spending = CastOffer.spending offer
+                      OfferedCast.spending = CastOffer.spending offer,
+                      OfferedCast.additionalModes = CastOffer.additionalModes offer
                     }
             Cast.castSpellWith (performManaAbility runSubgame) (CastDoor.Offered terms) caster oid name facing
             -- CR 608.2g: the spell is the new topmost object; a reversed cast
@@ -910,7 +917,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Tap payload -> Counters.tap resolution chosen payload
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
-  Effect.Goad payload -> Counters.goad resolution payload
+  Effect.Goad ref named -> Counters.goad resolution ref named
   Effect.TriggerAbilityOf payload -> Objects.triggerAbilityOf resolution payload
   Effect.ChooseSides payload -> Counters.chooseSides resolution payload
   Effect.Pair payload -> Counters.pair resolution chosen payload
@@ -1037,6 +1044,19 @@ runSorcerySpeedAction runSubgame pid source = do
        ) of
     effects : _ -> Monad.void (runCarrying runSubgame source pid Map.empty Map.empty effects)
     [] -> pure ()
+
+-- Keyword.SuperHaste's special action, without the stack (CR 116.1). The debt is
+-- "if you do": a card that reached no battlefield, by a replacement or a
+-- prohibition, owes nothing.
+runSuperHaste :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+runSuperHaste runSubgame pid card = do
+  before <- State.get
+  Monad.when (SuperHaste.canEnter Map.empty pid card before) $ do
+    bound <- runCarrying runSubgame card pid Map.empty (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject card))) [Keyword.superHasteEntry]
+    after <- State.get
+    let entered = filter (\oid -> Set.member oid (GameState.battlefield after)) (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Keyword.superHasteSlot bound)))
+    Foldable.for_ entered $ \oid ->
+      runCarrying runSubgame oid pid Map.empty Map.empty (Keyword.superHasteDebt (ProjectedCharacteristics.manaCost (Projection.project card before)))
 
 -- CR 707.10: a StoredEffects.copyCasts row's "if you cast a spell this way,
 -- copy this ability if ...", run as the spell it allowed becomes cast
@@ -1225,6 +1245,7 @@ offerKeywordCasts runSubgame pid offered =
               CastOffer.reduction = 0,
               CastOffer.additionalMana = Nothing,
               CastOffer.x = Nothing,
+              CastOffer.additionalModes = 0,
               CastOffer.withoutExtraTurns = False
             }
     -- Read by CastOffer.restriction alone, which this offer leaves out.
@@ -2492,6 +2513,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
       State.modify' (ActivationRestriction.recordActivation oid ability)
       State.modify' (ActivationRestriction.logActivation before pid oid (Just ability) AbilityKind.NonManaAbility Set.empty)
       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots activation)))
+      State.modify' (Event.recordTaxes pid (Natural.length (foldMap ManaPayment.units manaPayment)) (PlayerEffect.activationTaxes Set.empty (AbilityWasActivated.facts activation) pid oid before))
       State.modify' (Cost.armSpentOnAbility pid (foldMap ManaPayment.units manaPayment) Nothing)
       let modal = ActivatedAbility.modal ability
           every = Set.fromList (fmap fst (zip (fmap ModeIndex.MkModeIndex [0 ..]) (Modal.modeEffects modal)))
@@ -2624,6 +2646,8 @@ payOffers runSubgame resolution offer consequence gate offers = do
               PayBranch.IfPaid _ -> Binding.Type.mana =<< Map.lookup Binding.paidMana paid
               _ -> Nothing
         State.modify' (Common.foldPaid (Resolution.resolving resolution) paid)
+        Foldable.for_ answered $ \(payer, bound, _) ->
+          recordAnswer resolution gate payer [snd (Common.gateCostOf resolution (offerTo payer) gs)] bound
         Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
           Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action (Resolution.source resolution) Nothing (spentOn branch) (selected branch) Nothing))))
       -- The choices are what the consequence asks first, in the order given.
@@ -2638,6 +2662,24 @@ payOffers runSubgame resolution offer consequence gate offers = do
   State.modify' Trigger.fileBoards
   Monad.when (Maybe.isNothing inside) (Foldable.for_ consequence (perform made))
   pure (outcomesOf made)
+
+-- CR 118.12: what `payer` answered a gate: the mana they paid it with, or each
+-- of the offers refused, each given as its options. Only an optional offer of
+-- mana alone is recorded as refused, whether or not its payer could afford it
+-- (CR 118.3), and a player who has left the game refuses nothing:
+-- docs/decisions/what-a-tax-is-and-who-did-not-pay-the-1.md.
+recordAnswer :: Resolution.Resolution -> PayGate.PayGate -> PlayerId.PlayerId -> [NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword)] -> Maybe (Map.Map SlotName.SlotName Binding.Type.Binding) -> Game.Type.Game ()
+recordAnswer resolution gate payer offered paid = do
+  playing <- State.gets (Foldable.elem payer . Game.stillPlaying)
+  let record answer = State.modify' (Event.recordEvent (GameEvent.CostAnswered (CostAnswered.MkCostAnswered payer (Resolution.controller resolution) answer)))
+      spent = maybe 0 (Natural.length . Mana.unwrap) (Binding.Type.mana =<< Map.lookup Binding.paidMana =<< paid)
+  case paid of
+    Just _ -> Monad.when (spent > 0) (record (CostAnswer.Paid spent))
+    Nothing ->
+      let refuse options = case options of
+            Cost.Type.MkCost (Just mana) [] :| [] -> record (CostAnswer.Declined (CostAdjustments.Engine.applyAdjustments CostAdjustments.Engine.noAdjustments mana))
+            _ -> pure ()
+       in Monad.when (playing && PayGate.obligation gate == PayObligation.Optional) (Foldable.traverse_ refuse offered)
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it names
 -- still playing, in APNAP order, as each sharer's mandatory share of the cost;
@@ -2862,7 +2904,14 @@ loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
         ChosenAhead.answers chose
       answersOf made = fmap (\member -> (member, (askedAbout made member, chosenFor made member))) members
       joined = Monad.mfilter Consequence.joins consequence
-      settleUp made = State.modify' (Common.foldPaid (Resolution.resolving resolution) (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
+      settleUp made = do
+        State.modify' (Common.foldPaid (Resolution.resolving resolution) (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
+        -- One payment for every member agreed to, and one refusal for each
+        -- member not paid for.
+        Foldable.for_ made $ \(payer, ((_, bound), entries)) -> do
+          let refused = filter (\(_, (taken, _)) -> Maybe.isNothing taken || Maybe.isNothing bound) (Foldable.toList entries)
+          recordAnswer resolution gate payer [] bound
+          recordAnswer resolution gate payer (fmap (optionsFor . fst) refused) Nothing
   made <- payRehearsed runSubgame (Resolution.source resolution) (const (Common.gateSubject resolution gate gs)) manaAlone True rehearse (fmap (\act made -> settleUp made *> Consequence.perform act (answersOf made)) joined) payers
   Monad.when (Maybe.isNothing joined) (settleUp made)
   -- CR 118.12 / 608.2c: the payments are over before the body

@@ -14,6 +14,6 @@ codec :: (Typeable.Typeable selection) => Codec.Codec selection -> Codec.Codec (
 codec selection =
   Fields.object $
     ChooseInstead.MkChooseInstead
-      <$> Fields.required "condition" Condition.codec ChooseInstead.condition
+      <$> Fields.optional "condition" Condition.codec ChooseInstead.condition
       <*> Fields.required "ordinary" selection ChooseInstead.ordinary
       <*> Fields.required "instead" selection ChooseInstead.instead

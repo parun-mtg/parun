@@ -120,6 +120,7 @@ codec =
       <*> Fields.defaulted "countersExchanged" False Common.boolean PC.countersExchanged
       <*> Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
       <*> Fields.defaulted "notesExiled" False Common.boolean PC.notesExiled
+      <*> Fields.defaulted "cantBeGoaded" False Common.boolean PC.cantBeGoaded
       <*> Fields.contramap PC.castingCosts CastingCosts.fields
       <*> Fields.defaulted "castingRestrictions" [] (Common.list CastingRestriction.codec) PC.castingRestrictions
       <*> Fields.defaulted "actsBeforeGame" False Common.boolean PC.actsBeforeGame
@@ -141,4 +142,5 @@ codec =
       <*> Fields.defaulted "textSymbols" Set.empty (Common.set ManaSymbol.codec) PC.textSymbols
       <*> Fields.defaulted "characteristicColors" Nothing (Common.maybe CharacteristicColors.codec) PC.characteristicColors
       <*> Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) PC.countsAsNamedFor
+      <*> Fields.defaulted "countsAsCreatures" Nothing (Common.maybe Common.natural) PC.countsAsCreatures
       <*> Fields.defaulted "flipped" Nothing (Common.maybe codec) PC.flipped

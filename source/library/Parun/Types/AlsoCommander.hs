@@ -2,21 +2,19 @@
 
 module Parun.Types.AlsoCommander where
 
-import qualified Data.Set as Set
-import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.Supertype as Supertype
+import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Keyword as Keyword
 
--- | Which cards can be a deck's other commander beside the card saying so: one
--- with any of these subtypes or any of these names.
+-- | Which cards can be a deck's other commander beside the card saying so.
 --
 -- docs/decisions/which-cards-a-tomik-card-means.md.
 data AlsoCommander = MkAlsoCommander
-  { -- | CR 205.3: "a Ral card".
-    subtypes :: Set.Set Subtype.Subtype,
-    -- | CR 201.2: a character no subtype names, by the names of its cards.
-    names :: Set.Set CardName.CardName,
-    -- | CR 205.4: supertypes one found by its subtype must have too: "any legendary Knight".
-    supertypes :: Set.Set Supertype.Supertype
+  { -- | CR 109.3: asked of the card as printed.
+    matching :: Filter.Filter Keyword.Keyword,
+    -- | CR 903.4: the most colours its identity may have, which no Filter reads; Nothing for any.
+    maximumIdentity :: Maybe Natural.Natural,
+    -- | CR 205.4: whether it is made legendary, and then as CR 903.3 asks: "promoted to legendary".
+    becomesLegendary :: Bool
   }
   deriving (Eq, Ord, Show)
