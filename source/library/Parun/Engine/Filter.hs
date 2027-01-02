@@ -223,9 +223,8 @@ data View = MkView
     -- also for a CR 202.1b land. Not recoverable from the value.
     manaCost :: Maybe ManaCost.ManaCost,
     controller :: Maybe PlayerId.PlayerId,
-    -- CR 108.3 / 111.2: the candidate's OWNER, off Object.owner, which only CR
-    -- 407.3's ante cards rewrite (Game.setOwner), so no projection is
-    -- consulted.
+    -- CR 108.3 / 111.2: the candidate's OWNER, off Object.owner, which only
+    -- Game.setOwner rewrites, so no projection is consulted.
     --
     -- An object view answers it in every zone, where CR 108.4 gives a card
     -- outside the battlefield and the stack no controller. An event snapshot
@@ -1917,6 +1916,8 @@ measureOf measure = case measure of
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
   Measure.CollectorNumber -> \view -> fmap toInteger (identityOf view >>= PrintingIdentity.numeral)
   Measure.NameWords -> Just . toInteger . Foldable.sum . fmap NameWords.wordCount . Set.toList . names
+  -- None for a card of no known printing.
+  Measure.ReleaseCount -> fmap (toInteger . PrintingFacts.releases) . (Printing.facts Monad.<=< printing)
 
 -- CR 306.5a: the printed loyalty of an object in zone `at`, Nothing on the
 -- battlefield (CR 306.5c). A printed X is 0 (CR 107.2) unless the stack
@@ -2090,7 +2091,8 @@ heldBy holder view = case holder of
 -- CR 105.2 / 202.3 / 205.3i / 205.3m / 709.4a: Filter.Shares' test of a
 -- candidate against the anchored object's values, or against each member's of a
 -- group anchor: a non-empty INTERSECTION. A side with no value (a colourless
--- object, a nameless one (CR 708.2a), a player, or an anchor the context did
+-- object, a nameless one (CR 708.2a), a player but for the name a target slot
+-- gives them, or an anchor the context did
 -- not fill) leaves its set empty and answers False, but for an unbound slot at
 -- Bound, Name aside.
 --
@@ -2168,7 +2170,7 @@ sharesAnchored trait anchor =
           Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
-          Trait.NameInitial -> Nothing
+          Trait.NameInitial -> Just (\context view -> meets (nameInitials (names view)) (nameInitials (Map.findWithDefault Set.empty slot (slotNames context))))
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
           Trait.Watermark -> Nothing
@@ -2513,6 +2515,7 @@ printedAs fact view =
       facts = printing view >>= Printing.facts
    in case fact of
         PrintedFact.InSet code -> fmap PrintingIdentity.set identified == Just code
+        PrintedFact.OriginallyIn code -> Foldable.any (Set.member code . PrintingFacts.originally) facts
         PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity facts == Just rarity
         PrintedFact.Bordered border -> fmap PrintingFacts.border facts == Just border
         PrintedFact.Marked mark
@@ -3516,6 +3519,7 @@ manaValueThresholds predicate = case predicate of
       Measure.TotalKeywordValue _ -> []
       Measure.CastOrdinal -> []
       Measure.NameWords -> []
+      Measure.ReleaseCount -> []
       Measure.CollectorNumber -> []
       Measure.Power -> []
       Measure.Toughness -> []
@@ -4322,6 +4326,10 @@ ofPlayer named aimer view =
     || (named (owner view) && Maybe.isNothing (controller view))
     || maybe False named aimer
 
+-- CR 201.1: the letters these names begin with.
+nameInitials :: Set.Set CardName.CardName -> Set.Set Char
+nameInitials = Set.fromList . Maybe.mapMaybe (NameWords.initial . CardName.unwrap) . Set.toList
+
 -- The values a view holds of a Trait: two views share it iff these meet. A
 -- subtype outside the trait's family is none of its values (CR 205.3i / 205.3m).
 traitValues :: Trait.Trait -> View -> Set.Set DifferingValue.DifferingValue
@@ -4329,7 +4337,7 @@ traitValues trait view = case trait of
   Trait.Color -> Set.map DifferingValue.MkColor (colors view)
   Trait.Name -> Set.map DifferingValue.MkName (names view)
   Trait.NameWord -> Set.map DifferingValue.MkWord (foldMap NameWords.completeWords (names view))
-  Trait.NameInitial -> Set.fromList (fmap (DifferingValue.MkWord . Text.singleton) (Maybe.mapMaybe (NameWords.initial . CardName.unwrap) (Set.toList (names view))))
+  Trait.NameInitial -> Set.map (DifferingValue.MkWord . Text.singleton) (nameInitials (names view))
   Trait.Owner -> foldMap (Set.singleton . DifferingValue.MkPlayer) (owner view)
   Trait.Controller -> foldMap (Set.singleton . DifferingValue.MkPlayer) (controller view)
   Trait.Sector -> Set.map DifferingValue.MkDesignation (Sector.sectorsIn (designations view))

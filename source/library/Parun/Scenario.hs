@@ -737,6 +737,7 @@ stage registry board =
                     GameSettings.ante = Board.ante board,
                     GameSettings.singlePlanarDeck = False,
                     GameSettings.format = Nothing,
+                    GameSettings.playerNames = Map.fromList (fmap (\(seat, pid) -> (pid, Label.unwrap (Seat.name seat))) (NonEmpty.toList seated)),
                     GameSettings.losses = Map.filter (> 0) (Map.fromList (fmap (\(seat, pid) -> (pid, Seat.gamesLost seat)) (NonEmpty.toList seated))),
                     GameSettings.grandMelee = False,
                     GameSettings.teams =
@@ -828,7 +829,7 @@ settleStartingLife :: Staged.Staged -> Staged.Staged
 settleStartingLife board =
   let gs = Staged.state board
       seats = Foldable.length (GameState.seating gs)
-      record pid p = p {Player.startingLife = Setup.startingLifeOf (MatchScope.settings (GameState.match gs)) seats pid (Player.commander p) (Setup.lifeModifierOf pid gs) + Setup.commanderIncreaseOf pid gs}
+      record pid p = p {Player.startingLife = Setup.commandedLife pid gs (Setup.startingLifeOf (MatchScope.settings (GameState.match gs)) seats pid (Player.commander p) (Setup.lifeModifierOf pid gs))}
    in board {Staged.state = gs {GameState.players = Map.mapWithKey record (GameState.players gs)}}
 
 -- | CR 905.1d: which seats' card pools started the game whole, as setup would
@@ -1115,7 +1116,7 @@ printedThere :: Registry.Registry m -> Card.Card -> PrintingIdentity.PrintingIde
 printedThere registry card identity = do
   entry <- Registry.printingAt registry identity
   Monad.guard (PrintingEntry.card entry == Engine.Card.cardKey card)
-  pure (Registry.printedAs (Registry.printings registry) card identity entry)
+  pure (Registry.printedAs registry card identity entry)
 
 -- | CR 708.2: a placed face-down permanent's status, listing what the rules
 -- that allowed it list -- CR 702.168b's and CR 701.58a's ward {2}, else CR
@@ -1198,11 +1199,17 @@ strayLeaving = Failure.MkUnknownCard (CardName.MkCardName (Text.pack "a player l
 recorded :: Prompt.Type.Prompt r -> Bool
 recorded prompt = case prompt of
   Prompt.Type.Concede {} -> False
-  Prompt.Type.LookUpCard {} -> False
-  Prompt.Type.ReferenceCards {} -> False
-  Prompt.Type.ReferenceNames {} -> False
-  Prompt.Type.ReferencePrinted _ -> False
-  _ -> True
+  _ -> not (asksReference prompt)
+
+-- | Whether a prompt is the interpreter's to answer from the card reference (CR
+-- 108.1).
+asksReference :: Prompt.Type.Prompt r -> Bool
+asksReference prompt = case prompt of
+  Prompt.Type.LookUpCard {} -> True
+  Prompt.Type.ReferenceCards {} -> True
+  Prompt.Type.ReferenceNames {} -> True
+  Prompt.Type.ReferencePrinted _ -> True
+  _ -> False
 
 answerScheduled :: Asked.Asked GameState.GameState r -> Run r
 answerScheduled asked = do
@@ -1238,6 +1245,9 @@ answerScheduled asked = do
   waiting <- State.gets pending
   undoing <- State.gets reversing
   case waiting of
+    -- CR 108.1: no player's question, so it neither takes one of the action's
+    -- choices nor ends it.
+    Just _ | asksReference prompt -> answerTopPrompt decider asked
     Just (key, verb, choices)
       | subChoiceFor key prompt decider choices -> answerActionChoice key verb choices asked
       -- CR 734.1: a refused action ends either reversed, the state back

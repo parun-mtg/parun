@@ -12,7 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Codec.CardSpec as CardSpec
+import qualified Parun.Codec.PrintingSpec as PrintingSpec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Filter as Filter
@@ -92,8 +92,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PrintedQuality as PrintedQuality
-import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
@@ -472,7 +470,7 @@ onHost host = blackCreature {Filter.attachedToView = Just host}
 -- One damage event dealt by player 0's creature: 2 noncombat damage from
 -- object 31.
 aDamage :: DamageEvent.DamageEvent
-aDamage = DamageEvent.MkDamageEvent (ObjectId.MkObjectId 31) (Recipient.ToCreature (ObjectId.MkObjectId 32)) 2 0 False False False 0 Nothing (Just (PlayerId.MkPlayerId 0)) Set.empty False (Set.singleton CardType.Creature) mempty mempty mempty (Just Zone.Battlefield) mempty mempty Set.empty Nothing Nothing DamageKind.Noncombat False False False False False
+aDamage = DamageEvent.MkDamageEvent (ObjectId.MkObjectId 31) (Recipient.ToCreature (ObjectId.MkObjectId 32)) 2 0 False False False 0 Nothing (Just (PlayerId.MkPlayerId 0)) Set.empty False (Set.singleton CardType.Creature) mempty mempty mempty (Just Zone.Battlefield) mempty mempty Set.empty Nothing Nothing DamageKind.Noncombat False False False False False False False
 
 self :: Filter.Context
 self = Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) Nothing
@@ -615,7 +613,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
                 Filter.cardTypes = Set.fromList [CardType.Creature, CardType.Planeswalker],
                 Filter.modesChosen = Just 2,
                 Filter.countersSpell = False,
-                Filter.printing = Just (Printing.ofCard CardSpec.mountainCard) {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack "LEA") (Text.pack "292"))},
+                Filter.printing = Just PrintingSpec.printedMountain,
                 Filter.castOrdinal = Just 1
               }
       Spec.assertEq s (Map.keysSet (Filter.measuresOf view)) (Set.fromList Measure.every)

@@ -85,6 +85,12 @@ data DamageEvent = MkDamageEvent
     -- | Onionfect's, likewise.
     dealtByOnionfect :: Bool,
     -- | The effect dealing it says "psychic damage" (The Countering Runner).
-    psychic :: Bool
+    psychic :: Bool,
+    -- | CR 701.14a: a creature dealt it by fighting, or by biting another creature.
+    --
+    -- docs/decisions/which-damage-a-biting-creature-deals-and-when-it-is-lethal.md.
+    fightOrBite :: Bool,
+    -- | CR 120.6: whether this event alone was lethal to a creature, stamped likewise; False for a player.
+    lethal :: Bool
   }
   deriving (Eq, Ord, Show)

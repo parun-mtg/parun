@@ -41,7 +41,7 @@ data ActiveReplacement = MkActiveReplacement
     expiry :: Expiry.Expiry,
     uses :: Uses.Uses,
     origin :: ReplacementOrigin.ReplacementOrigin,
-    -- | CR 702.88a / 716.3d: which rule exiles a resolving spell by this row, if one does.
+    -- | CR 702.88a / 716.3d / 702.133a: which rule exiles a spell by this row, if one does.
     spellExile :: Maybe SpellExile.SpellExile,
     -- | CR 614.1: the installing clause's printed "if", asked as the event would happen.
     --

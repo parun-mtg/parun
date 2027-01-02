@@ -92,6 +92,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.StartingLifeChange as StartingLifeChange
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
@@ -136,26 +137,33 @@ startingLifeOf settings seats pid commander modifier =
         Just team | GameSettings.sharedTeamLife settings -> teamStartingLife commander (Foldable.length (filter (== team) (Map.elems teams)))
         _ -> startingLife settings seats commander modifier
 
--- CR 103.4: what commanders add to this player's starting life total, each
--- teammate's included where they share one (CR 810.4):
+-- CR 103.4: this player's starting life total as commanders change the game's
+-- own `total`, each teammate's included where they share one (CR 810.4):
 -- docs/decisions/what-a-commanders-life-bonus-adds-to-a-shared-life-total.md.
-commanderIncreaseOf :: PlayerId.PlayerId -> GameState.GameState -> Integer
-commanderIncreaseOf pid gs =
+-- An increase is of the total a commander states.
+--
+-- Unprinted: two commanders that state different totals, of which this takes
+-- the first.
+commandedLife :: PlayerId.PlayerId -> GameState.GameState -> Integer -> Integer
+commandedLife pid gs total =
   let settings = MatchScope.settings (GameState.match gs)
       teams = Teams.unwrap (GameSettings.teams settings)
       sharing = case Map.lookup pid teams of
         Just team | GameSettings.sharedTeamLife settings -> Map.keys (Map.filter (== team) teams)
         _ -> [pid]
-   in Foldable.sum (fmap (\x -> Commander.startingLifeIncrease x gs) sharing)
+      changes = Foldable.concatMap (\x -> Commander.startingLifeChanges x gs) sharing
+      stated = Maybe.mapMaybe (\x -> case x of StartingLifeChange.SetTo n -> Just (toInteger n); StartingLifeChange.IncreasedBy _ -> Nothing) changes
+      increases = Maybe.mapMaybe (\x -> case x of StartingLifeChange.IncreasedBy n -> Just (toInteger n); StartingLifeChange.SetTo _ -> Nothing) changes
+   in Maybe.fromMaybe total (Maybe.listToMaybe stated) + Foldable.sum increases
 
--- commanderIncreaseOf for each player, once every commander of the new game is
+-- commandedLife for each player, once every commander of the new game is
 -- designated and in it.
-increaseStartingLife :: GameState.GameState -> GameState.GameState
-increaseStartingLife gs =
-  let increased pid player = case Player.status player of
-        Status.Playing -> let n = commanderIncreaseOf pid gs in player {Player.life = Player.life player + n, Player.startingLife = Player.startingLife player + n}
+commandStartingLife :: GameState.GameState -> GameState.GameState
+commandStartingLife gs =
+  let commanded pid player = case Player.status player of
+        Status.Playing -> player {Player.life = commandedLife pid gs (Player.life player), Player.startingLife = commandedLife pid gs (Player.startingLife player)}
         _ -> player
-   in gs {GameState.players = Map.mapWithKey increased (GameState.players gs)}
+   in gs {GameState.players = Map.mapWithKey commanded (GameState.players gs)}
 
 -- CR 902.4 / 904.5, read off a board where CR 313.2 has kept every vanguard in
 -- the command zone.
@@ -335,6 +343,7 @@ blankGame match order active =
             TurnRegisters.castPermissionsUsedThisTurn = mempty,
             TurnRegisters.rollModifiersUsedThisTurn = mempty,
             TurnRegisters.freeCastsUsedThisTurn = mempty,
+            TurnRegisters.playsAsCopyUsedThisTurn = mempty,
             TurnRegisters.instructionsTakenThisTurn = mempty,
             TurnRegisters.rollsThisTurn = mempty,
             TurnRegisters.notedThisTurn = mempty,
@@ -348,6 +357,7 @@ blankGame match order active =
       GameState.outsideObjects = Map.empty,
       GameState.broughtIn = Seq.empty,
       GameState.departedCards = Map.empty,
+      GameState.loanedCards = Map.empty,
       GameState.manaPool = Map.empty,
       GameState.scratch = Game.blankScratch,
       GameState.stored =
@@ -563,7 +573,7 @@ newGame perform matchup = Restart.untilDecided $ do
   Foldable.for_ (NonEmpty.toList matchup) $ \(pid, deck) -> Restart.forPlayer pid () $ do
     createDeck pid deck
     Monad.when secretly (State.modify' Commander.hideAll)
-  State.modify' increaseStartingLife
+  State.modify' commandStartingLife
   -- CR 809.4 and CR 808.4, ahead of CR 103.1c's claim.
   randomEmperorFirst
   randomTeamFirst
@@ -718,7 +728,7 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
   -- minted outside it could not be recognised as CR 903.6's commander.
   State.modify' $ \g ->
     let (split, next) = splitComponents (Bookkeeping.nextObjectId (GameState.bookkeeping g)) (GameState.objects g)
-     in g {GameState.objects = split, GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.nextObjectId = next}}
+     in Ante.repaid g {GameState.objects = split, GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.nextObjectId = next}}
   -- CR 728.1 / 730.1a: numbered after every game of the match begun so far. It
   -- is not the game a Snap Judgment before it named.
   State.modify' $ \g ->
@@ -1169,6 +1179,8 @@ restartGame perform exempt starter = do
             -- card that left with its owner stays out, its ownership change
             -- still on record.
             GameState.departedCards = GameState.departedCards gs,
+            -- Until startGameFromCards gives them back.
+            GameState.loanedCards = GameState.loanedCards gs,
             -- The id, printing and timestamp supplies, so reused cards keep
             -- unique ids, and what is keyed by them.
             GameState.bookkeeping = inheritedBookkeeping (GameState.bookkeeping gs),
@@ -1199,7 +1211,7 @@ restartGame perform exempt starter = do
   State.modify' $ \gs ->
     let staying oid = Set.member oid exempt && Set.member oid (GameState.exile gs)
      in gs {GameState.objects = Map.mapWithKey (\oid obj -> if staying oid then obj else obj {Object.stickers = Seq.empty}) (GameState.objects gs)}
-  State.modify' increaseStartingLife
+  State.modify' commandStartingLife
   -- Another game of the match, which its banked cards begin in exile.
   banked <- State.state Bank.restart
   startGameFromCards perform (Set.union exempt banked)
@@ -1450,10 +1462,11 @@ soleWinnerOf gs = case GameState.result gs of
 -- departed owner stays absent from `finalSub`'s objects through any number of
 -- restarts, and a player who merely decks out in a two-player subgame is not
 -- absent, objectsLeaveWith never firing there. An owner moves only by CR
--- 407.3's ownership changers, so outside them an absent owner implies this
--- `oid` is missing. CR 800.4n's ante cards are the exception:
--- `ownersPresentInSub` skips them, and a card that survived is returned from
--- the subgame rather than rebuilt (`survived`).
+-- 407.3's ownership changers and a loan (Ante.lend), so outside them an absent
+-- owner implies this `oid` is missing. CR 800.4n's ante cards are the
+-- exception, and a card its departed owner had lent: `ownersPresentInSub` skips
+-- them, and a card that survived is returned from the subgame rather than
+-- rebuilt (`survived`).
 funnelBack :: GameState.GameState -> GameState.GameState -> GameState.GameState
 funnelBack finalSub parent =
   let -- CR 730.5 / CR 713.8. The fresh ids are threaded off the MERGED supply, so
@@ -1463,7 +1476,9 @@ funnelBack finalSub parent =
       -- battlefield untouched (CR 730.1a), and no melded permanent can sit in the
       -- parent zones `recovered` draws from.
       supply = max (Bookkeeping.nextObjectId (GameState.bookkeeping parent)) (Bookkeeping.nextObjectId (GameState.bookkeeping finalSub))
-      (subObjects, nextId) = splitComponents supply (GameState.objects finalSub)
+      -- A card lent for the rest of the subgame goes back to its owner.
+      (lentObjects, nextId) = splitComponents supply (GameState.objects finalSub)
+      subObjects = fmap (Ante.returned finalSub) lentObjects
       -- A melded permanent never reaches this: `splitComponents` replaced it.
       isCard obj = case Object.source obj of
         Source.OfCard _ -> True
@@ -1499,8 +1514,8 @@ funnelBack finalSub parent =
       oldSuppIds = Game.supplementaryDeckIds parent
       movedIds = Set.unions [oldLibIds, oldCmdIds, oldSuppIds]
       -- CR 800.4n: a departed owner's ante cards stay in the subgame, so they
-      -- are not evidence the owner is still in it.
-      ownersPresentInSub = Set.fromList (fmap Object.owner (filter (\obj -> Object.zone obj /= Zone.Ante) (Map.elems subObjects)))
+      -- are not evidence the owner is still in it. Nor is one they had lent.
+      ownersPresentInSub = Set.fromList (fmap Object.owner (filter (\obj -> Object.zone obj /= Zone.Ante) (Map.elems lentObjects)))
       removedByDeparture oid = case Map.lookup oid (GameState.objects parent) of
         Nothing -> False
         Just obj -> Set.notMember (Object.owner obj) ownersPresentInSub
@@ -1511,8 +1526,8 @@ funnelBack finalSub parent =
         Map.fromList
           ( do
               obj <- Map.elems (GameState.departedCards finalSub)
-              (_, identity) <- Ante.cardsOf obj
-              pure (identity, Object.owner obj)
+              (owner, (_, identity)) <- Ante.ownedCardsOf obj
+              pure (identity, Ante.lastingOwner finalSub owner identity)
           )
       ownerLeftWith obj = Object.identity obj >>= (\x -> Map.lookup x departedOwners)
       leftWithNewOwner oid = Maybe.isJust (Map.lookup oid (GameState.objects parent) >>= ownerLeftWith)
@@ -1642,8 +1657,14 @@ funnelBack finalSub parent =
               Just printingId <- [Game.printingIdOfSource (Object.source obj)]
               pure (printingId, 1 :: Natural.Type.Natural)
           )
+      objectsBack = Map.unions [allReturned, toCommand, backedBack, planarBack, schemesBack, keptParentObjects]
+      -- A card the main game lent stays lent, unless the subgame changed its
+      -- owner for good (CR 407.3).
+      ownersIn objects = Map.fromList (fmap (\(owner, (_, identity)) -> (identity, owner)) (foldMap Ante.ownedCardsOf objects))
+      stillLent identity _ = Map.lookup identity (ownersIn objectsBack) == Map.lookup identity (ownersIn (GameState.objects parent))
    in parent
-        { GameState.objects = Map.unions [allReturned, toCommand, backedBack, planarBack, schemesBack, keptParentObjects],
+        { GameState.objects = objectsBack,
+          GameState.loanedCards = Map.filterWithKey stillLent (GameState.loanedCards parent),
           GameState.players = carriedPools,
           GameState.library = Map.fromList (fmap (\pid -> (pid, libraryOf pid)) (GameState.seating parent)),
           -- CR 730.5a; Engine.playSubgame shuffles them.

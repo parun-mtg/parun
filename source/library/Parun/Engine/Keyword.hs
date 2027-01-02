@@ -306,6 +306,7 @@ import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.SpecializeCondition as SpecializeCondition
 import qualified Parun.Types.SpecializeInto as SpecializeInto
+import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
@@ -554,6 +555,13 @@ expansionOf keyword = case keyword of
         -- clause.
         KeywordExpansion.permissions = castFromGraveyardIfInstantOrSorcery
       }
+  Keyword.Flashforward _ ->
+    mempty
+      { -- "You may cast this card from exile by paying [cost] rather than paying
+        -- its mana cost" (Boltfire's rulings), ungated: no card type is named.
+        -- Unlike a printed permission of exile, it admits its own cost alone.
+        KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Exile) {ZonePermission.using = Just KeywordFamily.Flashforward}]
+      }
   Keyword.Fear -> mempty
   Keyword.Morph (Morph.MkMorph cost variant) ->
     let turnedUpWith kind = perInstance [ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR Filter.IsSource (Just TurnUpProcedure.Morph) (Just cost) (TurnUpRewrite.WithCounters (WithCounters.one kind (Quantity.Literal 1))))]
@@ -562,6 +570,11 @@ expansionOf keyword = case keyword of
             -- (CR 116), so morph gives no activated ability; morphCosts serves that
             -- action instead.
             KeywordExpansion.onBattlefield = const [],
+            -- Spellmorph's cast from the battlefield (Spellmorph Raise Dead's
+            -- rulings), for its own cost alone.
+            KeywordExpansion.permissions = case variant of
+              MorphVariant.Spell -> const [CastingPermission.CastFrom (ZonePermission.plain Zone.Battlefield) {ZonePermission.using = Just KeywordFamily.Morph}]
+              _ -> const [],
             KeywordExpansion.replacements = case variant of
               -- CR 702.37a's plain morph rewrites no event.
               MorphVariant.Plain -> const []
@@ -576,6 +589,8 @@ expansionOf keyword = case keyword of
               -- Twice-Veiled Adept pair).
               MorphVariant.Mega -> turnedUpWith CounterKind.PlusOnePlusOne
               MorphVariant.Nega -> turnedUpWith CounterKind.MinusOneMinusOne
+              -- Never turned up, so no event to rewrite.
+              MorphVariant.Spell -> const []
           }
   Keyword.Amplify n ->
     mempty
@@ -856,6 +871,11 @@ expansionOf keyword = case keyword of
         -- CR 702.84a's two replacement-shaped clauses are created by the ability's
         -- RESOLUTION, so they are effects inside `unearth` and not rows here.
         KeywordExpansion.replacements = const []
+      }
+  Keyword.Fossilize cost ->
+    mempty
+      { -- "Return this card from your graveyard": functions there (CR 113.6m).
+        KeywordExpansion.fromGraveyard = [fossilize cost]
       }
   Keyword.Cascade ->
     mempty
@@ -1490,7 +1510,7 @@ expansionOf keyword = case keyword of
         -- The cost half is Parun.Engine.Cost.candidateCostsGiven's.
         KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)],
         -- CR 702.180a's third ability is conditioned on the harmonize cost
-        -- having been paid, so castFromGraveyardReplacementsOf mints it.
+        -- having been paid, so leavingStackReplacementsOf mints it.
         KeywordExpansion.replacements = const []
       }
   Keyword.BeamMeUp _ ->
@@ -2055,6 +2075,46 @@ unearth cost =
           ActivatedAbility.chosenPlayer = Nothing
         }
 
+-- Fossilize (Sue, Everlasting Dinosaur's reminder text): "Return this card from
+-- your graveyard to the battlefield with a finality counter on it. It's an
+-- artifact and not a creature." Unearth's return, with none of its riders; no
+-- timing is stated, so it is activated at instant speed (CR 117.1b). Being an
+-- artifact is no duration's, so it lasts as long as the permanent does (CR
+-- 611.2a), and is so as it enters (CR 611.2e).
+fossilize :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+fossilize cost =
+  let returned =
+        Effect.MoveToZone
+          MoveToZone.MkMoveToZone
+            { MoveToZone.ref = ObjectRef.InSlot Binding.triggerSource,
+              MoveToZone.zone = Zone.Battlefield,
+              MoveToZone.riders =
+                EntryRiders.defaultValue
+                  { EntryRiders.counters = Map.singleton (EntryCounter.unconditional CounterKind.Finality) (Quantity.Literal 1),
+                    -- CR 205.1a: the creature types go with the card type.
+                    EntryRiders.characteristics = Seq.singleton (Modification.CardType ChangeMode.Replace CardType.Artifact)
+                  },
+              MoveToZone.slot = Nothing,
+              MoveToZone.origin = Just Zone.Graveyard,
+              MoveToZone.placement = LibraryPlacement.defaultValue,
+              MoveToZone.duration = Nothing,
+              MoveToZone.piling = Piling.Unpiled
+            }
+   in ActivatedAbility.MkActivatedAbility
+        { ActivatedAbility.costChoices = [],
+          ActivatedAbility.cost = cost,
+          ActivatedAbility.modal = Mint.oneMode (Seq.singleton returned),
+          ActivatedAbility.maximumX = [],
+          ActivatedAbility.definedX = Nothing,
+          ActivatedAbility.restrictions = [],
+          ActivatedAbility.activator = Activator.Related PlayerRelation.You,
+          ActivatedAbility.condition = Nothing,
+          ActivatedAbility.name = Nothing,
+          ActivatedAbility.keyword = Nothing,
+          ActivatedAbility.copyability = Copyability.Copyable,
+          ActivatedAbility.chosenPlayer = Nothing
+        }
+
 -- The slot rule 702.84a's "it" is bound into as the card arrives on the
 -- battlefield.
 unearthSlot :: SlotName.SlotName
@@ -2409,6 +2469,7 @@ numberOf keyword = case keyword of
   Keyword.Multikicker _ -> Nothing
   Keyword.StickerKicker _ -> Nothing
   Keyword.Flashback _ -> Nothing
+  Keyword.Flashforward _ -> Nothing
   Keyword.Bestow _ -> Nothing
   Keyword.Mutate _ -> Nothing
   Keyword.Morph {} -> Nothing
@@ -2495,6 +2556,7 @@ numberOf keyword = case keyword of
   Keyword.Spree -> Nothing
   Keyword.Tiered -> Nothing
   Keyword.Unearth _ -> Nothing
+  Keyword.Fossilize _ -> Nothing
   Keyword.Embalm _ -> Nothing
   Keyword.Eternalize _ -> Nothing
   Keyword.Mentor -> Nothing
@@ -3182,6 +3244,7 @@ withCost keyword receiver =
         CostKeyword.Flashback -> Keyword.Flashback cost
         CostKeyword.Scavenge -> Keyword.Scavenge (stating (fmap withoutX (PC.manaCost =<< receiver)))
         CostKeyword.Unearth -> Keyword.Unearth cost
+        CostKeyword.Fossilize amount -> Keyword.Fossilize (stating (fmap (CostAdjustments.Engine.reducedManaCost amount) (PC.manaCost =<< receiver)))
         CostKeyword.Embalm -> Keyword.Embalm cost
         CostKeyword.Encore OwnPrice.ManaCost -> Keyword.Encore cost
         CostKeyword.Encore OwnPrice.ManaValue -> Keyword.Encore (stating (fmap generic (PC.manaValue =<< receiver)))
@@ -3236,6 +3299,12 @@ hasFuse = Set.member Keyword.Fuse
 flashbackCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 flashbackCosts =
   payloadsOf (\keyword -> case keyword of Keyword.Flashback cost -> Just cost; _ -> Nothing)
+
+-- Flashforward: every cost this card may be cast from exile for, in ascending
+-- Set order, a list for flashbackCosts' reason.
+flashforwardCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
+flashforwardCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Flashforward cost -> Just cost; _ -> Nothing)
 
 -- CR 702.138a: every cost this card may be cast from the graveyard for by
 -- escaping.
@@ -3374,7 +3443,7 @@ plainAlternativeCosts keywords =
 alternativeCostOf :: Keyword.Keyword -> Maybe (Cost.Cost Keyword.Keyword)
 alternativeCostOf keyword =
   let alone = Set.singleton keyword
-   in Maybe.listToMaybe (flashbackCosts alone <> fmap snd (plainAlternativeCosts alone))
+   in Maybe.listToMaybe (flashbackCosts alone <> flashforwardCosts alone <> spellmorphCosts alone <> fmap snd (plainAlternativeCosts alone))
 
 -- CR 702.190a: does this CR 601.2b tag name the one alternative cost that
 -- brings a casting window of its own, in place of the card's own window rather
@@ -3549,11 +3618,26 @@ mutateTarget =
 -- MEGAMORPH reaches here as a variant of Morph (CR 702.37b): a sibling
 -- constructor would silently fall through the WILDCARD to no cost.
 --
+-- SPELLMORPH does not: its cost buys a cast from the battlefield and never a
+-- turning up (spellmorphCosts; Spellmorph Raise Dead's rulings).
+--
 -- A LIST of distinct costs only: two abilities at one cost are one price to
 -- pay.
 morphCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 morphCosts keywords =
-  Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Morph (Morph.MkMorph cost _) -> Just cost; _ -> Nothing) keywords))
+  Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Morph (Morph.MkMorph cost variant) | variant /= MorphVariant.Spell -> Just cost; _ -> Nothing) keywords))
+
+-- Spellmorph's costs: what the controller of the face-down permanent pays to
+-- cast its card from the battlefield.
+spellmorphCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
+spellmorphCosts keywords = do
+  Keyword.Morph (Morph.MkMorph cost MorphVariant.Spell) <- Set.toAscList keywords
+  pure cost
+
+-- CR 702.37a / 702.37d: does a morph ability of any variant, spellmorph
+-- included, let the card be cast face down?
+hasMorph :: Set.Set Keyword.Keyword -> Bool
+hasMorph = Foldable.any ((== Just KeywordFamily.Morph) . familyOf)
 
 -- CR 702.168a / 702.168d: the DISGUISE costs -- what a face-down permanent's
 -- controller may pay to turn it face up as CR 116.2b's special action. NOT the
@@ -3902,8 +3986,12 @@ manaSubstitutesFor symbol keywords =
 -- GATED on the clause each rule puts in front of it. `castFor` is the keyword
 -- whose candidate cost the cast was announced for, or the jump-start it was
 -- cast using beside another keyword's cost (CandidateCost.permittedBy).
-castFromGraveyardReplacementsOf :: Set.Set Keyword.Keyword -> Maybe Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
-castFromGraveyardReplacementsOf keywords castFor =
+--
+-- Flashforward's clause is theirs but for the destination. Each row beside what
+-- SpellExile says of it: jump-start's alone can be switched off
+-- (PlayerEffect.KeepsJumpStartSpells).
+leavingStackReplacementsOf :: Set.Set Keyword.Keyword -> Maybe Keyword.Keyword -> [(Maybe SpellExile.SpellExile, ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)))]
+leavingStackReplacementsOf keywords castFor =
   let paidFor keyword = castFor == Just keyword
    in -- The cost the cast PAID FOR, and not merely a flashback the card has:
       -- paying the printed cost under a CR 601.3 permission leaves rule 702.34a's
@@ -3911,24 +3999,33 @@ castFromGraveyardReplacementsOf keywords castFor =
       -- against EVERY flashback the card has, which is how one with two flashback
       -- abilities answers for the cost it was cast for rather than for the least
       -- of them.
-      (if Foldable.any (paidFor . Keyword.Flashback) (flashbackCosts keywords) then [castFromGraveyardExile] else [])
+      (if Foldable.any (paidFor . Keyword.Flashback) (flashbackCosts keywords) then [(Nothing, castFromGraveyardExile)] else [])
         -- CR 702.127a's THIRD static ability. The one of the five that does NOT
         -- read `castFor`: rule 702.127a conditions its exile on the zone alone,
         -- so an aftermath half cast from a graveyard for any cost is exiled.
-        <> (if Set.member Keyword.Aftermath keywords then [castFromGraveyardExile] else [])
+        <> (if Set.member Keyword.Aftermath keywords then [(Nothing, castFromGraveyardExile)] else [])
         -- CR 702.133a's SECOND static ability. A jump-start candidate carries
         -- rule 702.133a's discard, which one a permission stating no cost
         -- offers does not.
-        <> (if hasJumpStart keywords && paidFor Keyword.JumpStart then [castFromGraveyardExile] else [])
+        <> (if hasJumpStart keywords && paidFor Keyword.JumpStart then [(Just SpellExile.JumpStart, castFromGraveyardExile)] else [])
         -- CR 702.180a's THIRD static ability, read against every harmonize the
         -- card has for flashback's reason.
-        <> (if Foldable.any (paidFor . Keyword.Harmonize) (harmonizeCosts keywords) then [castFromGraveyardExile] else [])
+        <> (if Foldable.any (paidFor . Keyword.Harmonize) (harmonizeCosts keywords) then [(Nothing, castFromGraveyardExile)] else [])
         -- CR 702.196a's SECOND static ability, read against every beam me up
         -- the card has for flashback's reason.
-        <> (if Foldable.any (paidFor . Keyword.BeamMeUp) (beamMeUpCosts keywords) then [castFromGraveyardExile] else [])
+        <> (if Foldable.any (paidFor . Keyword.BeamMeUp) (beamMeUpCosts keywords) then [(Nothing, castFromGraveyardExile)] else [])
+        -- Flashforward's second static ability (Boltfire's rulings).
+        <> (if Foldable.any (paidFor . Keyword.Flashforward) (flashforwardCosts keywords) then [(Nothing, castFromExileBottom)] else [])
 
 castFromGraveyardExile :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
-castFromGraveyardExile =
+castFromGraveyardExile = leavingStackTo Zone.Exile
+
+-- Flashforward's: the bottom of its owner's library, LibraryPosition's default.
+castFromExileBottom :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
+castFromExileBottom = leavingStackTo Zone.Library
+
+leavingStackTo :: Zone.Zone -> ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
+leavingStackTo destination =
   ReplacementEffect.ZoneChangeR
     ( ZoneChangeR.MkZoneChangeR
         ZoneChangePattern.MkZoneChangePattern
@@ -3939,10 +4036,10 @@ castFromGraveyardExile =
             ZoneChangePattern.causedBy = Nothing,
             ZoneChangePattern.duringResolution = False
           }
-        Zone.Exile
+        destination
         False
         False
-        LibraryPosition.defaultValue
+        LibraryPosition.Bottom
         False
         Nothing
         Seq.empty
@@ -4822,6 +4919,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Escape _ -> False
   Keyword.Eternalize _ -> False
   Keyword.Flashback _ -> False
+  Keyword.Flashforward _ -> False
   Keyword.Forecast -> False
   Keyword.Foretell _ -> False
   Keyword.Harmonize _ -> False
@@ -4844,6 +4942,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Suspend _ -> False
   Keyword.Transmute _ -> False
   Keyword.Unearth _ -> False
+  Keyword.Fossilize _ -> False
   -- CR 113.6n: deck construction, before the game begins, but for Companion,
   -- which functions outside the game (CR 702.139a), and HiddenAgenda and
   -- DoubleAgenda, as its card is put into the command zone (CR 702.106a / 702.106f).
@@ -5075,6 +5174,7 @@ familyOf keyword = case keyword of
   -- (KeywordDesignator.Printed).
   Keyword.StickerKicker _ -> Just KeywordFamily.Kicker
   Keyword.Flashback _ -> Just KeywordFamily.Flashback
+  Keyword.Flashforward _ -> Just KeywordFamily.Flashforward
   Keyword.Bestow _ -> Just KeywordFamily.Bestow
   Keyword.Mutate _ -> Just KeywordFamily.Mutate
   Keyword.Morph {} -> Just KeywordFamily.Morph
@@ -5189,6 +5289,7 @@ familyOf keyword = case keyword of
   Keyword.Spree -> Nothing
   Keyword.Tiered -> Nothing
   Keyword.Unearth _ -> Just KeywordFamily.Unearth
+  Keyword.Fossilize _ -> Just KeywordFamily.Fossilize
   Keyword.Embalm _ -> Just KeywordFamily.Embalm
   Keyword.Eternalize _ -> Just KeywordFamily.Eternalize
   Keyword.Mentor -> Nothing
@@ -5226,7 +5327,7 @@ familyOf keyword = case keyword of
   Keyword.Escalate _ -> Just KeywordFamily.Escalate
   Keyword.Melee -> Nothing
   Keyword.Aftermath -> Nothing
-  Keyword.JumpStart -> Nothing
+  Keyword.JumpStart -> Just KeywordFamily.JumpStart
   Keyword.Riot -> Nothing
   Keyword.Escape _ -> Just KeywordFamily.Escape
   Keyword.Evoke _ -> Just KeywordFamily.Evoke
@@ -7580,7 +7681,7 @@ cascade =
       exile =
         Effect.MoveToZone
           ( MoveToZone.MkMoveToZone
-              (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) match (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing))
+              (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) match (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing LibraryPosition.Top))
               Zone.Exile
               plain
               (Just cascadeExiled)

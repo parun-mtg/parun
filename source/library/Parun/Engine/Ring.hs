@@ -329,7 +329,9 @@ theRingDrainsOnCombatDamage =
                 DamageTrigger.amount = 0,
                 DamageTrigger.perRecipient = False,
                 DamageTrigger.frequency = TriggerFrequency.EveryTime,
-                DamageTrigger.batching = Batching.EachOccurrence
+                DamageTrigger.batching = Batching.EachOccurrence,
+                DamageTrigger.fightOrBite = False,
+                DamageTrigger.lethal = False
               }
         )
         (Seq.singleton effect)

@@ -392,7 +392,7 @@ Opcodes that each exist can be inert together: a VACUOUS ATOM cannot be false
   lint; `recipient` carries none.
 - Where two opcodes must see each other, say whether one builder supplies
   both. `IsBound` reads single and group bindings; `Quantity.AgainstSlot` and
-  the other singular readers take the single one (`Filter.slotOneObject`); a
+  the other singular readers take the single one (`Filter.soleInSlot`); a
   target slot's own filter is matched before any binding exists
   (`Target.admittedGiven`).
 

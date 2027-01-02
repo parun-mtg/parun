@@ -182,7 +182,7 @@ bringing :: [(Scope.Counted, String)] -> Grammar a -> Grammar a
 bringing named = noting (\s -> s {Scope.brought = fmap (fmap Text.pack) named}) . amounting
 
 deals :: ActingPermanent.ActingPermanent -> Maybe DamageKind.DamageKind -> Set.Set (DamageRecipient.DamageRecipient Keyword.Keyword) -> TriggerCondition.TriggerCondition
-deals actor kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)
+deals actor kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False)
 
 -- | What the source is attached to, as an event names it.
 attached :: String -> (ActingPermanent.ActingPermanent -> TriggerCondition.TriggerCondition) -> Grammar TriggerCondition.TriggerCondition

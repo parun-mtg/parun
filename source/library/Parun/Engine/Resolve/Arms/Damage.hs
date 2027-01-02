@@ -30,6 +30,7 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
+import qualified Parun.Engine.Daytime as Daytime
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
@@ -43,15 +44,19 @@ import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.Mana as Mana
+import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.NoteList as NoteList.Engine
 import qualified Parun.Engine.Plane as Plane
+import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
@@ -70,6 +75,7 @@ import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.AttackChoice as AttackChoice
@@ -79,6 +85,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
@@ -146,6 +153,7 @@ import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MarkTracker as MarkTracker
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveMana as MoveMana
@@ -170,6 +178,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
+import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -196,6 +205,7 @@ import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredResult as StoredResult
@@ -203,6 +213,7 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.ThrownDie as ThrownDie
+import qualified Parun.Types.Tracker as Tracker
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Unblocking as Unblocking
@@ -266,7 +277,8 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
             Just n <- [amountFor context (DamagePart.quantity part) recipient]
             Monad.guard (n > 0)
             -- CR 615.12: rides each event, so it outlives none of them.
-            pure (Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable, DamageEvent.psychic = psychic}
+            let event = (Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable, DamageEvent.psychic = psychic}
+            pure event {DamageEvent.fightOrBite = bites gs context (Resolution.source resolution) (DamagePart.quantity part) event}
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a: BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state the amounts were read against.
@@ -308,6 +320,22 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
             }
     Monad.unless (Foldable.null hit && Set.null players) (State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.insert slot binding)))
 
+-- Whether this damage is a bite: dealt by a creature to another creature, in an
+-- amount the instruction says is the dealer's own power
+-- (docs/decisions/which-damage-a-biting-creature-deals-and-when-it-is-lethal.md).
+-- `context` names the dealer alone where a slot does.
+bites :: GameState.GameState -> Filter.Context -> ObjectId.ObjectId -> Quantity.Type.Quantity -> DamageEvent.DamageEvent -> Bool
+bites gs context source quantity event =
+  let dealer = DamageEvent.source event
+      measured = case quantity of
+        Quantity.Type.Measure Measure.Power -> Just source
+        Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Type.Measure Measure.Power)) -> Filter.soleInSlot Filter.slotObjects slot context
+        _ -> Nothing
+   in measured == Just dealer
+        && Game.damageCounts Nothing (Just CardType.Creature) event
+        && Foldable.any (/= dealer) (Recipient.objectOf (DamageEvent.target event))
+        && Set.member CardType.Creature (Projection.damagedCardTypes gs (DamageEvent.target event))
+
 -- CR 608.2f: deal these events as ONE batch, not one call per recipient,
 -- answering what was dealt, and run what follows from it inside this
 -- resolution. What a run-effects rewrite put in a replaced event's place comes
@@ -336,7 +364,7 @@ fight runPreventionRiders settleWith runSubgame resolution payload = do
       -- than dealt (CR 120.8).
       let blow dealer victim amount =
             if amount > 0
-              then [Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealer (Recipient.ToCreature victim) (Integer.toNaturalSaturating amount)]
+              then [(Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealer (Recipient.ToCreature victim) (Integer.toNaturalSaturating amount)) {DamageEvent.fightOrBite = True}]
               else []
           -- CR 701.14c: ONE event of twice its power, not two of its power,
           -- which a shield counter (CR 122.1c) or a damage trigger can tell
@@ -2104,7 +2132,8 @@ destroy settle resolution chosen (Destroy.MkDestroy ref regenerability mSlot mBu
   -- regeneration (CR 701.19a) are Event.destroy's to decide. ONE batch, not one
   -- call per victim (CR 608.2f). Through askingObjects, so "one of them at
   -- random" is drawn from what can be destroyed (CR 608.2d).
-  victims <- Common.askingObjects (Common.Possible State.get (Common.mayBeActedOn CausedAct.Destroy resolution)) Nothing resolution chosen ref
+  doomed <- Common.askingObjects (Common.Possible State.get (Common.mayBeActedOn CausedAct.Destroy resolution)) Nothing resolution chosen ref
+  (tracking, victims) <- State.gets (\gs -> List.partition (\oid -> Set.member oid (GameState.command gs)) doomed)
   destroyed <- Event.destroyReturning settle regenerability victims
   -- CR 701.8b: "destroyed this way" is what the funnel DESTROYED, never what
   -- the sweep named. Bound onto `resolving`, since `chosen` carries recipients
@@ -2135,6 +2164,37 @@ destroy settle resolution chosen (Destroy.MkDestroy ref regenerability mSlot mBu
           DestroyedPermanents.Destroyed named -> (named, destroyed)
           DestroyedPermanents.Died named -> (named, filter died destroyed)
     Monad.unless (Foldable.null kept) (State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.fromList (fmap fst kept))))
+  destroyTracking tracking
+  Foldable.for_ (trackersNamed ref chosen) destroyTracker
+
+-- Naturalize 2 (rulings of 2024-11-08), over CR 408.1 by CR 101.1: a destroyed
+-- object of the command zone is removed from the game, an emblem ceasing to
+-- exist in its owner's graveyard. No permanent was destroyed, so nothing
+-- watching for one triggers, and a dungeon so removed is not completed:
+-- docs/decisions/what-destroying-a-card-in-the-command-zone-does.md.
+destroyTracking :: [ObjectId.ObjectId] -> Game.Type.Game ()
+destroyTracking oids = do
+  before <- State.get
+  State.modify' (Removal.removeObjects oids)
+  -- CR 901.10a.
+  Monad.when (Foldable.any (\oid -> Plane.isPlanarCard oid before) oids) (State.modify' Planechase.ceasePlaneswalking)
+
+-- The trackers a ref names, which only a target slot does.
+trackersNamed :: ObjectRef.ObjectRef -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Tracker.Tracker]
+trackersNamed ref chosen = case ref of
+  ObjectRef.InSlot slot -> Maybe.mapMaybe Recipient.trackerOf (Slots.legalMany slot chosen)
+  _ -> []
+
+-- Nothing has the designation any more, until something gives it again
+-- (Naturalize 2's rulings of 2024-11-08).
+destroyTracker :: Tracker.Tracker -> Game.Type.Game ()
+destroyTracker tracker = case tracker of
+  Tracker.Sole (SoleDesignation.Crown crown) -> State.modify' (Monarch.uncrown crown)
+  Tracker.Sole SoleDesignation.Initiative -> State.modify' Initiative.endInitiative
+  Tracker.CitysBlessing pid ->
+    State.modify' $ \gs ->
+      gs {GameState.players = Map.adjust (\player -> player {Player.designations = Set.delete PlayerDesignation.CitysBlessing (Player.designations player)}) pid (GameState.players gs)}
+  Tracker.DayAndNight -> Monad.void (Daytime.becomes Nothing)
 
 sacrifice :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SacrificeEffect.SacrificeEffect -> Game.Type.Game ()
 sacrifice settle resolution chosen (SacrificeEffect.MkSacrificeEffect ref sacrificer mSacrificed mPermanents) = do
@@ -2187,9 +2247,14 @@ turnFaceDown resolution (TurnFaceDown.MkTurnFaceDown ref listed) = do
   -- the earlier stamp to go to the permanent CR 613.7m put first.
   gs0 <- State.get
   let alreadyDown target = maybe False (Facing.isFaceDown . Object.facing) (Map.lookup target (GameState.objects gs0))
-      -- CR 708.2: only a permanent is turned face down.
+      named = Slots.objectRefObjects resolution gs0 ref
+      -- CR 406.3: an exiled card turned face down keeps whoever may look at it,
+      -- nobody for one exiled face up.
+      exiledUp oid = Game.zoneOf oid gs0 == Just Zone.Exile && maybe False (not . Object.exiledFaceDown) (Game.lookupObject oid gs0)
+      -- CR 708.2: only a permanent takes a listing.
       turnable target = Set.member target (GameState.battlefield gs0) && not (alreadyDown target || Game.isDoubleFacedPermanent target gs0)
-      faceUp = filter turnable (Slots.objectRefObjects resolution gs0 ref)
+      faceUp = filter turnable named
+  State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.exiledFaceDown = True}))) (GameState.objects g) (filter exiledUp named)})
   ordered <- Restamp.order faceUp
   State.modify'
     ( \gs ->

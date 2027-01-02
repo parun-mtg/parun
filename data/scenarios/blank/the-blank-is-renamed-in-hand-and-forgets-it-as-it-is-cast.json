@@ -1,0 +1,161 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "hand": [
+          {
+            "card": "_____",
+            "label": "blank"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          }
+        ],
+        "manaPool": "C"
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "CR 400.7 a name _____ takes in hand is gone once it is a spell",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$blank",
+          "mana": [
+            null
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Hill Giant"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Names": {
+          "object": "$blank",
+          "names": [
+            "Hill Giant"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$blank",
+          "mana": [
+            "$i1",
+            "$i2"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Battlefield",
+          "is": [
+            "$i1",
+            "$i2",
+            "_____"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    }
+  ]
+}

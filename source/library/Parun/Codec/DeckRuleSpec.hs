@@ -27,6 +27,9 @@ spec s = Spec.describe s "Parun.Codec.DeckRule" $ do
   Spec.it s "MinimumReducedBy" $
     CommonSpec.assertCodec s DeckRule.codec (DeckRule.MinimumReducedBy 5) " {\"type\":\"MinimumReducedBy\",\"value\":5} "
 
+  Spec.it s "MinimumSetTo" $
+    CommonSpec.assertCodec s DeckRule.codec (DeckRule.MinimumSetTo 60) " {\"type\":\"MinimumSetTo\",\"value\":60} "
+
   Spec.it s "AnyNumberOf" $
     CommonSpec.assertCodec s DeckRule.codec (DeckRule.AnyNumberOf (Filter.HasCardType CardType.Land)) " {\"type\":\"AnyNumberOf\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
 

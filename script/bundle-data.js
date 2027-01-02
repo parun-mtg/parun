@@ -29,14 +29,22 @@ function cards(directory) {
   for (const k of [0, 1, 2]) write(directory, `cards-${k + 1}`, rest.slice(k * slice, (k + 1) * slice));
 }
 
-// Each set and its printings by its code, each card's first printing by its key,
-// as Parun.Registry.firstPrintings finds it, and each card's legalities by its key.
+// Each set and its printings by its code; each card's first printing by its key,
+// as Parun.Registry.firstPrintings finds it, with the `others`, the sets it has
+// an English printing in besides that printing's, if that is one; and its legalities.
 function rules(directory) {
   const { printings, sets } = JSON.parse(fs.readFileSync("data/printings.json", "utf8"));
   const firsts = new Map();
   for (const [set, byNumber] of sorted(printings)) {
-    for (const [number, { card }] of sorted(byNumber)) if (!firsts.has(card)) firsts.set(card, { set, number });
+    for (const [number, { card, marks }] of sorted(byNumber)) {
+      // "l" is Parun.Types.PrintingMark's ForeignLanguage.
+      const english = !marks?.includes("l");
+      if (!firsts.has(card)) firsts.set(card, { set, number, english });
+      const first = firsts.get(card);
+      if (english && !(first.english && first.set === set)) first.others = [...new Set(first.others).add(set)];
+    }
   }
+  for (const first of firsts.values()) delete first.english;
   const bundle = (name, object) => write(directory, name, sorted(object).map(([key, value]) => [key, JSON.stringify(value)]));
   bundle("printings", printings);
   bundle("sets", sets);

@@ -109,7 +109,7 @@ data Face card = MkFace
     vanguard :: Maybe Vanguard.Vanguard,
     -- | CR 903.3a: whether this card prints "this card can be your commander".
     canBeYourCommander :: Bool,
-    -- | CR 103.4: what it does to your starting life total as your commander (Theopholos, Order Acolyte).
+    -- | CR 103.4: what it does to your starting life total as your commander (CommanderLife).
     commanderLife :: Maybe CommanderLife.CommanderLife,
     -- | CR 103.1c: whether this card prints "you are the starting player".
     claimsStartingPlayer :: Bool,

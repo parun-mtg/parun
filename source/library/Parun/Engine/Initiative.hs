@@ -82,11 +82,15 @@ abilities gs =
         Just holder -> [(holder, upkeepVenture), (holder, combatHandoff)]
    in held <> fmap (\pid -> (pid, takeVenture)) (Map.keys (GameState.players gs))
 
--- | CR 727.1 / 727.3 / 727.5: a player takes the initiative. The ONE writer of
--- GameState.initiative once a game is under way. The event is recorded even
+-- | CR 727.1 / 727.3 / 727.5: a player takes the initiative. The one
+-- writer seating a holder once a game is under way. The event is recorded even
 -- when the taker ALREADY has the initiative (CR 727.5).
 takeInitiative :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 takeInitiative pid gs = Event.recordEvent (GameEvent.TookInitiative pid) gs {GameState.initiative = Just pid}
+
+-- | Nobody has the initiative any more. Nobody took it, so this records no event.
+endInitiative :: GameState.GameState -> GameState.GameState
+endInitiative gs = gs {GameState.initiative = Nothing}
 
 -- | CR 727.4: hand the initiative on when its holder leaves the game. Who takes
 -- it is Game.heirOnDeparture's question. No eligibility gate, where CR 726.4
@@ -98,5 +102,5 @@ reassignOnDeparture leaving = do
     playing <- State.gets Game.stillPlaying
     taker <- Game.heirOnDeparture (\x -> Foldable.elem x playing)
     State.modify' $ \gs -> case taker of
-      Nothing -> gs {GameState.initiative = Nothing}
+      Nothing -> endInitiative gs
       Just pid -> takeInitiative pid gs

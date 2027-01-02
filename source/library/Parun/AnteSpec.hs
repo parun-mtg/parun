@@ -232,6 +232,47 @@ spec s registry = Spec.describe s "Ante" $ do
         Spec.assertEqWith s "CR 730.5 and bob's is rebuilt without it" (Foldable.length (Game.zoneMembers Zone.Library S.bob back)) 8
         Spec.assertEqWith s "CR 108.3 the report lists it, from bob to alice" (changesOf back) [(S.bob, S.alice)]
       [] -> Spec.assertFailure s "bob drew no opening hand"
+  -- Everythingamajig's ruling: a card owned "for the rest of the game" goes back
+  -- when that game is over, as a restarted one is (CR 728.1).
+  Spec.it s "CR 728.1 a restart gives back a card lent for the rest of the game" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
+        fresh = stock S.carol (stock S.bob (stock S.alice (Setup.gameWith GameSettings.plain S.threePlayers)))
+        restart gs = S.runPure S.identityAnswer gs (Setup.restartGame S.performer Set.empty S.alice)
+    case Game.zoneMembers Zone.Library S.bob fresh of
+      bobs : _ -> do
+        let lent = Ante.lend bobs S.alice fresh
+        Spec.assertEqWith s "CR 108.3 alice owns it, and it is not reported as hers for good" (ownedBy S.alice lent, ownedBy S.bob lent, changesOf lent) (10, 8, [])
+        Spec.assertEqWith s "CR 728.2 each player's own cards start the next game" (ownedBy S.alice (restart lent), ownedBy S.bob (restart lent)) (9, 9)
+        Spec.assertEqWith s "CR 407.3 one alice then takes for good stays hers" (ownedBy S.alice (restart (Game.setOwner bobs S.alice lent)), changesOf (restart (Game.setOwner bobs S.alice lent))) (10, [(S.bob, S.alice)])
+        let alone = S.departs Departure.Type.Conceded S.bob lent
+        Spec.assertEqWith s "CR 800.4a bob leaves and the card he lent stays" (ownedBy S.alice alone, ownedBy S.bob alone) (10, 0)
+        Spec.assertEqWith s "CR 728.1a bob's card is not in a game without him" (Map.size (GameState.objects (restart alone))) 18
+      [] -> Spec.assertFailure s "bob has no library"
+  -- The same ruling as a subgame ends (CR 730.5), alice and bob each holding a
+  -- card of the other's.
+  Spec.it s "CR 730.5 a card lent for the rest of a subgame goes home to its owner" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
+        parent = stock S.carol (stock S.bob (stock S.alice (Setup.gameWith GameSettings.plain S.threePlayers)))
+        begun from = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice from) (Setup.startGameFromCards S.performer Set.empty)
+        sub = begun parent
+        homes gs = fmap (\pid -> Foldable.length (Game.zoneMembers Zone.Library pid gs)) [S.alice, S.bob, S.carol]
+    case (Game.zoneMembers Zone.Hand S.alice sub, Game.zoneMembers Zone.Hand S.bob sub, Game.zoneMembers Zone.Library S.bob parent) of
+      (one : another : _, bobs : _, mainBobs : _) -> do
+        let lent = Ante.lend bobs S.alice (Ante.lend another S.bob (Ante.lend one S.bob sub))
+        Spec.assertEqWith s "CR 730.5 every library is whole" (homes (Setup.funnelBack lent parent)) [9, 9, 9]
+        Spec.assertEqWith s "CR 800.4a and when alice left the subgame with bob's card" (homes (Setup.funnelBack (S.departs Departure.Type.Conceded S.alice lent) parent)) [9, 9, 9]
+        -- A card the main game lent is still lent after a subgame.
+        let lentMain = Ante.lend mainBobs S.alice parent
+            subOfLent = begun lentMain
+            identity = Game.lookupObject mainBobs parent >>= Object.identity
+            inSub = Map.keys (Map.filter ((== identity) . Object.identity) (GameState.objects subOfLent))
+            back = Setup.funnelBack subOfLent lentMain
+            taken = Setup.funnelBack (Foldable.foldr (\oid -> Game.setOwner oid S.carol) subOfLent inSub) lentMain
+        Spec.assertEqWith s "CR 108.3 alice owns it still, and not for good" (homes back, changesOf back) ([10, 8, 9], [])
+        Spec.assertEqWith s "CR 407.3 unless the subgame gave it to carol for good" (homes taken, changesOf taken) ([9, 8, 10], [(S.bob, S.carol)])
+      _ -> Spec.assertFailure s "a hand is empty"
   -- CR 108.3 / 730.4a: a card alice took from bob in the main game (its
   -- identity says bob began the game with it) is wished into a subgame from
   -- her hand. It is the same card in there, so the report still lists it once

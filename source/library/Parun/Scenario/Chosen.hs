@@ -322,6 +322,7 @@ recipient namer thing to = case to of
   Recipient.ToPlayer pid -> Just (player namer pid)
   Recipient.ToObject oid -> thing oid
   Recipient.ToPile _ -> Nothing
+  Recipient.ToTracker _ -> Nothing
 
 recipients :: Reply.Namer -> (ObjectId.ObjectId -> Maybe R.Reply) -> [Recipient.Recipient] -> Maybe R.Reply
 recipients namer thing = fmap R.Array . traverse (recipient namer thing)

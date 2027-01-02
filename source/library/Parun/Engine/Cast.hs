@@ -9,6 +9,7 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -96,6 +97,7 @@ import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Condition as Condition.Type
@@ -159,6 +161,7 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OfferedCast as OfferedCast
@@ -185,6 +188,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
@@ -192,6 +196,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
+import qualified Parun.Types.Response as Response
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.Scratch as Scratch
@@ -1674,7 +1679,7 @@ permittedOutside choice pid oid name gs =
 -- CR 601.3: the zones a spell can be cast from at all, in the engine's
 -- canonical order. A permission scoped to a search is castableWhileSearching's.
 castZones :: [Zone.Zone]
-castZones = [Zone.Hand, Zone.Graveyard, Zone.Exile, Zone.Command, Zone.Library]
+castZones = [Zone.Hand, Zone.Graveyard, Zone.Exile, Zone.Command, Zone.Library, Zone.Battlefield]
 
 -- May THIS player cast THIS half of THIS object from this zone of castZones?
 permittedFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Zone.Zone -> Bool
@@ -1690,6 +1695,8 @@ permittedFrom choice pid oid face gs zone = case zone of
   -- CR 601.3. CastingPermission.CastFromLibraryWhileSearching is deliberately
   -- NOT read here: it is castableWhileSearching's.
   Zone.Library -> PlayerEffect.mayCastFrom choice pid Zone.Library oid gs
+  -- Spellmorph's, for the permanent's controller, whoever cast it.
+  Zone.Battlefield -> Projection.controllerOf oid gs == Just pid && Cost.familyPermissionOpens KeywordFamily.Morph Zone.Battlefield pid oid face gs
   -- No other zone is in castZones.
   _ -> False
 
@@ -1702,7 +1709,15 @@ permittedFrom choice pid oid face gs zone = case zone of
 -- cast-restriction/cr-716-3d-another-effect-s-permission-to-play-the-exiled-card-allows-its-adventu
 permitsCastFromExile :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastFromExile choice pid oid face gs =
-  exileOpen True pid oid face gs || PlayerEffect.mayCastFrom choice pid Zone.Exile oid gs
+  exileOpen True pid oid face gs
+    || PlayerEffect.mayCastFrom choice pid Zone.Exile oid gs
+    || flashforwardOpens pid oid face gs
+
+-- Does flashforward let `pid`, the exiled card's owner, cast it for that cost?
+-- No way of castWays', so candidatesWithWays withholds every other cost
+-- (a-boltfire-in-exile-is-not-cast-for-one-red-mana).
+flashforwardOpens :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
+flashforwardOpens pid oid face gs = ownedBy pid oid gs && Cost.familyPermissionOpens KeywordFamily.Flashforward Zone.Exile pid oid face gs
 
 -- The permissions an exiled card carries for itself: a cast one of these admits
 -- pays none of a player's CR 601.3 CastFrom grant's additional costs
@@ -1906,6 +1921,7 @@ permitsCastWarped pid oid gs = Maybe.fromMaybe False $ do
 zoneCandidates :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 zoneCandidates zone pid gs = case zone of
   Zone.Exile -> Set.toList (GameState.exile gs)
+  Zone.Battlefield -> Set.toList (GameState.battlefield gs)
   Zone.Hand -> Game.ownedMembers zone Nothing gs
   Zone.Graveyard -> Game.ownedMembers zone Nothing gs
   Zone.Library -> Foldable.concatMap (\owner -> pileCandidates zone owner gs) (Game.stillPlaying gs)
@@ -2128,8 +2144,9 @@ castable = castableGiven Nothing Nothing
 -- so a differential test can hold the two against each other.
 --
 -- Both are exact on a proposal's board: `asProposed` and `proposedFor` stamp
--- only the card being cast, which is off the battlefield, and
--- Projection.projectGiven projects such a card afresh whatever the map holds.
+-- only the card being cast, which is off the battlefield (castableSpellsGiven
+-- shares nothing with a permanent's cast), and Projection.projectGiven projects
+-- such a card afresh whatever the map holds.
 -- The supply SWEEP is not shared: CR 601.2a's move is part of the proposal
 -- (Game.withoutBeingCast), and a mana ability's rider may read it
 -- (data/scenarios/mana's Synthetic Hollow Spring), so it is taken on each
@@ -2202,7 +2219,8 @@ castableUnderHeld shared given pid oid name facing gs =
       -- made under.
       extras candidate = maybe [(Nothing, ([], [], ManaSpending.AsProduced, Nothing))] (\face -> permissionCostChoices pid oid face (proposedFor pid oid (CandidateCost.castAs candidate) proposed) (CandidateCost.castAs candidate)) (proposedFace oid name proposed)
       candidateOk candidate =
-        candidateAllowed pid oid proposed candidate
+        lyingAdmits oid gs candidate
+          && candidateAllowed pid oid proposed candidate
           && candidateInZone pid oid name proposed candidate
           && Foldable.any (wayPayable (candidateBoard candidate) candidate) (extras candidate)
       -- CR 118.9: a way's alternative cost, laid over the candidate it fits.
@@ -2322,6 +2340,15 @@ faceDownGateOk pid oid name before proposed =
   not (maybe False Object.exiledFaceDown (Game.lookupObject oid before))
     || maybe False (\face -> exileGranted True pid oid face proposed || (Exile.mayLookAt pid oid before && PlayerEffect.mayCastFrom (Cost.castChoice pid oid proposed) pid Zone.Exile oid proposed)) (proposedFace oid name proposed)
 
+-- CR 406.3a: may `candidate` be paid for a card lying as on `before`? A card
+-- exiled face down has no flashforward, and the permission that turns it up is
+-- not that ability's
+-- (a-boltfire-exiled-face-down-is-not-cast-for-its-flashforward-cost).
+lyingAdmits :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
+lyingAdmits oid before candidate =
+  (CandidateCost.keyword candidate >>= Keyword.familyOf) /= Just KeywordFamily.Flashforward
+    || not (maybe False Object.exiledFaceDown (Game.lookupObject oid before))
+
 -- `castWays`' options a cast may still be made under once CR 601.3f has been
 -- asked: where the caster may not look at the card, only those made under no
 -- CastFrom grant.
@@ -2345,7 +2372,7 @@ castFacings up =
    in Facing.FaceUp
         -- CR 702.37c names the allower: CR 701.40b's procedure is closed to a
         -- Morphed permanent.
-        : (if not (Foldable.null (Keyword.morphCosts keywords)) then [Facing.faceDown FaceDownReason.Morphed] else [])
+        : (if Keyword.hasMorph keywords then [Facing.faceDown FaceDownReason.Morphed] else [])
           -- CR 702.168b names its own allower and lists ward {2} (CR 708.2). A
           -- SECOND ENTRY and not a widened first, the two objects differing: no
           -- printing has both abilities (Scryfall `keyword:morph
@@ -2360,13 +2387,15 @@ castableSpells :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectI
 castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (PlayerEffect.applying pid gs) (sharedBoard (Projection.controlGrants gs) (Projection.projectAll gs) Nothing gs) pid gs
 
 -- castableSpells over ONE control-grant walk and one projection of `gs`, and
--- `pid`'s PlayerEffect.applying list on it.
+-- `pid`'s PlayerEffect.applying list on it. Not for a permanent (spellmorph):
+-- that projection is the face-down permanent's, not its card's. A REGRESSION
+-- FENCE: no scenario tells the two apart.
 castableSpellsGiven :: [PlayerEffect.PrintedRow] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Maybe SharedBoard -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpellsGiven printed effects shared pid gs =
   let ungated = Projection.gatherUngated gs
       unopened = unpermittedWhereItLies printed ungated gs
       rowGated = unpermittedRowGated printed ungated pid gs
-   in fmap fst (filter (\((oid, name, facing), up) -> castableGiven shared (Just up) pid oid name facing gs) (castProposalReads ungated (\oid -> not (unopened oid || rowGated oid)) pid gs)) <> castableAsCopies effects shared pid gs
+   in fmap fst (filter (\((oid, name, facing), up) -> castableGiven (if Game.zoneOf oid gs == Just Zone.Battlefield then Nothing else shared) (Just up) pid oid name facing gs) (castProposalReads ungated (\oid -> not (unopened oid || rowGated oid)) pid gs)) <> castableAsCopies effects shared pid gs
 
 -- CR 601.3 / 707.2: the casts `pid` may make of a card in hand as another card,
 -- each named for that card, and with the values the card takes on and the name
@@ -2429,7 +2458,17 @@ castProposalReads ungated among pid gs =
         face <- Maybe.maybeToList (fusedFaceOf oid gs)
         pure ((oid, Face.name face, Facing.FaceUp), upReads oid (Face.name face))
       inZone zone = Foldable.concatMap (\oid -> proposals oid <> fusedProposals zone oid) (filter among (zoneCandidates zone pid gs))
-   in Foldable.concatMap inZone castZones <> Foldable.concatMap proposals (Game.standInsOf pid gs)
+      -- Spellmorph's subject is a face-down permanent, cast face up (Spellmorph
+      -- Raise Dead's rulings); whose it is is permittedFrom's. Its reads are
+      -- taken whole, `gathered` being of a card off the battlefield.
+      fromBattlefield = do
+        oid <- Set.toAscList (GameState.battlefield gs)
+        Monad.guard (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs))
+        face <- Game.castableFacesOfId oid gs
+        let up@(MkProposalReads here _ _) = proposalReads pid oid (asProposed oid (Face.name face) Facing.FaceUp gs)
+        Monad.guard (not (Foldable.null (Keyword.spellmorphCosts (Map.keysSet (PC.keywords here)))))
+        pure ((oid, Face.name face, Facing.FaceUp), up)
+   in Foldable.concatMap inZone (filter (/= Zone.Battlefield) castZones) <> fromBattlefield <> Foldable.concatMap proposals (Game.standInsOf pid gs)
 
 -- CR 601.3 / 613.1f: is `oid` a graveyard or exiled card no permission can name
 -- on this board, in any half or facing? Decided without projecting it, so
@@ -2758,22 +2797,138 @@ castSpell perform = castSpellWith perform CastDoor.InWindow
 castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
 castSpellWith perform door pid oid name facing = do
   lying <- State.get
-  let attempt face failed = do
-        ((), answered) <- Replay.recording (castSpellOnce perform door pid oid face facing)
-        gs <- State.get
-        let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs)) || Map.member (oid, Nothing) (Bookkeeping.drawnTargets (GameState.bookkeeping gs))
-            reversed = Foldable.any ((/= Zone.Stack) . Object.zone) (Game.lookupObject oid gs)
-        Monad.when (drawn && reversed && Set.notMember answered failed) (attempt face (Set.insert answered failed))
-      asCopy = case door of
+  let asCopy = case door of
         CastDoor.InWindow -> Map.lookup name (castsAsCopy (PlayerEffect.applying pid lying) pid oid lying)
         _ -> Nothing
-      unstamped object = maybe object (\before -> object {Object.bindings = Object.bindings before}) (Game.lookupObject oid lying)
   case asCopy of
-    Nothing -> attempt name Set.empty
-    Just (face, pc) -> do
+    Nothing -> castSpellDrawing perform door pid oid name facing Set.empty
+    Just (face, pc) -> Monad.void (castSpellStamped perform pid oid face pc facing)
+
+-- castSpellWith's attempts at one cast, `failed` the answers that were reversed.
+castSpellDrawing :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Set.Set [Response.Response] -> Game.Type.Game ()
+castSpellDrawing perform door pid oid name facing failed = do
+  ((), answered) <- Replay.recording (castSpellOnce perform door pid oid name facing)
+  gs <- State.get
+  let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs)) || Map.member (oid, Nothing) (Bookkeeping.drawnTargets (GameState.bookkeeping gs))
+      reversed = Foldable.any ((/= Zone.Stack) . Object.zone) (Game.lookupObject oid gs)
+  Monad.when (drawn && reversed && Set.notMember answered failed) (castSpellDrawing perform door pid oid name facing (Set.insert answered failed))
+
+-- CR 601.3 / 707.2: cast `oid` in a window stamped with these values, as its
+-- face `face` then is. Whether the cast stood: a reversed one leaves the card
+-- its id (CR 734.1), and itself again.
+castSpellStamped :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> PC.ProjectedCharacteristics -> Facing.Facing -> Game.Type.Game Bool
+castSpellStamped perform pid oid face pc facing = do
+  lying <- State.get
+  let unstamped object = maybe object (\before -> object {Object.bindings = Object.bindings before}) (Game.lookupObject oid lying)
+  State.modify' (stampedAsCopy pc oid)
+  castSpellDrawing perform CastDoor.InWindow pid oid face facing Set.empty
+  State.modify' (\gs -> gs {GameState.objects = Map.adjust unstamped oid (GameState.objects gs)})
+  State.gets (Maybe.isNothing . Game.lookupObject oid)
+
+-- CR 201.4 / 601.3: the cards `pid` may offer to play as another they name now,
+-- each with the source of the permission, the permission, and what a name must
+-- meet: a card of the card's own mana cost, symbol for symbol (CR 202.1), other
+-- than the card itself and every card `pid` has chosen for that source. A card
+-- with no mana cost has no other (CR 202.1b).
+--
+-- The card must be one `pid` could play from where it lies
+-- (docs/decisions/which-cards-may-be-named-for-a-card-played-as-another.md).
+-- Whether any card named can be cast isn't asked: the pool is not in the game
+-- state, so castAsAnother reverses one that can't.
+namedCopyOffers :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, ObjectId.ObjectId, PlayAsCopy.PlayAsCopy, Filter.Type.Filter Keyword.Type.Keyword)]
+namedCopyOffers effects pid gs = do
+  let permissions = PlayerEffect.namedCopyPermissions effects pid gs
+  Monad.guard (not (Foldable.null permissions) && not (SplitSecond.inForce gs))
+  oid <- ListUtils.nubOrd (Foldable.concatMap (\zone -> zoneCandidates zone pid gs) castZones <> Game.standInsOf pid gs)
+  let faces = fmap Face.name (castableFacesFor oid gs)
+      opened name = inCastableZone pid oid name (asProposed oid name Facing.FaceUp gs)
+  Monad.guard (Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs) || Foldable.any opened faces)
+  let view = Projection.viewOfObject oid gs
+  Just cost <- [Filter.manaCost view]
+  (source, src, permission) <- permissions
+  Monad.guard (PlayerEffect.matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
+  let chosen = foldMap (Map.findWithDefault Set.empty pid) (Game.choiceWithLastKnown Chosen.Names (Game.acquisitionOf src gs) src gs)
+      refused = Set.unions [chosen, Filter.names view, Set.fromList faces]
+  pure (oid, src, permission, Filter.Type.And (PlayAsCopy.original permission : Filter.Type.HasManaCost cost : fmap (Filter.Type.Not . Filter.Type.HasName) (Set.toList refused)))
+
+-- CR 201.4 / 601.3 / 707.2: `pid` plays `oid` as the card they name under the
+-- permission of `src` (namedCopyOffers). A name whose card can't be cast, or
+-- played as a land, is an illegal action, reversed (CR 734.1): neither the name
+-- nor the permission's use is spent
+-- (fourth-stage-of-magic-design-casts-one-nonland-card-a-turn-as-another-of-its-mana-cost).
+castAsAnother :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
+castAsAnother perform pid oid src = do
+  offers <- State.gets (\gs -> namedCopyOffers (PlayerEffect.applying pid gs) pid gs)
+  let illegal = Game.noteUndoing pid Undoing.IllegalProposal
+  Foldable.for_ (Foldable.find (\(card, source, _, _) -> card == oid && source == src) offers) $ \(_, _, permission, restriction) -> do
+    named <- nameCopy pid src restriction
+    gs <- State.get
+    case named of
+      Nothing -> illegal
+      Just (name, printingId) -> do
+        let front = Event.outsideSnapshot pid printingId gs
+            half = Maybe.isJust (Game.stampHalfNamed name front)
+            -- CR 709.3b / 712.8b: only the face named is copied. A Room's door, an
+            -- Adventure and an Omen are among the front's own values; a split
+            -- card's are its halves combined (CR 709.4).
+            pc = if half || PC.names front == Set.singleton name then front else Event.outsideSnapshotOf pid name printingId gs
+            -- The card's own name for the other card's front, as in castsAsCopy.
+            face = if half then Just name else fmap (Face.name . Card.frontFace) (Game.cardOf oid gs)
+            land = PlayAsCopy.playedAs permission == PlayedAs.CardNamed && not half && Set.member CardType.Land (PC.cardTypes pc)
+        stood <-
+          if land
+            then playNamedLand perform pid oid pc
+            else maybe (pure False) (castNamed perform pid oid name pc) face
+        if stood
+          then State.modify' (PlayerEffect.spendNamedCopy pid src permission (Set.insert name (foldMap (Set.fromList . fmap Face.name . Foldable.toList . Card.Type.faces) (Game.cardOfPrinting printingId gs))))
+          else State.gets (Map.notMember pid . Bookkeeping.undone . GameState.bookkeeping) >>= \unnoted -> Monad.when unnoted illegal
+
+-- CR 201.4: the name castAsAnother asks for, and its card in the reference.
+-- Nothing where the reference has no such card left, which is asked first, a
+-- name being refused until it is legal (Parun.Interpreter.policingCardNames).
+nameCopy :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> Game.Type.Game (Maybe (CardName.CardName, PrintingId.PrintingId))
+nameCopy pid src restriction = do
+  names <- Game.ask (Prompt.ReferenceNames NameReading.Choosable restriction)
+  if Foldable.null names
+    then pure Nothing
+    else do
+      gs <- State.get
+      name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor pid gs) pid src restriction Seq.empty)
+      found <- Game.lookUpCard name
+      pure (if Foldable.elem name names then fmap ((,) name) found else Nothing)
+
+-- CR 601.3: castAsAnother's cast of `oid` stamped with these values, as its face
+-- `face` then is, where the cast is legal. Which facing is the caster's to
+-- choose where the card named may be cast face down (CR 702.37c, 702.168b).
+-- Whether the cast stood.
+castNamed :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> PC.ProjectedCharacteristics -> CardName.CardName -> Game.Type.Game Bool
+castNamed perform pid oid name pc face = do
+  gs <- State.get
+  let stamped = stampedAsCopy pc oid gs
+      MkProposalReads here _ _ = proposalReads pid oid (asProposed oid face Facing.FaceUp stamped)
+      legal facing = Foldable.elem face (fmap Face.name (castableFacesFor oid stamped)) && castableGiven Nothing Nothing pid oid face facing stamped
+  facing <- case filter legal (castFacings here) of
+    [] -> pure Nothing
+    [Facing.FaceUp] -> pure (Just Facing.FaceUp)
+    first : rest -> do
+      let offered = fmap ((,,) oid name) (first :| rest)
+      picked <- Game.choose (Prompt.ChooseOfferedCastSpell (Decide.deciderFor pid gs) pid offered)
+      pure (fmap (\(_, _, facing) -> facing) (Foldable.find (== picked) offered))
+  maybe (pure False) (castSpellStamped perform pid oid face pc) facing
+
+-- CR 305.1 / 707.2: castAsAnother's land play of `oid` stamped with these
+-- values, where it is legal. Whether it was made.
+--
+-- From the hand alone, where every card played as a land this way lies: a card
+-- with a mana cost is opened elsewhere as a spell.
+playNamedLand :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Game.Type.Game Bool
+playNamedLand perform pid oid pc = do
+  gs <- State.get
+  if PlayerEffect.landDropOpen (PlayerEffect.applying pid gs) pid gs && Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs) && landPlayableAsCopy pid oid gs pc
+    then Event.takingSpecialAction $ do
       State.modify' (stampedAsCopy pc oid)
-      attempt face Set.empty
-      State.modify' (\gs -> gs {GameState.objects = Map.adjust unstamped oid (GameState.objects gs)})
+      playLandAs perform gs Nothing True pid oid Nothing
+    else pure False
 
 castSpellOnce :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
 castSpellOnce perform door pid oid name facing = Event.announcing $ do
@@ -2881,13 +3036,13 @@ castSpellOnce perform door pid oid name facing = Event.announcing $ do
               -- candidateInZone only for a timed cast: an offered one (CR
               -- 608.2g) and one made while searching carry their own
               -- permission.
-              (\candidate -> candidateAllowed pid oid proposed candidate && (not timed || candidateInZone pid oid name proposed candidate) && fillableDeclaring candidate)
+              (\candidate -> lyingAdmits oid lying candidate && candidateAllowed pid oid proposed candidate && (not timed || candidateInZone pid oid name proposed candidate) && fillableDeclaring candidate)
               ( fmap
                   (\candidate -> candidate {CandidateCost.cost = taxed (CandidateCost.cost candidate)})
                   ((if timed then candidatesWithWays pid oid name proposed else id) (windowedCandidates proposedRows proposedHere timed pid oid name proposed (if Foldable.null applied then Cost.candidateCostsGiven offered proposedHere proposedSpell pid name oid proposed else applied)))
               )
           -- CR 400.7g / 613.1: the keywords the card has WHERE IT LIES, read
-          -- before the move for armCastFromGraveyard, which runs after it: a
+          -- before the move for armLeavingStack, which runs after it: a
           -- flashback granted in the graveyard (Viral Spawning's own) stops
           -- applying as the card leaves.
           keywordsBefore = projectedKeywords oid proposed
@@ -2939,7 +3094,7 @@ castSpellOnce perform door pid oid name facing = Event.announcing $ do
       moved <- Event.changeZoneCasting (ManaAbilityPerformer.settle perform) pid oid Zone.Stack (Just name) facing
       -- ONE object on the stack: the funnel answers with more than one arrival
       -- only for a melded permanent leaving the battlefield (CR 713.8), and a
-      -- cast moves a card or a copy of one from a zone holding no permanent.
+      -- melded one is never cast (Cost.candidateCostsOn).
       case Seq.viewl moved of
         Seq.EmptyL -> State.put before
         sid :< _ -> do
@@ -3094,12 +3249,15 @@ playedAsCopy offered pid oid = do
 -- Narrowed, not drawn among all and refused: CR 734.1 reverses a play CR 101.2
 -- forbids, so a retry ends where the narrowed draw does.
 playAsCopyCandidates :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
-playAsCopyCandidates effects pid oid gs =
-  let playable pc =
-        let stamped = stampedAsCopy pc oid gs
-            rows = PlayerEffect.applying pid stamped
-         in not (PlayerEffect.prohibitsPlayingLand rows pid oid stamped) && landTimingOk rows pid oid Nothing stamped && landPlayPayable Nothing pid oid Nothing stamped
-   in filter (playable . snd) (referenceCopies PlayedAs.LandAtRandom effects pid oid gs)
+playAsCopyCandidates effects pid oid gs = filter (landPlayableAsCopy pid oid gs . snd) (referenceCopies PlayedAs.LandAtRandom effects pid oid gs)
+
+-- CR 101.2 / 116.2a: could `pid` play `oid` as a land with these values now,
+-- given a land play to make?
+landPlayableAsCopy :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> Bool
+landPlayableAsCopy pid oid gs pc =
+  let stamped = stampedAsCopy pc oid gs
+      rows = PlayerEffect.applying pid stamped
+   in not (PlayerEffect.prohibitsPlayingLand rows pid oid stamped) && landTimingOk rows pid oid Nothing stamped && landPlayPayable Nothing pid oid Nothing stamped
 
 -- CR 108.1 / 707.2: the reference cards `pid`'s play-as-copy permissions admit
 -- for `oid`, by name, each as the copiable values the copy takes: those
@@ -3125,7 +3283,7 @@ learnPlayAsCopyCards :: PlayerId.PlayerId -> Game.Type.Game ()
 learnPlayAsCopyCards pid = do
   gs <- State.get
   let effects = PlayerEffect.applying pid gs
-      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\(playedAs, oid) -> playAsCopyFilters playedAs effects pid oid gs) ((,) <$> [minBound .. maxBound] <*> Game.zoneMembers Zone.Hand pid gs)))
+      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\(playedAs, oid) -> playAsCopyFilters playedAs effects pid oid gs) ((,) <$> [PlayedAs.LandAtRandom, PlayedAs.SpellOfChoice] <*> Game.zoneMembers Zone.Hand pid gs)))
   Foldable.for_ unasked $ \predicate -> do
     names <- Game.ask (Prompt.ReferenceCards predicate Nothing Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)
@@ -3197,13 +3355,11 @@ playLandAs perform began offer asCopy pid oid mName = do
     moved <-
       if Map.member oid (GameState.outsideFinds before)
         then Event.playFromOutside settle pid oid mName
-        else Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Battlefield) {Relocation.under = Just pid, Relocation.shown = mName, Relocation.carrying = CarryOver.Played}
-    -- CR 707.2: the copy follows the card onto the battlefield. A move CR 616.1
-    -- cancelled left it in the hand, played as nothing, so it is no copy there.
-    Monad.when asCopy $
-      if Seq.null moved
-        then State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.delete Binding.copySource (Object.bindings o)}) oid (GameState.objects g)})
-        else State.modify' (\g -> Foldable.foldr (carryCopyIntoSpell before oid) g moved)
+        else Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Battlefield) {Relocation.under = Just pid, Relocation.shown = mName, Relocation.carrying = if asCopy then CarryOver.PlayedAsCopy else CarryOver.Played}
+    -- CR 707.2: the copy follows the card onto the battlefield
+    -- (CarryOver.PlayedAsCopy). A move CR 616.1 cancelled left it in the hand, played as nothing, so it is no copy there.
+    Monad.when (asCopy && Seq.null moved) $
+      State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.delete Binding.copySource (Object.bindings o)}) oid (GameState.objects g)})
     -- CR 614.3: the row watched this one entry, so one the entry left unapplied
     -- (a CR 614.6 redirect, PayToEnter's CR 614.1a graveyard) goes with it.
     Foldable.for_ entryRow $ \ts ->
@@ -4560,7 +4716,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               State.modify' (stampCastInstance (CandidateCost.instanced chosenCandidate) sid)
               -- CR 400.7g: and, where that keyword was GRANTED rather than
               -- printed, the spell keeps the ability itself. Stamped HERE and
-              -- not beside armCastFromGraveyard's replacement below, because CR
+              -- not beside armLeavingStack's replacement below, because CR
               -- 601.2h's payment reads it (Altar of the Lost).
               --
               -- CR 611.2f / 601.2a: so do the keywords player effects give it
@@ -5201,7 +5357,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- for CR 701.20a's brief time: none of its
                               -- extensions covers a target.
                               Foldable.traverse_ (Event.reveal RevealCause.Ordinary pid) drawn
-                              Monad.when (castFrom == Just Zone.Graveyard) (armCastFromGraveyard pid keywordsBefore (CastAs.permittedBy castAs Applicative.<|> castFor) sid)
+                              Monad.when (Foldable.elem castFrom [Just Zone.Graveyard, Just Zone.Exile]) (armLeavingStack pid (if castFrom == Just Zone.Graveyard then keywordsBefore else Set.delete Keyword.Type.Aftermath keywordsBefore) (CastAs.permittedBy castAs Applicative.<|> castFor) sid)
                               -- CR 903.8: counted here rather than at CR
                               -- 601.2a's move, because a proposal the game
                               -- returned from was never a cast (CR 601.2) and
@@ -5244,15 +5400,15 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
 -- A spell countered on the stack is still exiled by the row; a COPY of the
 -- spell is not cast (CR 707.10), so it never reaches this line and carries no
 -- row.
-armCastFromGraveyard :: PlayerId.PlayerId -> Set.Set Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> Game.Type.Game ()
-armCastFromGraveyard caster keywords castFor spellId = State.modify' (installCastFromGraveyard caster keywords castFor spellId)
+armLeavingStack :: PlayerId.PlayerId -> Set.Set Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> Game.Type.Game ()
+armLeavingStack caster keywords castFor spellId = State.modify' (installLeavingStack caster keywords castFor spellId)
 
--- `armCastFromGraveyard`'s rows, as a pure step, which
+-- `armLeavingStack`'s rows, as a pure step, which
 -- Parun.Engine.Resolve.Common.rearmStackExile runs again when a spell on the
 -- stack becomes a copy (CR 707.2).
-installCastFromGraveyard :: PlayerId.PlayerId -> Set.Set Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-installCastFromGraveyard caster keywords castFor spellId gs0 =
-  let arm gs re =
+installLeavingStack :: PlayerId.PlayerId -> Set.Set Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+installLeavingStack caster keywords castFor spellId gs0 =
+  let arm gs (spellExile, re) =
         let (ts, gs1) = Game.freshTimestamp gs
             active =
               ActiveReplacement.MkActiveReplacement
@@ -5260,14 +5416,14 @@ installCastFromGraveyard caster keywords castFor spellId gs0 =
                   -- CR 113.7: the spell itself, which the pattern's
                   -- Filter.IsSource is compared against.
                   ActiveReplacement.source = spellId,
-                  -- CR 109.5: the caster, though nothing in CR 702.34a's exile
-                  -- reads it.
+                  -- CR 109.5: the caster, whose PlayerEffect.KeepsJumpStartSpells
+                  -- switches jump-start's row off.
                   ActiveReplacement.controller = caster,
                   ActiveReplacement.timestamp = ts,
                   ActiveReplacement.expiry = Expiry.Never,
                   ActiveReplacement.uses = Uses.Once,
                   ActiveReplacement.origin = ReplacementOrigin.Other,
-                  ActiveReplacement.spellExile = Nothing,
+                  ActiveReplacement.spellExile = spellExile,
                   -- No clause: no keyword ability this arms states one.
                   ActiveReplacement.condition = Nothing,
                   ActiveReplacement.rider = Nothing,
@@ -5276,4 +5432,4 @@ installCastFromGraveyard caster keywords castFor spellId gs0 =
                   ActiveReplacement.choices = SourceContext.choicesOf (Game.acquisitionOf spellId gs) spellId gs
                 }
          in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored gs1)}}
-   in Foldable.foldl' arm gs0 (Keyword.castFromGraveyardReplacementsOf keywords castFor)
+   in Foldable.foldl' arm gs0 (Keyword.leavingStackReplacementsOf keywords castFor)

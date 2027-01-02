@@ -207,7 +207,10 @@
                             "type": "Relative",
                             "value": "You"
                           },
-                          "zones": "HandAndLibrary"
+                          "zones": {
+                            "type": "Own",
+                            "value": "HandAndLibrary"
+                          }
                         }
                       }
                     ]

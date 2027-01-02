@@ -280,17 +280,21 @@ commanderColorIdentity pid gs = case Foldable.concatMap (\oid -> commanderCardsO
   [] -> Nothing
   cards -> Just (foldMap (maybe Set.empty colorIdentity . (\x -> Game.printingOf x gs) . fst) cards)
 
--- | CR 103.4: how much this player's commanders increase their starting life
--- total, each where the deck's colour identity is the one it names.
-startingLifeIncrease :: PlayerId.PlayerId -> GameState.GameState -> Integer
-startingLifeIncrease pid gs =
-  let identity = commanderColorIdentity pid gs
-      cards = filter (\(_, card) -> designatorOf card gs == Just pid) (Foldable.concatMap (\oid -> commanderCardsOf oid gs) (commandersOf pid gs))
-      increase (printingId, _) = case Game.printingOf printingId gs >>= Face.commanderLife . Card.frontFace . Printing.card of
-        Just life | Just (CommanderLife.identity life) == identity -> case CommanderLife.change life of
-          StartingLifeChange.IncreasedBy n -> toInteger n
-        _ -> 0
-   in Foldable.sum (fmap increase cards)
+-- | CR 903.3: the printed front faces of this player's own commanders, wherever
+-- they are (CR 903.5e, 103.4).
+commanderFacesOf :: PlayerId.PlayerId -> GameState.GameState -> [Face.Face Card.Type.Card]
+commanderFacesOf pid gs = do
+  (printingId, identity) <- Foldable.concatMap (\oid -> commanderCardsOf oid gs) (commandersOf pid gs)
+  Monad.guard (designatorOf identity gs == Just pid)
+  Card.frontFace . Printing.card <$> Maybe.maybeToList (Game.printingOf printingId gs)
+
+-- | CR 103.4: what this player's commanders do to their starting life total,
+-- each where the deck's colour identity is the one it names, if any.
+startingLifeChanges :: PlayerId.PlayerId -> GameState.GameState -> [StartingLifeChange.StartingLifeChange]
+startingLifeChanges pid gs = do
+  life <- Maybe.mapMaybe Face.commanderLife (commanderFacesOf pid gs)
+  Monad.guard (Foldable.all ((== commanderColorIdentity pid gs) . Just) (CommanderLife.identity life))
+  pure (CommanderLife.change life)
 
 -- | CR 903.4, over every face (CR 903.4d, 903.4e). Rules text is Face.oracleText
 -- less its reminder text (CR 903.4c), plus the symbols circled on this copy
