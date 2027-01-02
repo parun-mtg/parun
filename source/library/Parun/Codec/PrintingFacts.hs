@@ -1,0 +1,19 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.PrintingFacts where
+
+import qualified Data.Set as Set
+import qualified Parun.Codec.PrintingMark as PrintingMark
+import qualified Parun.Codec.Rarity as Rarity
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.PrintingFacts as PrintingFacts
+
+-- | A bare object keyed by the record's field names.
+codec :: Codec.Codec PrintingFacts.PrintingFacts
+codec =
+  Fields.object $
+    PrintingFacts.MkPrintingFacts
+      <$> Fields.required "rarity" Rarity.codec PrintingFacts.rarity
+      <*> Fields.defaulted "marks" Set.empty (Common.set PrintingMark.codec) PrintingFacts.marks

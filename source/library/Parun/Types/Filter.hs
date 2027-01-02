@@ -56,6 +56,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.PrintedFact as PrintedFact
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -429,6 +430,10 @@ data Filter keyword
     Transformed
   | -- | CR 712.1: it is represented by a double-faced card or token.
     IsDoubleFaced
+  | -- | It is a card whose printing says this; False for anything with no printing, or face down.
+    --
+    -- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md)
+    Printed PrintedFact.PrintedFact
   | -- | CR 701.54e: it is your Ring-bearer; the surrounding set spells the rule's other conjuncts.
     IsRingBearer
   | -- | CR 702.95b: it is paired.

@@ -871,6 +871,7 @@ filterChildren children predicate = case predicate of
   Filter.HasExileMark _ -> pure predicate
   Filter.Transformed -> pure predicate
   Filter.IsDoubleFaced -> pure predicate
+  Filter.Printed _ -> pure predicate
   Filter.IsRingBearer -> pure predicate
   Filter.IsPaired -> pure predicate
   Filter.IsHaunted -> pure predicate
