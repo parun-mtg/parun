@@ -7,6 +7,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map as Map
 import qualified Data.Set as Set
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Exile as Exile
@@ -296,6 +297,7 @@ base printed viewer oid gs = case Game.lookupObject oid gs of
       Facing.FaceDown _
         | zone == Zone.Battlefield || zone == Zone.Stack -> visibleIf (Foldable.any (\pid -> View.controllerOf oid gs == Just pid) viewer) <> visibleIf (Shown.shownTo printed viewer oid gs) -- CR 708.5
         | Conspiracy.isFaceDownConspiracy oid gs -> visibleIf (Foldable.any (\pid -> View.controllerOf oid gs == Just pid) viewer) -- CR 315.7
+        | Commander.isSecret oid gs -> visibleIf (Foldable.elem (Object.owner obj) viewer) -- CR 903.8: its owner alone may cast it
         | otherwise -> Visibility.Obscured -- CR 708.5
 
 -- | CR 402.3, with a teammate's hand under CR 808.5, 809.7 and 810.5. CR 811.5

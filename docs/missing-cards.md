@@ -26,7 +26,6 @@ section 6 says what is out of scope and why.
 | Acornelia, Fashionable Filcher | ULST, UND | Impossible | Its art |  |
 | Advanced Tactics | UNK | Impossible | A 5x5 grid of creatures, moved a space at a time, and blocks only between neighbours |  |
 | Aesthetic Consultation | UNH | Not yet | A card's artist | #16625 |
-| Aggressive Detective | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Agoraphobic Phyrexian | UNK | Impossible | The plane effects of one 2023 event, which no game has |  |
 | Alesha, Who Makes History | PUNK | Impossible | Which characters are trans, which no card data holds |  |
 | Alexander Clamilton | ULST, UND | Impossible | Printed lines of text |  |
@@ -105,7 +104,6 @@ section 6 says what is out of scope and why.
 | Clay Pigeon | UGL | Impossible | A physical act or object |  |
 | Cloak of the Philosopher | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Clocknapper | ULST, UST | Not yet | One phase of another player's turn taken as your own | #16689 |
-| Command From the Shadows | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Common Courtesy | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Consuming Rage | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Convention Maro | PF24 | Not yet | Artists and a card's orientation | #16625 |
@@ -123,7 +121,6 @@ section 6 says what is out of scope and why.
 | Defender of the Queue | MB2 | Not yet | Creatures kept in an order from left to right | #16673 |
 | Delphia, Undecided | UNK | Impossible | Which team won one 2023 event |  |
 | Demo Tables | OUNK | Impossible | What a player says, does, knows or is |  |
-| Demon Detective | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Descend on the Prey | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Devil K. Nevil | UNF | Impossible | A physical act or object |  |
 | Disorienting Glower | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -139,7 +136,6 @@ section 6 says what is out of scope and why.
 | Drawn Together | UNH | Not yet | A card's artist | #16625 |
 | Drive to Work | UNK | Impossible | What a player says, does, knows or is (a story told) |  |
 | Dumb Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
-| Educated Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | Eggnogger's 'Stache | HHO | Impossible | What a player says, does, knows or is |  |
 | Elvish House Party | UNH | Impossible | The players' surroundings or belongings (the hour of the day) |  |
 | Emcee | UND, UNH | Impossible | What a player says, does, knows or is |  |
@@ -202,7 +198,6 @@ section 6 says what is out of scope and why.
 | Greater Morphling | UNH | Not yet | A card's artist and expansion symbol, and changing both | #16625 |
 | Greatest Show in the Multiverse | UNF | Not yet | A card's artist | #16625 |
 | Grimlock, Dinobot Leader // Grimlock, Ferocious King | H17 | Impossible | A physical act or object (a toy) |  |
-| Growing Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | Grown from the Stump | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Guess Who it Is! | UNK | Impossible | What a player says, does, knows or is |  |
 | Guess Your Fate | UNF | Impossible | People outside the game |  |
@@ -228,7 +223,6 @@ section 6 says what is out of scope and why.
 | Hydra's Impenetrable Hide | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Icing Manipulator | UNF | Not yet | Each +1/+1 counter on a creature you control "is also a Food token" | #16718 |
 | Ignacio of Myra's Marvels | UNF | Impossible | Its art |  |
-| Illuminating Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | I'm Rubber, You're Glue | UGL | Impossible | What a player says, does, knows or is |  |
 | Imaginary Friends (Plane) | PSSC | Not yet | A spell cast as another card legal in the format | #16507 |
 | Impounding Lot-Bot | UNF | Impossible | What a player says, does, knows or is |  |

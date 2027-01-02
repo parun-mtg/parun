@@ -23,6 +23,7 @@ import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Coin as Coin
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
@@ -4147,6 +4148,9 @@ changeZoneWithCause settle seat relocation = do
                 State.modify' (\g -> Foldable.foldl' (flip Record.recordEvent) g (Reveal.componentReveals g oid))
               Monad.when (fromZone == Zone.Stack && dest /= Zone.Battlefield && Facing.isFaceDown (Object.facing obj)) $
                 Reveal.reveal RevealCause.FaceDownSpell pid oid
+              -- One cast face up was turned up already (Cast.turnedUpForPlay).
+              Monad.when (Commander.isSecret oid gs) $
+                Reveal.reveal RevealCause.Ordinary pid oid
               -- CR 601.2i: a spell that becomes no permanent as it resolves keeps
               -- the board it was cast on only for its own text.
               Monad.when (fromZone == Zone.Stack && not resolvedOnto) $

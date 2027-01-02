@@ -13,6 +13,8 @@ data PlayerRecord
     CommanderCasts
   | -- | CR 903.8: the highest commander tax among that player's commanders, in mana.
     CommanderTax
+  | -- | That player's commanders still face down and secret (Command From the Shadows).
+    SecretCommanders
   | -- | CR 701.54c: times the Ring has tempted that player (Player.ringTemptations).
     RingTemptations
   | -- | Companions an effect has added for that player this game (Companion.made).

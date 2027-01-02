@@ -1728,7 +1728,8 @@ reveal resolution chosen (Reveal.MkReveal ref mSlot revealer) = do
   named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   let -- A named revealer shows every card: Prophecy's "reveal the top card of
       -- target opponent's library" is its controller's reveal (CR 608.2c).
-      -- Unnamed, a card in a hand or a library is shown by its owner; one
+      -- Unnamed, a card in a hand or a library, or a player's commander, is
+      -- shown by its owner; one
       -- picked "from among them" by the resolving controller
       -- (data/scenarios/aven-windreader-reveals-the-top-card-of-target-players-library.json,
       -- data/scenarios/prophecy-reveals-an-opponents-top-land-gains-one-and-draws-at-the-next-upkeep.json).
@@ -1736,6 +1737,7 @@ reveal resolution chosen (Reveal.MkReveal ref mSlot revealer) = do
       shower oid = case (stated, ref, Game.lookupObject oid gs) of
         (pid : _, _, _) -> pid
         (_, ObjectRef.ChosenCardFromAmong {}, _) -> Resolution.controller resolution
+        (_, ObjectRef.EachCommander _, Just obj) -> Object.owner obj
         (_, _, Just obj) | Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Library] -> Object.owner obj
         _ -> Resolution.controller resolution
   Foldable.traverse_ (\oid -> Event.revealResolving (Resolution.resolving resolution) (shower oid) oid) named
