@@ -1,0 +1,19 @@
+{
+  "description": "CR 702.24a / 614.1a: under Mana Abundance the {R} alice adds paying Braid of Fire's cumulative upkeep is added by bob as well",
+  "note": "A cost that adds mana, its own road. One age counter, so one {R}.",
+  "board": {
+    "active": "alice",
+    "step": "Untap",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Mana Abundance"}, {"card": "Braid of Fire", "label": "braid"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "do": {"Answer": {"prompt": "ChooseToPay", "with": "Pays"}}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "bob", "is": [{"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}}
+  ]
+}
