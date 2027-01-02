@@ -1,0 +1,149 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Memnarchitect",
+            "label": "arch",
+            "ready": true
+          },
+          {
+            "card": "Mycosynth Lattice",
+            "label": "lattice",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true,
+            "token": true
+          },
+          {
+            "card": "Ornithopter",
+            "label": "thopter",
+            "ready": true,
+            "token": true
+          },
+          {
+            "card": "Forest",
+            "faceDown": "Manifested",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Ornithopter",
+            "faceDown": "Manifested",
+            "label": "hidden",
+            "ready": true
+          },
+          {
+            "card": "Jade Seedstones",
+            "face": "Jadeheart Attendant",
+            "label": "jade",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Myr Battlesphere",
+            "label": "sphere"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Memnarchitect under Mycosynth Lattice counts itself, a Piker token, a manifested Forest and a transformed Jade Seedstones",
+  "note": "Everything is an artifact. Not counted: an Ornithopter token and a manifested Ornithopter, which were artifact creatures (docs/decisions/what-a-permanent-originally-was.md). Four of the six make Myr Battlesphere {3}, which the three Islands pay exactly.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$i1",
+            "$i2",
+            "$i3"
+          ],
+          "object": "$sphere"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Myr Battlesphere"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$i3",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

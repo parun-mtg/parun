@@ -626,7 +626,10 @@ data View = MkView
     --
     -- CardSide.Back is absent for a card with no back face (Card.backFace).
     --
-    -- Empty for an object with no card behind it. Empty at
+    -- CardSide.Original is a card's front face or what a token was created
+    -- with, the one side a token has.
+    --
+    -- Empty for an object neither a card nor a token. Empty at
     -- Parun.Engine.Projection.View.viewOfCard's own site too, where the
     -- candidate IS a printed face and a nest would recur forever.
     representedCard :: Map.Map CardSide.CardSide View,

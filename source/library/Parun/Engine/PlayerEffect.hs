@@ -80,6 +80,7 @@ import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostModifier as CostModifier
+import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.CountedAgainst as CountedAgainst
@@ -179,6 +180,7 @@ import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Superlative as Superlative
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapForMana as TapForMana
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetRestriction as TargetRestriction
@@ -190,6 +192,7 @@ import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
 import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
@@ -2670,8 +2673,17 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
         let casts = Commander.taxedCasts pid srcId gs
         Monad.guard (casts > 0)
         pure (ManaCost.MkManaCost [ManaSymbol.Generic (2 * casts)])
+      -- A mono permanent's additional {T} (CR 118.8), the supertype's and not an
+      -- effect's: once however many effects made it mono, and only where the
+      -- activation cost lacks one.
+      monoTap :: [(CostScale.CostScale, CostComponent.CostComponent Keyword.Type.Keyword)]
+      monoTap = do
+        Monad.guard (Set.notMember ProhibitedCost.WithTapSymbol (AbilityFacts.costs facts))
+        Monad.guard (Foldable.any (Set.member (Supertype.Unlisted UnlistedSupertype.Mono) . Filter.supertypes) (peers srcId))
+        pure (CostScale.Once, CostComponent.TapThis)
    in gathered
-        { CostAdjustments.increases = commanderTax <> CostAdjustments.increases gathered,
+        { CostAdjustments.components = CostAdjustments.components gathered <> monoTap,
+          CostAdjustments.increases = commanderTax <> CostAdjustments.increases gathered,
           CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered,
           -- The cost adjusted is the one paid alone, an alternative one
           -- included.
