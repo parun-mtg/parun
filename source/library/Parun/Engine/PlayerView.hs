@@ -540,7 +540,8 @@ objectView viewpoint gs oid = do
               ObjectChoices.number = chosen Chosen.Number,
               ObjectChoices.numberBy = ObjectChoices.numberBy (Object.chosen object),
               ObjectChoices.objects = chosen Chosen.Objects,
-              ObjectChoices.keyword = chosen Chosen.Keyword
+              ObjectChoices.keyword = chosen Chosen.Keyword,
+              ObjectChoices.watermark = chosen Chosen.Watermark
             },
         ObjectView.links = objectLinks gs oid,
         ObjectView.affectedBy = if shown then affectedBy viewpoint gs gathered (projected, decided) oid else Seq.empty,

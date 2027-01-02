@@ -699,6 +699,7 @@ objectWith before entry between closed =
         chosenNumberBy <- field (ObjectChoices.numberBy . Object.chosen)
         chosenObjects <- field (ObjectChoices.objects . Object.chosen)
         chosenKeyword <- field (ObjectChoices.keyword . Object.chosen)
+        chosenWatermark <- field (ObjectChoices.watermark . Object.chosen)
         timestamp <- field Object.timestamp
         face <- field Object.face
         turnedOverAt <- field Object.turnedOverAt
@@ -791,7 +792,8 @@ objectWith before entry between closed =
                     ObjectChoices.number = chosenNumber,
                     ObjectChoices.numberBy = chosenNumberBy,
                     ObjectChoices.objects = chosenObjects,
-                    ObjectChoices.keyword = chosenKeyword
+                    ObjectChoices.keyword = chosenKeyword,
+                    ObjectChoices.watermark = chosenWatermark
                   },
               Object.timestamp = timestamp,
               Object.face = face,

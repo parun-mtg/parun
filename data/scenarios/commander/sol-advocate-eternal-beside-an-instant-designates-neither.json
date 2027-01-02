@@ -1,0 +1,42 @@
+{
+  "description": "CR 903.3: Sol, Advocate Eternal makes its partner legendary but no creature, so beside Lightning Bolt neither is designated",
+  "final": [
+    {
+      "Count": {
+        "card": "Sol, Advocate Eternal",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Lightning Bolt",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Sol, Advocate Eternal",
+        "Lightning Bolt"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

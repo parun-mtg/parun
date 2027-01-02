@@ -833,6 +833,7 @@ triggerAdds adders pid gs pending = case PendingTrigger.source pending of
                 ManaUnit.spendTrigger = Production.spendTriggerOf Nothing bound (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
                 ManaUnit.sourceChoices = Production.sourceChoicesOf (ManaAddition.restriction addition) (Game.acquisitionOf source gs) source gs,
                 ManaUnit.sourceLastExiled = Production.lastExiledWith (ManaAddition.restriction addition) Nothing (Game.acquisitionOf source gs) source gs,
+                ManaUnit.sourceWatermarks = Production.sourceWatermarksOf (ManaAddition.restriction addition) source gs,
                 ManaUnit.producer = Production.producerOf sourceHere source gs,
                 ManaUnit.undecided = False
               }
@@ -1392,7 +1393,8 @@ paysGeneric = Foldable.all ManaRestriction.paysGeneric . ManaUnit.restrictions
 --
 -- The perspective is the PAYER (CR 109.5). A restriction that reads the SOURCE
 -- reads the values production baked onto the unit (Parun.Types.ManaUnit's
--- sourceChoices and sourceLastExiled), never the source itself.
+-- sourceChoices, sourceLastExiled and sourceWatermarks), never the source
+-- itself.
 spendableFor :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
 spendableFor subject cost pid gs = spendableAmong subject cost pid gs (Production.unitsOf (Game.poolOf pid gs))
 
@@ -1469,7 +1471,7 @@ admitsUnder subject cost pid gs =
                       Nothing -> False
                       Just (half, context, view) -> case half restriction of
                         Nothing -> False
-                        Just wanted -> Filter.matches ((maybe id SourceContext.withChoices (ManaUnit.sourceChoices unit) context) {Filter.sourceLastExiled = ManaUnit.sourceLastExiled unit}) view wanted && nth restriction && tokened restriction
+                        Just wanted -> Filter.matches ((maybe id SourceContext.withChoices (ManaUnit.sourceChoices unit) context) {Filter.sourceLastExiled = ManaUnit.sourceLastExiled unit, Filter.sourceWatermarks = ManaUnit.sourceWatermarks unit}) view wanted && nth restriction && tokened restriction
                in -- A prohibition (Hydraulic Helper) admits exactly the payments a
                   -- permission would refuse, ForNeither among them.
                   if ManaRestriction.prohibits restriction then not named else named

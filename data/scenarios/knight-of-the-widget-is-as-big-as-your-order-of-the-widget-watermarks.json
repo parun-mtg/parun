@@ -1,0 +1,149 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Knight of the Widget",
+            "label": "knight",
+            "printing": {
+              "number": "13",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Cogmentor",
+            "label": "cog",
+            "printing": {
+              "number": "143",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Cogmentor",
+            "label": "unprinted"
+          },
+          {
+            "card": "Boros Recruit",
+            "label": "recruit",
+            "printing": {
+              "number": "243",
+              "set": "RAV"
+            }
+          }
+        ],
+        "hand": [
+          {
+            "card": "Socketed Sprocketer",
+            "label": "sprocketer",
+            "printing": {
+              "number": "44",
+              "set": "UST"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "U",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Cogmentor",
+            "label": "theirs",
+            "printing": {
+              "number": "143",
+              "set": "UST"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Knight of the Widget's power and toughness are the number of Order of the Widget watermarks among your permanents, itself included",
+  "note": "The Boros Recruit's watermark is another, bob's Cogmentor is not alice's, and a Cogmentor without a printing has none. Casting a third counts it at once.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$knight",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$sprocketer"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$knight",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

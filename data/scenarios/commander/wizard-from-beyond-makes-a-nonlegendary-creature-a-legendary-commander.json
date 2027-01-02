@@ -1,0 +1,52 @@
+{
+  "description": "CR 101.1, 205.4: Memnite chooses Wizard from Beyond as its Background, so it is a commander, and legendary",
+  "final": [
+    {
+      "Count": {
+        "card": "Memnite",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Wizard from Beyond",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Legendary"
+        ],
+        "object": "Memnite",
+        "of": "Supertypes"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Memnite",
+        "Wizard from Beyond",
+        "Deck",
+        "7 Wastes"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "7 Wastes"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

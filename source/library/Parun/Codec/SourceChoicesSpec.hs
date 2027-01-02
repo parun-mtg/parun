@@ -34,11 +34,12 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
           SourceChoices.subtype = Nothing,
           SourceChoices.cardType = Nothing,
           SourceChoices.number = Nothing,
+          SourceChoices.watermark = Nothing,
           SourceChoices.acquisition = Acquisition.Own,
           SourceChoices.resolution = Nothing
         }
       " {} "
-  Spec.it s "a name, a colour, a subtype, a card type, a number and a resolution" $
+  Spec.it s "a name, a colour, a subtype, a card type, a number, a watermark and a resolution" $
     CommonSpec.assertCodec
       s
       SourceChoices.codec
@@ -48,7 +49,8 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
           SourceChoices.subtype = Just (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) (Subtype.Listed ListedSubtype.Goblin) :| [ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 4) (Subtype.Listed ListedSubtype.Elf)]),
           SourceChoices.cardType = Just (CardType.Creature :| [CardType.Land]),
           SourceChoices.number = Just (pure 5),
+          SourceChoices.watermark = Just (Text.pack "boros"),
           SourceChoices.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),
           SourceChoices.resolution = Just (ObjectId.MkObjectId 6)
         }
-      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}],\"cardType\":[\"Creature\",\"Land\"],\"number\":[5],\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
+      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}],\"cardType\":[\"Creature\",\"Land\"],\"number\":[5],\"watermark\":\"boros\",\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "

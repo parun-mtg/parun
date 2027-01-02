@@ -1454,6 +1454,8 @@ library
     Parun.Codec.Mode
     Parun.Codec.ModeIndex
     Parun.Codec.ModeIndexSpec
+    Parun.Codec.ModeListing
+    Parun.Codec.ModeListingSpec
     Parun.Codec.ModeMemory
     Parun.Codec.ModeMemorySpec
     Parun.Codec.ModeSelection
@@ -2499,6 +2501,7 @@ library
     Parun.Engine.Combat
     Parun.Engine.CombatRestriction
     Parun.Engine.Commander
+    Parun.Engine.Commander.Designation
     Parun.Engine.Companion
     Parun.Engine.Condition
     Parun.Engine.Conspiracy
@@ -3953,6 +3956,7 @@ library
     Parun.Types.ModeChoice
     Parun.Types.ModeIndex
     Parun.Types.ModeInstance
+    Parun.Types.ModeListing
     Parun.Types.ModeMemory
     Parun.Types.ModeSelection
     Parun.Types.Modification
@@ -4466,6 +4470,7 @@ library
     Parun.Types.Teams
     Parun.Types.TextBox
     Parun.Types.TextBoxMove
+    Parun.Types.TextBoxPrint
     Parun.Types.TextWord
     Parun.Types.TheseDiscard
     Parun.Types.Threshold

@@ -511,6 +511,14 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       answers <- traverse picked [Just "ECL", Just "LEA", Just "ECX", Nothing]
       Spec.assertEq s answers [["Ashling, Rekindled", "Spell Snare"], ["Lightning Bolt"], [], ["Ashling, Rekindled", "Lightning Bolt", "Spell Snare"]]
 
+  Spec.it s "the watermarks a choice offers are those the table's printings have, each once" $ do
+    let marked number watermark = (Text.pack number, (PrintingEntry.plain (Text.pack "Forest") Rarity.MkCommon) {PrintingEntry.watermark = fmap Text.pack watermark})
+        table = Map.fromList [(Text.pack "GK1", Map.fromList [marked "76" (Just "golgari"), marked "127" (Just "selesnya")]), (Text.pack "RAV", Map.fromList [marked "1" (Just "golgari"), marked "2" Nothing])]
+        registry :: Registry.Registry IO
+        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table}) (Registry.registryOver "" [])
+    offered <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceWatermarks}
+    Spec.assertEq s offered (fmap Text.pack ["golgari", "selesnya"])
+
   -- Swamp's file fails if parsed whole, so an answer read no more of the pool
   -- than its characteristics and the cards holding the name.
   Spec.it s "CR 201.4e / 723.5 a chosen name no one card owns is found without reading every card whole" $ do
