@@ -1807,7 +1807,7 @@ namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zo
 nonWinnersLose3 :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 nonWinnersLose3 =
   let slot = SlotName.MkSlotName (Text.pack "winner")
-   in [ Effect.PlaySubgame (PlaySubgame.MkPlaySubgame slot Nothing),
+   in [ Effect.PlaySubgame (PlaySubgame.MkPlaySubgame slot Nothing 0),
         Effect.LoseLife (LifeLoss.MkLifeLoss (PlayerRef.EachPlayerExcept slot) (Quantity.Literal 3) LifeLossCause.ByEffect Nothing)
       ]
 

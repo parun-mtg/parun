@@ -300,7 +300,6 @@ section 6 says what is out of scope and why.
 | Neck Tangle | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Necro-Impotence | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Nerf War | H17 | Impossible | A physical act or object |  |
-| New Magic Game Plus | UNK | Not yet | Lands and Equipment left on the battlefield as the game restarts | #16727 |
 | New Player's Journey | OUNK | Impossible | What a player says, does, knows or is |  |
 | Nightmare Moon // Princess Luna | PTG | Impossible | Its art |  |
 | Nocturno of Myra's Marvels | UNF | Impossible | Whether letters spell a word, which the players settle |  |
@@ -520,7 +519,6 @@ section 6 says what is out of scope and why.
 | Tricky Mage | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Trivia Contest | UNF | Impossible | What a player says, does, knows or is |  |
 | Truss, Chief Engineer | UNF | Not yet | A number changed in a text | #16631 |
-| Tug of War | UNF | Not yet | A subgame that begins with up to three permanent cards of each library, with different names, on the battlefield; the winner then puts one of them onto the main battlefield, wherever the subgame left it | #16726 |
 | Unclaimed Battle Axe | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Unclaimed Bird | UNK | Impossible | Which team a player was on at one 2023 event |  |
 | Unclaimed Blessing | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |

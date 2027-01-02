@@ -14,3 +14,4 @@ codec =
     PlaySubgame.MkPlaySubgame
       <$> Fields.required "winner" SlotName.codec PlaySubgame.winner
       <*> Fields.defaulted "startingLife" Nothing (Common.maybe Common.natural) PlaySubgame.startingLife
+      <*> Fields.defaulted "onBattlefield" 0 Common.natural PlaySubgame.onBattlefield

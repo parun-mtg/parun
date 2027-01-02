@@ -1677,7 +1677,7 @@ effectChildren c effect = case effect of
   Effect.GiveGift -> pure effect
   Effect.ItBecomes _ -> pure effect
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host duration) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host <*> traverse (onMoveDuration c) duration)
-  Effect.PlaySubgame (PlaySubgame.MkPlaySubgame winner life) -> fmap (\named -> Effect.PlaySubgame (PlaySubgame.MkPlaySubgame named life)) (onSlot c winner)
+  Effect.PlaySubgame (PlaySubgame.MkPlaySubgame winner life onBattlefield) -> fmap (\named -> Effect.PlaySubgame (PlaySubgame.MkPlaySubgame named life onBattlefield)) (onSlot c winner)
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> traverse (onSlot c) attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding whose) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding <*> traverse (onCondition c) whose)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)

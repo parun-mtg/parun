@@ -78,11 +78,17 @@ spec s registry = Spec.describe s "Parun.MatchScope" $ do
       Spec.assertEqWith s "banked in it" (standing (restarted banked)) [(Zone.Exile, True)]
       Spec.assertEqWith s "the cast one was in her graveyard" (fmap snd (banksIn S.alice spent)) [Zone.Graveyard]
       Spec.assertEqWith s "cast in it" (standing (restarted spent)) [(Zone.Exile, True)]
+      -- As one manifested in that game would be.
+      let onBattlefield = Foldable.foldr (\(o, _) g -> g {GameState.objects = Map.adjust (\x -> x {Object.zone = Zone.Battlefield}) o (GameState.objects g), GameState.exile = Set.delete o (GameState.exile g), GameState.battlefield = Set.insert o (GameState.battlefield g)}) later (banksIn S.alice later)
+          begun = S.runPure S.identityAnswer onBattlefield (Setup.restartGame S.performer Set.empty S.alice)
+      Spec.assertEqWith s "the third was on the battlefield" (fmap snd (banksIn S.alice onBattlefield)) [Zone.Battlefield]
+      Spec.assertEqWith s "on the battlefield in it" (standing (ready island begun)) [(Zone.Exile, True)]
+      Spec.assertEqWith s "and no longer there" (GameState.battlefield begun) Set.empty
 
     Spec.it s "CR 730.2 stays in the main game's exile through a subgame" $ do
       (island, bank) <- cards
       let main = nextGame island bank
-          sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice main) (Setup.startGameFromCards S.performer Set.empty)
+          sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice main) (Setup.startGameFromCards S.performer Set.empty Nothing)
           home = Setup.funnelBack sub main
       Spec.assertEqWith s "not in the subgame" (banksIn S.alice sub) []
       Spec.assertEqWith s "in exile still" (fmap snd (banksIn S.alice home), fmap (\(o, _) -> S.castable S.alice o (ready island home)) (banksIn S.alice home)) ([Zone.Exile], [True])

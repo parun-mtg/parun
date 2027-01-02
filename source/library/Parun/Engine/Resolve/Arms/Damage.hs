@@ -195,7 +195,6 @@ import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.ReselectAttack as ReselectAttack
 import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.Resolution as Resolution
-import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollEnd as RollEnd
 import qualified Parun.Types.RollExtreme as RollExtreme
@@ -215,7 +214,6 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
-import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.ThrownDie as ThrownDie
 import qualified Parun.Types.Tracker as Tracker
@@ -1518,21 +1516,16 @@ becomeStartingPlayer resolution ref = do
 -- bindPlayerSlot then files the winner off-object and liveBindings reads it
 -- back (CR 730.5).
 --
--- A stated starting life total crosses to the runner in Scratch.subgameLife,
--- closed again for a subgame the next effect plays.
+-- How the subgame begins crosses to the runner in Scratch.subgame, closed again
+-- once it has been played.
 playSubgame :: Runner.Runner -> ObjectId.ObjectId -> PlaySubgame.PlaySubgame -> Game.Type.Game ()
-playSubgame runSubgame resolving (PlaySubgame.MkPlaySubgame slot life) = do
-  let startingAt stated g = g {GameState.scratch = (GameState.scratch g) {Scratch.subgameLife = stated}}
-  State.modify' (startingAt life)
+playSubgame runSubgame resolving payload = do
+  let begun how g = g {GameState.scratch = (GameState.scratch g) {Scratch.subgame = how}}
+  State.modify' (begun (Just (resolving, payload)))
   result <- Runner.subgame runSubgame
-  State.modify' (startingAt Nothing)
-  case result of
-    Result.Won winners -> State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList (Foldable.toList winners)))
-    -- CR 104.2c.
-    Result.TeamWon team -> do
-      gs <- State.get
-      State.modify' (Common.bindPlayerSlot resolving slot (Map.keysSet (Map.filter (== team) (Teams.unwrap (Game.teams gs)))))
-    Result.Drawn -> pure ()
+  State.modify' (begun Nothing)
+  winners <- State.gets (Setup.winnersOf result)
+  Monad.unless (Set.null winners) (State.modify' (Common.bindPlayerSlot resolving (PlaySubgame.winner payload) winners))
 
 -- CR 608.2d: "choose an opponent" or "choose a player", bound for the sentence
 -- after it. NOT A TARGET (CR 115.10a).

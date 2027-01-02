@@ -2275,6 +2275,8 @@ strayAllOf effect =
         Effect.PhaseOut {} -> False
         -- The same, a duplicate of each (Viconia, Disciple of Arcana).
         Effect.Conjure {} -> False
+        -- The same, all staying where they are (New Magic Game Plus).
+        Effect.RestartGame {} -> False
         -- Read through Resolve.Common.askingObjects, which joins every ref an
         -- AllOf holds (Shrouded Lore's cards already chosen).
         Effect.BindObjects {} -> False
@@ -3477,7 +3479,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement or removal, a prohibition, a phase-out, a conjure, a token's lenders, a copy's candidates or a change of targets' spells" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement or removal, a prohibition, a phase-out, a conjure, a restart, a token's lenders, a copy's candidates or a change of targets' spells" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = Foldable.any (Foldable.any (Foldable.any (Foldable.any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of

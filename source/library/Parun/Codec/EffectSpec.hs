@@ -2791,7 +2791,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PlaySubgame (PlaySubgame.MkPlaySubgame (SlotName.MkSlotName (Text.pack "winner")) Nothing))
+      (Effect.PlaySubgame (PlaySubgame.MkPlaySubgame (SlotName.MkSlotName (Text.pack "winner")) Nothing 0))
       " {\"type\":\"PlaySubgame\",\"value\":{\"winner\":\"winner\"}} "
   Spec.it s "ChoosePlayer, an opponent" $
     CommonSpec.assertJsonCodec

@@ -484,7 +484,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     mountain <- S.printingOf s registry "Mountain"
     let plain = Deck.fromCards (Map.singleton mountain 20)
         (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) :| [(S.bob, plain)])
-        (_, asked) = State.runState (Engine.runGame sheetDraws (Setup.subgameStateFrom S.alice started) (Setup.startGameFromCards S.performer Set.empty)) []
+        (_, asked) = State.runState (Engine.runGame sheetDraws (Setup.subgameStateFrom S.alice started) (Setup.startGameFromCards S.performer Set.empty Nothing)) []
     Spec.assertEqWith s "CR 103.2d the subgame drew three sheets" (reverse asked) [[0, 1, 2, 3], [0, 1, 2], [0, 1]]
   Spec.it s "CR 730.4 a sticker on a main-game object is free in the subgame" $ do
     sheets <- committedSheets dataRoot
@@ -494,7 +494,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         art = Set.singleton StickerKind.Art
         stickered = stickerOn pikerId parent
         placed = foldMap (Foldable.toList . fmap StickerPlacement.sticker . Object.stickers) (Game.lookupObject pikerId stickered)
-        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice stickered) (Setup.startGameFromCards S.performer Set.empty)
+        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice stickered) (Setup.startGameFromCards S.performer Set.empty Nothing)
     Spec.assertEqWith s "the main game has one sticker on the Piker, used up" (fmap (\x -> Foldable.elem x (StickerSupply.available S.alice art stickered)) placed) [False]
     Spec.assertEqWith s "CR 730.4 the subgame offers it again" (fmap (\x -> Foldable.elem x (StickerSupply.available S.alice art sub)) placed) [True]
   Spec.it s "CR 123.3 a stickered card changing owners frees its sticker for its first owner" $ do
@@ -522,7 +522,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         let art = Set.singleton StickerKind.Art
             stickered = stickerOn commander parent
             placed = foldMap (Foldable.toList . fmap StickerPlacement.sticker . Object.stickers) (Game.lookupObject commander stickered)
-            sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice stickered) (Setup.startGameFromCards S.performer Set.empty)
+            sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice stickered) (Setup.startGameFromCards S.performer Set.empty Nothing)
             stickeredInSub = stickerOn commander sub
             back = Setup.funnelBack stickeredInSub stickered
             restarted = S.runPure S.identityAnswer stickered (Setup.restartGame S.performer Set.empty S.alice)
