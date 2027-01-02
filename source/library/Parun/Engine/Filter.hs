@@ -24,6 +24,7 @@ import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.NameWords as NameWords
+import qualified Parun.Engine.NoteList as NoteList.Engine
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
@@ -106,6 +107,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Neighbor as Neighbor
+import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
@@ -120,6 +122,10 @@ import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingFacts as PrintingFacts
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -642,6 +648,11 @@ data View = MkView
     -- copying a double-faced permanent is one-faced (CR 701.27d). False for a
     -- candidate with no card behind it.
     doubleFaced :: Bool,
+    -- The printing the candidate's own card is, off Object.source
+    -- (Parun.Engine.Game.shownPrintingOf), never the projection: no
+    -- characteristic (CR 109.3) and not copiable (CR 707.2). Nothing for a
+    -- candidate with no card of its own, or face down.
+    printing :: Maybe Printing.Printing,
     -- | CR 122.1: the counters on the candidate, counted per kind. Not a
     -- characteristic (CR 109.3).
     --
@@ -1005,6 +1016,7 @@ nobodyView =
       exileMarks = Set.empty,
       transformed = False,
       doubleFaced = False,
+      printing = Nothing,
       -- CR 122.1: a player's counters are Player.counters, read by
       -- Quantity.PlayerCounters. This field is the OBJECT half.
       counters = Map.empty,
@@ -1483,9 +1495,9 @@ data Context = MkContext
     -- Parun.FilterPositionLintSpec's CR 607.2d lint keeps a card out of those
     -- positions.
     sourceChosenColors :: Set.Set Color.Color,
-    -- CR 905.2b: what each player noted during the draft (Player.draftNotes),
-    -- for Noted, which asks the perspective player's. Filled by contextIn.
-    draftNotes :: Map.Map PlayerId.PlayerId (Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote)),
+    -- CR 905.2b: what is on a player's list of notes, for Noted, which asks the
+    -- perspective player's. Filled by contextIn.
+    notesOn :: PlayerId.PlayerId -> NoteList.NoteList -> Seq.Seq DraftNote.DraftNote,
     -- CR 607.2n: Links.exiledBeforeGame, for IsExiledWithSource's
     -- WithCardsNamed pile. Filled by contextIn.
     exiledBeforeGame :: Map.Map ObjectId.ObjectId CardName.CardName,
@@ -1634,14 +1646,14 @@ data Context = MkContext
 -- An atom added here owes both halves: which way its unfilled read answers, and
 -- what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceLinked = const Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumbers = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceLinked = const Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, notesOn = \_ _ -> Seq.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumbers = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game, filled from the state: its teams (CR 102.4), active
--- players (CR 102.1, 805.4a), designations (CR 726.3, 727.3), draft notes (CR
+-- players (CR 102.1, 805.4a), designations (CR 726.3, 727.3), notes (CR
 -- 905.2b), what was exiled before it (CR 607.2n), players (CR 109.5) and who is
 -- still seated (CR 800.5).
 contextIn :: GameState.GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, designee = \designation -> Turn.holderOf designation gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = Links.exiledBeforeGame (GameState.links gs), playerRecords = GameState.players gs}
+contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, designee = \designation -> Turn.holderOf designation gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), notesOn = NoteList.Engine.notesOn (GameState.players gs), exiledBeforeGame = Links.exiledBeforeGame (GameState.links gs), playerRecords = GameState.players gs}
 
 -- CR 122.6 / 122.6a: how many counters of this kind, or of any kind for
 -- Nothing, moved this way on the candidate this turn, the mover judged against
@@ -2435,6 +2447,14 @@ reachesTapping reach tapping = case reach of
   ProhibitedCost.WithTapSymbol -> tapping
   ProhibitedCost.WithoutTapSymbol -> not tapping
 
+-- Filter.Printed's question of the printing a card is: False of a card made by
+-- name alone, which has neither an identity nor facts.
+printedAs :: PrintedFact.PrintedFact -> Printing.Printing -> Bool
+printedAs fact held = case fact of
+  PrintedFact.InSet code -> fmap PrintingIdentity.set (Printing.identity held) == Just code
+  PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity (Printing.facts held) == Just rarity
+  PrintedFact.Marked mark -> Foldable.any (Set.member mark . PrintingFacts.marks) (Printing.facts held)
+
 -- A pure fold over the Filter tree that never inspects which effect produced
 -- it. Exhaustive, not over Parun.Engine.Children: an interpreter, every atom
 -- meaning something of its own.
@@ -2695,8 +2715,8 @@ matches context view predicate = case predicate of
   Filter.HasChosenColor (Just anchor) -> maybe False (\shared -> shared context view {colors = sourceChosenColors context}) (sharesAnchored Trait.Color anchor)
   -- CR 905.2b: each note recast as the atom asking after its kind. No
   -- perspective, no notes.
-  Filter.Noted card ->
-    let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card) (perspective context >>= (\x -> Map.lookup x (draftNotes context)))
+  Filter.Noted list ->
+    let noted = maybe Seq.empty (\x -> notesOn context x list) (perspective context)
         asked note = case note of
           DraftNote.Name name -> Just (Filter.HasName name)
           DraftNote.Color color -> Just (Filter.HasColor color)
@@ -3138,6 +3158,7 @@ matches context view predicate = case predicate of
   -- CR 701.27h, both exclusions inside the field.
   Filter.Transformed -> transformed view
   Filter.IsDoubleFaced -> doubleFaced view
+  Filter.Printed fact -> Foldable.any (printedAs fact) (printing view)
   -- CR 602.1 with CR 605.1a's classification, applied by the builder that holds
   -- the abilities. A live read: a land Humility has stripped stops matching at
   -- once, and CR 702.29b's and CR 702.77b's abilities are in the list.
@@ -3566,6 +3587,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasExileMark _ -> []
   Filter.Transformed -> []
   Filter.IsDoubleFaced -> []
+  Filter.Printed _ -> []
   Filter.IsRingBearer -> []
   Filter.IsPaired -> []
   Filter.IsHaunted -> []
@@ -3743,6 +3765,7 @@ statesAQuality predicate = case predicate of
   Filter.HasExileMark _ -> True
   Filter.Transformed -> True
   Filter.IsDoubleFaced -> True
+  Filter.Printed _ -> True
   Filter.IsRingBearer -> True
   Filter.IsPaired -> True
   Filter.IsHaunted -> True
@@ -3938,6 +3961,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasExileMark _ -> False
   Filter.Transformed -> False
   Filter.IsDoubleFaced -> False
+  Filter.Printed _ -> False
   Filter.IsRingBearer -> False
   Filter.IsPaired -> False
   Filter.IsHaunted -> False
@@ -4100,6 +4124,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasExileMark {} -> False
   Filter.Transformed {} -> False
   Filter.IsDoubleFaced {} -> False
+  Filter.Printed {} -> False
   Filter.IsRingBearer {} -> False
   Filter.IsPaired {} -> False
   Filter.IsHaunted {} -> False

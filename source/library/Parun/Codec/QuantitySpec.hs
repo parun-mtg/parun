@@ -54,7 +54,6 @@ import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.DistinctOf as DistinctOf
-import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Filter as Filter
@@ -78,7 +77,10 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.NameStickerTest as NameStickerTest
 import qualified Parun.Types.NoteFold as NoteFold
+import qualified Parun.Types.NoteList as NoteList
+import qualified Parun.Types.NotePeriod as NotePeriod
 import qualified Parun.Types.NoteReading as NoteReading
+import qualified Parun.Types.NoteTally as NoteTally
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -1172,12 +1174,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon (PlayerRef.Relative PlayerRelation.You) (CardName.MkCardName (Text.pack "Tomb of Annihilation"))))
       " {\"type\":\"CompletedDungeon\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"dungeon\":\"Tomb of Annihilation\"}} "
-  Spec.it s "DraftNotes, a player, a printed name and a fold" $
+  Spec.it s "NoteTally, a player, a list and a fold" $
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally (PlayerRef.Relative PlayerRelation.You) (CardName.MkCardName (Text.pack "Cogwork Grinder")) NoteFold.Total))
-      " {\"type\":\"DraftNotes\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"card\":\"Cogwork Grinder\",\"fold\":\"Total\"}} "
+      (Quantity.NoteTally (NoteTally.MkNoteTally (PlayerRef.Relative PlayerRelation.You) (NoteList.MkNoteList (CardName.MkCardName (Text.pack "Cogwork Grinder")) NotePeriod.Draft) NoteFold.Total))
+      " {\"type\":\"NoteTally\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"list\":{\"card\":\"Cogwork Grinder\"},\"fold\":\"Total\"}} "
   -- CR 400.7 with NOTHING on the wire either: the object is the one the quantity
   -- is evaluated against, and "this turn" is the event log's own extent.
   Spec.it s "EnteredThisTurn is nullary" $

@@ -371,6 +371,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
         empty = Setup.emptyGame S.bothPlayers
         gs = empty {GameState.players = Map.adjust (\p -> p {Player.draftNotes = noted}) S.alice (GameState.players empty)}
     Spec.assertEqWith s "bob sees alice's notes" (fmap SeatView.draftNotes (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just noted)
+    let playing = empty {GameState.players = Map.adjust (\p -> p {Player.gameNotes = noted}) S.alice (GameState.players empty)}
+    Spec.assertEqWith s "and those of this game" (fmap SeatView.gameNotes (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) playing))) (Just noted)
     Spec.assertEqWith s "and bob's own, none" (fmap SeatView.draftNotes (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just Map.empty)
   Spec.it s "a seat's own library is hidden from it too" $ do
     gs <- started s registry

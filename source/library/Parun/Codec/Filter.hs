@@ -49,6 +49,7 @@ import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.Codec.Measures as Measures
 import qualified Parun.Codec.NameChooser as NameChooser
+import qualified Parun.Codec.NoteList as NoteList
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Operand as Operand
 import qualified Parun.Codec.ParityOperand as ParityOperand
@@ -57,6 +58,7 @@ import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.PlayerRole as PlayerRole
+import qualified Parun.Codec.PrintedFact as PrintedFact
 import qualified Parun.Codec.ProducedType as ProducedType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
@@ -172,7 +174,7 @@ codec keywordCodec =
       Arm.payload "HasChosenName" NameChooser.codec Filter.HasChosenName (\x -> case x of Filter.HasChosenName y -> Just y; _ -> Nothing),
       -- A bare tag reads the candidate's colours, a card's usual reading.
       Arm.optionalPayload "HasChosenColor" (Anchor.codec (codec keywordCodec)) Filter.HasChosenColor (\x -> case x of Filter.HasChosenColor y -> Just y; _ -> Nothing),
-      Arm.payload "Noted" CardName.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
+      Arm.payload "Noted" NoteList.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
       -- A bare tag is the first choice, a card's only one.
       Arm.optionalPayload "HasChosenSubtype" ChoiceReading.codec (Filter.HasChosenSubtype . Maybe.fromMaybe (ChoiceReading.Type.At ChoiceOrdinal.First)) (\x -> case x of Filter.HasChosenSubtype (ChoiceReading.Type.At ChoiceOrdinal.First) -> Just Nothing; Filter.HasChosenSubtype reading -> Just (Just reading); _ -> Nothing),
       Arm.optionalPayload "HasChosenCardType" ChoiceOrdinal.codec (Filter.HasChosenCardType . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenCardType ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenCardType ordinal -> Just (Just ordinal); _ -> Nothing),
@@ -254,6 +256,7 @@ codec keywordCodec =
       Arm.payload "HasExileMark" ExileMark.codec Filter.HasExileMark (\x -> case x of Filter.HasExileMark y -> Just y; _ -> Nothing),
       Arm.nullary "Transformed" Filter.Transformed,
       Arm.nullary "IsDoubleFaced" Filter.IsDoubleFaced,
+      Arm.payload "Printed" PrintedFact.codec Filter.Printed (\x -> case x of Filter.Printed y -> Just y; _ -> Nothing),
       Arm.nullary "IsRingBearer" Filter.IsRingBearer,
       Arm.nullary "IsPaired" Filter.IsPaired,
       Arm.nullary "IsHaunted" Filter.IsHaunted,
@@ -573,6 +576,7 @@ tagOf x = case x of
   Filter.HasExileMark {} -> "HasExileMark"
   Filter.Transformed {} -> "Transformed"
   Filter.IsDoubleFaced {} -> "IsDoubleFaced"
+  Filter.Printed {} -> "Printed"
   Filter.IsRingBearer {} -> "IsRingBearer"
   Filter.IsPaired {} -> "IsPaired"
   Filter.IsHaunted {} -> "IsHaunted"

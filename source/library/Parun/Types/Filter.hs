@@ -49,6 +49,7 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -57,6 +58,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.PrintedFact as PrintedFact
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -191,8 +193,8 @@ data Filter keyword
     ControllerRelatesToBound PlayerRelation.PlayerRelation Hop.Hop SlotName.SlotName
   | -- | CR 201.4: it has a name this chooser chose for the source this resolution (CR 608.2c).
     HasChosenName NameChooser.NameChooser
-  | -- | CR 905.2b: its name, colour or creature type was noted by the perspective for such cards.
-    Noted CardName.CardName
+  | -- | CR 905.2b: its name, colour or creature type is on this list of the perspective's notes.
+    Noted NoteList.NoteList
   | -- | CR 105.2 / 607.2d: it has the colour the source chose, or one Shares reads off the anchor.
     HasChosenColor (Maybe (Anchor.Anchor (Filter keyword)))
   | -- | CR 205.3: it has a subtype the source chose, as the reading says; False where none is.
@@ -430,6 +432,10 @@ data Filter keyword
     Transformed
   | -- | CR 712.1: it is represented by a double-faced card or token.
     IsDoubleFaced
+  | -- | It is a card whose printing says this; False for anything with no printing, or face down.
+    --
+    -- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md)
+    Printed PrintedFact.PrintedFact
   | -- | CR 701.54e: it is your Ring-bearer; the surrounding set spells the rule's other conjuncts.
     IsRingBearer
   | -- | CR 702.95b: it is paired.

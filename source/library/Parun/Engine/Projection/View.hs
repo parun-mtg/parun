@@ -102,6 +102,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -141,6 +142,14 @@ import qualified Parun.Types.Zone as Zone
 -- OBJECT takes viewOfObject instead, in whatever zone the object sits.
 viewOfCard :: Face.Face Card.Type.Card -> Filter.View
 viewOfCard = viewOfCardLapsed Set.empty
+
+-- viewOfCard for a reader that holds a card outside the game by its printing:
+-- the face the layout gives, with what only the card answers (CR 712.1) and
+-- what only the printing does.
+viewOfPrinting :: Printing.Printing -> Filter.View
+viewOfPrinting printing =
+  let card = Printing.card printing
+   in (viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card, Filter.printing = Just printing}
 
 -- viewOfCard less the activated abilities whose "as long as" clause (CR 611.3a)
 -- is in `lapsed`: for a token lot's given text, all of whose clauses
@@ -271,6 +280,9 @@ viewOfCardLapsed lapsed face =
           -- Unprinted: a card asking it of a token lot (Parun.Engine.Replacement)
           -- or of CR 612.7's reference faces would need the card here.
           Filter.doubleFaced = False,
+          -- The CARD's too, and a reader holding its printing takes
+          -- viewOfPrinting.
+          Filter.printing = Nothing,
           Filter.counters = Map.empty,
           Filter.stickers = Seq.empty,
           Filter.ringBearerFor = Nothing,
@@ -744,7 +756,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
         if Game.isCardObject oid gs
           then
             Map.mapMaybe
-              (fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}))
+              (fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}))
               (Map.fromList [(CardSide.Shown, Game.faceUpFaceOf oid gs), (CardSide.Back, Game.cardOf oid gs >>= Card.backFace)])
           else Map.empty,
       -- CR 406.3's rider. NO zone conjunct: only the move into exile sets
@@ -768,6 +780,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       --
       -- CR 712.1, for `doubleFaced`; Count.lastKnownView answers over it.
       Filter.doubleFaced = Game.isDoubleFacedCard oid gs,
+      -- CR 109.3, as `doubleFaced` is; Count.lastKnownView answers over it.
+      Filter.printing = Game.shownPrintingOf oid gs,
       Filter.transformed =
         Game.isTransformedPermanent oid gs,
       Filter.counters = counters,

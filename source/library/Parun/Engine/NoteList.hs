@@ -1,0 +1,20 @@
+{-# LANGUAGE Safe #-}
+
+-- | CR 905.2b: reading the lists of notes a player keeps.
+module Parun.Engine.NoteList where
+
+import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
+import qualified Parun.Types.DraftNote as DraftNote
+import qualified Parun.Types.NoteList as NoteList
+import qualified Parun.Types.NotePeriod as NotePeriod
+import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerId as PlayerId
+
+-- | What is on this player's list, oldest first.
+notesOn :: Map.Map PlayerId.PlayerId Player.Player -> PlayerId.PlayerId -> NoteList.NoteList -> Seq.Seq DraftNote.DraftNote
+notesOn players pid (NoteList.MkNoteList card during) =
+  let lists = case during of
+        NotePeriod.Draft -> Player.draftNotes
+        NotePeriod.Game -> Player.gameNotes
+   in maybe Seq.empty (Map.findWithDefault Seq.empty card . lists) (Map.lookup pid players)

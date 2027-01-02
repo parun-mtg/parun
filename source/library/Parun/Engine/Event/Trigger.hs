@@ -2014,7 +2014,9 @@ eventTriggersGiven scope standing events gs =
             -- the condition names
             -- (docs/decisions/a-silenced-entry-silences-its-departure.md), but
             -- not an event riding the entry
-            -- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md). A
+            -- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md) nor
+            -- a token's creation
+            -- (docs/decisions/creating-a-token-is-not-its-entering.md). A
             -- death doubles for every card it puts into a graveyard (CR 713.8,
             -- 731.3), but not an event causing it (Teysa Karlov's ruling).
             -- Attacks count over Binding.attackCausers, and a crime or an expend
@@ -2028,7 +2030,9 @@ eventTriggersGiven scope standing events gs =
                 + Match.additionalAttackTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (Event.Binding.attackCausers board (Match.gameAfter (LoggedEvent.group logged) gs) gs oid (controllerFor back) cond event)
                 + Match.additionalPlayerTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back event
                 + case Game.enteredBattlefieldChange event of
-                  Just zc -> Match.additionalMoveTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back zc
+                  Just zc
+                    | Match.watchesCreation cond -> 0
+                    | otherwise -> Match.additionalMoveTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back zc
                   _ -> case event of
                     GameEvent.LeftTheGame left
                       | LeftTheGame.from left == Zone.Battlefield ->

@@ -616,7 +616,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.Recorded {} -> False
   Quantity.Type.CommanderColors {} -> False
   Quantity.Type.CompletedDungeon {} -> False
-  Quantity.Type.DraftNotes {} -> False
+  Quantity.Type.NoteTally {} -> False
   Quantity.Type.EnteredThisTurn -> False
   Quantity.Type.PlaneswalkedTo _ -> False
   Quantity.Type.EnteredFrom {} -> False

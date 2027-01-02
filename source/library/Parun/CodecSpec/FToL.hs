@@ -80,6 +80,7 @@ import qualified Parun.Codec.JoinAttackSpec
 import qualified Parun.Codec.JoinedAttackSpec
 import qualified Parun.Codec.KeepOneOfTopSpec
 import qualified Parun.Codec.KeptDrawUnrevealedSpec
+import qualified Parun.Codec.KeptNoteSpec
 import qualified Parun.Codec.KeywordCostPartSpec
 import qualified Parun.Codec.KeywordCostRestrictionSpec
 import qualified Parun.Codec.KeywordCostSpec
@@ -235,6 +236,7 @@ spec s = do
   Parun.Codec.KeywordHoldersSpec.spec s
   Parun.Codec.KeywordInstanceSpec.spec s
   Parun.Codec.KeywordsAreSpec.spec s
+  Parun.Codec.KeptNoteSpec.spec s
   Parun.Codec.KeywordSpec.spec s
   Parun.Codec.LabelSpec.spec s
   Parun.Codec.LandAllowanceSpec.spec s
