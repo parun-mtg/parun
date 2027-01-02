@@ -19,7 +19,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
-import qualified Parun.Ingest as Ingest
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card.Type
@@ -117,7 +116,7 @@ choosableFaces card = Foldable.concatMap (NonEmpty.toList . Card.Type.faces) (ca
 -- answers with, else, for a name several cards hold only as an alternative and
 -- none owns (Parun.Registry.index), the first of them the reference lists:
 -- they print the same spell under it (CR 723.4), so any serves. That card is
--- found by its characteristics and fetched by its first face's name: reading
+-- found by its characteristics and fetched by its lookup name: reading
 -- the whole reference keeps a browser waiting seconds.
 chosenCard :: (Monad m) => Registry.Registry m -> CardName.CardName -> m (Either InvalidCorpus.InvalidCorpus (Maybe Card.Type.Card))
 chosenCard registry name = do
@@ -128,7 +127,7 @@ chosenCard registry name = do
       case holder of
         Left corpus -> pure (Left corpus)
         Right Nothing -> pure (Right Nothing)
-        Right (Just card) -> Registry.fetchCard registry (Face.name (NonEmpty.head (Card.Type.faces card)))
+        Right (Just card) -> Registry.fetchCard registry (Card.lookupName card)
     answer -> pure answer
 
 -- CR 201.4's "the player must choose the name of a card", enforced over an
@@ -218,10 +217,15 @@ referenceNames gs reading predicate =
 -- | CR 108.1: Prompt.ReferenceCards' answer over the reference's cards: the
 -- first-face name of each the filter admits, with a printing in the set where
 -- the pick names one, a reprint's included. Parun.Scenario answers it so too.
+-- Implementation-defined: a variant (Card.variant) whose name fetches another
+-- card is left out, since the pick is fetched back by that name.
 referenceCards :: PrintingTable.PrintingTable -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Maybe Integer -> Maybe Text.Text -> [Card.Type.Card] -> [CardName.CardName]
-referenceCards table gs predicate amount set =
-  let within = maybe (const True) (\code -> flip Set.member (PrintingTable.cardsIn code table) . Ingest.cardKey) set
-   in fmap (Face.name . NonEmpty.head . Card.Type.faces) . filter (\card -> within card && Projection.referenceAdmits (Game.teams gs) amount predicate card)
+referenceCards table gs predicate amount set cards =
+  let plain = Set.fromList (Foldable.concatMap (Foldable.toList . Card.combinedNames) (filter (Maybe.isNothing . Card.Type.variant) cards))
+      named = Face.name . NonEmpty.head . Card.Type.faces
+      fetched' card = Maybe.isNothing (Card.Type.variant card) || Set.notMember (named card) plain
+      within = maybe (const True) (\code -> flip Set.member (PrintingTable.cardsIn code table) . Card.cardKey) set
+   in fmap named (filter (\card -> within card && fetched' card && Projection.referenceAdmits (Game.teams gs) amount predicate card) cards)
 
 -- A registry's answer, its failure handed to the host's handler.
 fetched :: (Monad m) => (InvalidCorpus.InvalidCorpus -> m a) -> m (Either InvalidCorpus.InvalidCorpus a) -> m a

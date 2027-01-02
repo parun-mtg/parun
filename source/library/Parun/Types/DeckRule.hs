@@ -8,8 +8,9 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
 -- | A deck-construction rule a card changes for one player's deck: the one it
--- is the commander of (CR 903.5e), or the one its owner starts the game with
--- it as a conspiracy (CR 315.5a) or a vanguard (CR 902.3) beside.
+-- is the commander of (CR 903.5e), the one it is the companion of (CR 702.139a;
+-- AnyColorIdentity alone), or the one its owner starts the game with it as a
+-- conspiracy (CR 315.5a) or a vanguard (CR 902.3) beside.
 data DeckRule
   = -- | "A deck with this commander has no maximum deck size." (CR 903.5a)
     NoMaximumDeckSize

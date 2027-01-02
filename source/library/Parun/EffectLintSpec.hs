@@ -4007,7 +4007,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "each attachment rider is on the opcode that reads it" $ do
     ps <- S.allPrintings s corpus
     let specified riders = case EntryRiders.attachedTo riders of
-          Just (EntryHost.Specified _) -> True
+          Just (EntryHost.Specified {}) -> True
           _ -> False
         chosenAmong riders = case EntryRiders.attachedTo riders of
           Just (EntryHost.Chosen {}) -> True
@@ -4017,7 +4017,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> chosenAmong riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ original riders _ _ _ _ _ _) -> case (EntryRiders.attachedTo riders, original) of
             (Nothing, _) -> False
-            (Just (EntryHost.Specified _), _) -> False
+            (Just (EntryHost.Specified {}), _) -> False
             (_, CopyOriginal.OfObject _) -> True
             (Just (EntryHost.Chosen CardSelection.AtRandom Nothing _), _) -> False
             (Just _, _) -> True
@@ -5400,7 +5400,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The sibling lints' guard: a sweep that never sees a name beyond a file's
     -- own proves nothing about the names a lookup reaches only by fallback.
     Spec.assertBool s (Set.size names > Foldable.length corpus) "the pool has a card with more than one name"
-    Spec.assertEqWith s "no name is owned by two cards" (Registry.ambiguities parsed) []
+    Spec.assertEqWith s "no name is owned by two cards" (Registry.ambiguities (Registry.claims parsed)) []
   -- An alternative face sharing a real card's name is that card's text again:
   -- a prepare spell reprinting it (Encouraging Aviator's Jump), which the
   -- registry leaves the name to the real card for (Parun.Registry.index). So is
@@ -5413,8 +5413,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           (_, result) <- corpus
           either (const []) pure result
         alternativesOf card = filter (\face -> Set.notMember (Face.name face) (Card.combinedNames card)) (NonEmpty.toList (Card.Type.faces card))
+        -- A variant (Card.variant) leaves its name to the other card of it.
         owned = Map.fromList $ do
-          card <- cards
+          card <- filter (Maybe.isNothing . Card.Type.variant) cards
           name <- Set.toList (Card.combinedNames card)
           face <- Maybe.maybeToList (Card.faceNamed name card)
           pure (name, face)

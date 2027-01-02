@@ -57,6 +57,7 @@ soldierToken =
     { Card.layout = Layout.Normal,
       Card.synthetic = False,
       Card.unCard = False,
+      Card.variant = Nothing,
       Card.faces =
         NonEmpty.singleton
           Face.MkFace
@@ -83,6 +84,7 @@ soldierToken =
               Face.circles = 0,
               Face.deckOptions = Nothing,
               Face.deckLimit = Nothing,
+              Face.banned = False,
               Face.deckRules = Set.empty,
               Face.pregameExile = Nothing,
               Face.draftAbilities = [],
