@@ -27,6 +27,7 @@ import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Deal as Event
 import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.Loyalty as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Status as Event
@@ -1037,6 +1038,9 @@ applyDamage settle events = Event.holdingDraws settle $ do
   (dealt, gains) <- Event.simultaneously (processDamage settle events)
   recordLifelinkGains gains
   payLinks settle dealt
+  -- Beebles sacrificed for lost loyalty go before any state-based action
+  -- (B.O.B.'s ruling of 2020-02-29).
+  Event.settleLoyalty settle
   pure dealt
 
 -- applyDamage minus lifelink's gain RECORDS, returning the events dealt and the
@@ -1084,14 +1088,16 @@ processDamage settle events = do
       -- because Object.counters is Natural, and destroying nothing (CR 120.5):
       -- CR 704.5i and CR 704.5v are what read the 0.
       --
-      -- Modification.LoyaltyIsToughness's loyalty is toughness, so the loss
-      -- lowers that instead, Event.removeCountersPure's redirect.
+      -- A loyalty that is toughness is lowered there instead, and one that counts
+      -- permanents owes a sacrifice (Modification.LoyaltyIs), as in
+      -- Event.removeCountersPure.
       removeCounters g (oid, kind, n)
         | n > 0 && Event.loyaltyAsToughness oid kind g = Event.moveToughness oid (negate (toInteger n)) g
         | otherwise =
             let have obj = Map.findWithDefault 0 kind (Object.counters obj)
                 strip obj = obj {Object.counters = Map.insert kind (Natural.minusSaturating (have obj) n) (Object.counters obj)}
-             in g {GameState.objects = Map.adjust strip oid (GameState.objects g)}
+                stripped = g {GameState.objects = Map.adjust strip oid (GameState.objects g)}
+             in if n == 0 then stripped else Maybe.fromMaybe stripped (Event.oweLoyalty oid kind (negate (toInteger (min n (Projection.counterCount kind oid g)))) g)
       -- CR 120.3e's mark. CR 120.3c's and CR 120.3h's counters are
       -- `counterLosses` below, so a permanent that is both a creature and a
       -- planeswalker takes the mark AND loses loyalty counters from one event.
@@ -1187,7 +1193,7 @@ processDamage settle events = do
       -- events, so the record describes what actually came off past
       -- removeCounters' floor.
       permanentHit ev = Recipient.objectOf (DamageEvent.target ev)
-      countersOn kind oid gs = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
+      countersOn = Projection.counterCount
       removalOn kind before after oid =
         let was = countersOn kind oid before
             now = countersOn kind oid after

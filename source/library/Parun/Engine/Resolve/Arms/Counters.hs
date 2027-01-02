@@ -863,7 +863,7 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot becomin
                     -- absent, Object.counters keeping a key whose counters have
                     -- all been removed.
                     MovedKinds.EachAbsentKind ->
-                      let onTo = Map.filter (> 0) (maybe Map.empty Object.counters (Game.lookupObject to gs))
+                      let onTo = Map.filter (> 0) (Projection.countersOn to gs)
                           absent = Map.keys (Map.withoutKeys onFrom (Map.keysSet onTo))
                        in fmap (Map.unionsWith (+)) (traverse (\x -> move x 1) absent)
                     -- The prompt is raised for a SINGLE candidate too, since

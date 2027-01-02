@@ -229,7 +229,7 @@ becomeCopyAs batch candidate asCopy oid = do
             Maybe.maybeToList (CopyClause.counters clause)
               <> do
                 Monad.guard (CopyClause.copiedCounters clause)
-                let copied = Projection.countersOf src2 (boardOf gs1)
+                let copied = Projection.countersOn src2 (boardOf gs1)
                 Monad.guard (not (Map.null copied))
                 [WithCounters.MkWithCounters (fmap (Quantity.Type.Literal . toInteger) copied)]
       pure (fmap (\src2 -> (src2, Foldable.concatMap (countersFor src2) applying)) chosen)

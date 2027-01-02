@@ -14,6 +14,7 @@ module Parun.Engine.Ledger where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -38,6 +39,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Player as Player
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -146,7 +148,7 @@ counting before after logged =
   let step (held, found) entry =
         let event = LoggedEvent.event entry
             moved oid kind from to rising
-              | not (Map.member oid (GameState.objects before)) = (held, found)
+              | not (Map.member oid (GameState.objects before)) || countsPermanents oid kind = (held, found)
               | otherwise =
                   let reached = Map.findWithDefault 0 (oid, kind) held
                       broken = Monad.guard (reached /= from) *> [Discrepancy.MkCounters oid kind reached from]
@@ -156,6 +158,9 @@ counting before after logged =
               GameEvent.CountersPut placed -> moved (CountersPlaced.object placed) (CountersPlaced.kind placed) (CountersPlaced.before placed) (CountersPlaced.after placed) True
               GameEvent.CountersRemoved change -> moved (CounterChange.object change) (CounterChange.kind change) (CounterChange.before change) (CounterChange.after change) False
               _ -> (held, found)
+      -- A loyalty that counts permanents moves with them, and no event is its
+      -- own (docs/decisions/what-a-loyalty-that-counts-permanents-does.md).
+      countsPermanents oid kind = kind == CounterKind.Loyalty && Foldable.any (Maybe.isJust . PC.loyaltyCount . Projection.project oid) [before, after]
       (replayed, breaks) = Foldable.foldl' step (countsOf before, Seq.empty) logged
       actual = countsOf after
       shared = Map.keysSet (Map.intersection (GameState.objects before) (GameState.objects after))

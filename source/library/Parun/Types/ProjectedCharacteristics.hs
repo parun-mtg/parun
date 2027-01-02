@@ -37,6 +37,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.Loyalty as Loyalty
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.PlayerId as PlayerId
@@ -275,8 +276,10 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     --
     -- In timestamp order.
     tapCounts :: Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)],
-    -- | Is this object's loyalty its toughness (Modification.LoyaltyIsToughness)?
-    loyaltyIsToughness :: Bool,
+    -- | What its loyalty is in place of its loyalty counters (Modification.LoyaltyIs), if anything.
+    loyaltyMeasure :: Maybe LoyaltyMeasure.LoyaltyMeasure,
+    -- | How many permanents a LoyaltyMeasure.Permanents counts, which is its loyalty counters.
+    loyaltyCount :: Maybe Natural.Natural,
     -- | CR 120.6 / 704.5g: how lethal damage to this creature is read, not copiable (CR 707.2).
     lethalDamage :: Set.Set LethalDamage.LethalDamage,
     -- | CR 607.2e: does this permanent note each card put into exile? Not copiable (CR 707.2).

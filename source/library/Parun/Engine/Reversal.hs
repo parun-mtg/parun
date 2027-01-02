@@ -256,6 +256,7 @@ withoutAnnouncement before entry between closed =
         refusedEntries <- one (Scratch.refusedEntries . GameState.scratch)
         enteringCounters <- mapOfMapsOfMaps (Scratch.enteringCounters . GameState.scratch)
         copyExceptionCounters <- mapOfMaps (Scratch.copyExceptionCounters . GameState.scratch)
+        owedLoyalty <- seqOf (Scratch.owedLoyalty . GameState.scratch)
         playerEffects <- listOf (StoredEffects.playerEffects . GameState.stored)
         blockRequirements <- listOf (StoredEffects.blockRequirements . GameState.stored)
         attackRequirements <- listOf (StoredEffects.attackRequirements . GameState.stored)
@@ -473,6 +474,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.refusedEntries = refusedEntries,
                     Scratch.enteringCounters = enteringCounters,
                     Scratch.copyExceptionCounters = copyExceptionCounters,
+                    Scratch.owedLoyalty = owedLoyalty,
                     Scratch.keptFaceDown = keptFaceDown,
                     Scratch.announcedTops = announcedTops,
                     Scratch.actionTops = actionTops,

@@ -294,7 +294,10 @@ literal t =
 
 -- | A printed loyalty: a number, or an X (Nissa, Steward of Elements).
 loyalty :: Text.Text -> Either Text.Text Loyalty.Loyalty
-loyalty t = if t == Text.pack "X" then Right Loyalty.Variable else fmap Loyalty.Literal (natural "loyalty" t)
+loyalty t
+  | t == Text.pack "X" = Right Loyalty.Variable
+  | t == Text.pack "*" = Right Loyalty.Star
+  | otherwise = fmap Loyalty.Literal (natural "loyalty" t)
 
 -- | A printed whole number.
 natural :: String -> Text.Text -> Either Text.Text Natural.Natural

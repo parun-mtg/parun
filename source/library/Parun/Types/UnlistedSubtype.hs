@@ -22,7 +22,8 @@ data UnlistedSubtype
   | Omenpath -- Omenpath to Naya
   | Ulamogs -- Processing Plant
   | -- The planeswalker types.
-    Deb -- Deb Thomas
+    Bob -- B.O.B. (Bevy of Beebles)
+  | Deb -- Deb Thomas
   | DungeonType -- Dungeon Master
   | Duck -- Personal Decoy
   | Inzerva -- Inzerva, Master of Insights
@@ -104,6 +105,7 @@ word subtype = case subtype of
   Cloud -> Text.pack "Cloud"
   Omenpath -> Text.pack "Omenpath"
   Ulamogs -> Text.pack "Ulamog's"
+  Bob -> Text.pack "B.O.B."
   Deb -> Text.pack "Deb"
   DungeonType -> Text.pack "Dungeon"
   Duck -> Text.pack "Duck"
@@ -183,6 +185,7 @@ cardTypes subtype = case subtype of
   Cloud -> Set.singleton CardType.Land
   Omenpath -> Set.singleton CardType.Land
   Ulamogs -> Set.singleton CardType.Land
+  Bob -> Set.singleton CardType.Planeswalker
   Deb -> Set.singleton CardType.Planeswalker
   DungeonType -> Set.singleton CardType.Planeswalker
   Duck -> Set.singleton CardType.Planeswalker

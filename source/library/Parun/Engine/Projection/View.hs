@@ -95,6 +95,7 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Loyalty as Loyalty
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.MatchScope as MatchScope
@@ -800,7 +801,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.printing = Game.shownPrintingOf oid gs,
       Filter.transformed =
         Game.isTransformedPermanent oid gs,
-      Filter.counters = counters,
+      Filter.counters = Count.countersGiven pc counters,
       -- CR 123.1; a departed object's are Count.lastKnownView's (CR 608.2h).
       Filter.stickers = Game.stickersOn oid gs,
       -- CR 701.54b: a designation dies with the permanent (CR 400.7).
@@ -875,7 +876,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 700.5a off the copiable list, rewritten by layer 3 and emptied by no
       -- layer-6 removal (the field's own comment).
       Filter.devotionBonus = Devotion.bonusOf (PC.playerAbilities pc),
-      Filter.loyaltyIsToughness = PC.loyaltyIsToughness pc,
+      Filter.loyaltyIsToughness = PC.loyaltyMeasure pc == Just LoyaltyMeasure.Toughness,
       -- CR 306.5a: loyalty is copiable (CR 707.2).
       Filter.printedLoyalty = Filter.loyaltyOffBattlefield (Game.zoneOf oid gs) (PC.loyalty pc)
     }
@@ -1895,7 +1896,8 @@ noCharacteristics =
       PC.controllerGrants = Set.empty,
       PC.goadedBy = Set.empty,
       PC.tapCounts = Map.empty,
-      PC.loyaltyIsToughness = False,
+      PC.loyaltyMeasure = Nothing,
+      PC.loyaltyCount = Nothing,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,
@@ -1945,7 +1947,7 @@ withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
         pc
           { PC.manaValue = fmap (+ toInteger x * maybe 0 Quantity.variablesOf (PC.manaCost pc)) (PC.manaValue pc),
             -- CR 107.3i: a printed loyalty of X is the spell's X.
-            PC.loyalty = fmap (\loyalty -> case loyalty of Loyalty.Variable -> Loyalty.Literal x; Loyalty.Literal n -> Loyalty.Literal n) (PC.loyalty pc)
+            PC.loyalty = fmap (\loyalty -> case loyalty of Loyalty.Variable -> Loyalty.Literal x; Loyalty.Literal n -> Loyalty.Literal n; Loyalty.Star -> Loyalty.Star) (PC.loyalty pc)
           }
   _ -> pc
 
@@ -2090,7 +2092,8 @@ baseCharacteristics printed oid gs = case printed of
               -- CR 701.15b: goaded is not a copiable value.
               PC.goadedBy = Set.empty,
               PC.tapCounts = Map.empty,
-              PC.loyaltyIsToughness = False,
+              PC.loyaltyMeasure = Nothing,
+              PC.loyaltyCount = Nothing,
               PC.lethalDamage = Set.empty,
               PC.notesExiled = False,
               -- CR 707.2: copiable, so a card carrying a copy stamp or a

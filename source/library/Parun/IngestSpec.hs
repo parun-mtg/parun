@@ -259,7 +259,8 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Ingest" $ do
     Spec.assertEq s (numbers "\"loyalty\":\"5\"") (Right (Just (Loyalty.Literal 5), Nothing))
     Spec.assertEq s (numbers "\"loyalty\":\"X\"") (Right (Just Loyalty.Variable, Nothing))
     Spec.assertEq s (numbers "\"defense\":\"4\",\"loyalty\":null") (Right (Nothing, Just (Defense.MkDefense 4)))
-    Spec.assertEq s (numbers "\"loyalty\":\"*\"") (Left (Text.pack "loyalty: *"))
+    Spec.assertEq s (numbers "\"loyalty\":\"*\"") (Right (Just Loyalty.Star, Nothing))
+    Spec.assertEq s (numbers "\"loyalty\":\"1d4+1\"") (Left (Text.pack "loyalty: 1d4+1"))
 
 -- A printed keyword as its constructor's name: each word capitalised, then
 -- everything but letters dropped ("Jump-start" is JumpStart).

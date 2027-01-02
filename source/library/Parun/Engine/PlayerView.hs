@@ -22,6 +22,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Cost as Cost
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
@@ -482,7 +483,7 @@ objectView viewpoint gs oid = do
         ObjectView.controller = Projection.View.controllerOf oid gs,
         ObjectView.tapped = Object.tapped object,
         ObjectView.damage = Object.damage object,
-        ObjectView.counters = Object.counters object,
+        ObjectView.counters = Count.countersGiven projected (Object.counters object),
         ObjectView.attachedTo = Object.attachedTo object,
         ObjectView.characteristics =
           if shown

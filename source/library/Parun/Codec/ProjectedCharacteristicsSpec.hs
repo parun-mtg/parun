@@ -49,6 +49,7 @@ import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -148,7 +149,8 @@ testCharacteristics =
       PC.controllerGrants = Set.singleton ControllerGrant.SpeedBeyondFour,
       PC.goadedBy = Set.singleton (PlayerId.MkPlayerId 2),
       PC.tapCounts = Map.fromList [(TapKeyword.Crew, [(Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle), TapCount.GreaterBy 2), (Filter.HasSubtype (Subtype.Listed ListedSubtype.Vehicle), TapCount.Multiplied 3)]), (TapKeyword.Station, [(Filter.HasSubtype (Subtype.Listed ListedSubtype.Spacecraft), TapCount.UsingToughness)])],
-      PC.loyaltyIsToughness = True,
+      PC.loyaltyMeasure = Just LoyaltyMeasure.Toughness,
+      PC.loyaltyCount = Just 4,
       PC.lethalDamage = Set.fromList [LethalDamage.MeasuredByPower, LethalDamage.DealtByOneSource],
       PC.notesExiled = True,
       -- Parun.Codec.FaceSpec's own values for the four cost fields.
@@ -240,7 +242,8 @@ testCharacteristicsJson =
     <> "\"controllerGrants\":[\"SpeedBeyondFour\"],"
     <> "\"goadedBy\":[2],"
     <> "\"tapCounts\":[{\"key\":\"Crew\",\"value\":[{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"},\"value\":{\"type\":\"GreaterBy\",\"value\":2}},{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"},\"value\":{\"type\":\"Multiplied\",\"value\":3}}]},{\"key\":\"Station\",\"value\":[{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Spacecraft\"},\"value\":{\"type\":\"UsingToughness\"}}]}],"
-    <> "\"loyaltyIsToughness\":true,"
+    <> "\"loyaltyMeasure\":{\"type\":\"Toughness\"},"
+    <> "\"loyaltyCount\":4,"
     <> "\"lethalDamage\":[\"MeasuredByPower\",\"DealtByOneSource\"],"
     <> "\"notesExiled\":true,"
     <> "\"additionalCosts\":[{\"type\":\"TapThis\"}],"
@@ -323,7 +326,8 @@ minimalCharacteristics =
       PC.controllerGrants = Set.empty,
       PC.goadedBy = Set.empty,
       PC.tapCounts = Map.empty,
-      PC.loyaltyIsToughness = False,
+      PC.loyaltyMeasure = Nothing,
+      PC.loyaltyCount = Nothing,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,

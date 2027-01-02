@@ -826,8 +826,8 @@ data View = MkView
     -- COPIABLE list, which no later layer strips, so a permanent that lost its
     -- abilities still counts.
     devotionBonus :: Natural.Natural,
-    -- The projected mirror of ProjectedCharacteristics.loyaltyIsToughness;
-    -- False wherever no projection stands behind the view.
+    -- Whether ProjectedCharacteristics.loyaltyMeasure is its toughness; False
+    -- wherever no projection stands behind the view.
     loyaltyIsToughness :: Bool,
     -- CR 306.5a: a planeswalker's printed loyalty off the battlefield
     -- (`loyaltyOffBattlefield`). Nothing on the battlefield, where CR 306.5c's
@@ -1856,7 +1856,7 @@ measureOf measure = case measure of
   Measure.CardTypeCount -> Just . toInteger . Set.size . cardTypes
   -- CR 306.5: only a planeswalker has loyalty. Off the battlefield it is the
   -- printed number (CR 306.5a); on it, its counters (CR 306.5c), or its
-  -- toughness under Modification.LoyaltyIsToughness, as Projection.loyaltyOf
+  -- toughness under Modification.LoyaltyIs, as Projection.loyaltyOf
   -- answers.
   Measure.Loyalty -> \view ->
     if Set.member CardType.Planeswalker (cardTypes view)
@@ -1892,6 +1892,7 @@ loyaltyOffBattlefield at printed
       flip fmap printed $ \loyalty -> case loyalty of
         Loyalty.Literal n -> toInteger n
         Loyalty.Variable -> 0
+        Loyalty.Star -> 0
 
 -- CR 608.2h: the number an operand reads off this resolution's slots, a bound
 -- object's measure or a slot's amount, for bakeBound to fix before the slot

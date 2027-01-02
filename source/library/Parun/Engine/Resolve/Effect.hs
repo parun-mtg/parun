@@ -37,6 +37,7 @@ import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Flip as Event
+import qualified Parun.Engine.Event.Loyalty as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -1150,6 +1151,8 @@ runEntryEffect runSubgame pending = do
 -- `instead`). The queue is empty at every priority window.
 runReplacementEffects :: Game.Type.Game Result.Result -> Game.Type.Game ()
 runReplacementEffects runSubgame = do
+  -- What the event did to a loyalty that counts permanents comes before it.
+  Event.settleLoyalty (settleWith runSubgame)
   queued <- State.gets (StoredEffects.pendingReplacementEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = Seq.empty}})
   Foldable.traverse_ (runDamageRewriteEffect runSubgame) queued

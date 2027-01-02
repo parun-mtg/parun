@@ -27,6 +27,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
@@ -190,9 +191,8 @@ data Modification ability
     Intensify Quantity.Quantity
   | -- | CR 601.2f / 113.12: costs this much more to cast, by no ability of its own.
     IncreaseCost ManaCost.ManaCost
-  | -- | Its toughness becomes its loyalty, in no CR rule
-    -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
-    LoyaltyIsToughness
+  | -- | Its loyalty is this in place of the loyalty counters put on it, in no CR rule.
+    LoyaltyIs LoyaltyMeasure.LoyaltyMeasure
   | -- | CR 120.6 / 704.5g: lethal damage to it is read as the LethalDamage says.
     LethalDamage LethalDamage.LethalDamage
   | -- | CR 607.2e: notes the mana value of each card put into exile.

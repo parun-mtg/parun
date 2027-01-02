@@ -35,6 +35,7 @@ import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.Codec.LentKeyword as LentKeyword
 import qualified Parun.Codec.LethalDamage as LethalDamage
 import qualified Parun.Codec.Loyalty as Loyalty
+import qualified Parun.Codec.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.Modal as Modal
 import qualified Parun.Codec.PlayerId as PlayerId
@@ -115,7 +116,8 @@ codec =
       <*> Fields.defaulted "controllerGrants" Set.empty (Common.set ControllerGrant.codec) PC.controllerGrants
       <*> Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) PC.goadedBy
       <*> Fields.defaulted "tapCounts" Map.empty (Common.keyedList (Common.keyValue TapKeyword.codec (Common.list (Common.keyValue (Filter.codec Keyword.codec) TapCount.codec)))) PC.tapCounts
-      <*> Fields.defaulted "loyaltyIsToughness" False Common.boolean PC.loyaltyIsToughness
+      <*> Fields.optional "loyaltyMeasure" LoyaltyMeasure.codec PC.loyaltyMeasure
+      <*> Fields.optional "loyaltyCount" Common.natural PC.loyaltyCount
       <*> Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
       <*> Fields.defaulted "notesExiled" False Common.boolean PC.notesExiled
       <*> Fields.contramap PC.castingCosts CastingCosts.fields

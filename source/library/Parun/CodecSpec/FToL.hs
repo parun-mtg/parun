@@ -141,6 +141,7 @@ import qualified Parun.Codec.LosableDesignationSpec
 import qualified Parun.Codec.LoyaltyClauseSpec
 import qualified Parun.Codec.LoyaltyGrantSpec
 import qualified Parun.Codec.LoyaltyKindSpec
+import qualified Parun.Codec.LoyaltyMeasureSpec
 import qualified Parun.Codec.LoyaltySpec
 import qualified Parun.Spec as Spec
 
@@ -275,6 +276,7 @@ spec s = do
   Parun.Codec.LoopOrderSpec.spec s
   Parun.Codec.LoyaltyClauseSpec.spec s
   Parun.Codec.LoyaltyGrantSpec.spec s
+  Parun.Codec.LoyaltyMeasureSpec.spec s
   Parun.Codec.LoyaltyKindSpec.spec s
   Parun.Codec.LoyaltySpec.spec s
   Parun.Codec.LifeDirectionSpec.spec s

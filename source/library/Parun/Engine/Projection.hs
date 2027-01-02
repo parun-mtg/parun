@@ -108,6 +108,7 @@ import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CountedLoyalty as CountedLoyalty
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -156,6 +157,7 @@ import qualified Parun.Types.Links as Links
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -300,7 +302,7 @@ layer m = case m of
   -- (teysa-of-the-ghost-council-returns-stronger-with-haste).
   Modification.Intensify _ -> Layer.Intensity
   Modification.IncreaseCost _ -> Layer.Rules
-  Modification.LoyaltyIsToughness -> Layer.Rules
+  Modification.LoyaltyIs _ -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules
   Modification.LethalDamage _ -> Layer.Rules
   -- CR 613.11: goaded is a designation (CR 701.15b), not a characteristic.
@@ -1021,9 +1023,17 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 601.2f: recorded for Parun.Engine.Cost.selfSentences.
         Modification.IncreaseCost more ->
           pc {PC.costIncreases = PC.costIncreases pc <> [more]}
-        -- A bare marker.
-        Modification.LoyaltyIsToughness ->
-          pc {PC.loyaltyIsToughness = True}
+        -- CR 613.11. The permanents are counted now that the layers are done,
+        -- with the loyalty gained or lost and not yet paid out in them
+        -- (Scratch.owedLoyalty).
+        Modification.LoyaltyIs measure ->
+          let counting counted = Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluate viewOf context gs oid (countedLoyalty counted)) + Game.owedLoyaltyOf oid gs)
+           in pc
+                { PC.loyaltyMeasure = Just measure,
+                  PC.loyaltyCount = case measure of
+                    LoyaltyMeasure.Toughness -> Nothing
+                    LoyaltyMeasure.Permanents counted -> Just (counting counted)
+                }
         -- CR 607.2e: a bare marker, read as a card is put into exile.
         Modification.NotesExiled ->
           pc {PC.notesExiled = True}
@@ -1260,7 +1270,7 @@ cardTypesAfter m types = case m of
   Modification.TapsCounting {} -> types
   Modification.Intensify _ -> types
   Modification.IncreaseCost _ -> types
-  Modification.LoyaltyIsToughness -> types
+  Modification.LoyaltyIs _ -> types
   Modification.NotesExiled -> types
   Modification.LethalDamage _ -> types
   Modification.Goaded _ -> types
@@ -2514,7 +2524,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
         Modification.IncreaseCost _ -> Just m
-        Modification.LoyaltyIsToughness -> Just m
+        Modification.LoyaltyIs _ -> Just m
         Modification.NotesExiled -> Just m
         Modification.LethalDamage _ -> Just m
         -- CR 701.15b / 608.2h: the goader is the resolving ability's
@@ -2582,7 +2592,9 @@ quantitiesOf m = case m of
   Modification.AssignCombatDamageAs {} -> []
   Modification.Intensify n -> [n]
   Modification.IncreaseCost _ -> []
-  Modification.LoyaltyIsToughness -> []
+  Modification.LoyaltyIs measure -> case measure of
+    LoyaltyMeasure.Toughness -> []
+    LoyaltyMeasure.Permanents counted -> [countedLoyalty counted]
   Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
@@ -2644,7 +2656,7 @@ referenceQuery m = case m of
   Modification.AssignCombatDamageAs {} -> Nothing
   Modification.Intensify _ -> Nothing
   Modification.IncreaseCost _ -> Nothing
-  Modification.LoyaltyIsToughness -> Nothing
+  Modification.LoyaltyIs _ -> Nothing
   Modification.NotesExiled -> Nothing
   Modification.LethalDamage _ -> Nothing
   Modification.Goaded _ -> Nothing
@@ -2742,7 +2754,7 @@ setsLandSubtype m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
-  Modification.LoyaltyIsToughness -> False
+  Modification.LoyaltyIs _ -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
@@ -4219,7 +4231,7 @@ removesAbilities m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
-  Modification.LoyaltyIsToughness -> False
+  Modification.LoyaltyIs _ -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
@@ -5657,7 +5669,7 @@ modificationWrites m = case m of
   Modification.TapsCounting {} -> Set.singleton Keywords
   -- PC.intensity, which no Filter atom reads.
   Modification.Intensify _ -> Set.empty
-  Modification.LoyaltyIsToughness -> Set.singleton Keywords
+  Modification.LoyaltyIs _ -> Set.singleton Keywords
   -- PC.costIncreases, which no Filter atom reads.
   Modification.IncreaseCost _ -> Set.empty
   -- PC.notesExiled, which no Filter atom reads.
@@ -5733,7 +5745,9 @@ modificationReads m = case m of
   Modification.TapsCounting {} -> Set.empty
   Modification.Intensify n -> quantityReads n
   Modification.IncreaseCost _ -> Set.empty
-  Modification.LoyaltyIsToughness -> Set.empty
+  Modification.LoyaltyIs measure -> case measure of
+    LoyaltyMeasure.Toughness -> Set.empty
+    LoyaltyMeasure.Permanents counted -> quantityReads (countedLoyalty counted)
   Modification.NotesExiled -> Set.empty
   Modification.LethalDamage _ -> Set.empty
   Modification.Goaded _ -> Set.empty
@@ -6990,13 +7004,29 @@ lethalDamageMeasure pc
   | Set.member LethalDamage.MeasuredByPower (PC.lethalDamage pc) = PC.power pc
   | otherwise = PC.toughness pc
 
--- CR 306.5c, or toughness floored at 0 under Modification.LoyaltyIsToughness
--- (docs/decisions/what-a-toughness-that-is-loyalty-does.md). Zero for an object
--- with neither, which CR 704.5i reads as loyalty 0.
+-- CR 306.5c, or what Modification.LoyaltyIs says instead: toughness floored at 0
+-- (docs/decisions/what-a-toughness-that-is-loyalty-does.md) or a count of
+-- permanents (docs/decisions/what-a-loyalty-that-counts-permanents-does.md). Zero
+-- for an object with neither, which CR 704.5i reads as loyalty 0.
 loyaltyOf :: PC.ProjectedCharacteristics -> Object.Object -> Natural.Type.Natural
 loyaltyOf pc obj
-  | PC.loyaltyIsToughness pc = maybe 0 Integer.toNaturalSaturating (PC.toughness pc)
-  | otherwise = Map.findWithDefault 0 CounterKind.Loyalty (Object.counters obj)
+  | PC.loyaltyMeasure pc == Just LoyaltyMeasure.Toughness = maybe 0 Integer.toNaturalSaturating (PC.toughness pc)
+  | otherwise = Map.findWithDefault 0 CounterKind.Loyalty (Count.countersGiven pc (Object.counters obj))
+
+-- CR 122.1e: the counters on this object, a loyalty that counts permanents
+-- included.
+countersOn :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
+countersOn oid gs = Count.countersGiven (project oid gs) (View.countersOf oid gs)
+
+-- How many permanents a loyalty that counts them counts.
+countedLoyalty :: CountedLoyalty.CountedLoyalty -> Quantity.Type.Quantity
+countedLoyalty counted =
+  Quantity.Type.Count
+    Count.Type.MkCount
+      { Count.Type.scope = Scope.InZone InZone.MkInZone {InZone.zone = Zone.Battlefield, InZone.player = PlayerRef.Relative PlayerRelation.AnyPlayer},
+        Count.Type.filter = CountedLoyalty.permanents counted,
+        Count.Type.aggregation = Aggregation.Members
+      }
 
 loyaltyOn :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 loyaltyOn oid gs = maybe 0 (loyaltyOf (project oid gs)) (Game.lookupObject oid gs)
@@ -7332,7 +7362,10 @@ shieldOf oid gs =
       ]
 
 counterCount :: CounterKind.CounterKind Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-counterCount kind oid gs = Map.findWithDefault 0 kind (View.countersOf oid gs)
+counterCount kind oid gs = case kind of
+  CounterKind.Loyalty -> Map.findWithDefault 0 kind (countersOn oid gs)
+  -- Only loyalty asks for a projection.
+  _ -> Map.findWithDefault 0 kind (View.countersOf oid gs)
 
 -- CR 122.1h: the replacement effect one or more finality counters create. One
 -- row however many counters, and applying it consumes none. Read off
@@ -7448,13 +7481,14 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
     if Set.member CardType.Planeswalker (PC.cardTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
       then
         fmap
-          ( \printed ->
-              let n = case printed of
-                    Loyalty.Literal m -> m
-                    Loyalty.Variable -> announcedX
-               in ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.WithCounters (WithCounters.one CounterKind.Loyalty (Quantity.Type.Literal (toInteger n)))))
+          (ReplacementEffect.EntryR . EntryR.MkEntryR Filter.Type.IsSource . EntryRewrite.WithCounters . WithCounters.one CounterKind.Loyalty . Quantity.Type.Literal . toInteger)
+          ( case PC.loyalty pc of
+              Just (Loyalty.Literal m) -> [m]
+              Just Loyalty.Variable -> [announcedX]
+              -- No number to enter with: an ability of its own says its loyalty.
+              Just Loyalty.Star -> []
+              Nothing -> []
           )
-          (Maybe.maybeToList (PC.loyalty pc))
       else []
   )
     -- CR 702.150a's compleated, a row of its own rather than arithmetic inside
@@ -7940,7 +7974,7 @@ grantsKeywordWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
-  Modification.LoyaltyIsToughness -> False
+  Modification.LoyaltyIs _ -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
@@ -8021,7 +8055,7 @@ grantsMintingType m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
-  Modification.LoyaltyIsToughness -> False
+  Modification.LoyaltyIs _ -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
@@ -8125,7 +8159,7 @@ grantsAbilityWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
-  Modification.LoyaltyIsToughness -> False
+  Modification.LoyaltyIs _ -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False

@@ -23,6 +23,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OwedDraw as OwedDraw
+import qualified Parun.Types.OwedLoyalty as OwedLoyalty
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Removal as Removal
@@ -77,6 +78,8 @@ data Scratch = MkScratch
     enteringCounters :: !(Map.Map ObjectId.ObjectId (Map.Map (Maybe PlayerId.PlayerId) (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))),
     -- | CR 707.9e: what of enteringCounters the last copy effect placed, for a later to undo.
     copyExceptionCounters :: !(Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)),
+    -- | Loyalty gained or lost by a count of permanents, those still to be created or sacrificed.
+    owedLoyalty :: !(Seq.Seq OwedLoyalty.OwedLoyalty),
     -- | CR 121.8: cards drawn since an announcement began, kept face down, by draw ordinal.
     keptFaceDown :: !(Maybe (Map.Map ObjectId.ObjectId Natural.Natural)),
     -- | CR 401.5: each library's top card as an announcement began, alone shown until it ends.
