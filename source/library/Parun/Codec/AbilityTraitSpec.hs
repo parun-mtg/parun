@@ -9,6 +9,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityTrait as AbilityTrait
+import qualified Parun.Types.ManaType as ManaType
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityTrait" $ do
@@ -30,3 +31,9 @@ spec s = Spec.describe s "Parun.Codec.AbilityTrait" $ do
       AbilityTrait.codec
       AbilityTrait.IsNotKeyword
       " {\"type\":\"IsNotKeyword\"} "
+  Spec.it s "IsSacrificeForMana" $
+    CommonSpec.assertCodec
+      s
+      AbilityTrait.codec
+      (AbilityTrait.IsSacrificeForMana ManaType.Colorless)
+      " {\"type\":\"IsSacrificeForMana\",\"value\":{\"type\":\"Colorless\"}} "

@@ -196,3 +196,9 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
       (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.CardName (Filter.HasCardType CardType.Creature))
       " {\"type\":\"CardName\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "Keyword" $
+    CommonSpec.assertCodec
+      s
+      (ChosenQuality.codec Keyword.codec)
+      (ChosenQuality.Keyword (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"Keyword\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "

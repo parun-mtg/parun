@@ -721,6 +721,7 @@ vanillaFace name typeLine =
       Face.startingIntensity = Nothing,
       Face.vanguard = Nothing,
       Face.canBeYourCommander = False,
+      Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
@@ -3252,7 +3253,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Incubator Dark Confidant Token"),
       CardName.MkCardName (Text.pack "Dark Confidant"),
       -- Koma and Toski's "token named Toski's Coil".
-      CardName.MkCardName (Text.pack "Toski's Coil")
+      CardName.MkCardName (Text.pack "Toski's Coil"),
+      -- Boulder Jockey's "Construct artifact creature token named Boulder".
+      CardName.MkCardName (Text.pack "Boulder")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3632,6 +3635,8 @@ keywordPayloadFilters keyword = case keyword of
   -- the damage event, not the keyword.
   Keyword.Lifelink -> []
   Keyword.Tantrum -> []
+  Keyword.Nimble -> []
+  Keyword.Thoughtweft -> []
   Keyword.LivingMetal -> []
   -- CR 702.16a's "[quality]", which every protection ability states, and CR
   -- 702.16n's exception, which Spectra Ward and White Ward state.
@@ -4009,6 +4014,7 @@ costComponentFilters component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.GiveUpLandPlay -> []
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []
@@ -4165,6 +4171,8 @@ objectRefFilters ref = case ref of
     HiddenZone.Library -> unframed (Foldable.toList f)
   -- Static Discharge's "cards you own named Static Discharge".
   ObjectRef.EachCard f -> unframed [f]
+  -- The Convincing General's "your creatures and creature cards everywhere".
+  ObjectRef.EachAnywhere f -> unframed [f]
   -- Hoarding Dragon's "the exiled card" usually holds none: CR 607.2a's set is
   -- named by which object exiled the cards rather than by their characteristics.
   -- Karn Liberated's "all non-Aura permanent cards exiled with Karn" is the one
@@ -4525,6 +4533,8 @@ modificationFilters amounts modification = case modification of
   Modification.GainAbilitiesOfSource _ -> []
   -- The ability it names is swept where it is written.
   Modification.GainThisAbility -> []
+  -- The choice it reads is swept where it is written.
+  Modification.GainChosenKeyword -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -5840,6 +5850,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Letter {} -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
+  ChosenQuality.Keyword holders -> unframed [holders]
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).

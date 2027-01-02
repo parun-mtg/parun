@@ -106,6 +106,12 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       " {\"type\":\"EachSpell\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}} "
   -- CR 113.9: the same zone, the other kind. Kadena's Silencer's "all abilities
   -- your opponents control" is the filter.
+  Spec.it s "EachAnywhere" $
+    CommonSpec.assertCodec
+      s
+      ObjectRef.codec
+      (ObjectRef.EachAnywhere (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)))
+      " {\"type\":\"EachAnywhere\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Owner\",\"relation\":\"You\"}}} "
   Spec.it s "EachAbility" $
     CommonSpec.assertCodec
       s

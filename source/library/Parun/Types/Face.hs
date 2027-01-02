@@ -30,6 +30,7 @@ import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.CommanderLife as CommanderLife
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterLimit as CounterLimit
@@ -81,7 +82,7 @@ data Face card = MkFace
   { name :: CardName.CardName,
     -- | The face's Oracle text as MTGJSON gives it; nothing in the engine reads it.
     oracleText :: Maybe Text.Text,
-    -- | Nothing, not a zero cost: CR 202.1, a land has no mana cost at all.
+    -- | Nothing, not a zero cost, for a card printing none, as most lands do (CR 202.1b).
     manaCost :: Maybe ManaCost.ManaCost,
     typeLine :: TypeLine.TypeLine,
     -- | CR 208.1: Nothing where the card prints no power and toughness.
@@ -107,6 +108,8 @@ data Face card = MkFace
     vanguard :: Maybe Vanguard.Vanguard,
     -- | CR 903.3a: whether this card prints "this card can be your commander".
     canBeYourCommander :: Bool,
+    -- | CR 103.4: what it does to your starting life total as your commander (Theopholos, Order Acolyte).
+    commanderLife :: Maybe CommanderLife.CommanderLife,
     -- | CR 103.1c: whether this card prints "you are the starting player".
     claimsStartingPlayer :: Bool,
     -- | CR 315.5a: how many cards the "additional hand" this card has its owner draw holds.
@@ -299,14 +302,16 @@ data Face card = MkFace
     -- This window reveals each card at most once (CR 103.6b;
     -- Parun.MulliganSpec's "a card revealed first may still begin").
     openingHandActions :: [HandAction.HandAction card],
-    -- | CR 902.7 / 315.5a / 103.3: a vanguard's or conspiracy's are taken unasked, a deck card's offered.
+    -- | CR 902.7 / 315.5a / 103.3: a vanguard's, conspiracy's or commander's are taken unasked, a deck card's offered.
     --
-    -- The offer is Parun.Engine.Mulligan.deckActions' (Buried Ogre).
+    -- The offer is Parun.Engine.Mulligan.deckActions' (Buried Ogre); a
+    -- commander's states "if this creature is your commander" as its condition.
     --
     -- Unprinted: a HandAction condition on a vanguard's or conspiracy's, which
     -- takeGameStartActions does not read, or a deck card's that leaves it in
-    -- the deck. Parun.EffectLintSpec's "only a vanguard or a conspiracy acts as
-    -- the game begins without leaving the deck" keeps both out of card data.
+    -- the deck. Parun.EffectLintSpec's "only a vanguard, a conspiracy or a
+    -- commander acts as the game begins without leaving the deck" keeps both
+    -- out of card data.
     gameStartActions :: [HandAction.HandAction card],
     -- | CR 116.2: the special actions this face's printed text grants.
     --

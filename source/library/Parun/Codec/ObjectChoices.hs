@@ -8,6 +8,7 @@ import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ChosenSubtype as ChosenSubtype
 import qualified Parun.Codec.Color as Color
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
@@ -29,3 +30,4 @@ fields =
     <*> Fields.defaulted "chosenNumber" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Common.natural))) ObjectChoices.number
     <*> Fields.defaulted "chosenNumberBy" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) ObjectChoices.numberBy
     <*> Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) ObjectChoices.objects
+    <*> Fields.defaulted "chosenKeyword" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec Keyword.codec)) ObjectChoices.keyword

@@ -138,7 +138,9 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjurePart as ConjurePart
@@ -1706,6 +1708,7 @@ questionOf ref = case ref of
   ObjectRef.EachCardInYourHand -> Nothing
   ObjectRef.EachCardInHiddenZone {} -> Nothing
   ObjectRef.EachCard _ -> Nothing
+  ObjectRef.EachAnywhere _ -> Nothing
   ObjectRef.EachCardInExiledPile _ -> Nothing
   ObjectRef.EachCardEncodedOnSource {} -> Nothing
   ObjectRef.EachSpell {} -> Nothing
@@ -4915,6 +4918,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
            in Set.member CardType.Land (TypeLine.types (Face.typeLine face)) && Foldable.any (dearer cost) (Face.keywordSet face)
     Spec.assertBool s (Foldable.any (Foldable.any (offends (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) . snd) pool) "setup: Madlands is a land with madness"
     Spec.assertEqWith s "played without paying" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends free) . snd) pool)) []
+  -- Parun.Engine.Cast.landPlayCost asks for a land's mana cost whenever it has
+  -- one, and CR 202.1b gives a land none rather than {0}.
+  Spec.it s "no land has an empty mana cost" $ do
+    let offends face = Set.member CardType.Land (TypeLine.types (Face.typeLine face)) && Face.manaCost face == Just (ManaCost.MkManaCost [])
+        offenders = filter (CardSpec.anySurveyedOrMinted (offends . CardSpec.ownFace) . snd) pool
+    forest <- S.printingOf s registry "Forest"
+    Spec.assertBool s (offends (S.combinedFace forest) {Face.manaCost = Just (ManaCost.MkManaCost [])}) "the lint rejects a Forest that costs {0}"
+    Spec.assertEqWith s "none costs {0} to play" (fmap (S.nameOf . Printing.card . fst) offenders) []
   -- See devotionIncreaseOffends; Altar of the Pantheon is the card that
   -- prints one, and rescoped to every player it is what the lint rejects.
   Spec.it s "no card authors a devotion increase Parun.Engine.Devotion cannot read" $ do
@@ -5145,9 +5156,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "vanguard iff modifiers" (fmap (S.nameOf . Printing.card) offenders) []
   -- Parun.Engine.Setup.takeGameStartActions performs a vanguard's or a
   -- conspiracy's Face.gameStartActions (CR 902.7, 315.5a) without reading its
-  -- HandAction.condition. Any other card's are Mulligan.deckActions' to offer
-  -- from the deck, until the card has left it.
-  Spec.it s "only a vanguard or a conspiracy acts as the game begins without leaving the deck" $ do
+  -- HandAction.condition, and a commander's where its condition holds. Any other
+  -- card's are Mulligan.deckActions' to offer from the deck, until the card has
+  -- left it.
+  Spec.it s "only a vanguard, a conspiracy or a commander acts as the game begins without leaving the deck" $ do
     ps <- S.allPrintings s corpus
     let leavesDeck =
           Foldable.any
@@ -5156,9 +5168,25 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 _ -> False
             )
             . HandAction.effects
-        offends c =
-          (not (Foldable.all leavesDeck (Face.gameStartActions c)) && Set.disjoint (Set.fromList [CardType.Vanguard, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c)))
-            || Foldable.any (Maybe.isJust . HandAction.condition) (Face.gameStartActions c)
+        -- "If this creature is your commander."
+        itsCommander =
+          Condition.Compares
+            Compares.MkCompares
+              { Compares.measured =
+                  Quantity.Type.Count
+                    Count.Type.MkCount
+                      { Count.Type.scope = Scope.InZone InZone.MkInZone {InZone.zone = Zone.Command, InZone.player = PlayerRef.Relative PlayerRelation.AnyPlayer},
+                        Count.Type.filter = Filter.Type.And [Filter.Type.IsSource, Filter.Type.IsCommander],
+                        Count.Type.aggregation = Aggregation.Members
+                      },
+                Compares.comparison = Comparison.AtLeast,
+                Compares.threshold = Quantity.Type.Literal 1
+              }
+        admitted c action = case HandAction.condition action of
+          _ | not (Set.disjoint (Set.fromList [CardType.Vanguard, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c))) -> Maybe.isNothing (HandAction.condition action)
+          Nothing -> leavesDeck action
+          Just condition -> condition == itsCommander
+        offends c = not (Foldable.all (admitted c) (Face.gameStartActions c))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no other card in the pool acts as the game begins" (fmap (S.nameOf . Printing.card) offenders) []
     ogre <- S.combinedFace <$> S.printingOf s registry "Buried Ogre"
@@ -5171,6 +5199,25 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let gate = foldMap (Maybe.maybeToList . HandAction.condition) (Face.openingHandActions caverns)
     Spec.assertBool s (not (Foldable.null gate)) "Gemstone Caverns prints a gate"
     Spec.assertBool s (offends avatar {Face.gameStartActions = fmap (\action -> action {HandAction.condition = Maybe.listToMaybe gate}) (Face.gameStartActions avatar)}) "Gemstone Caverns' gate on it is rejected"
+    general <- S.combinedFace <$> S.printingOf s registry "The Convincing General"
+    Spec.assertBool s (not (Foldable.null (Face.gameStartActions general)) && not (offends general)) "the real The Convincing General is accepted"
+    Spec.assertBool s (offends general {Face.gameStartActions = fmap (\action -> action {HandAction.condition = Nothing}) (Face.gameStartActions general)}) "without its condition it is rejected"
+  -- CR 611.2c: the objects a resolving spell or ability modifies are fixed as
+  -- its effect begins, which an ObjectRef.EachAnywhere's are not. In layer 4
+  -- alone: a stored row granting an ability is read for its fixed set
+  -- (Projection.View.grantedStaticAbilitiesOf).
+  Spec.it s "CR 611.2c only a game-start action's type change reaches objects to come" $ do
+    ps <- S.allPrintings s corpus
+    let named c = CardSpec.surveyedAtoms (Text.pack "EachAnywhere") (CardSpec.survey c)
+        live effect = case effect of
+          Effect.ModifyTarget modify | ObjectRef.EachAnywhere _ <- ModifyTarget.ref modify -> Maybe.isNothing (ModifyTarget.each modify) && Projection.layer (ModifyTarget.modification modify) == Layer.Type
+          _ -> False
+        offends c = named c /= Foldable.length (filter live (Foldable.concatMap HandAction.effects (Face.gameStartActions c)))
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
+    Spec.assertEqWith s "no other card names an object to come" (fmap (S.nameOf . Printing.card) offenders) []
+    general <- S.combinedFace <$> S.printingOf s registry "The Convincing General"
+    Spec.assertBool s (named general > 0) "the real The Convincing General names them"
+    Spec.assertBool s (offends general {Face.gameStartActions = [], Face.openingHandActions = Face.gameStartActions general}) "an opening-hand action naming them is rejected"
   -- CR 307.5: Parun.Engine.Action.sorcerySpeedGrants reads a sorcery-timed
   -- special action off a face-up plane alone.
   Spec.it s "only a plane grants a sorcery-timed special action" $ do
@@ -6704,6 +6751,7 @@ movesAtMostOne ref = case ref of
   ObjectRef.EachCardInYourHand -> False
   ObjectRef.EachCardInHiddenZone {} -> False
   ObjectRef.EachCard _ -> False
+  ObjectRef.EachAnywhere _ -> False
   -- CR 607.3 is what makes this one plural even where the card's own
   -- words are singular: an ability referring to "the exiled card" whose
   -- linked ability exiled several performs its action on each of them.

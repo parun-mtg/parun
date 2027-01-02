@@ -744,7 +744,7 @@ condition context c =
       stated = fmap (\words' -> (words', False)) (Trigger.condition context c)
    in case c of
         Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal 1)) -> case measured of
-          Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker) | spell -> [(Text.pack "this spell was kicked", True)]
+          Quantity.TimesPaid (KeywordDesignator.Printed (Just KeywordFamily.Kicker)) | spell -> [(Text.pack "this spell was kicked", True)]
           Quantity.CastUsing (KeywordDesignator.OfFamily f) | spell -> do
             name <- Keyword.Oracle.family f
             [(Text.pack "this spell's " <> name <> Text.pack " cost was paid", False)]

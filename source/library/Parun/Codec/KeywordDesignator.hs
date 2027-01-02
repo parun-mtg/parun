@@ -18,7 +18,7 @@ codec keywordCodec =
     tagOf
     [ Arm.payload "OfFamily" KeywordFamily.codec KeywordDesignator.OfFamily (\x -> case x of KeywordDesignator.OfFamily y -> Just y; _ -> Nothing),
       Arm.payload "OfKeyword" keywordCodec KeywordDesignator.OfKeyword (\x -> case x of KeywordDesignator.OfKeyword y -> Just y; _ -> Nothing),
-      Arm.payload "Printed" KeywordFamily.codec KeywordDesignator.Printed (\x -> case x of KeywordDesignator.Printed y -> Just y; _ -> Nothing),
+      Arm.payload "Printed" (Common.maybe KeywordFamily.codec) KeywordDesignator.Printed (\x -> case x of KeywordDesignator.Printed y -> Just y; _ -> Nothing),
       Arm.payload "OfInstance" (Common.tuple keywordCodec Common.natural) (uncurry KeywordDesignator.OfInstance) (\x -> case x of KeywordDesignator.OfInstance k n -> Just (k, n); _ -> Nothing)
     ]
 

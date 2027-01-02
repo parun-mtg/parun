@@ -35,6 +35,7 @@ import qualified Parun.Codec.CharacteristicColors as CharacteristicColors
 import qualified Parun.Codec.CharacteristicPT as CharacteristicPT
 import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.CombatRestriction as CombatRestriction
+import qualified Parun.Codec.CommanderLife as CommanderLife
 import qualified Parun.Codec.Copyability as Copyability
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.CounterLimit as CounterLimit
@@ -133,6 +134,7 @@ codec cardCodec =
       -- CR 903.3a: False is the absence of a card stating it can be your
       -- commander.
       <*> Fields.defaulted "canBeYourCommander" False Common.boolean Face.canBeYourCommander
+      <*> Fields.defaulted "commanderLife" Nothing (Common.maybe CommanderLife.codec) Face.commanderLife
       -- CR 103.1c: False is the absence of a card stating its controller is the
       -- starting player.
       <*> Fields.defaulted "claimsStartingPlayer" False Common.boolean Face.claimsStartingPlayer

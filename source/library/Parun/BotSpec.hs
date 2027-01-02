@@ -630,6 +630,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "graveyard cards" (drawn (Prompt.ChooseCardInGraveyard decider S.alice oid objects Seq.empty)) (every objects)
     Spec.assertEqWith s "combat damage measures" (drawn (Prompt.ChooseCombatDamageMeasure decider S.alice oid ((Measure.Toughness, 5) :| [(Measure.ManaValue, 3)]))) (Set.fromList [Measure.Toughness, Measure.ManaValue])
     Spec.assertEqWith s "card types" (drawn (Prompt.ChooseCardType decider S.alice oid (CardType.Artifact :| [CardType.Land]))) (Set.fromList [CardType.Artifact, CardType.Land])
+    Spec.assertEqWith s "keywords" (drawn (Prompt.ChooseKeyword decider S.alice oid (Keyword.Flying :| [Keyword.Reach]))) (Set.fromList [Keyword.Flying, Keyword.Reach])
     Spec.assertEqWith s "coin results" (drawn (Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(Nothing, [CoinFace.Heads, CoinFace.Tails])] 0)) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
     Spec.assertEqWith s "conjured cards" (drawn (Prompt.ChooseConjuredCard decider S.alice names)) (every names)
     Spec.assertEqWith s "counter kinds" (drawn (Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)) kinds)) (every kinds)
