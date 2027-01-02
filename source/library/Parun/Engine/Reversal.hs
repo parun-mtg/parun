@@ -368,6 +368,7 @@ withoutAnnouncement before entry between closed =
         gamesThisMatch <- newest (MatchScope.gamesThisMatch . GameState.match)
         gameNumber <- one (MatchScope.gameNumber . GameState.match)
         limits <- one (MatchScope.limits . GameState.match)
+        removals <- one (MatchScope.removals . GameState.match)
         turnAnchor <- one (TurnRegisters.turnAnchor . GameState.turn)
         extraTurnUnderWay <- one (TurnRegisters.extraTurnUnderWay . GameState.turn)
         -- Written only between priority decisions, which no announcement spans.
@@ -397,7 +398,8 @@ withoutAnnouncement before entry between closed =
                     MatchScope.subgamesThisMatch = subgamesThisMatch,
                     MatchScope.gamesThisMatch = gamesThisMatch,
                     MatchScope.gameNumber = gameNumber,
-                    MatchScope.limits = limits
+                    MatchScope.limits = limits,
+                    MatchScope.removals = removals
                   },
               GameState.objects = objects,
               GameState.library = library,

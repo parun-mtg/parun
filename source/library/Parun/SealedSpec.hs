@@ -101,7 +101,7 @@ playing s registry only poolOf builds =
                       Right (Result.Won (winner :| []), _) -> pure (Series.MkWonBy winner)
                       Right _ -> pure Series.MkDrawn
                       Left why -> Spec.assertFailure s (Text.unpack why)
-              go (Tournament.report round' game Nothing result [now, theirs] after)
+              go (Tournament.report round' game Nothing result (Series.started (Tournament.series yours)) [now, theirs] after)
             _ -> Spec.assertFailure s "no decks to play"
    in go
 

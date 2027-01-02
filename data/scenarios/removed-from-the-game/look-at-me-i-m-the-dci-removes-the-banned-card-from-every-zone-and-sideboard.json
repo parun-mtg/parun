@@ -1,0 +1,355 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "p1"
+          },
+          {
+            "card": "Plains",
+            "label": "p2"
+          },
+          {
+            "card": "Plains",
+            "label": "p3"
+          },
+          {
+            "card": "Plains",
+            "label": "p4"
+          },
+          {
+            "card": "Plains",
+            "label": "p5"
+          },
+          {
+            "card": "Plains",
+            "label": "p6"
+          },
+          {
+            "card": "Plains",
+            "label": "p7"
+          },
+          {
+            "card": "Thragtusk",
+            "label": "mine"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Look at Me, I'm the DCI",
+            "label": "dci"
+          },
+          {
+            "card": "Thragtusk"
+          }
+        ],
+        "library": [
+          {
+            "card": "Thragtusk"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice",
+        "outsideTheGame": [
+          {
+            "key": "Thragtusk",
+            "value": 2
+          },
+          {
+            "key": "Hill Giant",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Thragtusk",
+            "label": "token",
+            "token": true
+          }
+        ],
+        "exile": [
+          {
+            "card": "Thragtusk"
+          },
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Thragtusk"
+          },
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Thragtusk"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Thragtusk"
+          }
+        ],
+        "name": "bob",
+        "outsideTheGame": [
+          {
+            "key": "Thragtusk",
+            "value": 1
+          },
+          {
+            "key": "Hill Giant",
+            "value": 1
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Look at Me, I'm the DCI bans Thragtusk: each one in any zone or sideboard is gone, nothing sees one leave, and a token copy stays",
+  "final": [
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "alice",
+        "zone": "Library"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "bob",
+        "zone": "Library"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "bob",
+        "zone": "Exile"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thragtusk",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Beast Token",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          [
+            "Hill Giant",
+            1
+          ]
+        ],
+        "of": "OutsideTheGame",
+        "player": "alice"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          [
+            "Hill Giant",
+            1
+          ]
+        ],
+        "of": "OutsideTheGame",
+        "player": "bob"
+      }
+    },
+    {
+      "Count": {
+        "card": "Hill Giant",
+        "count": 1,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Hill Giant",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Hill Giant",
+        "count": 1,
+        "player": "bob",
+        "zone": "Exile"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Island",
+          "Island#2",
+          "Island#3"
+        ],
+        "of": "Zone",
+        "player": "alice",
+        "zone": "Library"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Island#4",
+          "Island#5",
+          "Island#6"
+        ],
+        "of": "Zone",
+        "player": "bob",
+        "zone": "Library"
+      }
+    }
+  ],
+  "note": "No Beast comes of the Thragtusk on the battlefield: it did not move to another zone, nor did its owner leave (CR 603.6c). The token is the ruling of 2020-02-29. Hill Giant shows each zone keeps the rest.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p1",
+            "$p2",
+            "$p3",
+            "$p4",
+            "$p5",
+            "$p6",
+            "$p7"
+          ],
+          "object": "$dci"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Thragtusk"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

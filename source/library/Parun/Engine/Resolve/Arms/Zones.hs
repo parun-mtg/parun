@@ -57,6 +57,7 @@ import qualified Parun.Engine.Plot as Plot
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Common as Common
@@ -191,6 +192,7 @@ import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RepeatPicks as RepeatPicks
@@ -966,6 +968,15 @@ removeCommanderDamage resolution (RemoveCommanderDamage.MkRemoveCommanderDamage 
   State.modify' $ \gs ->
     let identities = foldMap (\oid -> Commander.commandersWithLastKnown oid gs) (Slots.objectRefObjects resolution gs commanders)
      in Foldable.foldr (Commander.forgetDamage identities) gs (Slots.playerRefPlayers resolution gs from)
+
+-- Un-cards (Parun.Engine.Removal).
+removeFromGame :: Resolution.Resolution -> RemoveFromGame.RemoveFromGame -> Game.Type.Game ()
+removeFromGame resolution removal = case removal of
+  RemoveFromGame.Objects ref -> State.modify' (\gs -> Removal.removeObjects (Slots.objectRefObjects resolution gs ref) gs)
+  RemoveFromGame.ChosenName -> State.modify' (\gs -> Removal.ban (Set.fromList (Common.chosenNames resolution gs)) gs)
+  RemoveFromGame.FromSideboard whose count -> do
+    gs <- State.get
+    Foldable.for_ (Common.apnapPlayersOf whose resolution gs) (Removal.fromSideboard (Resolution.controller resolution) count)
 
 -- CR 702.143d. The payload's reduction is cashed against the exiled card's own
 -- mana cost once, as this effect resolves.

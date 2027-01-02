@@ -540,6 +540,7 @@ import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -1452,6 +1453,10 @@ effectChildren c effect = case effect of
   Effect.WinGame who -> fmap Effect.WinGame (onPlayer c who)
   Effect.ResetCommanderTax who -> fmap Effect.ResetCommanderTax (onPlayer c who)
   Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) -> fmap Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage <$> onObjectRef c commanders <*> onPlayer c from)
+  Effect.RemoveFromGame removal -> fmap Effect.RemoveFromGame $ case removal of
+    RemoveFromGame.Objects ref -> fmap RemoveFromGame.Objects (onObjectRef c ref)
+    RemoveFromGame.ChosenName -> pure removal
+    RemoveFromGame.FromSideboard owner count -> fmap (\rewritten -> RemoveFromGame.FromSideboard rewritten count) (onPlayer c owner)
   Effect.DrawGame -> pure effect
   Effect.ReverseTurnOrder -> pure effect
   Effect.RedistributeLifeTotals -> pure effect

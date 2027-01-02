@@ -55,7 +55,6 @@ section 6 says what is out of scope and why.
 | Autograph Book | UNF | Impossible | People outside the game |  |
 | Avatar of Me | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Awoken Nephilim | UNK | Not yet | A name or a number chosen in deck building and written on the card | #16705 |
-| AWOL | UND, UNH | Not yet | A place a card goes to that no effect returns it from | #16630 |
 | Axe of the Warmonger | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Azra Matchthrower | UNK | Not yet | Battlebond, soulbond with a battle | #16705 |
 | Bad Ass | UNH | Impossible | What a player says, does, knows or is |  |
@@ -310,7 +309,6 @@ section 6 says what is out of scope and why.
 | It That Gets Left Hanging | UST | Impossible | People outside the game |  |
 | Item Crate | UNK | Not yet | Tokens with no card type | #16714 |
 | Jermane, Pride of the Circus | UNF | Impossible | Its art |  |
-| Jester's Sombrero | UGL | Not yet | Sideboard cards removed for the whole match | #16630 |
 | Jiffy, Vehicle Repairer | UNK | Not yet | Spells cast with jump-start that aren't exiled | #16714 |
 | Joven and Chandler (Unknown Event) | UNK | Not yet | A name another card has, which `Parun.Registry` refuses | #16663 |
 | Juggletron | UNF | Impossible | Its art |  |
@@ -345,7 +343,6 @@ section 6 says what is out of scope and why.
 | Log Flume | UNF | Not yet | Creatures "in a log" until end of turn | #16718 |
 | Lona, Tracker of the Known | UNK | Not yet | How many different English-language releases a card was printed in | #16727 |
 | Look at Me, I'm R&D | UND, UNH | Not yet | A number changed everywhere in the text of every card | #16631 |
-| Look at Me, I'm the DCI | UGL, UND | Not yet | A card banned for the rest of the match | #16630 |
 | Loopy Lobster | CMB1, CMB2 | Not yet | Four-faced, stages with their own size and abilities that advance as it becomes tapped | #16663 |
 | Loose Lips | UNH | Impossible | What a player says, does, knows or is |  |
 | Lord of Atlanta | UNK | Not yet | Whether a card is a playtest card, which neither card data nor a filter records (Fear of the Unknown on #16714 wants the same) | #16727 |

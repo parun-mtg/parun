@@ -31,6 +31,9 @@ data Series = MkSeries
     -- | Each seat's deck list as the match started, by seat order, which a
     -- rematch deals again.
     began :: [Text.Text],
+    -- | Those lists less the cards removed from the match since (CR 100.6a,
+    -- Parun.Play.Removed), which its players' sideboarding is held to.
+    started :: [Text.Text],
     -- | Whether the players have yet to sideboard for the next game
     -- (Parun.Play.Sideboarding).
     sideboards :: Bool
@@ -47,7 +50,7 @@ data Outcome
 
 -- | A match with no game played, between these deck lists.
 new :: [Text.Text] -> Series
-new lists = MkSeries Seq.empty Nothing lists False
+new lists = MkSeries Seq.empty Nothing lists lists False
 
 -- | The match as another browser is told it: its games so far, and neither
 -- player's deck nor who chooses next.
@@ -61,6 +64,7 @@ codec =
       <$> Fields.required "winners" (Common.seq (Common.maybe Codec.PlayerId.codec)) winners
       <*> Fields.required "chooser" (Common.maybe Codec.PlayerId.codec) chooser
       <*> Fields.required "began" (Common.list Common.text) began
+      <*> Fields.required "started" (Common.list Common.text) started
       <*> Fields.required "sideboards" Common.boolean sideboards
 
 -- | The games a match is won with (CR 100.6a).

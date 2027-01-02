@@ -370,6 +370,7 @@ import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireAttack as RequireAttack
@@ -1954,6 +1955,10 @@ effectObjectRefs effect =
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
+        Effect.RemoveFromGame x -> case x of
+          RemoveFromGame.Objects ref -> read_ [ref]
+          RemoveFromGame.ChosenName -> []
+          RemoveFromGame.FromSideboard {} -> []
         Effect.DrawGame {} -> []
         Effect.ReverseTurnOrder {} -> []
         Effect.RedistributeLifeTotals -> []

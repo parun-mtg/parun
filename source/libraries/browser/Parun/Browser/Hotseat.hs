@@ -121,7 +121,9 @@ data Start
 -- back through `retract`; each clock as it starts to `keepRunning`; the seat
 -- each prompt asks to `decides` first. Once over, `tell` is given each seat's and spectator's ending, and the
 -- `others`, as it is ready to play, what they may do to it (Running).
-game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Stops.Stops -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] (Ending.Played, Maybe PlayerId.PlayerId))
+-- Answers how it ended, the seat drawn to choose who played first, and the
+-- game as it was last.
+game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Stops.Stops -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] (Ending.Played, Maybe PlayerId.PlayerId, Maybe GameState.GameState))
 game page registry cards table levelRef bots start clock hosted goldfish others locals seed stored running kept retract keepRunning decides tell leave = do
   begun <- IORef.readIORef (seating others)
   let host = Link.hostSeat hosted
@@ -147,7 +149,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
   latestRef <- IORef.newIORef Nothing
   -- Why the replies stored no longer make the game they were kept from.
   strayedRef <- IORef.newIORef Nothing
-  keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> maybe (Right (Ending.MkAbandoned, Nothing)) (Left . pure) <$> IORef.readIORef strayedRef) $ do
+  keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> maybe (Right (Ending.MkAbandoned, Nothing, Nothing)) (Left . pure) <$> IORef.readIORef strayedRef) $ do
     -- The game's format, and how it is played from there: its outcome and
     -- the scenario a game dealt here replays as.
     ready <- case start of
@@ -522,7 +524,10 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
             -- no seat's side.
             shared = Foldable.elem Link.MkHandedOver locals
         tell endingFor (\viewpoint -> Link.withheld . endingOf (Seating.wiredNaming final) Nothing viewpoint False outcome)
-        pure . Right . flip (,) picked . Ending.MkFinished . maybe id (\(verdict, why) ending -> ending {Ending.verdict = verdict, Ending.said = why}) judged $ case (watching, host) of
+        latest <- IORef.readIORef latestRef
+        -- A game that stopped as a player left ended as the last decision found it.
+        let last' = Foldable.asum [either (const Nothing) (Just . snd) reached, fmap (\(_, gs, _) -> gs) latest]
+        pure . Right . (\ended -> (ended, picked, last')) . Ending.MkFinished . maybe id (\(verdict, why) ending -> ending {Ending.verdict = verdict, Ending.said = why}) judged $ case (watching, host) of
           (Nothing, Just seat) -> endingAs (if shared then Nothing else Just seat) seat
           _ -> endingOf called Nothing (maybe Viewpoint.Public Spectator.level watching) False outcome (maybe Ending.unseen Spectator.seen watching)
 
