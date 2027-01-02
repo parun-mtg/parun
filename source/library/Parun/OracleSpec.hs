@@ -314,7 +314,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "render answers only for as many faces as the layout has" $ do
     Spec.assertEq s Nothing (Oracle.render (card Layout.Normal [[Keyword.Flying], [Keyword.Flying]]))
     Spec.assertEq s Nothing (Oracle.render (card Layout.Split [[Keyword.Flying]]))
-    Foldable.for_ [Layout.Split, Layout.Room, Layout.Flip, Layout.Adventure, Layout.Omen, Layout.Preparation, Layout.Transforming, Layout.ModalDoubleFaced] $ \layout ->
+    Foldable.for_ [Layout.Split, Layout.Room Nothing, Layout.Flip, Layout.Adventure, Layout.Omen, Layout.Preparation, Layout.Transforming, Layout.ModalDoubleFaced] $ \layout ->
       Spec.assertEqWith s (show layout) (Just (Text.pack "Flying\n//\nVigilance")) (Oracle.render (card layout [[Keyword.Flying], [Keyword.Vigilance]]))
     let meld = Layout.Meld (CardName.MkCardName (Text.pack "Shock"))
     Spec.assertEq s (Just (Text.pack "Flying")) (Oracle.render (card meld [[Keyword.Flying]]))

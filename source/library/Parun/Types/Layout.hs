@@ -6,6 +6,7 @@
 module Parun.Types.Layout where
 
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.RoomHalf as RoomHalf
 
 data Layout
   = -- | A card with exactly one face.
@@ -17,7 +18,9 @@ data Layout
     -- Its locked halves are SUBTRACTED from CR 709.4's combined view
     -- (Parun.Engine.Card.roomFace). LEFT and RIGHT are Parun.Types.Card.faces'
     -- printed order (CR 709.5d).
-    Room
+    --
+    -- Given a half, a copy of that one alone, its only face (CR 709.5b).
+    Room (Maybe RoomHalf.RoomHalf)
   | -- | CR 710.1: a flip card. FIRST face normal, the rest alternative (CR 710.1a).
     --
     -- Flipping is a change of STATUS (CR 110.5), not a way of casting. The

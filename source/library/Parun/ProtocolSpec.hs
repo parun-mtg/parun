@@ -467,7 +467,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "library cards" (field "order" (offerOf (Prompt.ArrangeLibraryCards alice S.alice [o9, o11]))) both
     Spec.assertEqWith s "library arrivals, beside their end" (fmap (\key -> field key (offerOf arrivals)) ["end", "order"]) [Just (R.Text (Text.pack "Bottom")), both]
     Spec.assertEqWith s "timestamps" (field "order" (offerOf (Prompt.OrderTimestamps alice S.alice [o9, o11]))) both
-    Spec.assertEqWith s "mana activations" (field "order" (offerOf (Prompt.OrderManaActivations alice S.alice [o9, o11]))) both
+    Spec.assertEqWith s "mana activations" (field "order" (offerOf (Prompt.OrderActivations alice S.alice [o9, o11]))) both
     Spec.assertEqWith s "entries" (field "order" (offerOf (Prompt.OrderEntries alice S.alice [o9, o11]))) both
     Spec.assertEqWith s "CR 508.1j a combat toll's parts, each beside the permanent that taxed" (field "source" (offerOf toll), field "paidFor" (offerOf toll)) (Nothing, both)
     Spec.assertEqWith s "component cards by name, beside their zone" (fmap (\key -> field key (offerOf cards)) ["zone", "order"]) [Just (R.Text (Text.pack "Graveyard")), Just (R.Array (replicate 2 (R.Text (Text.pack "Hill Giant"))))]

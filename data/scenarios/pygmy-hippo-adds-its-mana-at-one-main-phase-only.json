@@ -147,7 +147,7 @@
     {
       "do": {
         "Answer": {
-          "prompt": "OrderManaActivations",
+          "prompt": "OrderActivations",
           "with": [
             2,
             0,

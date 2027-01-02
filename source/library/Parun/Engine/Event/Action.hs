@@ -7,6 +7,7 @@ module Parun.Engine.Event.Action where
 import qualified Control.Monad as Monad
 import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Core as Core
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Game as Game.Type
@@ -20,6 +21,12 @@ import qualified Parun.Types.Settle as Settle
 -- destroy. Anything but a permanent on the battlefield is a no-op.
 sacrifice :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 sacrifice settle pid oid = Monad.void $ Core.sacrificeIn settle SacrificeCause.Ordinary Nothing [(pid, oid)]
+
+-- `sacrifice` paying "Sacrifice this [permanent]" in the cost of its own
+-- ability, which an effect may let a player activate as though they controlled
+-- it (docs/decisions/what-as-though-you-control-them-pays.md).
+sacrificeToActivate :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+sacrificeToActivate settle pid oid = Monad.void $ Core.sacrificeWhere PlayerEffect.activatesAsController settle SacrificeCause.Ordinary Nothing [(pid, oid)]
 
 -- `sacrifice` for a batch that is one PART of a larger simultaneous event whose
 -- board is `asOf` (CR 704.3), so a replacement effect of a permanent the same

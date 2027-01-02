@@ -31,3 +31,15 @@ spec s = Spec.describe s "Parun.Codec.KeptNote" $ do
       KeptNote.codec
       (KeptNote.CreatureTypeOf (SlotName.MkSlotName (Text.pack "became")))
       " {\"type\":\"CreatureTypeOf\",\"value\":\"became\"} "
+  Spec.it s "TwoColors, chosen" $
+    CommonSpec.assertCodec
+      s
+      KeptNote.codec
+      (KeptNote.TwoColors Nothing)
+      " {\"type\":\"TwoColors\"} "
+  Spec.it s "TwoColors, an object's" $
+    CommonSpec.assertCodec
+      s
+      KeptNote.codec
+      (KeptNote.TwoColors (Just (SlotName.MkSlotName (Text.pack "thatSpell"))))
+      " {\"type\":\"TwoColors\",\"value\":\"thatSpell\"} "

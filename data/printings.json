@@ -20007,6 +20007,7 @@
       "57": {"card":"Lightning Colt","rarity":"rare","marks":"p"},
       "95": {"card":"Louvaq, the Aberrant","rarity":"rare","marks":"rp"},
       "58": {"card":"Mana Abundance","rarity":"rare","marks":"p"},
+      "107": {"card":"Mirrored Lotus","rarity":"rare","marks":"rp"},
       "118": {"card":"Noxious Bayou","rarity":"rare","marks":"p"},
       "45": {"card":"One with Death","rarity":"rare","marks":"p"},
       "82": {"card":"Patient Turtle","rarity":"rare","marks":"p"},
@@ -20086,6 +20087,7 @@
       "57": {"card":"Lightning Colt","rarity":"rare","marks":"p"},
       "95": {"card":"Louvaq, the Aberrant","rarity":"rare","marks":"rp"},
       "58": {"card":"Mana Abundance","rarity":"rare","marks":"p"},
+      "107": {"card":"Mirrored Lotus","rarity":"rare","marks":"rp"},
       "118": {"card":"Noxious Bayou","rarity":"rare","marks":"p"},
       "45": {"card":"One with Death","rarity":"rare","marks":"p"},
       "82": {"card":"Patient Turtle","rarity":"rare","marks":"p"},
@@ -70695,8 +70697,11 @@
     },
     "PH19": {
       "4": {"card":"Champions of Archery // Join the Group","rarity":"mythic"},
+      "1": {"card":"Collectigull // Only the Best","rarity":"mythic"},
       "7": {"card":"Fabled Path of Searo Point","rarity":"mythic","marks":"f"},
-      "6": {"card":"The Cinematic Phoenix","rarity":"mythic"}
+      "2": {"card":"Keeper of the Secret Lair","rarity":"mythic"},
+      "6": {"card":"The Cinematic Phoenix","rarity":"mythic"},
+      "3": {"card":"War of the Spark","rarity":"mythic","marks":"r"}
     },
     "PH20": {
       "1": {"card":"Euroakus","rarity":"mythic"},
@@ -70708,7 +70713,8 @@
     },
     "PH22": {
       "2": {"card":"Elusen, the Giving","rarity":"mythic"},
-      "4": {"card":"Svega, the Unconventional","rarity":"mythic"}
+      "4": {"card":"Svega, the Unconventional","rarity":"mythic"},
+      "1": {"card":"Treizeci, Sun of Serra","rarity":"mythic","marks":"ro"}
     },
     "PH23": {
       "1": {"card":"Mr. Monopoly, On the Go","rarity":"mythic"},
@@ -106401,6 +106407,10 @@
       "78": {"card":"Last Voyage of the _____","rarity":"uncommon"},
       "18": {"card":"Leading Performance","marks":"fa"},
       "304": {"card":"Leading Performance","marks":"fba"},
+      "170": {"card":"Lila, Hospitality Hostess","rarity":"mythic","marks":"fa"},
+      "262": {"card":"Lila, Hospitality Hostess","rarity":"mythic","watermark":"set","marks":"ba"},
+      "456": {"card":"Lila, Hospitality Hostess","rarity":"mythic","marks":"fba"},
+      "513": {"card":"Lila, Hospitality Hostess","rarity":"mythic","watermark":"set","marks":"ba"},
       "366": {"card":"Line Cutter","marks":"fb"},
       "80": {"card":"Line Cutter","marks":"f"},
       "146": {"card":"Lineprancers","rarity":"uncommon","marks":"f"},
@@ -106712,6 +106722,7 @@
       "20250622": {"card":"Devoted Temur","rarity":"uncommon","marks":"rp","year":2025},
       "20250610": {"card":"Dialogue Tree","rarity":"uncommon","marks":"p","year":2025},
       "20240208": {"card":"Disguise Agent","rarity":"rare","marks":"p","year":2024},
+      "20230711": {"card":"Dockbreacher","rarity":"rare","marks":"p"},
       "20230209": {"card":"Drake with Set's Mechanic","marks":"rp"},
       "20260517": {"card":"Drop Bear","rarity":"rare","marks":"fp","year":2026},
       "20230202": {"card":"Echoing Echo","rarity":"uncommon","marks":"p"},
@@ -106953,6 +106964,7 @@
       "20250214": {"card":"The Multifaceted Phyrexian","rarity":"rare","marks":"rp","year":2025},
       "20250640": {"card":"The Mysterious Sphere","rarity":"rare","marks":"p","year":2025},
       "20261128": {"card":"The Mystery Booster","rarity":"mythic","marks":"fp","year":2026},
+      "20261105": {"card":"The No Mana Bard","rarity":"rare","marks":"p","year":2026},
       "20241030": {"card":"The Paradise Bird","rarity":"rare","marks":"p","year":2024},
       "20241023": {"card":"The Powerful Dragon","rarity":"rare","marks":"rp","year":2024},
       "20261113": {"card":"The Queen of Wolves","rarity":"rare","marks":"rp","year":2026},
@@ -107389,6 +107401,7 @@
       "77": {"card":"Box of Free-Range Goblins","border":"silver","watermark":"goblinexplosioneers","marks":"f"},
       "78": {"card":"Bumbling Pangolin","border":"silver"},
       "173": {"card":"Buzz Buggy","border":"borderless","watermark":"goblinexplosioneers"},
+      "141": {"card":"Buzzing Whack-a-Doodle","rarity":"uncommon","border":"silver"},
       "28": {"card":"Chipper Chopper","border":"silver","watermark":"orderofthewidget","marks":"r"},
       "104": {"card":"Chittering Doom","rarity":"uncommon","border":"silver","marks":"f"},
       "142": {"card":"Clock of DOOOOOOOOOOOOM!","rarity":"uncommon","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"},

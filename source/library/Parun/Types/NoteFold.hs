@@ -2,10 +2,15 @@
 
 module Parun.Types.NoteFold where
 
--- | How the numbers on one of a player's lists of notes (CR 905.2b) become one.
+import qualified Data.Set as Set
+import qualified Parun.Types.Color as Color
+
+-- | How one of a player's lists of notes (CR 905.2b) becomes a number.
 data NoteFold
-  = -- | Their sum (Cogwork Grinder).
+  = -- | The sum of its numbers (Cogwork Grinder).
     Total
-  | -- | The greatest of them (Lurking Automaton).
+  | -- | The greatest of its numbers (Lurking Automaton).
     Highest
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  | -- | CR 105.1: how many of these colours are on it, or of the colours of the object measured.
+    Colors (Maybe (Set.Set Color.Color))
+  deriving (Eq, Ord, Show)

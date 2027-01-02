@@ -5,15 +5,17 @@
         {
           "type": "LevelUp",
           "value": {
-            "mana": [
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "White"
+            "cost": {
+              "mana": [
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "White"
+                  }
                 }
-              }
-            ]
+              ]
+            }
           }
         }
       ],

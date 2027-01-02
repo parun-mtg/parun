@@ -103,7 +103,7 @@ data Player = MkPlayer
     completedDungeonNames :: Set.Set CardName.CardName,
     -- | CR 905.2b: what this player noted during the draft, by the name of the card noted for.
     draftNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
-    -- | The lists this player keeps for this game, by the name of the card that writes each.
+    -- | The lists this player keeps for this game, by the name its cards write each under.
     --
     -- Public, and begun again by a restart and a subgame (CR 728.1, 730.1b).
     gameNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),

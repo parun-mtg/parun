@@ -48,6 +48,8 @@ import qualified Parun.Codec.TransformRSpec
 import qualified Parun.Codec.TransformRewriteSpec
 import qualified Parun.Codec.TransformTriggerSpec
 import qualified Parun.Codec.TransformedSpec
+import qualified Parun.Codec.TriggerAbilityOfSpec
+import qualified Parun.Codec.TriggerChoiceSpec
 import qualified Parun.Codec.TriggerConditionSpec
 import qualified Parun.Codec.TriggerFrequencySpec
 import qualified Parun.Codec.TriggerLimitSpec
@@ -162,6 +164,8 @@ spec s = do
   Parun.Codec.ToughnessSpec.spec s
   Parun.Codec.TraitSpec.spec s
   Parun.Codec.TransformedSpec.spec s
+  Parun.Codec.TriggerAbilityOfSpec.spec s
+  Parun.Codec.TriggerChoiceSpec.spec s
   Parun.Codec.TriggerConditionSpec.spec s
   Parun.Codec.TriggeredAbilitySourceSpec.spec s
   Parun.Codec.TriggeredAbilitySpec.spec s

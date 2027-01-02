@@ -222,6 +222,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
+import qualified Parun.Types.ManaAccess as ManaAccess
 import qualified Parun.Types.ManaActivation as ManaActivation
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
@@ -6718,7 +6719,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- unpayable spends an activation for nothing (CR 118.3).
   CostComponent.SacrificeThis ->
     Set.member oid (GameState.battlefield gs)
-      && Projection.controllerOf oid gs == Just pid
+      && PlayerEffect.activatesAsController pid oid gs
       && not (ObjectRestriction.cantBeSacrificed oid gs)
   -- CR 118.1 as a cost, control being no rule's doing (`returnCandidates`) but
   -- every printing's.
@@ -6728,7 +6729,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- "grinning ignus that can't be sacrificed still returns for its cost").
   CostComponent.ReturnThis ->
     Set.member oid (GameState.battlefield gs)
-      && Projection.controllerOf oid gs == Just pid
+      && PlayerEffect.activatesAsController pid oid gs
   -- CR 119.4. This component ALONE, which is not CR 118.3's question -- canPay
   -- hands `lifeOwedBy`'s sum to the mana side, and this can only be the weaker
   -- check.
@@ -6852,7 +6853,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   CostComponent.MoveThisFrom move -> case MoveThisFrom.zone move of
     Zone.Battlefield ->
       Set.member oid (GameState.battlefield gs)
-        && Projection.controllerOf oid gs == Just pid
+        && PlayerEffect.activatesAsController pid oid gs
     zone -> case Game.lookupObject oid gs of
       Nothing -> False
       Just obj -> Object.zone obj == zone && Object.owner obj == pid
@@ -6906,14 +6907,14 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- (Event.loyaltyAsToughness), no counter moving.
   CostComponent.AddLoyaltyToThis n ->
     Set.member oid (GameState.battlefield gs)
-      && Projection.controllerOf oid gs == Just pid
+      && PlayerEffect.activatesAsController pid oid gs
       && (n == 0 || Event.loyaltyAsToughness oid CounterKind.Loyalty gs || not (CounterRestriction.prohibited CounterAct.Put oid CounterKind.Loyalty gs))
   -- CR 606.6, over its loyalty, Projection.loyaltyOn. Rule 606.6's "taking into
   -- account any additional costs" is already answered, `plusComponents` having
   -- combined the symbols (CR 606.5).
   CostComponent.RemoveLoyaltyFromThis amount -> payableAnnounced amount $ \n ->
     Set.member oid (GameState.battlefield gs)
-      && Projection.controllerOf oid gs == Just pid
+      && PlayerEffect.activatesAsController pid oid gs
       && Projection.loyaltyOn oid gs >= n
   -- CR 118.3. CR 606.6 is the loyalty-only analogue and is NOT the rule here.
   --
@@ -7149,7 +7150,7 @@ aimingSignature sentences pid oid gs cost =
               effects = Snapshot.playerRowsOf board pid
               questions = PlayerEffect.targetQuestions effects (Just . viewOf) pid gs
               capacity = Mana.supplyCapacity (midPayment manaActivations)
-              borrowed = PlayerEffect.tapForManaGrants effects gs
+              borrowed = PlayerEffect.manaAccessGrants effects gs
               watch = Mana.watchOf board
               readings = Production.readingsOf gs (Just pid)
               -- A route announcing an X is read at X = 0 alone: what it claims is
@@ -8969,7 +8970,7 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
               Nothing -> shut activated
               Just oid -> do
                 start <- State.get
-                (produced, nested, nestedSpent, failed) <- tapForManaWith perform midPayment picked inFlight refused pid oid
+                (produced, nested, nestedSpent, failed) <- tapForManaWith perform midPayment picked inFlight refused False pid oid
                 end <- State.get
                 -- An activation that FAILED reversed itself already
                 -- (payActivation), so it is not one of CR 734.1's to offer
@@ -9342,7 +9343,19 @@ payAssist helper subject sid cost = case Cost.mana cost of
 -- `pid` is the player activating it (CR 602.1a), who need not control the
 -- permanent where the route says any player may (CR 602.1b).
 tapForMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
-tapForMana perform pid oid = fmap (\(produced, _, _, _) -> produced) (tapForManaWith perform id (const False) Set.empty Set.empty pid oid)
+tapForMana perform pid oid = fmap (\(produced, _, _, _) -> produced) (tapForManaWith perform id (const False) Set.empty Set.empty False pid oid)
+
+-- CR 106.12: `tapForMana` of a permanent an instruction has this player tap for
+-- mana, whoever controls it: only its abilities with {T} in the cost.
+tapOthersForMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
+tapOthersForMana perform pid oid = fmap (\(produced, _, _, _) -> produced) (tapForManaWith perform id (const False) Set.empty Set.empty True pid oid)
+
+-- CR 106.12: could an instruction have `pid` tap this permanent for mana? Not
+-- whether the rest of the cost could be paid, which mana an earlier tap adds may.
+mayBeTappedForMana :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mayBeTappedForMana pid oid gs =
+  fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped
+    && Foldable.any (\(cost, _, _, _) -> Foldable.elem CostComponent.TapThis (Cost.components cost)) (Production.manaRoutesOfGiven (Just pid) (Projection.project oid gs) oid gs)
 
 -- The same activation carrying the abilities already mid-activation (CR
 -- 605.3c): the route CHOSEN here joins the set before its cost opens a window
@@ -9359,8 +9372,11 @@ tapForMana perform pid oid = fmap (\(produced, _, _, _) -> produced) (tapForMana
 -- paid. Its second and third are what CR 734.1 reads of the activation's own
 -- cost: the nested activations that stand (`payActivation`) and the mana it
 -- took from the pool.
-tapForManaWith :: ManaAbilityPerformer.ManaAbilityPerformer -> (Mana.Capacity -> Mana.Capacity) -> (ObjectId.ObjectId -> Bool) -> Mana.InFlight -> Mana.InFlight -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Bool, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit], Mana.InFlight)
-tapForManaWith perform window singled inFlight refused activator oid = Mana.producing $ do
+--
+-- `instructed` is an instruction to tap the permanent for mana
+-- (`tapOthersForMana`), which asks nobody's control.
+tapForManaWith :: ManaAbilityPerformer.ManaAbilityPerformer -> (Mana.Capacity -> Mana.Capacity) -> (ObjectId.ObjectId -> Bool) -> Mana.InFlight -> Mana.InFlight -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Bool, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit], Mana.InFlight)
+tapForManaWith perform window singled inFlight refused instructed activator oid = Mana.producing $ do
   gs <- State.get
   -- Every route of this permanent, which is what a source with no route left to
   -- choose answers as refused. A FENCE: the offer and the filter below agree,
@@ -9379,8 +9395,10 @@ tapForManaWith perform window singled inFlight refused activator oid = Mana.prod
           -- this permanent offers, rather than one per option.
           board = Snapshot.each gs
           effects = Snapshot.playerRowsOf board controller
-          borrowed = PlayerEffect.tapForManaGrants effects gs oid
-          access option = Mana.routeAccess (Mana.mayTakeRoute (Projection.controllerOf oid gs == Just activator) activator oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option)
+          borrowed = PlayerEffect.manaAccessGrants effects gs oid
+          access option
+            | instructed = Mana.routeAccess (const False) [ManaAccess.Tapping Nothing] (ManaOption.cost option) (ManaOption.ability option)
+            | otherwise = Mana.routeAccess (Mana.mayTakeRoute (Projection.controllerOf oid gs == Just activator) activator oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option)
           permitted = Maybe.isJust . access
           -- And one supply sweep, off which each option costing mana is judged:
           -- a source of any combination of colors has one per combination.
@@ -10035,10 +10053,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.ExertThis -> do
     State.modify' (Event.exert pid Nothing oid)
     pure bindsNothing
-  -- Through Event.sacrifice, the CR 701.21 funnel, and never a direct zone poke:
-  -- a cost payment is a game event.
+  -- Through Event.sacrificeToActivate, the CR 701.21 funnel, and never a direct
+  -- zone poke: a cost payment is a game event.
   CostComponent.SacrificeThis -> do
-    Event.sacrifice (ManaAbilityPerformer.settle perform) pid oid
+    Event.sacrificeToActivate (ManaAbilityPerformer.settle perform) pid oid
     pure (Payment.Paid (Binding.paidObjects Binding.sacrificedBeside (Set.singleton (Recipient.ToObject oid))))
   -- Through Event.changeZone, never a direct zone poke. CR 400.3 is what makes
   -- the bare Zone.Hand right: it is the owner's.

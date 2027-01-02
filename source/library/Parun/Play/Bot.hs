@@ -100,7 +100,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseCombatDamageMeasure _ _ _ measures -> Generator.pick (fmap fst measures)
   Prompt.OrderTriggers _ _ entries -> order entries
   Prompt.OrderTimestamps _ _ objects -> order objects
-  Prompt.OrderManaActivations _ _ objects -> order objects
+  Prompt.OrderActivations _ _ objects -> order objects
   Prompt.OrderEntries _ _ objects -> order objects
   Prompt.OrderComponentCards _ _ _ printings -> order printings
   Prompt.OrderCostComponents _ _ components -> order components
@@ -304,6 +304,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (Asked.prompt asked) (NonEmpty.toList events)
   Prompt.ChooseTurnEffect _ _ _ effects -> indexInto (Asked.prompt asked) (NonEmpty.toList effects)
   Prompt.ChooseTriggeredAbility _ _ _ entries -> indexInto (Asked.prompt asked) (NonEmpty.toList entries)
+  Prompt.ChooseActivatedAbility _ _ _ _ abilities -> indexInto (Asked.prompt asked) (NonEmpty.toList abilities)
   Prompt.ChooseDieResult _ _ _ _ results -> indexInto (Asked.prompt asked) (NonEmpty.toList results)
   Prompt.ChooseEntryOption _ _ _ options -> indexInto (Asked.prompt asked) options
   Prompt.ChooseReplacement _ _ entries -> indexInto (Asked.prompt asked) entries

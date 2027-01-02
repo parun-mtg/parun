@@ -15,6 +15,7 @@ module Parun.Codec.Effect where
 
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Codec.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Codec.AddPhases as AddPhases
 import qualified Parun.Codec.AffectPlayers as AffectPlayers
 import qualified Parun.Codec.Amass as Amass
@@ -160,6 +161,7 @@ import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.Surveil as Surveil
 import qualified Parun.Codec.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Codec.Tap as Tap
+import qualified Parun.Codec.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Codec.TurnFaceDown as TurnFaceDown
 import qualified Parun.Codec.Undesignate as Undesignate
 import qualified Parun.Codec.Untap as Untap
@@ -194,6 +196,7 @@ codec cardCodec abilityCodec =
           Arm.payload "ChangeText" ChangeText.codec Effect.ChangeText (\x -> case x of Effect.ChangeText y -> Just y; _ -> Nothing),
           Arm.payload "AddMana" ManaAddition.codec Effect.AddMana (\x -> case x of Effect.AddMana y -> Just y; _ -> Nothing),
           Arm.payload "ActivateManaAbilities" ActivateManaAbilities.codec Effect.ActivateManaAbilities (\x -> case x of Effect.ActivateManaAbilities y -> Just y; _ -> Nothing),
+          Arm.payload "ActivateWithoutPaying" ActivateWithoutPaying.codec Effect.ActivateWithoutPaying (\x -> case x of Effect.ActivateWithoutPaying y -> Just y; _ -> Nothing),
           Arm.payload "MoveMana" MoveMana.codec Effect.MoveMana (\x -> case x of Effect.MoveMana y -> Just y; _ -> Nothing),
           Arm.payload "Search" Search.codec Effect.Search (\x -> case x of Effect.Search y -> Just y; _ -> Nothing),
           Arm.nullary "ExileAllGraveyards" Effect.ExileAllGraveyards,
@@ -321,7 +324,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
           Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
-          Arm.payload "TriggerAbilityOf" ObjectRef.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
+          Arm.payload "TriggerAbilityOf" TriggerAbilityOf.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
           Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
@@ -413,6 +416,7 @@ tagOf x = case x of
   Effect.ChangeText {} -> "ChangeText"
   Effect.AddMana {} -> "AddMana"
   Effect.ActivateManaAbilities {} -> "ActivateManaAbilities"
+  Effect.ActivateWithoutPaying {} -> "ActivateWithoutPaying"
   Effect.MoveMana {} -> "MoveMana"
   Effect.Search {} -> "Search"
   Effect.ExileAllGraveyards {} -> "ExileAllGraveyards"

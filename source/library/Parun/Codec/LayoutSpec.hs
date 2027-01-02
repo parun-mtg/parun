@@ -12,6 +12,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.RoomHalf as RoomHalf
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Layout" $ do
@@ -33,8 +34,15 @@ spec s = Spec.describe s "Parun.Codec.Layout" $ do
     CommonSpec.assertCodec
       s
       Layout.codec
-      Layout.Room
+      (Layout.Room Nothing)
       " {\"type\":\"Room\"} "
+  -- CR 709.5b.
+  Spec.it s "HalfRoom" $
+    CommonSpec.assertCodec
+      s
+      Layout.codec
+      (Layout.Room (Just RoomHalf.RightHalf))
+      " {\"type\":\"HalfRoom\",\"value\":\"RightHalf\"} "
   -- CR 710.1.
   Spec.it s "Flip" $
     CommonSpec.assertCodec

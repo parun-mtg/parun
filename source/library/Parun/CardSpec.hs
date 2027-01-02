@@ -71,6 +71,7 @@ import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -414,6 +415,7 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeGainR as LifeGainR
@@ -670,6 +672,7 @@ import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 import qualified Parun.Types.TransformTrigger as TransformTrigger
+import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerLimit as TriggerLimit
@@ -2036,7 +2039,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.RunEffects effects)) -> Foldable.toList effects
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.Regenerate rider)) -> Foldable.toList rider
   ReplacementEffect.DestructionR _ -> []
-  ReplacementEffect.TokenR {} -> []
+  ReplacementEffect.TokenR r -> foldMap (\plus -> case plus of TokenPlus.RunEffects _ effects -> Foldable.toList effects; _ -> []) (TokenR.plus r)
   -- The same linked trigger, on the copy a turning face up makes.
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) -> Foldable.toList (AsCopy.whenYouDo asCopy)
   ReplacementEffect.TurnUpR {} -> []
@@ -2410,6 +2413,13 @@ cardBearersOverreach =
 cardPlayerMoveNamesEntrant :: (Surveyable a) => a -> Bool
 cardPlayerMoveNamesEntrant = cardWritesEntriesTrigger $ \e ->
   Foldable.elem (EntriesTrigger.move e) [TriggeringMove.GainingLife, TriggeringMove.Drawing] && EntriesTrigger.entrants e /= Filter.Type.And []
+
+-- Unprinted: EntriesTrigger.tapping on another move than an entry, or beside
+-- EntryTriggering.NoTrigger, neither of which
+-- Parun.Engine.PlayerEffect.entryTappings reads.
+cardTapsForUnreadMove :: (Surveyable a) => a -> Bool
+cardTapsForUnreadMove = cardWritesEntriesTrigger $ \e ->
+  Maybe.isJust (EntriesTrigger.tapping e) && (EntriesTrigger.move e /= TriggeringMove.Entering || EntriesTrigger.triggering e /= EntryTriggering.AnAdditionalTime)
 
 -- Unprinted: a creature attacking (CR 508.3), a permanent leaving the
 -- battlefield (CR 603.6c), a spell cast or copied (CR 601.2i, 707.10), a card
@@ -3734,7 +3744,7 @@ keywordPayloadFilters keyword = case keyword of
   -- into the keyword.
   Keyword.BattleCry -> []
   -- CR 702.107a's payload is a COST, and a cost's Filters are its components'.
-  Keyword.LevelUp cost -> costFilters cost
+  Keyword.LevelUp x -> costFilters (LevelUp.cost x)
   Keyword.Unearth cost -> costFilters cost
   Keyword.Embalm cost -> costFilters cost
   Keyword.Eternalize cost -> costFilters cost
@@ -4165,12 +4175,12 @@ copyOriginalFilters original = case original of
   CopyOriginal.Named _ -> []
   CopyOriginal.ChosenName -> []
   CopyOriginal.Defined _ -> []
-  CopyOriginal.AtRandom _ -> []
+  CopyOriginal.AtRandom {} -> []
 
 -- A copy's reference pick's own Filters, conjureReferenceFilters' reading.
 copyOriginalReferenceFilters :: CopyOriginal.CopyOriginal card -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 copyOriginalReferenceFilters original = case original of
-  CopyOriginal.AtRandom from -> (Unframed, FromReference.filter from) : foldMap quantityFilters (FromReference.amount from)
+  CopyOriginal.AtRandom _ from -> (Unframed, FromReference.filter from) : foldMap quantityFilters (FromReference.amount from)
   CopyOriginal.OfObject _ -> []
   CopyOriginal.Named _ -> []
   CopyOriginal.ChosenName -> []
@@ -4998,6 +5008,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.LoyaltyGrant grant -> [LoyaltyGrant.permanents grant]
   -- CR 602.2's names the permanents it reaches (Piracy's are lands), and CR
   -- 106.6's restriction on the mana names what it may pay for.
+  PlayerEffect.MayActivateAsController permanents -> [permanents]
   PlayerEffect.MayTapForMana grant -> TapForMana.permanents grant : Foldable.concatMap restrictionFilters (Maybe.maybeToList (TapForMana.restriction grant))
   -- CR 701.6a's "a spell or ability", narrowed by the victim's own qualities
   -- exactly as a cost modifier's is (Spider-Punk's is `And []`, Prowling
@@ -5037,7 +5048,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.DrawsFrom _ -> []
   PlayerEffect.TurnOrderReversed -> []
   PlayerEffect.DrawsDuringDrawSteps _ -> []
-  PlayerEffect.EntriesTrigger e -> [EntriesTrigger.entrants e, EntriesTrigger.bearers e]
+  PlayerEffect.EntriesTrigger e -> EntriesTrigger.entrants e : EntriesTrigger.bearers e : Maybe.maybeToList (EntriesTrigger.tapping e)
   PlayerEffect.BearersTrigger e -> [BearersTrigger.bearers e]
   PlayerEffect.ControlledWhileSearching -> []
   PlayerEffect.BlocksFromPiles -> []
@@ -5416,12 +5427,14 @@ damageRewriteFilters rewrite = case rewrite of
 
 -- CR 707.2: the permanent a copying token row names (Mirrormind Crown's
 -- "equipped creature"); a written token's own Filters are the minted object's.
-tokenPlusFilters :: TokenPlus.TokenPlus card -> [Filter.Type.Filter Keyword.Keyword]
+tokenPlusFilters :: TokenPlus.TokenPlus card effect -> [Filter.Type.Filter Keyword.Keyword]
 tokenPlusFilters plus = case plus of
   TokenPlus.One _ -> []
   TokenPlus.ThatMany _ -> []
   TokenPlus.Instead _ -> []
   TokenPlus.InsteadCopies copied -> [copied]
+  -- The effects' own are reached through replacementRewriteEffects.
+  TokenPlus.RunEffects _ _ -> []
 
 scalingFilters :: Scaling.Scaling -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 scalingFilters scaling = case scaling of
@@ -5979,7 +5992,7 @@ manaProductionFilters production = case production of
   ManaProduction.ProducedByTapped -> []
   ManaProduction.InCommanderIdentity -> []
   ManaProduction.Circled -> []
-  ManaProduction.DraftNoted _ -> []
+  ManaProduction.NotedColors _ _ -> []
   ManaProduction.ColorAmong among -> [ColorAmong.among among]
   ManaProduction.ManaCostOf among -> [ManaCostOf.among among]
 
@@ -6098,6 +6111,7 @@ effectFilters effect = case effect of
     KeptNote.Number quantity -> frame Unframed (quantityFilters quantity)
     KeptNote.ChosenName -> []
     KeptNote.CreatureTypeOf _ -> []
+    KeptNote.TwoColors _ -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)
@@ -6113,9 +6127,10 @@ effectFilters effect = case effect of
     VoteChoices.Players _ -> []
   -- Unframed: the filter names permanents on the battlefield, judged by the
   -- ordinary projection.
-  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ f) -> unframed [f]
+  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ f _) -> unframed [f]
   -- No filter: CR 106.13 moves a pool, and a pool is not a set of objects.
   Effect.MoveMana _ -> []
+  Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying cost f) -> unframed (f : costFilters cost)
   -- CR 728.5's exemption is an ObjectRef like every other, and Karn Liberated's
   -- "all non-Aura permanent cards exiled with Karn" states characteristics in it
   -- -- so an empty list here took a Filter a card author writes out of the lint.
@@ -6325,7 +6340,7 @@ effectFilters effect = case effect of
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.TriggerAbilityOf ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.TriggerAbilityOf payload -> frame SourceHostFramed (objectRefFilters (TriggerAbilityOf.ref payload))
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
@@ -8640,6 +8655,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardPlayerMoveNamesEntrant face)) "Teysa Karlov's creature dying is accepted"
     Spec.assertBool s (cardPlayerMoveNamesEntrant (doctoredTo TriggeringMove.GainingLife)) "her creature entrant under GainingLife is rejected"
     Spec.assertBool s (cardPlayerMoveNamesEntrant (doctoredTo TriggeringMove.Drawing)) "her creature entrant under Drawing is rejected"
+  -- Unprinted: a row that taps for additional triggers on another move than an
+  -- entry, or that keeps abilities from triggering.
+  Spec.it s "CR 603.2d no card taps for additional triggers but for an entry" $ do
+    brewer <- S.printingOf s registry "The Fish Brewer"
+    let face = S.combinedFace brewer
+        doctored change =
+          let changed effect = case effect of
+                PlayerEffect.EntriesTrigger e -> PlayerEffect.EntriesTrigger (change e)
+                other -> other
+           in face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = changed (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardTapsForUnreadMove face)) "The Fish Brewer is accepted"
+    Spec.assertBool s (cardTapsForUnreadMove (doctored (\e -> e {EntriesTrigger.move = TriggeringMove.Attacking}))) "tapping for an attack's triggers is rejected"
+    Spec.assertBool s (cardTapsForUnreadMove (doctored (\e -> e {EntriesTrigger.triggering = EntryTriggering.NoTrigger}))) "tapping for no trigger is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardTapsForUnreadMove . snd) pool)) []
   -- Unprinted: an attack, a leaving, a cast, a draw, a turning face up or
   -- damage that doesn't cause abilities to trigger: the corpus half.
   Spec.it s "CR 508.3 / 603.6c / 601.2i / 121.1 / 708.8 / 120.3 no card keeps an attack, a leaving, a cast, a draw, a turning face up or damage from causing abilities to trigger" $ do
