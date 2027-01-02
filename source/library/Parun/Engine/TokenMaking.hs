@@ -209,6 +209,7 @@ createsToken effect = case effect of
   Effect.ChangeText {} -> False
   Effect.AddMana {} -> False
   Effect.ActivateManaAbilities {} -> False
+  Effect.ActivateWithoutPaying {} -> False
   Effect.MoveMana {} -> False
   Effect.Search {} -> False
   Effect.ExileAllGraveyards {} -> False

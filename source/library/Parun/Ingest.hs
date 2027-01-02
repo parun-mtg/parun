@@ -120,7 +120,7 @@ printedFaces value = do
       let has subtype = Foldable.any (\(face, _, _) -> Foldable.elem subtype (TypeLine.subtypes (Face.typeLine face))) faces
       kind <- case Text.unpack named of
         -- CR 709.5: a Room is a split card whose halves share a type line.
-        "split" -> Right (if has (Subtype.Listed ListedSubtype.Room) then Layout.Room else Layout.Split)
+        "split" -> Right (if has (Subtype.Listed ListedSubtype.Room) then Layout.Room Nothing else Layout.Split)
         -- CR 702.127a: aftermath is a keyword of an ordinary split card's half.
         "aftermath" -> Right Layout.Split
         "flip" -> Right Layout.Flip

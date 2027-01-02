@@ -56,6 +56,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layer as Layer
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
@@ -898,8 +899,12 @@ sidesOf texts catalog o = do
   under <- traverse (traverse (\n -> fmap ((,) n) (Catalog.cardNamed catalog n))) (Foldable.toList (ObjectView.merged o))
   -- Every face printed on the card, those it shows first: a double-faced
   -- card's other face, a flip card's other half and an adventure are on the
-  -- card for anyone who sees it to read.
-  let every = Foldable.concatMap (Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
+  -- card for anyone who sees it to read. A copy of one half of a Room has no
+  -- other door (CR 709.5b).
+  let every = filter (\f -> Foldable.all (== Face.name f) lone) (Foldable.concatMap (Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked)))
+      lone = case fmap (\card -> (Card.layout card, Card.faces card)) room of
+        Just (Layout.Room (Just _), half :| _) -> Just (Face.name half)
+        _ -> Nothing
       (shown, others) = List.partition (\f -> Set.member (Face.name f) names) every
       faces = shown <> others
       -- The characteristics the names came from (Wording.cardNames), and

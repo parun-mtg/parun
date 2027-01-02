@@ -230,7 +230,7 @@ referenceViews card =
         Layout.ModalDoubleFaced -> backs
         Layout.Normal -> []
         Layout.Split -> []
-        Layout.Room -> []
+        Layout.Room _ -> []
         -- CR 710.2 / 716.4 / 721.4 / 723.4: the inset or flipped half is no
         -- characteristic of the card where the reference holds it.
         Layout.Flip -> []
@@ -251,7 +251,7 @@ combinedFaces card = case Card.layout card of
   Layout.Split -> Card.faces card
   -- CR 709.4 again: off the battlefield a Room has no unlocked designations (CR
   -- 709.5c), so nothing is taken back out. See roomFace below.
-  Layout.Room -> Card.faces card
+  Layout.Room _ -> Card.faces card
   -- CR 710.2: the normal half. The ALTERNATIVE half is reached only through
   -- Object.flipped, a status (CR 110.5) rather than a chosen face, which
   -- Parun.Engine.Game.resolveFaceFor reads (`flippedFace` below).
@@ -294,7 +294,7 @@ flippedFace card =
    in case Card.layout card of
         Layout.Normal -> Nothing
         Layout.Split -> Nothing
-        Layout.Room -> Nothing
+        Layout.Room _ -> Nothing
         Layout.Flip -> case NonEmpty.tail (Card.faces card) of
           [] -> Nothing
           alternative : _ ->
@@ -331,7 +331,7 @@ prepareFace :: Card.Card -> Maybe (Face.Face Card.Card)
 prepareFace card = case Card.layout card of
   Layout.Normal -> Nothing
   Layout.Split -> Nothing
-  Layout.Room -> Nothing
+  Layout.Room _ -> Nothing
   Layout.Flip -> Nothing
   Layout.Adventure -> Nothing
   Layout.Omen -> Nothing
@@ -348,7 +348,7 @@ alternativeSpellFace :: Card.Card -> Maybe (Face.Face Card.Card)
 alternativeSpellFace card = case Card.layout card of
   Layout.Normal -> Nothing
   Layout.Split -> Nothing
-  Layout.Room -> Nothing
+  Layout.Room _ -> Nothing
   Layout.Flip -> Nothing
   Layout.Adventure -> Maybe.listToMaybe (NonEmpty.tail (Card.faces card))
   Layout.Omen -> Maybe.listToMaybe (NonEmpty.tail (Card.faces card))
@@ -571,7 +571,7 @@ castableFaces card = case Card.layout card of
   Layout.Split -> NonEmpty.toList (Card.faces card)
   -- CR 709.3. CR 709.5b's exception to CR 709.3b is about what the spell still
   -- HAS, not about what may be cast.
-  Layout.Room -> NonEmpty.toList (Card.faces card)
+  Layout.Room _ -> NonEmpty.toList (Card.faces card)
   -- CR 710.1b: the alternative characteristics apply only to a flipped permanent.
   Layout.Flip -> [NonEmpty.head (Card.faces card)]
   -- CR 716.3. WHICH of them a given zone allows is Parun.Engine.Cast's to read:
@@ -747,7 +747,7 @@ landFaces card =
         Layout.Split -> byDefault
         -- No Room prints a land in its shared type line; one that did would want
         -- the arm castableFaces has.
-        Layout.Room -> byDefault
+        Layout.Room _ -> byDefault
         Layout.Flip -> byDefault
         Layout.Adventure -> byDefault
         Layout.Omen -> byDefault
@@ -773,7 +773,7 @@ staysWhenPutOntoBattlefield :: Card.Card -> Bool
 staysWhenPutOntoBattlefield card = case Card.layout card of
   Layout.Normal -> False
   Layout.Split -> False
-  Layout.Room -> False
+  Layout.Room _ -> False
   Layout.Flip -> False
   Layout.Adventure -> False
   Layout.Omen -> False
@@ -799,7 +799,7 @@ backFace card =
    in case Card.layout card of
         Layout.Normal -> Nothing
         Layout.Split -> Nothing
-        Layout.Room -> Nothing
+        Layout.Room _ -> Nothing
         -- CR 710.1: a flip card has a normal Magic card back.
         Layout.Flip -> Nothing
         Layout.Adventure -> Nothing
@@ -836,7 +836,7 @@ turnedOver :: Maybe CardName.CardName -> Card.Card -> Maybe CardName.CardName
 turnedOver mName card = case Card.layout card of
   Layout.Normal -> Nothing
   Layout.Split -> Nothing
-  Layout.Room -> Nothing
+  Layout.Room _ -> Nothing
   -- CR 701.27d. Flipping is a change of status (CR 110.5, CR 710.2), which
   -- Parun.Engine.Game.flipsOver answers for.
   Layout.Flip -> Nothing
@@ -879,7 +879,7 @@ enteringFace card shown = case Card.layout card of
   Layout.Split -> Nothing
   -- CR 709.5d: spent on Object.unlockedHalves rather than on Object.face, since a
   -- Room shows both halves at once (CR 709.5c).
-  Layout.Room -> shown
+  Layout.Room _ -> shown
   Layout.Flip -> Nothing
   Layout.Adventure -> Nothing
   Layout.Omen -> Nothing
@@ -909,7 +909,7 @@ manaCostFace card live = case Card.layout card of
   Layout.Split -> live
   -- For a Room permanent, roomFace's subtracted view: CR 709.5 takes a locked
   -- half's MANA COST away too.
-  Layout.Room -> live
+  Layout.Room _ -> live
   -- For a flipped permanent, `flippedFace` above, already carrying the NORMAL
   -- half's mana cost (CR 710.1c).
   Layout.Flip -> live
@@ -932,7 +932,7 @@ hasSharedTypeLine :: Card.Card -> Bool
 hasSharedTypeLine card = case Card.layout card of
   Layout.Normal -> False
   Layout.Split -> False
-  Layout.Room -> True
+  Layout.Room _ -> True
   Layout.Flip -> False
   Layout.Adventure -> False
   Layout.Omen -> False
@@ -947,7 +947,7 @@ isDoubleFaced :: Card.Card -> Bool
 isDoubleFaced card = case Card.layout card of
   Layout.Normal -> False
   Layout.Split -> False
-  Layout.Room -> False
+  Layout.Room _ -> False
   Layout.Flip -> False
   Layout.Adventure -> False
   Layout.Omen -> False
@@ -971,7 +971,7 @@ refusesFaceDown :: Card.Card -> Bool
 refusesFaceDown card = case Card.layout card of
   Layout.Normal -> False
   Layout.Split -> False
-  Layout.Room -> False
+  Layout.Room _ -> False
   Layout.Flip -> False
   Layout.Adventure -> False
   Layout.Omen -> False
@@ -1014,33 +1014,53 @@ unlockedFaces :: Set.Set RoomHalf.RoomHalf -> Card.Card -> [Face.Face Card.Card]
 unlockedFaces unlocked card = fmap snd (filter fst (NonEmpty.toList (withOpenness unlocked card)))
 
 -- CR 709.5c: each half of the card beside whether its designation is among
--- `unlocked`, in printed order -- the first half is the left one. A face past
--- the second has no position CR 709.5c names, so it is never unlocked.
+-- `unlocked`, in printed order. A face past the second has no position CR
+-- 709.5c names, so it is never unlocked.
 withOpenness :: Set.Set RoomHalf.RoomHalf -> Card.Card -> NonEmpty.NonEmpty (Bool, Face.Face Card.Card)
 withOpenness unlocked card =
   NonEmpty.zipWith
     (\position face -> (maybe False (\x -> Set.member x unlocked) position, face))
-    (NonEmpty.prependList (fmap Just [minBound .. maxBound]) (NonEmpty.repeat Nothing))
+    (NonEmpty.prependList (fmap Just (halfPositions card)) (NonEmpty.repeat Nothing))
     (Card.faces card)
+
+-- CR 709.5: the positions this card's faces stand in, in printed order: the
+-- first half is the left one. Which half it is in is among a lone half's
+-- copiable values.
+halfPositions :: Card.Card -> [RoomHalf.RoomHalf]
+halfPositions card = case Card.layout card of
+  Layout.Room (Just half) -> [half]
+  _ -> [minBound .. maxBound]
+
+-- CR 709.5: this card's halves beside their positions.
+halvesByPosition :: Card.Card -> [(RoomHalf.RoomHalf, Face.Face Card.Card)]
+halvesByPosition card = zip (halfPositions card) (NonEmpty.toList (Card.faces card))
+
+-- CR 709.5b: this card's half of the name and nothing of the other, still in
+-- its own position. Nothing for a name it has no such half for.
+halfAlone :: CardName.CardName -> Card.Card -> Maybe Card.Card
+halfAlone name card = do
+  Monad.guard (hasSharedTypeLine card)
+  (half, face) <- Foldable.find ((== name) . Face.name . snd) (halvesByPosition card)
+  Just card {Card.layout = Layout.Room (Just half), Card.faces = NonEmpty.singleton face}
 
 -- CR 709.5c: the positions of this card's halves NOT among `unlocked`.
 lockedPositions :: Set.Set RoomHalf.RoomHalf -> Card.Card -> Set.Set RoomHalf.RoomHalf
 lockedPositions unlocked card =
   Set.fromList
-    (fmap fst (filter (\(position, _) -> not (Set.member position unlocked)) (zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)))))
+    (fmap fst (filter (\(position, _) -> not (Set.member position unlocked)) (halvesByPosition card)))
 
 -- CR 709.5c. halfPositionOf below's inverse.
 halfNameAt :: RoomHalf.RoomHalf -> Card.Card -> Maybe CardName.CardName
 halfNameAt position card =
   Maybe.listToMaybe
-    (fmap (\(_, face) -> Face.name face) (filter (\(at, _) -> at == position) (zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)))))
+    (fmap (\(_, face) -> Face.name face) (filter (\(at, _) -> at == position) (halvesByPosition card)))
 
 -- CR 709.5c: how an unlock or a lock -- chosen by the half's name (CR 709.4a) --
 -- becomes a designation.
 halfPositionOf :: CardName.CardName -> Card.Card -> Maybe RoomHalf.RoomHalf
 halfPositionOf name card =
   Maybe.listToMaybe
-    (fmap fst (filter (\(_, face) -> Face.name face == name) (zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)))))
+    (fmap fst (filter (\(_, face) -> Face.name face == name) (halvesByPosition card)))
 
 -- CR 709.4a / 709.5: the names a Room permanent has -- one per UNLOCKED door.
 -- None with both doors shut: an empty set, and never the empty name Face.name

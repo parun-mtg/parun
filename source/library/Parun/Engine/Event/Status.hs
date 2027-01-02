@@ -291,9 +291,9 @@ lockHalf oid half =
 -- Room that gains both designations at once fires once"). Computed AT THE WRITE:
 -- by the time a trigger is matched the board has moved on.
 --
--- ALL the halves must be unlocked (CR 709.5c). False for a card with no shared
--- type line, which has no halves (CR 709.5), and for no card at all.
+-- BOTH designations, which a copy of one half never gets. False for a card with
+-- no shared type line, which has no halves (CR 709.5), and for no card at all.
 fullyUnlockedAfter :: Set.Set RoomHalf.RoomHalf -> Maybe Card.Type.Card -> Bool
 fullyUnlockedAfter halves card = case card of
   Nothing -> False
-  Just c -> Card.hasSharedTypeLine c && Foldable.all fst (Card.withOpenness halves c)
+  Just c -> Card.hasSharedTypeLine c && Foldable.all (\half -> Set.member half halves) [minBound .. maxBound]

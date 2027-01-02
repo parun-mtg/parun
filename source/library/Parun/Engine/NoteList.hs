@@ -3,8 +3,11 @@
 -- | CR 905.2b: reading the lists of notes a player keeps.
 module Parun.Engine.NoteList where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.NotePeriod as NotePeriod
@@ -18,3 +21,9 @@ notesOn players pid (NoteList.MkNoteList card during) =
         NotePeriod.Draft -> Player.draftNotes
         NotePeriod.Game -> Player.gameNotes
    in maybe Seq.empty (Map.findWithDefault Seq.empty card . lists) (Map.lookup pid players)
+
+-- | The colours on this player's list.
+colorsOn :: Map.Map PlayerId.PlayerId Player.Player -> PlayerId.PlayerId -> NoteList.NoteList -> Set.Set Color.Color
+colorsOn players pid list = Set.fromList $ do
+  DraftNote.Color color <- Foldable.toList (notesOn players pid list)
+  pure color

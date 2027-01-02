@@ -11,6 +11,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.TokenR as TokenR
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Card as Card
@@ -33,7 +34,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TokenR" $ do
-  let codec = TokenR.codec Card.codec
+  let codec = TokenR.codec Card.codec Common.natural
   -- CR 614.16: Doubling Season doubles the tokens you create.
   Spec.it s "MkTokenR" $
     CommonSpec.assertCodec
@@ -132,6 +133,20 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
           }
       )
       " {\"matching\":{\"whose\":{\"type\":\"You\"},\"firstEachTurn\":true},\"plus\":{\"type\":\"InsteadCopies\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"optional\":true} "
+  -- CR 614.1a: Dockbreacher, past the first each turn. (the effect codec is a stand-in)
+  Spec.it s "effects run in place of tokens past the first" $
+    CommonSpec.assertCodec
+      s
+      codec
+      ( TokenR.MkTokenR
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.Opponent, TokenPattern.whose = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
+            TokenR.scaling = Nothing,
+            TokenR.plus = Just (TokenPlus.RunEffects 1 (Seq.fromList [7])),
+            TokenR.underYourControl = False,
+            TokenR.optional = False
+          }
+      )
+      " {\"matching\":{\"creator\":{\"type\":\"Opponent\"}},\"plus\":{\"type\":\"RunEffects\",\"value\":{\"beyond\":1,\"effects\":[7]}}} "
 
 -- A one-face creature token with every other field at the value
 -- Parun.Codec.Face's decoder defaults it to; Parun.Codec.CardSpec's bareFace.

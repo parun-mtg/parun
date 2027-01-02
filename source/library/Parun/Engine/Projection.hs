@@ -166,6 +166,8 @@ import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NameInsertion as NameInsertion
 import qualified Parun.Types.NameSource as NameSource
+import qualified Parun.Types.NoteFold as NoteFold
+import qualified Parun.Types.NoteTally as NoteTally
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -6038,7 +6040,11 @@ quantityReads q = case q of
   -- CR 903.4a: read off the printed cards, which no layer writes.
   Quantity.Type.CommanderColors _ -> Set.empty
   Quantity.Type.CompletedDungeon {} -> Set.empty
-  Quantity.Type.NoteTally {} -> Set.empty
+  Quantity.Type.NoteTally tally -> case NoteTally.fold tally of
+    NoteFold.Total -> Set.empty
+    NoteFold.Highest -> Set.empty
+    NoteFold.Colors (Just _) -> Set.empty
+    NoteFold.Colors Nothing -> Set.singleton Colors
   Quantity.Type.EnteredThisTurn -> Set.empty
   Quantity.Type.PlaneswalkedTo _ -> Set.empty
   Quantity.Type.EnteredFrom _ -> Set.empty
