@@ -53,6 +53,7 @@ import qualified Parun.Codec.PlaneswalkSpec
 import qualified Parun.Codec.PlaneswalkedFromSpec
 import qualified Parun.Codec.PlayAllowanceSpec
 import qualified Parun.Codec.PlayAsCopySpec
+import qualified Parun.Codec.PlayPermissionOriginSpec
 import qualified Parun.Codec.PlaySubgameSpec
 import qualified Parun.Codec.PlayedAsSpec
 import qualified Parun.Codec.PlayedSpec
@@ -126,6 +127,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.PersonaSpec.spec s
   Parun.Codec.PilotSpec.spec s
+  Parun.Codec.PlayPermissionOriginSpec.spec s
   Parun.Codec.PlayedSpec.spec s
   Parun.Codec.PlayoutSpec.spec s
   Parun.Codec.PutIntoZoneTriggerSpec.spec s

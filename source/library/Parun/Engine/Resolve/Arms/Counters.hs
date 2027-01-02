@@ -2058,7 +2058,12 @@ takeExtraTurnArm resolution takeExtraTurn = do
       -- players on a team the same turn gives that team one, so the team's
       -- first player in APNAP order takes the entry (data/scenarios/team's "one
       -- effect gives a team one extra turn").
-      takers = Foldable.foldl' (\kept pid -> if Foldable.any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (Common.apnapPlayersOf (TakeExtraTurn.player takeExtraTurn) resolution gs)
+      --
+      -- CR 101.2: nor a turn withheld from a player (Object.extraTurnsWithheldFrom),
+      -- a teammate's shared one included.
+      withheld = Game.lookupObject (Resolution.resolving resolution) gs >>= Object.extraTurnsWithheldFrom
+      admitted pid = not (Foldable.any (Turn.sharesTurn gs pid) withheld)
+      takers = Foldable.foldl' (\kept pid -> if Foldable.any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (filter admitted $ Common.apnapPlayersOf (TakeExtraTurn.player takeExtraTurn) resolution gs)
   -- CR 500.7: the most recently created turn is taken first, so each taker is
   -- pushed onto the head. Whether the rounds nest inside the APNAP walk is
   -- observable only for an effect giving SEVERAL players SEVERAL turns, which

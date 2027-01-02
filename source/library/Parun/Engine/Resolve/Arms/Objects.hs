@@ -942,6 +942,10 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- ruling, 2019-06-14;
                           -- cr-707-10-a-copy-of-a-spliced-spell-has-the-spliced-text).
                           Object.castGrants = [],
+                          -- CR 707.2: nor is what the offer that cast the
+                          -- spell says of its extra turns
+                          -- (niv-mizzets-diary-s-copy-of-time-walk-copied-by-twincast-gives-the-extra-turn).
+                          Object.extraTurnsWithheldFrom = Nothing,
                           -- CR 123.1: stickers are not copiable.
                           Object.stickers = Seq.empty,
                           -- CR 707.2: face-down status is not copied, though

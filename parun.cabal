@@ -1749,6 +1749,8 @@ library
     Parun.Codec.PlayerViewSpec
     Parun.Codec.Playout
     Parun.Codec.PlayoutSpec
+    Parun.Codec.PlayPermissionOrigin
+    Parun.Codec.PlayPermissionOriginSpec
     Parun.Codec.PlaysLand
     Parun.Codec.PlaysLandSpec
     Parun.Codec.PlaySubgame

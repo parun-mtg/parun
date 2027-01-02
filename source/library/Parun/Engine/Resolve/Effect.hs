@@ -629,6 +629,11 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                         PlayerControl.timestamp = stamp
                       }
               _ -> pure ()
+            -- CR 109.5: the offer's "you" is the caster, whoever controls the
+            -- spell as it resolves
+            -- (niv-mizzets-diary-s-copy-taken-by-commandeer-gives-its-new-controller-an-extra-turn).
+            Monad.when (CastOffer.withoutExtraTurns offer) $
+              State.modify' (\g -> g {GameState.objects = Foldable.foldr (Map.adjust (\o -> o {Object.extraTurnsWithheldFrom = Just caster})) (GameState.objects g) spell})
             pure (maybe (OfferOutcome.Reversed oid name facing (narrows && obligation == CastObligation.Mandatory)) (OfferOutcome.Cast oid) spell)
       case obligation of
         CastObligation.Mandatory -> cast

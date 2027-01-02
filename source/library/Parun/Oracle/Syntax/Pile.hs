@@ -78,6 +78,7 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayAllowance as PlayAllowance
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -299,7 +300,8 @@ permission duration verb ref spending =
         GrantPlayFromExile.upTo = Nothing,
         GrantPlayFromExile.keywords = [],
         GrantPlayFromExile.zone = GrantZone.Exile,
-        GrantPlayFromExile.matching = Filter.And []
+        GrantPlayFromExile.matching = Filter.And [],
+        GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
       }
 
 -- | The scope in which "it", "that card" or "them" is what a slot holds.
