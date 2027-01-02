@@ -48,6 +48,7 @@ offer namer gs action =
         Action.Pass -> ("Pass", [])
         Action.Play oid name -> ("PlayLand", on oid <> foldMap named name)
         Action.Cast oid name facing -> ("Cast", on oid <> named name <> faceDown namer facing)
+        Action.CastAsAnother oid src -> ("CastAsAnother", on oid <> [("under", Reply.encode Reply.object namer src)])
         Action.Activate oid ability ->
           let abilities = Projection.abilitiesOf oid gs
            in ( "Activate",

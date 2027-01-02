@@ -97,6 +97,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
                 "Cyborg",
                 "Deb",
                 "Dungeon",
+                "Designer",
                 "Die",
                 "Donkey",
                 "Duck",

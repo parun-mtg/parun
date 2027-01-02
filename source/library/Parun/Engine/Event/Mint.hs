@@ -128,6 +128,12 @@ mintExiledCopy pid card copied = do
 outsideSnapshot :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
 outsideSnapshot pid printingId gs = let (oid, board) = mintOutside pid printingId gs in Copy.copiedSnapshot oid board
 
+-- CR 707.2 / 712.9: outsideSnapshot of the printing showing its face `name`.
+outsideSnapshotOf :: PlayerId.PlayerId -> CardName.CardName -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
+outsideSnapshotOf pid name printingId gs =
+  let (oid, board) = mintOutside pid printingId gs
+   in Copy.copiedSnapshot oid board {GameState.objects = Map.adjust (\o -> o {Object.face = Just name}) oid (GameState.objects board)}
+
 -- | CR 108.1: the reference card of this name, interned, provided the filter
 -- admits it.
 admittedReferenceCard :: Filter.Type.Filter Keyword.Type.Keyword -> Maybe Integer -> CardName.CardName -> Game.Type.Game (Maybe PrintingId.PrintingId)

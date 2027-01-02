@@ -378,6 +378,7 @@ pendingFor :: R.Reply -> Text.Text
 pendingFor option = case fmap Text.unpack (actionOf option) of
   Just "Pass" -> Text.pack "Passing\x2026"
   Just "Cast" -> Text.pack "Casting\x2026"
+  Just "CastAsAnother" -> Text.pack "Casting\x2026"
   Just "PlayLand" -> Text.pack "Playing\x2026"
   Just "Activate" -> Text.pack "Activating\x2026"
   Just "ActivateManaAbility" -> Text.pack "Activating\x2026"

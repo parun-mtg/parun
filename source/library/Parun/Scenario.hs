@@ -1197,10 +1197,16 @@ strayLeaving = Failure.MkUnknownCard (CardName.MkCardName (Text.pack "a player l
 recorded :: Prompt.Type.Prompt r -> Bool
 recorded prompt = case prompt of
   Prompt.Type.Concede {} -> False
-  Prompt.Type.LookUpCard {} -> False
-  Prompt.Type.ReferenceCards {} -> False
-  Prompt.Type.ReferenceNames {} -> False
-  _ -> True
+  _ -> not (asksReference prompt)
+
+-- | Whether a prompt is the interpreter's to answer from the card reference (CR
+-- 108.1).
+asksReference :: Prompt.Type.Prompt r -> Bool
+asksReference prompt = case prompt of
+  Prompt.Type.LookUpCard {} -> True
+  Prompt.Type.ReferenceCards {} -> True
+  Prompt.Type.ReferenceNames {} -> True
+  _ -> False
 
 answerScheduled :: Asked.Asked GameState.GameState r -> Run r
 answerScheduled asked = do
@@ -1236,6 +1242,9 @@ answerScheduled asked = do
   waiting <- State.gets pending
   undoing <- State.gets reversing
   case waiting of
+    -- CR 108.1: no player's question, so it neither takes one of the action's
+    -- choices nor ends it.
+    Just _ | asksReference prompt -> answerTopPrompt decider asked
     Just (key, verb, choices)
       | subChoiceFor key prompt decider choices -> answerActionChoice key verb choices asked
       -- CR 734.1: a refused action ends either reversed, the state back

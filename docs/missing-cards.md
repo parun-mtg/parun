@@ -196,7 +196,6 @@ section 6 says what is out of scope and why.
 | Fluttershy | SLD | Impossible | Its art |  |
 | Focused Funambulist | UNF | Impossible | People outside the game |  |
 | Form of the Approach of the Second Sun | UNF | Impossible | A physical act or object |  |
-| Fourth Stage of Magic Design | UNK | Not yet | Any nonland card cast as another of the same mana cost, as Form of the Mulldrifter casts creatures; the name is the player's choice, never one twice | #16663 |
 | Fraction Jackson | UNH | Impossible | ½ power or toughness, and a card with a ½ on it; every amount is a finite whole number |  |
 | Framed! | UNH | Not yet | A card's artist | #16625 |
 | Frankie Peanuts | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
@@ -424,7 +423,6 @@ section 6 says what is out of scope and why.
 | Refreshing Elixir | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Remodel | UNH | Not yet | A card's artist | #16625 |
 | Retto, Family Racer | UNK | Impossible | What a player says, does, knows or is (a phrase said aloud) |  |
-| Richard Garfield, Ph.D. | P30M, ULST, UND, UNH | Not yet | A spell cast as another card of the same mana cost | #16507 |
 | Rift | CMB1, CMB2 | Not yet | A card put into the opening hand before the draw, for one fewer card | #16678 |
 | Ring of Unity | NAU | Not yet | Its release: the set is not out yet |  |
 | Rings a Bell | UND | Impossible | What a player says, does, knows or is |  |

@@ -64,6 +64,7 @@ import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastWindow as CastWindow
@@ -2722,6 +2723,38 @@ playAsCopyPermissions playedAs effects pid oid gs
       Monad.guard (PlayAsCopy.playedAs permission == playedAs && matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
       Just src <- [RowSource.object source]
       pure (src, permission)
+
+-- CR 201.4 / 601.3: the permissions to play a card as another `pid` names
+-- (Richard Garfield, Ph.D.; Fourth Stage of Magic Design) with a use left, each
+-- with its source. `effects` is `pid`'s `applying` list on `gs`. Unprinted: a
+-- stored row of one; none is offered.
+namedCopyPermissions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
+namedCopyPermissions effects pid gs = do
+  (source, PlayerEffect.PlayAsCopy permission) <- effects
+  Monad.guard $ case PlayAsCopy.playedAs permission of
+    PlayedAs.LandAtRandom -> False
+    PlayedAs.SpellOfChoice -> False
+    PlayedAs.SpellNamed -> True
+    PlayedAs.CardNamed -> True
+  Just src <- [RowSource.object source]
+  let unspent = Set.notMember (Game.acquisitionOf src gs, permission) (Map.findWithDefault Set.empty src (Turn.keyedThisTurn Set.union TurnRegisters.playsAsCopyUsedThisTurn gs))
+  Monad.guard $ case PlayAsCopy.limit permission of
+    PermissionLimit.Unlimited -> True
+    PermissionLimit.OnceEachTurn -> unspent
+    PermissionLimit.OnceEachOfYourTurns -> Turn.isActive gs pid && unspent
+    PermissionLimit.OncePerEffect -> False
+  pure (source, src, permission)
+
+-- CR 201.4 / 601.3: a play made under one of namedCopyPermissions: the names of
+-- the card chosen join those `pid` chose for `src` before, and a per-turn use
+-- is spent.
+spendNamedCopy :: PlayerId.PlayerId -> ObjectId.ObjectId -> PlayAsCopy.PlayAsCopy -> Set.Set CardName.CardName -> GameState.GameState -> GameState.GameState
+spendNamedCopy pid src permission names gs =
+  let acquisition = Game.acquisitionOf src gs
+      chosen = Game.recordChoice Chosen.Names acquisition (Just . Map.insertWith Set.union pid names . Maybe.fromMaybe Map.empty) src gs
+   in if PlayAsCopy.limit permission == PermissionLimit.Unlimited
+        then chosen
+        else chosen {GameState.turn = (GameState.turn chosen) {TurnRegisters.playsAsCopyUsedThisTurn = Map.insertWith Set.union src (Set.singleton (acquisition, permission)) (TurnRegisters.playsAsCopyUsedThisTurn (GameState.turn chosen))}}
 
 -- CR 602.5: the clauses of its rider that grants let `pid` activate an ability
 -- under this rule-702 keyword of `srcId` past, or under any or none where the

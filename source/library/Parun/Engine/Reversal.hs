@@ -329,6 +329,7 @@ withoutAnnouncement before entry between closed =
         castPermissionsUsedThisTurn <- mapOfSets (TurnRegisters.castPermissionsUsedThisTurn . GameState.turn)
         rollModifiersUsedThisTurn <- mapOfSets (TurnRegisters.rollModifiersUsedThisTurn . GameState.turn)
         freeCastsUsedThisTurn <- mapOfSets (TurnRegisters.freeCastsUsedThisTurn . GameState.turn)
+        playsAsCopyUsedThisTurn <- mapOfSets (TurnRegisters.playsAsCopyUsedThisTurn . GameState.turn)
         instructionsTakenThisTurn <- seqOf (TurnRegisters.instructionsTakenThisTurn . GameState.turn)
         rollsThisTurn <- seqOf (TurnRegisters.rollsThisTurn . GameState.turn)
         notedThisTurn <- mapOfSets (TurnRegisters.notedThisTurn . GameState.turn)
@@ -445,6 +446,7 @@ withoutAnnouncement before entry between closed =
                     TurnRegisters.castPermissionsUsedThisTurn = castPermissionsUsedThisTurn,
                     TurnRegisters.rollModifiersUsedThisTurn = rollModifiersUsedThisTurn,
                     TurnRegisters.freeCastsUsedThisTurn = freeCastsUsedThisTurn,
+                    TurnRegisters.playsAsCopyUsedThisTurn = playsAsCopyUsedThisTurn,
                     TurnRegisters.instructionsTakenThisTurn = instructionsTakenThisTurn,
                     TurnRegisters.rollsThisTurn = rollsThisTurn,
                     TurnRegisters.notedThisTurn = notedThisTurn,

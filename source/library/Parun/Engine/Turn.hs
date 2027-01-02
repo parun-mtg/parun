@@ -237,6 +237,9 @@ clearTallies registers =
       -- "Once each turn", the budget on a CR 118.9 grant, cleared for every
       -- object likewise.
       TurnRegisters.freeCastsUsedThisTurn = Map.empty,
+      -- "Once per turn", the budget on a play-as-copy permission, cleared for
+      -- every object likewise.
+      TurnRegisters.playsAsCopyUsedThisTurn = Map.empty,
       -- CR 603.2h's "that turn": a taken instruction frees its ability at
       -- the next turn, for every object.
       TurnRegisters.instructionsTakenThisTurn = Seq.empty,
