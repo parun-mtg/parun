@@ -3103,6 +3103,8 @@ withCost keyword receiver =
         CostKeyword.Embalm -> Keyword.Embalm cost
         CostKeyword.Encore OwnPrice.ManaCost -> Keyword.Encore cost
         CostKeyword.Encore OwnPrice.ManaValue -> Keyword.Encore (stating (fmap generic (PC.manaValue =<< receiver)))
+        -- CR 702.6a's plain equip: the target is any creature you control.
+        CostKeyword.Equip -> Keyword.Equip Equip.MkEquip {Equip.cost = cost, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing}
         CostKeyword.Disguise -> Keyword.Disguise cost
         CostKeyword.Blitz -> Keyword.Blitz cost
         CostKeyword.Evoke amount -> Keyword.Evoke (stating (fmap (CostAdjustments.Engine.reducedManaCost amount) (PC.manaCost =<< receiver)))

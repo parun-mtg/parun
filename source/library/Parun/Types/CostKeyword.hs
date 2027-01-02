@@ -22,6 +22,8 @@ data CostKeyword
     Embalm
   | -- | CR 702.141a (Wire Surgeons), at the mana cost or the mana value.
     Encore OwnPrice.OwnPrice
+  | -- | CR 702.6a (The Miniaturizer's token).
+    Equip
   | -- | CR 702.168a (Disguise Agent).
     Disguise
   | -- | CR 702.152a (Henzie "Toolbox" Torre).

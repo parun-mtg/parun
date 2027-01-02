@@ -32,6 +32,12 @@ spec s = Spec.describe s "Parun.Codec.CostKeyword" $ do
       CostKeyword.codec
       CostKeyword.Scavenge
       " \"Scavenge\" "
+  Spec.it s "Equip" $
+    CommonSpec.assertCodec
+      s
+      CostKeyword.codec
+      CostKeyword.Equip
+      " \"Equip\" "
   Spec.it s "Unearth" $
     CommonSpec.assertCodec
       s

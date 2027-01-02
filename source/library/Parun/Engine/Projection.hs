@@ -4699,28 +4699,29 @@ bestowGathered gs =
 -- block" is Parun.Engine.CombatRestriction's, and must read the SAME timestamp,
 -- so one sentence gets one order:
 -- docs/decisions/which-timestamp-the-suspected-designations-abilities-have.md.
+-- A soospected one has first strike (The Miniaturizer's reminder text), alike.
 designationGathered :: GameState.GameState -> [Gathered]
 designationGathered gs =
   let fromObject oid = case Game.lookupObject oid gs of
         Nothing -> []
-        Just obj
-          | Set.member Designation.Suspected (Object.designations obj) ->
-              [ MkGathered
-                  { gEffect = Nothing,
-                    gSource = oid,
-                    gAffected = Affected.TheseObjects (Set.singleton oid),
-                    gLayer = Layer.Ability,
-                    gLowest = Layer.Ability,
-                    gTimestamp = Object.timestamp obj,
-                    gDefining = False,
-                    gCounter = False,
-                    gRulesText = False,
-                    gOrder = Nothing,
-                    gModification = Modification.GainKeyword Keyword.Type.Menace,
-                    gClause = Nothing
-                  }
-              ]
-          | otherwise -> []
+        Just obj -> do
+          (designation, keyword) <- [(Designation.Suspected, Keyword.Type.Menace), (Designation.Soospected, Keyword.Type.FirstStrike)]
+          Monad.guard (Set.member designation (Object.designations obj))
+          [ MkGathered
+              { gEffect = Nothing,
+                gSource = oid,
+                gAffected = Affected.TheseObjects (Set.singleton oid),
+                gLayer = Layer.Ability,
+                gLowest = Layer.Ability,
+                gTimestamp = Object.timestamp obj,
+                gDefining = False,
+                gCounter = False,
+                gRulesText = False,
+                gOrder = Nothing,
+                gModification = Modification.GainKeyword keyword,
+                gClause = Nothing
+              }
+            ]
    in if Foldable.any (not . Set.null . Object.designations) (GameState.objects gs)
         then Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs))
         else []
@@ -6788,13 +6789,16 @@ stampBase (pc, decided) =
 -- Vehicle starts counting the moment layer 4 makes it a creature (CR 208.3a, CR
 -- 301.7b).
 --
+-- The printed pair stays: CR 208.3's own example is a card with one printed on it
+-- (the-miniaturizer-makes-an-equipment-of-an-exiled-creature-card).
+--
 -- Applied at the end of projectDeciding: moving it out eta-expands away the
 -- candidate-only sharing projectAll rests on.
 noncreaturePT :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 noncreaturePT oid gs pc
   | Set.member CardType.Creature (PC.cardTypes pc) = pc
   | not (Set.member oid (GameState.battlefield gs)) = pc
-  | otherwise = pc {PC.power = Nothing, PC.toughness = Nothing, PC.basePower = Nothing, PC.baseToughness = Nothing, PC.printedPower = Nothing, PC.printedToughness = Nothing}
+  | otherwise = pc {PC.power = Nothing, PC.toughness = Nothing, PC.basePower = Nothing, PC.baseToughness = Nothing}
 
 -- CR 208.5: a creature with no value for its power has 0, likewise toughness.
 -- Guarded on CREATURE, and applied after noncreaturePT, so an uncrewed Vehicle

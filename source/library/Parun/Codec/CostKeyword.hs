@@ -22,6 +22,7 @@ codec =
       Arm.nullary "Unearth" CostKeyword.Unearth,
       Arm.nullary "Embalm" CostKeyword.Embalm,
       Arm.payload "Encore" OwnPrice.codec CostKeyword.Encore (\x -> case x of CostKeyword.Encore y -> Just y; _ -> Nothing),
+      Arm.nullary "Equip" CostKeyword.Equip,
       Arm.nullary "Disguise" CostKeyword.Disguise,
       Arm.nullary "Blitz" CostKeyword.Blitz,
       Arm.payload "Evoke" ManaCost.codec CostKeyword.Evoke (\x -> case x of CostKeyword.Evoke y -> Just y; _ -> Nothing),
@@ -41,6 +42,7 @@ tagOf x = case x of
   CostKeyword.Unearth -> "Unearth"
   CostKeyword.Embalm -> "Embalm"
   CostKeyword.Encore {} -> "Encore"
+  CostKeyword.Equip -> "Equip"
   CostKeyword.Disguise -> "Disguise"
   CostKeyword.Blitz -> "Blitz"
   CostKeyword.Evoke {} -> "Evoke"

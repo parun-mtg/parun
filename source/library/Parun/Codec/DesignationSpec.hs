@@ -28,6 +28,12 @@ spec s = Spec.describe s "Parun.Codec.Designation" $ do
       Designation.codec
       Designation.Suspected
       " \"Suspected\" "
+  Spec.it s "Soospected" $
+    CommonSpec.assertCodec
+      s
+      Designation.codec
+      Designation.Soospected
+      " \"Soospected\" "
   Spec.it s "Solved" $
     CommonSpec.assertCodec
       s

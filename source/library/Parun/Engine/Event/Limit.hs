@@ -5,6 +5,7 @@
 module Parun.Engine.Event.Limit where
 
 import qualified Data.Foldable as Foldable
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -18,6 +19,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
+import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
@@ -31,10 +33,13 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.WatchedAbility as WatchedAbility
 
 -- Everything that has triggered and is not yet on the stack, plus the delayed
 -- store as it stands afterwards.
@@ -125,6 +130,23 @@ withinTriggerLimit gs =
             )
         )
         . sharedOnce
+
+-- CR 603.2 / 601.2i: one gathered batch less each first-time watch of its
+-- bearer's abilities (WatchedAbility.OfBearer) that an ACTIVATION fired after
+-- another ability of that bearer in the batch had triggered: one triggering as
+-- the activation's costs are paid triggered first, and is gathered only now
+-- (data/scenarios/the-cosplayzer-copies-the-ability-its-tap-cost-triggered-and-not-the-one-activated.json).
+withoutOvertaken :: [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
+withoutOvertaken pendings =
+  let moment = fmap (LoggedEvent.group . NonEmpty.head) . PendingTrigger.firedBy
+      watchesFirst pending = case TriggeredAbility.condition (PendingTrigger.ability pending) of
+        TriggerCondition.AbilityWatch watch -> AbilityWatch.ability watch == WatchedAbility.OfBearer TriggerFrequency.FirstTimeEachTurn
+        _ -> False
+      byActivation pending = case fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy pending) of
+        Just (GameEvent.AbilityActivated _) -> True
+        _ -> False
+      overtaken pending = Foldable.any (\other -> PendingTrigger.source other == PendingTrigger.source pending && Maybe.isJust (moment other) && moment other < moment pending) pendings
+   in filter (\pending -> not (watchesFirst pending && byActivation pending && overtaken pending)) pendings
 
 -- TriggerLimit.SharedByBearers over one gathered batch: the first entry stands
 -- for every other whose ability, trigger event and bindings are the same,

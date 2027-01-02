@@ -167,6 +167,46 @@ makeUpName chooser oid letters subtypes = do
   answer <- Game.choose (Prompt.NameToken (Decide.deciderFor chooser gs) chooser oid letters suggested)
   pure (Maybe.fromMaybe suggested (MadeUpName.accepted letters answer))
 
+-- Colours within `range`, colorless among them where `offered` says: how many,
+-- where that is a choice, then each.
+pickColors :: ChooseBetween.ChooseBetween -> ColorlessOption.ColorlessOption -> Maybe (NonEmpty.NonEmpty Color.Color) -> CardSelection.CardSelection -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Set.Set Color.Color, Maybe ())
+pickColors range offered among selection chooser oid = do
+  let least = ChooseBetween.least range
+      most = ChooseBetween.most range
+  count <-
+    if least == most
+      then pure most
+      else do
+        gs <- State.get
+        answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least (Just most) Set.empty)
+        pure (max least (min most answer))
+  let pick (chosen, colorless) _ = do
+        -- CR 612.1: a text change can leave the list naming one colour twice, which is one option.
+        let remaining = filter (\x -> Set.notMember x chosen && maybe True (Foldable.elem x) among) Color.five
+        case (offered, colorless) of
+          (ColorlessOption.OrColorless, Nothing) -> do
+            picked <- Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who oid) chooser (ManaType.Colorless : fmap ManaType.Colored remaining)
+            pure $ case picked of
+              Just ManaType.Colorless -> (chosen, Just ())
+              Just (ManaType.Colored color) -> (Set.insert color chosen, colorless)
+              Nothing -> (chosen, colorless)
+          _ -> do
+            picked <- case selection of
+              CardSelection.AtRandom -> Game.drawSelection remaining
+              CardSelection.ByChoice -> Game.chooseAmong (\decider who -> Prompt.ChooseColor decider who oid) chooser remaining
+            pure (maybe chosen (\x -> Set.insert x chosen) picked, colorless)
+  Foldable.foldlM pick (Set.empty, Nothing) [1 .. count]
+
+-- CR 707.9b / 105.3: a copy exception whose colours are `chooser`'s choice, any
+-- number of the five and none included, settled as the colours chosen.
+settleChosenColors :: PlayerId.PlayerId -> ObjectId.ObjectId -> CopyException.CopyException count ability -> Game.Type.Game (CopyException.CopyException count ability)
+settleChosenColors chooser oid exception = case exception of
+  CopyException.ChooseColors mode -> do
+    (picked, _) <- pickColors (ChooseBetween.MkChooseBetween 0 5) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice chooser oid
+    announce chooser oid (Monad.guard (not (Set.null picked)) *> [AnnouncedChoice.MkColors picked])
+    pure (CopyException.SetColors mode picked)
+  _ -> pure exception
+
 -- CR 614.1c / 607.2d / 608.2d: `chooser` chooses `quality` for `oid`, written
 -- to it under `acquisition` and NOT to the copiable snapshot, replacing any
 -- earlier choice. Answers what was chosen, for the caller to `announce` or keep
@@ -205,31 +245,7 @@ makeUpName chooser oid letters subtypes = do
 chooseQuality :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game [AnnouncedChoice.AnnouncedChoice]
 chooseQuality quality chooser reader acquisition oid = case quality of
   ChosenQuality.Colors range offered among selection -> do
-    let least = ChooseBetween.least range
-        most = ChooseBetween.most range
-    count <-
-      if least == most
-        then pure most
-        else do
-          gs <- State.get
-          answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least (Just most) Set.empty)
-          pure (max least (min most answer))
-    let pick (chosen, colorless) _ = do
-          -- CR 612.1: a text change can leave the list naming one colour twice, which is one option.
-          let remaining = filter (\x -> Set.notMember x chosen && maybe True (Foldable.elem x) among) Color.five
-          case (offered, colorless) of
-            (ColorlessOption.OrColorless, Nothing) -> do
-              picked <- Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who oid) chooser (ManaType.Colorless : fmap ManaType.Colored remaining)
-              pure $ case picked of
-                Just ManaType.Colorless -> (chosen, Just ())
-                Just (ManaType.Colored color) -> (Set.insert color chosen, colorless)
-                Nothing -> (chosen, colorless)
-            _ -> do
-              picked <- case selection of
-                CardSelection.AtRandom -> Game.drawSelection remaining
-                CardSelection.ByChoice -> Game.chooseAmong (\decider who -> Prompt.ChooseColor decider who oid) chooser remaining
-              pure (maybe chosen (\x -> Set.insert x chosen) picked, colorless)
-    (picked, colorless) <- Foldable.foldlM pick (Set.empty, Nothing) [1 .. count]
+    (picked, colorless) <- pickColors range offered among selection chooser oid
     State.modify' (Game.recordChoice Chosen.Colors acquisition (const (Just picked)) oid . Game.recordChoice Chosen.Colorless acquisition (const colorless) oid)
     pure
       ( ( do

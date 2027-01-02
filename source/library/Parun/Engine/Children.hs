@@ -2196,6 +2196,7 @@ triggerConditionChildren c condition = case condition of
     WatchedAbility.SagaFinalChapter _ -> pure watched
     WatchedAbility.CausedByOwnAttack -> pure watched
     WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry entrant bearer) -> fmap (\renamed -> WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry renamed bearer)) (triggerFilter c entrant)
+    WatchedAbility.OfBearer frequency -> WatchedAbility.OfBearer <$> triggerFrequency c HistoryRead.AbilityUses frequency
   TriggerCondition.PlayerBecomesMonarch _ -> pure condition
   TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) ->
     let rebuild = TriggerCondition.ControlChanges . ControlTrigger.MkControlTrigger direction
@@ -4401,6 +4402,26 @@ modificationDesignator c designator = case designator of
   KeywordDesignator.OfFamily _ -> pure designator
   KeywordDesignator.Printed _ -> pure designator
 
+-- | A cost keyword's only child, a beam me up's unreturnable Filter.
+costKeywordChildren :: (Applicative f) => (Filter.Filter Keyword.Keyword -> f (Filter.Filter Keyword.Keyword)) -> CostKeyword.CostKeyword -> f CostKeyword.CostKeyword
+costKeywordChildren visit costKeyword = case costKeyword of
+  CostKeyword.Flashback -> pure costKeyword
+  CostKeyword.Scavenge -> pure costKeyword
+  CostKeyword.Unearth -> pure costKeyword
+  CostKeyword.Embalm -> pure costKeyword
+  CostKeyword.Encore _ -> pure costKeyword
+  CostKeyword.Equip -> pure costKeyword
+  CostKeyword.Disguise -> pure costKeyword
+  CostKeyword.Blitz -> pure costKeyword
+  CostKeyword.Evoke _ -> pure costKeyword
+  CostKeyword.Spectacle _ -> pure costKeyword
+  CostKeyword.Harmonize -> pure costKeyword
+  CostKeyword.Mayhem -> pure costKeyword
+  CostKeyword.Replicate -> pure costKeyword
+  CostKeyword.Emerge -> pure costKeyword
+  CostKeyword.Escape _ -> pure costKeyword
+  CostKeyword.BeamMeUp unreturnable -> CostKeyword.BeamMeUp <$> traverse visit unreturnable
+
 -- | A Modification's children (CR 613.1). Its change modes, card types,
 -- supertypes, unfamilied subtypes, stored word change, names, controllers,
 -- keyword families and combat damage markers are left as they are; a cost
@@ -4409,22 +4430,7 @@ modificationChildren :: (Applicative f) => ModificationChildren ability f -> Mod
 modificationChildren c modification = case modification of
   Modification.GainKeyword gained -> Modification.GainKeyword <$> modificationKeyword c gained
   Modification.GainKeywordAtManaCost costKeyword ->
-    Modification.GainKeywordAtManaCost <$> case costKeyword of
-      CostKeyword.Flashback -> pure costKeyword
-      CostKeyword.Scavenge -> pure costKeyword
-      CostKeyword.Unearth -> pure costKeyword
-      CostKeyword.Embalm -> pure costKeyword
-      CostKeyword.Encore _ -> pure costKeyword
-      CostKeyword.Disguise -> pure costKeyword
-      CostKeyword.Blitz -> pure costKeyword
-      CostKeyword.Evoke _ -> pure costKeyword
-      CostKeyword.Spectacle _ -> pure costKeyword
-      CostKeyword.Harmonize -> pure costKeyword
-      CostKeyword.Mayhem -> pure costKeyword
-      CostKeyword.Replicate -> pure costKeyword
-      CostKeyword.Emerge -> pure costKeyword
-      CostKeyword.Escape _ -> pure costKeyword
-      CostKeyword.BeamMeUp unreturnable -> CostKeyword.BeamMeUp <$> traverse (modificationFilter c) unreturnable
+    Modification.GainKeywordAtManaCost <$> costKeywordChildren (modificationFilter c) costKeyword
   Modification.GainEnchant targetSlot -> Modification.GainEnchant <$> modificationTargetSlot c targetSlot
   Modification.LoseEnchant targetSlot -> Modification.LoseEnchant <$> modificationTargetSlot c targetSlot
   Modification.GainCastingPermission permission -> Modification.GainCastingPermission <$> modificationCastingPermission c permission
@@ -4786,6 +4792,7 @@ copyExceptionChildren onCount c exception = case exception of
   CopyException.SetPowerToughness (CopyPowerToughness.Defined defined) -> CopyException.SetPowerToughness . CopyPowerToughness.Defined <$> characteristicPTChildren (copyQuantity c) defined
   CopyException.GainKeywords keywords -> CopyException.GainKeywords <$> traverseSet (copyKeyword c) keywords
   CopyException.LoseKeywords keywords -> CopyException.LoseKeywords <$> traverseSet (copyKeyword c) keywords
+  CopyException.GainKeywordAtManaCost costKeyword -> CopyException.GainKeywordAtManaCost <$> costKeywordChildren (copyFilter c) costKeyword
   CopyException.GainThisAbility -> pure CopyException.GainThisAbility
   CopyException.LoseThisAbility -> pure CopyException.LoseThisAbility
   CopyException.CardTypes mode types -> pure (CopyException.CardTypes mode types)
@@ -4794,8 +4801,10 @@ copyExceptionChildren onCount c exception = case exception of
   CopyException.SetSubtypes subtypes -> CopyException.SetSubtypes <$> traverseSet (copySubtype c) subtypes
   CopyException.RemoveSupertypes supertypes -> pure (CopyException.RemoveSupertypes supertypes)
   CopyException.SetName name -> pure (CopyException.SetName name)
+  CopyException.SetInitial letter -> pure (CopyException.SetInitial letter)
   CopyException.SetLoyalty loyalty -> pure (CopyException.SetLoyalty loyalty)
   CopyException.SetColors mode colors -> CopyException.SetColors mode <$> traverseSet (copyColor c) colors
+  CopyException.ChooseColors mode -> pure (CopyException.ChooseColors mode)
   CopyException.NoManaCost -> pure CopyException.NoManaCost
   CopyException.GainAbility ability -> CopyException.GainAbility <$> copyAbility c ability
   CopyException.DontCopy retained -> pure (CopyException.DontCopy retained)

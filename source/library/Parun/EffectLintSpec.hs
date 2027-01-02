@@ -5575,6 +5575,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList restated)}
     Spec.assertBool s (not (CardSpec.anyFace ownPowerToughnessOffends (Printing.card geometry))) "the real Applied Geometry is accepted"
     Spec.assertBool s (ownPowerToughnessOffends planted) "a token copy taking its own power and toughness is rejected"
+  -- CR 707.9b, swept over the pool. See chosenColorsOffend.
+  Spec.it s "CR 707.9b no card has a player choose a copy's colors outside an entry" $ do
+    let offenders = fmap fst (filter (Foldable.any chosenColorsOffend . snd) pool)
+    Spec.assertEqWith s "chosen colors sit only on an entering copy" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: Applied Geometry's token with chosen colors.
+  Spec.it s "the lint itself catches chosen colors on a token copy" $ do
+    geometry <- S.printingOf s registry "Applied Geometry"
+    let recolored = do
+          Effect.CreateCopy e <- Foldable.concatMap CardSpec.cardAuthoredEffects (Card.Type.faces (Printing.card geometry))
+          pure (Effect.CreateCopy e {CreateCopy.exceptions = [CopyException.ChooseColors ChangeMode.InAddition]})
+        planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList recolored)}
+    Spec.assertBool s (not (CardSpec.anyFace chosenColorsOffend (Printing.card geometry))) "the real Applied Geometry is accepted"
+    Spec.assertBool s (chosenColorsOffend planted) "a token copy with chosen colors is rejected"
   -- CR 607.2h, swept over the pool. See thisWayOffends.
   Spec.it s "CR 607.2h no card writes a \"when you do\" its one permission does not answer" $ do
     let offenders = fmap fst (filter (Foldable.any thisWayOffends . snd) pool)
@@ -6496,6 +6509,20 @@ ownPowerToughnessOffends card =
       offends effect = case effect of
         Effect.CreateCopy e -> Foldable.any own (CreateCopy.exceptions e)
         Effect.CopyStackObject e -> Foldable.any own (CopyStackObject.exceptions e)
+        _ -> False
+   in Foldable.any offends (CardSpec.cardAuthoredEffects card)
+
+-- Unprinted: a resolving copy effect whose colors a player chooses, which only
+-- Parun.Engine.Event.Copy.becomeCopyAs asks for.
+chosenColorsOffend :: (CardSpec.Surveyable a) => a -> Bool
+chosenColorsOffend card =
+  let chosen exception = case exception of
+        CopyException.ChooseColors _ -> True
+        _ -> False
+      offends effect = case effect of
+        Effect.CreateCopy e -> Foldable.any chosen (CreateCopy.exceptions e)
+        Effect.CopyStackObject e -> Foldable.any chosen (CopyStackObject.exceptions e)
+        Effect.BecomeCopy e -> Foldable.any chosen (BecomeCopy.exceptions e)
         _ -> False
    in Foldable.any offends (CardSpec.cardAuthoredEffects card)
 
