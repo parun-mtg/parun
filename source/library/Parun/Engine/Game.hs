@@ -1780,7 +1780,7 @@ cardComponentsOf :: MergeComponent.MergeComponent -> Seq.Seq MergeComponent.Merg
 cardComponentsOf component = case component of
   MergeComponent.OfMeld meld -> meldCardComponents meld
   MergeComponent.OfCard _ -> Seq.singleton component
-  MergeComponent.OfToken _ -> Seq.singleton component
+  MergeComponent.OfToken _ _ -> Seq.singleton component
 
 -- CR 701.42a's two cards as components of their own.
 meldCardComponents :: MeldSource.MeldSource -> Seq.Seq MergeComponent.MergeComponent
@@ -1795,7 +1795,7 @@ printingOfComponent component = case component of
   -- The printed card; a conjured duplicate's copiable values are read off
   -- Object.duplicate, which `representComponent` writes back.
   MergeComponent.OfCard card -> ComponentCard.printing card
-  MergeComponent.OfToken pid -> pid
+  MergeComponent.OfToken pid _ -> pid
   MergeComponent.OfMeld meld -> MeldSource.result meld
 
 -- `cardOf` for a member of a HAND. An emblem answers Nothing (CR 114.1, 114.5),
@@ -2175,7 +2175,7 @@ referenceFaces gs =
       cardPrinting component = case component of
         MergeComponent.OfCard card -> Seq.singleton (ComponentCard.printing card)
         MergeComponent.OfMeld meld -> Seq.fromList (fmap ComponentCard.printing (NonEmpty.toList (MeldSource.components meld)))
-        MergeComponent.OfToken _ -> Seq.empty
+        MergeComponent.OfToken _ _ -> Seq.empty
       pids =
         Set.unions
           [ Set.fromList (foldMap (Foldable.toList . ofSource . Object.source) (Map.elems (GameState.objects gs))),
@@ -2614,6 +2614,13 @@ frozenAcquisition source = case source of
 storedResultsUnder :: Acquisition.Acquisition -> Object.Object -> Map.Map StoredResult.StoredResult Natural.Type.Natural
 storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Object.storedResults
 
+-- | The object with so many of each of these results stored on it no more
+-- (CR 706.8b).
+unstoring :: Acquisition.Acquisition -> Map.Map StoredResult.StoredResult Natural.Type.Natural -> Object.Object -> Object.Object
+unstoring acquisition gone obj =
+  let left have taken = if have > taken then Just (have - taken) else Nothing
+   in obj {Object.storedResults = Map.filter (not . Map.null) (Map.adjust (\held -> Map.differenceWith left held gone) acquisition (Object.storedResults obj))}
+
 -- | CR 607.2e / 607.5.
 noteUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe Noted.Noted
 noteUnder acquisition oid gs = Map.lookup acquisition =<< Map.lookup oid (Links.notes (GameState.links gs))
@@ -3047,7 +3054,7 @@ shownPrinting isFaceDown source gs =
         Source.OfMerge components -> case ShownComponent.component (NonEmpty.head components) of
           MergeComponent.OfCard card -> Just (ComponentCard.printing card)
           MergeComponent.OfMeld meld -> Just (meldCard meld)
-          MergeComponent.OfToken _ -> Nothing
+          MergeComponent.OfToken _ _ -> Nothing
         Source.OfToken _ -> Nothing
         Source.OfAbility _ -> Nothing
         Source.OfTrigger _ -> Nothing
@@ -3112,7 +3119,7 @@ sourceIsToken source = case source of
 -- CR 731.2d / 111.1.
 componentIsToken :: MergeComponent.MergeComponent -> Bool
 componentIsToken component = case component of
-  MergeComponent.OfToken _ -> True
+  MergeComponent.OfToken _ _ -> True
   MergeComponent.OfCard _ -> False
   -- CR 108.2b / 701.42b.
   MergeComponent.OfMeld _ -> False
@@ -3124,7 +3131,7 @@ cardOfComponent :: MergeComponent.MergeComponent -> Maybe ComponentCard.Componen
 cardOfComponent component = case component of
   MergeComponent.OfCard card -> Just card
   MergeComponent.OfMeld _ -> Nothing
-  MergeComponent.OfToken _ -> Nothing
+  MergeComponent.OfToken _ _ -> Nothing
 
 -- A merged permanent with each of its components rewritten, or dropped; one left
 -- with none is as it was.
@@ -3144,7 +3151,7 @@ ownerOfComponent owner = Maybe.fromMaybe owner . (ComponentCard.owner Monad.<=< 
 sourceOfComponent :: MergeComponent.MergeComponent -> Source.Source
 sourceOfComponent component = case component of
   MergeComponent.OfCard card -> Source.OfCard (ComponentCard.printing card)
-  MergeComponent.OfToken pid -> Source.OfToken pid
+  MergeComponent.OfToken pid _ -> Source.OfToken pid
   -- The melded permanent it still is (CR 731.2c).
   MergeComponent.OfMeld meld -> Source.OfMeld meld
 
@@ -3158,7 +3165,7 @@ representComponent component object =
   let represented = setSource (sourceOfComponent component) object
    in case component of
         MergeComponent.OfCard card -> represented {Object.owner = ownerOfComponent (Object.owner object) component, Object.identity = ComponentCard.identity card, Object.duplicate = ComponentCard.duplicate card}
-        MergeComponent.OfToken _ -> represented {Object.duplicate = Nothing}
+        MergeComponent.OfToken _ identity -> represented {Object.duplicate = Nothing, Object.identity = identity}
         MergeComponent.OfMeld _ -> represented {Object.duplicate = Nothing}
 
 -- CR 731.2 / 701.42a: the card a CARD object is as it becomes one of a merged

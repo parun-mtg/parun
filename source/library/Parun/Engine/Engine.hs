@@ -789,9 +789,10 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event . NonEmpty
 -- those new events, and repeat until a round finds nothing. State triggers are
 -- not scanned, matching no event. No bound on the rounds is needed: what the one
 -- condition of this class (TriggerCondition.AbilityWatch) watches never itself
--- triggered off an ability triggering. Every round is filtered by
--- `Event.withinTriggerLimit` first, the ONE place a "triggers only once" rider
--- is spent.
+-- triggered off an ability triggering, or is the bearer's first each turn
+-- (WatchedAbility.OfBearer), which one so triggered is not. Every round is
+-- filtered by `Event.withinTriggerLimit` first, the ONE place a "triggers only
+-- once" rider is spent, and what it drops overtakes nothing.
 --
 -- The delayed store is re-run over the round's records ALONE, so an entry is
 -- spent (CR 603.7b) only by a record it matched, and one that matched none
@@ -806,7 +807,7 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event . NonEmpty
 reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 reactions samples boards incoming = do
   before <- State.get
-  case Event.withinTriggerLimit before incoming of
+  case Event.withoutOvertaken (Event.withinTriggerLimit before incoming) of
     [] -> pure []
     limited -> do
       -- CR 603.3: each ability's id as a stack object, reserved here so the
@@ -900,7 +901,8 @@ triggeredEvent samples boards gs pending =
               _ -> Map.empty,
             AbilityTriggered.printed = Event.unrewrittenPending gs pending,
             AbilityTriggered.acquisition = Event.acquisitionOfPending gs pending,
-            AbilityTriggered.audience = PendingTrigger.audience pending
+            AbilityTriggered.audience = PendingTrigger.audience pending,
+            AbilityTriggered.firedIn = fmap (LoggedEvent.group . NonEmpty.head) (PendingTrigger.firedBy pending)
           }
 
 -- CR 603.3: reserve the id one triggered ability takes on the stack.
@@ -932,7 +934,8 @@ perGameRecord gs pending = case TriggeredAbility.limit (PendingTrigger.ability p
           AbilityTriggered.causers = Map.empty,
           AbilityTriggered.printed = Event.unrewrittenPending gs pending,
           AbilityTriggered.acquisition = Event.acquisitionOfPending gs pending,
-          AbilityTriggered.audience = PendingTrigger.audience pending
+          AbilityTriggered.audience = PendingTrigger.audience pending,
+          AbilityTriggered.firedIn = Nothing
         }
 
 -- CR 807.5b: put `pending` on the stack its controller chooses, asked only when

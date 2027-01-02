@@ -185,7 +185,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.DamageDealt (DamageEvent.MkDamageEvent (ObjectId.MkObjectId 1) (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) 2 0 True False False 3 (Just (PlayerId.MkPlayerId 2)) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False))
+      (GameEvent.DamageDealt (DamageEvent.MkDamageEvent (ObjectId.MkObjectId 1) (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) 2 0 True False False 3 (Just (PlayerId.MkPlayerId 2)) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False))
       ( "{\"type\":\"DamageDealt\",\"value\":{\"source\":1,\"target\":{\"type\":\"ToPlayer\",\"value\":1},\"amount\":2,"
           <> "\"dealtByDeathtouch\":true,\"dealtByToxic\":3,\"dealtByLifelink\":2,\"kind\":\"Combat\"}}"
       )
@@ -396,16 +396,16 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.SpellCountered (Countering.MkCountering (ObjectId.MkObjectId 4) (ObjectId.MkObjectId 5) (PlayerId.MkPlayerId 1) Nothing))
-      " {\"type\":\"SpellCountered\",\"value\":{\"countered\":4,\"source\":5,\"controller\":1}} "
+      (GameEvent.SpellCountered (Countering.MkCountering (ObjectId.MkObjectId 4) (ObjectId.MkObjectId 5) (PlayerId.MkPlayerId 1) Nothing (PlayerId.MkPlayerId 3)))
+      " {\"type\":\"SpellCountered\",\"value\":{\"countered\":4,\"source\":5,\"controller\":1,\"holder\":3}} "
   -- CR 701.6a's other subject over the same payload, so the tag is the whole of
   -- the difference on the wire.
   Spec.it s "AbilityCountered" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.AbilityCountered (Countering.MkCountering (ObjectId.MkObjectId 4) (ObjectId.MkObjectId 5) (PlayerId.MkPlayerId 1) Nothing))
-      " {\"type\":\"AbilityCountered\",\"value\":{\"countered\":4,\"source\":5,\"controller\":1}} "
+      (GameEvent.AbilityCountered (Countering.MkCountering (ObjectId.MkObjectId 4) (ObjectId.MkObjectId 5) (PlayerId.MkPlayerId 1) Nothing (PlayerId.MkPlayerId 3)))
+      " {\"type\":\"AbilityCountered\",\"value\":{\"countered\":4,\"source\":5,\"controller\":1,\"holder\":3}} "
   Spec.it s "AbilityActivated" $
     CommonSpec.assertCodec
       s
@@ -624,7 +624,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               AbilityTriggered.causers = Map.empty,
               AbilityTriggered.printed = Nothing,
               AbilityTriggered.acquisition = Acquisition.Own,
-              AbilityTriggered.audience = Nothing
+              AbilityTriggered.audience = Nothing,
+              AbilityTriggered.firedIn = Nothing
             }
       )
       " {\"type\":\"AbilityTriggered\",\"value\":{\"source\":{\"type\":\"OfObject\",\"value\":7},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
@@ -1007,7 +1008,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               AbilityTriggered.causers = Map.empty,
               AbilityTriggered.printed = Nothing,
               AbilityTriggered.acquisition = Acquisition.Own,
-              AbilityTriggered.audience = Nothing
+              AbilityTriggered.audience = Nothing,
+              AbilityTriggered.firedIn = Nothing
             }
       )
       " {\"type\":\"TriggeredAbilityFinished\",\"value\":{\"source\":{\"type\":\"OfObject\",\"value\":7},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "

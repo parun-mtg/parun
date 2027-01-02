@@ -28,6 +28,7 @@ import qualified Parun.Codec.ManaSpec
 import qualified Parun.Codec.ManaSpecificationSpec
 import qualified Parun.Codec.ManaSpendingSpec
 import qualified Parun.Codec.ManaSpentSpec
+import qualified Parun.Codec.ManaSubstituteSpec
 import qualified Parun.Codec.ManaSymbolKindSpec
 import qualified Parun.Codec.ManaSymbolSpec
 import qualified Parun.Codec.ManaTypeSpec
@@ -109,6 +110,7 @@ import qualified Parun.Codec.OrTappedSpec
 import qualified Parun.Codec.OtherCandidatesSpec
 import qualified Parun.Codec.OutsideCardSpec
 import qualified Parun.Codec.OutsideDestinationSpec
+import qualified Parun.Codec.OutsideOfferSpec
 import qualified Parun.Codec.OutsidePickSpec
 import qualified Parun.Codec.OwnPriceSpec
 import qualified Parun.Codec.OwnedZoneSpec
@@ -117,6 +119,7 @@ import qualified Parun.Spec as Spec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.ManaSpentSpec.spec s
+  Parun.Codec.ManaSubstituteSpec.spec s
   Parun.Codec.NeighborSpec.spec s
   Parun.Codec.NextStepOfSpec.spec s
   Parun.Codec.NextWindowOfSpec.spec s
@@ -209,6 +212,7 @@ spec s = do
   Parun.Codec.OrTappedSpec.spec s
   Parun.Codec.OutsideCardSpec.spec s
   Parun.Codec.OutsideDestinationSpec.spec s
+  Parun.Codec.OutsideOfferSpec.spec s
   Parun.Codec.OutsidePickSpec.spec s
   Parun.Codec.OwnPriceSpec.spec s
   Parun.Codec.OwnedZoneSpec.spec s

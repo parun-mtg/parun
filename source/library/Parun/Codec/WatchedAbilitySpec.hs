@@ -10,6 +10,7 @@ import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.EntryBearer as EntryBearer
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -34,3 +35,10 @@ spec s = Spec.describe s "Parun.Codec.WatchedAbility" $ do
       WatchedAbility.codec
       (WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry (Filter.And []) EntryBearer.AnyObject))
       " {\"type\":\"CausedByEntry\",\"value\":{}} "
+  -- The Cosplayzer's payload.
+  Spec.it s "OfBearer carries its frequency" $
+    CommonSpec.assertCodec
+      s
+      WatchedAbility.codec
+      (WatchedAbility.OfBearer TriggerFrequency.FirstTimeEachTurn)
+      " {\"type\":\"OfBearer\",\"value\":\"FirstTimeEachTurn\"} "

@@ -459,6 +459,8 @@ library
     Parun.Codec.CausingEntrySpec
     Parun.Codec.CeilingSpan
     Parun.Codec.CeilingSpanSpec
+    Parun.Codec.ChangeCommander
+    Parun.Codec.ChangeCommanderSpec
     Parun.Codec.ChangeCount
     Parun.Codec.ChangeCountSpec
     Parun.Codec.ChangeMode
@@ -575,6 +577,8 @@ library
     Parun.Codec.CombatStepSpec
     Parun.Codec.Combine
     Parun.Codec.CombineSpec
+    Parun.Codec.CommanderChange
+    Parun.Codec.CommanderChangeSpec
     Parun.Codec.CommanderColors
     Parun.Codec.CommanderColorsSpec
     Parun.Codec.CommanderLife
@@ -829,6 +833,9 @@ library
     Parun.Codec.DealtDamageToSpec
     Parun.Codec.DeckLimit
     Parun.Codec.DeckLimitSpec
+    Parun.Codec.DeckOption
+    Parun.Codec.DeckOptions
+    Parun.Codec.DeckOptionsSpec
     Parun.Codec.DeckRule
     Parun.Codec.DeckRuleSpec
     Parun.Codec.DeclarationTrigger
@@ -1396,6 +1403,8 @@ library
     Parun.Codec.ManaSpendingSpec
     Parun.Codec.ManaSpent
     Parun.Codec.ManaSpentSpec
+    Parun.Codec.ManaSubstitute
+    Parun.Codec.ManaSubstituteSpec
     Parun.Codec.ManaSymbol
     Parun.Codec.ManaSymbolKind
     Parun.Codec.ManaSymbolKindSpec
@@ -1569,6 +1578,8 @@ library
     Parun.Codec.OutsideCardSpec
     Parun.Codec.OutsideDestination
     Parun.Codec.OutsideDestinationSpec
+    Parun.Codec.OutsideOffer
+    Parun.Codec.OutsideOfferSpec
     Parun.Codec.OutsidePick
     Parun.Codec.OutsidePickSpec
     Parun.Codec.OwnedZone
@@ -1754,6 +1765,8 @@ library
     Parun.Codec.PlayerViewSpec
     Parun.Codec.Playout
     Parun.Codec.PlayoutSpec
+    Parun.Codec.PlayPermissionOrigin
+    Parun.Codec.PlayPermissionOriginSpec
     Parun.Codec.PlaysLand
     Parun.Codec.PlaysLandSpec
     Parun.Codec.PlaySubgame
@@ -1805,8 +1818,6 @@ library
     Parun.Codec.ProhibitSpec
     Parun.Codec.ProjectedCharacteristics
     Parun.Codec.ProjectedCharacteristicsSpec
-    Parun.Codec.PromoteToCommander
-    Parun.Codec.PromoteToCommanderSpec
     Parun.Codec.Protection
     Parun.Codec.ProtectionSpec
     Parun.Codec.Prototype
@@ -2140,6 +2151,8 @@ library
     Parun.Codec.SuspendCounters
     Parun.Codec.SuspendCountersSpec
     Parun.Codec.SuspendSpec
+    Parun.Codec.SwapSource
+    Parun.Codec.SwapSourceSpec
     Parun.Codec.TakeExtraTurn
     Parun.Codec.TakeExtraTurnSpec
     Parun.Codec.Taking
@@ -2471,6 +2484,7 @@ library
     Parun.Engine.Damage
     Parun.Engine.Daytime
     Parun.Engine.Decide
+    Parun.Engine.DeckOption
     Parun.Engine.Defender
     Parun.Engine.Departure
     Parun.Engine.Deploy
@@ -3275,6 +3289,7 @@ library
     Parun.Types.CausedBy
     Parun.Types.CausingEntry
     Parun.Types.CeilingSpan
+    Parun.Types.ChangeCommander
     Parun.Types.ChangeCount
     Parun.Types.ChangeMode
     Parun.Types.ChangeTargets
@@ -3343,6 +3358,7 @@ library
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
     Parun.Types.Combine
+    Parun.Types.CommanderChange
     Parun.Types.CommanderColors
     Parun.Types.CommanderLife
     Parun.Types.CommandZoneDecision
@@ -3496,6 +3512,8 @@ library
     Parun.Types.Decider
     Parun.Types.Deck
     Parun.Types.DeckLimit
+    Parun.Types.DeckOption
+    Parun.Types.DeckOptions
     Parun.Types.DeckRule
     Parun.Types.DeclarationTrigger
     Parun.Types.DeclaredRole
@@ -3857,6 +3875,7 @@ library
     Parun.Types.ManaSpecification
     Parun.Types.ManaSpending
     Parun.Types.ManaSpent
+    Parun.Types.ManaSubstitute
     Parun.Types.ManaSymbol
     Parun.Types.ManaSymbolKind
     Parun.Types.ManaType
@@ -3974,6 +3993,7 @@ library
     Parun.Types.OutsideCard
     Parun.Types.OutsideDestination
     Parun.Types.OutsideObject
+    Parun.Types.OutsideOffer
     Parun.Types.OutsidePick
     Parun.Types.OwedDraw
     Parun.Types.OwnedZone
@@ -4136,7 +4156,6 @@ library
     Parun.Types.ProhibitedCost
     Parun.Types.Prohibition
     Parun.Types.ProjectedCharacteristics
-    Parun.Types.PromoteToCommander
     Parun.Types.Prompt
     Parun.Types.PromptKind
     Parun.Types.ProposedEvent
@@ -4364,6 +4383,7 @@ library
     Parun.Types.Surveil
     Parun.Types.Suspend
     Parun.Types.SuspendCounters
+    Parun.Types.SwapSource
     Parun.Types.TakeExtraTurn
     Parun.Types.Taking
     Parun.Types.Tally
@@ -4396,6 +4416,7 @@ library
     Parun.Types.Throw
     Parun.Types.ThrowKind
     Parun.Types.ThrownBeside
+    Parun.Types.ThrownDie
     Parun.Types.ThrowResult
     Parun.Types.Ties
     Parun.Types.Timed

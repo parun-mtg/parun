@@ -87,9 +87,11 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.Clash as Clash
+import qualified Parun.Types.CommanderChange as CommanderChange
 import qualified Parun.Types.Connive as Connive.Type
 import qualified Parun.Types.Consequence as Consequence
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
@@ -166,10 +168,12 @@ import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayBudget as PlayBudget
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
@@ -180,7 +184,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
-import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -734,15 +737,18 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
         PlayerRef.OwnersOfExiledBy _ _ -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
         _ -> True
       casters = Common.apnapPlayersOf caster resolution gs
-  -- CR 400.11: the cards outside the game are the caster's own, each stood in
-  -- by an object (Event.holdOwned) the cast brings in. CR 101.4: several
-  -- casters take their offers in APNAP order.
+  -- CR 400.11: each card outside the game is stood in by an object
+  -- (Event.holdOwned, Event.holdSideboard) the cast brings in. CR 101.4:
+  -- several casters take their offers in APNAP order.
   spells <-
     Foldable.concat
       <$> Traversable.for
         casters
         ( \pid -> do
-            outside <- if outsideTheGame then Event.holdOwned (Resolution.source resolution) pid else pure []
+            outside <- case outsideTheGame of
+              Nothing -> pure []
+              Just OutsideOffer.Owned -> Event.holdOwned (Resolution.source resolution) pid
+              Just (OutsideOffer.Sideboard whose until_) -> Foldable.concat <$> traverse (Event.holdSideboard (Resolution.source resolution) pid until_) (Common.apnapPlayersOf whose resolution gs)
             live <- State.get
             offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )
@@ -820,7 +826,7 @@ offerNotedCopy offerOutsideCopy resolution offer = do
 -- exiled is still "that card"
 -- (ark-of-hunger-plays-a-milled-card-rest-in-peace-exiled).
 grantPlayFromExile :: Resolution.Resolution -> GrantPlayFromExile.GrantPlayFromExile -> Game.Type.Game ()
-grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching) =
+grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching origin) =
   let inZone gs oid = maybe False (lies . Object.zone) (Map.lookup oid (GameState.objects gs))
       lies at = case zone of
         GrantZone.Exile -> at == Zone.Exile
@@ -847,9 +853,10 @@ grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration 
                           -- BAKED: the permission outlives this resolution's
                           -- slots.
                           ExilePlayPermission.condition = fmap (Condition.bakeBound (Resolution.legal resolution)) condition,
-                          -- The default's Granted origin is CR 716.3d's "other
-                          -- effects that allow a player to cast it", so the
-                          -- Adventure exclusion does not reach it.
+                          -- Granted is CR 716.3d's "other effects that allow
+                          -- a player to cast it", so the Adventure exclusion
+                          -- does not reach it.
+                          ExilePlayPermission.origin = origin,
                           ExilePlayPermission.verb = verb,
                           -- CR 601.2f, 614.1d.
                           ExilePlayPermission.increase = increase,
@@ -868,8 +875,13 @@ grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration 
                           -- (Parun.Engine.Cast.heldAdmits).
                           ExilePlayPermission.matching = matching
                         }
-                    -- CR 601.3: each grant is a permission of its own.
-                    grant o = o {Object.playPermissions = Object.playPermissions o <> [permission]}
+                    -- CR 601.3: each grant is a permission of its own, but a
+                    -- card is on one adventure at a time (Adventurer
+                    -- Beguiler's reminder text).
+                    kept = case origin of
+                      PlayPermissionOrigin.Adventure -> filter ((/= PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin)
+                      PlayPermissionOrigin.Granted -> id
+                    grant o = o {Object.playPermissions = kept (Object.playPermissions o) <> [permission]}
                  in stamped {GameState.objects = Foldable.foldr (Map.adjust grant) (GameState.objects stamped) targets}
             _ -> gs
 
@@ -928,13 +940,17 @@ makePlotted resolution ref =
   State.modify' $ \gs ->
     Foldable.foldr Plot.becomePlotted gs (Slots.objectRefObjects resolution gs ref)
 
--- CR 903.3: a designation given during the game, beside those the decks made.
-promoteToCommander :: Resolution.Resolution -> PromoteToCommander.PromoteToCommander -> Game.Type.Game ()
-promoteToCommander resolution (PromoteToCommander.MkPromoteToCommander ref only) =
+-- CR 903.3: a designation given, or taken away, during the game. By the card,
+-- so one that has left stops as it last existed (CR 608.2h).
+changeCommander :: Resolution.Resolution -> ChangeCommander.ChangeCommander -> Game.Type.Game ()
+changeCommander resolution (ChangeCommander.MkChangeCommander ref change) =
   State.modify' $ \gs ->
-    let promoted = Slots.objectRefObjects resolution gs ref
-        cleared = if only then Foldable.foldr Commander.demoteAll gs (Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) promoted) else gs
-     in Foldable.foldr Commander.promote cleared promoted
+    let named = Slots.objectRefObjects resolution gs ref
+        promoted board = Foldable.foldr Commander.promote board named
+     in case change of
+          CommanderChange.Joins -> promoted gs
+          CommanderChange.Replaces -> promoted (Foldable.foldr Commander.demoteAll gs (Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) named))
+          CommanderChange.Ends -> Commander.demote (foldMap (\oid -> Commander.commandersWithLastKnown oid gs) named) gs
 
 -- CR 903.8: the counter Commander.taxedCasts and PlayerRecord.CommanderCasts
 -- both read starts over.

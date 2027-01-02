@@ -220,6 +220,7 @@ costMovesLibraryCard component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
@@ -277,7 +278,7 @@ costMovesLibraryCard component = case component of
   CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.InsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
@@ -323,6 +324,7 @@ costFills component = case component of
   -- Parun.Engine.Cost.afterDraws answers for.
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
@@ -353,7 +355,7 @@ costFills component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
@@ -531,7 +533,7 @@ manaProduced effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -759,7 +761,7 @@ playerChoice effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -1003,7 +1005,7 @@ settles effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -1259,6 +1261,7 @@ movesLibraryCard effect = case effect of
     ConjureDestination.Graveyard -> False
     ConjureDestination.Battlefield _ -> False
     ConjureDestination.Exile _ -> False
+    ConjureDestination.Command -> False
   Effect.CreateCopy {} -> False
   -- CR 707.4: the permanent remains on the battlefield.
   Effect.BecomeCopy {} -> False
@@ -1305,7 +1308,7 @@ movesLibraryCard effect = case effect of
   Effect.Pair _ -> False
   Effect.GrantLookAtExiled _ -> False
   Effect.MakePlotted _ -> False
-  Effect.PromoteToCommander _ -> False
+  Effect.ChangeCommander _ -> False
   Effect.MakeForetold _ -> False
   Effect.MakeWarped _ -> False
   Effect.DoesNotUntapNext _ -> False
@@ -1402,6 +1405,7 @@ refReachesLibrary ref = case ref of
   -- TRUE for its library, among the other zones it names; a regression fence
   -- for the reason above.
   ObjectRef.EachCard _ -> True
+  ObjectRef.EachCommander _ -> True
   ObjectRef.EachAnywhere _ -> True
   ObjectRef.InSlot _ -> False
   ObjectRef.EachMatching _ -> False

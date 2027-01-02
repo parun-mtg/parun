@@ -360,6 +360,7 @@ import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.ThrownBeside as ThrownBeside
+import qualified Parun.Types.ThrownDie as ThrownDie
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
@@ -1329,6 +1330,7 @@ askingObjects offered forKind resolution chosen ref =
         ObjectRef.EachCardInYourHand -> swept
         ObjectRef.EachCardInHiddenZone _ -> swept
         ObjectRef.EachCard _ -> swept
+        ObjectRef.EachCommander _ -> swept
         ObjectRef.EachAnywhere _ -> swept
         ObjectRef.EachCardInExiledPile _ -> swept
         ObjectRef.EachCardEncodedOnSource _ -> swept
@@ -1660,6 +1662,7 @@ objectRefRecipients resolution gs ref =
         ObjectRef.EachCardInYourHand -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCardInHiddenZone _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCard _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
+        ObjectRef.EachCommander _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachAnywhere _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCardInExiledPile _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCardEncodedOnSource {} -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
@@ -4237,7 +4240,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Reassemble {} -> False
         -- The 2018-01-19 rulings: the CRANK! counter moves, Contraption or none.
         Effect.Crank -> False
-        -- CR 701.31a: only the planar controller of a Planechase game planeswalks.
+        -- CR 701.31a: only the planar controller planeswalks.
         Effect.Planeswalk _ -> not (Planechase.canPlaneswalk (Resolution.controller resolution) gs)
         Effect.ChaosEnsues {} -> False
         Effect.RollPlanarDie -> False
@@ -4318,7 +4321,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.GrantCopyCast {} -> False
         Effect.GrantLookAtExiled {} -> False
         Effect.MakePlotted {} -> False
-        Effect.PromoteToCommander {} -> False
+        Effect.ChangeCommander {} -> False
         Effect.MakeForetold {} -> False
         Effect.MakeWarped {} -> False
         Effect.ForEach {} -> False
@@ -4422,6 +4425,18 @@ logBallot secret chooser ballot = do
           then Set.unions (fmap (\pid -> Decide.privyTo pid gs) [Ballot.voter ballot, chooser])
           else Set.fromList (Game.stillPlaying gs)
   State.modify' (Event.recordEvent (GameEvent.Voted (Voted.MkVoted ballot audience secret)))
+
+-- CR 701.34a: proliferate, an instruction to `controller` by an ability of
+-- `source`, answering the permanents that got a counter, once each.
+--
+-- CR 614.1a: it is first proposed as WouldPerform, so a row can make it several
+-- proliferates, each its own choice, read off the board the previous one left.
+proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
+proliferate source controller = do
+  outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
+  given <- Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
+    inTurn (List.genericReplicate times (proliferateOnce source controller))
+  pure (ListUtils.nubOrd (foldMap Foldable.concat given))
 
 -- CR 701.34a: one proliferate by `controller`, for an ability of `source`,
 -- answering the permanents that got a counter.
@@ -4645,7 +4660,7 @@ storeOn acquisition target sides results gs =
 
 -- | CR 706.1's roll, as the log records it once throwDice's results are
 -- settled.
-recordRoll :: PlayerId.PlayerId -> Natural.Type.Natural -> [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])] -> [Natural.Type.Natural] -> Game.Type.Game ()
+recordRoll :: PlayerId.PlayerId -> Natural.Type.Natural -> [ThrownDie.ThrownDie] -> [Natural.Type.Natural] -> Game.Type.Game ()
 recordRoll controller sides throwers results = do
   State.modify' (Event.recordEvent (rolledDice controller results))
   -- CR 706.2's final number, one entry per die the instruction kept, after
@@ -4656,7 +4671,7 @@ recordRoll controller sides throwers results = do
   -- resolute-veggiesaur-counts-a-rerolled-die-once). Beside it the natural
   -- result of the die's first roll, under the player who threw it
   -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
-  Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
+  Foldable.for_ (zip throwers results) $ \(ThrownDie.MkThrownDie thrower naturals _, result) -> do
     nth <- State.gets (Game.nextDie thrower)
     let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth}
     State.modify' (Event.recordEvent (GameEvent.DieResultSettled settled))

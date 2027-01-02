@@ -100,7 +100,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
       s
       "and a countering event names the spell, the source and its controller"
       (counteringsOf after)
-      [Countering.MkCountering spellId S.noSource S.alice Nothing]
+      [Countering.MkCountering spellId S.noSource S.alice Nothing S.bob]
     Spec.assertEqWith s "beside the zone change, not instead of it" (Foldable.length (S.zoneChangesOf after)) 1
 
   -- CR 113.6g at the funnel itself, without a countering spell in the way:
@@ -131,7 +131,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let goblinCard = Printing.card piker
         gone = S.departs Departure.Type.Conceded S.alice S.threePlayerGame
         before = Game.objectCount gone
-        after = S.runPure S.identityAnswer gone (Event.createTokens Settle.none S.alice (NonEmpty.singleton (goblinCard, Nothing, 2)) Nothing TapState.Untapped Map.empty Nothing Set.empty)
+        after = S.runPure S.identityAnswer gone (Event.createTokens Settle.none S.alice (NonEmpty.singleton (goblinCard, Nothing, 2)) Nothing TapState.Untapped Map.empty Nothing Set.empty False)
     Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice really has left"
     Spec.assertEqWith s "no object was ever minted" (Game.objectCount after) before
     Spec.assertEqWith s "and nothing reached the battlefield" (Set.size (GameState.battlefield after)) 0
@@ -143,7 +143,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let goblinCard = Printing.card piker
         gone = S.departs Departure.Type.Conceded S.alice S.threePlayerGame
         before = Game.objectCount gone
-        after = S.runPure S.identityAnswer gone (Event.createTokens Settle.none S.bob (NonEmpty.singleton (goblinCard, Nothing, 2)) Nothing TapState.Untapped Map.empty Nothing Set.empty)
+        after = S.runPure S.identityAnswer gone (Event.createTokens Settle.none S.bob (NonEmpty.singleton (goblinCard, Nothing, 2)) Nothing TapState.Untapped Map.empty Nothing Set.empty False)
     Spec.assertEqWith s "bob's two tokens exist" (Game.objectCount after) (before + 2)
     Spec.assertEqWith s "both on the battlefield" (Set.size (GameState.battlefield after)) 2
 
@@ -223,7 +223,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let base = Setup.emptyGame S.bothPlayers
         goblinCard = Printing.card piker
         before = Game.objectCount base
-        after = S.runPure S.identityAnswer base (Event.createTokens Settle.none S.alice (NonEmpty.singleton (goblinCard, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty)
+        after = S.runPure S.identityAnswer base (Event.createTokens Settle.none S.alice (NonEmpty.singleton (goblinCard, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty False)
         newIds = Set.toList (GameState.battlefield after)
     Spec.assertEqWith s "one more object exists" (Game.objectCount after) (before + 1)
     Spec.assertEqWith s "exactly one battlefield object" (Foldable.length newIds) 1
@@ -334,29 +334,29 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
 
   Spec.it s "CR 603.2 DealsDamage matches the bearer's combat damage to a player" $ do
     let bearer = ObjectId.MkObjectId 1
-        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False)
+        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False)
     Spec.assertBool s (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice Mint.dealsCombatDamageToAPlayer ev) "matches"
 
   Spec.it s "it does not match combat damage to a creature" $ do
     let bearer = ObjectId.MkObjectId 1
-        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToCreature (ObjectId.MkObjectId 2)) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False)
+        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToCreature (ObjectId.MkObjectId 2)) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False)
     Spec.assertBool s (not (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice Mint.dealsCombatDamageToAPlayer ev)) "no match"
 
   Spec.it s "it does not match noncombat damage to a player" $ do
     let bearer = ObjectId.MkObjectId 1
-        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False)
+        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False)
     Spec.assertBool s (not (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice Mint.dealsCombatDamageToAPlayer ev)) "no match"
 
   -- CR 603.2 / 120.1: the arm without the combat narrowing, asked the same two
   -- questions. The kind is what separates it from the three cases above.
   Spec.it s "CR 603.2 DealsDamage without a kind matches the bearer's NONCOMBAT damage to a player" $ do
     let bearer = ObjectId.MkObjectId 1
-        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False)
+        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False)
     Spec.assertBool s (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)) ev) "matches"
 
   Spec.it s "it does not match noncombat damage to a creature" $ do
     let bearer = ObjectId.MkObjectId 1
-        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToCreature (ObjectId.MkObjectId 2)) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False)
+        ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToCreature (ObjectId.MkObjectId 2)) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False)
     Spec.assertBool s (not (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)) ev)) "no match"
 
   Spec.it s "CR 400.7: a zone change forgets attachment" $ do

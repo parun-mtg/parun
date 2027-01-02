@@ -73,13 +73,14 @@ afterWalk discoverer n =
             CastOffer.reduction = 0,
             CastOffer.additionalMana = Nothing,
             CastOffer.x = Nothing,
-            CastOffer.additionalModes = 0
+            CastOffer.additionalModes = 0,
+            CastOffer.withoutExtraTurns = False
           }
    in Seq.fromList
         [ Effect.OfferCast
             OfferCast.MkOfferCast
               { OfferCast.ref = Just discovered,
-                OfferCast.outsideTheGame = False,
+                OfferCast.outsideTheGame = Nothing,
                 OfferCast.caster = discoverer,
                 OfferCast.optionality = CastObligation.Optional,
                 OfferCast.verb = PermissionVerb.Cast,

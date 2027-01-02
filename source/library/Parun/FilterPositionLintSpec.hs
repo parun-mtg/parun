@@ -608,6 +608,10 @@ valuesUnder key value = case value of
 manaOnlyLosses :: CardSpec.Surveyed -> Int
 manaOnlyLosses = CardSpec.surveyedWalk (Text.pack "LoseAllAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))))
 
+-- Every "can't have abilities" a face's encoding carries that names one kind.
+oneKindBars :: CardSpec.Surveyed -> Int
+oneKindBars = Foldable.sum . (\face -> fmap (\kind -> CardSpec.surveyedWalk (Text.pack "CantHaveAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.CantHaveAbilities (Just kind)))) face) [minBound .. maxBound])
+
 -- Every PlayerRef.AtGrant and ObjectRef.AtGrant a face's encoding carries.
 atGrants :: CardSpec.Surveyed -> Int
 atGrants = CardSpec.surveyedAtoms (Text.pack "AtGrant")
@@ -919,6 +923,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsPrototyped {} -> False
   Filter.Type.IsPreparedSpell {} -> False
   Filter.Type.IsModal {} -> False
+  Filter.Type.WouldCounterSpell {} -> False
   Filter.Type.HasInsetFrame {} -> False
 
 -- Every encoded rule permission's `against` carrying a "permanents" key.
@@ -1157,15 +1162,16 @@ evasionBlockerAtoms needle value = case value of
   Value.Boolean _ -> 0
   Value.Number _ -> 0
 
--- How many copies of `needle` sit in a wish's filter -- the payload of a
--- "FromOutsideTheGame" arm, an effect's or a draw rewrite's -- the position
--- Parun.Engine.Event.Outside.eligible matches (Synthetic Wishful Djinn).
+-- How many copies of `needle` sit in a filter matched against a card outside
+-- the game -- the payload of a "FromOutsideTheGame" arm, an effect's or a draw
+-- rewrite's (Synthetic Wishful Djinn), or of an offer's "Sideboard" arm --
+-- which Parun.Engine.Event.Outside.matchesPrinted answers.
 wishFilterAtoms :: Value.Value -> Value.Value -> Int
 wishFilterAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
-        isWish = Foldable.any (\v -> case v of Value.String t -> String.unwrap t == Text.pack "FromOutsideTheGame"; _ -> False) (named "type")
+        isWish = Foldable.any (\v -> case v of Value.String t -> Foldable.elem (String.unwrap t) [Text.pack "FromOutsideTheGame", Text.pack "Sideboard"]; _ -> False) (named "type")
      in if isWish
           then Foldable.sum (fmap (occurrences needle) (named "value"))
           else Foldable.sum (fmap (wishFilterAtoms needle . Pair.value) pairs)
@@ -5200,7 +5206,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Mint.oneMode (Seq.fromList effects)
     piker <- S.printingOf s registry "Goblin Piker"
     let base = S.combinedFace piker
-        wished = base {Face.spell = spellOf [Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand buried True Set.empty Nothing)]}
+        wished = base {Face.spell = spellOf [Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand buried True Set.empty Nothing Nothing False)]}
     Spec.assertEqWith s "a planted atom in a wish's filter is an offence" (isBoundCounts (CardSpec.survey wished)) (1, 0)
     Spec.assertBool s (isBoundOffends (CardSpec.survey wished)) "and the lint says so"
     -- And the pair that differs in exactly one thing: the same face carrying the
@@ -6561,6 +6567,19 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
     Spec.assertEqWith s "the real Blood Sun is accepted" (manaOnlyLosses (CardSpec.survey (S.combinedFace sun))) 0
     Spec.assertEqWith s "the restated Blood Sun is seen" (manaOnlyLosses (CardSpec.survey (planted (S.combinedFace sun)))) 1
+  -- Unprinted: a "can't have abilities" that names one kind of ability
+  -- (Modification.CantHaveAbilities).
+  Spec.it s "CR 113.11 no card bars only one kind of ability" $ do
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . oneKindBars) . snd) pool)
+    Spec.assertEqWith s "no bar names a kind" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Margle's bar, restated to name a kind, is seen.
+    margle <- S.printingOf s registry "Margle, Cousin of Yargle"
+    let restate m = case m of
+          Modification.CantHaveAbilities _ -> Modification.CantHaveAbilities (Just AbilityKind.NonManaAbility)
+          _ -> m
+        planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
+    Spec.assertEqWith s "the real Margle is accepted" (oneKindBars (CardSpec.survey (S.combinedFace margle))) 0
+    Spec.assertEqWith s "the restated Margle is seen" (oneKindBars (CardSpec.survey (planted (S.combinedFace margle)))) 1
   -- Unprinted: a PlayerRef.AtGrant or ObjectRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
   -- not reach -- outside a granted triggered ability's trigger, askers and
   -- effects, outside a ModifyTarget's or an entry rider's grant, in a
@@ -6863,7 +6882,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
                               Create.also = [],
-                              Create.named = False
+                              Create.named = False,
+                              Create.alsoCommander = False
                             }
                       ]
                       Map.empty
@@ -7018,7 +7038,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
                               Create.also = [],
-                              Create.named = False
+                              Create.named = False,
+                              Create.alsoCommander = False
                             }
                       ]
                       Map.empty

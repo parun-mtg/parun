@@ -184,8 +184,8 @@ combatReplaySpec s =
       -- CR 615.7: two simultaneous combat damage events one shield could cover
       -- part of, which is the batch that prompt is asked over.
       allocatedDamageEvents =
-        [ DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) 5 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False,
-          DamageEvent.MkDamageEvent (ObjectId.MkObjectId 8) (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False
+        [ DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) 5 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False,
+          DamageEvent.MkDamageEvent (ObjectId.MkObjectId 8) (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False
         ]
       -- CR 601.2h: Jarad, Golgari Lich Lord's two halves, the printed cost whose
       -- payment order is the payer's.
@@ -1369,6 +1369,12 @@ combatReplaySpec s =
         Spec.it s "AdjustDieRoll round-trips through the transcript" $ do
           let p = Prompt.AdjustDieRoll decider S.alice (Right 5 :| [Right 2]) 1 RollShift.eitherWay Nothing
           Spec.assertEqWith s "shifting the second die down round trips" (Replay.decode p (Replay.encode p (Just (1, RollAdjustment.Decrease)))) (Just (Just (1, RollAdjustment.Decrease)))
+          Spec.assertEqWith s "so does declining" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
+          Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) Nothing
+        -- CR 706.2: which die a number went on, and which number, is a decision.
+        Spec.it s "SwapDieRoll round-trips through the transcript" $ do
+          let p = Prompt.SwapDieRoll decider S.alice (ObjectId.MkObjectId 7) (5 :| [2]) ((Just Measure.BasePower, 3) :| [(Just Measure.BaseToughness, 4)])
+          Spec.assertEqWith s "the second number on the first die round trips" (Replay.decode p (Replay.encode p (Just (0, 1)))) (Just (Just (0, 1)))
           Spec.assertEqWith s "so does declining" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
           Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) Nothing
         -- CR 706.2b: which dice one payment rerolled is a decision.

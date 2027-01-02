@@ -63,6 +63,8 @@ data Player = MkPlayer
     -- (CR 400.7), its printing, which two decks may share, or its owner
     -- (CR 702.124d).
     commanderDamage :: Map.Map CardIdentity.CardIdentity Natural.Natural,
+    -- | How much psychic damage this player has been dealt this game (The Countering Runner).
+    psychicDamage :: Natural.Natural,
     -- | CR 309.2 / 309.2a: the dungeon cards this player owns from outside the game.
     --
     -- A supply: nothing is taken out when a dungeon enters the game, since

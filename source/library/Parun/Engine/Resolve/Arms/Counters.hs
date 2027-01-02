@@ -180,11 +180,9 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
@@ -1049,10 +1047,6 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot becomin
 -- Game.stillPlaying, not the keys of GameState.players, whose departed seats
 -- keep counters CR 800.4a does not remove.
 --
--- CR 614.1a: the instruction is first proposed as WouldPerform, so a row can
--- make it several proliferates, each its own choice, read off the board the
--- previous one left.
---
 -- A slot is the targeted form instead: its targets that CR 608.2b left
 -- standing, read once. Not CR 701.34a's keyword action, so no WouldPerform and
 -- no "whenever you proliferate" event (dathon-his-heart-open-*,
@@ -1070,11 +1064,7 @@ proliferate resolution targeted =
                 Recipient.ToPlayer pid <- recipients
                 pure pid
             )
-      chosen = do
-        outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing (Resolution.controller resolution) 1)
-        given <- Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
-          Common.inTurn (List.genericReplicate times (Common.proliferateOnce (Resolution.source resolution) (Resolution.controller resolution)))
-        pure (ListUtils.nubOrd (foldMap Foldable.concat given))
+      chosen = Common.proliferate (Resolution.source resolution) (Resolution.controller resolution)
    in case targeted of
         Nothing -> Monad.void chosen
         Just (AnotherCounter.Proliferated slot) -> do
@@ -2109,7 +2099,12 @@ takeExtraTurnArm resolution takeExtraTurn = do
       -- players on a team the same turn gives that team one, so the team's
       -- first player in APNAP order takes the entry (data/scenarios/team's "one
       -- effect gives a team one extra turn").
-      takers = Foldable.foldl' (\kept pid -> if Foldable.any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (Common.apnapPlayersOf (TakeExtraTurn.player takeExtraTurn) resolution gs)
+      --
+      -- CR 101.2: nor a turn withheld from a player (Object.extraTurnsWithheldFrom),
+      -- a teammate's shared one included.
+      withheld = Game.lookupObject (Resolution.resolving resolution) gs >>= Object.extraTurnsWithheldFrom
+      admitted pid = not (Foldable.any (Turn.sharesTurn gs pid) withheld)
+      takers = Foldable.foldl' (\kept pid -> if Foldable.any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (filter admitted $ Common.apnapPlayersOf (TakeExtraTurn.player takeExtraTurn) resolution gs)
   -- CR 500.7: the most recently created turn is taken first, so each taker is
   -- pushed onto the head. Whether the rounds nest inside the APNAP walk is
   -- observable only for an effect giving SEVERAL players SEVERAL turns, which

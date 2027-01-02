@@ -32,12 +32,13 @@ codec =
       <*> Fields.defaulted "additionalMana" Nothing (Common.maybe ManaCost.codec) CastOffer.additionalMana
       <*> Fields.defaulted "x" Nothing (Common.maybe Common.natural) CastOffer.x
       <*> Fields.defaulted "additionalModes" 0 Common.natural CastOffer.additionalModes
+      <*> Fields.defaulted "withoutExtraTurns" False Common.boolean CastOffer.withoutExtraTurns
 
 -- | The value the codec elides entirely: an offer that transforms nothing,
 -- applies no alternative cost, widens no payment and narrows no half is an
 -- ordinary cast of the card (CR 712.8's default face, CR 601.2b's own
 -- candidates, CR 118.14 unsaid, CR 709.3a's halves all offered, and no keyword
--- ability behind the cost, and nothing taken off it or added to it).
+-- ability behind the cost, and nothing taken off it or added to it, and no extra turn withheld).
 defaultValue :: CastOffer.CastOffer
 defaultValue =
   CastOffer.MkCastOffer
@@ -53,5 +54,6 @@ defaultValue =
       CastOffer.reduction = 0,
       CastOffer.additionalMana = Nothing,
       CastOffer.x = Nothing,
-      CastOffer.additionalModes = 0
+      CastOffer.additionalModes = 0,
+      CastOffer.withoutExtraTurns = False
     }

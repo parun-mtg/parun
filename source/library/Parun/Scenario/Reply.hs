@@ -421,6 +421,7 @@ shapeOf prompt = case prompt of
   Prompt.Rethrow {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.RerollDice {} -> setOf natural
   Prompt.AdjustDieRoll {} -> maybeOf (pairOf natural (named [RollAdjustment.Increase, RollAdjustment.Decrease]))
+  Prompt.SwapDieRoll {} -> maybeOf (pairOf natural natural)
   Prompt.ChooseRollModifier {} -> natural
   Prompt.CallCoin {} -> viaCodec Codec.CoinFace.codec
   Prompt.ChooseCoinResult {} -> viaCodec Codec.CoinFace.codec

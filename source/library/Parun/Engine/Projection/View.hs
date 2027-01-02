@@ -7,6 +7,7 @@
 module Parun.Engine.Projection.View where
 
 import qualified Control.Monad as Monad
+import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -79,6 +80,7 @@ import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.ExileMark as ExileMark
+import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
@@ -102,6 +104,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
@@ -310,6 +313,7 @@ viewOfCardLapsed lapsed face =
           Filter.prototyped = False,
           Filter.preparedSpell = False,
           Filter.modesChosen = Nothing,
+          Filter.countersSpell = Modal.countersSpell Seq.empty (Face.spell face),
           Filter.castOrdinal = Nothing,
           -- The inset frame is the card's and not the face's; no printed card
           -- asks for one outside the game.
@@ -361,10 +365,12 @@ printedHasNamedAbility name face =
 
 printedHasAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
 printedHasAnyAbility activated face =
-  not (Foldable.null activated)
-    || not (Map.null (Face.keywords face))
-    || not (Foldable.null (Face.enchant face))
-    || printedHasNonkeywordAbility face
+  not (Map.member Keyword.Type.Deworded (Face.keywords face))
+    && ( not (Foldable.null activated)
+           || not (Map.null (Face.keywords face))
+           || not (Foldable.null (Face.enchant face))
+           || printedHasNonkeywordAbility face
+       )
 
 -- Count.characteristicsHaveNonkeywordAbility off the face's own lists.
 printedHasNonkeywordAbility :: Face.Face Card.Type.Card -> Bool
@@ -442,7 +448,7 @@ settledUnder oid controller gs = case (Game.lookupObject oid gs, controller) of
   (Just object, Just pid) -> Object.sickness object == Sickness.Settled pid
   _ -> False
 
--- CR 702.185b / 702.143c: the exile marks an object carries, one per stamp.
+-- CR 702.185b / 702.143c / 716.3d: the exile marks an object carries.
 exileMarksOf :: Object.Object -> Set.Set ExileMark.ExileMark
 exileMarksOf obj =
   Set.fromList
@@ -451,6 +457,7 @@ exileMarksOf obj =
           [ExileMark.Warped]
       )
         <> (Monad.guard (Maybe.isJust (Object.foretold obj)) *> [ExileMark.Foretold])
+        <> (Monad.guard (Foldable.any ((== PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin) (Object.playPermissions obj)) *> [ExileMark.OnAdventure])
     )
 
 -- Shared assembly: fill a View from a projection's characteristics, a supplied
@@ -836,6 +843,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.preparedSpell = Foldable.any Object.castPrepared (Game.lookupObject oid gs),
       -- CR 700.2 / 700.2d.
       Filter.modesChosen = modesChosenOf oid pc controller gs,
+      -- CR 701.6a, of the modes announced so far (CR 601.2b).
+      Filter.countersSpell = Modal.countersSpell (foldMap (Binding.modesOf . Object.bindings) (Game.lookupObject oid gs)) (PC.spell pc),
       Filter.castOrdinal = Game.castOrdinalOf oid gs,
       -- CR 716.2b / 721.2b / 723.2b: copiable values.
       Filter.insetFrames = Count.insetFramesOf pc,
@@ -1009,14 +1018,17 @@ applicableCopyExceptions copied exceptions =
           CopyPowerToughness.Defined _ -> Just exception
         CopyException.GainKeywords _ -> Just exception
         CopyException.LoseKeywords _ -> Just exception
+        CopyException.GainKeywordAtManaCost _ -> Just exception
         CopyException.GainThisAbility -> Just exception
         CopyException.LoseThisAbility -> Just exception
         CopyException.CardTypes {} -> Just exception
         CopyException.AddSupertypes _ -> Just exception
         CopyException.RemoveSupertypes _ -> Just exception
         CopyException.SetName _ -> Just exception
+        CopyException.SetInitial _ -> Just exception
         CopyException.SetLoyalty _ -> Just exception
         CopyException.SetColors {} -> Just exception
+        CopyException.ChooseColors _ -> Just exception
         CopyException.NoManaCost -> Just exception
         CopyException.GainAbility _ -> Just exception
         CopyException.DontCopy _ -> Just exception
@@ -1061,14 +1073,18 @@ settleCopyException this own exception = case exception of
   CopyException.SetPowerToughness _ -> [exception]
   CopyException.GainKeywords _ -> [exception]
   CopyException.LoseKeywords _ -> [exception]
+  CopyException.GainKeywordAtManaCost _ -> [exception]
   CopyException.CardTypes {} -> [exception]
   CopyException.AddSubtypes _ -> [exception]
   CopyException.AddSupertypes _ -> [exception]
   CopyException.SetSubtypes _ -> [exception]
   CopyException.RemoveSupertypes _ -> [exception]
   CopyException.SetName _ -> [exception]
+  CopyException.SetInitial _ -> [exception]
   CopyException.SetLoyalty _ -> [exception]
   CopyException.SetColors {} -> [exception]
+  -- Settled into SetColors as it was chosen (Event.Copy.becomeCopyAs).
+  CopyException.ChooseColors _ -> []
   CopyException.NoManaCost -> [exception]
   CopyException.GainAbility _ -> [exception]
 
@@ -1117,10 +1133,8 @@ withoutExceptedAbilities pc = Foldable.foldl' withoutExceptedAbility pc (PC.exce
 -- instance, the one applyCopyException appended.
 withoutExceptedAbility :: PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
 withoutExceptedAbility pc exception = case exception of
-  CopyException.GainKeywords keywords ->
-    let less :: Keyword.Type.Keyword -> Map.Map Keyword.Type.Keyword Natural.Type.Natural -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
-        less = Map.update (\n -> if n <= 1 then Nothing else Just (n - 1))
-     in pc {PC.keywords = Foldable.foldl' (flip less) (PC.keywords pc) keywords}
+  CopyException.GainKeywords keywords -> pc {PC.keywords = Foldable.foldl' (flip lessOneKeyword) (PC.keywords pc) keywords}
+  CopyException.GainKeywordAtManaCost keyword -> pc {PC.keywords = lessOneKeyword (Keyword.withCost keyword (Just pc)) (PC.keywords pc)}
   CopyException.GainAbility granted -> case granted of
     GrantedAbility.Activated activated -> pc {PC.activatedAbilities = deleteLast activated (PC.activatedAbilities pc)}
     GrantedAbility.Triggered triggered -> pc {PC.triggeredAbilities = deleteLast triggered (PC.triggeredAbilities pc)}
@@ -1142,10 +1156,16 @@ withoutExceptedAbility pc exception = case exception of
   CopyException.SetSubtypes _ -> pc
   CopyException.RemoveSupertypes _ -> pc
   CopyException.SetName _ -> pc
+  CopyException.SetInitial _ -> pc
   CopyException.SetLoyalty _ -> pc
   CopyException.SetColors {} -> pc
+  CopyException.ChooseColors _ -> pc
   CopyException.NoManaCost -> pc
   CopyException.DontCopy _ -> pc
+
+-- The keywords without one instance of this one (CR 113.2c).
+lessOneKeyword :: Keyword.Type.Keyword -> Map.Map Keyword.Type.Keyword Natural.Type.Natural -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
+lessOneKeyword = Map.update (\n -> if n <= 1 then Nothing else Just (n - 1))
 
 -- withoutExceptedAbility's subtraction over each list.
 withoutRuleAbilities :: RuleAbilities.RuleAbilities -> RuleAbilities.RuleAbilities -> RuleAbilities.RuleAbilities
@@ -1238,6 +1258,11 @@ applyCopyException this own snapshot exception = case exception of
   -- mirage-phalanx-*).
   CopyException.LoseKeywords keywords ->
     Foldable.foldl' (\pc lost -> keepingKeywords (Keyword.leftAfterLosing lost) pc) snapshot keywords
+  -- CR 707.9a / 202.1a: priced off the snapshot, whose mana cost the copy has;
+  -- with none, a cost that can't be paid (CR 118.6;
+  -- the-miniaturizer-s-copy-of-dryad-arbor-can-t-be-equipped).
+  CopyException.GainKeywordAtManaCost keyword ->
+    snapshot {PC.keywords = Map.insertWith (+) (Keyword.withCost keyword (Just snapshot)) 1 (PC.keywords snapshot)}
   -- CR 707.9a: WHICH LIST is CR 113.3's classification of the carrier, never
   -- which ability it is. A spell, an emblem, CR 726.2's sourceless trigger and
   -- the CR 707.5 entry road's Nothing have no ability to point at.
@@ -1355,6 +1380,13 @@ applyCopyException this own snapshot exception = case exception of
   -- name, so CR 707.9d strips nothing.
   CopyException.SetName name ->
     snapshot {PC.names = Set.singleton name}
+  -- CR 707.9b / 201.1: each name the copied object has keeps the rest of it. The
+  -- result need be no card's name.
+  CopyException.SetInitial letter ->
+    let relettered name =
+          let (before, rest) = Text.break Char.isAlpha (CardName.unwrap name)
+           in if Text.null rest then name else CardName.MkCardName (before <> letter <> Text.drop 1 rest)
+     in snapshot {PC.names = Set.map relettered (PC.names snapshot)}
   -- CR 707.9b / 306.5a
   -- (cr-702-153a-ob-nixilis-casualty-x-copies-it-as-a-nonlegendary-token-with-loyalty-x).
   CopyException.SetLoyalty loyalty ->
@@ -1377,6 +1409,9 @@ applyCopyException this own snapshot exception = case exception of
             PC.keywords = Map.filterWithKey (\keyword _ -> not (definesColorless (== keyword))) (PC.keywords snapshot),
             PC.characteristicColors = Nothing
           }
+  -- Unprinted: no colour is chosen outside an entry. Parun.EffectLintSpec's
+  -- chosenColorsOffend keeps it out of card data.
+  CopyException.ChooseColors _ -> snapshot
   -- CR 707.9b / 202.1 / 202.3a. The colours stay as copied, since the snapshot
   -- carries them apart from the cost. No characteristic-defining ability
   -- defines a mana cost, so CR 707.9d strips nothing.
@@ -1849,6 +1884,7 @@ noCharacteristics =
       PC.lostAbilities = Set.empty,
       PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
+      PC.barredAbilities = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,
       PC.wordChanges = [],
@@ -2041,6 +2077,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.lostAbilities = Set.empty,
               PC.lostRulesText = False,
               PC.barredKeywords = Set.empty,
+              PC.barredAbilities = Set.empty,
               -- CR 707.2: what Vecna's text records, so a copy has it too.
               PC.lentKeywords = Face.lentKeywords face,
               PC.hasFullText = False,

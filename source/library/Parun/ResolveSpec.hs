@@ -462,7 +462,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 608.2g slotsOf finds the slot a cast offer's restriction reads" $ do
     let slot = SlotName.MkSlotName (Text.pack "bound")
         restriction = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.AmountInSlot slot))
-        offer = OfferCast.MkOfferCast Nothing False (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.Codec.defaultValue {CastOffer.restriction = Just restriction} CastRepetition.Once False False Nothing
+        offer = OfferCast.MkOfferCast Nothing Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.Codec.defaultValue {CastOffer.restriction = Just restriction} CastRepetition.Once False False Nothing
     Spec.assertEqWith s "slotsOf" (Map.keysSet (Resolve.slotsOf (Effect.OfferCast offer))) (Set.singleton slot)
   -- The card lint's READ side for CR 106.4's recipient: Shizuko, Caller of
   -- Autumn's "that player" is a slot read, so a payload naming a slot no
@@ -554,7 +554,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- ability's own earlier effects bound (scenario mana/cr-608-2c-the-player-chosen-as-the-mana-ability-resolves-is-the-one-who-adds-its-mana).
     let named = ManaAddition.MkManaAddition (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False
     Spec.assertEqWith s "a named recipient does not disqualify" (ManaAbility.manaProduced (Effect.AddMana named)) (Just named)
-    Spec.assertEqWith s "damage produces no mana" (ManaAbility.manaProduced (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "x"))) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False))) Nothing
+    Spec.assertEqWith s "damage produces no mana" (ManaAbility.manaProduced (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "x"))) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False False))) Nothing
   Spec.it s "CR 608.2n a resolving ability deals its damage and ceases" $ do
     prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let (srcId, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
@@ -1841,7 +1841,8 @@ subgameSpellOn borrowed name effects gs0 =
             Face.additionalHand = Nothing,
             Face.startingHandSize = Nothing,
             Face.anteOnly = False,
-            Face.circlesTwo = False,
+            Face.circles = 0,
+            Face.deckOptions = Nothing,
             Face.deckLimit = Nothing,
             Face.deckRules = Set.empty,
             Face.pregameExile = Nothing,

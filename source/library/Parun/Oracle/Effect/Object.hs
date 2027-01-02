@@ -231,7 +231,7 @@ placed context p
 offeredCopy :: OfferCast.OfferCast -> [Predicate.Predicate]
 offeredCopy o
   | OfferCast.ref o == Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False)),
-    not (OfferCast.outsideTheGame o),
+    Maybe.isNothing (OfferCast.outsideTheGame o),
     OfferCast.caster o == PlayerRef.Relative PlayerRelation.You,
     OfferCast.verb o == PermissionVerb.Cast,
     -- CR 607.3: "the" exiled card is each card of the pile.
@@ -250,7 +250,8 @@ offeredCopy o
     CastOffer.reduction (OfferCast.offer o) == 0,
     Maybe.isNothing (CastOffer.additionalMana (OfferCast.offer o)),
     Maybe.isNothing (CastOffer.x (OfferCast.offer o)),
-    CastOffer.additionalModes (OfferCast.offer o) == 0 =
+    CastOffer.additionalModes (OfferCast.offer o) == 0,
+    not (CastOffer.withoutExtraTurns (OfferCast.offer o)) =
       [Predicate.MkPredicate Nothing (Text.pack "copy the exiled card. If you do, you may cast the copy without paying its mana cost") [] [] Nothing False]
   | otherwise = []
 

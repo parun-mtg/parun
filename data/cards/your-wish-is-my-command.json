@@ -41,7 +41,15 @@
                           ]
                         }
                       },
-                      "outsideTheGame": true
+                      "outsideTheGame": {
+                        "type": "Sideboard",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
+                        }
+                      }
                     }
                   }
                 ]
