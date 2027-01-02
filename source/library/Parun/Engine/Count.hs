@@ -260,6 +260,12 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
           -- Filter.dealtDamageThisTurn empty (Blitzball's scenarios;
           -- data/scenarios/damage's Needle Drop for the target road).
           let matching = Maybe.mapMaybe (\pid -> fmap ((,) pid) (keep (bakePerspective viewOf context gs pid predicate) context (Just (playerView gs pid)))) pids
+              -- CR 800.4i: a departed player of whom nothing is found is no member
+              -- (docs/decisions/whether-a-departed-opponent-who-did-nothing-counts-as-having-done-none.md).
+              found = case aggregation of
+                Aggregation.Greatest quantity
+                  | tallied -> filter (\(pid, view) -> Foldable.elem pid (Game.stillPlaying gs) || Foldable.any (/= 0) (quantityOf Nothing view quantity)) matching
+                _ -> matching
               -- CR 810.10a: every teammate holds the team's count
               -- (Game.counterSharers), so a sum takes one member per sharing
               -- team, kind by kind, since teammates share only some. After the
@@ -279,7 +285,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               folded how members = aggregate quantityOf (Filter.evaluatedView context) how (fmap ((,) Nothing . snd) members)
           pure
             ( case shared of
-                [] -> folded aggregation matching
+                [] -> folded aggregation found
                 _ -> Foldable.sum (fmap (\(kind, quantity) -> folded (Aggregation.Total quantity) (onePerSharers kind)) shared)
             )
         -- CR 400.7j: the objects one of the surrounding announcement's slots

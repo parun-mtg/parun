@@ -44,6 +44,7 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.AffectPlayers as AffectPlayers
@@ -805,7 +806,8 @@ effectPlayerRefs effect = case effect of
   Effect.ChangeText x -> durationPlayerRefs (ChangeText.duration x)
   Effect.AddMana (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
-  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
+  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _ _) -> [ref]
+  Effect.ActivateWithoutPaying {} -> []
   Effect.MoveMana (MoveMana.MkMoveMana from to _) -> from : Maybe.maybeToList to
   Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
@@ -862,6 +864,7 @@ effectPlayerRefs effect = case effect of
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease ref _ _) -> [ref]
   Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _ _ _) -> [creator]
   Effect.Conjure x -> Conjure.conjurer x : Foldable.toList (Conjure.owner x)
@@ -1064,7 +1067,7 @@ productionPlayerRefs production = case production of
   ManaProduction.ProducedByTapped -> []
   ManaProduction.InCommanderIdentity -> []
   ManaProduction.Circled -> []
-  ManaProduction.DraftNoted _ -> []
+  ManaProduction.NotedColors _ _ -> []
   ManaProduction.ColorAmong _ -> []
   ManaProduction.ManaCostOf _ -> []
 
@@ -1082,7 +1085,7 @@ productionSlots production = case production of
   ManaProduction.ProducedByTapped -> oneSlot Binding.manaSource
   ManaProduction.InCommanderIdentity -> Map.empty
   ManaProduction.Circled -> Map.empty
-  ManaProduction.DraftNoted _ -> Map.empty
+  ManaProduction.NotedColors _ _ -> Map.empty
   ManaProduction.ColorAmong among -> filterSlotsOf (ColorAmong.among among)
   ManaProduction.ManaCostOf manaCostOf -> filterSlotsOf (ManaCostOf.among manaCostOf)
 
@@ -1165,7 +1168,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChangeText (ChangeText.MkChangeText _ _ slot duration) -> joinTwo (oneSlot slot) (durationSlots duration)
   Effect.AddMana (ManaAddition.MkManaAddition _ production count _ _ _ _ _) -> joinTwo (productionSlots production) (quantitySlots count)
   Effect.Firebend (ManaAddition.MkManaAddition _ production count _ _ _ _ _) -> joinTwo (productionSlots production) (quantitySlots count)
-  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ filter_) -> filterSlotsOf filter_
+  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ filter_ _) -> filterSlotsOf filter_
+  Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying _ filter_) -> filterSlotsOf filter_
   Effect.MoveMana {} -> Map.empty
   -- A target slot may be read by the filter alone (Bifurcate).
   Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ portion _ total _) ->
@@ -1225,6 +1229,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     KeptNote.Number quantity -> quantitySlots quantity
     KeptNote.ChosenName -> Map.empty
     KeptNote.CreatureTypeOf slot -> oneSlot slot
+    KeptNote.TwoColors slot -> foldMap oneSlot slot
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> quantitySlots quantity
   -- The slot a vote WRITES is boundSlots' half.
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
@@ -1296,6 +1301,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.DecreaseSpeed d -> quantitySlots (SpeedDecrease.quantity d)
   -- Create's slot is a DEFINITION. The token's printed P/T is defined by the
   -- creating effect (CR 111.3, tokenBoxQuantities), so it is a read.
@@ -1847,7 +1853,7 @@ replacementRowEffects re = case re of
     DestructionRewrite.UmbraArmor -> []
     DestructionRewrite.Heal _ -> []
   ReplacementEffect.CounterR _ -> []
-  ReplacementEffect.TokenR _ -> []
+  ReplacementEffect.TokenR r -> foldMap (\plus -> case plus of TokenPlus.RunEffects _ effects -> Foldable.toList effects; _ -> []) (TokenR.plus r)
   ReplacementEffect.TurnUpR _ -> []
   ReplacementEffect.AttachR _ -> []
   ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.RunEffects effects)) -> Foldable.toList effects
@@ -1937,12 +1943,13 @@ damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.AlsoToSourceController -> []
   DamageRewrite.HealSourceFirst -> []
 
-tokenPlusReads :: TokenPlus.TokenPlus card -> [Filter.Type.Filter Keyword.Type.Keyword]
+tokenPlusReads :: TokenPlus.TokenPlus card effect -> [Filter.Type.Filter Keyword.Type.Keyword]
 tokenPlusReads plus = case plus of
   TokenPlus.One _ -> []
   TokenPlus.ThatMany _ -> []
   TokenPlus.Instead _ -> []
   TokenPlus.InsteadCopies copied -> [copied]
+  TokenPlus.RunEffects _ _ -> []
 
 -- No wildcard: a later rewrite describing something must answer here, or its slot
 -- reads go undeclared.
@@ -2061,6 +2068,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.AddMana _ -> True
   Effect.Firebend _ -> True
   Effect.ActivateManaAbilities _ -> True
+  Effect.ActivateWithoutPaying _ -> True
   Effect.MoveMana _ -> True
   -- The filter's reads are exhaustive by construction: no Filter atom carries a
   -- Quantity.
@@ -2107,6 +2115,7 @@ ownSlotsAreExhaustive effect = case effect of
     KeptNote.Number quantity -> Quantity.slotsAreExhaustive quantity
     KeptNote.ChosenName -> True
     KeptNote.CreatureTypeOf _ -> True
+    KeptNote.TwoColors _ -> True
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Vote {} -> True
   Effect.Bid bid -> Quantity.slotsAreExhaustive (Bid.opening bid)
@@ -2160,6 +2169,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.DecreaseSpeed d -> Quantity.slotsAreExhaustive (SpeedDecrease.quantity d)
   -- CR 111.1's token is minted with empty bindings, so its card is literal text
   -- but for the P/T box the creating effect defines (CR 111.3).
@@ -2375,6 +2385,7 @@ hasRead wanted =
         Effect.AddMana addition -> Quantity.hasRead wanted (ManaAddition.count addition)
         Effect.Firebend addition -> Quantity.hasRead wanted (ManaAddition.count addition)
         Effect.ActivateManaAbilities _ -> False
+        Effect.ActivateWithoutPaying _ -> False
         Effect.MoveMana _ -> False
         -- The filter too: "mana value X or less" compares against X itself
         -- (Operand.AmountInSlot), which no Quantity holds.
@@ -2421,6 +2432,7 @@ hasRead wanted =
           KeptNote.Number quantity -> Quantity.hasRead wanted quantity
           KeptNote.ChosenName -> False
           KeptNote.CreatureTypeOf _ -> False
+          KeptNote.TwoColors _ -> False
         Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Vote {} -> False
         Effect.Bid bid -> Quantity.hasRead wanted (Bid.opening bid)
@@ -2474,6 +2486,7 @@ hasRead wanted =
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
         Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
+        Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
         Effect.DecreaseSpeed d -> Quantity.hasRead wanted (SpeedDecrease.quantity d)
         -- The token's printed P/T box is the creating effect's number too
         -- (tokenBoxQuantities).
@@ -2688,6 +2701,7 @@ boundSlots effect = case effect of
   Effect.AddMana _ -> Set.empty
   Effect.Firebend _ -> Set.empty
   Effect.ActivateManaAbilities _ -> Set.empty
+  Effect.ActivateWithoutPaying _ -> Set.empty
   Effect.MoveMana move -> foldMap Set.singleton (MoveMana.tally move)
   -- CR 400.7: the incarnations the destination minted, and the players whose
   -- library it read.
@@ -2790,6 +2804,7 @@ boundSlots effect = case effect of
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
   Effect.IncreaseSpeed {} -> Set.empty
+  Effect.SetCoolness {} -> Set.empty
   Effect.DecreaseSpeed {} -> Set.empty
   Effect.Replace (Replace.MkReplace _ _ _ _ re) -> foldMap boundSlots (replacementRowEffects re)
   Effect.SkipPhase {} -> Set.empty
@@ -3746,7 +3761,7 @@ originalQuantities original = case original of
   CopyOriginal.Named {} -> []
   CopyOriginal.ChosenName -> []
   CopyOriginal.Defined {} -> []
-  CopyOriginal.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
+  CopyOriginal.AtRandom _ from -> Maybe.maybeToList (FromReference.amount from)
 
 copyExceptionQuantities :: [CopyException.CopyException Quantity.Type.Quantity ability] -> [Quantity.Type.Quantity]
 copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChildren (Functor.Const . pure) Children.copyLeaves)
@@ -4091,6 +4106,7 @@ foreseen effect = case effect of
   Effect.Guess {} -> Nothing
   Effect.Heal {} -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.ItBecomes {} -> Nothing
   Effect.JoinAttack {} -> Nothing
   Effect.LaterPayment {} -> Nothing
@@ -4109,6 +4125,7 @@ foreseen effect = case effect of
   Effect.Mill {} -> Nothing
   Effect.ModifyTarget modify -> Just (Foreseen.Modifies modify)
   Effect.MoveCounters {} -> Nothing
+  Effect.ActivateWithoutPaying {} -> Nothing
   Effect.MoveMana {} -> Nothing
   Effect.MoveToZone {} -> Nothing
   Effect.NextDamageInstance {} -> Nothing

@@ -543,7 +543,7 @@ offerOf namer gs prompt = case prompt of
   -- CR 613.7m: the first named stamped earliest.
   Prompt.OrderTimestamps _ _ permanents -> listing namer "order" Nothing [] (fmap (object namer) permanents)
   -- CR 605.3: the first named activated first.
-  Prompt.OrderManaActivations _ _ permanents -> listing namer "order" Nothing [] (fmap (object namer) permanents)
+  Prompt.OrderActivations _ _ permanents -> listing namer "order" Nothing [] (fmap (object namer) permanents)
   -- CR 616.1 / 101.4c: the first named applies its as-enters replacements first.
   Prompt.OrderEntries _ _ permanents -> listing namer "order" Nothing [] (fmap (object namer) permanents)
   -- CR 713.8a / 731.3a: each component card by name, the first named put into
@@ -639,6 +639,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseTurnEffect _ _ source effects -> indexing namer prompt (Just source) [] (fmap (statedEffect namer gs) (NonEmpty.toList effects))
   -- CR 603.1: each ability as an ordering of triggers lists it.
   Prompt.ChooseTriggeredAbility _ _ source entries -> indexing namer prompt (Just source) [] (fmap (triggerEntry namer gs) (NonEmpty.toList entries))
+  Prompt.ChooseActivatedAbility _ _ source bearer abilities -> indexing namer prompt (Just source) [] (fmap (activatedEntry namer gs bearer) (NonEmpty.toList abilities))
   -- CR 706.2b: each modifier by the object stating it and the die it
   -- reaches, its natural result and its place in the roll as Rethrow's
   -- `result` and `place`, null for none and for the whole roll.
@@ -1191,6 +1192,13 @@ triggerEntry namer gs entry =
           | otherwise -> (object namer oid, [])
         TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False ability)
    in fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
+
+-- | CR 608.2d: a permanent's activated ability as its source and, where it
+-- renders, its Oracle text.
+activatedEntry :: Reply.Namer -> GameState.GameState -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> R.Reply
+activatedEntry namer gs oid ability =
+  let context = Oracle.contextOf (snapshotName (Projection.project oid gs)) []
+   in fields (("source", object namer oid) : fmap (\text -> ("text", R.Text text)) (take 1 (Oracle.activated context context ability)))
 
 -- | CR 611.2: a stored effect as its source, by name too where that has left
 -- (CR 113.7a), and the objects and players it names under @"appliesTo"@.

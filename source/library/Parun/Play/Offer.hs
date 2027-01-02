@@ -660,7 +660,7 @@ orderNote kind offer = case Text.unpack kind of
     _ -> Text.pack "the first goes on the bottom"
   -- CR 613.7m.
   "OrderTimestamps" -> Text.pack "the first gets the earliest timestamp"
-  "OrderManaActivations" -> Text.pack "the first is activated first"
+  "OrderActivations" -> Text.pack "the first is activated first"
   "OrderEntries" -> Text.pack "the first applies its as-enters effects first"
   "OrderCostComponents" -> Text.pack "the first is paid first"
   -- CR 713.8a.

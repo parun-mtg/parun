@@ -80,6 +80,7 @@ data PromptKind
   | ChooseDelayedTriggerEvent
   | ChooseTurnEffect
   | ChooseTriggeredAbility
+  | ChooseActivatedAbility
   | ChooseCardInGraveyard
   | ChooseCardInHand
   | ChooseCardFromAmong
@@ -94,6 +95,7 @@ data PromptKind
   | ChooseAnyNumberToCrank
   | ChooseAnyNumberIntoPile
   | ChooseAnyNumberToUntap
+  | ChooseAnyNumberToTap
   | ChooseDungeon
   | ChooseSticker
   | ChooseStickerOrNone
@@ -204,7 +206,7 @@ data PromptKind
   | ChoosePreventionRider
   | ChoosePrevention
   | OrderTimestamps
-  | OrderManaActivations
+  | OrderActivations
   | OrderEntries
   | KeepHand
   | DeclareMulligan

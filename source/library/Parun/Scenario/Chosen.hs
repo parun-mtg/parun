@@ -139,6 +139,7 @@ chosen namer thing response =
         Response.ChoseDelayedTriggerEvent {} -> Nothing
         Response.ChoseTurnEffect {} -> Nothing
         Response.ChoseTriggeredAbility {} -> Nothing
+        Response.ChoseActivatedAbility {} -> Nothing
         Response.ChoseDieResult {} -> Nothing
         Response.ChoseStoredRerolls {} -> Nothing
         Response.ChoseMovedCounter x -> counter x
@@ -243,7 +244,7 @@ chosen namer thing response =
         Response.ChosePreventionRider x -> word Codec.OptionalDecision.codec x
         Response.ChosePrevention x -> word Codec.OptionalDecision.codec x
         Response.OrderedTimestamps {} -> Nothing
-        Response.OrderedManaActivations {} -> Nothing
+        Response.OrderedActivations {} -> Nothing
         Response.OrderedEntries {} -> Nothing
         Response.ChoseReplacement {} -> Nothing
         Response.ChoseSacrifices x -> things (Set.toList x)

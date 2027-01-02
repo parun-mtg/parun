@@ -22,6 +22,8 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Activatable as Activatable
+import qualified Parun.Engine.Activate.Announce as Announce
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
@@ -63,6 +65,7 @@ import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
@@ -79,6 +82,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
@@ -89,11 +93,13 @@ import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.ControlPlayer as ControlPlayer
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
 import qualified Parun.Types.ControlSpan as ControlSpan
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
@@ -121,6 +127,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.KeptNote as KeptNote
@@ -136,6 +143,7 @@ import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -164,6 +172,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -656,22 +665,72 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
 -- batch is activated in"). Asked at two or more, ON THE COUNT ALONE: whether
 -- two orders are distinguishable turns on choices this actor has not made yet.
 activateManaAbilities :: (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> Resolution.Resolution -> ActivateManaAbilities.ActivateManaAbilities -> Game.Type.Game ()
-activateManaAbilities performManaAbility runSubgame resolution (ActivateManaAbilities.MkActivateManaAbilities ref filter_) = do
+activateManaAbilities performManaAbility runSubgame resolution (ActivateManaAbilities.MkActivateManaAbilities ref filter_ tapping) = do
   gs0 <- State.get
   let matching = Slots.battlefieldMatching resolution gs0 filter_
       theirs pid = filter (\oid -> Projection.controllerOf oid gs0 == Just pid) matching
+      chosen pid atMost =
+        snd
+          <$> Common.chosenPermanents
+            (Common.Possible State.get (Cost.mayBeTappedForMana pid))
+            AnyNumberOf.Permanents
+            resolution
+            ChosenPermanents.MkChosenPermanents
+              { ChosenPermanents.filter = filter_,
+                ChosenPermanents.chooser = PlayerRef.Specific pid,
+                ChosenPermanents.count = HowMany.UpTo (Just (Quantity.Type.Literal (toInteger atMost))),
+                ChosenPermanents.total = Nothing,
+                ChosenPermanents.zone = Zone.Battlefield,
+                ChosenPermanents.ownZones = Set.empty,
+                ChosenPermanents.selection = CardSelection.ByChoice,
+                ChosenPermanents.differentIn = Set.empty
+              }
+      activate = maybe Cost.tapForMana (const Cost.tapOthersForMana) tapping
   -- CR 101.4.
   Foldable.for_ (Common.apnapPlayersOf ref resolution gs0) $ \pid -> do
-    let batch = theirs pid
+    -- CR 608.2d: which to tap for mana, where the instruction says how many.
+    batch <- maybe (pure (theirs pid)) (chosen pid) tapping
     ordered <- case batch of
       _ : _ : _ -> do
         gs1 <- State.get
-        answer <- Game.choose (Prompt.OrderManaActivations (Decide.deciderFor pid gs1) pid batch)
+        answer <- Game.choose (Prompt.OrderActivations (Decide.deciderFor pid gs1) pid batch)
         -- Filtered, not trusted: Game.permute keeps the gathered order for an
         -- answer that is not a permutation.
         pure (Game.permute batch answer)
       _ -> pure batch
-    Foldable.traverse_ (Cost.tapForMana (performManaAbility runSubgame) pid) ordered
+    Foldable.traverse_ (activate (performManaAbility runSubgame) pid) ordered
+
+-- CR 602.2: the resolving controller activates, as the instruction is followed,
+-- the ability with the named activation cost of each match, {0} paid in its
+-- place, so each goes on the stack above this one
+-- (docs/decisions/whether-an-instruction-to-activate-an-ability-pays-its-cost.md).
+-- Everything else CR 602.2 and 602.5 ask is asked, off the board the earlier
+-- ones left, and a match whose ability can't be activated is skipped (CR 609.3).
+--
+-- The order is the controller's, asked at two or more, and so is which ability
+-- of one match, where several have that cost; two identical ones are one.
+activateWithoutPaying :: (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> Resolution.Resolution -> ActivateWithoutPaying.ActivateWithoutPaying -> Game.Type.Game ()
+activateWithoutPaying performManaAbility runSubgame resolution (ActivateWithoutPaying.MkActivateWithoutPaying named filter_) = do
+  gs0 <- State.get
+  let pid = Resolution.controller resolution
+      unpaid = Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []
+      written cost = (fmap (List.sort . ManaCost.unwrap) (Cost.Type.mana cost), List.sort (Cost.Type.components cost))
+      unnamed ability = ability {ActivatedAbility.name = Nothing}
+      offers oid gs = ListUtils.nubOrdOn unnamed (filter (\ability -> written (ActivatedAbility.cost ability) == written named && Activatable.activatableInstead unpaid pid oid ability gs) (Activatable.abilitiesFor oid gs))
+      batch = filter (\oid -> not (Foldable.null (offers oid gs0))) (Slots.battlefieldMatching resolution gs0 filter_)
+  ordered <- case batch of
+    _ : _ : _ -> Game.permute batch <$> Game.choose (Prompt.OrderActivations (Decide.deciderFor pid gs0) pid batch)
+    _ -> pure batch
+  Foldable.for_ ordered $ \oid -> do
+    gs <- State.get
+    let offered = offers oid gs
+    chosen <- case NonEmpty.nonEmpty offered of
+      Just several@(_ NonEmpty.:| _ : _) -> do
+        answer <- Game.choose (Prompt.ChooseActivatedAbility (Decide.deciderFor pid gs) pid (Resolution.source resolution) oid several)
+        pure (Maybe.listToMaybe (List.genericDrop answer offered <> offered))
+      _ -> pure (Maybe.listToMaybe offered)
+    Foldable.for_ chosen $ \ability ->
+      Announce.activateAbility (Just unpaid) (const False) (performManaAbility runSubgame) pid oid ability
 
 -- CR 106.13: one player loses all their unspent mana and another adds it. WHOLE
 -- UNITS cross. The pools empty first, so a card naming one player on both sides
@@ -1254,10 +1313,11 @@ noteFor resolution kind = do
     NoteKind.InGame card note -> Nothing <$ noteInGame resolution card note
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union (Resolution.source resolution) (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
 
--- One more note on the controller's list (Player.gameNotes), which whatever
--- writes it does not take along as it leaves (Champion of the Hareish's
--- 2024-11-08 ruling). An undetermined number, and a creature with no type
--- left to list, write nothing (CR 101.3).
+-- One more note on the controller's list (Player.gameNotes), or two colours in
+-- its place. Whatever writes the list does not take it along as it leaves
+-- (Champion of the Hareish's 2024-11-08 ruling). An undetermined number, a
+-- creature with no type left to list, and an object without exactly two colours
+-- write nothing (CR 101.3).
 noteInGame :: Resolution.Resolution -> CardName.CardName -> KeptNote.KeptNote -> Game.Type.Game ()
 noteInGame resolution card note = do
   gs <- State.get
@@ -1266,22 +1326,33 @@ noteInGame resolution card note = do
       -- CR 614.12 / 608.2h: an entering creature as it would exist on the
       -- battlefield, and one that has left as it last was.
       viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       listed = NoteList.Engine.notesOn (GameState.players gs) pid (NoteList.MkNoteList card NotePeriod.Game)
-  noted <- case note of
-    KeptNote.Number quantity -> pure $ do
-      n <- Quantity.evaluateFor viewOf (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) gs (Resolution.resolving resolution) source quantity
+      added :: Maybe DraftNote.DraftNote -> Maybe (Seq.Seq DraftNote.DraftNote -> Seq.Seq DraftNote.DraftNote)
+      added = fmap (flip (Seq.|>))
+  rewrite <- case note of
+    KeptNote.Number quantity -> pure . added $ do
+      n <- Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) source quantity
       pure (DraftNote.Number (Integer.toNaturalSaturating n))
     KeptNote.ChosenName ->
       let chosen = Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) source gs source) source gs
-       in pure (fmap DraftNote.Name (Set.lookupMin =<< Map.lookup pid =<< chosen))
+       in pure (added (fmap DraftNote.Name (Set.lookupMin =<< Map.lookup pid =<< chosen)))
     KeptNote.CreatureTypeOf slot -> do
       let types = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) (Maybe.mapMaybe viewOf (Slots.objectRefObjects resolution gs (ObjectRef.InSlot slot)))
           unlisted = filter (\x -> Foldable.notElem (DraftNote.CreatureType x) listed) (Set.toAscList types)
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who source SubtypeFamily.CreatureType (Just offered)) pid unlisted
       Foldable.for_ picked $ \subtype -> Event.announce pid source [AnnouncedChoice.MkSubtype subtype]
-      pure (fmap DraftNote.CreatureType picked)
-  Foldable.for_ noted $ \x ->
-    State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.gameNotes = Map.insertWith (flip (<>)) card (Seq.singleton x) (Player.gameNotes p)}) pid (GameState.players g)})
+      pure (added (fmap DraftNote.CreatureType picked))
+    KeptNote.TwoColors slot -> do
+      colors <- case slot of
+        Just named -> pure (Map.findWithDefault Set.empty named (Filter.slotColors context))
+        Nothing -> do
+          (picked, _) <- Event.pickColors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice pid source
+          Event.announce pid source [AnnouncedChoice.MkColors picked]
+          pure picked
+      pure (const (Seq.fromList (fmap DraftNote.Color (Set.toList colors))) <$ Monad.guard (Set.size colors == 2))
+  Foldable.for_ rewrite $ \f ->
+    State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.gameNotes = Map.insert card (f (Map.findWithDefault Seq.empty card (Player.gameNotes p))) (Player.gameNotes p)}) pid (GameState.players g)})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new
 -- starting player. CR 728.4: this resolves several frames deep, and

@@ -22,7 +22,7 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
-import qualified Parun.Engine.Activate.Core as Activate
+import qualified Parun.Engine.Activate.Announce as Activate
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Binding as Binding
@@ -715,6 +715,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.ChangeText payload -> Damage.changeText resolution payload
   Effect.AddMana payload -> Damage.addMana resolution payload
   Effect.ActivateManaAbilities payload -> Damage.activateManaAbilities performManaAbility runSubgame resolution payload
+  Effect.ActivateWithoutPaying payload -> Damage.activateWithoutPaying performManaAbility runSubgame resolution payload
   Effect.MoveMana payload -> Damage.moveMana (settleWith runSubgame) resolution payload
   Effect.Search payload -> Damage.search (settleWith runSubgame) (whileSearching runSubgame) resolution payload
   Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
@@ -796,6 +797,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
   Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload
+  Effect.SetCoolness payload -> Zones.setCoolness resolution payload
   Effect.DecreaseSpeed payload -> Zones.decreaseSpeed resolution payload
   Effect.PlayerSacrifices payload -> Zones.playerSacrifices (settleWith runSubgame) resolution payload
   Effect.Vote payload -> Zones.vote resolution payload
@@ -904,7 +906,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
   Effect.Goad payload -> Counters.goad resolution payload
-  Effect.TriggerAbilityOf ref -> Objects.triggerAbilityOf resolution ref
+  Effect.TriggerAbilityOf payload -> Objects.triggerAbilityOf resolution payload
   Effect.ChooseSides payload -> Counters.chooseSides resolution payload
   Effect.Pair payload -> Counters.pair resolution chosen payload
   Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolution payload
@@ -1252,7 +1254,7 @@ whileSearching runSubgame continuing portion pid = do
             case choice >>= \oid -> fmap ((,) oid) (Map.lookup oid offers) of
               Nothing -> pure followed
               Just (oid, ability) -> do
-                (completed, answered) <- Replay.recording (Activate.activateAbilityPerforming (const False) (performManaAbility runSubgame) pid oid ability)
+                (completed, answered) <- Replay.recording (Activate.activateAbility Nothing (const False) (performManaAbility runSubgame) pid oid ability)
                 after <- State.get
                 case completed of
                   Just _ -> activating dropped Set.empty (shuffledInto before after . followed)

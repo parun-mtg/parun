@@ -76,6 +76,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseDelayedTriggerEvent _ pid _ _ -> Just pid
   Prompt.ChooseTurnEffect _ pid _ _ -> Just pid
   Prompt.ChooseTriggeredAbility _ pid _ _ -> Just pid
+  Prompt.ChooseActivatedAbility _ pid _ _ _ -> Just pid
   Prompt.ChooseCardInGraveyard _ pid _ _ _ -> Just pid
   Prompt.ChooseCardInHand _ pid _ _ -> Just pid
   Prompt.ChooseCardFromAmong _ pid _ _ -> Just pid
@@ -192,7 +193,7 @@ subjectOf prompt = case prompt of
   Prompt.ChoosePreventionRider _ pid _ _ _ -> Just pid
   Prompt.ChoosePrevention _ pid _ _ _ _ -> Just pid
   Prompt.OrderTimestamps _ pid _ -> Just pid
-  Prompt.OrderManaActivations _ pid _ -> Just pid
+  Prompt.OrderActivations _ pid _ -> Just pid
   Prompt.OrderEntries _ pid _ -> Just pid
   Prompt.KeepHand _ pid _ -> Just pid
   Prompt.DeclareMulligan _ pid _ -> Just pid
@@ -291,6 +292,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseDelayedTriggerEvent decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseTurnEffect decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseTriggeredAbility decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseActivatedAbility decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardInGraveyard decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardInHand decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardFromAmong decider _ _ _ -> Just (Decider.unwrap decider)
@@ -399,7 +401,7 @@ deciderOf prompt = case prompt of
   Prompt.ChoosePreventionRider decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePrevention decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.OrderTimestamps decider _ _ -> Just (Decider.unwrap decider)
-  Prompt.OrderManaActivations decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.OrderActivations decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OrderEntries decider _ _ -> Just (Decider.unwrap decider)
   Prompt.KeepHand decider _ _ -> Just (Decider.unwrap decider)
   Prompt.DeclareMulligan decider _ _ -> Just (Decider.unwrap decider)

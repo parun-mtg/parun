@@ -53,6 +53,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Loyalty as Loyalty
@@ -326,7 +327,7 @@ printed self keyword = case keyword of
   Keyword.Unearth c -> Cost.keyworded self (keywordWord self) (Text.pack "Unearth") c
   Keyword.Cascade -> [Text.pack "Cascade"]
   Keyword.Annihilator n -> counted "Annihilator" n
-  Keyword.LevelUp c -> Cost.keyworded self (keywordWord self) (Text.pack "Level up") c
+  Keyword.LevelUp x -> Cost.keyworded self (keywordWord self) (Text.pack (if LevelUp.splitSecond x then "Split second level up" else "Level up")) (LevelUp.cost x)
   Keyword.Infect -> [Text.pack "Infect"]
   Keyword.Squirrellink -> [Text.pack "Squirrellink"]
   Keyword.Proliferatelink -> [Text.pack "Proliferatelink"]
@@ -861,7 +862,8 @@ costedKeywords =
     Keyword.Evoke,
     Keyword.Prowl,
     Keyword.Unearth,
-    Keyword.LevelUp,
+    \c -> Keyword.LevelUp LevelUp.MkLevelUp {LevelUp.cost = c, LevelUp.splitSecond = False},
+    \c -> Keyword.LevelUp LevelUp.MkLevelUp {LevelUp.cost = c, LevelUp.splitSecond = True},
     Keyword.Miracle . KeywordCost.Stated,
     Keyword.Overload,
     Keyword.Outlast,

@@ -263,6 +263,10 @@ data Quantity
     RollTotalsThisTurn (RollTotalsThisTurn.RollTotalsThisTurn Quantity)
   | -- | CR 700.4 \/ 608.2i: how many permanents, of any player, died this turn (CR 702.69a).
     PermanentsDiedThisTurn
+  | -- | CR 405.1 / 608.2i: TurnRegisters.mostOnStack, the stack's fullest moment this turn.
+    MostSourcesOnStack
+  | -- | CR 608.2i: 1 if that player was way behind at any point this turn (TurnRegisters.wayBehind), else 0.
+    WasWayBehind PlayerRef.PlayerRef
   | -- | CR 702.185c \/ 608.2i: how many spells, by any player, were cast this turn for that cost.
     SpellsCastUsingThisTurn KeywordFamily.KeywordFamily
   | -- | CR 608.2i: how many spells and abilities had any player do any of these this turn.
@@ -277,7 +281,7 @@ data Quantity
     CommanderColors CommanderColors.CommanderColors
   | -- | CR 309.7: 1 if that player has completed a dungeon with this name, else 0.
     CompletedDungeon CompletedDungeon.CompletedDungeon
-  | -- | CR 905.2b: the numbers on that list of that player's notes, folded; none is 0.
+  | -- | CR 905.2b: that list of that player's notes, folded into a number; an empty one is 0.
     NoteTally NoteTally.NoteTally
   | -- | CR 400.7 / 608.2i: 1 if the object entered the battlefield this turn, else 0.
     EnteredThisTurn

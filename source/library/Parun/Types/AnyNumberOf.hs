@@ -27,4 +27,6 @@ data AnyNumberOf
     IntoPile
   | -- | CR 502.3: which optional or capped permanents the active player untaps; others stay tapped.
     ToUntap
+  | -- | CR 603.2d: the permanents tapped as an ability triggers, for an additional time each.
+    ToTap
   deriving (Bounded, Enum, Eq, Ord, Show)

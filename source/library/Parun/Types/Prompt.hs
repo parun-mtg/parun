@@ -11,6 +11,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BallotChoice as BallotChoice
@@ -329,6 +330,10 @@ data Prompt r where
   ChooseTurnEffect :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty StatedEffect.StatedEffect -> Prompt Natural.Natural
   -- | CR 608.2d: which of a permanent's triggered abilities an effect has trigger, by index.
   ChooseTriggeredAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty TriggerEntry.TriggerEntry -> Prompt Natural.Natural
+  -- | CR 608.2d: which of a permanent's activated abilities an effect has activated, by index.
+  --
+  -- The second ObjectId is the permanent, the first the resolving object's source.
+  ChooseActivatedAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Prompt Natural.Natural
   -- | CR 608.2d: which graveyard card is taken, the PlayerId being the chooser, not the owner.
   --
   -- ONE of these per card an exact count names, in APNAP order (CR 101.4). The
@@ -365,7 +370,7 @@ data Prompt r where
   ChooseFromOutsideTheGame :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (OutsideCard.OutsideCard, Natural.Natural) -> Natural.Natural -> Natural.Natural -> Prompt [OutsideCard.OutsideCard]
   -- | CR 309.5a \/ 701.49b: which room of this dungeon card a venturing player moves into.
   ChooseRoom :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty RoomIndex.RoomIndex -> Prompt RoomIndex.RoomIndex
-  -- | CR 709.5f \/ 709.5g: which half of a permanent is locked or unlocked, by name (CR 709.4a).
+  -- | CR 709.5f \/ 709.5g: which half of a permanent is locked or unlocked, or copied, by name (CR 709.4a).
   ChooseHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardName.CardName -> Prompt CardName.CardName
   -- | CR 704.5j: which same-named legendary permanent its controller keeps, one prompt per name.
   --
@@ -780,7 +785,7 @@ data Prompt r where
   -- (Parun.Engine.Restamp.orderFor).
   OrderTimestamps :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 605.3: the order one player activates a batch of mana abilities in, first named first.
-  OrderManaActivations :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
+  OrderActivations :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 616.1 / 101.4c: the order one player's permanents apply their as-enters replacements in.
   OrderEntries :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 315.5a: which of the hands a player drew as the game began they keep, by index.

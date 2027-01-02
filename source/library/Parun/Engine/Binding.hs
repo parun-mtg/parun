@@ -132,9 +132,10 @@ you = SlotName.MkSlotName (Text.pack "you")
 -- 508.7; Event.Binding.reseatDefendingPlayer), and CR 508.3b's the player
 -- attacked.
 --
--- Two binders are no trigger: CR 614.1a's DamageRewrite.RunEffects stamps the
--- player a replaced damage event would have dealt damage to, and
--- DrawRewrite.RunEffects the player who would have drawn.
+-- Three binders are no trigger: CR 614.1a's DamageRewrite.RunEffects stamps the
+-- player a replaced damage event would have dealt damage to,
+-- DrawRewrite.RunEffects the player who would have drawn, and
+-- TokenPlus.RunEffects the player who would have created the token.
 triggerPlayer :: SlotName.SlotName
 triggerPlayer = SlotName.MkSlotName (Text.pack "thatPlayer")
 

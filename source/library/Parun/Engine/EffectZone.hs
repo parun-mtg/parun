@@ -127,6 +127,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.AddMana _ -> Set.empty
         Effect.Firebend _ -> Set.empty
         Effect.ActivateManaAbilities {} -> Set.empty
+        Effect.ActivateWithoutPaying {} -> Set.empty
         Effect.MoveMana {} -> Set.empty
         Effect.Search {} -> Set.empty
         Effect.ExileAllGraveyards -> Set.empty
@@ -218,6 +219,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.ReverseTurnOrder {} -> Set.empty
         Effect.RedistributeLifeTotals -> Set.empty
         Effect.IncreaseSpeed {} -> Set.empty
+        Effect.SetCoolness {} -> Set.empty
         Effect.DecreaseSpeed {} -> Set.empty
         Effect.Create {} -> Set.empty
         Effect.Conjure {} -> Set.empty

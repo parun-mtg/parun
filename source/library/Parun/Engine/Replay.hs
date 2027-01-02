@@ -159,6 +159,7 @@ encode p answer = case p of
   Prompt.ChooseDelayedTriggerEvent {} -> Response.ChoseDelayedTriggerEvent answer
   Prompt.ChooseTurnEffect {} -> Response.ChoseTurnEffect answer
   Prompt.ChooseTriggeredAbility {} -> Response.ChoseTriggeredAbility answer
+  Prompt.ChooseActivatedAbility {} -> Response.ChoseActivatedAbility answer
   Prompt.ChooseCounterKind _ _ for _ -> case for of
     CounterKindFor.MovedBetween _ _ -> Response.ChoseMovedCounter answer
     CounterKindFor.EnteringWith _ -> Response.ChoseEntryCounter answer
@@ -265,7 +266,7 @@ encode p answer = case p of
   Prompt.ChoosePreventionRider {} -> Response.ChosePreventionRider answer
   Prompt.ChoosePrevention {} -> Response.ChosePrevention answer
   Prompt.OrderTimestamps {} -> Response.OrderedTimestamps answer
-  Prompt.OrderManaActivations {} -> Response.OrderedManaActivations answer
+  Prompt.OrderActivations {} -> Response.OrderedActivations answer
   Prompt.OrderEntries {} -> Response.OrderedEntries answer
   Prompt.ChooseReplacement {} -> Response.ChoseReplacement answer
   Prompt.ChooseSacrifices {} -> Response.ChoseSacrifices answer
@@ -500,6 +501,9 @@ decode p response = case p of
   Prompt.ChooseTriggeredAbility {} -> case response of
     Response.ChoseTriggeredAbility n -> Just n
     _ -> Nothing
+  Prompt.ChooseActivatedAbility {} -> case response of
+    Response.ChoseActivatedAbility n -> Just n
+    _ -> Nothing
   Prompt.ChooseCounterKind _ _ for _ -> case (for, response) of
     (CounterKindFor.MovedBetween _ _, Response.ChoseMovedCounter kind) -> Just kind
     (CounterKindFor.EnteringWith _, Response.ChoseEntryCounter kind) -> Just kind
@@ -546,6 +550,7 @@ decode p response = case p of
     (AnyNumberOf.ToCrank, Response.ChoseCranks ids) -> Just ids
     (AnyNumberOf.IntoPile, Response.ChosePileSplit ids) -> Just ids
     (AnyNumberOf.ToUntap, Response.ChoseUntaps ids) -> Just ids
+    (AnyNumberOf.ToTap, Response.ChoseTaps ids) -> Just ids
     _ -> Nothing
   Prompt.ChooseDungeon {} -> case response of
     Response.ChoseDungeon printingId -> Just printingId
@@ -763,8 +768,8 @@ decode p response = case p of
   Prompt.OrderTimestamps {} -> case response of
     Response.OrderedTimestamps order -> Just order
     _ -> Nothing
-  Prompt.OrderManaActivations {} -> case response of
-    Response.OrderedManaActivations order -> Just order
+  Prompt.OrderActivations {} -> case response of
+    Response.OrderedActivations order -> Just order
     _ -> Nothing
   Prompt.OrderEntries {} -> case response of
     Response.OrderedEntries order -> Just order
@@ -1055,6 +1060,7 @@ defaultAnswer p = case p of
   -- CR 608.2d.
   Prompt.ChooseTurnEffect {} -> 0
   Prompt.ChooseTriggeredAbility {} -> 0
+  Prompt.ChooseActivatedAbility {} -> 0
   -- CR 122.5 / 614.1c.
   Prompt.ChooseCounterKind _ _ _ candidates -> NonEmpty.head candidates
   -- CR 122.5: "any number" includes none.
@@ -1271,7 +1277,7 @@ defaultAnswer p = case p of
   -- CR 613.7m: the engine's own APNAP-then-ascending order.
   Prompt.OrderTimestamps _ _ batch -> zipWith const [0 ..] batch
   -- CR 605.3 fixes no order: the engine's own APNAP-then-ascending sweep.
-  Prompt.OrderManaActivations _ _ batch -> zipWith const [0 ..] batch
+  Prompt.OrderActivations _ _ batch -> zipWith const [0 ..] batch
   -- CR 616.1 / 101.4c: the order the effect gathered the members in.
   Prompt.OrderEntries _ _ batch -> zipWith const [0 ..] batch
   -- CR 616.1.
@@ -1464,3 +1470,4 @@ anyNumberResponse purpose = case purpose of
   AnyNumberOf.ToCrank -> Response.ChoseCranks
   AnyNumberOf.IntoPile -> Response.ChosePileSplit
   AnyNumberOf.ToUntap -> Response.ChoseUntaps
+  AnyNumberOf.ToTap -> Response.ChoseTaps

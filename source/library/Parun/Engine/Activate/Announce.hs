@@ -1,9 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- CR 602.2's activation, below Parun.Engine.Resolve.Effect, which makes one in
--- the middle of a search (CR 702.49). Parun.Engine.Activate has the road the
--- rest of the engine takes.
-module Parun.Engine.Activate.Core where
+-- CR 602.2's activation, below the resolver: Parun.Engine.Activate hands it the
+-- performer.
+module Parun.Engine.Activate.Announce where
 
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
@@ -112,19 +111,23 @@ revealWindowFor ability abilId gs = case ActivatedAbility.keyword ability of
 -- paths restore to, which puts CR 602.2a's reveal inside the rollback.
 -- Everything else reads `gs`, the state as of the announcement.
 --
--- `perform` runs the mana abilities activated while the cost is paid
--- (CR 605.3b). `refused` names the
+-- `instead` is a cost paid in place of every one the ability states (an effect
+-- activating it without paying its cost), as CR 118.9's would be, so CR 601.2f
+-- still adds to it (CR 118.9d).
+--
+-- `perform` runs the mana abilities activated while the cost is paid, a subgame
+-- a triggered one starts included (CR 605.4a). `refused` names the
 -- completions CR 733.3 forbids (Parun.Engine.Fragmented.forbidden). Answers how
 -- a completed activation was announced and paid, and Nothing for one rejected.
 --
 -- An activation reversed after its targets were drawn at random is made again,
 -- the draw standing, until the same answers fail twice, as a cast is
 -- (Parun.Engine.Cast.castSpellWith), save one CR 733.3 refuses.
-activateAbilityPerforming :: (Completion.Completion -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game (Maybe Completion.Completion)
-activateAbilityPerforming refused perform pid srcId ability = do
+activateAbility :: Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> (Completion.Completion -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game (Maybe Completion.Completion)
+activateAbility instead refused perform pid srcId ability = do
   key <- State.gets (drawKey srcId ability)
   let attempt failed = do
-        (completed, answered) <- Replay.recording (activateAbilityOnce refused perform pid srcId ability)
+        (completed, answered) <- Replay.recording (activateAbilityOnce instead refused perform pid srcId ability)
         bookkeeping <- State.gets GameState.bookkeeping
         let drawn = Map.member key (Bookkeeping.drawnTargets bookkeeping)
             looped = Map.lookup pid (Bookkeeping.undone bookkeeping) == Just Undoing.RepeatedLoop
@@ -137,9 +140,9 @@ activateAbilityPerforming refused perform pid srcId ability = do
 drawKey :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> (ObjectId.ObjectId, Maybe (Acquisition.Acquisition, StackedAbility.StackedAbility))
 drawKey srcId ability gs = (srcId, Just (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)))
 
--- activateAbilityPerforming's one attempt.
-activateAbilityOnce :: (Completion.Completion -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game (Maybe Completion.Completion)
-activateAbilityOnce refused perform pid srcId ability = Event.announcing . Event.activating $ do
+-- activateAbility's one attempt.
+activateAbilityOnce :: Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> (Completion.Completion -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game (Maybe Completion.Completion)
+activateAbilityOnce instead refused perform pid srcId ability = Event.announcing . Event.activating $ do
   before <- State.get
   -- CR 602.2a: the reveal precedes the ability becoming an object on the stack.
   revealed <- revealIfHidden pid srcId
@@ -206,11 +209,11 @@ activateAbilityOnce refused perform pid srcId ability = Event.announcing . Event
     Game.chooseAmong
       (\asked chooser offered -> Prompt.ChoosePermanent asked chooser srcId offered Seq.empty Nothing)
       pid
-      (Maybe.catMaybes (if Cost.dividesByUnattached ability then Activatable.announceable pid srcId ability gs else []))
+      (Maybe.catMaybes (if Maybe.isNothing instead && Cost.dividesByUnattached ability then Activatable.announceable pid srcId ability gs else []))
   let unattachedSeed = foldMap Activatable.unattachSeed mUnattached
       legal = legalUnder unattachedSeed
       -- CR 601.2h: the cost is then paid with that one.
-      costsFor = Activatable.costsUnattaching mUnattached (PlayerEffect.applying pid gs) pid srcId ability gs
+      costsFor = maybe (Activatable.costsUnattaching mUnattached (PlayerEffect.applying pid gs) pid srcId ability gs) pure instead
   -- Sorted into printed order (CR 608.2c), with a repeated mode's instances
   -- adjacent (CR 700.2d).
   chosenModes <- case Modal.forcedSelection legal selection of

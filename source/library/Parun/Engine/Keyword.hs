@@ -196,6 +196,7 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLoss as LifeLoss
@@ -857,7 +858,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = const []
       }
   Keyword.Annihilator n -> mempty {KeywordExpansion.triggered = perInstance [annihilator n]}
-  Keyword.LevelUp cost -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp cost]}
+  Keyword.LevelUp payload -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp payload]}
   Keyword.Infect -> mempty
   Keyword.Squirrellink -> mempty
   Keyword.Proliferatelink -> mempty
@@ -1827,7 +1828,7 @@ searchForSameManaValue cost filter_ destination =
 -- there as the cost is paid (CR 118.3): it can't be exiled to Cadaverous Bloom
 -- for the mana. Paying it reveals nothing more, the card having been revealed
 -- as the ability was announced (CR 602.2a,
--- Parun.Engine.Activate.Core.revealIfHidden). (data/scenarios/activate's
+-- Parun.Engine.Activate.Announce.revealIfHidden). (data/scenarios/activate's
 -- cr-702-49a-a-ninja-can-t-be-exiled-for-its-own-ninjutsu-s-mana.)
 --
 -- FOUR conjuncts: CR 509.1h makes unblocked its own question, since a creature
@@ -2831,12 +2832,12 @@ primevalCounter = CounterName.UnsafeMkCounterName (Text.pack "primeval")
 --
 -- CR 602.5d is the ONLY restriction: the ability is still offered past the last
 -- level symbol's range (CR 711.4).
-levelUp :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-levelUp cost =
+levelUp :: LevelUp.LevelUp Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+levelUp payload =
   let gain = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Level [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost,
+          ActivatedAbility.cost = LevelUp.cost payload,
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton gain),
           ActivatedAbility.maximumX = [],
@@ -2845,7 +2846,7 @@ levelUp cost =
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,
-          ActivatedAbility.keyword = Nothing,
+          ActivatedAbility.keyword = Just (Keyword.LevelUp payload),
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
         }
@@ -4453,6 +4454,14 @@ qualityAdmitsNothing keyword =
 
 mintedAttachRestrictionsFor :: Keyword.Keyword -> [AttachRestriction.AttachRestriction]
 mintedAttachRestrictionsFor = KeywordExpansion.attachRestrictions . expansionOf
+
+-- CR 702.61a: does the ability this keyword states have split second while it is
+-- on the stack (The Fearsome Flock's "split second level up")? The rule speaks
+-- of spells; an ability given it stops the same things.
+statesSplitSecond :: Keyword.Keyword -> Bool
+statesSplitSecond keyword = case keyword of
+  Keyword.LevelUp payload -> LevelUp.splitSecond payload
+  _ -> False
 
 -- CR 702.177a: does rule 702 ADD RULES to the activated ability printed after
 -- this keyword, rather than state an ability of its own? These are the only
