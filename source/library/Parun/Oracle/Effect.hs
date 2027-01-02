@@ -1597,6 +1597,7 @@ effect context e = case e of
   Effect.Earthbend {} -> []
   Effect.Airbend {} -> []
   Effect.Assimilate {} -> []
+  Effect.ResolveSpell {} -> []
   Effect.Forage {} -> []
   Effect.Populate {} -> []
   Effect.Learn {} -> []

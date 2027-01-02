@@ -335,6 +335,7 @@ import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
@@ -2922,7 +2923,7 @@ recordExilePile before gs =
 -- triggered (CR 603.8), and 725.1f / 725.2f put it on the stack at the next
 -- settle, off the board the pass held
 -- (data/scenarios/turn/cr-725-1f-a-state-trigger-matched-only-before-the-check-goes-on-the-stack-in-cleanup.json).
-checkWithoutPriority :: (Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Game.Type.Game ()
+checkWithoutPriority :: (Runner.Runner -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Runner.Runner -> Game.Type.Game ()) -> Runner.Runner -> Game.Type.Game ()
 checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame =
   let go = do
         performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame)
@@ -4240,6 +4241,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Earthbend {} -> False
         Effect.Airbend {} -> False
         Effect.Assimilate ref -> choosesFromNothing ref
+        Effect.ResolveSpell {} -> False
         Effect.TemptWithTheRing {} -> False
         -- CR 609.3: an empty Attraction deck opens nothing.
         Effect.OpenAttraction -> Foldable.null (Attraction.deckOf (Resolution.controller resolution) gs)
@@ -4875,8 +4877,8 @@ isInAGraveyard oid gs = case Game.lookupObject oid gs of
 -- PlaySubgame effect reports a draw and binds nothing. Parun.Engine.Engine
 -- passes the real runner (CR 730.1a). (Parun.GameSpec's "an as-enters subgame's
 -- winner draws")
-noSubgame :: Game.Type.Game Result.Result
-noSubgame = pure Result.Drawn
+noSubgame :: Runner.Runner
+noSubgame = Runner.MkRunner {Runner.subgame = pure Result.Drawn, Runner.resolveSpell = \_ -> pure ()}
 
 -- CR 608.2d / 607.2d: the end of the choices `effects` made for their own
 -- resolution alone, each put back on `source` as it stood on `before`, the

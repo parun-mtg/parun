@@ -83,6 +83,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.ResolutionMoment as ResolutionMoment
 import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellCast as SpellCast
@@ -117,19 +118,54 @@ resolveNow runSubgame top = do
   -- CR 104.4b: what this resolution leads to is one link past it.
   Foldable.for_ (take 1 top) (State.modify' . Game.overBookkeeping . LoopTally.resolving)
   -- CR 807.5b: what the resolution does, the resolving object caused.
-  Game.byStackObject $ do
-    before <- State.get
-    let marked = take 1 top >>= \oid -> Maybe.maybeToList (Resolve.resolutionOf oid before)
-        note moment = Foldable.for_ marked (Resolve.noteResolving moment)
-    note ResolutionMoment.Begins
-    resolveOneWith runSubgame
-    -- CR 728.1: a game restarted meanwhile never saw it begin.
-    same <- State.gets ((MatchScope.gameNumber (GameState.match before) ==) . MatchScope.gameNumber . GameState.match)
-    Monad.when same (note ResolutionMoment.Ends)
-  State.modify' endResolutionControl
+  Game.byStackObject (markedResolution (runnerAmid top runSubgame) (take 1 top))
+  State.modify' (endResolutionControl Map.empty)
   -- CR 400.11: what a search held out there for a later clause and no clause
   -- brought in stays out there.
   State.modify' Event.discardOutsideFinds
+
+-- CR 608.1: the top object resolved, between the log's two marks.
+markedResolution :: Runner.Runner -> [ObjectId.ObjectId] -> Game.Type.Game ()
+markedResolution runSubgame top = do
+  before <- State.get
+  let marked = top >>= \oid -> Maybe.maybeToList (Resolve.resolutionOf oid before)
+      note moment = Foldable.for_ marked (Resolve.noteResolving moment)
+  note ResolutionMoment.Begins
+  resolveOneWith runSubgame
+  -- CR 728.1: a game restarted meanwhile never saw it begin.
+  same <- State.gets (sameGame before)
+  Monad.when same (note ResolutionMoment.Ends)
+
+sameGame :: GameState.GameState -> GameState.GameState -> Bool
+sameGame before after = MatchScope.gameNumber (GameState.match before) == MatchScope.gameNumber (GameState.match after)
+
+-- What the resolution of the first of `under` reaches from here, the rest of
+-- them resolving beneath it.
+runnerAmid :: [ObjectId.ObjectId] -> Game.Type.Game Result.Result -> Runner.Runner
+runnerAmid under runSubgame = Runner.MkRunner {Runner.subgame = runSubgame, Runner.resolveSpell = resolveAmid under runSubgame}
+
+-- CR 608.1 out of turn: this spell resolves whole within the instruction of the
+-- first of `under`, with no priority, state-based action or trigger between
+-- (nah-yeah-resolves-a-spell-beneath-others-before-they-do).
+--
+-- It is put on top, where all of a resolution looks for it, and runs on an empty
+-- Scratch, as one from a priority window does, so nothing it does is an effect of
+-- what is resolving around it. That one's Scratch, its place on top and the
+-- control it gave (CR 724.2) come back after. No test observes those three, nothing
+-- printed doing more after it has another spell resolve.
+--
+-- Implementation-defined: a spell already resolving doesn't resolve again.
+resolveAmid :: [ObjectId.ObjectId] -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> Game.Type.Game ()
+resolveAmid under runSubgame oid = do
+  before <- State.get
+  let onTop ids gs = Foldable.foldr (\x g -> let g1 = Game.removeFromZones x g in g1 {GameState.turn = (GameState.turn g1) {TurnRegisters.stack = x : TurnRegisters.stack (GameState.turn g1)}}) gs ids
+      scratched scratch gs = gs {GameState.scratch = scratch}
+  Monad.when (Game.isSpell oid before && Foldable.notElem oid under) $ do
+    State.modify' (beginResolutionControl oid . scratched Game.blankScratch . onTop [oid])
+    markedResolution (runnerAmid (oid : under) runSubgame) [oid]
+    same <- State.gets (sameGame before)
+    Monad.when same . State.modify' $ \gs ->
+      endResolutionControl (GameState.control before) (scratched (GameState.scratch before) (onTop (filter (\x -> Foldable.elem x (Game.allStacks gs)) (take 1 under)) gs))
 
 -- CR 724.2: the rows waiting on `oid` take hold as it begins to resolve, in
 -- place, so CR 724.1a's creation order is kept.
@@ -140,8 +176,8 @@ beginResolutionControl oid gs =
         | otherwise = row
    in gs {GameState.control = fmap (fmap wake) (GameState.control gs)}
 
--- CR 724.2's lapse. Every UntilResolutionEnds row and not just the resolving
--- object's, because a resolution is not re-entrant.
+-- CR 724.2's lapse: every UntilResolutionEnds row but those `standing`, which
+-- belong to a resolution this one ran within (resolveAmid).
 --
 -- The CR 724.1 row UNDER it survives (CR 724.1a;
 -- data/scenarios/game/cr-724-1a-gameplay-word-of-command-over-a-mindslaver-hands-bob-back-to-alice.json).
@@ -149,16 +185,16 @@ beginResolutionControl oid gs =
 --
 -- A WhileResolving row outlives the resolution only while its spell is still on
 -- the stack: one countered or otherwise gone (CR 400.7) will never resolve.
-endResolutionControl :: GameState.GameState -> GameState.GameState
-endResolutionControl gs = gs {GameState.control = Map.mapMaybe (outlivesResolution (Game.allStacks gs)) (GameState.control gs)}
+endResolutionControl :: Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl) -> GameState.GameState -> GameState.GameState
+endResolutionControl standing gs = gs {GameState.control = Map.mapMaybeWithKey (\pid -> outlivesResolution (foldMap Foldable.toList (Map.lookup pid standing)) (Game.allStacks gs)) (GameState.control gs)}
 
 -- Nothing where no row is left: a player under no control has no key.
-outlivesResolution :: [ObjectId.ObjectId] -> NonEmpty.NonEmpty PlayerControl.PlayerControl -> Maybe (NonEmpty.NonEmpty PlayerControl.PlayerControl)
-outlivesResolution stack =
+outlivesResolution :: [PlayerControl.PlayerControl] -> [ObjectId.ObjectId] -> NonEmpty.NonEmpty PlayerControl.PlayerControl -> Maybe (NonEmpty.NonEmpty PlayerControl.PlayerControl)
+outlivesResolution standing stack =
   let survives row = case PlayerControl.duration row of
         ControlDuration.UntilTurnEnds -> True
         ControlDuration.UntilCombatEnds -> True
-        ControlDuration.UntilResolutionEnds -> False
+        ControlDuration.UntilResolutionEnds -> Foldable.elem row standing
         ControlDuration.WhileResolving oid -> Foldable.elem oid stack
         -- Lifted by the search that installed it, which ends inside the
         -- resolution; none is left here to keep.
@@ -170,7 +206,7 @@ outlivesResolution stack =
 --
 -- THE INVARIANT: this dispatches on a CLASSIFICATION -- is-it-a-permanent, read
 -- off the type line -- and never on the card's identity.
-resolveOneWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
+resolveOneWith :: Runner.Runner -> Game.Type.Game ()
 resolveOneWith runSubgame = Mana.producing $ do
   State.modify' rereadCastX
   gs <- State.get
@@ -334,7 +370,7 @@ interveningStillHolds gs obj srcId trigger =
 -- A resolving spell or ability with a PlaySubgame effect would draw here;
 -- Engine's live loop uses resolveTopWith.
 resolveTop :: Game.Type.Game ()
-resolveTop = resolveTopWith Resolve.noSubgame
+resolveTop = resolveTopWith (Runner.subgame Resolve.noSubgame)
 
 -- CR 303.4 / 303.4a. Nothing when the slot is unbound, unreachable for a cast
 -- Aura, whose slot is a required target.
@@ -362,7 +398,7 @@ mutatingTarget oid gs = do
 --
 -- Unreachable `_`: a PrintingId is minted only by Game.intern, which inserts,
 -- and the caller looked the object up.
-resolveCardBacked :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> PrintingId.PrintingId -> Game.Type.Game ()
+resolveCardBacked :: Runner.Runner -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> PrintingId.PrintingId -> Game.Type.Game ()
 resolveCardBacked runSubgame oid rest printingId = do
   gs <- State.get
   case (Game.lookupObject oid gs, Game.cardOfPrinting printingId gs) of
@@ -419,9 +455,15 @@ resolveCardBacked runSubgame oid rest printingId = do
           -- lives on the spell, and CR 400.7 deletes that object as it enters.
           -- The returned creature is read by CR 608.2h.
           sneakAttack = sneak >>= \riders -> Resolve.entryAttack Map.empty oid riders gs1
+          -- CR 702.50a: epic is a permanent spell's too, ahead of the move that
+          -- ends it (the-five-stages-of-grief-gives-a-creature-spell-epic).
+          resolved = do
+            let by = Resolve.spellController obj oid gs1
+            Monad.void (Resolve.noteResolved oid by)
+            Resolve.applyEpic oid by
           -- `seed` is CR 303.4's host and `facing` CR 708.4's status.
           entersAs seed facing = do
-            Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
+            resolved
             -- CR 400.7b, stored against the spell so the move's CarryOver.Carried
             -- re-keys it onto the permanent before CR 614.12's entry loop reads
             -- it.
@@ -458,7 +500,7 @@ resolveCardBacked runSubgame oid rest printingId = do
               -- ruling, 2019-11-12).
               if Object.boughtBack obj
                 then do
-                  Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
+                  resolved
                   Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Hand
                 else
                   if mutating
@@ -476,7 +518,7 @@ resolveCardBacked runSubgame oid rest printingId = do
                       case mutatingTarget oid gs1 of
                         Just victim | Event.mergeable oid victim gs1 -> do
                           side <- Game.choose (Prompt.ChooseMutateSide (Decide.deciderFor controller gs1) controller oid victim)
-                          Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
+                          resolved
                           merged <- Event.merge Projection.withMergedAbilities (Just PermanentAction.Mutate) oid victim side
                           -- A FENCE: `mergeable` above asked the same two reads off
                           -- the same board, so this never fires.
@@ -522,7 +564,7 @@ resolveCardBacked runSubgame oid rest printingId = do
                                   refused = maybe False (\h -> AttachRestriction.refuses oid h gs1) (host >>= Recipient.objectOf)
                                in if refused
                                     then do
-                                      Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
+                                      resolved
                                       Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
                                     else entersAs host Facing.FaceUp
     _ ->

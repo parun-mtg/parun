@@ -512,6 +512,8 @@ data Effect card ability
     Airbend ObjectRef.ObjectRef
   | -- | CR 701.72a / 701.72b: assimilate the objects the ObjectRef names.
     Assimilate ObjectRef.ObjectRef
+  | -- | CR 608.1: the spells the ObjectRef names resolve now, within this resolution.
+    ResolveSpell ObjectRef.ObjectRef
   | -- | CR 701.54a: the Ring tempts the resolving controller.
     TemptWithTheRing
   | -- | CR 701.51b: the resolving controller opens an Attraction.

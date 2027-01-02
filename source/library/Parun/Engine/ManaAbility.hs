@@ -429,6 +429,7 @@ manaProduced effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -661,6 +662,7 @@ playerChoice effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -901,6 +903,7 @@ settles effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -1201,6 +1204,7 @@ movesLibraryCard effect = case effect of
   Effect.Earthbend _ -> False
   Effect.Airbend _ -> False
   Effect.Assimilate _ -> False
+  Effect.ResolveSpell _ -> False
   Effect.TemptWithTheRing -> False
   Effect.OpenAttraction -> False
   Effect.RollToVisit -> False

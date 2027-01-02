@@ -2570,7 +2570,7 @@ started s registry = do
   red <- Cards.redDeck (S.printingOf s registry)
   green <- Cards.greenDeck (S.printingOf s registry)
   let matchup = (S.alice, red) :| [(S.bob, green)]
-  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
+  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup)))
 
 -- A player's hand and library.
 hiddenOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]

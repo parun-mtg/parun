@@ -323,6 +323,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Earthbend" Earthbend.codec Effect.Earthbend (\x -> case x of Effect.Earthbend y -> Just y; _ -> Nothing),
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
+          Arm.payload "ResolveSpell" ObjectRef.codec Effect.ResolveSpell (\x -> case x of Effect.ResolveSpell y -> Just y; _ -> Nothing),
           Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
           Arm.payload "TriggerAbilityOf" TriggerAbilityOf.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
@@ -542,6 +543,7 @@ tagOf x = case x of
   Effect.Earthbend {} -> "Earthbend"
   Effect.Airbend {} -> "Airbend"
   Effect.Assimilate {} -> "Assimilate"
+  Effect.ResolveSpell {} -> "ResolveSpell"
   Effect.Goad {} -> "Goad"
   Effect.TriggerAbilityOf {} -> "TriggerAbilityOf"
   Effect.ChooseSides {} -> "ChooseSides"

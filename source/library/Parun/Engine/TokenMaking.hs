@@ -367,6 +367,7 @@ createsToken effect = case effect of
   Effect.Earthbend {} -> False
   Effect.Airbend {} -> False
   Effect.Assimilate {} -> False
+  Effect.ResolveSpell {} -> False
   Effect.TemptWithTheRing {} -> False
   Effect.OpenAttraction {} -> False
   Effect.RollToVisit {} -> False
