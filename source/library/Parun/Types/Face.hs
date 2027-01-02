@@ -53,6 +53,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
@@ -330,6 +331,7 @@ defaultSpell =
     (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
     (ModeSelection.ChooseExactly 1)
     ModeMemory.NoMemory
+    ModeListing.Bulleted
     Seq.empty
 
 -- | The keywords a face prints, for a membership question. The count matters to

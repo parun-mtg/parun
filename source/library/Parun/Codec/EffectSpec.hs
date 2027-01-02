@@ -1622,7 +1622,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
                     CastOffer.Type.payableFromSpent = False,
                     CastOffer.Type.reduction = 0,
                     CastOffer.Type.additionalMana = Nothing,
-                    CastOffer.Type.x = Nothing
+                    CastOffer.Type.x = Nothing,
+                    CastOffer.Type.additionalModes = 0
                   },
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,

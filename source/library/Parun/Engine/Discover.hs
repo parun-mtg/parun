@@ -72,7 +72,8 @@ afterWalk discoverer n =
             CastOffer.payableFromSpent = False,
             CastOffer.reduction = 0,
             CastOffer.additionalMana = Nothing,
-            CastOffer.x = Nothing
+            CastOffer.x = Nothing,
+            CastOffer.additionalModes = 0
           }
    in Seq.fromList
         [ Effect.OfferCast

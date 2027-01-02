@@ -22,6 +22,7 @@ import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
@@ -33,8 +34,10 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotCount as SlotCount
@@ -341,7 +344,7 @@ leastOf selection = case selection of
 -- Nothing for an unsettled ChooseUpTo, ChooseExactlyWithRepeats or
 -- ChoosePawprints, which could still compute any number. CR 700.2i's budget for
 -- a pawprint selection, every mode being worth at least one
--- (Parun.Types.ChoosePawprints).
+-- (Parun.Types.ChoosePawprints), and the modes it does not count beside.
 mostOf :: ModeSelection.ModeSelection -> Maybe Natural.Type.Natural
 mostOf selection = case selection of
   ModeSelection.ChooseExactly n -> Just n
@@ -352,7 +355,7 @@ mostOf selection = case selection of
   ModeSelection.ChooseUpTo _ -> Nothing
   ModeSelection.ChooseOptionally inner -> mostOf inner
   ModeSelection.ChooseExactlyAtRandom n -> Just n
-  ModeSelection.ChoosePawprints cp -> settledCount (ChoosePawprints.most cp)
+  ModeSelection.ChoosePawprints cp -> fmap (+ ChoosePawprints.uncounted cp) (settledCount (ChoosePawprints.most cp))
 
 -- CR 700.2d: does this instruction print "You may choose the same mode more than
 -- once"?
@@ -387,7 +390,9 @@ selectionSizes ceiling_ selection = case selection of
 -- the choices it depends on are made (Parun.Engine.Cast).
 settle :: (Condition.Condition -> Bool) -> (Quantity.Quantity -> Maybe Natural.Type.Natural) -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
 settle holds counting selection = case selection of
-  ModeSelection.ChooseInstead ci -> settle holds counting (if holds (ChooseInstead.condition ci) then ChooseInstead.instead ci else ChooseInstead.ordinary ci)
+  ModeSelection.ChooseInstead ci -> case ChooseInstead.condition ci of
+    Just condition -> settle holds counting (if holds condition then ChooseInstead.instead ci else ChooseInstead.ordinary ci)
+    Nothing -> ModeSelection.ChooseInstead (fmap (settle holds counting) ci)
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (settle holds counting inner)
   _ -> settleCounts counting selection
 
@@ -395,7 +400,7 @@ settle holds counting selection = case selection of
 -- instruction.
 settleCounts :: (Quantity.Quantity -> Maybe Natural.Type.Natural) -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
 settleCounts counting selection = case selection of
-  ModeSelection.ChooseInstead ci -> ModeSelection.ChooseInstead ci {ChooseInstead.ordinary = settleCounts counting (ChooseInstead.ordinary ci), ChooseInstead.instead = settleCounts counting (ChooseInstead.instead ci)}
+  ModeSelection.ChooseInstead ci -> ModeSelection.ChooseInstead (fmap (settleCounts counting) ci)
   ModeSelection.ChooseExactlyWithRepeats q -> maybe selection (ModeSelection.ChooseExactlyWithRepeats . Quantity.Literal . toInteger) (counting q)
   ModeSelection.ChooseUpTo q -> maybe selection (\most -> ModeSelection.ChooseBetween ChooseBetween.MkChooseBetween {ChooseBetween.least = 0, ChooseBetween.most = most}) (counting q)
   ModeSelection.ChoosePawprints cp -> maybe selection (\most -> ModeSelection.ChoosePawprints cp {ChoosePawprints.most = Quantity.Literal (toInteger most)}) (counting (ChoosePawprints.most cp))
@@ -410,13 +415,14 @@ settleCounts counting selection = case selection of
 fewest :: ModeSelection.ModeSelection -> ModeSelection.ModeSelection
 fewest selection = case selection of
   ModeSelection.ChooseBetween range -> ModeSelection.ChooseExactly (ChooseBetween.least range)
+  ModeSelection.ChooseInstead ci -> ModeSelection.ChooseInstead (fmap fewest ci)
   _ -> selection
 
 -- CR 601.4: does this instruction still wait on what is announced after the
 -- modes, or on a number to be computed (settle)?
 unsettled :: ModeSelection.ModeSelection -> Bool
 unsettled selection = case selection of
-  ModeSelection.ChooseInstead _ -> True
+  ModeSelection.ChooseInstead ci -> Maybe.isJust (ChooseInstead.condition ci) || Foldable.any unsettled ci
   ModeSelection.ChooseExactlyWithRepeats q -> Maybe.isNothing (settledCount q)
   ModeSelection.ChooseUpTo q -> Maybe.isNothing (settledCount q)
   ModeSelection.ChooseOptionally inner -> unsettled inner
@@ -437,12 +443,19 @@ narrowedTo answers selection = case ListUtils.nubOrd (fmap Natural.length answer
           else ModeSelection.ChooseExactly n
   _ -> selection
 
--- CR 601.2b: the X that choosing these modes leaves its caster, where "Choose X"
--- makes X their number and so the modes chosen before it the only value it may
--- take. Nothing where X is still a choice.
-announcedX :: ModeSelection.ModeSelection -> Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural
-announcedX selection chosen = case selection of
-  ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot slot) | slot == Binding.variableX -> Just (Natural.length chosen)
+-- CR 601.2b: the X's that choosing these modes leaves its caster, where "Choose
+-- X" makes X their number and so the modes chosen before it all that fix it.
+-- Nothing where any X may still be named, as by a caster following an
+-- instruction that reads none in its place.
+announcedXs :: ModeSelection.ModeSelection -> Seq.Seq ModeIndex.ModeIndex -> Maybe [Natural.Type.Natural]
+announcedXs selection chosen = case selection of
+  ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot slot) | slot == Binding.variableX -> Just [Natural.length chosen]
+  ModeSelection.ChooseExactlyWithRepeats (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.InSlot slot) (Quantity.Literal more))))
+    | slot == Binding.variableX -> Just (filter ((== toInteger (Natural.length chosen)) . (+ more) . toInteger) [0 .. Natural.length chosen])
+  ModeSelection.ChooseInstead ci
+    | Maybe.isNothing (ChooseInstead.condition ci) ->
+        fmap (ListUtils.nubOrd . Foldable.concat) . traverse (\each -> announcedXs each chosen) $
+          filter (\each -> selectionSatisfiedBy (Set.fromList (Foldable.toList chosen)) each chosen) (Foldable.toList ci)
   _ -> Nothing
 
 -- CR 700.2a/700.2b: does this settled instruction draw its modes at random rather
@@ -450,7 +463,46 @@ announcedX selection chosen = case selection of
 drawsModes :: ModeSelection.ModeSelection -> Bool
 drawsModes selection = case selection of
   ModeSelection.ChooseExactlyAtRandom _ -> True
+  ModeSelection.ChooseInstead ci -> Maybe.isNothing (ChooseInstead.condition ci) && Foldable.all drawsModes ci
   _ -> False
+
+-- CR 700.2: this instruction, or another the chooser may follow in its place.
+orInstead :: ModeSelection.ModeSelection -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
+orInstead ordinary instead
+  | ordinary == instead = ordinary
+  | otherwise = ModeSelection.ChooseInstead ChooseInstead.MkChooseInstead {ChooseInstead.condition = Nothing, ChooseInstead.ordinary = ordinary, ChooseInstead.instead = instead}
+
+-- CR 700.2: the instruction where its chooser may choose one or more of the
+-- `count` modes printed instead, none twice (Far Out). A draw stays a draw, of
+-- a number the player picks (its ruling of 2022-10-07).
+orOneOrMore :: Natural.Type.Natural -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
+orOneOrMore count selection = case selection of
+  ModeSelection.ChooseInstead ci -> ModeSelection.ChooseInstead (fmap (orOneOrMore count) ci)
+  ModeSelection.ChooseExactlyAtRandom n -> Foldable.foldl' orInstead selection (fmap ModeSelection.ChooseExactlyAtRandom (filter (/= n) [1 .. count]))
+  _ -> orInstead selection (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 count))
+
+-- CR 700.2: the instruction where its chooser may choose `more` modes past the
+-- most it allows, of the `count` printed unless one may be chosen twice (Your
+-- Wish Is My Command and its rulings of 2024-11-08). A pawprint selection's are
+-- past its budget, whatever their worth (CR 700.2i).
+withAdditional :: Natural.Type.Natural -> Natural.Type.Natural -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
+withAdditional more count selection =
+  let raised most = max most (min count (most + more))
+      plus k quantity = case quantity of
+        Quantity.Literal n -> Quantity.Literal (n + toInteger k)
+        _ -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus quantity (Quantity.Literal (toInteger k))))
+      upTo least most = if least == most then ModeSelection.ChooseExactly least else ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween least most)
+   in case selection of
+        _ | more == 0 -> selection
+        ModeSelection.ChooseExactly n -> upTo n (raised n)
+        ModeSelection.ChooseExactlyWithRepeats q -> Foldable.foldl' orInstead selection (fmap (\k -> ModeSelection.ChooseExactlyWithRepeats (plus k q)) [1 .. more])
+        ModeSelection.ChooseBetween range -> ModeSelection.ChooseBetween range {ChooseBetween.most = raised (ChooseBetween.most range)}
+        ModeSelection.ChooseBetweenWithRepeats range -> ModeSelection.ChooseBetweenWithRepeats range {ChooseBetween.most = ChooseBetween.most range + more}
+        ModeSelection.ChooseInstead ci -> ModeSelection.ChooseInstead (fmap (withAdditional more count) ci)
+        ModeSelection.ChooseUpTo q -> ModeSelection.ChooseUpTo (plus more q)
+        ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (withAdditional more count inner)
+        ModeSelection.ChooseExactlyAtRandom n -> Foldable.foldl' orInstead selection (fmap ModeSelection.ChooseExactlyAtRandom (filter (> n) [1 .. raised n]))
+        ModeSelection.ChoosePawprints cp -> ModeSelection.ChoosePawprints cp {ChoosePawprints.uncounted = ChoosePawprints.uncounted cp + more}
 
 allowsRepeats :: Modal.Modal card ability -> Bool
 allowsRepeats = allowsRepeatsIn . Modal.selection
@@ -512,11 +564,12 @@ selectionSatisfiedBy legal selection chosen = case selection of
           && withinPawprints selection chosen
 
 -- CR 700.2i: do these modes' pawprints total no more than the budget, any while
--- it is unsettled? Always for any other selection. A mode with no listed weight
--- is not printed, so never fits.
+-- it is unsettled, leaving out the dearest as many as it does not count
+-- (ChoosePawprints.uncounted)? Always for any other selection. A mode with no
+-- listed weight is not printed, so never fits.
 withinPawprints :: ModeSelection.ModeSelection -> Seq.Seq ModeIndex.ModeIndex -> Bool
 withinPawprints selection chosen = case selection of
-  ModeSelection.ChoosePawprints cp -> maybe False (\weights -> Foldable.all (Foldable.sum weights <=) (settledCount (ChoosePawprints.most cp))) (traverse (pawprintsOf selection) chosen)
+  ModeSelection.ChoosePawprints cp -> maybe False (\weights -> Foldable.all (Foldable.sum (Seq.drop (Natural.toIntSaturating (ChoosePawprints.uncounted cp)) (Seq.sortBy (flip compare) weights)) <=) (settledCount (ChoosePawprints.most cp))) (traverse (pawprintsOf selection) chosen)
   ModeSelection.ChooseOptionally inner -> withinPawprints inner chosen
   _ -> True
 
@@ -526,6 +579,7 @@ pawprintsOf :: ModeSelection.ModeSelection -> ModeIndex.ModeIndex -> Maybe Natur
 pawprintsOf selection idx = case selection of
   ModeSelection.ChoosePawprints cp -> Seq.lookup (Natural.toIntSaturating (ModeIndex.unwrap idx)) (ChoosePawprints.pawprints cp)
   ModeSelection.ChooseOptionally inner -> pawprintsOf inner idx
+  ModeSelection.ChooseInstead ci -> Foldable.asum (fmap (\each -> pawprintsOf each idx) (Foldable.toList ci))
   _ -> Nothing
 
 -- CR 700.2: every answer selectionSatisfiedBy accepts over `legal`, each in
@@ -554,8 +608,19 @@ selections legal selection = case selection of
 modeCount :: Modal.Modal card ability -> Natural.Type.Natural
 modeCount = Natural.length . Modal.modes
 
--- | CR 700.17. Only a modal spell or ability has modes to choose, CR 700.2
--- making that two or more. A mana ability's "Add {W} or {U}" is two modes
--- without being modal, but never reaches a mode choice (CR 605.3b).
+-- | CR 700.2: is this modal: two or more modes, in a bulleted list? A mana
+-- ability's "Add {W} or {U}" is two modes without being modal, but never
+-- reaches a mode choice (CR 605.3b).
+isModal :: Modal.Modal card ability -> Bool
+isModal modal = modeCount modal >= 2 && Modal.listing modal /= ModeListing.Unlisted
+
+-- | CR 700.2: this payload with its instruction changed, given how many modes it
+-- prints, where an effect may change it.
+changingSelection :: (Natural.Type.Natural -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection) -> Modal.Modal card ability -> Modal.Modal card ability
+changingSelection change modal
+  | modeCount modal >= 2 && Modal.listing modal == ModeListing.Bulleted = modal {Modal.selection = change (modeCount modal) (Modal.selection modal)}
+  | otherwise = modal
+
+-- | CR 700.17. Only a modal spell or ability has modes to choose.
 facesDilemma :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> Bool
-facesDilemma chosen modal = modeCount modal >= 2 && not (Seq.null chosen)
+facesDilemma chosen modal = isModal modal && not (Seq.null chosen)

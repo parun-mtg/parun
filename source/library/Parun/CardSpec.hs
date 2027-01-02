@@ -455,6 +455,7 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -2696,7 +2697,7 @@ modalActivated modes =
   ActivatedAbility.MkActivatedAbility
     { ActivatedAbility.costChoices = [],
       ActivatedAbility.cost = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []},
-      ActivatedAbility.modal = Modal.MkModal (Seq.fromList modes) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty,
+      ActivatedAbility.modal = Modal.MkModal (Seq.fromList modes) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty,
       ActivatedAbility.maximumX = [],
       ActivatedAbility.definedX = Nothing,
       ActivatedAbility.restrictions = [],
@@ -2724,6 +2725,7 @@ reservedSlots =
         Binding.chosenForOthers,
         Binding.chosenModes,
         Binding.modeChooser,
+        Binding.additionalModes,
         Binding.copySource,
         Binding.ownCopySource,
         Binding.turnedCopySource,
@@ -4929,6 +4931,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> []
   PlayerEffect.OneCommanderInCommandZone -> []
   PlayerEffect.BargainsAnyPermanent -> []
+  PlayerEffect.MayChooseOneOrMoreModes -> []
   PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
   -- CR 500.5 carries a ManaFilter, not a Filter: the set it names is MANA, and

@@ -39,6 +39,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -95,6 +96,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
                 (Seq.singleton (Mode.MkMode (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Create (Create.MkCreate (Quantity.Literal 1) (Text.pack "Zombie Token") EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False))))) Map.empty))
                 (ModeSelection.ChooseExactly 1)
                 ModeMemory.NoMemory
+                ModeListing.Bulleted
                 Seq.empty,
             TriggeredAbility.intervening = Nothing,
             TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
@@ -120,6 +122,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
                 (Seq.singleton (Mode.MkMode (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you"))) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False))))) Map.empty))
                 (ModeSelection.ChooseExactly 1)
                 ModeMemory.NoMemory
+                ModeListing.Bulleted
                 Seq.empty,
             TriggeredAbility.intervening =
               Just
@@ -157,6 +160,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
                       (Seq.singleton (Mode.MkMode (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "token")), SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing})))) Map.empty))
                       (ModeSelection.ChooseExactly 1)
                       ModeMemory.NoMemory
+                      ModeListing.Bulleted
                       Seq.empty,
                   TriggeredAbility.intervening = Nothing,
                   TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
@@ -175,6 +179,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
                       (Seq.singleton (Mode.MkMode (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Untap (ObjectRef.EachMatching (Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing))))))) Map.empty))
                       (ModeSelection.ChooseExactly 1)
                       ModeMemory.NoMemory
+                      ModeListing.Bulleted
                       Seq.empty,
                   TriggeredAbility.intervening = Nothing,
                   TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
@@ -202,6 +207,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
               (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
               (ModeSelection.ChooseExactly 1)
               ModeMemory.NoMemory
+              ModeListing.Bulleted
               Seq.empty,
           TriggeredAbility.intervening = Nothing,
           TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
@@ -225,6 +231,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
               (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
               (ModeSelection.ChooseExactly 1)
               ModeMemory.NoMemory
+              ModeListing.Bulleted
               Seq.empty,
           TriggeredAbility.intervening = Nothing,
           TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
@@ -248,6 +255,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
               (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
               (ModeSelection.ChooseExactly 1)
               ModeMemory.NoMemory
+              ModeListing.Bulleted
               Seq.empty,
           TriggeredAbility.intervening = Nothing,
           TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
@@ -272,6 +280,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
               (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
               (ModeSelection.ChooseExactly 1)
               ModeMemory.NoMemory
+              ModeListing.Bulleted
               Seq.empty,
           TriggeredAbility.intervening = Just (Condition.All []),
           TriggeredAbility.checked = InterveningCheck.OnTriggerOnly,
@@ -295,6 +304,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
               (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
               (ModeSelection.ChooseExactly 1)
               ModeMemory.NoMemory
+              ModeListing.Bulleted
               Seq.empty,
           TriggeredAbility.intervening = Nothing,
           TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
@@ -319,6 +329,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
               (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
               (ModeSelection.ChooseExactly 1)
               ModeMemory.NoMemory
+              ModeListing.Bulleted
               Seq.empty,
           TriggeredAbility.intervening = Nothing,
           TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,

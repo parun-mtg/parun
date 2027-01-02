@@ -567,6 +567,9 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.OneCommanderInCommandZone " {\"type\":\"OneCommanderInCommandZone\"} "
   Spec.it s "BargainsAnyPermanent" $
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.BargainsAnyPermanent " {\"type\":\"BargainsAnyPermanent\"} "
+  -- Far Out.
+  Spec.it s "MayChooseOneOrMoreModes" $
+    CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.MayChooseOneOrMoreModes " {\"type\":\"MayChooseOneOrMoreModes\"} "
   Spec.it s "StackReversed" $
     CommonSpec.assertCodec
       s

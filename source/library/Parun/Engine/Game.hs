@@ -130,6 +130,7 @@ import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Noted as Noted
+import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
@@ -873,6 +874,20 @@ drawSelection offered =
   fmap
     (>>= \n -> Seq.lookup (Natural.toIntSaturating n - 1) (Seq.fromList offered))
     (drawAmong (Prompt.RandomNumber 1 . Foldable.maximum) [1 .. Natural.length offered])
+
+-- | CR 700.2a / 700.2b: one of these selections of `source`'s modes, drawn at
+-- random. Where an effect lets its controller choose how many are drawn, they
+-- say so first and the draw is among those (Far Out's ruling of 2022-10-07). A
+-- number none of them has is the fewest.
+drawModes :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Seq.Seq ModeIndex.ModeIndex] -> Game.Game (Maybe (Seq.Seq ModeIndex.ModeIndex))
+drawModes decider pid source offered = case NonEmpty.nonEmpty (Set.toAscList (Set.fromList (fmap Natural.length offered))) of
+  Just sizes@(fewest NonEmpty.:| _ : _) -> do
+    let most = NonEmpty.last sizes
+        gaps = Set.difference (Set.fromList [fewest .. most]) (Set.fromList (NonEmpty.toList sizes))
+    answer <- choose (Prompt.ChooseNumber decider pid source fewest NumberFloor.Least (Just most) gaps)
+    let size = if Foldable.elem answer sizes then answer else fewest
+    drawSelection (filter ((== size) . Natural.length) offered)
+  _ -> drawSelection offered
 
 -- | CR 734.1: the state a reversal returns to, with the modes drawn at random
 -- up to `since` still known (Bookkeeping.drawnModes), so that casting the spell

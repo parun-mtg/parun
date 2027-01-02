@@ -45,6 +45,7 @@ import qualified Parun.Codec.MillTriggerSpec
 import qualified Parun.Codec.MilledSpec
 import qualified Parun.Codec.ModalSpec
 import qualified Parun.Codec.ModeIndexSpec
+import qualified Parun.Codec.ModeListingSpec
 import qualified Parun.Codec.ModeMemorySpec
 import qualified Parun.Codec.ModeSelectionSpec
 import qualified Parun.Codec.ModeSpec
@@ -220,5 +221,6 @@ spec s = do
   Parun.Codec.NotePeriodSpec.spec s
   Parun.Codec.NoteTallySpec.spec s
   Parun.Codec.NoteReadingSpec.spec s
+  Parun.Codec.ModeListingSpec.spec s
   Parun.Codec.ModeMemorySpec.spec s
   Parun.Codec.NameSourceSpec.spec s

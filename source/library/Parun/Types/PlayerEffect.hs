@@ -102,6 +102,8 @@ data PlayerEffect
     OneCommanderInCommandZone
   | -- | CR 702.166a: this player may sacrifice any permanent to bargain.
     BargainsAnyPermanent
+  | -- | CR 700.2 / 613.11: may choose one or more different modes rather than the number printed.
+    MayChooseOneOrMoreModes
   | -- | CR 119.3: this player's life total can't go above this number by a gain (You Compleat Me).
     MaximumLifeTotal Natural.Natural
   | -- | CR 500.5 / 703.4q: this player keeps matching unspent mana as a step or phase ends.

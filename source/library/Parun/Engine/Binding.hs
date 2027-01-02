@@ -54,6 +54,11 @@ chosenModes = SlotName.MkSlotName (Text.pack "modes")
 modeChooser :: SlotName.SlotName
 modeChooser = SlotName.MkSlotName (Text.pack "modeChooser")
 
+-- CR 700.2: how many more modes than printed the offer a spell is cast under
+-- lets its caster choose (CastOffer.additionalModes). Stamped only where any.
+additionalModes :: SlotName.SlotName
+additionalModes = SlotName.MkSlotName (Text.pack "additionalModes")
+
 -- CR 707.5: an object's copy snapshot.
 copySource :: SlotName.SlotName
 copySource = SlotName.MkSlotName (Text.pack "copySource")

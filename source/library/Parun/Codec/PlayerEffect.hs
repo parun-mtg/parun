@@ -147,6 +147,7 @@ codec =
           Arm.payload "MultiplyCommanderDamage" Common.natural PlayerEffect.MultiplyCommanderDamage (\x -> case x of PlayerEffect.MultiplyCommanderDamage y -> Just y; _ -> Nothing),
           Arm.nullary "OneCommanderInCommandZone" PlayerEffect.OneCommanderInCommandZone,
           Arm.nullary "BargainsAnyPermanent" PlayerEffect.BargainsAnyPermanent,
+          Arm.nullary "MayChooseOneOrMoreModes" PlayerEffect.MayChooseOneOrMoreModes,
           Arm.payload "MaximumLifeTotal" Common.natural PlayerEffect.MaximumLifeTotal (\x -> case x of PlayerEffect.MaximumLifeTotal y -> Just y; _ -> Nothing),
           Arm.payload "DontLoseUnspentMana" unspentMana (uncurry PlayerEffect.DontLoseUnspentMana) (\x -> case x of PlayerEffect.DontLoseUnspentMana y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "LoseLifeForUnspentMana" PlayerEffect.LoseLifeForUnspentMana,
@@ -227,6 +228,7 @@ tagOf x = case x of
   PlayerEffect.MultiplyCommanderDamage {} -> "MultiplyCommanderDamage"
   PlayerEffect.OneCommanderInCommandZone -> "OneCommanderInCommandZone"
   PlayerEffect.BargainsAnyPermanent -> "BargainsAnyPermanent"
+  PlayerEffect.MayChooseOneOrMoreModes -> "MayChooseOneOrMoreModes"
   PlayerEffect.MaximumLifeTotal {} -> "MaximumLifeTotal"
   PlayerEffect.DontLoseUnspentMana {} -> "DontLoseUnspentMana"
   PlayerEffect.LoseLifeForUnspentMana {} -> "LoseLifeForUnspentMana"

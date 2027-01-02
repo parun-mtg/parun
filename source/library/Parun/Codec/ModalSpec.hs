@@ -21,6 +21,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Optionality as Optionality
@@ -70,6 +71,7 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
           )
           (ModeSelection.ChooseExactly 1)
           ModeMemory.NoMemory
+          ModeListing.Bulleted
           Seq.empty
       )
       " {\"modes\":[{\"clauses\":[{\"effects\":[{\"type\":\"Attach\",\"value\":\"target\"}]}],\"targetSlots\":{\"target\":{\"pool\":{\"type\":\"Creatures\"},\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}}}}]} "
@@ -78,7 +80,7 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
       s
       toJson
       fromJson
-      (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) Modal.defaultSelection ModeMemory.NoMemory Seq.empty)
+      (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) Modal.defaultSelection ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
       " {\"modes\":[{}]} "
   -- CR 608.2c: Call Damage Control's shape, a mode declaring only a target
   -- and one instruction the chosen modes share.
@@ -91,6 +93,7 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
           (Seq.singleton (Mode.MkMode Seq.empty (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing))))
           (ModeSelection.ChooseExactly 1)
           ModeMemory.NoMemory
+          ModeListing.Bulleted
           (Seq.singleton (Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Attach (SlotName.MkSlotName (Text.pack "target"))))))
       )
       " {\"modes\":[{\"targetSlots\":{\"target\":{\"pool\":{\"type\":\"Creatures\"}}}}],\"shared\":[{\"effects\":[{\"type\":\"Attach\",\"value\":\"target\"}]}]} "
@@ -114,6 +117,6 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
       ( either
           (const True)
           (const False)
-          (fromJson (Value.object [Value.pair "modes" (Value.array [Value.object []]), Value.pair "selection" (Codec.encode ModeSelection.codec (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2]) True)))]))
+          (fromJson (Value.object [Value.pair "modes" (Value.array [Value.object []]), Value.pair "selection" (Codec.encode ModeSelection.codec (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2]) True 0)))]))
       )
       "left"

@@ -20,7 +20,8 @@ import qualified Parun.Types.Quantity as Quantity
 --
 -- 'ChooseInstead' is one instruction replaced by another while a condition
 -- holds, read as either until announced costs (CR 601.4, 602.2b) or a trigger's
--- being put on the stack (CR 603.3c) settle it.
+-- being put on the stack (CR 603.3c) settle it. With no condition it stays
+-- either, the chooser's to follow (Parun.Engine.Modal.orOneOrMore).
 --
 -- 'ChooseExactlyAtRandom' is "choose one at random", drawn from the legal modes
 -- when they would be chosen (CR 700.2a, 700.2b).

@@ -461,7 +461,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             --
             -- CR 601.3 / 608.2g: and off any permission the card holds
             -- (toshiro-umezawa-offers-an-instant-mavinda-targeted-at-its-printed-cost).
-            proposed = Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs)
+            proposed = Cast.stampAdditionalModes (CastOffer.additionalModes offer) oid (Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs))
             here = Projection.project oid proposed
             -- CR 113.6d / 612.1: its costs as the spell states them.
             --
@@ -610,7 +610,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                       OfferedCast.obligation = obligation,
                       OfferedCast.admits = admitsAtValue,
                       OfferedCast.applied = applied,
-                      OfferedCast.spending = CastOffer.spending offer
+                      OfferedCast.spending = CastOffer.spending offer,
+                      OfferedCast.additionalModes = CastOffer.additionalModes offer
                     }
             Cast.castSpellWith (performManaAbility runSubgame) (CastDoor.Offered terms) caster oid name facing
             -- CR 608.2g: the spell is the new topmost object; a reversed cast

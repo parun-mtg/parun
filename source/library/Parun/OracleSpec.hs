@@ -148,6 +148,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -1191,7 +1192,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- mode one line; CR 700.2d lets a mode be chosen more than once. Modes that
   -- each only add mana read as one choice of mana (Skyshroud Elf).
   Spec.it s "render prints modes as a bulleted list" $ do
-    let chosen selection modes = withFace (\f -> f {Face.spell = Modal.MkModal (Seq.fromList modes) selection ModeMemory.NoMemory Seq.empty, Face.typeLine = TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Instant) []})
+    let chosen selection modes = withFace (\f -> f {Face.spell = Modal.MkModal (Seq.fromList modes) selection ModeMemory.NoMemory ModeListing.Bulleted Seq.empty, Face.typeLine = TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Instant) []})
         destroying t = Mode.MkMode (Seq.singleton (clause [destroy (ObjectRef.InSlot target) Regenerability.Regenerable])) (Map.singleton target (TargetSlot.required Pool.Permanents (Just (Filter.HasCardType t))))
         drawing = Mode.MkMode (Seq.singleton (clause [draw (PlayerRef.Relative PlayerRelation.You) 1])) Map.empty
     Spec.assertEq s (Just (Text.pack "Choose one \8212\n\8226 Destroy target artifact.\n\8226 Draw a card.")) (Oracle.render (chosen (ModeSelection.ChooseExactly 1) [destroying CardType.Artifact, drawing]))
@@ -1200,8 +1201,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Choose X. You may choose the same mode more than once.\n\8226 Destroy target land.\n\8226 Draw a card.")) (Oracle.render (chosen (ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")))) [destroying CardType.Land, drawing]))
     Spec.assertEq s (Just (Text.pack "Choose up to four. You may choose the same mode more than once.\n\8226 Destroy target land.\n\8226 Draw a card.")) (Oracle.render (chosen (ModeSelection.ChooseBetweenWithRepeats (ChooseBetween.MkChooseBetween 0 4)) [destroying CardType.Land, drawing]))
     -- CR 700.2i: each mode headed by its pawprints (CR 107.18), not a bullet.
-    Spec.assertEq s (Just (Text.pack "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n{P} \8212 Draw a card.\n{P}{P} \8212 Destroy target land.")) (Oracle.render (chosen (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2]) True)) [drawing, destroying CardType.Land]))
-    let remembering memory = withFace (\f -> f {Face.spell = Modal.MkModal (Seq.fromList [destroying CardType.Artifact, drawing]) (ModeSelection.ChooseExactly 1) memory Seq.empty, Face.typeLine = TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Instant) []})
+    Spec.assertEq s (Just (Text.pack "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n{P} \8212 Draw a card.\n{P}{P} \8212 Destroy target land.")) (Oracle.render (chosen (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2]) True 0)) [drawing, destroying CardType.Land]))
+    let remembering memory = withFace (\f -> f {Face.spell = Modal.MkModal (Seq.fromList [destroying CardType.Artifact, drawing]) (ModeSelection.ChooseExactly 1) memory ModeListing.Bulleted Seq.empty, Face.typeLine = TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Instant) []})
     Spec.assertEq s (Just (Text.pack "Choose one that hasn't been chosen this turn \8212\n\8226 Destroy target artifact.\n\8226 Draw a card.")) (Oracle.render (remembering ModeMemory.ThisTurn))
     let three = [destroying CardType.Artifact, destroying CardType.Land, drawing]
     Spec.assertEq s (Just (Text.pack "Choose two \8212\n\8226 Destroy target artifact.\n\8226 Destroy target land.\n\8226 Draw a card.")) (Oracle.render (chosen (ModeSelection.ChooseExactly 2) three))
@@ -1209,14 +1210,14 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     -- CR 700.2: an instruction replaced while a condition holds (Disciple of
     -- Perdition), "you may" where it only widens the choice.
     let thirteen = Condition.Compares (Compares.MkCompares (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 13))
-        instead' = ModeSelection.ChooseInstead . ChooseInstead.MkChooseInstead thirteen (ModeSelection.ChooseExactly 1)
+        instead' = ModeSelection.ChooseInstead . ChooseInstead.MkChooseInstead (Just thirteen) (ModeSelection.ChooseExactly 1)
     Spec.assertEq s (Just (Text.pack "Choose one. If you have exactly 13 life, you may choose both instead.\n\8226 Destroy target artifact.\n\8226 Draw a card.")) (Oracle.render (chosen (instead' (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2))) [destroying CardType.Artifact, drawing]))
     Spec.assertEq s (Just (Text.pack "Choose one. If you have exactly 13 life, choose one or more instead.\n\8226 Destroy target artifact.\n\8226 Destroy target land.\n\8226 Draw a card.")) (Oracle.render (chosen (instead' (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 3))) three))
     -- CR 107.1c: "any number" admits zero (Inscription of Insight).
     Spec.assertEq s (Just (Text.pack "Choose one. If you have exactly 13 life, choose any number instead.\n\8226 Destroy target artifact.\n\8226 Destroy target land.\n\8226 Draw a card.")) (Oracle.render (chosen (instead' (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 0 3))) three))
     Spec.assertEq s (Just (Text.pack "Choose one. If you have exactly 13 life, choose two instead.\n\8226 Destroy target artifact.\n\8226 Destroy target land.\n\8226 Draw a card.")) (Oracle.render (chosen (instead' (ModeSelection.ChooseExactly 2)) three))
     let adding c = Mode.MkMode (Seq.singleton (clause [Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.OfType (ManaType.Colored c)) (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False)])) Map.empty
-        elf = ActivatedAbility.MkActivatedAbility (mana [ManaSymbol.Generic 1]) [] [] Nothing (Modal.MkModal (Seq.fromList [adding Color.Red, adding Color.White]) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing
+        elf = ActivatedAbility.MkActivatedAbility (mana [ManaSymbol.Generic 1]) [] [] Nothing (Modal.MkModal (Seq.fromList [adding Color.Red, adding Color.White]) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing
     Spec.assertEq s (Just (Text.pack "{1}: Add {R} or {W}.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [elf]})))
 
   -- CR 608.2c: three or more instructions read one or two at a time (Frantic
@@ -1320,9 +1321,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "render prints a choice of mana followed by the same instructions" $ do
     let added colour = Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.OfType (ManaType.Colored colour)) (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False)
         mode' colour = Mode.MkMode (Seq.singleton (clause [added colour, damage [(you, 1)]])) Map.empty
-        pain = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis]) (addMana 1)) {ActivatedAbility.modal = Modal.MkModal (Seq.fromList [mode' Color.White, mode' Color.Blue]) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty}
+        pain = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis]) (addMana 1)) {ActivatedAbility.modal = Modal.MkModal (Seq.fromList [mode' Color.White, mode' Color.Blue]) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty}
     Spec.assertEq s [[Text.pack "{T}: Add {W} or {U}. Spark deals 1 damage to you.", Text.pack "{T}: Add {W} or {U}. Then Spark deals 1 damage to you.", Text.pack "{T}: Add {W} or {U}. It deals 1 damage to you.", Text.pack "{T}: Add {W} or {U}. Then it deals 1 damage to you.", Text.pack "{T}: Add {W} or {U} and Spark deals 1 damage to you.", Text.pack "{T}: Add {W} or {U} and it deals 1 damage to you.", Text.pack "{T}: Add {W} or {U}, then Spark deals 1 damage to you.", Text.pack "{T}: Add {W} or {U}, then it deals 1 damage to you."]] (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [pain]})))
-    let uneven = pain {ActivatedAbility.modal = Modal.MkModal (Seq.fromList [mode' Color.White, Mode.MkMode (Seq.singleton (clause [added Color.Blue, damage [(you, 2)]])) Map.empty]) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty}
+    let uneven = pain {ActivatedAbility.modal = Modal.MkModal (Seq.fromList [mode' Color.White, Mode.MkMode (Seq.singleton (clause [added Color.Blue, damage [(you, 2)]])) Map.empty]) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty}
     Spec.assertEq s False (Foldable.any (Foldable.any (Text.isInfixOf (Text.pack "{W} or {U}"))) (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [uneven]}))))
 
   -- CR 602.5: the clauses restricting an activation, joined by "and only".
@@ -1607,7 +1608,7 @@ clause effects = Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory N
 
 -- A payload of one mode, of these clauses and target slots.
 payload :: [Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> [(SlotName.SlotName, TargetSlot.TargetSlot)] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)
-payload clauses slots = Modal.MkModal (Seq.singleton (Mode.MkMode (Seq.fromList clauses) (Map.fromList slots))) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty
+payload clauses slots = Modal.MkModal (Seq.singleton (Mode.MkMode (Seq.fromList clauses) (Map.fromList slots))) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty
 
 -- An instant named Spark whose spell is this payload.
 spell :: [Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> [(SlotName.SlotName, TargetSlot.TargetSlot)] -> Card.Card
