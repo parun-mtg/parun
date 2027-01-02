@@ -2355,7 +2355,7 @@ definedSubtypesOf face =
       foldMap definedSubtypes (Face.staticAbilities face)
     ]
 
--- CR 202.1b: a land has no mana cost at all.
+-- CR 202.1b: a land normally has no mana cost at all.
 manaCostColors :: Maybe ManaCost.ManaCost -> Set.Set Color.Color
 manaCostColors mc = case mc of
   Nothing -> Set.empty

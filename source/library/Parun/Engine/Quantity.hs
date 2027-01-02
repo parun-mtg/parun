@@ -1705,8 +1705,8 @@ talliesWhatHappened quantity = case quantity of
   -- A compound: the fence above.
   Quantity.AsCast _ -> False
 
--- CR 202.3. A land has no mana cost (CR 202.1b), so its mana value is 0 (CR
--- 202.3a).
+-- CR 202.3. A land normally has no mana cost (CR 202.1b), so its mana value is 0
+-- (CR 202.3a); Glade of the Pump Spells' ruling gives it 3 for the one it has.
 manaValueOf :: Face.Face Card.Card -> Integer
 manaValueOf face = maybe 0 manaCostValue (Face.manaCost face)
 

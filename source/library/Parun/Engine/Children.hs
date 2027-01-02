@@ -2660,6 +2660,7 @@ costComponentChildren c component = case component of
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
+  CostComponent.GiveUpLandPlay -> pure component
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, left as written rather than through
   -- costSubtype. Parun.Codec.CostComponent refuses it.

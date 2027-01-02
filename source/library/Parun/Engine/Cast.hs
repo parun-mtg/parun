@@ -2931,40 +2931,70 @@ castSpellOnce perform door pid oid name facing = Event.announcing $ do
           -- (Event.casting).
           Event.casting obligation pid sid (castProposed perform bare spending pid oid sid face castFrom preparedFor keywordsBefore candidates spent rowKeywords permissions (riders sid) (candidateAllowed pid oid proposed) (\x -> wayAdmits x pid oid proposed) refusedAt (aimedWindow (not timed || timingOk proposedRows proposedHere pid oid name proposed) oid proposed) ownHeld before)
 
--- CR 305.2a / 305.3: whether `pid` may play a land at all now, a play made
--- during a resolution included (CR 305.2b).
---
--- CR 305.2: strictly less, since the allowance can fall below the tally
--- (Exploration destroyed after the second land). An allowance raised without
--- bound (Naya's "any number") refuses nothing.
-landDropOpen :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> Bool
-landDropOpen effects pid gs =
-  Turn.isActive gs pid
-    && Foldable.all (Map.findWithDefault 0 pid (GameState.landsPlayed gs) <) (PlayerEffect.landPlaysAllowed effects pid gs)
-
 -- CR 116.2a / 305.1: `pid` plays the land `oid`, as the face `mName` names.
 -- Legality is the caller's.
 --
--- `offered` is CastDoor.Offered's play: one an effect instructs during a
--- resolution (CR 305.2a) is made under that effect, so it spends neither a CR
--- 601.3 permission nor a one-shot flash grant, and nobody is asked which it is
--- made under.
+-- `offer` is CastDoor.Offered's play, holding the alternative cost the offer
+-- states: one an effect instructs during a resolution (CR 305.2a) is made under
+-- that effect, so it spends neither a CR 601.3 permission nor a one-shot flash
+-- grant, and nobody is asked which it is made under.
+--
+-- Answers whether the play was made: False where its cost went unpaid
+-- (landPlayCost).
 --
 -- CR 712.9: a modal double-faced card played as a land enters with a chosen
 -- land face up. NOT changeZoneEntering, where CR 712.11b turns a
 -- put-onto-the-battlefield instruction away.
-playLand :: Settle.Settle -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe CardName.CardName -> Game.Type.Game ()
-playLand settle offered pid oid mName = do
-  copy <- playedAsCopy offered pid oid
+playLand :: ManaAbilityPerformer.ManaAbilityPerformer -> Maybe (Maybe PermissionCost.PermissionCost) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe CardName.CardName -> Game.Type.Game Bool
+playLand perform offer pid oid mName = do
+  began <- State.get
+  copy <- playedAsCopy (Maybe.isJust offer) pid oid
   case copy of
-    Nothing -> playLandAs settle offered False pid oid mName
+    Nothing -> playLandAs perform began offer False pid oid mName
     -- No card left to copy, which Action.legalActions does not offer.
-    Just Nothing -> pure ()
+    Just Nothing -> pure False
     -- CR 707.2: stamped before the reads below (landFacesOf, CR 101.2's
     -- prohibitions, CR 614.12's entry), so they see the land it is played as.
     Just (Just pc) -> do
       State.modify' (stampedAsCopy pc oid)
-      playLandAs settle offered True pid oid Nothing
+      playLandAs perform began offer True pid oid Nothing
+
+-- CR 116.2a: what playing `oid` as the land face `mName` costs, under a play
+-- permission or an offer stating `alternative`: the face's mana cost (Glade of
+-- the Pump Spells' rulings), and Nothing for a land printing none, as every
+-- other does. CR 601.2f's totalling is not asked, a land being no spell (CR
+-- 305.1).
+--
+-- CR 118.9: a mana cost stated instead replaces it, an empty one waiving it. A
+-- payment by mana value is left out, each such permission stating it of "a
+-- spell" cast that way (Valgavoth, Terror Eater).
+landPlayCost :: Maybe PermissionCost.PermissionCost -> ObjectId.ObjectId -> Maybe CardName.CardName -> GameState.GameState -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
+landPlayCost alternative oid mName gs = do
+  obj <- Game.lookupLayerOne oid gs
+  card <- Game.cardOf oid gs
+  printed <- Face.manaCost =<< lookup mName (Game.landFacesOf obj card)
+  mana <- case alternative of
+    Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) -> Nothing
+    Just (PermissionCost.InsteadOfManaCost instead) -> Just instead
+    Just (PermissionCost.PayManaValue _) -> Just printed
+    Nothing -> Just printed
+  pure (Cost.Type.MkCost (Just mana) [])
+
+-- CR 118.3: could `pid` pay landPlayCost's answer now, if it has one?
+landPlayPayable :: Maybe PermissionCost.PermissionCost -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe CardName.CardName -> GameState.GameState -> Bool
+landPlayPayable alternative pid oid mName gs =
+  Foldable.all (\cost -> Cost.actionPayableAt (PaymentSubject.SettingAside oid ManaNarrowing.none) 0 pid oid cost gs) (landPlayCost alternative oid mName gs)
+
+-- CR 116.2a / 601.3: could `pid` pay for a play of `oid` as the land face
+-- `mName` under any way the play is open to them? The same ways playLandAs
+-- chooses among. True for a land with no mana cost, asked first.
+landPlayAffordable :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe CardName.CardName -> GameState.GameState -> Bool
+landPlayAffordable pid oid mName gs =
+  let permitted = fmap (CastFromZone.alternativeCost . snd) (PlayerEffect.landPermissionsFrom pid (Game.castOrigin (Game.zoneOf oid gs)) oid (asPlayed oid mName gs))
+      held = fmap ExilePlayPermission.alternativeCost (filter (verbPlaysLand . ExilePlayPermission.verb) (heldOptions pid oid gs))
+      bare = Monad.guard (PlayerEffect.landPlayOpen pid oid (asPlayed oid mName (underHeld oid Nothing gs))) *> [Nothing]
+   in Maybe.isNothing (landPlayCost Nothing oid mName gs)
+        || Foldable.any (\alternative -> landPlayPayable alternative pid oid mName gs) (ListUtils.nubOrd (bare <> held <> permitted))
 
 -- CR 707.2: `oid` stamped as a copy of these values.
 stampedAsCopy :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -2987,7 +3017,7 @@ playedAsCopy offered pid oid = do
       candidates = playAsCopyCandidates effects pid oid gs
   case (offered, PlayerEffect.playAsCopyPermissions PlayedAs.LandAtRandom effects pid oid gs, Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
     (False, (src, permission) : _, Just obj, Just card) -> do
-      let itself = not (Foldable.null (playableFaces effects pid oid obj card gs))
+      let itself = Foldable.any (\(mName, _) -> landPlayAffordable pid oid mName gs) (playableFaces effects pid oid obj card gs)
       taken <-
         if itself
           then
@@ -3006,7 +3036,8 @@ playedAsCopy offered pid oid = do
 -- of under its play-as-copy permission, by name, each as the copiable values
 -- the copy takes: those learnPlayAsCopyCards remembered for the permission's
 -- filter, and that a land play may be made as now, asked as the copy it would
--- make (CR 101.2's prohibitions, and landTimingOk with no face of its own).
+-- make (CR 101.2's prohibitions, landTimingOk with no face of its own, and the
+-- mana cost it would have).
 -- Empty withholds the play (Action.legalActions).
 --
 -- Narrowed, not drawn among all and refused: CR 734.1 reverses a play CR 101.2
@@ -3016,7 +3047,7 @@ playAsCopyCandidates effects pid oid gs =
   let playable pc =
         let stamped = stampedAsCopy pc oid gs
             rows = PlayerEffect.applying pid stamped
-         in not (PlayerEffect.prohibitsPlayingLand rows pid oid stamped) && landTimingOk rows pid oid Nothing stamped
+         in not (PlayerEffect.prohibitsPlayingLand rows pid oid stamped) && landTimingOk rows pid oid Nothing stamped && landPlayPayable Nothing pid oid Nothing stamped
    in filter (playable . snd) (referenceCopies PlayedAs.LandAtRandom effects pid oid gs)
 
 -- CR 108.1 / 707.2: the reference cards `pid`'s play-as-copy permissions admit
@@ -3050,9 +3081,12 @@ learnPlayAsCopyCards pid = do
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.referenceCards = Map.insert predicate (Map.fromList (Maybe.catMaybes found)) (Bookkeeping.referenceCards (GameState.bookkeeping g))}})
 
 -- The play itself, `asCopy` where playedAsCopy stamped the card, whose copy
--- then follows it onto the battlefield.
-playLandAs :: Settle.Settle -> Bool -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe CardName.CardName -> Game.Type.Game ()
-playLandAs settle offered asCopy pid oid mName = do
+-- then follows it onto the battlefield. `began` is the board the play began on,
+-- which an unpaid cost returns to (CR 734.1). Answers playLand's Bool.
+playLandAs :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> Maybe (Maybe PermissionCost.PermissionCost) -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe CardName.CardName -> Game.Type.Game Bool
+playLandAs perform began offer asCopy pid oid mName = do
+  let settle = ManaAbilityPerformer.settle perform
+      offered = Maybe.isJust offer
   -- CR 406.3a: turned face up just before it is played, so the reads below see
   -- the card rather than that rule's characteristicless object.
   State.modify' (turnedUpForPlay oid Facing.FaceUp)
@@ -3071,80 +3105,94 @@ playLandAs settle offered asCopy pid oid mName = do
       -- CR 601.3: whether a play made under no player's permission is one made
       -- under a held permission that gives or spends something:
       -- a-land-under-lightstall-inquisitor-and-yawgmoths-testament-is-played-untapped
-      differs = not bare && not (Foldable.null heldPlays) && Foldable.all (landUnderDiffers oid before) heldPlays
+      differs = not bare && not (Foldable.null heldPlays) && Foldable.all (landUnderDiffers oid mName before) heldPlays
+      -- CR 118.3: only a way whose cost can be paid is one to choose:
+      -- glade-of-the-pump-spells-played-under-hauken-s-insight-costs-nothing
+      affordable alternative = landPlayPayable alternative pid oid mName before
+      payableHeld = filter (affordable . ExilePlayPermission.alternativeCost) heldPlays
+      payableWay way = case way of
+        Nothing -> (bare && affordable Nothing) || not (Foldable.null payableHeld)
+        Just (_, grant) -> affordable (CastFromZone.alternativeCost grant)
   permission <-
     if offered
       then pure Nothing
-      else choosePlayPermission pid oid (PlayerEffect.landPermissionOptions (\src -> Event.permissionLinked pid src board oid) (not (Foldable.null heldPlays)) differs pid oid board)
+      else choosePlayPermission pid oid (filter payableWay (PlayerEffect.landPermissionOptions (\src -> Event.permissionLinked pid src board oid) (not (Foldable.null heldPlays)) differs pid oid board))
   -- CR 601.3: and, made under the card's own permissions, which of them, where
   -- it holds several land-playing ones that differ, or what opens the play
   -- without them (PlayerEffect.landPlayOpen); every read of the permission
   -- below is of `held`, the board narrowed to it
   -- (dark-depths-under-kaldring-and-kethis-is-played-untapped,
   -- a-snow-land-under-kaldring-and-crucible-of-worlds-is-played-untapped).
-  chosen <- if offered || Maybe.isJust permission then pure Nothing else chooseHeldPermission pid oid (const True) bare (const True) (landUnderDiffers oid before) (verbPlaysLand . ExilePlayPermission.verb) before
+  chosen <- if offered || Maybe.isJust permission then pure Nothing else chooseHeldPermission pid oid (const True) (bare && affordable Nothing) (const True) (landUnderDiffers oid mName before) (\held -> Foldable.elem held payableHeld) before
   let held = maybe before (\p -> underHeld oid p before) chosen
       riders played = foldMap (\(src, _) -> Event.permissionRiders src before played) permission
-  entryRow <- if Maybe.isNothing permission && not offered then installLandEntry pid oid held else pure Nothing
-  -- CR 110.2 / 305.1: the permanent enters under the player who PLAYED it, not
-  -- the card's owner (Sen Triplets).
-  --
-  -- CR 614.1a: a land an EntryRewrite.PayToEnter turns into the graveyard
-  -- was still played, so it spends the permission as a land that arrived does.
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Just Set.empty}})
-  -- CR 400.11: a stand-in for a card outside the game left no zone, so its
-  -- card is brought in rather than moved.
-  --
-  -- CarryOver.Played follows installLandEntry's row onto the arriving land.
-  moved <-
-    if Map.member oid (GameState.outsideFinds before)
-      then Event.playFromOutside settle pid oid mName
-      else Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Battlefield) {Relocation.under = Just pid, Relocation.shown = mName, Relocation.carrying = CarryOver.Played}
-  -- CR 707.2: the copy follows the card onto the battlefield. A move CR 616.1
-  -- cancelled left it in the hand, played as nothing, so it is no copy there.
-  Monad.when asCopy $
-    if Seq.null moved
-      then State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.delete Binding.copySource (Object.bindings o)}) oid (GameState.objects g)})
-      else State.modify' (\g -> Foldable.foldr (carryCopyIntoSpell before oid) g moved)
-  -- CR 614.3: the row watched this one entry, so one the entry left unapplied
-  -- (a CR 614.6 redirect, PayToEnter's CR 614.1a graveyard) goes with it.
-  Foldable.for_ entryRow $ \ts ->
-    State.modify' (Replacement.forgetRow ts)
-  refused <- State.gets (maybe False (Set.member oid) . Scratch.refusedEntries . GameState.scratch)
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Nothing}})
-  Monad.unless (Seq.null moved && not refused) $ do
-    State.modify' (PlayerEffect.consume spent)
-    State.modify' (PlayerEffect.spendCastPermission pid (PlayerEffect.permissionSpent permission))
-    -- CR 601.3: a land played under the card's own exile permission spends
-    -- its budget, as a cast does.
+  -- CR 116.2a: paid before the land moves, so it can't help pay for itself.
+  let alternative = Maybe.fromMaybe ((permission >>= CastFromZone.alternativeCost . snd) Applicative.<|> (Monad.join chosen >>= ExilePlayPermission.alternativeCost)) offer
+  paid <- case landPlayCost alternative oid mName before of
+    Nothing -> pure True
+    Just cost -> Maybe.isJust <$> Cost.payAction perform began (PaymentSubject.SettingAside oid ManaNarrowing.none) 0 pid oid cost
+  Monad.when paid $ do
+    entryRow <- if Maybe.isNothing permission && not offered then installLandEntry pid oid held else pure Nothing
+    -- CR 110.2 / 305.1: the permanent enters under the player who PLAYED it, not
+    -- the card's owner (Sen Triplets).
     --
-    -- Unprinted: a graveyard land's, kept out of card data by
-    -- Parun.EffectLintSpec's "no play permission outside exile carries
-    -- keywords, or a land play's or per-type budget".
-    Monad.when (Maybe.isNothing permission) (spendPlayBudget pid (Maybe.fromMaybe oid (Seq.lookup 0 moved)) (Monad.guard (Game.zoneOf oid before == Just Zone.Exile) *> Monad.join chosen))
-    State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = Foldable.concatMap riders (filter (\x -> Set.member x (GameState.battlefield g)) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
-    -- CR 305.1 / 400.7i: the card was played, under its pre-move id and the
-    -- permanent's.
-    State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.cardsPlayed = Foldable.foldr (\x -> Map.insert x pid) (Links.cardsPlayed (GameState.links g)) (oid <| moved)}})
-    -- CR 400.7i: the rest of the effect that allowed this play names the
-    -- permanent rather than the card (Fires of Mount Doom). Nothing for a play
-    -- made under another permission:
-    -- a-forest-exiled-by-fires-of-mount-doom-is-played-under-yawgmoths-testament
-    Foldable.for_ (Seq.lookup 0 moved) $ \land ->
-      State.modify' (followIntoSpell (Monad.join chosen) oid land)
-    -- CR 614.1c / 508.4: what the land does as it enters is part of the play,
-    -- so it must run before the board is filed below:
-    -- arni-metalbrow-triggers-on-a-dryad-arbor-djinn-of-wishes-plays-into-kira-nerys-attack
-    Settle.entryEffects settle (== EntryRun.AsEnters)
-    -- CR 305.1: the play itself, for TriggerCondition.PlayerPlaysLand.
-    State.modify' (Event.recordEvent (GameEvent.LandPlayed (LandPlayed.MkLandPlayed pid (Maybe.fromMaybe oid (Seq.lookup 0 moved)) (Game.castOrigin (Game.zoneOf oid before)) (exileLinkLeaving oid before) (fmap fst permission))))
-  -- CR 305.2a. CR 305.4: the only tally, an effect that PUTS a land onto the
-  -- battlefield not being one.
-  State.modify' (\g -> g {GameState.landsPlayed = Map.insertWith (+) pid 1 (GameState.landsPlayed g)})
-  -- CR 603.4: the play is over, so its board is filed now rather than when the
-  -- instruction allowing it finishes, which may play another land first
-  -- (cr-603-4-fastbond-reads-each-land-*).
-  State.modify' Trigger.fileBoards
+    -- CR 614.1a: a land an EntryRewrite.PayToEnter turns into the graveyard
+    -- was still played, so it spends the permission as a land that arrived does.
+    State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Just Set.empty}})
+    -- CR 400.11: a stand-in for a card outside the game left no zone, so its
+    -- card is brought in rather than moved.
+    --
+    -- CarryOver.Played follows installLandEntry's row onto the arriving land.
+    moved <-
+      if Map.member oid (GameState.outsideFinds before)
+        then Event.playFromOutside settle pid oid mName
+        else Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Battlefield) {Relocation.under = Just pid, Relocation.shown = mName, Relocation.carrying = CarryOver.Played}
+    -- CR 707.2: the copy follows the card onto the battlefield. A move CR 616.1
+    -- cancelled left it in the hand, played as nothing, so it is no copy there.
+    Monad.when asCopy $
+      if Seq.null moved
+        then State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.delete Binding.copySource (Object.bindings o)}) oid (GameState.objects g)})
+        else State.modify' (\g -> Foldable.foldr (carryCopyIntoSpell before oid) g moved)
+    -- CR 614.3: the row watched this one entry, so one the entry left unapplied
+    -- (a CR 614.6 redirect, PayToEnter's CR 614.1a graveyard) goes with it.
+    Foldable.for_ entryRow $ \ts ->
+      State.modify' (Replacement.forgetRow ts)
+    refused <- State.gets (maybe False (Set.member oid) . Scratch.refusedEntries . GameState.scratch)
+    State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Nothing}})
+    Monad.unless (Seq.null moved && not refused) $ do
+      State.modify' (PlayerEffect.consume spent)
+      State.modify' (PlayerEffect.spendCastPermission pid (PlayerEffect.permissionSpent permission))
+      -- CR 601.3: a land played under the card's own exile permission spends
+      -- its budget, as a cast does.
+      --
+      -- Unprinted: a graveyard land's, kept out of card data by
+      -- Parun.EffectLintSpec's "no play permission outside exile carries
+      -- keywords, or a land play's or per-type budget".
+      Monad.when (Maybe.isNothing permission) (spendPlayBudget pid (Maybe.fromMaybe oid (Seq.lookup 0 moved)) (Monad.guard (Game.zoneOf oid before == Just Zone.Exile) *> Monad.join chosen))
+      State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = Foldable.concatMap riders (filter (\x -> Set.member x (GameState.battlefield g)) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
+      -- CR 305.1 / 400.7i: the card was played, under its pre-move id and the
+      -- permanent's.
+      State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.cardsPlayed = Foldable.foldr (\x -> Map.insert x pid) (Links.cardsPlayed (GameState.links g)) (oid <| moved)}})
+      -- CR 400.7i: the rest of the effect that allowed this play names the
+      -- permanent rather than the card (Fires of Mount Doom). Nothing for a play
+      -- made under another permission:
+      -- a-forest-exiled-by-fires-of-mount-doom-is-played-under-yawgmoths-testament
+      Foldable.for_ (Seq.lookup 0 moved) $ \land ->
+        State.modify' (followIntoSpell (Monad.join chosen) oid land)
+      -- CR 614.1c / 508.4: what the land does as it enters is part of the play,
+      -- so it must run before the board is filed below:
+      -- arni-metalbrow-triggers-on-a-dryad-arbor-djinn-of-wishes-plays-into-kira-nerys-attack
+      Settle.entryEffects settle (== EntryRun.AsEnters)
+      -- CR 305.1: the play itself, for TriggerCondition.PlayerPlaysLand.
+      State.modify' (Event.recordEvent (GameEvent.LandPlayed (LandPlayed.MkLandPlayed pid (Maybe.fromMaybe oid (Seq.lookup 0 moved)) (Game.castOrigin (Game.zoneOf oid before)) (exileLinkLeaving oid before) (fmap fst permission))))
+    -- CR 305.2a. CR 305.4: the only tally, an effect that PUTS a land onto the
+    -- battlefield not being one.
+    State.modify' (\g -> g {GameState.landsPlayed = Map.insertWith (+) pid 1 (GameState.landsPlayed g)})
+    -- CR 603.4: the play is over, so its board is filed now rather than when the
+    -- instruction allowing it finishes, which may play another land first
+    -- (cr-603-4-fastbond-reads-each-land-*).
+    State.modify' Trigger.fileBoards
+  pure paid
 
 -- CR 601.3: the permissions `oid` holds that a play of it by `pid` could be
 -- made under, one per distinguishable outcome, oldest first. Two differing only
@@ -3210,10 +3258,11 @@ castUnderDiffers oid gs permission =
     || Maybe.isJust (ExilePlayPermission.budget permission)
     || followsPlay oid gs permission
 
--- CR 601.3: castUnderDiffers for a land play (CR 400.7i).
-landUnderDiffers :: ObjectId.ObjectId -> GameState.GameState -> ExilePlayPermission.ExilePlayPermission -> Bool
-landUnderDiffers oid gs permission =
+-- CR 601.3: castUnderDiffers for a land play (CR 400.7i, 118.9).
+landUnderDiffers :: ObjectId.ObjectId -> Maybe CardName.CardName -> GameState.GameState -> ExilePlayPermission.ExilePlayPermission -> Bool
+landUnderDiffers oid mName gs permission =
   ExilePlayPermission.landEnters permission == TapState.Tapped
+    || landPlayCost (ExilePlayPermission.alternativeCost permission) oid mName gs /= landPlayCost Nothing oid mName gs
     || Maybe.isJust (ExilePlayPermission.budget permission)
     || followsPlay oid gs permission
 

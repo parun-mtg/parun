@@ -90,7 +90,6 @@ section 6 says what is out of scope and why.
 | Booster Tutor | PAL04, UND, UNH | Impossible | Opening a booster pack |  |
 | Border Guardian | UST | Not yet | The border of a spell's card | #16689 |
 | Bosom Buddy | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
-| Boulder Jockey | MB2 | Not yet | {D}, paid by giving up a land play, on casting and in a trigger | #16673 |
 | Bow of the Hunter | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Brigid, Who's Seen Some Stuff | MB2 | Not yet | Thoughtweft, all printed keywords of other creatures you control with thoughtweft | #16673 |
 | "Brims" Barone, Midway Mobster | UNF | Impossible | What a player says, does, knows or is |  |
@@ -247,7 +246,6 @@ section 6 says what is out of scope and why.
 | Ghazbán Ogress | UGL | Impossible | Games won that day |  |
 | Giant Fan | UGL | Not yet | A moved counter becomes a kind "the second permanent refers to" | #16669 |
 | Gimme Five | UST | Impossible | What a player says, does, knows or is |  |
-| Glade of the Pump Spells | MB2 | Not yet | A land whose mana cost is paid to play it | #16673 |
 | Gleemox | PRM | Not yet | "This card is banned", which card data has no way to say |  |
 | Glimpse, the Unthinkable | MB2 | Not yet | A permanent, and a card name, that can't be chosen; and one slug with Glimpse the Unthinkable | #16673 |
 | Gluetius Maximus | UNH | Impossible | What a player says, does, knows or is |  |
@@ -653,7 +651,6 @@ section 6 says what is out of scope and why.
 | The Big Aquarium | OUNK | Impossible | Which creatures are marine animals |  |
 | The Big Idea | ULST, UST | Not yet | The next six-sided die replaced by the total of two, each of them still a roll | #16689 |
 | The Big Top | UNF | Impossible | The players' surroundings or belongings |  |
-| The Bird Pool | UNK | Not yet | A land that costs mana to play | #16731 |
 | The Brewing Chef | UNK | Not yet | Whether a card creates a token | #16731 |
 | The Champion | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Chaos Keeper | UNK | Impossible | Enters with a sealed pack its owner brought under it, and puts a card of it into their hand |  |

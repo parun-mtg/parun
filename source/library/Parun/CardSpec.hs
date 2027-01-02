@@ -3247,7 +3247,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Incubator Dark Confidant Token"),
       CardName.MkCardName (Text.pack "Dark Confidant"),
       -- Koma and Toski's "token named Toski's Coil".
-      CardName.MkCardName (Text.pack "Toski's Coil")
+      CardName.MkCardName (Text.pack "Toski's Coil"),
+      -- Boulder Jockey's "Construct artifact creature token named Boulder".
+      CardName.MkCardName (Text.pack "Boulder")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -4004,6 +4006,7 @@ costComponentFilters component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.GiveUpLandPlay -> []
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []

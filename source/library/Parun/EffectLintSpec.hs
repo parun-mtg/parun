@@ -4915,6 +4915,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
            in Set.member CardType.Land (TypeLine.types (Face.typeLine face)) && Foldable.any (dearer cost) (Face.keywordSet face)
     Spec.assertBool s (Foldable.any (Foldable.any (offends (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) . snd) pool) "setup: Madlands is a land with madness"
     Spec.assertEqWith s "played without paying" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends free) . snd) pool)) []
+  -- Parun.Engine.Cast.landPlayCost asks for a land's mana cost whenever it has
+  -- one, and CR 202.1b gives a land none rather than {0}.
+  Spec.it s "no land has an empty mana cost" $ do
+    let offends face = Set.member CardType.Land (TypeLine.types (Face.typeLine face)) && Face.manaCost face == Just (ManaCost.MkManaCost [])
+        offenders = filter (CardSpec.anySurveyedOrMinted (offends . CardSpec.ownFace) . snd) pool
+    forest <- S.printingOf s registry "Forest"
+    Spec.assertBool s (offends (S.combinedFace forest) {Face.manaCost = Just (ManaCost.MkManaCost [])}) "the lint rejects a Forest that costs {0}"
+    Spec.assertEqWith s "none costs {0} to play" (fmap (S.nameOf . Printing.card . fst) offenders) []
   -- See devotionIncreaseOffends; Altar of the Pantheon is the card that
   -- prints one, and rescoped to every player it is what the lint rejects.
   Spec.it s "no card authors a devotion increase Parun.Engine.Devotion cannot read" $ do

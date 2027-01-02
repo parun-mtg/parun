@@ -80,7 +80,7 @@ data Face card = MkFace
   { name :: CardName.CardName,
     -- | The face's Oracle text as MTGJSON gives it; nothing in the engine reads it.
     oracleText :: Maybe Text.Text,
-    -- | Nothing, not a zero cost: CR 202.1, a land has no mana cost at all.
+    -- | Nothing, not a zero cost, for a card printing none, as most lands do (CR 202.1b).
     manaCost :: Maybe ManaCost.ManaCost,
     typeLine :: TypeLine.TypeLine,
     -- | CR 208.1: Nothing where the card prints no power and toughness.
