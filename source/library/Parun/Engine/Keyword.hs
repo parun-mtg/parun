@@ -853,6 +853,9 @@ expansionOf keyword = case keyword of
   Keyword.Annihilator n -> mempty {KeywordExpansion.triggered = perInstance [annihilator n]}
   Keyword.LevelUp cost -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp cost]}
   Keyword.Infect -> mempty
+  Keyword.Squirrellink -> mempty
+  Keyword.Proliferatelink -> mempty
+  Keyword.Onionfect -> mempty
   Keyword.BattleCry -> mempty {KeywordExpansion.triggered = perInstance [battleCry]}
   Keyword.LivingWeapon ->
     mempty
@@ -2417,6 +2420,9 @@ numberOf keyword = case keyword of
   Keyword.Fear -> Nothing
   Keyword.Intimidate -> Nothing
   Keyword.Infect -> Nothing
+  Keyword.Squirrellink -> Nothing
+  Keyword.Proliferatelink -> Nothing
+  Keyword.Onionfect -> Nothing
   Keyword.Wither -> Nothing
   Keyword.Exalted -> Nothing
   Keyword.LivingWeapon -> Nothing
@@ -4579,6 +4585,9 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Increment -> True
   Keyword.Indestructible -> True
   Keyword.Infect -> True
+  Keyword.Squirrellink -> True
+  Keyword.Proliferatelink -> True
+  Keyword.Onionfect -> True
   Keyword.Ingest -> True
   Keyword.Intimidate -> True
   Keyword.JobSelect -> True
@@ -5052,6 +5061,9 @@ familyOf keyword = case keyword of
   Keyword.Fear -> Nothing
   Keyword.Intimidate -> Nothing
   Keyword.Infect -> Nothing
+  Keyword.Squirrellink -> Nothing
+  Keyword.Proliferatelink -> Nothing
+  Keyword.Onionfect -> Nothing
   Keyword.Wither -> Nothing
   Keyword.Devour _ -> Just KeywordFamily.Devour
   Keyword.Amplify _ -> Just KeywordFamily.Amplify
@@ -6617,6 +6629,10 @@ rebelToken = creatureToken (Text.pack "Rebel Token") [Subtype.Listed ListedSubty
 -- | CR 702.182a's token: 1/1 colorless Hero creature.
 heroToken :: Card.Card
 heroToken = creatureToken (Text.pack "Hero Token") [Subtype.Listed ListedSubtype.Hero] Set.empty 1 1
+
+-- | Squirrellink's token, by Earl of Squirrel's reminder text: 1/1 green Squirrel creature.
+squirrelToken :: Card.Card
+squirrelToken = creatureToken (Text.pack "Squirrel Token") [Subtype.Listed ListedSubtype.Squirrel] (Set.singleton Color.Green) 1 1
 
 -- A vanilla creature token: CR 111.3's characteristics and nothing else, for the
 -- rules whose token has no ability of its own.

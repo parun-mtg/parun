@@ -73,7 +73,7 @@ import qualified Parun.Types.Zone as Zone
 templeAltisaurSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ do
   let hit src recipient n =
-        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
       withBoard act = do
         plains <- S.printingOf s registry "Plains"
         altisaurPrinting <- S.printingOf s registry "Temple Altisaur"
@@ -141,7 +141,7 @@ templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ 
 absorbSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
   let hit src recipient n =
-        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
       withBoard act = do
         plains <- S.printingOf s registry "Plains"
         lymphPrinting <- S.printingOf s registry "Lymph Sliver"
@@ -208,7 +208,7 @@ absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
 spiderPunkSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
   let hit src recipient n =
-        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
       -- alice's Piker is shielded by a Mending Hands she really casts on it;
       -- bob's TWO Pikers are the sources of the hand-built events, since CR
@@ -281,7 +281,7 @@ spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
 excruciatorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 excruciatorSpec s registry = Spec.describe s "Excruciator (CR 615.12)" $ do
   let hit src recipient n =
-        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
       withBoard act = do
         plains <- S.printingOf s registry "Plains"
@@ -324,7 +324,7 @@ excruciatorSpec s registry = Spec.describe s "Excruciator (CR 615.12)" $ do
 questingBeastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
   let hit kind src recipient n =
-        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False
+        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False False False False False
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
       withBoard act = do
         plains <- S.printingOf s registry "Plains"
@@ -381,7 +381,7 @@ questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
 -- creatures assign combat damage (CR 510.1a).
 moonmistSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
-  let hit kind src n = DamageEvent.MkDamageEvent src (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False
+  let hit kind src n = DamageEvent.MkDamageEvent src (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False False False False False
       sources gs = fmap DamageEvent.source (S.damageEventsOf gs)
       withBoard act = do
         forest <- S.printingOf s registry "Forest"
@@ -425,7 +425,7 @@ moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
 selflessSquireSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ do
   let hit src recipient n =
-        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
       -- Settle one damage batch, then let whatever it triggered go on the stack
       -- and resolve. One trigger per pass, which is all any case here makes.
@@ -505,7 +505,7 @@ orderedBy wanted p = case p of
 -- him. alice casts it at X=2, from herself to bob.
 captainsManeuverSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 captainsManeuverSpec s registry = Spec.describe s "Captain's Maneuver (CR 614.9, CR 615.7)" $ do
-  let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+  let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
       strike src recipient n g = S.runPure S.identityAnswer g (Damage.applyDamage Settle.none [hit src recipient n])
       board = do
         mountain <- S.printingOf s registry "Mountain"
@@ -553,7 +553,7 @@ aimAliceToBobAtTwo p = case p of
 -- candidate offered.
 harmsWaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 609.7a)" $ do
-  let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+  let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
       targets gs = fmap DamageEvent.target (S.damageEventsOf gs)
       strike src recipient n g = S.runPure S.identityAnswer g (Damage.applyDamage Settle.none [hit src recipient n])

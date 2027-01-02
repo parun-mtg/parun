@@ -398,7 +398,7 @@ spec s registry =
           let (bystanderId, g0) = S.addPermanent bystander S.alice S.fourPlayerGame
               (first, g1) = S.addPermanent piker S.bob g0
               (second, g2) = S.addPermanent piker S.bob g1
-              hit src = DamageEvent.MkDamageEvent src (Recipient.ToCreature bystanderId) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+              hit src = DamageEvent.MkDamageEvent src (Recipient.ToCreature bystanderId) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
               dealt = S.runPure S.identityAnswer g2 (Damage.applyDamage Settle.none [hit first, hit second])
               triggers = filter (\p -> PendingTrigger.source p == TriggerSource.OfObject bystanderId) (Trigger.eventTriggers (Foldable.toList (TurnRegisters.events (GameState.turn dealt))) dealt)
           Spec.assertEqWith s "it triggered once, and does again" (fmap (\p -> Trigger.firesWithout Set.empty p dealt) triggers) [True]
