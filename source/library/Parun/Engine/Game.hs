@@ -3026,7 +3026,7 @@ shownPrinting isFaceDown source gs =
         Source.OfMerge components -> case ShownComponent.component (NonEmpty.head components) of
           MergeComponent.OfCard card -> Just (ComponentCard.printing card)
           MergeComponent.OfMeld meld -> Just (meldCard meld)
-          MergeComponent.OfToken _ -> Nothing
+          MergeComponent.OfToken _ _ -> Nothing
         Source.OfToken _ -> Nothing
         Source.OfAbility _ -> Nothing
         Source.OfTrigger _ -> Nothing
