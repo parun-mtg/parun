@@ -1148,6 +1148,7 @@ defaultAnswer p = case p of
           Recipient.ToPlayer _ -> 2
           Recipient.ToObject _ -> 3
           Recipient.ToPile _ -> 3
+          Recipient.ToTracker _ -> 3
      in case List.sortOn gate (Map.keys thresholds) of
           r : _ -> Map.singleton r n
           [] -> Map.empty

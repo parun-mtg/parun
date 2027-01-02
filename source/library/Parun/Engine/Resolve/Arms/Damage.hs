@@ -30,6 +30,7 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
+import qualified Parun.Engine.Daytime as Daytime
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
@@ -43,15 +44,19 @@ import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.Mana as Mana
+import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.NoteList as NoteList.Engine
 import qualified Parun.Engine.Plane as Plane
+import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
@@ -168,6 +173,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
+import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -194,6 +200,7 @@ import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredResult as StoredResult
@@ -201,6 +208,7 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.ThrownDie as ThrownDie
+import qualified Parun.Types.Tracker as Tracker
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Unblocking as Unblocking
@@ -2074,7 +2082,8 @@ destroy settle resolution chosen (Destroy.MkDestroy ref regenerability mSlot mBu
   -- regeneration (CR 701.19a) are Event.destroy's to decide. ONE batch, not one
   -- call per victim (CR 608.2f). Through askingObjects, so "one of them at
   -- random" is drawn from what can be destroyed (CR 608.2d).
-  victims <- Common.askingObjects (Common.Possible State.get (Common.mayBeActedOn CausedAct.Destroy resolution)) Nothing resolution chosen ref
+  doomed <- Common.askingObjects (Common.Possible State.get (Common.mayBeActedOn CausedAct.Destroy resolution)) Nothing resolution chosen ref
+  (tracking, victims) <- State.gets (\gs -> List.partition (\oid -> Set.member oid (GameState.command gs)) doomed)
   destroyed <- Event.destroyReturning settle regenerability victims
   -- CR 701.8b: "destroyed this way" is what the funnel DESTROYED, never what
   -- the sweep named. Bound onto `resolving`, since `chosen` carries recipients
@@ -2105,6 +2114,37 @@ destroy settle resolution chosen (Destroy.MkDestroy ref regenerability mSlot mBu
           DestroyedPermanents.Destroyed named -> (named, destroyed)
           DestroyedPermanents.Died named -> (named, filter died destroyed)
     Monad.unless (Foldable.null kept) (State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.fromList (fmap fst kept))))
+  destroyTracking tracking
+  Foldable.for_ (trackersNamed ref chosen) destroyTracker
+
+-- Naturalize 2 (rulings of 2024-11-08), over CR 408.1 by CR 101.1: a destroyed
+-- object of the command zone is removed from the game, an emblem ceasing to
+-- exist in its owner's graveyard. No permanent was destroyed, so nothing
+-- watching for one triggers, and a dungeon so removed is not completed:
+-- docs/decisions/what-destroying-a-card-in-the-command-zone-does.md.
+destroyTracking :: [ObjectId.ObjectId] -> Game.Type.Game ()
+destroyTracking oids = do
+  before <- State.get
+  State.modify' (Removal.removeObjects oids)
+  -- CR 901.10a.
+  Monad.when (Foldable.any (\oid -> Plane.isPlanarCard oid before) oids) (State.modify' Planechase.ceasePlaneswalking)
+
+-- The trackers a ref names, which only a target slot does.
+trackersNamed :: ObjectRef.ObjectRef -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Tracker.Tracker]
+trackersNamed ref chosen = case ref of
+  ObjectRef.InSlot slot -> Maybe.mapMaybe Recipient.trackerOf (Slots.legalMany slot chosen)
+  _ -> []
+
+-- Nothing has the designation any more, until something gives it again
+-- (Naturalize 2's rulings of 2024-11-08).
+destroyTracker :: Tracker.Tracker -> Game.Type.Game ()
+destroyTracker tracker = case tracker of
+  Tracker.Sole (SoleDesignation.Crown crown) -> State.modify' (Monarch.uncrown crown)
+  Tracker.Sole SoleDesignation.Initiative -> State.modify' Initiative.endInitiative
+  Tracker.CitysBlessing pid ->
+    State.modify' $ \gs ->
+      gs {GameState.players = Map.adjust (\player -> player {Player.designations = Set.delete PlayerDesignation.CitysBlessing (Player.designations player)}) pid (GameState.players gs)}
+  Tracker.DayAndNight -> Monad.void (Daytime.becomes Nothing)
 
 sacrifice :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SacrificeEffect.SacrificeEffect -> Game.Type.Game ()
 sacrifice settle resolution chosen (SacrificeEffect.MkSacrificeEffect ref sacrificer mSacrificed mPermanents) = do

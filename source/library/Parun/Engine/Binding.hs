@@ -1884,6 +1884,7 @@ renameRecipientObject old new recipient =
         Recipient.ToObject oid -> Recipient.ToObject (rename oid)
         Recipient.ToPlayer pid -> Recipient.ToPlayer pid
         Recipient.ToPile pile -> Recipient.ToPile pile
+        Recipient.ToTracker tracker -> Recipient.ToTracker tracker
 
 -- CR 400.7h: `binding` with every naming of `old` renamed to `new`, each
 -- recipient keeping its kind. Built field by field, as mergeBinding is, so a

@@ -5,6 +5,7 @@ module Parun.Codec.Recipient where
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PileDraw as PileDraw
 import qualified Parun.Codec.PlayerId as PlayerId
+import qualified Parun.Codec.Tracker as Tracker
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Recipient as Recipient
@@ -18,7 +19,8 @@ codec =
       Arm.payload "ToBattle" ObjectId.codec Recipient.ToBattle (\x -> case x of Recipient.ToBattle y -> Just y; _ -> Nothing),
       Arm.payload "ToPlayer" PlayerId.codec Recipient.ToPlayer (\x -> case x of Recipient.ToPlayer y -> Just y; _ -> Nothing),
       Arm.payload "ToObject" ObjectId.codec Recipient.ToObject (\x -> case x of Recipient.ToObject y -> Just y; _ -> Nothing),
-      Arm.payload "ToPile" PileDraw.codec Recipient.ToPile (\x -> case x of Recipient.ToPile y -> Just y; _ -> Nothing)
+      Arm.payload "ToPile" PileDraw.codec Recipient.ToPile (\x -> case x of Recipient.ToPile y -> Just y; _ -> Nothing),
+      Arm.payload "ToTracker" Tracker.codec Recipient.ToTracker (\x -> case x of Recipient.ToTracker y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: Recipient.Recipient -> String
@@ -29,3 +31,4 @@ tagOf x = case x of
   Recipient.ToPlayer {} -> "ToPlayer"
   Recipient.ToObject {} -> "ToObject"
   Recipient.ToPile {} -> "ToPile"
+  Recipient.ToTracker {} -> "ToTracker"

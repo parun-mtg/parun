@@ -1,0 +1,121 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "SplitSecond"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Clear, Fair Magic",
+      "oracleText": "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)\nDestroy target artifact, enchantment, token, emblem, day/night tracker, monarch, initiative, dungeon, city's blessing, Attraction, Contraption, plane, scheme, vanguard, bounty, conspiracy, elite creature, or Magic: The Gathering Online avatar.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "regenerability": "Regenerable"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsInZone",
+                          "value": "Battlefield"
+                        },
+                        {
+                          "type": "Or",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Artifact"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Enchantment"
+                            },
+                            {
+                              "type": "IsToken"
+                            },
+                            {
+                              "type": "HasSubtype",
+                              "value": "Attraction"
+                            },
+                            {
+                              "type": "HasSubtype",
+                              "value": "Contraption"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "IsEmblem"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Dungeon"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Plane"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Scheme"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Vanguard"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Conspiracy"
+                    }
+                  ]
+                },
+                "pool": {
+                  "type": "PermanentsAndTrackers"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

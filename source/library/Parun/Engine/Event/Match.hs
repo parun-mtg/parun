@@ -1672,8 +1672,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     Recipient.ToBattle _ -> False
                     Recipient.ToObject _ -> False
                     -- Unreachable: CR 406.4's pile is only a target candidate
-                    -- (CR 601.2c), never dealt damage.
+                    -- (CR 601.2c), never dealt damage, nor is a tracker.
                     Recipient.ToPile _ -> False
+                    Recipient.ToTracker _ -> False
              in Foldable.any (Foldable.any admits . Map.toList) (DamagePrevented.amounts prevented)
           _ -> False
         -- CR 615.13: prevented by an effect the bearer's own card prints. The

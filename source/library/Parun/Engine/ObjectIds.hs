@@ -327,6 +327,7 @@ recipient f chosen = case chosen of
   Recipient.ToPlayer _ -> pure chosen
   Recipient.ToObject oid -> Recipient.ToObject <$> f oid
   Recipient.ToPile _ -> pure chosen
+  Recipient.ToTracker _ -> pure chosen
 
 attackTarget :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> AttackTarget.AttackTarget -> f AttackTarget.AttackTarget
 attackTarget f target = case target of

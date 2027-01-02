@@ -3545,8 +3545,9 @@ affectedChooserOf gs event = case event of
     Recipient.ToBattle oid -> Projection.controllerOf oid gs
     Recipient.ToObject oid -> Projection.controllerOf oid gs
     -- Unreachable: CR 406.4's pile is a candidate at CR 601.2c and never a
-    -- target, so nothing deals damage to one.
+    -- target, so nothing deals damage to one; nor to a tracker (CR 120.1).
     Recipient.ToPile _ -> Nothing
+    Recipient.ToTracker _ -> Nothing
   ProposedEvent.WouldBeDestroyed oid _ _ -> Projection.controllerOf oid gs
   ProposedEvent.WouldPutCounters oid _ -> Projection.controllerOf oid gs
   ProposedEvent.WouldLoseCountersToDamage oid _ _ -> Projection.controllerOf oid gs

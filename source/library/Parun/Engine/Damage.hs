@@ -125,8 +125,10 @@ tier r = case r of
   Recipient.ToPlayer _ -> 2
   -- Unreachable, and the same for every arm this module writes for it: a pile is
   -- replaced before a target is recorded (Parun.Engine.Target.drawFromPiles), so
-  -- no damage ever names one.
+  -- no damage ever names one. Nor a tracker, which has no damage to be dealt
+  -- (CR 120.1).
   Recipient.ToPile _ -> 0
+  Recipient.ToTracker _ -> 0
 
 -- CR 510.1e's other half: the gates the trample rules stack, as ORDERED TIERS:
 --
@@ -187,6 +189,7 @@ deathtouchedRecipients events thresholds = Set.fromList $ do
     Recipient.ToBattle _ -> []
     Recipient.ToPlayer _ -> []
     Recipient.ToPile _ -> []
+    Recipient.ToTracker _ -> []
 
 -- CR 702.19b-c / 702.2c: how much of each threshold these announced events
 -- already pay -- their damage to the recipient, capped at its threshold, or
@@ -1125,6 +1128,7 @@ processDamage settle events = do
         Recipient.ToBattle oid -> onPermanent ev oid g
         Recipient.ToObject oid -> onPermanent ev oid g
         Recipient.ToPile _ -> g
+        Recipient.ToTracker _ -> g
         -- CR 120.3a's life loss is NOT here: a replacement effect can rewrite it
         -- (CR 120.4c), so it goes through the CR 616.1 loop, a Game action,
         -- where this fold is pure. The `lost` pass below performs it.
@@ -1254,6 +1258,7 @@ processDamage settle events = do
                       Recipient.ToObject oid -> onObject oid
                       Recipient.ToPlayer pid -> [Right (pid, Map.singleton cause poison)]
                       Recipient.ToPile _ -> []
+                      Recipient.ToTracker _ -> []
       -- CR 510.2: the batch's counters on one recipient are one placement, by
       -- each putter's share, so a replacement applies to it once (CR 614.5;
       -- Vizier of Remedies' ruling of 2017-04-18;
