@@ -1,0 +1,273 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "b0"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Craw Wurm",
+            "label": "wurm"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Reanimate",
+            "label": "re"
+          }
+        ],
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "al1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al8"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "graveyard": [
+          {
+            "card": "Werewhat",
+            "label": "ww"
+          }
+        ],
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "bl1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl8"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "cl1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "cl2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "cl3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "cl4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "cl5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "cl6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "cl7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "cl8"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Alice leaves with the Craw Wurm that became the back face of Bob's Werewhat, which is exiled as what she controlled",
+  "note": "CR 800.4a. Werewhat alone is left to go to exile.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$b0"
+          ],
+          "object": "$re",
+          "targets": [
+            "$ww"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$wurm"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Werewhat"
+          ],
+          "object": "Werewhat"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Concede",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Werewhat",
+          "count": 1,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Craw Wurm",
+          "count": 0,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Craw Wurm",
+          "count": 0,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Werewhat"
+          ],
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    }
+  ]
+}

@@ -206,6 +206,8 @@ a signature. A hand-built combat board needs `S.combatBoardOf`, or
 - A fixture player decked by CR 104.3c loses first: stock libraries when the
   fixture draws or advances turns.
 - Numeric coincidences: distinct values everywhere.
+- A move's `mana` past its cost is tapped as extra mana and fails nothing: where
+  the cost is the point, check an empty `ManaPool` view next.
 - A prompt short-circuits when candidates equal the count: offer more.
   A refused cast or activation whose slot has one legal candidate never
   judges the target it names, and stands for that reason: refuse first the

@@ -1,0 +1,198 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "g0"
+          },
+          {
+            "card": "Forest",
+            "label": "g1"
+          },
+          {
+            "card": "Forest",
+            "label": "g2"
+          },
+          {
+            "card": "Forest",
+            "label": "g3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Werewhat",
+            "label": "ww"
+          },
+          {
+            "card": "Craw Wurm",
+            "label": "wurm"
+          }
+        ],
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "al1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al8"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "bl1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl8"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Werewhat whose controller exiles nothing has no back face, so it stays as it is at night",
+  "note": "The pair of a-creature-card-from-hand-becomes-the-back-face-and-draws-a-card, the answer alone differing: no card is drawn either.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$g0",
+            "$g1",
+            "$g2",
+            "$g3"
+          ],
+          "object": "$ww"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": []
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$wurm"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "Night",
+          "of": "Daytime"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Werewhat"
+          ],
+          "object": "Werewhat"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Werewhat",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    }
+  ]
+}

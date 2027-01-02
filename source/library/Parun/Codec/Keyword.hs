@@ -11,6 +11,7 @@ import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.Casualty as Casualty
 import qualified Parun.Codec.ClassLevel as ClassLevel
 import qualified Parun.Codec.CompanionCondition as CompanionCondition
+import qualified Parun.Codec.CompanionUse as CompanionUse
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.Craft as Craft
 import qualified Parun.Codec.Crew as Crew
@@ -41,6 +42,9 @@ import qualified Parun.Codec.Ward as Ward
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.CompanionCondition as CompanionCondition.Type
+import qualified Parun.Types.CompanionUse as CompanionUse.Type
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.TapState as TapState
 
@@ -248,7 +252,7 @@ codec =
       Arm.payload "Foretell" (KeywordCost.codec codec) Keyword.Foretell (\x -> case x of Keyword.Foretell y -> Just y; _ -> Nothing),
       Arm.nullary "Demonstrate" Keyword.Demonstrate,
       Arm.payload "Escape" (Cost.codec codec) Keyword.Escape (\x -> case x of Keyword.Escape y -> Just y; _ -> Nothing),
-      Arm.payload "Companion" (CompanionCondition.codec codec) Keyword.Companion (\x -> case x of Keyword.Companion y -> Just y; _ -> Nothing),
+      Arm.payload "Companion" companionCodec (uncurry Keyword.Companion) (\x -> case x of Keyword.Companion use condition -> Just (use, condition); _ -> Nothing),
       Arm.nullary "Ascend" Keyword.Ascend,
       Arm.nullary "Assist" Keyword.Assist,
       Arm.nullary "Storied" Keyword.Storied,
@@ -291,6 +295,7 @@ codec =
       Arm.optionalPayload "Mayhem" (Cost.codec codec) Keyword.Mayhem (\x -> case x of Keyword.Mayhem y -> Just y; _ -> Nothing),
       Arm.payload "Madness" (KeywordCost.codec codec) Keyword.Madness (\x -> case x of Keyword.Madness y -> Just y; _ -> Nothing),
       Arm.nullary "Rebound" Keyword.Rebound,
+      Arm.nullary "Bank" Keyword.Bank,
       Arm.payload "Scavenge" (Cost.codec codec) Keyword.Scavenge (\x -> case x of Keyword.Scavenge y -> Just y; _ -> Nothing),
       Arm.payload "Transmute" (Cost.codec codec) Keyword.Transmute (\x -> case x of Keyword.Transmute y -> Just y; _ -> Nothing),
       Arm.payload "Ustujnin" (Cost.codec codec) Keyword.Ustujnin (\x -> case x of Keyword.Ustujnin y -> Just y; _ -> Nothing),
@@ -300,6 +305,14 @@ codec =
       Arm.payload "Harmonize" (Cost.codec codec) Keyword.Harmonize (\x -> case x of Keyword.Harmonize y -> Just y; _ -> Nothing),
       Arm.payload "BeamMeUp" (BeamMeUp.codec codec) Keyword.BeamMeUp (\x -> case x of Keyword.BeamMeUp y -> Just y; _ -> Nothing)
     ]
+
+-- Companion's payload: what its player may do with it, and the condition.
+companionCodec :: Codec.Codec (CompanionUse.Type.CompanionUse, CompanionCondition.Type.CompanionCondition Keyword.Keyword)
+companionCodec =
+  Fields.object $
+    (,)
+      <$> Fields.defaulted "use" CompanionUse.Type.PutIntoHand CompanionUse.codec fst
+      <*> Fields.required "condition" (CompanionCondition.codec codec) snd
 
 tagOf :: Keyword.Keyword -> String
 tagOf x = case x of
@@ -520,6 +533,7 @@ tagOf x = case x of
   Keyword.Mayhem {} -> "Mayhem"
   Keyword.Madness {} -> "Madness"
   Keyword.Rebound {} -> "Rebound"
+  Keyword.Bank {} -> "Bank"
   Keyword.Scavenge {} -> "Scavenge"
   Keyword.Transmute {} -> "Transmute"
   Keyword.Ustujnin {} -> "Ustujnin"

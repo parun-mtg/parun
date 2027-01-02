@@ -36,6 +36,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StickerPlacement as StickerPlacement
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 608.2h: what an object WAS, filed under the id it had while it existed,
@@ -85,6 +86,10 @@ data LastKnown = MkLastKnown
     host :: !(Maybe Recipient.Recipient),
     -- | CR 607.2d: the choices made for it. (Parun.EntryReplacementSpec's Stuffy Doll case)
     chosen :: !ObjectChoices.ObjectChoices,
+    -- | CR 608.2h: Object.tracker as it left.
+    --
+    -- (data/scenarios/a-second-instant-finds-bucket-list-already-full-and-draws-one-more.json)
+    tracker :: !(Map.Map Acquisition.Acquisition (Map.Map (TrackerPlace.TrackerPlace Natural.Natural) Natural.Natural)),
     -- | CR 607.5: the acquisition of the abilities it had as it left.
     acquisition :: !Acquisition.Acquisition,
     -- | CR 508.1k: was it attacking as it left, even attacking nothing (CR 506.4c).

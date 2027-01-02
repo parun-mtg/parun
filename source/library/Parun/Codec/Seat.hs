@@ -52,6 +52,7 @@ codec =
       <*> Fields.defaulted "dungeons" Set.empty (Common.set CardName.codec) Seat.dungeons
       <*> Fields.defaulted "stickerSheets" Seq.empty (Common.seq Common.text) Seat.stickerSheets
       <*> Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) Seat.draftNotes
+      <*> Fields.defaulted "gamesLost" 0 Common.natural Seat.gamesLost
 
 -- | A pool as one letter per unit, CR 105.1's W, U, B, R and G and CR 106.1b's
 -- C: @"RRC"@. Unprinted: gold mana's O and pink's K, which Parun.CardsSpec's check

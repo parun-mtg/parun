@@ -21,9 +21,11 @@ import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Web.Builder as Builder
 import qualified Parun.Web.CardIndex as CardIndex
 import qualified Parun.Web.DeckBrowser as DeckBrowser
+import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.PacksSpec as PacksSpec
+import qualified Parun.Web.Patch as Patch
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s =
@@ -561,6 +563,14 @@ spec s =
             Spec.assertEqWith s "read back" (Builder.listText (Builder.open Nothing Text.empty list (Builder.withIndex (Seq.singleton entry) fresh))) list
             Spec.assertEqWith s "unnamed again" (Builder.chosenFor DeckList.Main character DeckList.NewName (Builder.update (Builder.MkCall DeckList.Main character) (Text.pack " ") made)) Set.empty
             Spec.assertEqWith s "each offered" (filter (not . flip Text.isInfixOf (page added) . Text.pack) ["Choose 2", "Choose up to 2", "Choose one", "Name it", "type-30"]) []
+
+          Spec.it s "a problem answered by a name typed rebuilds no section, so the box typed in stays" $ do
+            let character = named "Your Favorite Missing Character"
+                entry = (card "Your Favorite Missing Character") {CardIndex.choices = Map.singleton (DeckList.Main, DeckList.NewName) [DeckList.MkOffer [] 1 1]}
+                added = tap (Builder.MkAdd DeckList.Main character) (Builder.withIndex (Seq.singleton entry) fresh)
+                called = Builder.update (Builder.MkCall DeckList.Main character) (Text.pack "Z") added
+                section html = filter (\patch -> case patch of Patch.MkReplace _ node -> Text.isInfixOf (Text.pack "Name it") (Html.toText node); Patch.MkTruncate path _ -> Seq.length path == 2; _ -> False) (Foldable.toList html)
+            Spec.assertEqWith s "nothing rebuilt" (Foldable.length (section (Diff.diff (Builder.view added {Builder.problems = [Text.pack "needs a name of its own"]}) (Builder.view called {Builder.problems = []})))) 0
 
         Spec.describe s "polish" $ do
           Spec.it s "refuses to save an empty deck" $ do

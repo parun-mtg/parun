@@ -738,6 +738,7 @@ stage registry board =
                     GameSettings.ante = Board.ante board,
                     GameSettings.singlePlanarDeck = False,
                     GameSettings.format = Nothing,
+                    GameSettings.losses = Map.filter (> 0) (Map.fromList (fmap (\(seat, pid) -> (pid, Seat.gamesLost seat)) (NonEmpty.toList seated))),
                     GameSettings.grandMelee = False,
                     GameSettings.teams =
                       Teams.MkTeams

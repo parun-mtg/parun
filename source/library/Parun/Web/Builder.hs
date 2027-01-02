@@ -592,6 +592,7 @@ view builder =
                     Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (Foldable.sum (fmap snd cards)))]
                       : fmap (\(card, n) -> deckLine section card n (Map.lookup (canonical builder card) (byName builder) >>= CardIndex.cost)) cards
                 )
+      keyedBy key = fmap ((,) (Text.pack key))
       pooledBlock =
         do
           Monad.guard (pooledSide builder)
@@ -782,30 +783,36 @@ view builder =
                            [Element.el "div" ["basics"] [] (fmap (\land -> Element.button ["basic"] (MkAdd (target builder) land) [Element.text (named land)]) basics)]
                        )
                     <> CardSearch.results searchEvents inDeck (showing builder) (searchQuery builder) (index builder),
-                Element.el "section" ["builder-deck", "panel"] [Element.attr "aria-label" (Text.pack "Deck")] $
-                  [Element.el "div" ["deck-head"] [] [Element.el "h2" [] [] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (Mana.symbol . Text.pack . Web.Card.letterUpper) (Set.toList (deckColours builder)))]]
-                    <> ( do
-                           let spread = DeckBrowser.curveOf lines'
-                           Monad.guard (Foldable.any (> 0) spread)
-                           [DeckBrowser.curve ["builder-curve"] spread]
-                       )
-                    <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (loadProblem builder))
-                    <> ( do
-                           Monad.guard (not (Foldable.null (notices builder)))
-                           [Element.el "ul" ["notices"] [] (fmap (\n -> Element.el "li" [] [] [Element.text n]) (notices builder))]
-                       )
-                    <> keptNote
+                -- Keyed, so a problem answered by typing in a section below it
+                -- leaves the section where the typing is.
+                Element.keyed "section" ["builder-deck", "panel"] [Element.attr "aria-label" (Text.pack "Deck")] $
+                  keyedBy "head" [Element.el "div" ["deck-head"] [] [Element.el "h2" [] [] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (Mana.symbol . Text.pack . Web.Card.letterUpper) (Set.toList (deckColours builder)))]]
+                    <> keyedBy
+                      "curve"
+                      ( do
+                          let spread = DeckBrowser.curveOf lines'
+                          Monad.guard (Foldable.any (> 0) spread)
+                          [DeckBrowser.curve ["builder-curve"] spread]
+                      )
+                    <> keyedBy "load" (fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (loadProblem builder)))
+                    <> keyedBy
+                      "notices"
+                      ( do
+                          Monad.guard (not (Foldable.null (notices builder)))
+                          [Element.el "ul" ["notices"] [] (fmap (\n -> Element.el "li" [] [] [Element.text n]) (notices builder))]
+                      )
+                    <> keyedBy "kept" keptNote
                     -- An event's stand under Enter.
-                    <> (if Maybe.isJust (event builder) then [] else listed (problems builder))
-                    <> zoneBlock DeckList.Commander "Commander"
-                    <> kindBlock "Creatures" DeckBrowser.MkCreature
-                    <> kindBlock "Spells" DeckBrowser.MkSpell
-                    <> kindBlock "Lands" DeckBrowser.MkLand
-                    <> (if pooledSide builder then [] else zoneBlock DeckList.Side "Sideboard")
-                    <> pooledBlock
-                    <> zoneBlock DeckList.Conspiracies "Conspiracies"
-                    <> zoneBlock planar "Planar deck"
-                    <> (Monad.guard (Foldable.null lines' && Map.null (zoned builder)) *> [Element.el "p" ["empty"] [] [Element.string "Add cards from the search."]])
+                    <> keyedBy "problems" (if Maybe.isJust (event builder) then [] else listed (problems builder))
+                    <> keyedBy "commander" (zoneBlock DeckList.Commander "Commander")
+                    <> keyedBy "creatures" (kindBlock "Creatures" DeckBrowser.MkCreature)
+                    <> keyedBy "spells" (kindBlock "Spells" DeckBrowser.MkSpell)
+                    <> keyedBy "lands" (kindBlock "Lands" DeckBrowser.MkLand)
+                    <> keyedBy "side" (if pooledSide builder then [] else zoneBlock DeckList.Side "Sideboard")
+                    <> keyedBy "pool" pooledBlock
+                    <> keyedBy "conspiracies" (zoneBlock DeckList.Conspiracies "Conspiracies")
+                    <> keyedBy "planar" (zoneBlock planar "Planar deck")
+                    <> keyedBy "empty" (Monad.guard (Foldable.null lines' && Map.null (zoned builder)) *> [Element.el "p" ["empty"] [] [Element.string "Add cards from the search."]])
               ]
           )
         ]

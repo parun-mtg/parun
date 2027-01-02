@@ -87,7 +87,8 @@ empty name =
       Seat.Type.outsideTheGame = Map.empty,
       Seat.Type.dungeons = Set.empty,
       Seat.Type.stickerSheets = Seq.empty,
-      Seat.Type.draftNotes = Map.empty
+      Seat.Type.draftNotes = Map.empty,
+      Seat.Type.gamesLost = 0
     }
 
 card :: String -> Placement.Type.Placement

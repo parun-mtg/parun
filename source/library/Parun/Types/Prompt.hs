@@ -532,6 +532,8 @@ data Prompt r where
   ArrangeLibraryArrivals :: Decider.Decider -> PlayerId.PlayerId -> LibraryPosition.LibraryPosition -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 401.4 / 608.2c: the order of cards put back where they were in a library, from the top.
   ArrangeLibraryCards :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
+  -- | CR 608.2d: the order of cards an effect names in a hand, first to last, moving none of them.
+  ArrangeHandCards :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 404.3 / 404.2: the order of cards in a graveyard, top down, in the slots they hold.
   --
   -- Cards put there at once are asked about only while the owner's

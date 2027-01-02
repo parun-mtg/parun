@@ -263,12 +263,14 @@ data Section
   | -- | CR 607.2n: Deck.exiledBeforeGame's cards exiled with cards of the name,
     -- headed "Exiled with Arcane Savant".
     ExiledWith CardName.CardName
+  | -- | Memory Bank: Deck.banked, which a game of a match writes for the next (Parun.Play.Banked).
+    Banked
   deriving (Eq, Ord, Show)
 
 -- | Every section but CR 607.2n's, one per name, in the order `render` writes
 -- them.
 sections :: [Section]
-sections = [Main, Side, Companion, Commander] <> fmap Supplementary [minBound .. maxBound] <> [Conspiracies, Dungeons, Vanguard, Stickers, DraftNotes]
+sections = [Main, Side, Companion, Commander] <> fmap Supplementary [minBound .. maxBound] <> [Conspiracies, Dungeons, Vanguard, Stickers, DraftNotes, Banked]
 
 -- | The header a section is written under.
 heading :: Section -> Text.Text
@@ -287,6 +289,7 @@ heading section = case section of
   Stickers -> Text.pack "Stickers"
   DraftNotes -> Text.pack "Draft Notes"
   ExiledWith name -> exiledWith <> CardName.unwrap name
+  Banked -> Text.pack "Banked"
 
 -- What CR 607.2n's header says before its name.
 exiledWith :: Text.Text
@@ -376,6 +379,7 @@ assemble results =
                 Deck.vanguard = Set.lookupMin (once Vanguard),
                 Deck.stickerSheets = brought,
                 Deck.draftNotes = noted,
+                Deck.banked = gather [Banked],
                 Deck.exiledBeforeGame =
                   Map.fromListWith
                     (Map.unionWith (+))
@@ -820,6 +824,7 @@ render registry header listed =
           noted <- Foldable.toList notes
           pure (noteLine (CardName.unwrap name) noted)
         ExiledWith name -> entries (Map.findWithDefault Map.empty name (Deck.exiledBeforeGame listed))
+        Banked -> entries (Deck.banked listed)
       block section = case contents section of
         [] -> []
         written' -> Text.empty : heading section : written'

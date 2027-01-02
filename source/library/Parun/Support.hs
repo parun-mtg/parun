@@ -278,7 +278,8 @@ playerSetup pid =
       Seat.outsideTheGame = Map.empty,
       Seat.dungeons = Set.empty,
       Seat.stickerSheets = Seq.empty,
-      Seat.draftNotes = Map.empty
+      Seat.draftNotes = Map.empty,
+      Seat.gamesLost = 0
     }
 
 battlefield :: PlayerId.PlayerId -> [Placement.Placement] -> Seat.Seat

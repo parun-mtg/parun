@@ -1,0 +1,93 @@
+{
+  "faces": [
+    {
+      "characteristicPT": {
+        "power": {
+          "type": "Times",
+          "value": {
+            "factor": {
+              "type": "ComponentsNamed",
+              "value": "S.N.O.T."
+            },
+            "quantity": {
+              "type": "ComponentsNamed",
+              "value": "S.N.O.T."
+            }
+          }
+        },
+        "toughness": {
+          "type": "Times",
+          "value": {
+            "factor": {
+              "type": "ComponentsNamed",
+              "value": "S.N.O.T."
+            },
+            "quantity": {
+              "type": "ComponentsNamed",
+              "value": "S.N.O.T."
+            }
+          }
+        }
+      },
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "S.N.O.T.",
+      "oracleText": "You may have S.N.O.T. enter stuck to another creature named S.N.O.T. If you do, all those creatures form a single creature.\nS.N.O.T.'s power and toughness are each equal to the square of the number of cards named S.N.O.T. stuck together to form it. (One is a 1/1, two are a 4/4, three are a 9/9, and four are a 16/16. If you manage to get -1 S.N.O.T.s stuck together, it's a 1/1.)",
+      "power": {
+        "type": "Star"
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "MayInOrder",
+                "value": [
+                  {
+                    "type": "MergeInto",
+                    "value": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HasName",
+                          "value": "S.N.O.T."
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Star"
+      },
+      "typeLine": {
+        "subtypes": [
+          "Ooze"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ],
+  "unCard": true
+}

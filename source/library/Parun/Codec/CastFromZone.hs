@@ -72,12 +72,14 @@ codec =
       <*> Fields.defaulted "outsideTheGame" False Common.boolean CastFromZone.outsideTheGame
       <*> Fields.defaulted "asThoughYours" False Common.boolean CastFromZone.asThoughYours
       <*> Fields.defaulted "spendOnly" Nothing (Common.maybe ManaSpecification.codec) CastFromZone.spendOnly
+      <*> Fields.defaulted "intoCommanderGames" False Common.boolean CastFromZone.intoCommanderGames
 
 verbIsPrinted :: CastFromZone.CastFromZone -> Either Text.Text CastFromZone.CastFromZone
 verbIsPrinted grant
   | CastFromZone.verb grant == PermissionVerb.CastAsAdventure = Left (Text.pack "CastFromZone: casting as an Adventure is unprinted and not supported")
   | CastFromZone.verb grant == PermissionVerb.PlayLand = Left (Text.pack "CastFromZone: a permission to play lands alone from a zone is PlayerEffect.PlayLandsFrom")
   | Maybe.isNothing (CastFromZone.from grant) && not (CastFromZone.outsideTheGame grant) = Left (Text.pack "CastFromZone: a permission opening no zone must open outside the game")
+  | CastFromZone.intoCommanderGames grant && not (CastFromZone.outsideTheGame grant) = Left (Text.pack "CastFromZone: only a permission opening outside the game reaches into a Commander game from there")
   | CastFromZone.asThoughYours grant && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: \"as though those cards were in your graveyard\" is unprinted outside a graveyard")
   | not (Foldable.all (\relation -> Foldable.elem relation [PlayerRelation.Type.You, PlayerRelation.Type.AnyPlayer]) (CastFromZone.exiledInstead grant)) = Left (Text.pack "CastFromZone: an exile rider watching a graveyard other than \"your\" or \"a\" graveyard is unprinted and not supported")
   | CastFromZone.spendOnly grant == Just ManaSpecification.Type.ChosenColor = Left (Text.pack "CastFromZone: spending only mana of a chosen color under a permission is unprinted and not supported")

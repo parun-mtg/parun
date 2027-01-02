@@ -75,6 +75,8 @@ data CastFromZone = MkCastFromZone
     --
     -- Unprinted: the color chosen for the source, which
     -- Parun.Codec.CastFromZone refuses.
-    spendOnly :: Maybe ManaSpecification.ManaSpecification
+    spendOnly :: Maybe ManaSpecification.ManaSpecification,
+    -- | CR 903.11: whether `outsideTheGame` also reaches into a Commander game, the card saying so.
+    intoCommanderGames :: Bool
   }
   deriving (Eq, Ord, Show)
