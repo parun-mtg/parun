@@ -11,7 +11,8 @@
   every paper printing is silver-bordered or acorn-stamped, acorn having
   replaced the silver border. Basic lands, playtest cards and cards also printed
   in black border aren't. MTGJSON's oversized memorabilia don't count as
-  printings. A copy answers for the card it is, so a Clone of an Un-card is none
+  printings. An Alchemy card whose one paper printing has the acorn is one. A
+  copy answers for the card it is, so a Clone of an Un-card is none
   and neither is a token.
 - **Rejected**: The printing played, which would make one card pay differently
   by the copy in the deck. Silver borders alone, which would leave Underdome

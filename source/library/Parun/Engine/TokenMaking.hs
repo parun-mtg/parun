@@ -343,6 +343,7 @@ createsToken effect = case effect of
   Effect.ChoosePlayer {} -> False
   Effect.ChoosePlayerAtRandom {} -> False
   Effect.ChoosePermanents {} -> False
+  Effect.ChooseSides {} -> False
   Effect.ChooseDamageSource {} -> False
   Effect.ChooseCastSpell {} -> False
   Effect.ChooseGroup {} -> False
