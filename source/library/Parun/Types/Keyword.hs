@@ -96,6 +96,10 @@ data Keyword
     TrampleOverPlaneswalkers
   | -- | Tantrum (Toddler's Rage): trample's CR 702.19b division, for a blocking creature.
     Tantrum
+  | -- | Nimble (Brigid, Who's Seen Some Stuff): can't be blocked by creatures with power 3 or greater.
+    Nimble
+  | -- | Thoughtweft (Brigid, Who's Seen Some Stuff): has each keyword ability printed on its controller's other creatures with thoughtweft.
+    Thoughtweft
   | Vigilance -- 702.20
   | -- | 702.21a: ward [cost]; CR 702.21b's X rides the payload's second field.
     Ward (Ward.Ward Keyword)

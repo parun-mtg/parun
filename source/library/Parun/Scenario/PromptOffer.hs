@@ -492,6 +492,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseManaType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
   Prompt.ChooseCombatDamageMeasure _ _ source measures -> choosing namer prompt "options" (Just source) [("entries", R.Array (fmap (\(measure, amount) -> fields [("measure", Reply.encode (Reply.viaCodec Codec.Measure.codec) namer measure), ("amount", natural amount)]) (NonEmpty.toList measures)))] (fmap fst (NonEmpty.toList measures))
   Prompt.ChooseCardType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
+  Prompt.ChooseKeyword _ _ source keywords -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList keywords)
   -- Under @"slot"@, the target slot the opponent will announce (CR 601.7a).
   Prompt.ChooseOpponent _ _ source purpose players ->
     let slotOf x = case x of

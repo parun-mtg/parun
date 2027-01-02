@@ -680,6 +680,7 @@ objectWith before entry between closed =
         chosenNumber <- field (ObjectChoices.number . Object.chosen)
         chosenNumberBy <- field (ObjectChoices.numberBy . Object.chosen)
         chosenObjects <- field (ObjectChoices.objects . Object.chosen)
+        chosenKeyword <- field (ObjectChoices.keyword . Object.chosen)
         timestamp <- field Object.timestamp
         face <- field Object.face
         turnedOverAt <- field Object.turnedOverAt
@@ -768,7 +769,8 @@ objectWith before entry between closed =
                     ObjectChoices.players = chosenPlayers,
                     ObjectChoices.number = chosenNumber,
                     ObjectChoices.numberBy = chosenNumberBy,
-                    ObjectChoices.objects = chosenObjects
+                    ObjectChoices.objects = chosenObjects,
+                    ObjectChoices.keyword = chosenKeyword
                   },
               Object.timestamp = timestamp,
               Object.face = face,

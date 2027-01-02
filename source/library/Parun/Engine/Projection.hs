@@ -240,6 +240,7 @@ layer m = case m of
   Modification.GainAbility _ -> Layer.Ability
   Modification.GainAbilitiesOfSource _ -> Layer.Ability
   Modification.GainThisAbility -> Layer.Ability
+  Modification.GainChosenKeyword -> Layer.Ability
   Modification.GainKeywordsAmong {} -> Layer.Ability
   Modification.GainCardAbilities _ -> Layer.Ability
   Modification.GainLentKeyword _ -> Layer.Ability
@@ -552,6 +553,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- ability resolves. The identity keeps the walk total.
         Modification.GainAbilitiesOfSource _ -> pc
         Modification.GainThisAbility -> pc
+        -- CR 607.5a: no keyword chosen. A choice made is read into a
+        -- GainKeyword before the fold (View.staticAbilitiesOf).
+        Modification.GainChosenKeyword -> pc
         -- CR 702.1c / 613.1f: a static ability's grant, one GainKeyword per
         -- distinct keyword the designator names, read each time the fold runs.
         -- A resolving ability's is expanded first (Resolve.Common's
@@ -564,10 +568,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 608.2i: a card that has left exile answers as it last existed
         -- there (soulflayer-*).
         Modification.GainKeywordsAmong designator from among ->
-          let holderView = Count.orLastKnown viewOf gs
-              holders = filter (maybe False (\view -> Filter.matches context view among) . holderView) (keywordHolders from src gs)
-              found = foldMap (foldMap (Map.keysSet . Filter.keywords) . holderView) holders <> notedKeywords from src gs
-           in Foldable.foldl' grantingTo pc (filter (Keyword.designates designator) (Set.toAscList found))
+          Foldable.foldl' grantingTo pc (keywordsAmong context (Count.orLastKnown viewOf gs) src gs designator from among)
         -- CR 613.1f / 607.2a: the activated abilities of each card the payload
         -- walks that its Filter matches, as it has them (`lenderOf`), each with
         -- the payload's restrictions added. The receiver is their source (CR
@@ -1202,6 +1203,7 @@ cardTypesAfter m types = case m of
   Modification.GainAbility _ -> types
   Modification.GainAbilitiesOfSource _ -> types
   Modification.GainThisAbility -> types
+  Modification.GainChosenKeyword -> types
   Modification.GainKeywordsAmong {} -> types
   Modification.GainCardAbilities _ -> types
   Modification.GainLentKeyword _ -> types
@@ -2417,6 +2419,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.GainAbility _ -> Just m
         Modification.GainAbilitiesOfSource _ -> Just m
         Modification.GainThisAbility -> Just m
+        Modification.GainChosenKeyword -> Just m
         Modification.GainKeywordsAmong {} -> Just m
         Modification.GainCardAbilities _ -> Just m
         Modification.GainLentKeyword _ -> Just m
@@ -2499,6 +2502,7 @@ quantitiesOf m = case m of
   Modification.GainAbility _ -> []
   Modification.GainAbilitiesOfSource _ -> []
   Modification.GainThisAbility -> []
+  Modification.GainChosenKeyword -> []
   Modification.GainKeywordsAmong {} -> []
   Modification.GainCardAbilities _ -> []
   Modification.GainLentKeyword _ -> []
@@ -2563,6 +2567,7 @@ referenceQuery m = case m of
   Modification.GainAbility _ -> Nothing
   Modification.GainAbilitiesOfSource _ -> Nothing
   Modification.GainThisAbility -> Nothing
+  Modification.GainChosenKeyword -> Nothing
   Modification.GainKeywordsAmong {} -> Nothing
   Modification.GainCardAbilities _ -> Nothing
   Modification.GainLentKeyword _ -> Nothing
@@ -2641,6 +2646,7 @@ setsLandSubtype m = case m of
   Modification.GainAbility _ -> False
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
+  Modification.GainChosenKeyword -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -3643,7 +3649,8 @@ gatherGiven typesSettled stripped waited functioning gs =
 -- static abilities grant appended. Only the layer fold knows who such a grant
 -- reaches, so it records each one on the receiver (PC.grantedStaticAbilities)
 -- and this reads the record back off each candidate's projection through layer
--- 6.
+-- 6. A keyword meaning a static ability is read off the receiver's keywords
+-- instead (mintedFor).
 --
 -- CR 613.7a: the effect takes the receiver's timestamp or the grant's,
 -- whichever is later, and follows the receiver's own abilities in the list. CR
@@ -3673,6 +3680,7 @@ withStaticGrants typesSettled stripped waited functioning gs base =
         (Modification.HasFullText _, _) -> True
         (_, Affected.TheseObjects _) -> False
         (Modification.GainAbility (GrantedAbility.Static _), _) -> True
+        (Modification.GainKeyword keyword, _) -> Keyword.mintsUnpaidStatic keyword
         _ -> False
       receivedGiven cands =
         let forObject = projectDecidingFrom (const grants) noncreaturePT View.copiableCharacteristics (<= Layer.Ability) cands
@@ -3684,11 +3692,37 @@ withStaticGrants typesSettled stripped waited functioning gs base =
             -- CR 702.161a: a keyword the full text brought mints its static
             -- ability as staticAbilitiesOf mints a printed one, off the keywords
             -- as layer 3 left them.
-            record pc =
-              ( if PC.hasFullText pc then PC.staticAbilities pc <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.textChangedKeywords pc)) else [],
-                PC.grantedStaticAbilities pc
-              )
-         in Map.filter (\(text, granted) -> not (Foldable.null text && Foldable.null granted)) (Map.fromSet (\oid -> record (fst (forObject oid gs))) reachable)
+            record oid =
+              let (pc, (decided, _)) = forObject oid gs
+               in ( if PC.hasFullText pc then PC.staticAbilities pc <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.textChangedKeywords pc)) else [],
+                    PC.grantedStaticAbilities pc <> mintedFor oid pc decided
+                  )
+            -- CR 702: a keyword a static ability gives mints its static ability
+            -- here, once however many give it, at the latest grant's timestamp
+            -- (CR 613.7a), since an earlier one a removal may have ended.
+            mintedFor oid pc decided =
+              let given = do
+                    c <- filter readsBack cands
+                    Modification.GainKeyword keyword <- [gModification c]
+                    Monad.guard (Map.member keyword (PC.keywords pc) && maybe False (\key -> Map.findWithDefault False key decided) (gEffect c))
+                    pure (keyword, gTimestamp c)
+               in do
+                    (keyword, stamp) <- Map.toAscList (Map.fromListWith max given)
+                    sa <- Foldable.toList (Keyword.mintedStaticAbilityOf keyword)
+                    modifications <- Foldable.toList (NonEmpty.nonEmpty (Foldable.concatMap (spelled oid) (StaticAbility.modifications sa)))
+                    pure (stamp, sa {StaticAbility.modifications = modifications})
+            -- Thoughtweft's grant written out, a GainKeyword for each, so that
+            -- gatherStatic splits a changeling or a devoid (CR 613.6,
+            -- grantedDefiningParts;
+            -- brigid-whos-seen-some-stuff-shares-a-printed-changeling).
+            spelled oid m = case m of
+              Modification.GainKeywordsAmong designator@(KeywordDesignator.Printed _) from among ->
+                fmap Modification.GainKeyword (keywordsAmong (modificationContext seen oid gs oid) seen oid gs designator from among)
+              _ -> [m]
+            settledView = viewAdmitting grants (<= Layer.Ability) cands gs
+            views = Map.Lazy.fromSet settledView (GameState.battlefield gs)
+            seen oid = Map.Lazy.findWithDefault (settledView oid) oid views
+         in Map.filter (\(text, granted) -> not (Foldable.null text && Foldable.null granted)) (Map.fromSet record reachable)
       grants = View.controlGrants gs
       partsOf received = Foldable.concatMap (uncurry partsFor) (Map.toList received)
       -- Indexed after the printed and the stored-grant lists permanentParts
@@ -4106,6 +4140,7 @@ removesAbilities m = case m of
   Modification.GainAbility _ -> False
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
+  Modification.GainChosenKeyword -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -5481,6 +5516,7 @@ modificationWrites m = case m of
   Modification.GainAbility _ -> Set.singleton Keywords
   Modification.GainAbilitiesOfSource _ -> Set.singleton Keywords
   Modification.GainThisAbility -> Set.singleton Keywords
+  Modification.GainChosenKeyword -> Set.singleton Keywords
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
   Modification.GainCardAbilities _ -> Set.singleton Keywords
   Modification.GainLentKeyword _ -> Set.singleton Keywords
@@ -5591,6 +5627,7 @@ modificationReads m = case m of
   Modification.GainAbility _ -> Set.empty
   Modification.GainAbilitiesOfSource _ -> Set.empty
   Modification.GainThisAbility -> Set.empty
+  Modification.GainChosenKeyword -> Set.empty
   -- CR 702.1c's grant reads the keywords of the objects its Filter matches,
   -- which layer 6 writes (changesGrant).
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
@@ -6953,6 +6990,21 @@ keywordHolders from src gs = case from of
   KeywordHolders.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
   KeywordHolders.InZone zone -> filter (\oid -> Game.zoneOf oid gs == Just zone && Game.isCardObject oid gs) (Map.keys (GameState.objects gs))
 
+-- CR 702.1c: what Modification.GainKeywordsAmong gives for `src`, its Filter
+-- asked in `context` of each holder as `viewOf` has it: each keyword once, or,
+-- where the printed ones are named, every instance on each holder's copiable
+-- values, before any effect.
+keywordsAmong :: Filter.Context -> Count.ViewOf -> ObjectId.ObjectId -> GameState.GameState -> KeywordDesignator.KeywordDesignator Keyword.Type.Keyword -> KeywordHolders.KeywordHolders -> Filter.Type.Filter Keyword.Type.Keyword -> [Keyword.Type.Keyword]
+keywordsAmong context viewOf src gs designator from among =
+  let holders = filter (maybe False (\view -> Filter.matches context view among) . viewOf) (keywordHolders from src gs)
+      instances holder = Foldable.concatMap (\(keyword, count) -> List.genericReplicate count keyword) (Map.toAscList (PC.keywords (View.copiableCharacteristics holder gs)))
+      found = Set.toAscList (foldMap (foldMap (Map.keysSet . Filter.keywords) . viewOf) holders <> notedKeywords from src gs)
+   in filter (Keyword.designates designator) $ case designator of
+        KeywordDesignator.Printed _ -> Foldable.concatMap instances holders
+        KeywordDesignator.OfFamily _ -> found
+        KeywordDesignator.OfKeyword _ -> found
+        KeywordDesignator.OfInstance _ _ -> found
+
 -- CR 905.2b: the keywords `src`'s controller noted of the creature cards they
 -- removed from the draft, for a grant reading those; none for any other
 -- (animus-of-predation-*).
@@ -7754,6 +7806,8 @@ grantsKeywordWhere p m = case m of
   Modification.GainAbility g -> grantedStaticWrites (grantsKeywordWhere p) g
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
+  -- Over-approximates: the choice is on the source, not in the modification.
+  Modification.GainChosenKeyword -> True
   -- The keywords are on the objects swept and not in the modification, so the
   -- designator answers where it writes one and True over-approximates where it
   -- names a family.
@@ -7854,6 +7908,7 @@ grantsMintingType m = case m of
   Modification.GainAbility g -> grantedStaticWrites grantsMintingType g
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
+  Modification.GainChosenKeyword -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -7959,6 +8014,7 @@ grantsAbilityWhere p m = case m of
   Modification.GainCastingPermission _ -> False
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
+  Modification.GainChosenKeyword -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False

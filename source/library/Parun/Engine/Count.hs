@@ -2372,6 +2372,7 @@ characteristicsHaveAbility activated pc trait = case trait of
   Just (AbilityTrait.IsNamed name) -> characteristicsHaveNamedAbility name pc
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (PC.triggeredAbilities pc)
   Just AbilityTrait.IsNotKeyword -> characteristicsHaveNonkeywordAbility pc
+  Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (PC.activatedAbilities pc)
 
 characteristicsHaveAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAnyAbility activated pc =
