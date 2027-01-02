@@ -199,6 +199,10 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
            in Text.isInfixOf (Text.pack "\x00d7\&2") (Html.toText (Board.view Wording.unnamed (Web.Question.readOnly id) Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))
     Spec.assertEqWith s "two of one, one of each" (tiled [old, old], tiled [old, new]) (True, False)
 
+  Spec.it s "a collector number is its last run of digits, and none without one" $ do
+    let numeral = PrintingIdentity.numeral . at "PLST"
+    Spec.assertEq s (fmap numeral ["64", "64\9733", "12a", "10E-5", "A25-141", "\9733"]) [Just 64, Just 64, Just 12, Just 5, Just 141, Nothing]
+
   Spec.it s "CR 100.2a four of a card counts it across its printings" $ do
     deck <- deckOf "3 Lightning Bolt (LEA) 161\n2 Lightning Bolt (A25) 141\n"
     Spec.assertEqWith s "five" (Legality.copiesAtMost Nothing (const False) (Just 4) Deck.cards deck) [Violation.TooManyCopies Nothing (CardName.MkCardName (Text.pack "Lightning Bolt")) 5 4]
@@ -270,7 +274,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     angel <- S.printingOf s registry "Serra Angel"
     let uncommon = at "30A" "39"
     entry <- maybe (Spec.assertFailure s "not in the table") pure (Registry.printingAt registry uncommon)
-    let (oid, gs) = S.addPermanent (Registry.printedAs (Printing.card angel) uncommon entry) S.alice empty
+    let (oid, gs) = S.addPermanent (Registry.printedAs (Registry.printings registry) (Printing.card angel) uncommon entry) S.alice empty
         hidden = gs {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Manifested}) oid (GameState.objects gs)}
         gone g = S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)
         asked g = fmap (\view -> Filter.matches (Filter.contextIn g Nothing Nothing) view (Filter.Type.Printed (PrintedFact.AtRarity Rarity.MkUncommon))) (Projection.viewWithLastKnownAnywhere g oid)

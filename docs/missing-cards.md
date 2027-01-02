@@ -178,7 +178,6 @@ section 6 says what is out of scope and why.
 | Fear of Unsleeved Decks | UNK | Impossible | A physical act or object (whether the deck is sleeved) |  |
 | Feldon's Candy Cane | HHO | Impossible | What a player says, does, knows or is |  |
 | Fifth Stage of Magic Design | UNK | Impossible | People outside the game |  |
-| First Come, First Served | UNH | Not yet | The lowest collector number in combat | #16682 |
 | First Officer (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Five-Finger Discount | UST | Not yet | A card in a hand that isn't its owner's | #16689 |
 | Flaccify | UNH | Impossible | ½ generic mana in a cost; every amount is a finite whole number |  |
@@ -198,7 +197,6 @@ section 6 says what is out of scope and why.
 | Garbage Elemental | UST | Not yet | A way to tell the variants apart (a collector number, say); one variant reads printed lines of text, and one the figures in a card's art | #16689 |
 | Gargantos, the Endbringer | MDC | Not yet | Its release: the set is not out yet |  |
 | Garruk the Slayer | PPC1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Gen, Confider of Ages | UNK | Not yet | The different years your other nontoken permanents' printings were released in | #16682 |
 | Get Your Head in the Game | UNF | Impossible | What a player says, does, knows or is |  |
 | Ghazbán Ogress | UGL | Impossible | Games won that day |  |
 | Gimme Five | UST | Impossible | What a player says, does, knows or is |  |
@@ -484,7 +482,6 @@ section 6 says what is out of scope and why.
 | Surgeon General Commander | ULST, UND | Not yet | Augment: a card combined with a host | #16624 |
 | Surprise Party | UNF | Impossible | A physical act or object |  |
 | Swallow the Hero Whole | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Symbol Status | UNH | Not yet | The different expansion symbols among your permanents | #16682 |
 | Syr Cadian, Knight Owl | ULST, UND | Impossible | The players' surroundings or belongings (sunrise and sunset) |  |
 | Syx, Robot Overlord | UNK | Not yet | Names written down in secret before the game by a commander, and a guess at one (Retto on #16727 is near) | #16731 |
 | Tainted Monkey | UNH | Impossible | Whether letters spell a word, which the players settle |  |
@@ -628,7 +625,6 @@ section 6 says what is out of scope and why.
 | Windy City Elemental | UNK | Impossible | What a player says, does, knows or is (a convention attended) |  |
 | Winter's Demonmech | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Working Stiff | UNH | Impossible | What a player says, does, knows or is |  |
-| World-Bottling Kit | UNH | Not yet | A choice of a set, and the permanents with its symbol | #16682 |
 | X | ULST, UST | Not yet | A card cast from an opponent's hand | #16689 |
 | X, Mystery Racer | UNK | Not yet | What a card does from an opponent's hand, abilities of their permanents activated among it | #16731 |
 | Xeketh, Revenist Faithful | NAC | Not yet | Its release: the set is not out yet |  |

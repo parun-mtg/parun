@@ -1,0 +1,122 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "printing": {
+              "number": "140",
+              "set": "M10"
+            }
+          },
+          {
+            "card": "Runeclaw Bear",
+            "printing": {
+              "number": "203",
+              "set": "M10"
+            }
+          },
+          {
+            "card": "Llanowar Elves",
+            "printing": {
+              "number": "168",
+              "set": "DOM"
+            }
+          },
+          {
+            "card": "Llanowar Elves",
+            "printing": {
+              "number": "168",
+              "set": "PDOM"
+            }
+          },
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Symbol Status",
+            "label": "status",
+            "printing": {
+              "number": "114",
+              "set": "UNH"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "GGCC",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Serra Angel",
+            "printing": {
+              "number": "132",
+              "set": "JMP"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 206.1: Symbol Status makes a token for each different expansion symbol among its controller's permanents, a promotional set's its own",
+  "note": "Alice's two Magic 2010 creatures share a symbol, her Dominaria and Dominaria Promos elves don't, and her Hill Giant has no printing; bob's Serra Angel is not hers.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$status"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Expansion-Symbol Token",
+          "count": 3,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
