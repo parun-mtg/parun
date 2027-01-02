@@ -268,6 +268,7 @@ costMovesLibraryCard component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
@@ -342,6 +343,7 @@ costFills component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 

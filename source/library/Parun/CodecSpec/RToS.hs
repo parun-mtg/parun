@@ -122,6 +122,7 @@ import qualified Parun.Codec.SpendScopeSpec
 import qualified Parun.Codec.SpendTriggerSpec
 import qualified Parun.Codec.SpentOnSpec
 import qualified Parun.Codec.SpliceSpec
+import qualified Parun.Codec.SquareRootSpec
 import qualified Parun.Codec.StackObjectKindSpec
 import qualified Parun.Codec.StackPlacementSpec
 import qualified Parun.Codec.StackedAbilitySpec
@@ -268,6 +269,7 @@ spec s = do
   Parun.Codec.SpendScopeSpec.spec s
   Parun.Codec.SpendTriggerSpec.spec s
   Parun.Codec.SpliceSpec.spec s
+  Parun.Codec.SquareRootSpec.spec s
   Parun.Codec.StackObjectKindSpec.spec s
   Parun.Codec.StackPlacementSpec.spec s
   Parun.Codec.StackedAbilitySpec.spec s

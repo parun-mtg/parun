@@ -2051,7 +2051,7 @@ stubView table oid =
                 Filter.abilitySource = Nothing,
                 Filter.tapped = False,
                 Filter.faceDown = False,
-                Filter.representedCard = Nothing,
+                Filter.representedCard = Map.empty,
                 Filter.exiledFaceDown = False,
                 Filter.exileMarks = Set.empty,
                 -- CR 701.27h: the table registers no face, and this stub stands

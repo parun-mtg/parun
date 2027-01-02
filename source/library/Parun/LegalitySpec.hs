@@ -550,6 +550,18 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     other <- around [("Rootbound Crag", 1)]
     Spec.assertEqWith s "another land" other []
 
+  Spec.it s "CR 101.1 / 902.3: Ral's Vanguard forbids every starting deck card but an instant, a sorcery and a land" $ do
+    let around family size card = do
+          deck <- deckOf s registry [("Mountain", size), (card, 1)] []
+          withSideDecks s registry family GameSettings.plain deck [] (Just "Ral's Vanguard")
+        forbidden card = [Violation.ProhibitedCard (nameOf card) (nameOf "Ral's Vanguard")]
+    Foldable.for_ [(RuleFamily.Constructed, 59), (RuleFamily.Limited, 39)] $ \(family, size) -> do
+      creature <- around family size "Grizzly Bears"
+      Spec.assertEqWith s ("a creature, " <> show family) creature (forbidden "Grizzly Bears")
+      Foldable.for_ ["Shock", "Divination", "Rootbound Crag"] $ \card -> do
+        kept <- around family size card
+        Spec.assertEqWith s (card <> ", " <> show family) kept []
+
   Spec.it s "CR 207.5: a Cryptic Spires circling blue and black is legal, one circling none or three is not" $ do
     let constructed = Format.MkFormat RuleFamily.Constructed Nothing Set.empty
         circling colors = do
