@@ -104,6 +104,7 @@ codec =
       <*> Fields.defaulted "lostAbilities" Set.empty (Common.set AbilityKind.codec) PC.lostAbilities
       <*> Fields.defaulted "lostRulesText" False Common.boolean PC.lostRulesText
       <*> Fields.defaulted "barredKeywords" Set.empty (Common.set (KeywordDesignator.codec Keyword.codec)) PC.barredKeywords
+      <*> Fields.defaulted "barredAbilities" Set.empty (Common.set AbilityKind.codec) PC.barredAbilities
       <*> Fields.defaulted "lentKeywords" [] (Common.list LentKeyword.codec) PC.lentKeywords
       <*> Fields.defaulted "hasFullText" False Common.boolean PC.hasFullText
       <*> Fields.defaulted "wordChanges" [] (Common.list ChangeWord.codec) PC.wordChanges

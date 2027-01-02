@@ -382,7 +382,6 @@ section 6 says what is out of scope and why.
 | Mana Flair | UNH | Not yet | A card's artist | #16625 |
 | Map to Lorthos's Temple | MB2 | Not yet | Three objectives checked off on the card itself, and what happens once all are | #16691 |
 | Marchesa's Surprise Party | MB2 | Not yet | A secret mission, chosen before the game, revealed as its condition is met, the card then turned face down | #16691 |
-| Margle, Cousin of Yargle | UNK | Not yet | Creatures that lose all abilities and can't gain any | #16691 |
 | Mark Ritual | UNK | Impossible | A physical act or object (a signature on the card) |  |
 | Maro's Gone Nuts | CMB1, CMB2 | Not yet | Every effect that doubles quadruples | #16678 |
 | Mary O'Kill | ULST, UST | Not yet | A permanent and a card in hand switched in place, status, counters and attachments kept | #16689 |
@@ -414,7 +413,6 @@ section 6 says what is out of scope and why.
 | Multi-Headed | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Multiversal Field Trip | OUNK | Impossible | What a player says, does, knows or is |  |
 | Multiversal High Council | OUNK | Impossible | Which universe a card is from |  |
-| Muraganda Eldrazi | MB2 | Not yet | Deworded, a card with abilities that counts as having none, everywhere; and a counter whose creature loses all abilities and can't gain any | #16691 |
 | My First Tome | UNH | Impossible | What a player says, does, knows or is |  |
 | Myntasha, Honored One | PH19 | Impossible | Opens a sealed pack as an additional cost, onto a booster pile, a deck that is no player's library, which booster cascade exiles from |  |
 | Mysterious Hero | UNK | Impossible | A physical act or object (another card hidden in its sleeve) |  |

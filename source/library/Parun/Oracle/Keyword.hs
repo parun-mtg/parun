@@ -201,6 +201,7 @@ printed self keyword = case keyword of
   Keyword.Landwalk f -> landwalk self f
   Keyword.Lifelink -> [Text.pack "Lifelink"]
   Keyword.Tantrum -> [Text.pack "Tantrum"]
+  Keyword.Deworded -> [Text.pack "Deworded"]
   Keyword.Nimble -> [Text.pack "Nimble"]
   Keyword.Thoughtweft -> [Text.pack "Thoughtweft"]
   Keyword.LivingMetal -> [Text.pack "Living metal"]
@@ -656,6 +657,7 @@ standalone =
     Keyword.Intimidate,
     Keyword.Lifelink,
     Keyword.Tantrum,
+    Keyword.Deworded,
     Keyword.Nimble,
     Keyword.Thoughtweft,
     Keyword.LivingMetal,

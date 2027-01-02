@@ -251,6 +251,7 @@ layer m = case m of
   Modification.LoseKeyword _ -> Layer.Ability
   Modification.LoseKeywordFamily _ -> Layer.Ability
   Modification.CantHaveKeyword _ -> Layer.Ability
+  Modification.CantHaveAbilities _ -> Layer.Ability
   Modification.SetBasePowerToughness {} -> Layer.SetPT
   Modification.ModifyPowerToughness {} -> Layer.ModifyPT
   Modification.LandSubtype {} -> Layer.Type
@@ -311,13 +312,33 @@ barred designators keyword = Foldable.any (\x -> Keyword.designates x keyword) d
 
 -- | CR 113.11: the objects among `oids` a continuous effect a resolving spell
 -- or ability creates applies this part to. A keyword grant skips each object
--- that can't have the keyword now, for good.
-admitting :: GameState.GameState -> Modification.Modification ability -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
-admitting gs m oids = case m of
+-- that can't have the keyword now, and any ability's grant each that can't have
+-- abilities, for good
+-- (margle-cousin-of-yargle/cr-113-11-a-grant-resolved-under-margle-stays-gone-after-margle-leaves).
+admitting :: GameState.GameState -> Rewrite.Modification -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+admitting gs m = (if givesAbility m then filter (\oid -> Set.null (PC.barredAbilities (project oid gs))) else id) . admittingKeyword gs m
+
+-- CR 113.11, for the keyword the part grants alone.
+admittingKeyword :: GameState.GameState -> Rewrite.Modification -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+admittingKeyword gs m oids = case m of
   Modification.GainKeyword k -> filter (\oid -> not (barred (PC.barredKeywords (project oid gs)) k)) oids
   -- Unproven: no board bars a keyword Quicksilver Elemental borrows.
   Modification.GainLentKeyword lent -> filter (\oid -> not (barred (PC.barredKeywords (project oid gs)) (LentKeyword.keyword lent))) oids
   _ -> oids
+
+-- CR 613.1f: does this layer 6 modification give an ability? Every one does but
+-- these, so a new one counts as a gain.
+givesAbility :: Rewrite.Modification -> Bool
+givesAbility m = case m of
+  Modification.LoseAllAbilities _ -> False
+  Modification.LoseNamedAbility _ -> False
+  Modification.LoseKeyword _ -> False
+  Modification.LoseKeywordFamily _ -> False
+  Modification.LoseEnchant _ -> False
+  Modification.CantHaveKeyword _ -> False
+  Modification.CantHaveAbilities _ -> False
+  Modification.GrantsController _ -> False
+  _ -> layer m == Layer.Ability
 
 -- CR 612.1: the word swaps a modification makes, read off its SOURCE where the
 -- word written is that source's choice. ChosenColorWord is every other colour
@@ -376,6 +397,70 @@ applyWordSwaps swaps pc =
         { PC.subtypes = Foldable.foldl' swapSubtype (PC.subtypes pc2) pairs,
           PC.cardTypes = Set.map (TextWord.Engine.cardTypeAfter pairs) (PC.cardTypes pc2)
         }
+
+-- CR 613.1f: these characteristics without the abilities of each kind `loses`
+-- answers True for.
+losingAbilities :: (AbilityKind.AbilityKind -> Bool) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+losingAbilities loses pc =
+  let nonMana = loses AbilityKind.NonManaAbility
+      wiped :: (Monoid a) => a -> a
+      wiped xs = if nonMana then mempty else xs
+   in pc
+        { PC.keywords = wiped (PC.keywords pc),
+          PC.rewordedKeywords = wiped (PC.rewordedKeywords pc),
+          -- (data/scenarios/agatha-s-soul-cauldron-s-lent-keyword-ability-is-lost-with-all-abilities.json)
+          PC.lentKeywords = wiped (PC.lentKeywords pc),
+          PC.characteristicPT = if nonMana then Nothing else PC.characteristicPT pc,
+          PC.characteristicColors = if nonMana then Nothing else PC.characteristicColors pc,
+          PC.countsAsNamedFor = wiped (PC.countsAsNamedFor pc),
+          PC.activatedAbilities = filter (not . loses . ManaAbility.activatedKind) (PC.activatedAbilities pc),
+          PC.replacementEffects = wiped (PC.replacementEffects pc),
+          PC.triggeredAbilities = filter (not . loses . ManaAbility.triggeredKind) (PC.triggeredAbilities pc),
+          -- A GRANTED player ability goes in CR 613.7 order, which only the
+          -- fold knows; the copiable ones are gated outside it
+          -- (abilityRemoval).
+          PC.grantedPlayerAbilities = wiped (PC.grantedPlayerAbilities pc),
+          -- The same for a granted cost reduction. Unproven.
+          PC.grantedCostReductions = wiped (PC.grantedCostReductions pc),
+          -- The same for a granted alternative cost. Unproven.
+          PC.grantedAlternativeCosts = wiped (PC.grantedAlternativeCosts pc),
+          -- The same for a granted mana-spending permission. Unproven.
+          PC.grantedSpendManaAsThough = wiped (PC.grantedSpendManaAsThough pc),
+          -- The same for a granted static ability: only an EARLIER
+          -- grant is gone
+          -- (data/scenarios/blood-sun/cr-613-7-an-artifact-land-loses-the-static-ability-dan-lewis-gave-it).
+          PC.grantedStaticAbilities = wiped (PC.grantedStaticAbilities pc),
+          -- The same for a granted rule ability
+          -- (urban-burgeoning-s-land-stays-tapped-once-alpine-moon-names-it).
+          PC.grantedRuleAbilities = wiped (PC.grantedRuleAbilities pc),
+          -- The same for what a stored grant or a sticker gave
+          -- (garruk-s-ultimate-costs-a-creature-ruxa-s-bonus,
+          -- whipgrass-entangler-s-target-loses-muraganda-petroglyphs-bonus).
+          PC.storedStaticAbilities = wiped (PC.storedStaticAbilities pc),
+          PC.storedRuleAbilities = wiped (PC.storedRuleAbilities pc),
+          -- CR 305.6's intrinsic mana ability has no list here to empty, so
+          -- the removal is recorded instead and read back by
+          -- Parun.Engine.Subtype.intrinsicManaOf.
+          PC.lostAbilities = Set.union (Set.filter loses (Set.fromList [minBound .. maxBound])) (PC.lostAbilities pc),
+          -- CR 113.6g: a spell's own "can't be countered" and "can't be
+          -- copied" go too (patriars-humiliation/cr-113-6g-*, for the
+          -- first).
+          PC.counterability = if nonMana then Counterability.Counterable else PC.counterability pc,
+          PC.copyability = if nonMana then Copyability.Copyable else PC.copyability pc,
+          -- CR 702.5a / 613.1f: enchant is an ability
+          -- (aura/cr-704-5m-an-aura-that-loses-its-enchant-ability-is-buried).
+          PC.enchant = wiped (PC.enchant pc),
+          -- CR 601.3's permission is an ability too
+          -- (kethis-the-hidden-hand-permission-is-lost-to-a-later-yixlid-jailer).
+          PC.castingPermissions = wiped (PC.castingPermissions pc)
+        }
+
+-- CR 113.11: an object barred from having abilities is given none, whichever
+-- effect applies first, so what each modification gave is taken at once.
+keepingBarred :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+keepingBarred pc
+  | Set.null (PC.barredAbilities pc) = pc
+  | otherwise = losingAbilities (\k -> Set.member k (PC.barredAbilities pc)) pc
 
 -- The frame a gathered effect's modification reads its filters in: `src`'s,
 -- reaching `oid`.
@@ -447,7 +532,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
             if Keyword.qualityAdmitsNothing baked || barred (PC.barredKeywords receiver) baked
               then receiver
               else receiver {PC.keywords = Map.insertWith (+) baked 1 (PC.keywords receiver)}
-   in case m of
+   in keepingBarred $ case m of
         -- CR 613.1f: two grants of the same keyword count twice.
         -- Keyword.grantedBy bakes the granter, its entry choices, its
         -- controller and its earlier attachments into the keyword (CR 702.16n,
@@ -686,60 +771,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- every other list here holds no mana ability, so it goes with the
         -- non-mana ones
         -- (data/scenarios/blood-sun/lands-keep-their-mana-abilities-and-lose-the-rest.json).
-        Modification.LoseAllAbilities kind ->
-          let loses = losesKind kind
-              nonMana = loses AbilityKind.NonManaAbility
-              wiped :: (Monoid a) => a -> a
-              wiped xs = if nonMana then mempty else xs
-           in pc
-                { PC.keywords = wiped (PC.keywords pc),
-                  PC.rewordedKeywords = wiped (PC.rewordedKeywords pc),
-                  -- (data/scenarios/agatha-s-soul-cauldron-s-lent-keyword-ability-is-lost-with-all-abilities.json)
-                  PC.lentKeywords = wiped (PC.lentKeywords pc),
-                  PC.characteristicPT = if nonMana then Nothing else PC.characteristicPT pc,
-                  PC.characteristicColors = if nonMana then Nothing else PC.characteristicColors pc,
-                  PC.countsAsNamedFor = wiped (PC.countsAsNamedFor pc),
-                  PC.activatedAbilities = filter (not . loses . ManaAbility.activatedKind) (PC.activatedAbilities pc),
-                  PC.replacementEffects = wiped (PC.replacementEffects pc),
-                  PC.triggeredAbilities = filter (not . loses . ManaAbility.triggeredKind) (PC.triggeredAbilities pc),
-                  -- A GRANTED player ability goes in CR 613.7 order, which only the
-                  -- fold knows; the copiable ones are gated outside it
-                  -- (abilityRemoval).
-                  PC.grantedPlayerAbilities = wiped (PC.grantedPlayerAbilities pc),
-                  -- The same for a granted cost reduction. Unproven.
-                  PC.grantedCostReductions = wiped (PC.grantedCostReductions pc),
-                  -- The same for a granted alternative cost. Unproven.
-                  PC.grantedAlternativeCosts = wiped (PC.grantedAlternativeCosts pc),
-                  -- The same for a granted mana-spending permission. Unproven.
-                  PC.grantedSpendManaAsThough = wiped (PC.grantedSpendManaAsThough pc),
-                  -- The same for a granted static ability: only an EARLIER
-                  -- grant is gone
-                  -- (data/scenarios/blood-sun/cr-613-7-an-artifact-land-loses-the-static-ability-dan-lewis-gave-it).
-                  PC.grantedStaticAbilities = wiped (PC.grantedStaticAbilities pc),
-                  -- The same for a granted rule ability
-                  -- (urban-burgeoning-s-land-stays-tapped-once-alpine-moon-names-it).
-                  PC.grantedRuleAbilities = wiped (PC.grantedRuleAbilities pc),
-                  -- The same for what a stored grant or a sticker gave
-                  -- (garruk-s-ultimate-costs-a-creature-ruxa-s-bonus,
-                  -- whipgrass-entangler-s-target-loses-muraganda-petroglyphs-bonus).
-                  PC.storedStaticAbilities = wiped (PC.storedStaticAbilities pc),
-                  PC.storedRuleAbilities = wiped (PC.storedRuleAbilities pc),
-                  -- CR 305.6's intrinsic mana ability has no list here to empty, so
-                  -- the removal is recorded instead and read back by
-                  -- Parun.Engine.Subtype.intrinsicManaOf.
-                  PC.lostAbilities = Set.union (Set.filter loses (Set.fromList [minBound .. maxBound])) (PC.lostAbilities pc),
-                  -- CR 113.6g: a spell's own "can't be countered" and "can't be
-                  -- copied" go too (patriars-humiliation/cr-113-6g-*, for the
-                  -- first).
-                  PC.counterability = if nonMana then Counterability.Counterable else PC.counterability pc,
-                  PC.copyability = if nonMana then Copyability.Copyable else PC.copyability pc,
-                  -- CR 702.5a / 613.1f: enchant is an ability
-                  -- (aura/cr-704-5m-an-aura-that-loses-its-enchant-ability-is-buried).
-                  PC.enchant = wiped (PC.enchant pc),
-                  -- CR 601.3's permission is an ability too
-                  -- (kethis-the-hidden-hand-permission-is-lost-to-a-later-yixlid-jailer).
-                  PC.castingPermissions = wiped (PC.castingPermissions pc)
-                }
+        Modification.LoseAllAbilities kind -> losingAbilities (losesKind kind) pc
         -- CR 613.1f, the wipe above narrowed to one name. Reaches the lists
         -- whose members carry a name: the activated and triggered abilities and
         -- the printed replacements. Not the keywords, not the CDA.
@@ -770,6 +802,10 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- it, and `granting` adds it no more for as long as this applies.
         Modification.CantHaveKeyword d ->
           (View.keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
+        -- CR 113.11, for every ability: `keepingBarred` takes what it has now and
+        -- whatever a later effect gives it.
+        Modification.CantHaveAbilities kind ->
+          pc {PC.barredAbilities = Set.union (Set.filter (losesKind kind) (Set.fromList [minBound .. maxBound])) (PC.barredAbilities pc)}
         -- An absent half is not set at all (CR 613.4b's "and/or").
         Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) ->
           let power = maybe (PC.power pc) (setPT (PC.power pc) . Quantity.evaluate viewOf context gs oid) p
@@ -1213,6 +1249,7 @@ cardTypesAfter m types = case m of
   Modification.LoseKeyword _ -> types
   Modification.LoseKeywordFamily _ -> types
   Modification.CantHaveKeyword _ -> types
+  Modification.CantHaveAbilities _ -> types
   Modification.SetBasePowerToughness {} -> types
   Modification.ModifyPowerToughness {} -> types
   Modification.SwitchPowerToughness -> types
@@ -2429,6 +2466,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.LoseKeyword _ -> Just m
         Modification.LoseKeywordFamily _ -> Just m
         Modification.CantHaveKeyword _ -> Just m
+        Modification.CantHaveAbilities _ -> Just m
         Modification.LandSubtype {} -> Just m
         -- CR 608.2h: the type the source holds as this resolves is locked in,
         -- so its next choice (Effect.ChooseQuality) reaches no effect already
@@ -2512,6 +2550,7 @@ quantitiesOf m = case m of
   Modification.LoseKeyword _ -> []
   Modification.LoseKeywordFamily _ -> []
   Modification.CantHaveKeyword _ -> []
+  Modification.CantHaveAbilities _ -> []
   Modification.LandSubtype {} -> []
   Modification.ChosenSubtype {} -> []
   Modification.CreatureSubtype {} -> []
@@ -2577,6 +2616,7 @@ referenceQuery m = case m of
   Modification.LoseKeyword _ -> Nothing
   Modification.LoseKeywordFamily _ -> Nothing
   Modification.CantHaveKeyword _ -> Nothing
+  Modification.CantHaveAbilities _ -> Nothing
   Modification.LandSubtype {} -> Nothing
   Modification.ChosenSubtype {} -> Nothing
   Modification.CreatureSubtype {} -> Nothing
@@ -2684,6 +2724,7 @@ setsLandSubtype m = case m of
   Modification.LoseKeyword _ -> False
   Modification.LoseKeywordFamily _ -> False
   Modification.CantHaveKeyword _ -> False
+  Modification.CantHaveAbilities _ -> False
   Modification.SetBasePowerToughness {} -> False
   Modification.ModifyPowerToughness {} -> False
   Modification.SwitchPowerToughness -> False
@@ -3900,7 +3941,7 @@ permanentParts statics stripped waited functioning gs permId =
               -- CR 613.7a's timestamp, the later of the permanent's and the
               -- grant's, is a regression fence: no test orders a granted static
               -- against another effect in its layer. Only a removal applied
-              -- after the grant takes it away (CR 613.1f;
+              -- after the grant, or a bar (CR 113.11), takes it away (CR 613.1f;
               -- data/scenarios/keyword-trigger's CR 613.1f cases).
               --
               -- Not gRulesText: a land-subtype setter does not remove an
@@ -3908,7 +3949,7 @@ permanentParts statics stripped waited functioning gs permId =
               -- (data/scenarios/keyword-trigger/cr-305-7-a-blood-moon-d-dryad-arbor-keeps-the-static-ability-backup-granted-it.json).
               granted n (grantTs, sa) =
                 let removedAfter lowest =
-                      (removalReaches sa lowest && stripped (StaticAbility.name sa) ((> grantTs) . gTimestamp) permId)
+                      (removalReaches sa lowest && stripped (StaticAbility.name sa) (takesGrantOf grantTs) permId)
                         || (waitsOnRemoval sa lowest && waited (permId, n))
                  in if View.functionsFromZone Zone.Battlefield sa
                       then fmap ((,) n) (gatherStatic (functioning permId) permId (max (Object.timestamp permObj) grantTs) [] removedAfter False n (asGranted sa))
@@ -4045,9 +4086,10 @@ gatedFrom functioning ungated gs =
 
 -- abilityRemoval asked at a timestamp: "were this object's abilities removed by
 -- a removal applied after `ts`?" A layer-6 grant is wiped only by a removal
--- with a later timestamp than its own (CR 613.7, CR 613.9's first Example). For
--- the reader holding a layer-6 grant outside the layer fold: rule 701.60c's
--- "this creature can't block" in Parun.Engine.CombatRestriction.
+-- with a later timestamp than its own (CR 613.7, CR 613.9's first Example) or
+-- a bar (takesGrantOf). For the reader holding a layer-6 grant outside the layer
+-- fold: rule 701.60c's "this creature can't block" in
+-- Parun.Engine.CombatRestriction.
 --
 -- Strictly after: two objects never share a timestamp, so CR 613.7m's APNAP
 -- tie-break has nothing to decide here.
@@ -4064,7 +4106,7 @@ namedAbilityRemovalAfter gs =
   let (gated, applied, reached) = removalsReaching gs
    in \name ->
         if reached name
-          then \ts -> abilitiesRemovedBy name (\c -> gTimestamp c > ts && applied c) gated gs
+          then \ts -> abilitiesRemovedBy name (\c -> takesGrantOf ts c && applied c) gated gs
           else \_ _ -> False
 
 -- CR 613.11 / 613.1f: the rule abilities layer-6 grants give `oid`: a stored
@@ -4127,6 +4169,7 @@ removesAbilities m = case m of
   -- False for LoseKeyword's reason.
   Modification.LoseKeywordFamily _ -> False
   Modification.CantHaveKeyword _ -> False
+  Modification.CantHaveAbilities _ -> True
   Modification.GainKeyword _ -> False
   Modification.GainKeywordAtManaCost _ -> False
   Modification.GainEnchant _ -> False
@@ -4208,7 +4251,15 @@ wipesAbilities m = case m of
   Modification.LoseNamedAbility _ -> False
   -- None of those abilities is a mana ability (CR 605.1).
   Modification.LoseAllAbilities kind -> losesKind kind AbilityKind.NonManaAbility
+  Modification.CantHaveAbilities kind -> losesKind kind AbilityKind.NonManaAbility
   _ -> removesAbilities m
+
+-- CR 613.1f / 113.11: does this removal take an ability granted at `ts`? One
+-- with a later timestamp does, and a bar whatever its timestamp.
+takesGrantOf :: Timestamp.Timestamp -> Gathered -> Bool
+takesGrantOf ts c = case gModification c of
+  Modification.CantHaveAbilities _ -> True
+  _ -> gTimestamp c > ts
 
 -- CR 613.1f: is this a removal of the ability named `name`?
 removesNamed :: Maybe AbilityName.AbilityName -> Rewrite.Modification -> Bool
@@ -4627,9 +4678,13 @@ counterGathered gs =
                 -- CR 711.2a states a leveler's grants as static abilities,
                 -- which gatherStatic applies.
                 CounterKind.Level -> []
-                -- No CR 613 layer reads a card-named counter. Unproven by any
-                -- board.
-                CounterKind.Named _ -> []
+                -- The primeval counter's own meaning, for as long as its bearer is
+                -- a creature (CR 113.11; muraganda-eldrazi/*). No CR 613 layer
+                -- reads any other card-named counter.
+                CounterKind.Named name
+                  | name == Keyword.primevalCounter && n > 0 ->
+                      [(at kind Layer.Ability (Modification.CantHaveAbilities Nothing)) {gAffected = Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.IsSource])}]
+                  | otherwise -> []
            in pt <> honed <> Foldable.concatMap grantOf (Map.toList cs)
    in -- CR 122.1a / 122.1b: on a card in any zone a counter can stay in (CR 122.2).
       if Foldable.any (not . Map.null . Object.counters) (GameState.objects gs)
@@ -5532,6 +5587,7 @@ modificationWrites m = case m of
   Modification.LoseKeyword _ -> Set.singleton Keywords
   Modification.LoseKeywordFamily _ -> Set.singleton Keywords
   Modification.CantHaveKeyword _ -> Set.singleton Keywords
+  Modification.CantHaveAbilities _ -> Set.singleton Keywords
   Modification.SetBasePowerToughness {} -> Set.singleton PowerA
   Modification.ModifyPowerToughness {} -> Set.singleton PowerA
   Modification.SwitchPowerToughness -> Set.singleton PowerA
@@ -5646,6 +5702,7 @@ modificationReads m = case m of
   Modification.LoseKeyword _ -> Set.empty
   Modification.LoseKeywordFamily _ -> Set.empty
   Modification.CantHaveKeyword _ -> Set.empty
+  Modification.CantHaveAbilities _ -> Set.empty
   Modification.SwitchPowerToughness -> Set.empty
   Modification.FixPowerToughness {} -> Set.empty
   -- The text boxes it took had the word changes older than it (changesText):
@@ -7828,6 +7885,7 @@ grantsKeywordWhere p m = case m of
   Modification.LoseKeyword _ -> False
   Modification.LoseKeywordFamily _ -> False
   Modification.CantHaveKeyword _ -> False
+  Modification.CantHaveAbilities _ -> False
   Modification.SetBasePowerToughness {} -> False
   Modification.ModifyPowerToughness {} -> False
   Modification.LandSubtype {} -> False
@@ -7918,6 +7976,7 @@ grantsMintingType m = case m of
   Modification.LoseKeyword _ -> False
   Modification.LoseKeywordFamily _ -> False
   Modification.CantHaveKeyword _ -> False
+  Modification.CantHaveAbilities _ -> False
   Modification.SetBasePowerToughness {} -> False
   Modification.ModifyPowerToughness {} -> False
   Modification.LandSubtype {} -> False
@@ -8025,6 +8084,7 @@ grantsAbilityWhere p m = case m of
   Modification.LoseKeyword _ -> False
   Modification.LoseKeywordFamily _ -> False
   Modification.CantHaveKeyword _ -> False
+  Modification.CantHaveAbilities _ -> False
   Modification.SetBasePowerToughness {} -> False
   Modification.ModifyPowerToughness {} -> False
   Modification.LandSubtype {} -> False

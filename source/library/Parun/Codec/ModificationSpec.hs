@@ -169,6 +169,20 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.CantHaveKeyword (KeywordDesignator.OfKeyword Keyword.FirstStrike))
       " {\"type\":\"CantHaveKeyword\",\"value\":{\"type\":\"OfKeyword\",\"value\":{\"type\":\"FirstStrike\"}}} "
+  Spec.it s "CantHaveAbilities" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Modification.CantHaveAbilities Nothing)
+      " {\"type\":\"CantHaveAbilities\"} "
+  -- layer 6, CR 605.1 (Blood Sun).
+  Spec.it s "CantHaveAbilities naming the kind barred" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Modification.CantHaveAbilities (Just AbilityKind.NonManaAbility))
+      " {\"type\":\"CantHaveAbilities\",\"value\":\"NonManaAbility\"} "
+  -- layer 6, CR 123.7a (Pin Collection).
   Spec.it s "LoseKeywordFamily carries the family" $
     CommonSpec.assertCodec
       s

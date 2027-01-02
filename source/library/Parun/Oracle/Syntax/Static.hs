@@ -1587,6 +1587,8 @@ part quotation number =
             Grammar.only (Grammar.before is (change (Grammar.embed (Modification.SetName . NameSource.Printed) (\m -> case m of Modification.SetName (NameSource.Printed name) -> Just name; _ -> Nothing) (Grammar.before "named " Reference.cardName)))),
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
+            -- CR 113.11.
+            Grammar.only (change (Grammar.exactly (loses <> "all abilities, can't gain abilities") (Modification.CantHaveAbilities Nothing))),
             Grammar.before loses (changed Becoming.losing),
             Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
             Grammar.exactly "can't attack or block alone" [Right (CantAttackAlone Nothing 1), Right (CantBlockAlone Nothing 1)],

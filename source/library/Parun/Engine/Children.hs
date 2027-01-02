@@ -2348,6 +2348,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Landwalk filter_ -> fmap Keyword.Landwalk (keywordFilter c filter_)
   Keyword.Lifelink -> pure keyword_
   Keyword.Tantrum -> pure keyword_
+  Keyword.Deworded -> pure keyword_
   Keyword.Nimble -> pure keyword_
   Keyword.Thoughtweft -> pure keyword_
   Keyword.LivingMetal -> pure keyword_
@@ -4421,6 +4422,7 @@ modificationChildren c modification = case modification of
     fmap Modification.GainLentKeyword ((\k -> LentKeyword.MkLentKeyword k instances lender triggered) <$> modificationKeyword c held <*> traverse (modificationRestriction c) restrictions)
   Modification.GainAbilitiesOfStickers stickered -> Modification.GainAbilitiesOfStickers <$> modificationFilter c stickered
   Modification.LoseAllAbilities _ -> pure modification
+  Modification.CantHaveAbilities _ -> pure modification
   Modification.LoseNamedAbility name -> Modification.LoseNamedAbility <$> modificationAbilityName c name
   Modification.LoseKeyword lost -> Modification.LoseKeyword <$> modificationKeyword c lost
   Modification.LoseKeywordFamily _ -> pure modification

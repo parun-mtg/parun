@@ -69,6 +69,7 @@ sampleSnapshot =
       PC.lostAbilities = Set.empty,
       PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
+      PC.barredAbilities = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,
       PC.wordChanges = [],

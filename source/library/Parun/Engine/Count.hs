@@ -2374,13 +2374,17 @@ characteristicsHaveAbility activated pc trait = case trait of
   Just AbilityTrait.IsNotKeyword -> characteristicsHaveNonkeywordAbility pc
   Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (PC.activatedAbilities pc)
 
+-- Deworded counts as having none, though it has the abilities
+-- (docs/decisions/a-deworded-creature-still-has-its-abilities.md).
 characteristicsHaveAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAnyAbility activated pc =
-  not (Foldable.null activated)
-    || not (Map.null (PC.keywords pc))
-    || not (Foldable.null (PC.lentKeywords pc))
-    || not (Foldable.null (PC.enchant pc))
-    || characteristicsHaveNonkeywordAbility pc
+  not (Map.member Keyword.Type.Deworded (PC.keywords pc))
+    && ( not (Foldable.null activated)
+           || not (Map.null (PC.keywords pc))
+           || not (Foldable.null (PC.lentKeywords pc))
+           || not (Foldable.null (PC.enchant pc))
+           || characteristicsHaveNonkeywordAbility pc
+       )
 
 -- CR 702.1: does a projection have an ability no keyword names? CR 305.6's
 -- intrinsic mana ability is one; enchant (CR 702.5a) and an activated ability a

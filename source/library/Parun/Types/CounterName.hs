@@ -11,7 +11,8 @@ import qualified Data.Text as Text
 -- Build one with Parun.Codec.CounterName.make, which refuses every
 -- Parun.Types.CounterKind constructor's spelling.
 -- Parun.Engine.Keyword.chargeCounter is the one spelling the ENGINE mints
--- (CR 702.184a, 702.44a).
+-- (CR 702.184a, 702.44a), and primevalCounter beside it the one it gives a
+-- meaning.
 --
 -- Ord is load-bearing: this ends up inside a Map key.
 newtype CounterName = UnsafeMkCounterName

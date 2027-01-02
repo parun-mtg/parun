@@ -1900,6 +1900,7 @@ stripsHandAbilities :: (Surveyable a) => a -> Bool
 stripsHandAbilities card =
   let removes m = case m of
         Modification.LoseAllAbilities _ -> True
+        Modification.CantHaveAbilities _ -> True
         _ -> Projection.setsLandSubtype m
       reachesHand affected = case affected of
         Affected.MatchingAnywhere f -> not (excludesHand f)
@@ -3629,6 +3630,7 @@ keywordPayloadFilters keyword = case keyword of
   -- the damage event, not the keyword.
   Keyword.Lifelink -> []
   Keyword.Tantrum -> []
+  Keyword.Deworded -> []
   Keyword.Nimble -> []
   Keyword.Thoughtweft -> []
   Keyword.LivingMetal -> []
@@ -4540,6 +4542,7 @@ modificationFilters amounts modification = case modification of
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> frame amounts (quantityFilters p <> quantityFilters t)
   Modification.Intensify n -> frame amounts (quantityFilters n)
   Modification.LoseAllAbilities _ -> []
+  Modification.CantHaveAbilities _ -> []
   Modification.LoseNamedAbility _ -> []
   -- CR 702.14a again, from the other side: a removal names the keyword in full,
   -- so its Filter is card text this sweep has to reach.

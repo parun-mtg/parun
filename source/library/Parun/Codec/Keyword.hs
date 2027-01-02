@@ -64,6 +64,7 @@ codec =
       Arm.payload "Landwalk" (Filter.codec codec) Keyword.Landwalk (\x -> case x of Keyword.Landwalk y -> Just y; _ -> Nothing),
       Arm.nullary "Lifelink" Keyword.Lifelink,
       Arm.nullary "Tantrum" Keyword.Tantrum,
+      Arm.nullary "Deworded" Keyword.Deworded,
       Arm.nullary "Nimble" Keyword.Nimble,
       Arm.nullary "Thoughtweft" Keyword.Thoughtweft,
       Arm.nullary "LivingMetal" Keyword.LivingMetal,
@@ -298,6 +299,7 @@ tagOf x = case x of
   Keyword.Landwalk {} -> "Landwalk"
   Keyword.Lifelink {} -> "Lifelink"
   Keyword.Tantrum {} -> "Tantrum"
+  Keyword.Deworded {} -> "Deworded"
   Keyword.Nimble {} -> "Nimble"
   Keyword.Thoughtweft {} -> "Thoughtweft"
   Keyword.LivingMetal {} -> "LivingMetal"

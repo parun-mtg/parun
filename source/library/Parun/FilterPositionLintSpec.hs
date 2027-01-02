@@ -608,6 +608,10 @@ valuesUnder key value = case value of
 manaOnlyLosses :: CardSpec.Surveyed -> Int
 manaOnlyLosses = CardSpec.surveyedWalk (Text.pack "LoseAllAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))))
 
+-- Every "can't have abilities" a face's encoding carries that names one kind.
+oneKindBars :: CardSpec.Surveyed -> Int
+oneKindBars = Foldable.sum . (\face -> fmap (\kind -> CardSpec.surveyedWalk (Text.pack "CantHaveAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.CantHaveAbilities (Just kind)))) face) [minBound .. maxBound])
+
 -- Every PlayerRef.AtGrant and ObjectRef.AtGrant a face's encoding carries.
 atGrants :: CardSpec.Surveyed -> Int
 atGrants = CardSpec.surveyedAtoms (Text.pack "AtGrant")
@@ -6560,6 +6564,19 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
     Spec.assertEqWith s "the real Blood Sun is accepted" (manaOnlyLosses (CardSpec.survey (S.combinedFace sun))) 0
     Spec.assertEqWith s "the restated Blood Sun is seen" (manaOnlyLosses (CardSpec.survey (planted (S.combinedFace sun)))) 1
+  -- Unprinted: a "can't have abilities" that names one kind of ability
+  -- (Modification.CantHaveAbilities).
+  Spec.it s "CR 113.11 no card bars only one kind of ability" $ do
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . oneKindBars) . snd) pool)
+    Spec.assertEqWith s "no bar names a kind" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Margle's bar, restated to name a kind, is seen.
+    margle <- S.printingOf s registry "Margle, Cousin of Yargle"
+    let restate m = case m of
+          Modification.CantHaveAbilities _ -> Modification.CantHaveAbilities (Just AbilityKind.NonManaAbility)
+          _ -> m
+        planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
+    Spec.assertEqWith s "the real Margle is accepted" (oneKindBars (CardSpec.survey (S.combinedFace margle))) 0
+    Spec.assertEqWith s "the restated Margle is seen" (oneKindBars (CardSpec.survey (planted (S.combinedFace margle)))) 1
   -- Unprinted: a PlayerRef.AtGrant or ObjectRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
   -- not reach -- outside a granted triggered ability's trigger, askers and
   -- effects, outside a ModifyTarget's or an entry rider's grant, in a

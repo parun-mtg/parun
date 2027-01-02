@@ -233,6 +233,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     lostRulesText :: Bool,
     -- | CR 113.11: the keywords this object can't have, not copiable (CR 707.2).
     barredKeywords :: Set.Set (KeywordDesignator.KeywordDesignator Keyword.Keyword),
+    -- | CR 113.11: the kinds of ability this object can't have, not copiable (CR 707.2).
+    barredAbilities :: Set.Set AbilityKind.AbilityKind,
     -- | CR 702.1d: the keywords it has through a lending card's abilities, not in `keywords`.
     --
     -- Those Face.lentKeywords seeds are copiable (CR 707.2); those layer 6 adds

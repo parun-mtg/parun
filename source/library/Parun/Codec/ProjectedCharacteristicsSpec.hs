@@ -135,6 +135,7 @@ testCharacteristics =
       PC.lostAbilities = Set.fromList [AbilityKind.ManaAbility, AbilityKind.NonManaAbility],
       PC.lostRulesText = True,
       PC.barredKeywords = Set.singleton (KeywordDesignator.OfKeyword Keyword.Shroud),
+      PC.barredAbilities = Set.singleton AbilityKind.NonManaAbility,
       PC.lentKeywords = [LentKeyword.MkLentKeyword {LentKeyword.keyword = Keyword.Flanking, LentKeyword.instances = 2, LentKeyword.lender = AbilityName.MkAbilityName (Text.pack "acquiredFrom7"), LentKeyword.triggered = True, LentKeyword.restrictions = []}],
       PC.hasFullText = True,
       PC.wordChanges = [ChangeWord.MkChangeWord (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Spirit)) (TextWord.SubtypeWord (Subtype.Listed ListedSubtype.Elf))],
@@ -228,6 +229,7 @@ testCharacteristicsJson =
     <> "\"lostAbilities\":[\"ManaAbility\",\"NonManaAbility\"],"
     <> "\"lostRulesText\":true,"
     <> "\"barredKeywords\":[{\"type\":\"OfKeyword\",\"value\":{\"type\":\"Shroud\"}}],"
+    <> "\"barredAbilities\":[\"NonManaAbility\"],"
     <> "\"lentKeywords\":[{\"keyword\":{\"type\":\"Flanking\"},\"instances\":2,\"lender\":\"acquiredFrom7\",\"triggered\":true}],"
     <> "\"hasFullText\":true,"
     <> "\"wordChanges\":[{\"from\":{\"type\":\"Spirit\"},\"to\":{\"type\":\"Elf\"}}],"
@@ -310,6 +312,7 @@ minimalCharacteristics =
       PC.lostAbilities = Set.empty,
       PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
+      PC.barredAbilities = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,
       PC.wordChanges = [],
