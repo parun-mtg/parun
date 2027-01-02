@@ -1,5 +1,5 @@
 {
-  "description": "CR 601.2b / 601.2f: Djinn Illuminatus's replicate is asked about before Cleaver Blow's own payments, with mana for it beside the payment and the tax that bob's Hinata needs to be a target",
+  "description": "CR 601.2b / 601.2f: Djinn Illuminatus's replicate is asked about before Cleaver Blow's own payments, with mana for it beside the one payment that gives the spell a target Kopala doesn't tax",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -32,7 +32,7 @@
             "label": "blow"
           }
         ],
-        "manaPool": "BBCCCC",
+        "manaPool": "BBCCC",
         "battlefield": [
           {
             "card": "Djinn Illuminatus",
@@ -64,8 +64,12 @@
         ],
         "battlefield": [
           {
-            "card": "Hinata, Dawn-Crowned",
-            "label": "hinata"
+            "card": "Kopala, Warden of Waves",
+            "label": "kopala"
+          },
+          {
+            "card": "Typhoid Rats",
+            "label": "rats"
           }
         ]
       }
@@ -100,7 +104,10 @@
       "turn": 1,
       "do": {
         "Cast": {
-          "object": "$blow"
+          "object": "$blow",
+          "targets": [
+            "$rats"
+          ]
         }
       }
     },
@@ -132,6 +139,18 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1,
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$kopala"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
       "do": "Pass"
     },
     {
@@ -147,7 +166,32 @@
       "check": {
         "Count": {
           "player": "bob",
-          "card": "Hinata, Dawn-Crowned",
+          "card": "Kopala, Warden of Waves",
+          "zone": "Graveyard",
+          "count": 1
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "player": "bob",
+          "card": "Typhoid Rats",
           "zone": "Graveyard",
           "count": 1
         }
@@ -162,10 +206,10 @@
           "player": "alice",
           "card": "Spirit Token",
           "zone": "Battlefield",
-          "count": 1
+          "count": 2
         }
       }
     }
   ],
-  "note": "Without replicate the spell costs four of the six mana; the Djinn itself would take two payments and seven."
+  "note": "Kopala would cost six of the five mana with the replicate, and the Djinn, with its two payments, six too."
 }
