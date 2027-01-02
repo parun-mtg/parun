@@ -9,10 +9,13 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerAudience as TriggerAudience
@@ -64,6 +67,10 @@ data PendingTrigger = MkPendingTrigger
     -- | CR 603.3: the stack object's id, reserved by Engine.reactions before CR 603.3b places it.
     stackId :: Maybe ObjectId.ObjectId,
     -- | Who is shown the ability, as TriggeredAbilitySource.audience; Nothing for every seat.
-    audience :: Maybe TriggerAudience.TriggerAudience
+    audience :: Maybe TriggerAudience.TriggerAudience,
+    -- | CR 603.2d: what its controller may tap for additional times, an offer per effect.
+    --
+    -- Spent by Engine.reactions, the additional instances carrying none.
+    tapping :: [(RowSource.RowSource, Filter.Filter Keyword.Keyword)]
   }
   deriving (Eq, Ord, Show)

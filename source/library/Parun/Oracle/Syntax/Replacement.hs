@@ -534,14 +534,14 @@ making timed =
       own = Grammar.partial (\f -> Just (yours, anyone, f, False)) (\(creator, whose, f, byEffect) -> Monad.guard (creator == yours && whose == anyone && not byEffect) *> Just f) (Grammar.before "you would create " kinds)
       twice = (Just (Scaling.Multiply 2), Nothing)
       -- One more token, of a kind of its own.
-      more :: Grammar Card.Card -> Grammar (Maybe Scaling.Scaling, Maybe (TokenPlus.TokenPlus Card.Card))
+      more :: Grammar Card.Card -> Grammar (Maybe Scaling.Scaling, Maybe (TokenPlus.TokenPlus Card.Card Effect))
       more = Grammar.embed (\c -> (Nothing, Just (TokenPlus.One c))) (\(_, plus) -> case plus of Just (TokenPlus.One c) -> Just c; _ -> Nothing)
       one = many (Token.token (Grammar.choice []) Oracle.Filter.Singular)
       many :: Grammar (TapState.TapState, Card.Card) -> Grammar Card.Card
       many = Grammar.partial (\(state, c) -> Monad.guard (state == TapState.Untapped) *> Just c) (Just . (,) TapState.Untapped)
       plurally = many (Token.token (Grammar.choice []) Oracle.Filter.Plural)
       thatMany make_ match_ = Grammar.embed (\c -> (Nothing, Just (make_ c))) (\(_, plus) -> plus >>= match_) plurally
-      swapped, matched :: Grammar (Maybe Scaling.Scaling, Maybe (TokenPlus.TokenPlus Card.Card))
+      swapped, matched :: Grammar (Maybe Scaling.Scaling, Maybe (TokenPlus.TokenPlus Card.Card Effect))
       swapped = thatMany (TokenPlus.Instead . TokenKinds.OneOf . NonEmpty.singleton) (\plus -> case plus of TokenPlus.Instead (TokenKinds.OneOf cs) -> Damage.alone (Foldable.toList cs); _ -> Nothing)
       matched = thatMany TokenPlus.ThatMany (\plus -> case plus of TokenPlus.ThatMany c -> Just c; _ -> Nothing)
       article g = Grammar.choice (fmap (\literal -> Grammar.before literal g) ["a ", "an "] <> [Scope.rarely (Grammar.before "an additional " g)])

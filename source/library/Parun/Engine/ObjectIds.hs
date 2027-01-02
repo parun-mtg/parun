@@ -134,6 +134,7 @@ response f answer = case answer of
   Response.ChoseDelayedTriggerEvent _ -> pure answer
   Response.ChoseTurnEffect _ -> pure answer
   Response.ChoseTriggeredAbility _ -> pure answer
+  Response.ChoseActivatedAbility _ -> pure answer
   Response.ChoseDieResult _ -> pure answer
   Response.ChoseStoredRerolls _ -> pure answer
   Response.ChoseMovedCounter _ -> pure answer
@@ -232,7 +233,7 @@ response f answer = case answer of
   Response.ChosePreventionRider _ -> pure answer
   Response.ChosePrevention _ -> pure answer
   Response.OrderedTimestamps _ -> pure answer
-  Response.OrderedManaActivations _ -> pure answer
+  Response.OrderedActivations _ -> pure answer
   Response.OrderedEntries _ -> pure answer
   Response.ChoseReplacement _ -> pure answer
   Response.ChoseSacrifices x -> fmap Response.ChoseSacrifices (Children.traverseSet f x)

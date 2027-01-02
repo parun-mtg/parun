@@ -126,6 +126,7 @@ bare n t c i l p x k =
       Face.circles = 0,
       Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
+      Face.banned = False,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],

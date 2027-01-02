@@ -47,6 +47,7 @@ import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.CopyPart as CopyPart
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.CopyStackObject as CopyStackObject
@@ -478,7 +479,7 @@ duplicatePicked =
 -- a card of the reference (CR 108.1).
 duplicateRandom :: Grammar Effect
 duplicateRandom =
-  let made from = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.AtRandom from, CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield}
+  let made from = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.AtRandom CopyPart.Whole from, CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield}
       picked =
         Grammar.partial
           (\(_, (cards, _)) -> case cards of ConjureCards.Reference r -> Just r; _ -> Nothing)
@@ -486,7 +487,7 @@ duplicateRandom =
           Conjuring.picked
    in Grammar.embed
         made
-        (\e -> case e of Effect.CreateCopy c | CopyOriginal.AtRandom from <- CreateCopy.original c -> Just from; _ -> Nothing)
+        (\e -> case e of Effect.CreateCopy c | CopyOriginal.AtRandom CopyPart.Whole from <- CreateCopy.original c -> Just from; _ -> Nothing)
         (Grammar.before "create a token that's a copy of " picked)
 
 -- | "Copy that spell twice. You may choose new targets for the copies" (CR

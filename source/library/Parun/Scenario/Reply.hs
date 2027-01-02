@@ -466,6 +466,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseDelayedTriggerEvent {} -> natural
   Prompt.ChooseTurnEffect {} -> natural
   Prompt.ChooseTriggeredAbility {} -> natural
+  Prompt.ChooseActivatedAbility {} -> natural
   Prompt.ChooseCardInGraveyard {} -> object
   Prompt.ChooseCardInHand {} -> object
   Prompt.ChooseCardFromAmong {} -> object
@@ -585,7 +586,7 @@ shapeOf prompt = case prompt of
   Prompt.ChoosePreventionRider {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.ChoosePrevention {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.OrderTimestamps {} -> list natural
-  Prompt.OrderManaActivations {} -> list natural
+  Prompt.OrderActivations {} -> list natural
   Prompt.OrderEntries {} -> list natural
   Prompt.KeepHand {} -> natural
   Prompt.DeclareMulligan {} -> named [MulliganDecision.Mulligan, MulliganDecision.Keep]

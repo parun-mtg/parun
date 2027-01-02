@@ -1041,6 +1041,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Nothing.
         Quantity.PermanentsDiedThisTurn ->
           Just (toInteger (Foldable.length (Count.historyViews viewOf context gs (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard)) (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))))))
+        Quantity.MostSourcesOnStack -> Just (toInteger (Foldable.foldr (max . TurnRegisters.mostOnStack) 0 (Turn.runningRegisters gs)))
+        Quantity.WasWayBehind ref -> fmap (\pids -> if Foldable.any (\pid -> Set.member pid (Turn.tallyThisTurn TurnRegisters.wayBehind gs)) pids then 1 else 0) (playersOf ref)
         -- CR 615.5: off the game-long tally, the log being cleared before a next
         -- end step on a later turn can read it. Nothing aimed at no source.
         Quantity.DamagePreventedThisWay ->
@@ -1084,10 +1086,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             let noted = do
                   DraftNote.Number n <- Foldable.toList (NoteList.notesOn (GameState.players gs) pid list)
                   pure n
-                folded = case fold of
-                  NoteFold.Total -> Foldable.sum noted
-                  NoteFold.Highest -> Foldable.foldr max 0 noted
-             in Just (toInteger folded)
+                among = Set.size . Set.intersection (NoteList.colorsOn (GameState.players gs) pid list)
+             in case fold of
+                  NoteFold.Total -> Just (toInteger (Foldable.sum noted))
+                  NoteFold.Highest -> Just (toInteger (Foldable.foldr max 0 noted))
+                  NoteFold.Colors (Just colors) -> Just (toInteger (among colors))
+                  NoteFold.Colors Nothing -> fmap (toInteger . among . Filter.colors) mView
           _ -> Nothing
         -- CR 903.4 / 702.124c off Commander.commanderColorIdentity, which reads
         -- each commander's printed card (CR 903.4a); Nothing without a commander
@@ -1546,6 +1550,7 @@ recordOf record pid gs p = toInteger $ case record of
   PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
   PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Player.commanderCasts p)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
+  PlayerRecord.Coolness -> Player.coolness p
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
 -- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX.
@@ -1649,6 +1654,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.HasPlayerDesignation {} -> False
   Quantity.IsStartingPlayer _ -> False
   Quantity.PlayedWholePool _ -> False
+  Quantity.WasWayBehind _ -> False
   Quantity.NamedOutsideTheGame {} -> False
   Quantity.IsActivePlayer _ -> False
   Quantity.TurnsBegun {} -> False
@@ -1703,6 +1709,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.ActivationsThisTurn _ -> True
   Quantity.RollTotalsThisTurn _ -> True
   Quantity.PermanentsDiedThisTurn -> False
+  Quantity.MostSourcesOnStack -> False
   Quantity.DamagePreventedThisWay -> False
   Quantity.CardsExiledWithSource -> False
   Quantity.SpellsCastUsingThisTurn _ -> False

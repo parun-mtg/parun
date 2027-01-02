@@ -110,6 +110,7 @@ import qualified Parun.Codec.LegalityTableSpec
 import qualified Parun.Codec.LentKeywordSpec
 import qualified Parun.Codec.LethalDamageSpec
 import qualified Parun.Codec.LetterPlaceSpec
+import qualified Parun.Codec.LevelUpSpec
 import qualified Parun.Codec.LibraryDepartureSpec
 import qualified Parun.Codec.LibraryDepthSpec
 import qualified Parun.Codec.LibraryPlacementSpec
@@ -268,6 +269,7 @@ spec s = do
   Parun.Codec.GuessSpec.spec s
   Parun.Codec.GuessSubjectSpec.spec s
   Parun.Codec.GuessOverSpec.spec s
+  Parun.Codec.LevelUpSpec.spec s
   Parun.Codec.LookbackSpec.spec s
   Parun.Codec.LookedSpec.spec s
   Parun.Codec.LosableDesignationSpec.spec s

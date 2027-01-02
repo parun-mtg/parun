@@ -236,7 +236,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Ingest" $ do
         two fields subtype = read_ ("\"layout\":\"" <> fields <> "\",") [face "", face subtype]
     Foldable.for_
       [ ("split", "", Layout.Split),
-        ("split", "\"Room\"", Layout.Room),
+        ("split", "\"Room\"", Layout.Room Nothing),
         ("aftermath", "", Layout.Split),
         ("flip", "", Layout.Flip),
         ("adventure", "\"Adventure\"", Layout.Adventure),

@@ -325,6 +325,8 @@ untallied registers =
       TurnRegisters.stackedIn = Map.empty,
       -- CR 807.5b: groups of `events`, so dropped with them.
       TurnRegisters.stackCaused = Set.empty,
+      -- Read as Quantity.MostSourcesOnStack says: by a lap that uses the stack.
+      TurnRegisters.mostOnStack = 0,
       -- One value for a whole turn, and the digest keeps turnNumber.
       TurnRegisters.asTurnBegan = Nothing,
       TurnRegisters.loopTrail = LoopTrail.empty

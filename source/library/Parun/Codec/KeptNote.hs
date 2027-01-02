@@ -14,7 +14,8 @@ codec =
     tagOf
     [ Arm.payload "Number" Quantity.codec KeptNote.Number (\x -> case x of KeptNote.Number y -> Just y; _ -> Nothing),
       Arm.nullary "ChosenName" KeptNote.ChosenName,
-      Arm.payload "CreatureTypeOf" SlotName.codec KeptNote.CreatureTypeOf (\x -> case x of KeptNote.CreatureTypeOf y -> Just y; _ -> Nothing)
+      Arm.payload "CreatureTypeOf" SlotName.codec KeptNote.CreatureTypeOf (\x -> case x of KeptNote.CreatureTypeOf y -> Just y; _ -> Nothing),
+      Arm.optionalPayload "TwoColors" SlotName.codec KeptNote.TwoColors (\x -> case x of KeptNote.TwoColors y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: KeptNote.KeptNote -> String
@@ -22,3 +23,4 @@ tagOf x = case x of
   KeptNote.Number {} -> "Number"
   KeptNote.ChosenName {} -> "ChosenName"
   KeptNote.CreatureTypeOf {} -> "CreatureTypeOf"
+  KeptNote.TwoColors {} -> "TwoColors"

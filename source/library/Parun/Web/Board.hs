@@ -487,6 +487,10 @@ seatHead naming marks board own s =
                  Just n <- [SeatView.speed s]
                  pure (iconChip "speed" Icon.MkSpeed "Speed" (show n) "Speed (CR 702.179)")
              )
+          <> ( do
+                 Monad.guard (SeatView.coolness s > 0)
+                 [chip "coolness" "Coolness" (show (SeatView.coolness s) <> "%") "How cool this player is (Rainbow Dash)"]
+             )
           <> fmap (\d -> chip "blessing" (designationName d) "" (designationTip d)) (Set.toList (SeatView.designations s))
           <> ( do
                  Monad.guard (SeatView.completedDungeons s > 0)

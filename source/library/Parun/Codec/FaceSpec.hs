@@ -189,6 +189,7 @@ baseFace =
       Face.circles = 0,
       Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
+      Face.banned = False,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
@@ -265,6 +266,7 @@ minimalFace =
       Face.circles = 0,
       Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
+      Face.banned = False,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
@@ -806,6 +808,10 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
     Spec.assertEq s (Face.deckLimit <$> decodeFace v) (Right (Just (DeckLimit.UpTo 9)))
     w <- CommonSpec.assertJson s " {\"name\":\"Grizzly Bears\",\"typeLine\":{\"types\":[\"Creature\"]}} "
     Spec.assertEq s (Face.deckLimit <$> decodeFace w) (Right Nothing)
+  -- Gleemox's "This card is banned.", for the vanguard's reason.
+  Spec.it s "MkFace, a card that says it is banned" $ do
+    v <- CommonSpec.assertJson s " {\"name\":\"Gleemox\",\"typeLine\":{\"types\":[\"Artifact\"]},\"banned\":true} "
+    Spec.assertEq s (Face.banned <$> decodeFace v) (Right True)
   -- Alchemy's starting intensity, for the vanguard's reason.
   Spec.it s "MkFace, a starting intensity" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Static Discharge\",\"typeLine\":{\"types\":[\"Sorcery\"]},\"startingIntensity\":3} "
