@@ -1190,7 +1190,7 @@ castingBy relation =
                   Just (Noun.conjunction (Noun.conjuncts f List.\\ theirs))
             _ -> Nothing
         )
-        (Cost.articled Noun.Spell)
+        (Grammar.choice [Cost.articled Noun.Spell, Grammar.admitting (const Noun.ofCard) (Cost.articled Noun.Card)])
 
 -- | "Second spell each turn", "first spell during each opponent's turn": what
 -- such a player casts, by its place among the turn's casts of it.

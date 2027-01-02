@@ -753,10 +753,11 @@ standalone =
   ]
 
 -- | The landwalks 'printed' answers for that an ingested card's text may
--- name: one per basic land type (CR 702.14a, CR 305.6). Apart from
+-- name: one per basic land type (CR 702.14a, CR 305.6), and Lord of Atlanta's
+-- "townwalk". Apart from
 -- 'standalone', which holds the keywords the codec writes as a bare tag.
 landwalks :: [Keyword.Keyword]
-landwalks = fmap (Keyword.Landwalk . Filter.Type.HasSubtype) [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest]
+landwalks = fmap (Keyword.Landwalk . Filter.Type.HasSubtype) [Subtype.Listed ListedSubtype.Plains, Subtype.Listed ListedSubtype.Island, Subtype.Listed ListedSubtype.Swamp, Subtype.Listed ListedSubtype.Mountain, Subtype.Listed ListedSubtype.Forest, Subtype.Listed ListedSubtype.Town]
 
 -- | The keywords 'printed' answers for whose payload is one of a few words.
 worded :: [Keyword.Keyword]
