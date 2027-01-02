@@ -580,6 +580,7 @@ import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -1063,6 +1064,7 @@ objectRefPositions =
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (plantedRef "cd") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cd"]),
+        ("remove-from-game", Effect.RemoveFromGame (RemoveFromGame.Objects (plantedRef "rg")), [plantedRef "rg"]),
         ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty LoopOrder.Apnap), [plantedRef "fe"]),
         ("heal", Effect.Heal (plantedRef "he"), [plantedRef "he"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cnt"]),
@@ -1117,6 +1119,7 @@ playerRefPositions =
         ("win-game", Effect.WinGame (plantedPlayer "wg"), [plantedPlayer "wg"]),
         ("reset-commander-tax", Effect.ResetCommanderTax (plantedPlayer "rt"), [plantedPlayer "rt"]),
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.EachMatching (Filter.Type.And [])) (plantedPlayer "cd")), [plantedPlayer "cd"]),
+        ("remove-from-game", Effect.RemoveFromGame (RemoveFromGame.FromSideboard (plantedPlayer "rg") 3), [plantedPlayer "rg"]),
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
         ("set-coolness", Effect.SetCoolness (playerQuantity "cool"), [plantedPlayer "cool"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
@@ -6199,6 +6202,10 @@ effectFilters effect = case effect of
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
   Effect.RemoveCommanderDamage x -> frame SourceHostFramed (objectRefFilters (RemoveCommanderDamage.commanders x))
+  Effect.RemoveFromGame x -> case x of
+    RemoveFromGame.Objects ref -> frame SourceHostFramed (objectRefFilters ref)
+    RemoveFromGame.ChosenName -> []
+    RemoveFromGame.FromSideboard {} -> []
   Effect.DrawGame {} -> []
   Effect.ReverseTurnOrder {} -> []
   Effect.RedistributeLifeTotals -> []

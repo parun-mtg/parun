@@ -496,6 +496,7 @@ manaProduced effect = case effect of
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -729,6 +730,7 @@ playerChoice effect = case effect of
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -975,6 +977,7 @@ settles effect = case effect of
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -1268,6 +1271,7 @@ movesLibraryCard effect = case effect of
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
   Effect.RemoveCommanderDamage {} -> False
+  Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False
   Effect.ReverseTurnOrder {} -> False
   Effect.RedistributeLifeTotals -> False

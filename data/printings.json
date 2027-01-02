@@ -105702,8 +105702,10 @@
       "85": {"card":"Island","marks":"o"},
       "75": {"card":"Jack-in-the-Mox","rarity":"rare","border":"silver","marks":"o"},
       "47": {"card":"Jalum Grifter","rarity":"rare","border":"silver","marks":"o"},
+      "76": {"card":"Jester's Sombrero","rarity":"rare","border":"silver","marks":"fo"},
       "34": {"card":"Jumbo Imp","rarity":"uncommon","border":"silver","marks":"o"},
       "48": {"card":"Krazy Kow","border":"silver","marks":"fo"},
+      "8": {"card":"Look at Me, I'm the DCI","rarity":"rare","border":"silver","marks":"fo"},
       "65": {"card":"Mine, Mine, Mine!","rarity":"rare","border":"silver","marks":"o"},
       "87": {"card":"Mountain","marks":"o"},
       "11": {"card":"Once More with Feeling","rarity":"rare","border":"silver","marks":"fo"},
@@ -106146,6 +106148,7 @@
       "155": {"card":"Young Pyromancer","rarity":"uncommon","marks":"f"}
     },
     "UND": {
+      "2": {"card":"AWOL","border":"silver"},
       "1": {"card":"Adorable Kitten","border":"silver"},
       "48": {"card":"Blast from the Past","rarity":"rare","border":"silver","marks":"o"},
       "21": {"card":"Chicken à la King","rarity":"rare","border":"silver","marks":"fr"},
@@ -106168,6 +106171,7 @@
       "23": {"card":"Johnny, Combo Player","rarity":"rare","border":"silver","marks":"f"},
       "42": {"card":"Jumbo Imp","rarity":"uncommon","border":"silver"},
       "79": {"card":"Krark's Other Thumb","rarity":"uncommon","border":"silver","watermark":"goblinexplosioneers","marks":"f"},
+      "10": {"card":"Look at Me, I'm the DCI","rarity":"rare","border":"silver","marks":"f"},
       "25": {"card":"Mer Man","border":"silver"},
       "66": {"card":"Mother Kangaroo","border":"silver"},
       "93": {"card":"Mountain"},
@@ -106622,6 +106626,8 @@
       "434": {"card":"_____-o-saurus","marks":"frb"}
     },
     "UNH": {
+      "2": {"card":"AWOL","border":"silver"},
+      "2★": {"card":"AWOL","border":"silver"},
       "72": {"card":"Blast from the Past","rarity":"rare","border":"silver","marks":"o"},
       "72★": {"card":"Blast from the Past","rarity":"rare","border":"silver","marks":"o"},
       "50": {"card":"Bloodletter","border":"silver","marks":"f"},
