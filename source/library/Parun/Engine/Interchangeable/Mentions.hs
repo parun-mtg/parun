@@ -1562,6 +1562,8 @@ quantityNames asking x =
         -- compares, so no history.
         Quantity.RollTotalsThisTurn _ -> mempty
         Quantity.PermanentsDiedThisTurn -> history asking HistoryRead.Deaths
+        -- CR 405.1: what puts an object on the stack, a copy made by either.
+        Quantity.MostSourcesOnStack -> history asking HistoryRead.Casts <> history asking HistoryRead.AbilityUses
         Quantity.DamagePreventedThisWay -> prevention asking
         Quantity.CardsExiledWithSource -> exilePile asking <> exileTally asking
         Quantity.SpellsCastUsingThisTurn _ -> history asking HistoryRead.Casts
