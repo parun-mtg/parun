@@ -638,7 +638,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ filter_ count onePer) -> joinSlots (filterSlotsOf filter_ : foldMap onePerSlotsOf onePer : fmap quantitySlots (Foldable.toList (HowMany.quantity count)))
   -- Many: the ref reads every member of the group to offer them.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count total onePer _ _ _ _ _ _) -> joinSlots (Map.singleton slot SlotArity.Many : filterSlotsOf filter_ : foldMap onePerSlotsOf onePer : fmap quantitySlots (Foldable.toList (HowMany.quantity count) <> totalCapQuantities total))
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ filter_ count) -> joinTwo (filterSlotsOf filter_) (quantitySlots count)
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard scope filter_ count) -> joinSlots [zoneScopeSlots scope, filterSlotsOf filter_, quantitySlots count]
   ObjectRef.OneAmong _ inner -> objectRefSlots inner
@@ -703,7 +703,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ count total _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ _ count _) -> Foldable.toList (HowMany.quantity count)
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ count total _ _ _ _ _ _ _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _) -> []
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _ _) -> []
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ _ count) -> [count]
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ count) -> [count]
   ObjectRef.OneAmong _ inner -> objectRefQuantities inner
@@ -746,7 +746,7 @@ objectRefPlayerRefs ref = case ref of
   -- (CR 700.3). No card observes this report; Parun.CardSpec's planted
   -- objectRefPlayerRefPositions pins it and ChosenPermanents'.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ _ _ _ _ chooser pileChooser _ _ _) -> chooser : Foldable.toList pileChooser
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _) -> []
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _ _) -> []
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ player _ _) -> [player]
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ _) -> []
   ObjectRef.OneAmong _ inner -> objectRefPlayerRefs inner
@@ -989,6 +989,7 @@ effectPlayerRefs effect = case effect of
   Effect.RollDie rollDie -> [RollDie.roller rollDie]
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
   Effect.ExileHandThenDraw -> []
+  Effect.MarkTracker {} -> []
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
   Effect.Note (NoteKind.InGame _ _) -> []
@@ -1235,6 +1236,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> quantitySlots quantity
   Effect.Venture {} -> Map.empty
   Effect.ExileHandThenDraw -> Map.empty
+  Effect.MarkTracker mark -> joinSlots (fmap quantitySlots (Foldable.toList mark))
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2132,6 +2134,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Venture {} -> True
   Effect.ExileHandThenDraw -> True
+  Effect.MarkTracker mark -> Foldable.all Quantity.slotsAreExhaustive mark
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2455,6 +2458,7 @@ hasRead wanted =
         Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Venture {} -> False
         Effect.ExileHandThenDraw -> False
+        Effect.MarkTracker mark -> Foldable.any (Quantity.hasRead wanted) mark
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
         Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2793,6 +2797,7 @@ boundSlots effect = case effect of
   Effect.Venture {} -> Set.empty
   Effect.ExileHandThenDraw -> Set.empty
   Effect.Note {} -> Set.empty
+  Effect.MarkTracker {} -> Set.empty
   -- CR 701.38a: the objects tied for most votes. A word vote has one slot per
   -- word, holding its tally (CR 701.38b); a player vote one slot holding every
   -- player's tally.
@@ -3395,8 +3400,8 @@ objectRefObjects resolution gs ref = case ref of
   -- of the slot, so the sentence naming the matches and a later one naming the
   -- rest cannot see different groups. The group's mint order survives
   -- (CR 608.2f).
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) ->
-    matchingFromAmong resolution gs filter_ $
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_ first) ->
+    (if first then take 1 else id) . matchingFromAmong resolution gs filter_ $
       objectRefObjects resolution gs (ObjectRef.InSlot slot)
   -- LEFT STANDING it names nothing: baked as its grant applies
   -- (Resolve.Common.bakeAtGrant).
@@ -4183,6 +4188,7 @@ foreseen effect = case effect of
   Effect.MoveToZone {} -> Nothing
   Effect.NextDamageInstance {} -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.OfferCast {} -> Nothing
   Effect.OfferNamedCopy {} -> Nothing
   Effect.OfferNotedCopy {} -> Nothing

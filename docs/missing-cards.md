@@ -62,14 +62,12 @@ section 6 says what is out of scope and why.
 | Better Than One | ULST, UST | Impossible | People outside the game |  |
 | B.F.M. (Big Furry Monster) | UGL | Not yet | Two cards cast together as one spell and one 99/99 permanent | #16669 |
 | Bicycle Elemental | PF26 | Impossible | Whether letters spell a word, which the players settle |  |
-| B-I-N-G-O | ULST, UND, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Blacker Lotus | OLEP, SLD, UGL | Impossible | A physical act or object (the card torn up) |  |
 | Blue Ribbon | UNF | Impossible | People outside the game |  |
 | Blue Screen of Death | UNK | Impossible | A physical act or object (the seconds taken) |  |
 | Blufferfish | UNF | Impossible | What a player says, does, knows or is |  |
 | Blurry Beeble | UST | Impossible | What a player says, does, knows or is |  |
 | Blurry Visionary | MB2 | Impossible | A physical act or object (two cards in one sleeve) |  |
-| B.O.B. (Bevy of Beebles) | ULST, UND | Not yet | A planeswalker whose loyalty is a count of tokens | #16634 |
 | Bog Humbugs | HHO | Impossible | What a player says, does, knows or is |  |
 | Boltfire | MB2 | Not yet | Flashforward, an alternative cost from exile alone, the spell put on the bottom of the library whenever it leaves the stack | #16673 |
 | Bone Rattler | CMB1, CMB2 | Impossible | Token cards, both token and card, put into a graveyard |  |
@@ -80,7 +78,6 @@ section 6 says what is out of scope and why.
 | "Brims" Barone, Midway Mobster | UNF | Impossible | What a player says, does, knows or is |  |
 | Bronze Calendar | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Brushstroke Paintermage | UNH | Not yet | A card's artist, and changing it | #16625 |
-| Bucket List | CMB1, CMB2 | Not yet | Counters on a tracker list, no object, one for each of five card types | #16663 |
 | Bureaucracy | UGL | Impossible | What a player says, does, knows or is |  |
 | Bursting Beebles | UNH | Not yet | A card's artist | #16625 |
 | Byode, Inverse Sun | PH21 | Impossible | Which universe a card is from |  |
@@ -151,7 +148,6 @@ section 6 says what is out of scope and why.
 | Draw Team Lines | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Drawn Together | UNH | Not yet | A card's artist | #16625 |
 | Drive to Work | UNK | Impossible | What a player says, does, knows or is (a story told) |  |
-| Duelists' Convocation International | MB2 | Not yet | A written-down number whose digits are crossed out one by one | #16673 |
 | Dumb Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Educated Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | Eggnogger's 'Stache | HHO | Impossible | What a player says, does, knows or is |  |
@@ -297,7 +293,6 @@ section 6 says what is out of scope and why.
 | Magik, Illyana Rasputin // Darkchild, Demon Uncaged | MDD | Not yet | Its release: the set is not out yet |  |
 | Man of Measure | UNH | Impossible | What a player says, does, knows or is |  |
 | Mana Flair | UNH | Not yet | A card's artist | #16625 |
-| Map to Lorthos's Temple | MB2 | Not yet | Three objectives checked off on the card itself, and what happens once all are | #16691 |
 | Marchesa's Surprise Party | MB2 | Not yet | A secret mission, chosen before the game, revealed as its condition is met, the card then turned face down | #16691 |
 | Mark Ritual | UNK | Impossible | A physical act or object (a signature on the card) |  |
 | Maro's Gone Nuts | CMB1, CMB2 | Not yet | Every effect that doubles quadruples | #16678 |
@@ -375,10 +370,8 @@ section 6 says what is out of scope and why.
 | Pithing Spyglass | CMB1, CMB2 | Not yet | Naming a keyword or an ability word, and removing its abilities from every card in every zone | #16678 |
 | Plant a Sapling // Fully-Grown Treefolk | MB2 | Impossible | A physical act or object (a card turned over in its sleeve) |  |
 | Plate Spinning | UNF | Impossible | A physical act or object |  |
-| Playtest Wish | UNK | Not yet | Whether a card is a playtest card, which neither card data nor a filter records (Fear of the Unknown on #16714 wants the same) | #16727 |
 | Plundered Statue | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Pointy Finger of Doom | UND, UNH | Impossible | A physical act or object |  |
-| Polis the Planeshifter | UNK | Not yet | A random plane of the reference, whose abilities a permanent has, and its chaos ability run by an effect | #16727 |
 | Prismatic Wardrobe | UGL | Impossible | What a player says, does, knows or is |  |
 | Proposal | PCEL | Impossible | What a player says, does, knows or is |  |
 | Punctuate | UNH | Not yet | The punctuation marks in a text box | #16682 |
@@ -502,7 +495,6 @@ section 6 says what is out of scope and why.
 | The Clever Magician | UNK | Impossible | What a player says, does, knows or is (a rule the players agree to) |  |
 | The Collector | UNK | Impossible | A physical act or object (signatures) |  |
 | The Commander Recommender | UNK | Impossible | The players' surroundings or belongings (another deck brought) |  |
-| The Companion of the Wilds | UNK | Not yet | A companion whose deck is of two sets and playtest cards, castable from outside the game | #16727 |
 | The Convention Enthusiast | UNK | Impossible | The players' surroundings or belongings (other games' cards) |  |
 | The Darkhold | MDD | Not yet | Its release: the set is not out yet |  |
 | The Destined | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -606,7 +598,6 @@ section 6 says what is out of scope and why.
 | Water Gun Balloon Game | UND, UNF, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Weaponized Scrap | CMB1, CMB2 | Impossible | Upgrade, a card that moves onto a permanent without entering and stays joined to it |  |
 | Wet Willie of the Damned | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
-| Whammy Burn | CMB1, CMB2 | Not yet | A whammy deck, and revealing cards one at a time until its owner stops | #16678 |
 | Wheel of Not Ideal | UNK | Not yet | A library passed to the next player, who draws from it | #16731 |
 | Whimsy | PAST | Impossible | Random effects no published list names |  |
 | Windmill Farm | OUNK | Impossible | A physical act or object |  |
@@ -627,6 +618,5 @@ section 6 says what is out of scope and why.
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
 | Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zone of Flame | MB2 | Not yet | An Aura enchanting a zone | #16691 |
-| Zyym, Mesmeric Lord | CMB1, CMB2 | Not yet | An opponent orders their hand and reveals it one card at a time until you say stop | #16678 |
 | \_\_\_\_\_ | UNH | Not yet | A name that becomes any, at any time and from any zone | #16682 |
 | \_\_\_\_\_\_ | UNK | Impossible | What a player says, does, knows or is |  |

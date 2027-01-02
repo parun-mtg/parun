@@ -22,6 +22,7 @@ import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Cause as Cause
+import qualified Parun.Types.ChaosCause as ChaosCause
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.CoinFlipped as CoinFlipped
@@ -263,7 +264,7 @@ data GameEvent
   | -- | CR 701.32b / 312.5 / 701.31b: a player turned the top card of a side deck face up off it.
     TurnedUpOffDeck TurnedUpOffDeck.TurnedUpOffDeck
   | -- | CR 311.7: chaos ensued, for this plane card where it ensued for a particular object.
-    ChaosEnsued (Maybe ObjectId.ObjectId)
+    ChaosEnsued ChaosCause.ChaosCause
   | -- | CR 732.1a: day became night or night became day, naming the one gained; never the first.
     DaytimeChanged Daytime.Daytime
   | -- | A game began: after CR 103.7's starting plane is set, before CR 103.8's first turn.

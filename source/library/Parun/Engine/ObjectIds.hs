@@ -288,6 +288,7 @@ response f answer = case answer of
   Response.ChoseLibraryEnd _ -> pure answer
   Response.ArrangedLibraryArrivals _ -> pure answer
   Response.ArrangedLibraryCards _ -> pure answer
+  Response.ArrangedHandCards _ -> pure answer
   Response.ArrangedGraveyardCards _ -> pure answer
   Response.ChoseMutateSide _ -> pure answer
   Response.ChoseSide _ -> pure answer
@@ -361,8 +362,8 @@ freeCast f (FreeCast.MkFreeCast spells price instead amount from onlyNth limit a
   (\spells' instead' -> FreeCast.MkFreeCast spells' price instead' amount from onlyNth limit asThoughFlash) <$> criterion f spells <*> traverse (component f) instead
 
 castFromZone :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> CastFromZone.CastFromZone -> f CastFromZone.CastFromZone
-castFromZone f (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly) =
-  (\matching' additionalCosts' -> CastFromZone.MkCastFromZone from matching' limit verb pool additionalCosts' reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly)
+castFromZone f (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly intoCommanderGames) =
+  (\matching' additionalCosts' -> CastFromZone.MkCastFromZone from matching' limit verb pool additionalCosts' reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly intoCommanderGames)
     <$> criterion f matching
     <*> traverse (component f) additionalCosts
 

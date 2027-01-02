@@ -156,7 +156,8 @@ discardableCards pid gs =
 -- 901.12c). data/scenarios/planechase's "CR 901.12c Talon Gates lets the planar
 -- controller's teammate suspend a card" proves the teammate's.
 --
--- Unprinted: such an action on anything but a plane, which this does not read;
+-- Unprinted: such an action printed on anything but a plane, which this does
+-- not read;
 -- Parun.EffectLintSpec's "only a plane grants a sorcery-timed special action"
 -- keeps it out of card data.
 --
@@ -168,7 +169,10 @@ sorcerySpeedGrants pid gs =
       isSorcerySpeed action = case action of
         SpecialAction.PerformAsASorcery _ -> True
         _ -> False
-   in if Turn.sorcerySpeedWindow pid gs then filter grantsIt (Planechase.faceUp gs) else []
+      -- A permanent with a plane's abilities, its controller being the "you"
+      -- (polis-the-planeshifter-suspends-a-card-with-talon-gates).
+      lentTo oid = Foldable.any isSorcerySpeed (Projection.chosenCardActions oid gs) && Projection.controllerOf oid gs == Just pid && Foldable.any isSorcerySpeed (Projection.specialActionsOf oid gs)
+   in if Turn.sorcerySpeedWindow pid gs then filter grantsIt (Planechase.faceUp gs) <> filter lentTo (Set.toAscList (GameState.battlefield gs)) else []
 
 -- The card a play or a cast takes, the only actions a stand-in for a card
 -- outside the game (Event.offerOutside) is offered for.

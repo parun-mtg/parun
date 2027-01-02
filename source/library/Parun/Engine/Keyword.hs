@@ -1062,7 +1062,7 @@ expansionOf keyword = case keyword of
         -- 702.34a.
         KeywordExpansion.replacements = const []
       }
-  Keyword.Companion _ -> mempty
+  Keyword.Companion {} -> mempty
   Keyword.Foretell _ ->
     mempty
       { -- CR 702.143a grants the card in a hand CR 116.2h's special action and
@@ -2393,7 +2393,7 @@ numberOf keyword = case keyword of
   Keyword.Afterlife n -> Just n
   Keyword.Tribute n -> Just n
   Keyword.Renown n -> Just n
-  Keyword.Companion _ -> Nothing
+  Keyword.Companion {} -> Nothing
   Keyword.Equip _ -> Nothing
   Keyword.Fortify _ -> Nothing
   Keyword.AuraSwap _ -> Nothing
@@ -4846,7 +4846,7 @@ functionsOnBattlefield keyword = case keyword of
   -- which functions outside the game (CR 702.139a), and HiddenAgenda and
   -- DoubleAgenda, as its card is put into the command zone (CR 702.106a / 702.106f).
   Keyword.ChooseABackground -> False
-  Keyword.Companion _ -> False
+  Keyword.Companion {} -> False
   Keyword.DoctorsCompanion -> False
   Keyword.HiddenAgenda -> False
   Keyword.DoubleAgenda -> False
@@ -5053,7 +5053,7 @@ withoutQualities gone quality = case quality of
 -- silently answer Nothing.
 familyOf :: Keyword.Keyword -> Maybe KeywordFamily.KeywordFamily
 familyOf keyword = case keyword of
-  Keyword.Companion _ -> Just KeywordFamily.Companion
+  Keyword.Companion {} -> Just KeywordFamily.Companion
   -- CR 702.6a's "equip abilities" drops the cost (Parun.ActivateSpec's "Equip"
   -- group).
   Keyword.Equip _ -> Just KeywordFamily.Equip
@@ -7522,7 +7522,7 @@ cascade =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match)),
+            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match False)),
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
@@ -7601,7 +7601,7 @@ ripple n =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source))),
+            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source) False)),
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,

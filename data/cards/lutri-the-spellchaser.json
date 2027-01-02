@@ -8,12 +8,14 @@
         {
           "type": "Companion",
           "value": {
-            "type": "DifferentNames",
-            "value": {
-              "type": "Not",
+            "condition": {
+              "type": "DifferentNames",
               "value": {
-                "type": "HasCardType",
-                "value": "Land"
+                "type": "Not",
+                "value": {
+                  "type": "HasCardType",
+                  "value": "Land"
+                }
               }
             }
           }

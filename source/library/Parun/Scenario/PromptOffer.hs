@@ -538,6 +538,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseReducedCost _ _ source costs -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList costs)
   -- CR 401.4 / 608.2c: from the top inward.
   Prompt.ArrangeLibraryCards _ _ cards -> listing namer "order" Nothing [] (fmap (object namer) cards)
+  Prompt.ArrangeHandCards _ _ cards -> listing namer "order" Nothing [] (fmap (object namer) cards)
   -- CR 401.4 / 608.2c: from the end they arrive at inward.
   Prompt.ArrangeLibraryArrivals _ _ end cards -> listing namer "order" Nothing [("end", Reply.encode (Reply.viaCodec Codec.LibraryPosition.codec) namer end)] (fmap (object namer) cards)
   -- CR 613.7m: the first named stamped earliest.

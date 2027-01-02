@@ -175,7 +175,7 @@ relinquished person who =
       held e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just chosenSlot}
         _ -> e
-      others = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = slot, EachCardFromAmong.filter = Filter.Not (Filter.IsBound chosenSlot)}
+      others = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = slot, EachCardFromAmong.filter = Filter.Not (Filter.IsBound chosenSlot), EachCardFromAmong.first = False}
       -- Where the rest go, or that the one chosen is all that is kept.
       dealt pick rest = case rest of
         Just zone -> [held (Move.moving Zone.Library Nothing (LibraryPlacement.RandomOrder LibraryPosition.Top) (picks pick)), lay zone others]
@@ -203,7 +203,7 @@ sorted person who =
   let slot = SlotName.MkSlotName (Text.pack "found")
       stays = (SearchDestination.Reveal, Map.empty)
       shown _ _ shuffling number = Grammar.partial (const (Just stays)) (\d -> Monad.guard (d == stays)) (Grammar.choice (Monad.guard (shuffling == Own && number == Oracle.Filter.Singular) *> [Grammar.word " and reveal it"]))
-      laid zone status f = case Move.moving zone Nothing LibraryPlacement.defaultValue (ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = slot, EachCardFromAmong.filter = f}) of
+      laid zone status f = case Move.moving zone Nothing LibraryPlacement.defaultValue (ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = slot, EachCardFromAmong.filter = f, EachCardFromAmong.first = False}) of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.tapped = status}}
         e -> e
       make (e, (status, f)) = case e of

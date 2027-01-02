@@ -4,7 +4,6 @@
 -- (CR 114), or a stand-in the loop may divert.
 module Parun.Engine.Event.Mint where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
@@ -15,7 +14,6 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Card as Card.Type
@@ -25,10 +23,8 @@ import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -133,18 +129,6 @@ outsideSnapshotOf :: PlayerId.PlayerId -> CardName.CardName -> PrintingId.Printi
 outsideSnapshotOf pid name printingId gs =
   let (oid, board) = mintOutside pid printingId gs
    in Copy.copiedSnapshot oid board {GameState.objects = Map.adjust (\o -> o {Object.face = Just name}) oid (GameState.objects board)}
-
--- | CR 108.1: the reference card of this name, interned, provided the filter
--- admits it.
-admittedReferenceCard :: Filter.Type.Filter Keyword.Type.Keyword -> Maybe Integer -> CardName.CardName -> Game.Type.Game (Maybe PrintingId.PrintingId)
-admittedReferenceCard predicate amount answer = do
-  found <- Game.lookUpCard answer
-  g <- State.get
-  pure $ do
-    printingId <- found
-    card <- Game.cardOfPrinting printingId g
-    Monad.guard (Projection.referenceAdmits (Game.teams g) amount predicate card)
-    Just printingId
 
 -- Alchemy's conjure keyword action: create the given card out of nothing and
 -- put it into the conjuring player's zone. DIGITAL-ONLY, so there is no rule to

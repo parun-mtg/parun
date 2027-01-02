@@ -1,0 +1,343 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Whammy Burn",
+      "oracleText": "Shuffle your whammy deck, then reveal cards from the top of your whammy deck until you reveal an Island or choose to stop. Then, if no Islands were revealed this way, Whammy Burn deals X damage to any target, where X is the number of cards revealed. (A whammy deck consists of a Plains, Island, Swamp, Mountain, and Forest.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Conjure",
+                    "value": {
+                      "also": [
+                        {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "name": "Island",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Island"
+                                      ],
+                                      "supertypes": [
+                                        "Basic"
+                                      ],
+                                      "types": [
+                                        "Land"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "name": "Swamp",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Swamp"
+                                      ],
+                                      "supertypes": [
+                                        "Basic"
+                                      ],
+                                      "types": [
+                                        "Land"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "name": "Mountain",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Mountain"
+                                      ],
+                                      "supertypes": [
+                                        "Basic"
+                                      ],
+                                      "types": [
+                                        "Land"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "name": "Forest",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Forest"
+                                      ],
+                                      "supertypes": [
+                                        "Basic"
+                                      ],
+                                      "types": [
+                                        "Land"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "cards": {
+                        "type": "Written",
+                        "value": [
+                          {
+                            "faces": [
+                              {
+                                "name": "Plains",
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Plains"
+                                  ],
+                                  "supertypes": [
+                                    "Basic"
+                                  ],
+                                  "types": [
+                                    "Land"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "destination": {
+                        "type": "Command"
+                      },
+                      "slot": "deck"
+                    }
+                  },
+                  {
+                    "type": "Arrange",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "deck"
+                      },
+                      "selection": "AtRandom",
+                      "slot": "deck"
+                    }
+                  },
+                  {
+                    "type": "Repeat",
+                    "value": {
+                      "across": [
+                        "revealed"
+                      ],
+                      "again": {
+                        "type": "AskPlayer",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      },
+                      "body": [
+                        {
+                          "type": "Reveal",
+                          "value": {
+                            "ref": {
+                              "type": "EachCardFromAmong",
+                              "value": {
+                                "filter": {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsBound",
+                                    "value": "earlier"
+                                  }
+                                },
+                                "first": true,
+                                "slot": "deck"
+                              }
+                            },
+                            "slot": "revealed"
+                          }
+                        }
+                      ],
+                      "gate": {
+                        "type": "Compares",
+                        "value": {
+                          "comparison": "Exactly",
+                          "measured": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasSubtype",
+                                "value": "Island"
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "revealed"
+                              }
+                            }
+                          },
+                          "threshold": {
+                            "type": "Literal",
+                            "value": 0
+                          }
+                        }
+                      },
+                      "ifAgain": [
+                        {
+                          "type": "BindObjects",
+                          "value": {
+                            "objects": {
+                              "type": "AllOf",
+                              "value": [
+                                {
+                                  "type": "InSlot",
+                                  "value": "earlier"
+                                },
+                                {
+                                  "type": "InSlot",
+                                  "value": "revealed"
+                                }
+                              ]
+                            },
+                            "slot": "earlier"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "Exactly",
+                    "measured": {
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Members"
+                        },
+                        "filter": {
+                          "type": "HasSubtype",
+                          "value": "Island"
+                        },
+                        "scope": {
+                          "type": "OverBound",
+                          "value": "revealed"
+                        }
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 0
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "DealDamage",
+                    "value": {
+                      "parts": [
+                        {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "revealed"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "RemoveFromGame",
+                    "value": {
+                      "type": "Objects",
+                      "value": {
+                        "type": "InSlot",
+                        "value": "deck"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "pool": {
+                  "type": "AnyTarget"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

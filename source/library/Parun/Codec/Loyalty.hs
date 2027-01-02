@@ -14,10 +14,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Literal" Common.natural Loyalty.Literal (\x -> case x of Loyalty.Literal y -> Just y; _ -> Nothing),
-      Arm.nullary "Variable" Loyalty.Variable
+      Arm.nullary "Variable" Loyalty.Variable,
+      Arm.nullary "Star" Loyalty.Star
     ]
 
 tagOf :: Loyalty.Loyalty -> String
 tagOf x = case x of
   Loyalty.Literal {} -> "Literal"
   Loyalty.Variable {} -> "Variable"
+  Loyalty.Star {} -> "Star"

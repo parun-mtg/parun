@@ -146,6 +146,7 @@ data PromptKind
   | ChooseLibraryEnd
   | ArrangeLibraryArrivals
   | ArrangeLibraryCards
+  | ArrangeHandCards
   | ArrangeGraveyardCards
   | ChooseModes
   | ChooseCopyTarget

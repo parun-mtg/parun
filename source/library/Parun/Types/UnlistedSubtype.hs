@@ -17,14 +17,16 @@ data UnlistedSubtype
   | -- The battle types.
     ControlPoint -- Occupation of Kulrath
   | -- The enchantment types.
-    Realm -- Immersturm Battlefield
+    Quest -- Map to Lorthos's Temple
+  | Realm -- Immersturm Battlefield
   | -- The land types.
     Barnyard -- Blustering Barnyard
   | Cloud -- Barry's Land
   | Omenpath -- Omenpath to Naya
   | Ulamogs -- Processing Plant
   | -- The planeswalker types.
-    Deb -- Deb Thomas
+    Bob -- B.O.B. (Bevy of Beebles)
+  | Deb -- Deb Thomas
   | DungeonType -- Dungeon Master
   | Duck -- Personal Decoy
   | Inzerva -- Inzerva, Master of Insights
@@ -107,11 +109,13 @@ word subtype = case subtype of
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
   ControlPoint -> Text.pack "Control Point"
+  Quest -> Text.pack "Quest"
   Realm -> Text.pack "Realm"
   Barnyard -> Text.pack "Barnyard"
   Cloud -> Text.pack "Cloud"
   Omenpath -> Text.pack "Omenpath"
   Ulamogs -> Text.pack "Ulamog's"
+  Bob -> Text.pack "B.O.B."
   Deb -> Text.pack "Deb"
   DungeonType -> Text.pack "Dungeon"
   Duck -> Text.pack "Duck"
@@ -192,11 +196,13 @@ cardTypes subtype = case subtype of
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
   ControlPoint -> Set.singleton CardType.Battle
+  Quest -> Set.singleton CardType.Enchantment
   Realm -> Set.singleton CardType.Enchantment
   Barnyard -> Set.singleton CardType.Land
   Cloud -> Set.singleton CardType.Land
   Omenpath -> Set.singleton CardType.Land
   Ulamogs -> Set.singleton CardType.Land
+  Bob -> Set.singleton CardType.Planeswalker
   Deb -> Set.singleton CardType.Planeswalker
   DungeonType -> Set.singleton CardType.Planeswalker
   Duck -> Set.singleton CardType.Planeswalker
