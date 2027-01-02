@@ -161,8 +161,8 @@ data Modification ability
     AddNamesMatching (Filter.Filter Keyword.Keyword)
   | -- | Layer 3, CR 613.1c / 612.6: has the full text of the top card of a graveyard.
     HasFullText (FullText.FullText ability)
-  | -- | Layer 3, CR 612.8: has only this name.
-    SetName NameSource.NameSource
+  | -- | Layer 3, CR 613.1c / 612.8: has only this name, or has it beside its others.
+    SetName ChangeMode.ChangeMode NameSource.NameSource
   | -- | Layer 3, CR 123.6 / 612.9: a name sticker's word in its names; no card authors it.
     InsertNameWords NameInsertion.NameInsertion
   | -- | Layer 3, CR 612.1: each of its names loses its first letter (NameWords.deleteInitial).

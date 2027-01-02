@@ -39,8 +39,11 @@
             {
               "type": "SetName",
               "value": {
-                "type": "Printed",
-                "value": "Sol Ring"
+                "mode": "Replace",
+                "name": {
+                  "type": "Printed",
+                  "value": "Sol Ring"
+                }
               }
             },
             {

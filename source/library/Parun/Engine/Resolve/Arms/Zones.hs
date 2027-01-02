@@ -200,8 +200,8 @@ import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RepeatPicks as RepeatPicks
 import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
@@ -552,6 +552,10 @@ exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
 -- group). The no-host and self-host halves are regression fences, as is judging
 -- the entering card as the resolving controller's.
 --
+-- Where `one` is a card held outside the game (Event.holdFound), which is no
+-- zone (CR 400.11), it is brought in where `other` was, and `other` is put
+-- outside the game (the scenarios named wizened-arbiter-*).
+--
 -- Implementation-defined: a library card from neither end of its library, which
 -- LibraryPosition cannot name, sends the other card to the bottom. CR 701.12d
 -- names no position, and no printed card exchanges with a card inside a
@@ -590,17 +594,19 @@ exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZone
                   Relocation.under = if to == Zone.Battlefield then Just (Resolution.controller resolution) else Nothing
                 }
           ownerOf oid = fmap Object.owner (Game.lookupObject oid before)
+          -- `a` stands for a card outside the game, its zone a placeholder.
+          outside = Map.member a (GameState.outsideFinds before)
       case ListUtils.nubOrd others of
         [b]
           | a /= b,
             Common.exchangeable b before,
             Just zoneA <- zoneOf a,
             Just zoneB <- zoneOf b,
-            zoneA /= zoneB,
+            zoneA /= zoneB || outside,
             ownerOf a == ownerOf b -> do
               seeds <- (,) <$> entering a b <*> entering b a
               case seeds of
-                (Just seedA, Just seedB) -> Event.simultaneously (move a b zoneB seedA >> Monad.void (move b a zoneA seedB))
+                (Just seedA, Just seedB) -> Event.simultaneously (move a b zoneB seedA >> if outside then Event.putOutside b else Monad.void (move b a zoneA seedB))
                 _ -> pure ()
         _ -> pure ()
     _ -> pure ()
@@ -706,7 +712,7 @@ shuffle leftOut resolution ref = do
   gs <- State.get
   Foldable.for_ (Common.apnapPlayersOf ref resolution gs) (Event.shuffleLibraryExcept leftOut)
 
-offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
+offerCastArm :: (Runner.Runner -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
 offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving targeting slot) = do
   -- Named here, so offerCast takes the objects and never the reference
   -- (CR 608.2g). Asked, since CR 608.2d's choice may name the card.
@@ -1009,7 +1015,7 @@ healArm resolution ref =
               Foldable.foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects resolution gs ref)
           }
 
-forEach :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> (Maybe GameState.GameState -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Resolution.Resolution -> SlotName.SlotName -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEach :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> (Maybe GameState.GameState -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Runner.Runner -> Resolution.Resolution -> SlotName.SlotName -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes loopOrder) = do
   -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then
   -- fixed, so the body can neither shorten the batch nor add to it.
@@ -1320,7 +1326,7 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
 --
 -- What the body binds is rescoped per number and joined across them as the loop
 -- ends (cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks).
-forEachNumber :: Settle.Settle -> (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Resolution.Resolution -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEachNumber :: Settle.Settle -> (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Runner.Runner -> Resolution.Resolution -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEachNumber settle applyLoopBody numberOffers announce runSubgame resolution chosen (ForEachNumber.MkForEachNumber upTo slot body gate individually) = do
   gs0 <- State.get
   let viewOf = Slots.effectViewOf resolution gs0
@@ -1384,7 +1390,7 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolution c
 -- Unprinted: a pay gate whose payer is not the chooser, whom the payer would
 -- overrule; Parun.EffectLintSpec's "no pay-gated Repeat asks a chooser other
 -- than its payer" keeps it out of card data.
-repeatArm :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+repeatArm :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 repeatArm applyLoopBody gatePaid runSubgame resolution chosen (Repeat.MkRepeat again body ifDone gate otherChooser ifAgain payGate across) = do
   gs0 <- State.get
   let rescope = Common.rescopeRun (Resolution.resolving resolution) (foldMap Slots.boundSlots (body <> ifDone)) gs0
@@ -1445,7 +1451,7 @@ afterRun resolution bound gs =
 --
 -- Unprinted: two discovers binding one slot in one resolution, where a second
 -- walk that ran the library out would leave the first's card bound.
-discover :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discover.Type.Discover -> Game.Type.Game ()
+discover :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discover.Type.Discover -> Game.Type.Game ()
 discover applyLoopBody runSubgame resolution chosen (Discover.Type.MkDiscover ref quantity mSlot) = do
   gs0 <- State.get
   Foldable.for_ (Common.apnapPlayersOf ref resolution gs0) $ \discoverer -> do
@@ -1484,7 +1490,7 @@ discover applyLoopBody runSubgame resolution chosen (Discover.Type.MkDiscover re
 --
 -- CR 104.4b: runs that ask nobody anything are counted, and a process that
 -- reaches the limit is a loop of mandatory actions (Departure.checkAfterRun).
-repeatIf :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RepeatIf.RepeatIf (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+repeatIf :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RepeatIf.RepeatIf (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 repeatIf applyLoopBody runSubgame resolution chosen (RepeatIf.MkRepeatIf process condition ifHolds across) = do
   let bound = foldMap Slots.boundSlots (process <> ifHolds)
   gs0 <- State.get
@@ -1539,9 +1545,12 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
       -- write drewFromEmpty.
       --
       -- Every amount is read off the same pre-effect `gs`, so a seat drawing
-      -- first cannot change what a later seat draws.
+      -- first cannot change what a later seat draws. Summed, as gainLife's are,
+      -- for a seat named twice:
+      -- data/scenarios/cleaver-blow-paid-three-times-destroys-your-own-black-four-drop.json
       instructed =
-        Map.fromList
+        Map.fromListWith
+          (+)
           ( do
               pid <- named
               Just n <- [Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity]
@@ -1926,7 +1935,7 @@ clash resolution payload = do
 -- the exiled batch before the cast decision. The row's SOURCE is the move's, so
 -- its Filter is read in the row's context and the prompt names the row's
 -- permanent; `resolving` stays the cascade ability, where the batch is bound.
-asYouCascade :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
+asYouCascade :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
 asYouCascade applyOneEffect runSubgame resolution chosen slot = do
   gs <- State.get
   Foldable.for_ (PlayerEffect.cascadeActions (Resolution.controller resolution) gs) $ \(rowSource, criterion) ->

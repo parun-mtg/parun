@@ -822,12 +822,14 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.WouldDestroy {} -> True
   Filter.Type.IsBound {} -> False
   Filter.Type.IsTarget {} -> False
+  Filter.Type.AmountBound {} -> False
   Filter.Type.CouldBeTargetedBy {} -> False
   Filter.Type.ControllerRelatesToBound {} -> False
   Filter.Type.HasChosenName {} -> False
   Filter.Type.HasChosenColor {} -> False
   Filter.Type.HasChosenSubtype {} -> False
   Filter.Type.HasChosenCardType {} -> False
+  Filter.Type.HasChosenWatermark -> False
   Filter.Type.Noted {} -> False
   Filter.Type.IsExiledWithSource {} -> False
   Filter.Type.IsLastExiledWithSource {} -> False
@@ -1224,6 +1226,14 @@ isTargetStrays value = case value of
 -- Does this face ask IsTarget where no announcement stamps the targets?
 isTargetOffends :: CardSpec.Surveyed -> Bool
 isTargetOffends = (/= 0) . CardSpec.surveyedWalk isTargetTag isTargetStrays
+
+-- Does this face ask AmountBound anywhere but in its own spell's target slots?
+amountBoundOffends :: CardSpec.Surveyed -> Bool
+amountBoundOffends card =
+  let tag = Text.pack "AmountBound"
+      slots = Modal.allTargetSlots (Face.spell (CardSpec.surveyedFace card))
+      aimed slot = maybe 0 (jsonAtoms tag . atomJson) (TargetSlot.filter slot)
+   in CardSpec.surveyedAtoms tag card /= Foldable.sum (fmap aimed slots)
 
 -- The CR 202.3 computed-bound operand's tag, spelled once.
 enclosingAmountTag :: Text.Text
@@ -1823,6 +1833,7 @@ writesColors quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.Watermark -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
 writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1837,6 +1848,7 @@ writesSubtype quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.Watermark -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
 writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1851,6 +1863,7 @@ writesCardType quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.Watermark -> False
 
 -- Whether a choice of this quality answers NameHasChosenLetter,
 -- writesColors' twin. A number is a letter's position only where Letter wrote it.
@@ -1866,11 +1879,26 @@ writesLetter quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.Watermark -> False
 
 -- CR 607.2d's chosen letter in the source-framed positions, where
 -- Filter.Context.sourceChosenNumbers is filled.
 nameHasChosenLetterCounts :: CardSpec.Surveyed -> (Int, Int)
 nameHasChosenLetterCounts = chosenValueCounts sourceFramed writesLetter nameHasChosenLetterTag
+
+-- CR 607.2d's chosen-watermark tag, spelled once.
+hasChosenWatermarkTag :: Text.Text
+hasChosenWatermarkTag = Text.pack "HasChosenWatermark"
+
+-- Whether a choice of this quality answers HasChosenWatermark, writesColors'
+-- twin.
+writesWatermark :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
+writesWatermark = (== ChosenQuality.Watermark)
+
+-- CR 607.2d's chosen watermark in the source-framed positions, where
+-- Filter.Context.sourceChosenWatermark is filled.
+hasChosenWatermarkCounts :: CardSpec.Surveyed -> (Int, Int)
+hasChosenWatermarkCounts = chosenValueCounts sourceFramed writesWatermark hasChosenWatermarkTag
 
 -- CR 105.2's chosen colour is answerable only where Filter.Context.sourceChosenColors
 -- is filled: every source-framed position (sourceFramed), plus a static grant's
@@ -2086,6 +2114,7 @@ pooledAtom atom = case atom of
           Trait.NameWord -> False
           Trait.NameInitial -> False
           Trait.Attacked -> False
+          Trait.Watermark -> False
      in framedPool && pooledTrait
   _ -> False
 
@@ -3542,6 +3571,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atom is in an admitted position"
       framedNameCounts
       [ ("Exterminator Magmarch", 2), -- its intervening if's count and its loop's ref
+        ("Xantcha, Contains Multitudes", 4), -- its four ObjectRefs, against the name its choice bound
         ("Diviner of Fates", 1), -- its seek's ObjectRef, CardType against its discarded cards
         ("Circadian Struggle", 1), -- its seek's ObjectRef, Color at AnyPermanent
         ("Harness the Storm", 1), -- its trigger's target slot
@@ -5187,6 +5217,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let planted = (S.combinedFace piker) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.Not Filter.Type.IsTarget)) Regenerability.Regenerable Nothing Nothing Nothing)))}
     Spec.assertBool s (isTargetOffends (CardSpec.survey planted)) "the same atom in an effect's filter is an offence"
+  -- Filter.AmountBound is a passage a payment drops from what a spell targets
+  -- (CR 601.2c). A filter stored past its resolution would need it baked first
+  -- (Parun.Engine.Filter.bakeBound).
+  Spec.it s "CR 601.2c no card asks AmountBound outside its spell's target slots" $ do
+    Spec.assertEqWith s "no card asks AmountBound elsewhere" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any amountBoundOffends . snd) pool)) []
+    blow <- S.printingOf s registry "Cleaver Blow"
+    Spec.assertEqWith s "Cleaver Blow asks it thrice" (jsonAtoms (Text.pack "AmountBound") (CardSpec.encodeFace (S.combinedFace blow))) 3
+    let planted = (S.combinedFace blow) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.AmountBound (SlotName.MkSlotName (Text.pack "thatOptionalCost1")))) Regenerability.Regenerable Nothing Nothing Nothing)))}
+    Spec.assertBool s (amountBoundOffends (CardSpec.survey planted)) "the same atom in an effect's filter is an offence"
   -- CR 115.10a's Filter.IsBound is unanswerable in CR 400.11c's wish filter,
   -- whose candidates are printed faces rather than objects in the game. See
   -- isBoundOffends for the two offences.
@@ -5654,7 +5693,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- and Parun.Engine.Ring's emblem write them, and this keeps that true.
   Spec.it s "CR 702.134a / 702.60a / 702.78a no card compares against the source outside the positions that fill it" $ do
     let ofSource = Value.String (String.MkString (Text.pack "OfSource"))
-        needles = ofSource : fmap (\trait -> atomJson (Filter.Type.Shares trait Anchor.Source)) [Trait.Name, Trait.Color, Trait.Sector, Trait.CreatureType, Trait.Attacked]
+        sameWatermark = atomJson (Filter.Type.Shares Trait.Watermark Anchor.Source)
+        needles = ofSource : fmap (\trait -> atomJson (Filter.Type.Shares trait Anchor.Source)) [Trait.Name, Trait.Color, Trait.Sector, Trait.CreatureType, Trait.Attacked, Trait.Watermark]
         encoded = CardSpec.surveyedEncoding
         pairwise e needle c = Foldable.sum (fmap (occurrences needle . atomJson) (Foldable.concatMap pairwiseFilters (Face.combatRestrictions (CardSpec.surveyedFace c)))) + evasionBlockerAtoms needle e
         pairwiseFilters r = case r of
@@ -5731,9 +5771,20 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 PlayerEffect.ModifyCost modifier <- fmap PlayerStaticAbility.effect (Face.playerAbilities (CardSpec.surveyedFace c))
                 pure (occurrences needle (atomJson (CostModifier.matching modifier)))
             )
+        -- CR 106.6's restriction, where Parun.Engine.Mana.admitsUnder fills the
+        -- watermark, and nothing else of the source, off the mana unit.
+        inManaRestrictions needle c =
+          if needle /= sameWatermark
+            then 0
+            else
+              Foldable.sum
+                ( do
+                    (CardSpec.ManaRestrictionFramed, f) <- CardSpec.surveyedFilters c
+                    pure (occurrences needle (atomJson f))
+                )
         -- `e` is the face's encoding, made once however many needles read it.
         admittedIn e needle c = (pairwise e needle c, wishFilterAtoms needle e, triggerConditionAtoms needle e, inSlots needle c, inPayments needle c, inModifications needle c, inRulesStatics needle c, inSearches needle c, inCostModifiers needle c, inInterveningIfs needle c)
-        outsideIn e needle c = let (p, w, t, i, a, l, r, h, m, v) = admittedIn e needle c in occurrences needle e - p - w - t - i - a - l - r - h - m - v
+        outsideIn e needle c = let (p, w, t, i, a, l, r, h, m, v) = admittedIn e needle c in occurrences needle e - p - w - t - i - a - l - r - h - m - v - inManaRestrictions needle c
         admitted needle c = admittedIn (encoded c) needle c
         outside needle c = outsideIn (encoded c) needle c
         strays c = let e = encoded c in filter (\needle -> CardSpec.surveyedMayHold needle c && outsideIn e needle c /= 0) needles
@@ -5796,6 +5847,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 ]
             }
     Spec.assertEqWith s "a planted atom is seen" (zipWith (\needle atom -> outside needle (CardSpec.survey (planted atom))) needles atoms) [1, 1, 1, 1]
+    base <- S.printingOf s registry "Secret Base"
+    Spec.assertEqWith s "Secret Base's is in a mana restriction, and a planted one is seen" (fmap (outside sameWatermark . CardSpec.survey) [S.combinedFace base, planted (Filter.Type.Shares Trait.Watermark Anchor.Source)]) [0, 1]
   -- CR 120.1: what the SOURCE dealt is answerable only where
   -- Parun.Engine.Projection.withCharacteristicsOf fills it; empty inside the CR
   -- 613 layer fold and a bare Filter.contextFor, so a card's affected set would
@@ -7144,7 +7197,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.enchant = [TargetSlot.required Pool.Permanents (Just buried)]}
             ),
             ( "CR 201.4a's own restriction on the choosing effect",
-              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing)] Map.empty}
+              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing Nothing)] Map.empty}
             ),
             -- THE counter-example to the ObjectRef position accepted below, and
             -- the reason StandingHostFramed is a constructor of its own (#3320):
@@ -7287,11 +7340,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- asking ability's SOURCE supplies its choice, and a silent False elsewhere.
   -- See chosenValueCounts for the positions and chosenValueOffends for the two
   -- offences.
-  Spec.it s "CR 607.2d no card asks HasChosenColor, HasChosenSubtype, HasChosenCardType or NameHasChosenLetter outside an admitted position" $ do
+  Spec.it s "CR 607.2d no card asks HasChosenColor, HasChosenSubtype, HasChosenCardType, HasChosenWatermark or NameHasChosenLetter outside an admitted position" $ do
     let offends faces =
           Foldable.any (chosenValueOffends hasChosenColorCounts hasChosenColorTag) faces
             || Foldable.any (chosenValueOffends hasChosenSubtypeCounts hasChosenSubtypeTag) faces
             || Foldable.any (chosenValueOffends hasChosenCardTypeCounts hasChosenCardTypeTag) faces
+            || Foldable.any (chosenValueOffends hasChosenWatermarkCounts hasChosenWatermarkTag) faces
             || Foldable.any (chosenValueOffends nameHasChosenLetterCounts nameHasChosenLetterTag) faces
     Spec.assertEqWith s "the atoms sit only where the source's choice is supplied" (fmap (S.nameOf . Printing.card . fst) (filter (offends . snd) pool)) []
     -- NOT vacuous: a card per admitted position is ACCEPTED rather than skipped,
@@ -7308,6 +7362,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pillar of Origins", hasChosenSubtypeCounts, "a mana restriction", (1, 0)),
         ("Umori, the Collector", hasChosenCardTypeCounts, "a player effect's cost change", (1, 0)),
         ("Serra's Emissary", hasChosenCardTypeCounts, "a player's and a static grant's protection quality", (2, 0)),
+        ("Stamp of Approval", hasChosenWatermarkCounts, "an affected set", (1, 0)),
         ("Throne of Eldraine", hasChosenColorCounts, "a mana restriction", (1, 0)),
         ("Kindred Discovery", hasChosenSubtypeCounts, "two trigger conditions", (2, 0)),
         ("Brass Herald", hasChosenSubtypeCounts, "an affected set and a resolution's own filter", (2, 0)),
@@ -7375,7 +7430,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- The rejecting direction, for both atoms: each buried under all three
   -- combinators and planted in a spell's positions, which cannot answer, then
   -- in source-framed ones, which can.
-  Spec.it s "the lint itself catches HasChosenColor, HasChosenSubtype, HasChosenCardType and NameHasChosenLetter outside an admitted position" $ do
+  Spec.it s "the lint itself catches HasChosenColor, HasChosenSubtype, HasChosenCardType, HasChosenWatermark and NameHasChosenLetter outside an admitted position" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let base = S.combinedFace piker
@@ -7430,6 +7485,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
+        (Filter.Type.HasChosenWatermark, ChosenQuality.Watermark, hasChosenWatermarkCounts, hasChosenWatermarkTag),
         (Filter.Type.NameHasChosenLetter LetterPlace.AtStart, ChosenQuality.Letter ChoiceOrdinal.First Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do

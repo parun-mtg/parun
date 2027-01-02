@@ -14,6 +14,8 @@ data UnlistedSubtype
   | Nail -- The Countess of Counterspells' token
   | Note -- Saheeli, Poet's Muse's token
   | Scrap -- The Crafter's token
+  | -- The battle types.
+    ControlPoint -- Occupation of Kulrath
   | -- The enchantment types.
     Realm -- Immersturm Battlefield
   | -- The land types.
@@ -51,6 +53,7 @@ data UnlistedSubtype
   | Cow -- Krazy Kow
   | Critter -- Critter, Behind the Camera
   | Cyborg -- Rules Lawyer
+  | Deer -- Druid of the Sacred Beaker
   | Die -- Pippa, Duchess of Dice's token
   | Donkey -- Grek the Ogre's token
   | Elves -- Elvish Impersonators
@@ -102,6 +105,7 @@ word subtype = case subtype of
   Nail -> Text.pack "Nail"
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
+  ControlPoint -> Text.pack "Control Point"
   Realm -> Text.pack "Realm"
   Barnyard -> Text.pack "Barnyard"
   Cloud -> Text.pack "Cloud"
@@ -134,6 +138,7 @@ word subtype = case subtype of
   Cow -> Text.pack "Cow"
   Critter -> Text.pack "Critter"
   Cyborg -> Text.pack "Cyborg"
+  Deer -> Text.pack "Deer"
   Die -> Text.pack "Die"
   Donkey -> Text.pack "Donkey"
   Elves -> Text.pack "Elves"
@@ -184,6 +189,7 @@ cardTypes subtype = case subtype of
   Nail -> Set.singleton CardType.Artifact
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
+  ControlPoint -> Set.singleton CardType.Battle
   Realm -> Set.singleton CardType.Enchantment
   Barnyard -> Set.singleton CardType.Land
   Cloud -> Set.singleton CardType.Land
@@ -216,6 +222,7 @@ cardTypes subtype = case subtype of
   Cow -> Set.fromList [CardType.Creature, CardType.Kindred]
   Critter -> Set.fromList [CardType.Creature, CardType.Kindred]
   Cyborg -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Deer -> Set.fromList [CardType.Creature, CardType.Kindred]
   Die -> Set.fromList [CardType.Creature, CardType.Kindred]
   Donkey -> Set.fromList [CardType.Creature, CardType.Kindred]
   Elves -> Set.fromList [CardType.Creature, CardType.Kindred]

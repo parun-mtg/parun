@@ -284,7 +284,7 @@ layer m = case m of
   Modification.MoveTextBoxes _ -> Layer.Text
   Modification.HasExiledTextBoxes -> Layer.Text
   Modification.AddNamesMatching _ -> Layer.Text
-  Modification.SetName _ -> Layer.Text
+  Modification.SetName {} -> Layer.Text
   Modification.InsertNameWords _ -> Layer.Text
   Modification.DeleteNameInitial -> Layer.Text
   Modification.HasFullText _ -> Layer.Text
@@ -994,14 +994,18 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           let matching = Map.keysSet (Map.filter (\face -> Filter.matches context (View.viewOfCard face) f) (Game.referenceFaces gs))
               referenced = Map.findWithDefault Set.empty f (Bookkeeping.referenceNames (GameState.bookkeeping gs))
            in pc {PC.names = Set.unions [matching, referenced, PC.names pc]}
-        -- CR 612.8. The chosen name is the source's, an unchosen source setting
-        -- nothing.
-        Modification.SetName naming -> case naming of
-          NameSource.Printed named -> pc {PC.names = Set.singleton named}
-          NameSource.Nameless -> pc {PC.names = Set.empty}
-          NameSource.Chosen -> case fmap (Set.unions . Map.elems) (Game.currentChoice Chosen.Names src gs) of
-            Just named | not (Set.null named) -> pc {PC.names = named}
-            _ -> pc
+        -- CR 612.8 where it replaces; beside the others, as CR 612.7's are
+        -- (docs/decisions/whether-a-permanent-that-has-the-chosen-name-keeps-its-own.md).
+        -- The chosen name is the source's, an unchosen source changing nothing.
+        Modification.SetName mode naming ->
+          let given = case naming of
+                NameSource.Printed named -> Just (Set.singleton named)
+                NameSource.Nameless -> Just Set.empty
+                NameSource.Chosen -> Monad.mfilter (not . Set.null) (fmap (Set.unions . Map.elems) (Game.currentChoice Chosen.Names src gs))
+              withNames new = case mode of
+                ChangeMode.Replace -> new
+                ChangeMode.InAddition -> Set.union new (PC.names pc)
+           in maybe pc (\new -> pc {PC.names = withNames new}) given
         -- CR 123.6b-c / 612.9: the sticker's word after the first @k@ words of
         -- each name the fold has reached
         -- (docs/decisions/where-a-name-stickers-word-goes-in-an-object-with-several-names.md),
@@ -1336,7 +1340,7 @@ cardTypesAfter m types = case m of
   Modification.MoveTextBoxes _ -> types
   Modification.HasExiledTextBoxes -> types
   Modification.AddNamesMatching _ -> types
-  Modification.SetName _ -> types
+  Modification.SetName {} -> types
   Modification.InsertNameWords _ -> types
   Modification.DeleteNameInitial -> types
   -- CR 612.6 does write the type line, but off a card this function cannot
@@ -1374,10 +1378,10 @@ movedTextBoxes src m objs gs =
                 TextBox.acquisition = maybe (Game.acquisitionOf oid gs) (TextBox.acquisition . snd) (Game.textBoxOn oid gs),
                 TextBox.text = printedTextOf oid gs,
                 TextBox.wordChanges = PC.wordChanges pc,
-                TextBox.marks = Maybe.fromMaybe (View.printedTextMarks oid gs) (View.textMarksOf oid pc gs),
+                TextBox.printed = Maybe.fromMaybe (View.ownTextBoxPrint oid gs) (View.textBoxPrintOf oid pc gs),
                 TextBox.beside = False
               }
-      emptied box = box {TextBox.text = View.noCharacteristics, TextBox.wordChanges = [], TextBox.marks = Set.empty}
+      emptied box = box {TextBox.text = View.noCharacteristics, TextBox.wordChanges = [], TextBox.printed = mempty}
       -- The word changes go into the text, which later ones reach as part of one
       -- text box.
       joining box = box {TextBox.text = Foldable.foldl' (\p swap -> applyWordSwaps [swap] p) (TextBox.text box) (TextBox.wordChanges box), TextBox.wordChanges = [], TextBox.beside = True}
@@ -2214,6 +2218,7 @@ withCharacteristicsFrom view object gs context =
       Filter.sourceCounters = Filter.counters <$> view,
       Filter.sourceColors = foldMap Filter.colors view,
       Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
+      Filter.sourceWatermarks = foldMap Filter.watermarks view,
       Filter.sourceNames = foldMap Filter.names view,
       Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
       Filter.sourceAttacked = foldMap Filter.attackTargets view,
@@ -2611,10 +2616,10 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.AddNamesMatching _ -> Just m
         -- CR 608.2h: the name chosen as the effect resolves, and nothing stored
         -- where none was.
-        Modification.SetName NameSource.Chosen -> case fmap (Set.toList . Set.unions . Map.elems) (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition announcedOn source gs source) source gs) of
-          Just [named] -> Just (Modification.SetName (NameSource.Printed named))
+        Modification.SetName mode NameSource.Chosen -> case fmap (Set.toList . Set.unions . Map.elems) (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition announcedOn source gs source) source gs) of
+          Just [named] -> Just (Modification.SetName mode (NameSource.Printed named))
           _ -> Nothing
-        Modification.SetName _ -> Just m
+        Modification.SetName {} -> Just m
         Modification.InsertNameWords _ -> Just m
         Modification.DeleteNameInitial -> Just m
         -- The extra text's own quantities are its own, as GainAbility's are.
@@ -2688,7 +2693,7 @@ quantitiesOf m = case m of
   Modification.MoveTextBoxes _ -> []
   Modification.HasExiledTextBoxes -> []
   Modification.AddNamesMatching _ -> []
-  Modification.SetName _ -> []
+  Modification.SetName {} -> []
   Modification.InsertNameWords _ -> []
   Modification.DeleteNameInitial -> []
   Modification.HasFullText _ -> []
@@ -2712,7 +2717,7 @@ quantitiesOf m = case m of
 referenceQuery :: Modification.Modification ability -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)
 referenceQuery m = case m of
   Modification.AddNamesMatching f -> Just f
-  Modification.SetName _ -> Nothing
+  Modification.SetName {} -> Nothing
   Modification.InsertNameWords _ -> Nothing
   Modification.DeleteNameInitial -> Nothing
   Modification.HasFullText _ -> Nothing
@@ -2856,7 +2861,7 @@ setsLandSubtype m = case m of
   Modification.MoveTextBoxes _ -> False
   Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   Modification.DeleteNameInitial -> False
   Modification.HasFullText _ -> False
@@ -4434,7 +4439,7 @@ removesAbilities m = case m of
   Modification.MoveTextBoxes _ -> False
   Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   Modification.DeleteNameInitial -> False
   -- False: the abilities a static ability generates are gathered off the
@@ -5238,6 +5243,8 @@ traitReads trait = case trait of
   Trait.ManaValue -> Set.empty
   -- IsAttackingPlaneswalker's, and likewise a regression fence.
   Trait.Attacked -> Set.fromList [Controller, Types]
+  -- Filter.Printed's reason.
+  Trait.Watermark -> Set.empty
 
 -- Which aspects a Filter reads. Exhaustive on purpose, not over
 -- Parun.Engine.Children: a new arm reading a projected characteristic must be
@@ -5304,6 +5311,7 @@ filterReads f = case f of
   -- An IDENTITY, IsObject's reason.
   Filter.Type.IsBound _ -> Set.empty
   Filter.Type.IsTarget -> Set.empty
+  Filter.Type.AmountBound _ -> Set.empty
   -- Never in a layer effect's filter (CR 603.4's lint).
   Filter.Type.CouldBeTargetedBy _ -> Set.empty
   -- The CANDIDATE's controller: the bound object's, or its HOST's under
@@ -5321,6 +5329,8 @@ filterReads f = case f of
   Filter.Type.HasChosenSubtype _ -> Set.singleton Subtypes
   -- The chosen half arrives on the Context.
   Filter.Type.HasChosenCardType _ -> Set.singleton Types
+  -- Printed's reason.
+  Filter.Type.HasChosenWatermark -> Set.empty
   Filter.Type.IsExiledWithSource _ -> Set.empty
   Filter.Type.IsLastExiledWithSource -> Set.empty
   Filter.Type.IsChosenObject -> Set.empty
@@ -5657,6 +5667,7 @@ filterReadsPeers f = case f of
   Filter.Type.TargetsPlayer _ -> False
   Filter.Type.IsBound _ -> False
   Filter.Type.IsTarget -> False
+  Filter.Type.AmountBound _ -> False
   Filter.Type.CouldBeTargetedBy _ -> False
   -- The bound object's controller, and under Hop.Host its HOST's, arrive on the
   -- Context.
@@ -5668,6 +5679,7 @@ filterReadsPeers f = case f of
   Filter.Type.Noted _ -> False
   Filter.Type.HasChosenSubtype _ -> False
   Filter.Type.HasChosenCardType _ -> False
+  Filter.Type.HasChosenWatermark -> False
   Filter.Type.IsExiledWithSource _ -> False
   Filter.Type.IsLastExiledWithSource -> False
   Filter.Type.IsChosenObject -> False
@@ -5864,7 +5876,7 @@ modificationWrites m = case m of
   -- PC.names, which no Aspect covers: dependency is within a layer (CR 613.8a),
   -- and no layer-3 effect's affected set reads a name.
   Modification.AddNamesMatching _ -> Set.empty
-  Modification.SetName _ -> Set.empty
+  Modification.SetName {} -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
   Modification.DeleteNameInitial -> Set.empty
   -- CR 612.6 writes the whole card. Not Controller, which is layer 2's.
@@ -5972,7 +5984,7 @@ modificationReads m = case m of
   Modification.HasExiledTextBoxes -> Set.empty
   -- Its filter is put to card faces outside the fold, never to this object.
   Modification.AddNamesMatching _ -> Set.empty
-  Modification.SetName _ -> Set.empty
+  Modification.SetName {} -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
   Modification.DeleteNameInitial -> Set.empty
   -- Reads a graveyard card's copiable values, never this object.
@@ -7081,7 +7093,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             Just k -> Map.findWithDefault False k decided2
                           inOrder = effectUnits (List.sortOn (\c -> (gOrder c, gTimestamp c)) (filter applies reached))
                        in (Foldable.foldl' (applyUnit bounded (const Nothing) oid) seeded inOrder, (decided2, walked))
-            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (stampPrinted (Foldable.foldl' applyLayer (View.withAnnouncedX oid gs (seedOf oid gs), (Map.empty, Nothing)) throughDefining)) setting)) fromModify
+            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (stampPrinted (Foldable.foldl' applyLayer (View.withSplicedKeywords oid gs (View.withAnnouncedX oid gs (seedOf oid gs)), (Map.empty, Nothing)) throughDefining)) setting)) fromModify
          in (finish oid gs folded, decisions)
    in forObject
 
@@ -8190,7 +8202,7 @@ grantsKeywordWhere p m = case m of
   Modification.MoveTextBoxes _ -> True
   Modification.HasExiledTextBoxes -> True
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   Modification.DeleteNameInitial -> False
   -- CR 612.6 copies whatever keywords the top card prints, which are asked
@@ -8276,7 +8288,7 @@ grantsMintingType m = case m of
   Modification.MoveTextBoxes _ -> False
   Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   Modification.DeleteNameInitial -> False
   -- Writes whatever type line the top card prints, which this function cannot
@@ -8388,7 +8400,7 @@ grantsAbilityWhere p m = case m of
   Modification.MoveTextBoxes _ -> False
   Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   Modification.DeleteNameInitial -> False
   -- The extra text is the one quoted ability this arm hands out.

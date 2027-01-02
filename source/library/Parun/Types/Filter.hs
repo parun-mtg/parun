@@ -176,6 +176,8 @@ data Filter keyword
     -- In a damage recipient's qualifier, a target of the damage's source as it
     -- dealt it.
     IsTarget
+  | -- | CR 601.2b: the number bound at this slot is one or more, whatever the candidate.
+    AmountBound SlotName.SlotName
   | -- | CR 115.1 / 707.10e: the slot's spell or ability could have it as its every target.
     CouldBeTargetedBy SlotName.SlotName
   | -- | CR 110.2: its controller relates thus to the slot's player, or its object's controller.
@@ -202,6 +204,8 @@ data Filter keyword
     HasChosenSubtype ChoiceReading.ChoiceReading
   | -- | CR 205.2a: it has the card type the source chose at this ordinal; False where none is.
     HasChosenCardType ChoiceOrdinal.ChoiceOrdinal
+  | -- | CR 607.2d: its printing has the watermark the source chose (ObjectChoices.watermark); False where none is.
+    HasChosenWatermark
   | -- | CR 607.2a / 607.2b: it is a card in exile in one of the source's linked piles.
     IsExiledWithSource ExiledPile.ExiledPile
   | -- | CR 607.2a: it is the last card exiled with the source, as baked onto a mana unit.

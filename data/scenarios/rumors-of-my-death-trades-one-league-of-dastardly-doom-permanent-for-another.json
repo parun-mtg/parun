@@ -1,0 +1,233 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "\"Rumors of My Death . . .\"",
+            "label": "rumors",
+            "printing": {
+              "number": "65",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Snickering Squirrel",
+            "label": "squirrel",
+            "printing": {
+              "number": "68",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Cogmentor",
+            "label": "cog",
+            "printing": {
+              "number": "143",
+              "set": "UST"
+            }
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Inhumaniac",
+            "label": "inhumaniac",
+            "printing": {
+              "number": "59",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Curious Killbot",
+            "label": "killbot",
+            "printing": {
+              "number": "145a",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Super-Duper Death Ray",
+            "label": "ray",
+            "printing": {
+              "number": "97",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Cogmentor",
+            "label": "buried",
+            "printing": {
+              "number": "143",
+              "set": "UST"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "BCCC",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "\"Rumors of My Death . . .\" exiles a League of Dastardly Doom permanent as a cost and returns such a permanent card from the graveyard",
+  "note": "Only the Squirrel and the enchantment itself may pay, and only the Inhumaniac and the Killbot be returned: Super-Duper Death Ray is no permanent card, and neither Cogmentor is of the League.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$rumors"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseExiles",
+          "with": [
+            "$cog"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExiles",
+          "with": [
+            "$squirrel"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Snickering Squirrel",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseCardInGraveyard",
+          "with": "$ray"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseCardInGraveyard",
+          "with": "$buried"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardInGraveyard",
+          "with": "$killbot"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Curious Killbot",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Inhumaniac",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

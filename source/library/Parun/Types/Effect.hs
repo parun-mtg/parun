@@ -2,6 +2,7 @@
 
 module Parun.Types.Effect where
 
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.AddPhases as AddPhases
@@ -23,6 +24,7 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.Bolster as Bolster
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -77,6 +79,7 @@ import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -102,6 +105,7 @@ import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.Phase as Phase
@@ -261,6 +265,10 @@ data Effect card ability
     ExchangeCardZones ExchangeCardZones.ExchangeCardZones
   | -- | CR 108.3 / 407.3: a player becomes the owner of the named objects.
     SetOwner SetOwner.SetOwner
+  | -- | CR 108.3b: give an opponent a card you own from outside the game, where it stays.
+    GiveFromOutsideTheGame GiveFromOutsideTheGame.GiveFromOutsideTheGame
+  | -- | CR 702.139a: add a card of each of these names as a companion of the controller's.
+    AddCompanions (NonEmpty.NonEmpty CardName.CardName)
   | -- | CR 701.12a / 108.3: the objects two refs name trade owners.
     ExchangeOwnership ExchangeOwnership.ExchangeOwnership
   | -- | CR 119.5: the players named each gain or lose life to end up with this total.
@@ -367,7 +375,7 @@ data Effect card ability
   | -- | Each object's controller puts it to the left or right of the source (Problematic Volcano).
     ChooseSides ObjectRef.ObjectRef
   | -- | CR 702.95a: pair the source with the permanent named, if CR 702.95c and CR 702.95d allow.
-    Pair ObjectRef.ObjectRef
+    Pair Pair.Pair
   | -- | CR 502.3: the permanents named don't untap in their controller's next untap step or steps.
     DoesNotUntapNext DoesNotUntapNext.DoesNotUntapNext
   | -- | CR 502.3: return those named to hand in your next untap step, whoever controls them.
@@ -521,6 +529,8 @@ data Effect card ability
     Airbend ObjectRef.ObjectRef
   | -- | CR 701.72a / 701.72b: assimilate the objects the ObjectRef names.
     Assimilate ObjectRef.ObjectRef
+  | -- | CR 608.1: the spells the ObjectRef names resolve now, within this resolution.
+    ResolveSpell ObjectRef.ObjectRef
   | -- | CR 701.54a: the Ring tempts the resolving controller.
     TemptWithTheRing
   | -- | CR 701.51b: the resolving controller opens an Attraction.

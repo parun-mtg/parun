@@ -291,9 +291,9 @@ data Object = MkObject
     -- Written as the ability is put on the stack, so a countered instance still
     -- counts.
     chosenModes :: Map.Map (Acquisition.Acquisition, StackedAbility.StackedAbility) (Map.Map ModeIndex.ModeIndex (Set.Set ModeChoice.ModeChoice)),
-    -- | CR 702.95b: the creature it is paired with, and whose soulbond ability paired them.
+    -- | CR 702.95b: the permanent it is paired with, and whose soulbond ability paired them.
     --
-    -- Stored on both creatures: only Parun.Engine.Soulbond may write it.
+    -- Stored on both permanents: only Parun.Engine.Soulbond may write it.
     paired :: Maybe Pairing.Pairing,
     -- | A conjured duplicate's or a specialized card's own copiable values, beneath any copy stamp; kept across CR 400.7.
     duplicate :: Maybe ProjectedCharacteristics.ProjectedCharacteristics,

@@ -18,7 +18,7 @@ data PrintingEntry = MkPrintingEntry
     -- | CR 718.1: the numbers it lights, empty for every card but an Attraction.
     lights :: Set.Set Natural.Natural,
     border :: PrintingBorder.PrintingBorder,
-    -- | MTGJSON's name for its watermark, "mirran"; Nothing for none.
+    -- | MTGJSON's name for its watermark, "mirran", a set's symbol being "set"; Nothing for none.
     watermark :: Maybe Text.Text,
     marks :: Set.Set PrintingMark.PrintingMark,
     -- | The year it was released, where that isn't its set's (SetEntry.released).

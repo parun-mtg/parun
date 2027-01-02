@@ -15,6 +15,7 @@ import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.ControlTrigger as ControlTrigger
+import qualified Parun.Types.CostAnsweredTrigger as CostAnsweredTrigger
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CrewRole as CrewRole
@@ -186,6 +187,8 @@ data TriggerCondition
     PlayerCommitsCrime PlayerRelation.PlayerRelation
   | -- | CR 700.14: a player expended N.
     PlayerExpends PlayerExpends.PlayerExpends
+  | -- | CR 118.12 / 508.1h / 601.2f: a player paid, or did not pay, a cost an effect asked.
+    CostAnswered CostAnsweredTrigger.CostAnsweredTrigger
   | -- | CR 311.7: chaos ensued.
     ChaosEnsues
   | -- | CR 732.1a: day became night or night became day, or only the one that ends thus.

@@ -12,10 +12,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Put" PlayerRelation.codec CounterMotion.Put (\x -> case x of CounterMotion.Put y -> Just y; _ -> Nothing),
-      Arm.optionalPayload "Removed" PlayerRelation.codec CounterMotion.Removed (\x -> case x of CounterMotion.Removed y -> Just y; _ -> Nothing)
+      Arm.optionalPayload "Removed" PlayerRelation.codec CounterMotion.Removed (\x -> case x of CounterMotion.Removed y -> Just y; _ -> Nothing),
+      Arm.payload "TakenOff" PlayerRelation.codec CounterMotion.TakenOff (\x -> case x of CounterMotion.TakenOff y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: CounterMotion.CounterMotion -> String
 tagOf x = case x of
   CounterMotion.Put {} -> "Put"
   CounterMotion.Removed {} -> "Removed"
+  CounterMotion.TakenOff {} -> "TakenOff"

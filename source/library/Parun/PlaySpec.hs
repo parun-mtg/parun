@@ -155,7 +155,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "a run of one player's draws is told as one" $ do
     gs <- started s registry
-    let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False (ObjectId.MkObjectId 1)))
+    let drew pid n = LoggedEvent.logged (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False (ObjectId.MkObjectId 1)))
         view = PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
     Spec.assertEqWith s "told" (filter (Text.isInfixOf (Text.pack " draws ")) (told view)) [Text.pack "Player 2 draws 2 cards.", Text.pack "Player 1 draws a card.", Text.pack "Player 2 draws a card."]
 
@@ -186,7 +186,7 @@ spec s registry = Spec.describe s "Play" $ do
         answer p = case p of
           Prompt.DeclareMulligan _ pid offer | pid == S.alice && MulliganOffer.taken offer < 2 -> MulliganDecision.Mulligan
           _ -> S.castAnswer p
-        gs = snd (Engine.runGamePure answer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup))
+        gs = snd (Engine.runGamePure answer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup))
     Spec.assertEqWith
       s
       "told to Player 2"
@@ -209,7 +209,7 @@ spec s registry = Spec.describe s "Play" $ do
   Spec.it s "CR 103.5 a goldfish game's opening hand is told as one draw before the first turn" $ do
     matchup <- BotSpec.bears s registry
     let alone = NonEmpty.head matchup :| []
-        gs = snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst alone)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) alone))
+        gs = snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst alone)) (Setup.newGame (Resolve.performHandAction Engine.runner) alone))
     Spec.assertEqWith
       s
       "logged for Player 1"
@@ -230,7 +230,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "read first in turn 1" (snd (Log.unseen Wording.unnamed Map.empty begun)) (take 5 (snd (Log.unseen Wording.unnamed Map.empty opening)) <> drawn)
 
   Spec.it s "CR 104.3a a log read past where a player leaving takes the game back to tells what came instead" $ do
-    let entry n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n)
+    let entry n = LoggedEvent.logged (EventGroup.MkEventGroup n)
         drew pid = GameEvent.Drew (Drew.MkDrew pid 1 False (ObjectId.MkObjectId 1))
         viewed logged = (PlayerView.viewFor (Viewpoint.Seat S.alice) S.threePlayerGame) {PlayerView.Type.begun = True, PlayerView.Type.witnessed = logged}
         kept = [entry 0 (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice)), entry 1 (drew S.alice)]
@@ -243,7 +243,7 @@ spec s registry = Spec.describe s "Play" $ do
         answer p = case p of
           Prompt.DeclareMulligan _ pid offer | pid == S.alice && MulliganOffer.taken offer < 2 -> MulliganDecision.Mulligan
           _ -> S.castAnswer p
-        gs = snd (Engine.runGamePure answer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup))
+        gs = snd (Engine.runGamePure answer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup))
     Spec.assertEqWith
       s
       "logged for Player 1"
@@ -605,7 +605,7 @@ spec s registry = Spec.describe s "Play" $ do
 started :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 started s registry = do
   matchup <- BotSpec.bears s registry
-  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
+  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup)))
 
 -- The game these deck lists start, each seat keeping its first hand.
 dealtFrom :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry Identity.Identity -> Link.Dealt -> m GameState.GameState
@@ -614,14 +614,14 @@ dealtFrom s registry dealt = do
     Left problems -> Spec.assertFailure s (show problems)
     Right listed -> pure (DeckList.deck listed)
   let matchup = NonEmpty.zip (S.alice :| [S.bob]) decks
-  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
+  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup)))
 
 -- The game with these entries as its turn's log.
 witnessing :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> GameState.GameState
 witnessing logged gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.events = Seq.fromList logged}}
 
 inOneGroup :: [GameEvent.GameEvent] -> [LoggedEvent.LoggedEvent]
-inOneGroup = fmap (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0))
+inOneGroup = fmap (LoggedEvent.logged (EventGroup.MkEventGroup 0))
 
 -- Every entry the view says its seat witnessed, as sentences.
 told :: PlayerView.Type.PlayerView -> [Text.Text]

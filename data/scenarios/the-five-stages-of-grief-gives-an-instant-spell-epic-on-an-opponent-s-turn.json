@@ -1,0 +1,244 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "The Five Stages of Grief",
+            "counters": [
+              {
+                "key": {
+                  "type": "Lore"
+                },
+                "value": 4
+              }
+            ],
+            "label": "saga"
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain-1"
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain-2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          },
+          {
+            "card": "Shock",
+            "label": "shock"
+          }
+        ],
+        "library": [
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Wind Drake",
+            "label": "drake"
+          }
+        ],
+        "library": [
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DrawStep",
+    "turn": 3
+  },
+  "description": "CR 702.50a: the next spell cast, on an opponent's turn, is a Lightning Bolt with epic: its controller's upkeep copies it, with a new target, and they can cast no Shock",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$mountain-1",
+            null
+          ],
+          "object": "$bolt",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 17,
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 4
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$drake"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 5
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Wind Drake",
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "DrawStep",
+      "turn": 5
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 17,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "DrawStep",
+      "turn": 5
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $mountain-1",
+            "ActivateManaAbility $mountain-2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 5
+    }
+  ]
+}

@@ -699,7 +699,7 @@ pastTurn final gs = TurnRegisters.turnNumber (GameState.turn gs) > final
 -- playedThrough, stopping at the first ask on a board the predicate holds of.
 playedUntil :: (Monad m) => (GameState.GameState -> Bool) -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m GameState.GameState
 playedUntil stop observers answerer matchup = do
-  (_, begun) <- Engine.runGameAsked (Driver.ask observers answerer) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)
+  (_, begun) <- Engine.runGameAsked (Driver.ask observers answerer) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup)
   Driver.drive Program.foldProgramM observers answerer 100000 (pure . stop) begun
 
 -- playedThrough for seats that answer without a monad, each library shuffled
@@ -773,7 +773,7 @@ playLandAnswer p = case p of
           A.Plot {} -> False
           A.Foretell _ -> False
           A.Suspend _ -> False
-          A.PutCompanionIntoHand -> False
+          A.PutCompanionIntoHand _ -> False
           A.RollPlanarDie -> False
           A.RepeatPass -> False
           A.PassAhead -> False
@@ -926,7 +926,7 @@ withEffect oid m gs =
 -- the live loop's subgame runner, so a test that only wants a game set up does
 -- not have to reach into Parun.Engine.Resolve for it.
 performer :: HandActionPerformer.HandActionPerformer
-performer = Resolve.performHandAction Engine.playSubgame
+performer = Resolve.performHandAction Engine.runner
 
 -- Setup.newGame over `seated`, twenty of `card` a seat, answering every
 -- Prompt.RandomPlayer with its last candidate and recording each candidate
@@ -1323,7 +1323,7 @@ settleSba gs = runPure identityAnswer gs (Sba.checkStateBasedActions insteadOfLo
 -- What a replacement put in place of a loss, run inside a state-based action
 -- pass as the engine runs it (Sba.performStateBasedActions' `instead`).
 insteadOfLoss :: PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()
-insteadOfLoss = Resolve.runDamageRewriteEffect Engine.playSubgame
+insteadOfLoss = Resolve.runDamageRewriteEffect Engine.runner
 
 -- CR 104.2a/800.4a: one player leaves the game, run purely. The direct
 -- replacement for the pure `Departure.depart reason pid gs` -- that function is
@@ -1524,7 +1524,7 @@ withLastTurn events gs =
 -- for.
 afterCasting :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 afterCasting n gs =
-  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty)
+  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty False)
    in withLastTurn (TurnRegisters.events (GameState.turn (withEvents (List.genericReplicate n spell) gs))) gs
 
 -- A state whose unscanned event log is this list, in this order. It replaces
@@ -1540,7 +1540,7 @@ withEvents events gs =
   gs
     { GameState.turn =
         (GameState.turn gs)
-          { TurnRegisters.events = Seq.fromList (zipWith (\n event -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = event}) [0 ..] events),
+          { TurnRegisters.events = Seq.fromList (zipWith (\n event -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = event, LoggedEvent.audience = Nothing}) [0 ..] events),
             TurnRegisters.scannedThrough = 0,
             TurnRegisters.damageScannedThrough = 0
           },
@@ -1631,7 +1631,7 @@ addRegenShield oid gs =
             ActiveReplacement.condition = Nothing,
             ActiveReplacement.rider = Nothing,
             ActiveReplacement.slots = Map.empty,
-            ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
+            ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Nothing Acquisition.Own Nothing
           }
    in addReplacement active gs1
 
@@ -1655,7 +1655,7 @@ addPlayerEffect expiry scope effect controller gs =
         ActivePlayerEffect.MkActivePlayerEffect
           { ActivePlayerEffect.source = ObjectId.MkObjectId 998,
             ActivePlayerEffect.controller = controller,
-            ActivePlayerEffect.choices = SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.empty, SourceChoices.subtype = Nothing, SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
+            ActivePlayerEffect.choices = SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.empty, SourceChoices.subtype = Nothing, SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.watermark = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
             ActivePlayerEffect.timestamp = ts,
             ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
             ActivePlayerEffect.expiry = expiry,
@@ -1854,7 +1854,7 @@ isCastOf oid action = case action of
   A.Plot {} -> False
   A.Foretell _ -> False
   A.Suspend _ -> False
-  A.PutCompanionIntoHand -> False
+  A.PutCompanionIntoHand _ -> False
   A.RollPlanarDie -> False
   A.RepeatPass -> False
   A.PassAhead -> False
@@ -2066,7 +2066,7 @@ stubView table oid =
                 Filter.doubleFaced = False,
                 Filter.combined = False,
                 Filter.printing = Nothing,
-                Filter.textMarks = Nothing,
+                Filter.textBoxPrint = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,
                 Filter.ringBearerFor = Nothing,

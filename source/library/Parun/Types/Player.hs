@@ -8,10 +8,10 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Companion as Companion
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
-import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PrintingId as PrintingId
@@ -78,7 +78,7 @@ data Player = MkPlayer
     -- | CR 400.11 / 400.11a: this player's own cards outside the game, counted per printing.
     --
     -- A stock, unlike `dungeons`: Parun.Engine.Event.Outside.bringIn spends an
-    -- entry (CR 400.11b).
+    -- entry (CR 400.11b), and its giveOutside and putOutside add one.
     --
     -- NOT merged with `dungeons`: CR 309.2d forbids anything but venturing from
     -- bringing a dungeon card in, and Parun.Engine.Event.Outside.eligible would
@@ -88,6 +88,11 @@ data Player = MkPlayer
     -- GameState.outsideCopies), and a main game's cards as its subgame sees
     -- them (CR 730.4, GameState.outsideObjects).
     outsideTheGame :: Map.Map PrintingId.PrintingId Natural.Natural,
+    -- | CR 108.3b: the copies given this player outside the game this game, less those they gave.
+    --
+    -- Counted in `outsideTheGame` already: Parun.Engine.Setup.funnelBack tells
+    -- them from the cards a subgame brought in.
+    givenOutside :: Map.Map PrintingId.PrintingId Integer,
     -- | CR 123.2 / 123.2c: the sticker sheets this player brought, revealed.
     --
     -- Kept on the player because CR 728.1 and CR 730.2 rerun CR 103.2d's draw
@@ -129,17 +134,10 @@ data Player = MkPlayer
     -- A snapshot: in their sideboard or exiled before the game, written as each
     -- game begins (Parun.Engine.Setup.notePools).
     leftCardsOut :: Bool,
-    -- | CR 103.2b \/ 702.139a: the card this player revealed as their companion, if any.
+    -- | CR 103.2b \/ 702.139a: the card this player revealed as their companion, and any an effect added.
     --
-    -- An OutsideCard, since CR 400.11 gives it no object until CR 116.2g brings
-    -- it in. NOT taken out of `outsideTheGame` when it is chosen: CR 116.2g
-    -- spends it.
-    companion :: Maybe OutsideCard.OutsideCard,
-    -- | CR 116.2g: has this player already taken the companion special action this game?
-    --
-    -- `companion` is not cleared instead: a card that reads "your chosen
-    -- companion" still finds it.
-    companionTaken :: Bool,
+    -- NOT taken out of `outsideTheGame` when it is chosen: CR 116.2g spends it.
+    companions :: Seq.Seq Companion.Companion,
     -- | CR 404.3: whether this player arranges the cards put into their graveyard together.
     graveyardOrder :: GraveyardOrder.GraveyardOrder,
     -- | The Unstable FAQ: the sprocket this player's CRANK! counter is on.

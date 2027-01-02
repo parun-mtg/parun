@@ -43,7 +43,10 @@
                           "modification": {
                             "type": "SetName",
                             "value": {
-                              "type": "Chosen"
+                              "mode": "Replace",
+                              "name": {
+                                "type": "Chosen"
+                              }
                             }
                           },
                           "ref": {

@@ -222,8 +222,11 @@
                           "modification": {
                             "type": "SetName",
                             "value": {
-                              "type": "Printed",
-                              "value": "Mileva, the Stalwart"
+                              "mode": "Replace",
+                              "name": {
+                                "type": "Printed",
+                                "value": "Mileva, the Stalwart"
+                              }
                             }
                           },
                           "ref": {

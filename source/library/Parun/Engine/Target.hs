@@ -519,6 +519,7 @@ poolHeldLastKnown pool view =
         Pool.CardsInGraveyard _ -> False
         Pool.CardsInExile -> False
         Pool.CardsInAnte -> False
+        Pool.CardsInHand -> False
         -- The battlefield half; neither card half is a permanent.
         Pool.CardsInGraveyardAnd partner _ -> case partner of
           GraveyardPartner.BattlefieldCreatures -> hasType CardType.Creature
@@ -772,6 +773,8 @@ basePoolGiven pools context bindings pool =
         -- `piledOffer` narrows where the prompt is raised.
         Pool.CardsInExile -> exilePool pools
         Pool.CardsInAnte -> antePool pools
+        -- Whose depends on who is aiming, so it is no thunk of Pools.
+        Pool.CardsInHand -> foldMap (\pid -> Set.fromList (fmap Recipient.ToObject (Game.cardsIn Zone.Hand pid gs))) (Filter.perspective context)
         -- Built HERE rather than hoisted into Pools: the graveyard half is
         -- per-slot. The partner is the shared thunk.
         Pool.CardsInGraveyardAnd partner scope ->
@@ -1671,6 +1674,7 @@ scopeSlot pool = case pool of
   Pool.CardsInGraveyard scope -> zoneScopeSlot scope
   Pool.CardsInExile -> Nothing
   Pool.CardsInAnte -> Nothing
+  Pool.CardsInHand -> Nothing
   Pool.CardsInGraveyardAnd _ scope -> zoneScopeSlot scope
 
 -- The slot a ZoneScope names, if it names one.
@@ -3047,6 +3051,7 @@ bakePerPlayer name pid slot =
         Pool.PermanentsAnd _ -> pool
         Pool.CardsInExile -> pool
         Pool.CardsInAnte -> pool
+        Pool.CardsInHand -> pool
    in baked {TargetSlot.pool = bakePool (TargetSlot.pool baked), TargetSlot.perPlayer = Nothing}
 
 -- bakeSlots over a whole modal payload, for the caller that must bake BEFORE the

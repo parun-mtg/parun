@@ -419,6 +419,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.IsBound (SlotName.MkSlotName (Text.pack "looked")))
       " {\"type\":\"IsBound\",\"value\":\"looked\"} "
+  Spec.it s "AmountBound" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.AmountBound (SlotName.MkSlotName (Text.pack "thatOptionalCost1")))
+      " {\"type\":\"AmountBound\",\"value\":\"thatOptionalCost1\"} "
   Spec.it s "CouldProduceTypeOf" $
     CommonSpec.assertCodec
       s
@@ -516,6 +522,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasChosenCardType ChoiceOrdinal.First)
       " {\"type\":\"HasChosenCardType\"} "
+  Spec.it s "HasChosenWatermark" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Filter.HasChosenWatermark
+      " {\"type\":\"HasChosenWatermark\"} "
   Spec.it s "HasChosenCardType Third" $
     CommonSpec.assertCodec
       s
@@ -787,6 +799,11 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.CountersMovedThisTurn (CounterMotion.Removed Nothing) Nothing)
       " {\"type\":\"CountersMovedThisTurn\",\"value\":{\"motion\":{\"type\":\"Removed\"}}} "
+  Spec.it s "CountersMovedThisTurn refuses a motion counting damage" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"CountersMovedThisTurn\",\"value\":{\"motion\":{\"type\":\"TakenOff\",\"value\":\"You\"}}}")))
+      "no tally holds what damage took off"
   Spec.it s "DealtDamageTo" $
     CommonSpec.assertCodec
       s
@@ -1073,6 +1090,18 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.Printed (PrintedFact.Marked PrintingMark.Playtest))
       " {\"type\":\"Printed\",\"value\":{\"type\":\"Marked\",\"value\":\"Playtest\"}} "
+  Spec.it s "Printed, with a watermark" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.Watermarked (Just (Text.pack "boros"))))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"Watermarked\",\"value\":\"boros\"}} "
+  Spec.it s "Printed, with any watermark" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.Watermarked Nothing))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"Watermarked\"}} "
   Spec.it s "IsExiledFaceDown" $
     CommonSpec.assertCodec
       s

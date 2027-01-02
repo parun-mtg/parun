@@ -18,4 +18,6 @@ data PrintedFact
     Bordered PrintingBorder.PrintingBorder
   | -- | It bears this mark.
     Marked PrintingMark.PrintingMark
+  | -- | It has this watermark (PrintingEntry.watermark), or any for Nothing.
+    Watermarked (Maybe Text.Text)
   deriving (Eq, Ord, Show)
