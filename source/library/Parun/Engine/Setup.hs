@@ -193,6 +193,7 @@ gameWith settings order =
               Player.ringTemptations = 0,
               -- CR 702.179b.
               Player.speed = Nothing,
+              Player.coolness = 0,
               -- CR 702.131c / 702.195b.
               Player.designations = Set.empty,
               Player.commander = Set.empty,
@@ -314,6 +315,8 @@ blankGame match order active =
             TurnRegisters.couldAttackThisTurn = mempty,
             TurnRegisters.wouldCreateTokens = mempty,
             TurnRegisters.wouldDraw = mempty,
+            TurnRegisters.wayBehind = mempty,
+            TurnRegisters.mostOnStack = 0,
             TurnRegisters.activatedThisTurn = mempty,
             TurnRegisters.activationsThisTurn = mempty,
             TurnRegisters.castPermissionsUsedThisTurn = mempty,
@@ -1067,6 +1070,7 @@ resetPlayers settings seats stated lifeModifier players =
               Player.ringTemptations = 0,
               -- CR 702.179b.
               Player.speed = Nothing,
+              Player.coolness = 0,
               -- CR 702.131c / 702.195b.
               Player.designations = Set.empty,
               -- CR 903.8 counts casts "that game". Player.commander is

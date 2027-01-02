@@ -112,11 +112,11 @@ silent =
 type Happening = (Noun.Conjunct, TriggeringMove.TriggeringMove)
 
 triggering :: PlayerRelation.PlayerRelation -> Noun.Conjunct -> EntryTriggering.EntryTriggering -> Happening -> Bound
-triggering relation bearers times (entrants, move) = (relation, PlayerEffect.EntriesTrigger EntriesTrigger.MkEntriesTrigger {EntriesTrigger.entrants = entrants, EntriesTrigger.bearers = bearers, EntriesTrigger.move = move, EntriesTrigger.triggering = times})
+triggering relation bearers times (entrants, move) = (relation, PlayerEffect.EntriesTrigger EntriesTrigger.MkEntriesTrigger {EntriesTrigger.entrants = entrants, EntriesTrigger.bearers = bearers, EntriesTrigger.move = move, EntriesTrigger.triggering = times, EntriesTrigger.tapping = Nothing})
 
 untriggering :: Bound -> Maybe (PlayerRelation.PlayerRelation, Happening, Noun.Conjunct, EntryTriggering.EntryTriggering)
 untriggering (relation, effect) = case effect of
-  PlayerEffect.EntriesTrigger e -> Just (relation, (EntriesTrigger.entrants e, EntriesTrigger.move e), EntriesTrigger.bearers e, EntriesTrigger.triggering e)
+  PlayerEffect.EntriesTrigger e | Maybe.isNothing (EntriesTrigger.tapping e) -> Just (relation, (EntriesTrigger.entrants e, EntriesTrigger.move e), EntriesTrigger.bearers e, EntriesTrigger.triggering e)
   _ -> Nothing
 
 -- | "A creature you control attacking", "you gaining life".

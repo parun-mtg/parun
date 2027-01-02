@@ -48,6 +48,7 @@ import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StateBasedAction as StateBasedAction
 import qualified Parun.Types.StatedFlip as StatedFlip
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapForMana as TapForMana
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TurnScope as TurnScope
@@ -140,6 +141,8 @@ data PlayerEffect
     LoyaltyGrant LoyaltyGrant.LoyaltyGrant
   | -- | CR 602.2 / 106.12: may tap matching permanents they don't control for mana.
     MayTapForMana TapForMana.TapForMana
+  | -- | CR 602.2 / 609.4: may activate matching permanents' abilities as though they controlled them.
+    MayActivateAsController (Filter.Filter Keyword.Keyword)
   | -- | CR 701.6a / 613.11: matching spells or abilities of the scope's players can't be countered.
     --
     -- Only by the matching counterers.
@@ -214,6 +217,11 @@ data PlayerEffect
     --
     -- They still announce how many.
     TargetsAtRandom
+  | -- | CR 205.3: this player has this subtype, though no object ("You are a Flagbearer").
+    --
+    -- Read by Parun.Engine.TargetRestriction.demands alone: such a player is no
+    -- creature, and no other rule asks a player's subtype.
+    HasSubtype Subtype.Subtype
   | -- | CR 701.23 / 601.3 / 609.4b: exiles each card found while searching their own library.
     --
     -- The row's "you" may play those cards, spending mana as though it were

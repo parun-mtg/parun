@@ -11,6 +11,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.CopyPart as CopyPart
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -46,5 +47,11 @@ spec s = Spec.describe s "Parun.Codec.CopyOriginal" $ do
     CommonSpec.assertCodec
       s
       (CopyOriginal.codec Common.text)
-      (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing))
+      (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing))
       " {\"type\":\"AtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  Spec.it s "HalfAtRandom" $
+    CommonSpec.assertCodec
+      s
+      (CopyOriginal.codec Common.text)
+      (CopyOriginal.AtRandom CopyPart.OneHalf (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing))
+      " {\"type\":\"HalfAtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "

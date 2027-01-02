@@ -1,0 +1,1 @@
+Gives the Treasure its mana ability, which the text leaves unsaid (docs/decisions/whether-an-artifact-that-becomes-a-treasure-taps-for-mana.md).

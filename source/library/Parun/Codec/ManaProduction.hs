@@ -3,7 +3,6 @@
 module Parun.Codec.ManaProduction where
 
 import qualified Data.Maybe as Maybe
-import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.ColorAmong as ColorAmong
 import qualified Parun.Codec.ColorSpread as ColorSpread
 import qualified Parun.Codec.CouldProduce as CouldProduce
@@ -11,10 +10,13 @@ import qualified Parun.Codec.ManaAmong as ManaAmong
 import qualified Parun.Codec.ManaCostOf as ManaCostOf
 import qualified Parun.Codec.ManaCount as ManaCount
 import qualified Parun.Codec.ManaType as ManaType
+import qualified Parun.Codec.NoteList as NoteList
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ManaProduction as ManaProduction
+import qualified Parun.Types.NoteList as NoteList.Type
 
 -- | @AnyColor@'s spread is optional, its absence CR 105.4's one colour, which
 -- is what nearly every printing means.
@@ -33,10 +35,18 @@ codec =
       Arm.nullary "ProducedByTapped" ManaProduction.ProducedByTapped,
       Arm.nullary "InCommanderIdentity" ManaProduction.InCommanderIdentity,
       Arm.nullary "Circled" ManaProduction.Circled,
-      Arm.payload "DraftNoted" CardName.codec ManaProduction.DraftNoted (\x -> case x of ManaProduction.DraftNoted y -> Just y; _ -> Nothing),
+      Arm.payload "NotedColors" notedColors (uncurry ManaProduction.NotedColors) (\x -> case x of ManaProduction.NotedColors y z -> Just (y, z); _ -> Nothing),
       Arm.payload "ColorAmong" ColorAmong.codec ManaProduction.ColorAmong (\x -> case x of ManaProduction.ColorAmong y -> Just y; _ -> Nothing),
       Arm.payload "ManaCostOf" ManaCostOf.codec ManaProduction.ManaCostOf (\x -> case x of ManaProduction.ManaCostOf y -> Just y; _ -> Nothing)
     ]
+
+-- | The spread elided at CR 105.4's one colour.
+notedColors :: Codec.Codec (NoteList.Type.NoteList, ColorSpread.ColorSpread)
+notedColors =
+  Fields.object $
+    (,)
+      <$> Fields.required "list" NoteList.codec fst
+      <*> Fields.defaulted "spread" ColorSpread.OneColor ColorSpread.codec snd
 
 tagOf :: ManaProduction.ManaProduction -> String
 tagOf x = case x of
@@ -51,6 +61,6 @@ tagOf x = case x of
   ManaProduction.ProducedByTapped {} -> "ProducedByTapped"
   ManaProduction.InCommanderIdentity {} -> "InCommanderIdentity"
   ManaProduction.Circled {} -> "Circled"
-  ManaProduction.DraftNoted {} -> "DraftNoted"
+  ManaProduction.NotedColors {} -> "NotedColors"
   ManaProduction.ColorAmong {} -> "ColorAmong"
   ManaProduction.ManaCostOf {} -> "ManaCostOf"

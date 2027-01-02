@@ -3,6 +3,7 @@
 module Parun.Types.CopyOriginal where
 
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CopyPart as CopyPart
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.ObjectRef as ObjectRef
 
@@ -17,6 +18,10 @@ data CopyOriginal card
     ChosenName
   | -- | A card the effect itself defines, whose characteristics are the copiable values.
     Defined card
-  | -- | CR 108.1 / 707.2: a random card of the Oracle reference the filter admits.
-    AtRandom FromReference.FromReference
+  | -- | CR 108.1 / 707.2: a random card of the Oracle reference the filter admits, or one half of it.
+    --
+    -- CreateCopy's tokens each copy a different one (the-disciple-of-nissa-*).
+    -- One the filter admits for its back face is copied with that face up
+    -- (CR 707.8a).
+    AtRandom CopyPart.CopyPart FromReference.FromReference
   deriving (Eq, Ord, Show)
