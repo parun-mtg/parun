@@ -353,10 +353,7 @@ cardName :: ObjectView.ObjectView -> Text.Text
 cardName o =
   let shown = case ObjectView.characteristics o of
         Nothing | Maybe.isNothing (ObjectView.face o) -> Text.pack "a hidden card"
-        Just c | not (Set.null (ProjectedCharacteristics.names c)) -> PromptOffer.namesText (ProjectedCharacteristics.names c)
-        -- A Room with both doors locked has neither half's name (CR 709.5).
-        Just c | Just whole <- ProjectedCharacteristics.halves c -> Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) (Foldable.toList (Card.faces whole))) <> Text.pack " (locked)"
-        _ -> Text.pack "a face-down card"
+        shownAs -> maybe (Text.pack "a face-down card") PromptOffer.snapshotName shownAs
       card = foldMap (\f -> Text.pack " (" <> PromptOffer.namesText (ProjectedCharacteristics.names f) <> Text.pack ")") (ObjectView.face o)
    in shown <> card
 
