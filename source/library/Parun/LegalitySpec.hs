@@ -65,6 +65,13 @@ beside s registry family main conspiring = do
   deck <- deckOf s registry main conspiring
   pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.sideboard = Map.empty, Deck.conspiracies = Deck.sideboard deck})
 
+-- The violations a deck list raises under a rule family, its lines given, which
+-- may name printings.
+fromList :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [String] -> IO [Violation.Violation]
+fromList s registry family entries = do
+  parsed <- DeckList.parse registry (Text.unlines (fmap Text.pack entries)) >>= either (S.brokenCorpus s) pure
+  pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing (DeckList.deck parsed))
+
 -- The violations a deck raises in a shipped format, by name, in a game not
 -- for ante.
 violationsNamed :: (Stack.HasCallStack) => (Text.Text -> IO (Either Text.Text Legality.Checker)) -> Spec.Spec IO n -> Registry.Registry IO -> String -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
@@ -501,6 +508,22 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     found <- violationsNamed checkerNamed s registry "modern" [("Black Lotus", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "violations" found [Violation.NotLegalCard (nameOf "Black Lotus")]
 
+  -- The MBC card of the name is legal in commander, the other in nothing.
+  Spec.it s "a variant has its own standing, not the other card's of its name" $ do
+    found <- violationsNamed checkerNamed s registry "commander" [("Joven and Chandler", 1), ("Joven and Chandler (Unknown Event)", 1)] []
+    Spec.assertEqWith s "the variant alone" (filter (== Violation.NotLegalCard (nameOf "Joven and Chandler")) found) [Violation.NotLegalCard (nameOf "Joven and Chandler")]
+    plain <- violationsNamed checkerNamed s registry "commander" [("Joven and Chandler", 1)] []
+    Spec.assertBool s (Foldable.notElem (Violation.NotLegalCard (nameOf "Joven and Chandler")) plain) "not the MBC card"
+
+  Spec.it s "CR 113.6n: Gleemox is banned in every format, one without a pool included" $ do
+    let deck = [("Gleemox", 1), ("Mountain", 59)] :: [(String, Natural.Natural)]
+        banned = Violation.BannedCard (nameOf "Gleemox")
+    Foldable.for_ [minBound .. maxBound] $ \family -> do
+      found <- violationsIn s registry GameSettings.plain (Format.MkFormat family Nothing Set.empty) LegalityTable.empty deck []
+      Spec.assertBool s (Foldable.elem banned found) (show family <> ": " <> show found)
+    sideboard <- violationsIn s registry GameSettings.plain (Format.MkFormat RuleFamily.Constructed Nothing Set.empty) LegalityTable.empty [("Mountain", 60)] [("Gleemox", 1)]
+    Spec.assertEqWith s "in a sideboard" sideboard [banned]
+
   Spec.it s "a card the table does not have has no legality data, which is not not legal" $ do
     found <- violationsNamed checkerNamed s registry "vintage" [("Synthetic Ability Audit", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "violations" found [Violation.NoLegalityData (nameOf "Synthetic Ability Audit")]
@@ -660,6 +683,12 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     ashaya <- ledViolations s registry RuleFamily.Commander ["Ashaya's Enduring Bond"] [("Mountain", 50), ("Forest", 49)] []
     Spec.assertEqWith s "Ashaya's Enduring Bond leading" ashaya []
 
+  Spec.it s "CR 903.3a: a nonlegendary sorcery that can be your commander leads a deck" $ do
+    comma <- ledViolations s registry RuleFamily.Commander ["Lava, Axe"] [("Mountain", 99)] []
+    Spec.assertEqWith s "Lava, Axe leading" comma []
+    plain <- ledViolations s registry RuleFamily.Commander ["Lava Axe"] [("Mountain", 99)] []
+    Spec.assertEqWith s "Lava Axe leading" plain [Violation.IllegalCommander (nameOf "Lava Axe")]
+
   Spec.it s "CR 903.5e: Grizzlegom, Hurloon Hero admits land cards of any colour identity" $ do
     lands <- ledViolations s registry RuleFamily.Commander ["Grizzlegom, Hurloon Hero"] [("Watery Grave", 1), ("Island", 1), ("Mountain", 97)] []
     Spec.assertEqWith s "Grizzlegom leading blue and black lands" lands []
@@ -683,6 +712,30 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "Daxiver leading a black instant and a white sorcery" spells []
     creature <- ledViolations s registry RuleFamily.Commander ["Daxiver, Izzet Electromancer"] [("Llanowar Elves", 1), ("Island", 98)] []
     Spec.assertEqWith s "Daxiver leading a green creature" creature [Violation.OutsideColorIdentity (nameOf "Llanowar Elves")]
+
+  Spec.it s "CR 903.5e: The Mystery Booster's deck holds only playtest cards, Mystery Booster cards and basic lands, of any colour identity" $ do
+    let led card = fromList s registry RuleFamily.Commander ["Commander", "1 The Mystery Booster", "Deck", "1 " <> card, "98 Forest"]
+        barred card = Violation.ProhibitedCard (nameOf card) (nameOf "The Mystery Booster")
+    Foldable.for_ ["Golgari Death Swarm (CMB1) 91", "Abrupt Decay (MB2) 78", "Counterspell (SLD) SCTLR", "Snow-Covered Island"] $ \card -> do
+      found <- led card
+      Spec.assertEqWith s card found []
+    colorless <- led "Ornithopter"
+    Spec.assertEqWith s "an ordinary colourless card" colorless [barred "Ornithopter"]
+    decay <- led "Abrupt Decay (RTR) 141"
+    Spec.assertEqWith s "Abrupt Decay of another set" decay [barred "Abrupt Decay", Violation.OutsideColorIdentity (nameOf "Abrupt Decay")]
+    theList <- led "Bonesplitter (PLST) MRD-146"
+    Spec.assertEqWith s "a card of The List" theList [barred "Bonesplitter"]
+
+  Spec.it s "CR 702.139a / 903.5c: The Mystery Booster as a companion admits any colour identity, where the deck meets its condition" $ do
+    let led commander side cards = fromList s registry RuleFamily.Commander (["Commander", "1 " <> commander, "Deck", "1 Golgari Death Swarm (CMB1) 91"] <> cards <> side)
+        booster = ["Companion", "1 The Mystery Booster"]
+        swarm = [Violation.OutsideColorIdentity (nameOf "Golgari Death Swarm")]
+    met <- led "Narod, the Beige Flower" booster ["98 Forest"]
+    Spec.assertEqWith s "met" met []
+    without <- led "Narod, the Beige Flower" [] ["98 Forest"]
+    Spec.assertEqWith s "no companion" without (Violation.OutsideColorIdentity (nameOf "Forest") : swarm)
+    unmet <- led "Krenko, Mob Boss" booster ["98 Mountain"]
+    Spec.assertEqWith s "a commander the condition refuses" unmet swarm
 
   Spec.it s "CR 903.5e: The Everforger admits artifact creature and Equipment cards of any colour identity" $ do
     kinds <- ledViolations s registry RuleFamily.Commander ["The Everforger"] [("Porcelain Legionnaire", 1), ("Embercleave", 1), ("Island", 97)] []
