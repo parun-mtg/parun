@@ -3056,8 +3056,8 @@ costChangeChildren c change = case change of
 -- | A reduction's confinement names mana; its amount is symbols, which no text
 -- change reaches (CR 612.2).
 appliedReductionChildren :: (Applicative f) => PlayerEffectChildren f -> AppliedReduction.AppliedReduction -> f AppliedReduction.AppliedReduction
-appliedReductionChildren c (AppliedReduction.MkAppliedReduction amount atLeast reducesOnly) =
-  AppliedReduction.MkAppliedReduction amount atLeast <$> traverse (playerManaFilter c) reducesOnly
+appliedReductionChildren c (AppliedReduction.MkAppliedReduction amount atLeast reducesOnly orElse) =
+  (\confined -> AppliedReduction.MkAppliedReduction amount atLeast confined orElse) <$> traverse (playerManaFilter c) reducesOnly
 
 costScaleChildren :: (Applicative f) => PlayerEffectChildren f -> CostScale.CostScale -> f CostScale.CostScale
 costScaleChildren c scale = case scale of

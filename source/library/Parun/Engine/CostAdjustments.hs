@@ -21,7 +21,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 -- takes nothing off. The result stays a cost rather than becoming a CR 601.2f
 -- reduction; see grantedForetellCost's haddock.
 reducedManaCost :: ManaCost.ManaCost -> ManaCost.ManaCost -> ManaCost.ManaCost
-reducedManaCost amount = applyAdjustments (plusReductions [AppliedReduction.MkAppliedReduction amount 0 Nothing] noAdjustments)
+reducedManaCost amount = applyAdjustments (plusReductions [AppliedReduction.MkAppliedReduction amount 0 Nothing []] noAdjustments)
 
 noAdjustments :: CostAdjustments.CostAdjustments
 noAdjustments =

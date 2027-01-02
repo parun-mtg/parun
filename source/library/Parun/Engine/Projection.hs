@@ -5257,6 +5257,8 @@ measureReads measure = case measure of
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
   Measure.NameWords -> Set.empty
+  -- CR 109.3: of the card, no layer's.
+  Measure.ReleaseCount -> Set.empty
   -- CR 109.3: a printing is no characteristic.
   Measure.CollectorNumber -> Set.empty
 
