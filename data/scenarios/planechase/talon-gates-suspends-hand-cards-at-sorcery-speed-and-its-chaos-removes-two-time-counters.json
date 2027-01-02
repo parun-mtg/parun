@@ -115,7 +115,7 @@
       "player": "alice",
       "refuse": {
         "Take": {
-          "action": "PerformAsASorcery $gates"
+          "action": "Perform $gates"
         }
       },
       "step": "Upkeep",
@@ -124,7 +124,7 @@
     {
       "do": {
         "Take": {
-          "action": "PerformAsASorcery $gates"
+          "action": "Perform $gates"
         }
       },
       "player": "alice",
@@ -184,7 +184,7 @@
     {
       "do": {
         "Take": {
-          "action": "PerformAsASorcery $gates"
+          "action": "Perform $gates"
         }
       },
       "player": "alice",
@@ -230,7 +230,7 @@
       "player": "alice",
       "refuse": {
         "Take": {
-          "action": "PerformAsASorcery $gates"
+          "action": "Perform $gates"
         }
       },
       "step": "PrecombatMain",

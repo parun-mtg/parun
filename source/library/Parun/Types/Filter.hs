@@ -110,6 +110,8 @@ data Filter keyword
     NameHasChosenLetter LetterPlace.LetterPlace
   | -- | CR 201.1: one of its names begins with one of these letters (NameWords.initial).
     NameBeginsWithAny Text.Text
+  | -- | CR 207.1: its rules text, reminder text aside, has this whole word, in either case.
+    TextHasWord Text.Text
   | -- | CR 702.1: it has this keyword as written, so `HasKeyword (Toxic 2)` is not toxic 1.
     --
     -- Read through the CR 613 projection, in every zone (Parun.FilterSpec).

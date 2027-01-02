@@ -389,6 +389,8 @@ measure m = case m of
   Measure.NameWords -> []
   Measure.ReleaseCount -> []
   Measure.CollectorNumber -> [Text.pack "collector number"]
+  Measure.CapitalLetterCount -> []
+  Measure.NamedAbilityCount -> []
 
 -- | What a name or pronoun owns: "its", "Spark's".
 possessive :: Text.Text -> Text.Text

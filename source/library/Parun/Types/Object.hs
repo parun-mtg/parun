@@ -405,6 +405,20 @@ newSettled o s z t = (new o s z t) {sickness = Sickness.Settled o}
 removeDamage :: Object -> Object
 removeDamage object = object {damage = 0, damageBySource = Map.empty}
 
+-- | CR 728.1: a permanent left on the battlefield as the game restarts, less what
+-- effects of the old game that are stored on it were still doing.
+endEffects :: Object -> Object
+endEffects object =
+  object
+    { playPermissions = [],
+      revealed = Set.empty,
+      detainedUntil = Set.empty,
+      goadedBy = Set.empty,
+      doesNotUntapFor = 0,
+      exertedBy = Set.empty,
+      returnsDuringUntap = Set.empty
+    }
+
 -- | CR 400.7's forgetting: 'new', keeping what is not per-incarnation
 -- (CR 108.3) and the `zone` and `timestamp` the caller decides. A field added
 -- to Object is reset here by default; one that survives a move is carried in

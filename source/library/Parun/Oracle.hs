@@ -218,7 +218,7 @@ scopeOf face =
       naming = do
         after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with ", "as though they were the card "]
         ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "]) <> (Monad.guard (tells ["cards named "]) *> [", ", ", and "])))
-      printed = Normalise.withoutReminders stamped
+      printed = Text.Extra.withoutReminders stamped
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
       paid = do
@@ -370,8 +370,8 @@ readInFull card faces = do
 passagesBy :: (CardName.CardName -> Text.Text -> Text.Text) -> Face.Face Card.Card -> [Text.Text]
 passagesBy named face =
   let -- An Attraction's "Prize" is part of its visit ability (CR 702.159b).
-      labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "prize", "solved", "tosolve", "visit"] <> fmap Normalise.headingKey Normalise.anchors)
-      clean = named (Face.name face) . Text.toLower . Normalise.withoutReminders . Normalise.withoutHeadingsBut labels
+      labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "prize", "solved", "tosolve", "visit"] <> fmap Text.Extra.headingKey Normalise.anchors)
+      clean = named (Face.name face) . Text.toLower . Text.Extra.withoutReminders . Normalise.withoutHeadingsBut labels
       paragraphs = bulleted (filter (not . Text.null) (fmap Text.strip (Text.lines (foldMap clean (Face.oracleText face)))))
       -- A mode is part of the ability it is a mode of (CR 700.2).
       bulleted ts = case ts of
@@ -644,7 +644,7 @@ describedBy heard named =
         let asIt = maybe second (Text.pack "As it enters, choose " <>) (Text.stripPrefix (Text.pack ("As " <> Text.unpack self <> " enters, choose ")) second)
             whole = first <> Text.pack " " <> asIt
             plainly = Normalise.selfReferences (Face.typeLine face) (Face.name face) . Text.toLower
-        Monad.guard (Text.isInfixOf (plainly whole) (plainly (Normalise.withoutReminders (Foldable.fold (Face.oracleText face)))))
+        Monad.guard (Text.isInfixOf (plainly whole) (plainly (Text.Extra.withoutReminders (Foldable.fold (Face.oracleText face)))))
         pure whole
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
       grouped k xs = fmap (MkDescribed k (show xs))

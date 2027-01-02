@@ -1555,7 +1555,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "card"))) (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing LibraryPosition.Top (Filter.And [])))))
+      (Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "card"))) (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing LibraryPosition.Top (Filter.And []))) False))
       " {\"type\":\"ExchangeCardZones\",\"value\":{\"one\":{\"type\":\"InSlot\",\"value\":\"card\"},\"other\":{\"type\":\"TopOfLibrary\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":1}}}}} "
   -- CR 701.24a on its own: the arm above with no ref at all, so the payload is a
   -- bare PlayerRef. Undercity's "then shuffle" is what writes it.
@@ -2791,7 +2791,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PlaySubgame (PlaySubgame.MkPlaySubgame (SlotName.MkSlotName (Text.pack "winner")) Nothing))
+      (Effect.PlaySubgame (PlaySubgame.MkPlaySubgame (SlotName.MkSlotName (Text.pack "winner")) Nothing 0))
       " {\"type\":\"PlaySubgame\",\"value\":{\"winner\":\"winner\"}} "
   Spec.it s "ChoosePlayer, an opponent" $
     CommonSpec.assertJsonCodec

@@ -89,6 +89,7 @@ import qualified Parun.Codec.SearchSpec
 import qualified Parun.Codec.SeatSideSpec
 import qualified Parun.Codec.SeatSpec
 import qualified Parun.Codec.SeatViewSpec
+import qualified Parun.Codec.SecretNamesSpec
 import qualified Parun.Codec.SetBasePowerToughnessSpec
 import qualified Parun.Codec.SetClassLevelSpec
 import qualified Parun.Codec.SetHalfLockedSpec
@@ -173,6 +174,7 @@ spec s = do
   Parun.Codec.SeatSideSpec.spec s
   Parun.Codec.SeatViewSpec.spec s
   Parun.Codec.RequestSpec.spec s
+  Parun.Codec.SecretNamesSpec.spec s
   Parun.Codec.SittingSpec.spec s
   Parun.Codec.SpellTallySpec.spec s
   Parun.Codec.SubtypeChoiceSpec.spec s

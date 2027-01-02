@@ -43,4 +43,6 @@ data DistinctOf
     ExpansionSymbols
   | -- | The years their printings were released (PrintingFacts.year), likewise.
     ReleaseYears
+  | -- | CR 207.2c / 701 / 702: keywords and ability words, by name alone (Trait.NamedAbility).
+    NamedAbilities
   deriving (Bounded, Enum, Eq, Ord, Show)

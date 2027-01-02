@@ -59,6 +59,7 @@ import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.FilterPositionLintSpec as FilterPositionLintSpec
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Boolean as Boolean
@@ -67,7 +68,6 @@ import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -77,6 +77,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.Affected as Affected
@@ -317,6 +318,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PerCreature as PerCreature
+import qualified Parun.Types.Performance as Performance
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -2003,8 +2005,8 @@ effectObjectRefs effect =
         Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other _) -> read_ (foldMap Resolve.exchangedObjectRefs [one, other])
         Effect.ExchangeZones {} -> []
         -- The aura swap's hand card (CR 702.65a) is the one question a gameplay
-        -- test asks there, and only on the second side.
-        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> [([], one), ([CardInHand], other)]
+        -- test asks on the second side, and Mary O'Kill's permanent on the first.
+        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other inPlace) -> [(if inPlace then [OnePermanent] else [], one), ([CardInHand], other)]
         Effect.SetLifeTotal {} -> []
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
@@ -2274,6 +2276,8 @@ strayAllOf effect =
         Effect.PhaseOut {} -> False
         -- The same, a duplicate of each (Viconia, Disciple of Arcana).
         Effect.Conjure {} -> False
+        -- The same, all staying where they are (New Magic Game Plus).
+        Effect.RestartGame {} -> False
         -- Read through Resolve.Common.askingObjects, which joins every ref an
         -- AllOf holds (Shrouded Lore's cards already chosen).
         Effect.BindObjects {} -> False
@@ -3223,7 +3227,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             _ -> True
           _ -> False
         prints stems surveyed =
-          let text = Text.toLower (maybe Text.empty Normalise.withoutReminders (Face.oracleText (CardSpec.surveyedFace surveyed)))
+          let text = Text.toLower (maybe Text.empty Text.Extra.withoutReminders (Face.oracleText (CardSpec.surveyedFace surveyed)))
            in Foldable.any (\stem -> Foldable.elem (Text.pack stem) (Text.words (Text.map (\c -> if Char.isAlpha c then c else ' ') text))) stems
         -- The Celestial Toymaker's own count prints both words.
         counts = Map.member (Text.pack "InstructedThisTurn") . CardSpec.surveyedStrings
@@ -3482,7 +3486,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement or removal, a prohibition, a phase-out, a conjure, a token's lenders, a copy's candidates or a change of targets' spells" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement or removal, a prohibition, a phase-out, a conjure, a restart, a token's lenders, a copy's candidates or a change of targets' spells" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = Foldable.any (Foldable.any (Foldable.any (Foldable.any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -5437,25 +5441,37 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     general <- S.combinedFace <$> S.printingOf s registry "The Convincing General"
     Spec.assertBool s (named general > 0) "the real The Convincing General names them"
     Spec.assertBool s (offends general {Face.gameStartActions = [], Face.openingHandActions = Face.gameStartActions general}) "an opening-hand action naming them is rejected"
-  -- CR 307.5: Parun.Engine.Action.sorcerySpeedGrants reads a sorcery-timed
-  -- special action off a face-up plane, or a permanent with a plane's abilities.
-  Spec.it s "only a plane grants a sorcery-timed special action" $ do
+  -- CR 116.2c: Parun.Engine.Performance.performable reads one off a face-up
+  -- plane, a conspiracy or a permanent with a plane's abilities, and nothing
+  -- counts how often one is taken.
+  Spec.it s "only a plane or a conspiracy grants a special action of instructions" $ do
     ps <- S.allPrintings s corpus
     let grants c =
           not
             ( Foldable.null
                 ( do
-                    SpecialAction.PerformAsASorcery _ <- Face.specialActions c
+                    SpecialAction.Perform _ <- Face.specialActions c
                     pure ()
                 )
             )
-        offends c = grants c && not (Set.member CardType.Plane (TypeLine.types (Face.typeLine c)))
+        counted c = not . Foldable.null $ do
+          SpecialAction.Perform performance <- Face.specialActions c
+          restriction <- Performance.restrictions performance
+          Monad.guard $ case restriction of
+            ActivationRestriction.TimesEver _ -> True
+            ActivationRestriction.TimesEachTurn _ -> True
+            _ -> False
+        offends c = counted c || (grants c && Set.disjoint (Set.fromList [CardType.Plane, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c)))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
-    Spec.assertEqWith s "no card in the pool but a plane grants a sorcery-timed special action" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no other card in the pool grants one" (fmap (S.nameOf . Printing.card) offenders) []
     gates <- S.combinedFace <$> S.printingOf s registry "Talon Gates"
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
     Spec.assertBool s (grants gates && not (offends gates)) "the real Talon Gates is accepted"
     Spec.assertBool s (offends bears {Face.specialActions = Face.specialActions gates}) "Grizzly Bears granting it is rejected"
+    let once action = case action of
+          SpecialAction.Perform performance -> SpecialAction.Perform performance {Performance.restrictions = [ActivationRestriction.TimesEver 1]}
+          _ -> action
+    Spec.assertBool s (offends gates {Face.specialActions = fmap once (Face.specialActions gates)}) "Talon Gates granting it once is rejected"
   -- CR 311.2: Parun.Engine.Planechase.enteringCounters reads nothing else.
   Spec.it s "a plane enters with counters alone" $ do
     ps <- S.allPrintings s corpus
@@ -5586,7 +5602,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Just real, _) -> fmap (\face -> (face, real)) faces
             (Nothing, first : rest) -> fmap (\face -> (face, first)) rest
             (Nothing, []) -> []
-        unprinted face = face {Face.oracleText = fmap (Text.strip . Normalise.withoutReminders) (Face.oracleText face)}
+        unprinted face = face {Face.oracleText = fmap (Text.strip . Text.Extra.withoutReminders) (Face.oracleText face)}
         offenders = fmap (\(alternative, _) -> Face.name alternative) (filter (\(alternative, real) -> unprinted alternative /= unprinted real) shared)
     Spec.assertBool s (Foldable.any (\y -> Map.member y owned) (Map.keys held)) "the pool has an alternative face named for a card"
     Spec.assertBool s (Foldable.any ((> 1) . Foldable.length) (Map.elems (Map.withoutKeys held (Map.keysSet owned)))) "and one two cards share"
@@ -6636,7 +6652,7 @@ boundStepEnds =
 -- (Binding.departedPermanent)?
 ownerAsControllerOffends :: CardSpec.Surveyed -> Bool
 ownerAsControllerOffends card =
-  let text = maybe Text.empty Normalise.withoutReminders (Face.oracleText (CardSpec.surveyedFace card))
+  let text = maybe Text.empty Text.Extra.withoutReminders (Face.oracleText (CardSpec.surveyedFace card))
       says needle = Text.isInfixOf (Text.pack needle) text
       onlyOwner = says "owner" && not (Foldable.any says ["control", "opponent", "a player", "each player", "players"])
       reads_ slots = onlyOwner || Foldable.elem Binding.departedCard slots

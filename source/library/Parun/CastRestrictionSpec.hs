@@ -481,7 +481,7 @@ manaActivationOffer action = case action of
   A.TurnFaceUp {} -> False
   A.Unlock {} -> False
   A.DiscardFromHand _ -> False
-  A.PerformAsASorcery _ -> False
+  A.Perform _ -> False
   A.CastAsAnother _ _ -> False
   A.Motivate _ -> False
   A.SuperHaste _ -> False

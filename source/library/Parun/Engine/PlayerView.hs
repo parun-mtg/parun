@@ -31,6 +31,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
 import qualified Parun.Engine.Mana as Engine.Mana
+import qualified Parun.Engine.NoteList as NoteList
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
@@ -246,7 +247,7 @@ seatView viewpoint gs seat = do
         SeatView.designations = Player.designations player,
         SeatView.completedDungeons = Player.completedDungeons player,
         SeatView.draftNotes = Player.draftNotes player,
-        SeatView.gameNotes = Player.gameNotes player,
+        SeatView.gameNotes = NoteList.gameNotesOf (Visibility.within viewpoint (Decide.privyTo seat gs)) player,
         SeatView.commanderDamage = Commander.commanderDamageTo seat gs,
         SeatView.psychicDamage = Player.psychicDamage player
       }
@@ -417,8 +418,8 @@ asLastSeen owner oid c =
 -- 607.2d) is for a seat that sees it, less a secret choice to all but its
 -- chooser and whoever controls them (CR 724.4). The event it waits for
 -- (awaitedEvent), what it was exiled with before the game (CR 607.2n), a
--- commander's tax (CR 903.8) and a face-down exiled card's pile (CR 406.4) are
--- for every seat.
+-- commander's tax (CR 903.8) unless it is secret, and a face-down exiled card's
+-- pile (CR 406.4) are for every seat.
 objectView :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
 objectView viewpoint gs oid = do
   object <- Game.lookupObject oid gs
@@ -554,7 +555,7 @@ objectView viewpoint gs oid = do
         ObjectView.awaiting = awaitedEvent gs oid,
         -- CR 607.2n / 406.3: every such card was exiled face up, for every seat.
         ObjectView.exiledBeforeGame = Map.lookup oid (Links.exiledBeforeGame (GameState.links gs)),
-        ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs,
+        ObjectView.commanderTax = Monad.guard (seen || not (Commander.isSecret oid gs)) *> let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs,
         ObjectView.faceDownPile = Exile.pileOf oid gs >>= \pile -> Map.lookup pile (Exile.pileNumbers gs)
       }
 

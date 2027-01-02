@@ -25,6 +25,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.NoteList as NoteList.Engine
+import qualified Parun.Engine.RulesText as RulesText
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
@@ -183,6 +184,12 @@ data View = MkView
     -- | CR 113.3d: how many creatures the candidate is to Parun.Engine.Count's
     -- counts of creatures (Parun.Types.Face.countsAsCreatures); Nothing is one.
     countsAsCreatures :: Maybe Natural.Natural,
+    -- | CR 207.1: the candidate's rules text, without the reminder text in it
+    -- (CR 207.2a).
+    rulesText :: Text.Text,
+    -- | CR 207.2c / 701: the ability words and keyword actions its text names, as
+    -- RulesText writes them; none once its abilities are lost.
+    textNames :: Set.Set Text.Text,
     cardTypes :: Set.Set CardType.CardType,
     supertypes :: Set.Set Supertype.Supertype,
     colors :: Set.Set Color.Color,
@@ -936,6 +943,8 @@ nobodyView =
       names = Set.empty,
       countsAsNamedFor = Set.empty,
       countsAsCreatures = Nothing,
+      rulesText = Text.empty,
+      textNames = Set.empty,
       cardTypes = Set.empty,
       supertypes = Set.empty,
       colors = Set.empty,
@@ -1920,6 +1929,8 @@ measureOf measure = case measure of
   Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
   Measure.CollectorNumber -> \view -> fmap toInteger (identityOf view >>= PrintingIdentity.numeral)
+  Measure.CapitalLetterCount -> Just . toInteger . RulesText.capitalLetters . rulesText
+  Measure.NamedAbilityCount -> Just . toInteger . Set.size . namedAbilities
   Measure.NameWords -> Just . toInteger . Foldable.sum . fmap NameWords.wordCount . Set.toList . names
   -- None for a card of no known printing.
   Measure.ReleaseCount -> fmap (toInteger . PrintingFacts.releases) . (Printing.facts Monad.<=< printing)
@@ -2129,6 +2140,7 @@ sharesAnchored trait anchor =
           Trait.Artist -> Nothing
           Trait.Illustration -> Nothing
           Trait.Watermark -> Just (\context view -> meets (watermarks view) (sourceWatermarks context))
+          Trait.NamedAbility -> Nothing
         -- The slot narrowed to the members the candidate's controller controls,
         -- so a group's other members lend the candidate nothing (the Winnowing
         -- scenarios). Bound's posture below for an unbound slot; a candidate
@@ -2150,6 +2162,7 @@ sharesAnchored trait anchor =
           Trait.Artist -> Nothing
           Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
+          Trait.NamedAbility -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
         Anchor.Bound (Just Holder.CastFromPile) _ -> Nothing
@@ -2185,6 +2198,7 @@ sharesAnchored trait anchor =
           Trait.Artist -> Nothing
           Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
+          Trait.NamedAbility -> Nothing
         Anchor.Evaluated -> case trait of
           -- The object the surrounding quantity is aimed at (CR 613.4c), and
           -- vacuously FALSE where nothing aims one: no CR 601.2c offer stands
@@ -2208,6 +2222,7 @@ sharesAnchored trait anchor =
           Trait.Artist -> Nothing
           Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
+          Trait.NamedAbility -> Nothing
         -- Some object of the pool the nest admits, matched in the OUTER
         -- context, so its "you", its "another" and an IsExiledWithSource's pile
         -- are the outer match's. Vacuously False where nothing fills the pool's
@@ -2306,6 +2321,8 @@ sharesAnchored trait anchor =
                 Trait.Illustration -> peerShares (traitValues trait)
                 Trait.Attacked -> Nothing
                 Trait.Watermark -> Nothing
+                -- (the Second Stage of Magic Design scenarios)
+                Trait.NamedAbility -> peerShares namedAbilities
                 Trait.Owner -> Nothing
                 Trait.Sector -> Nothing
         -- A commander with no creature type, or a player with no commander,
@@ -2327,6 +2344,7 @@ sharesAnchored trait anchor =
           Trait.Artist -> Nothing
           Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
+          Trait.NamedAbility -> Nothing
         -- CR 700.9: the candidate's own host, off attachedToView, so an
         -- attacher reached through Filter.HasAttached compares against the
         -- permanent it sits on.
@@ -2347,6 +2365,7 @@ sharesAnchored trait anchor =
           Trait.Artist -> Nothing
           Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
+          Trait.NamedAbility -> Nothing
         -- A slot naming nothing, or a spell nothing was spliced onto, leaves
         -- the spliced side empty (the Minamo's Meddling scenario).
         Anchor.Spliced slot -> case trait of
@@ -2366,6 +2385,7 @@ sharesAnchored trait anchor =
           Trait.Artist -> Nothing
           Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
+          Trait.NamedAbility -> Nothing
         -- CR 106.1a / 106.1b: colourless mana adds no colour, so a payment of
         -- it alone shares a colour with nothing (the Protective Sphere
         -- scenarios). Parun.FilterPositionLintSpec keeps the anchor to a chosen
@@ -2387,6 +2407,7 @@ sharesAnchored trait anchor =
           Trait.Artist -> Nothing
           Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
+          Trait.NamedAbility -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player relate
 -- to the anchor? Neither Source nor Evaluated is a player, so a candidate
@@ -2599,6 +2620,7 @@ matches context view predicate = case predicate of
           NamePlace.Anywhere -> Text.isInfixOf (Text.toLower text) (Text.toLower (CardName.unwrap name))
           NamePlace.FirstWord -> NameWords.firstWordIs text name
      in Foldable.any holds (names view)
+  Filter.TextHasWord word -> RulesText.hasWord word (rulesText view)
   Filter.NameAlliterates -> Foldable.any NameWords.alliterative (names view)
   -- Any of the letters chosen, for a card choosing two (Leading Performance).
   Filter.NameHasChosenLetter place ->
@@ -3551,6 +3573,8 @@ manaValueThresholds predicate = case predicate of
       Measure.NameWords -> []
       Measure.ReleaseCount -> []
       Measure.CollectorNumber -> []
+      Measure.CapitalLetterCount -> []
+      Measure.NamedAbilityCount -> []
       Measure.Power -> []
       Measure.Toughness -> []
       Measure.TotalPowerAndToughness -> []
@@ -3597,6 +3621,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
   Filter.NameContains {} -> []
+  Filter.TextHasWord _ -> []
   Filter.NameAlliterates -> []
   Filter.NameHasChosenLetter _ -> []
   Filter.NameBeginsWithAny _ -> []
@@ -3791,6 +3816,7 @@ statesAQuality predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
   Filter.NameContains {} -> True
+  Filter.TextHasWord _ -> True
   Filter.NameAlliterates -> True
   Filter.NameHasChosenLetter _ -> True
   Filter.NameBeginsWithAny _ -> True
@@ -3989,6 +4015,7 @@ readsSourceValues predicate = case predicate of
       Trait.Artist -> False
       Trait.Illustration -> False
       Trait.Watermark -> True
+      Trait.NamedAbility -> False
     Anchor.Bound _ _ -> False
     Anchor.Evaluated -> False
     Anchor.AnyObject _ _ _ group -> readsSourceValues group
@@ -4004,6 +4031,7 @@ readsSourceValues predicate = case predicate of
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
   Filter.NameContains {} -> False
+  Filter.TextHasWord _ -> False
   Filter.NameAlliterates -> False
   Filter.NameHasChosenLetter _ -> True
   Filter.NameBeginsWithAny _ -> False
@@ -4176,6 +4204,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
   Filter.NameContains {} -> False
+  Filter.TextHasWord {} -> False
   Filter.NameAlliterates -> False
   Filter.NameHasChosenLetter {} -> False
   Filter.NameBeginsWithAny {} -> False
@@ -4389,6 +4418,12 @@ traitValues trait view = case trait of
     | Foldable.any ((== StickerKind.Art) . stickerKindOf) (stickers view) -> Set.empty
     | otherwise -> foldMap (Set.fromList . fmap (DifferingValue.MkNumber . toInteger) . PrintingFacts.illustrations) (printing view >>= Printing.facts)
   Trait.Watermark -> Set.map DifferingValue.MkWord (watermarks view)
+  Trait.NamedAbility -> Set.map DifferingValue.MkWord (namedAbilities view)
+
+-- CR 207.2c / 701 / 702: the candidate's keywords and ability words, by name
+-- alone: its keyword abilities and those its text names.
+namedAbilities :: View -> Set.Set Text.Text
+namedAbilities view = Set.union (RulesText.keywordNames (keywords view)) (textNames view)
 
 -- The watermarks of the text box the candidate has, its printing's own unless an
 -- effect moved one. None for a candidate with no printing

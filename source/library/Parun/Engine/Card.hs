@@ -92,7 +92,9 @@ faceDownFace listed =
           )
    in Face.MkFace
         { Face.name = CardName.MkCardName Text.empty,
-          Face.oracleText = Nothing,
+          -- CR 708.2a: no text, listed abilities or not, so none is made of them
+          -- (RulesText.ofFace).
+          Face.oracleText = Just Text.empty,
           Face.manaCost = Nothing,
           Face.typeLine = FaceDownCharacteristics.typeLine listed,
           Face.power = FaceDownCharacteristics.power listed,
@@ -104,6 +106,7 @@ faceDownFace listed =
           Face.canBeYourCommander = False,
           Face.commanderLife = Nothing,
           Face.claimsStartingPlayer = False,
+          Face.hidesCommanders = False,
           Face.additionalHand = Nothing,
           Face.startingHandSize = Nothing,
           Face.anteOnly = False,

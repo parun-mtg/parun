@@ -17,12 +17,19 @@ spec s = Spec.describe s "Parun.Codec.PlaySubgame" $ do
     CommonSpec.assertCodec
       s
       PlaySubgame.codec
-      PlaySubgame.MkPlaySubgame {PlaySubgame.winner = SlotName.MkSlotName (Text.pack "won"), PlaySubgame.startingLife = Nothing}
+      PlaySubgame.MkPlaySubgame {PlaySubgame.winner = SlotName.MkSlotName (Text.pack "won"), PlaySubgame.startingLife = Nothing, PlaySubgame.onBattlefield = 0}
       " {\"winner\":\"won\"} "
   -- Enter the Dungeon.
   Spec.it s "with a stated life total" $
     CommonSpec.assertCodec
       s
       PlaySubgame.codec
-      PlaySubgame.MkPlaySubgame {PlaySubgame.winner = SlotName.MkSlotName (Text.pack "won"), PlaySubgame.startingLife = Just 5}
+      PlaySubgame.MkPlaySubgame {PlaySubgame.winner = SlotName.MkSlotName (Text.pack "won"), PlaySubgame.startingLife = Just 5, PlaySubgame.onBattlefield = 0}
       " {\"winner\":\"won\",\"startingLife\":5} "
+  -- Tug of War.
+  Spec.it s "with cards on the battlefield" $
+    CommonSpec.assertCodec
+      s
+      PlaySubgame.codec
+      PlaySubgame.MkPlaySubgame {PlaySubgame.winner = SlotName.MkSlotName (Text.pack "won"), PlaySubgame.startingLife = Just 5, PlaySubgame.onBattlefield = 3}
+      " {\"winner\":\"won\",\"startingLife\":5,\"onBattlefield\":3} "

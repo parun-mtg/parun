@@ -4,6 +4,7 @@ module Parun.Codec.TurnUpRewrite where
 
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AsCopy as AsCopy
+import qualified Parun.Codec.Becoming as Becoming
 import qualified Parun.Codec.EntryOption as EntryOption
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
@@ -27,7 +28,8 @@ codec abilityCodec effectCodec =
         [ Arm.payload "WithCounters" WithCounters.codec TurnUpRewrite.WithCounters (\x -> case x of TurnUpRewrite.WithCounters y -> Just y; _ -> Nothing),
           Arm.payload "MayAttachTo" filterCodec TurnUpRewrite.MayAttachTo (\x -> case x of TurnUpRewrite.MayAttachTo y -> Just y; _ -> Nothing),
           Arm.payload "AsCopy" (AsCopy.codec abilityCodec effectCodec) TurnUpRewrite.AsCopy (\x -> case x of TurnUpRewrite.AsCopy y -> Just y; _ -> Nothing),
-          Arm.payload "ChoiceOf" (Common.list (EntryOption.codec abilityCodec)) TurnUpRewrite.ChoiceOf (\x -> case x of TurnUpRewrite.ChoiceOf y -> Just y; _ -> Nothing)
+          Arm.payload "ChoiceOf" (Common.list (EntryOption.codec abilityCodec)) TurnUpRewrite.ChoiceOf (\x -> case x of TurnUpRewrite.ChoiceOf y -> Just y; _ -> Nothing),
+          Arm.payload "Becomes" Becoming.codec TurnUpRewrite.Becomes (\x -> case x of TurnUpRewrite.Becomes y -> Just y; _ -> Nothing)
         ]
 
 tagOf :: TurnUpRewrite.TurnUpRewrite ability effect -> String
@@ -36,3 +38,4 @@ tagOf x = case x of
   TurnUpRewrite.MayAttachTo {} -> "MayAttachTo"
   TurnUpRewrite.AsCopy {} -> "AsCopy"
   TurnUpRewrite.ChoiceOf {} -> "ChoiceOf"
+  TurnUpRewrite.Becomes {} -> "Becomes"

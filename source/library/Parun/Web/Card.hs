@@ -24,6 +24,7 @@ import qualified Parun.Codec.ObjectLink as Codec.ObjectLink
 import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Subtype as Subtype
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Face as Oracle.Face
@@ -1250,7 +1251,7 @@ views shown xs =
 wordsOf :: TypeLine.TypeLine -> Text.Text -> [Text.Text] -> ([Text.Text], [Text.Text])
 wordsOf line name texts =
   let text = Text.unlines texts
-      aside = filter (not . Text.null) . fmap (Text.toLower . Text.strip . snd) . filter fst $ Normalise.reminders text
+      aside = filter (not . Text.null) . fmap (Text.toLower . Text.strip . snd) . filter fst $ Text.Extra.reminders text
    in (Normalise.normalise line (CardName.MkCardName name) text, List.sort aside)
 
 -- | The control under a sheet's text, a button for each view worth switching

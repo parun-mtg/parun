@@ -195,7 +195,7 @@ data Effect card ability
     Search Search.Search
   | -- | CR 701.13: exile every card in every graveyard, targetless and in bulk.
     ExileAllGraveyards
-  | -- | CR 728.1 / 728.1a: restart the game, the ObjectRef naming CR 728.5's exempted cards.
+  | -- | CR 728.1 / 728.1a: restart the game, the ObjectRef naming what stays where it is (CR 728.5).
     RestartGame (Maybe ObjectRef.ObjectRef)
   | -- | CR 724.1: a player controls the slot's player during their next turn or combat phase.
     ControlPlayerNext ControlPlayerNext.ControlPlayerNext

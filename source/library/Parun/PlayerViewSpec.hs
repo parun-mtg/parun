@@ -30,6 +30,7 @@ import qualified Parun.Cards as Cards
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Engine.Combat
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
@@ -334,6 +335,31 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertGtWith s "the agenda changed for bob" (fst (leaks other single)) 0
     Spec.assertEqWith s "nor when two names become one" (snd (leaks other double)) []
     Spec.assertGtWith s "the double agenda changed for bob" (fst (leaks other double)) 0
+  Spec.it s "a secret commander, its colors and its tax reach no seat but its owner's" $ do
+    isamaru <- S.printingOf s registry "Isamaru, Hound of Konda"
+    other <- S.printingOf s registry "Mindslaver"
+    let (oid, placed) = S.addObjectIn Zone.Command isamaru S.alice (Setup.emptyGame S.bothPlayers)
+        promoted = Commander.promote oid placed
+        cast = promoted {GameState.players = Map.adjust (\p -> p {Player.commanderCasts = Map.fromSet (const 2) (Player.commander p)}) S.alice (GameState.players promoted)}
+        gs = Commander.hideAll cast
+        shown board pid = Foldable.find ((== oid) . ObjectView.object) (PlayerView.Type.command (PlayerView.viewFor (Viewpoint.Seat pid) board))
+        taxed board pid = Maybe.isJust (shown board pid >>= ObjectView.commanderTax)
+    Spec.assertEqWith s "bob's view does not move" (snd (leaks other gs)) []
+    Spec.assertGtWith s "the commander changed for bob" (fst (leaks other gs)) 0
+    Spec.assertEqWith s "what it is, to each" (fmap (fmap (Maybe.isJust . ObjectView.face) . shown gs) [S.alice, S.bob]) [Just True, Just False]
+    Spec.assertEqWith s "its tax, to each" (fmap (taxed gs) [S.alice, S.bob]) [True, False]
+    Spec.assertEqWith s "and face up, to each" (fmap (taxed cast) [S.alice, S.bob]) [True, True]
+  Spec.it s "CR 701.20a each opponent reveals their own commander to Illuminating Detective" $ do
+    let secret pid name = (S.playerSetup pid) {Seat.command = Seq.singleton (S.cardSetup name) {Placement.commander = True, Placement.faceDown = Just FaceDownReason.SecretCommander}}
+        seats =
+          (S.playerSetup S.alice) {Seat.hand = Seq.singleton (S.aliased "ill" (S.cardSetup "Illuminating Detective")), Seat.manaPool = [ManaType.Colored Color.White, ManaType.Colored Color.White]}
+            :| [secret S.bob "Isamaru, Hound of Konda", secret S.carol "Rograkh, Son of Rohgahh"]
+        script = S.turn 1 [S.on S.precombatMain S.alice (S.castAction (S.aliasRef "ill") Choices.none), S.on S.precombatMain S.alice Move.Pass, S.on S.precombatMain S.alice Move.Pass]
+    gs <- S.play s registry (S.board seats S.alice S.precombatMain) script S.priorityGame
+    let revealers = do
+          GameEvent.Revealed r <- S.eventsOf gs
+          pure (Revealed.player r)
+    Spec.assertEqWith s "bob, then carol" revealers [S.bob, S.carol]
   Spec.it s "CR 302.6 a creature its controller has not controlled since their turn began shows summoning sick, unless it has haste" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     goblin <- S.printingOf s registry "Raging Goblin"
@@ -378,6 +404,11 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertEqWith s "bob sees alice's notes" (fmap SeatView.draftNotes (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just noted)
     let playing = empty {GameState.players = Map.adjust (\p -> p {Player.gameNotes = noted}) S.alice (GameState.players empty)}
     Spec.assertEqWith s "and those of this game" (fmap SeatView.gameNotes (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) playing))) (Just noted)
+    let secret = Map.singleton (named "Regicide") (Seq.singleton (DraftNote.Color Color.Green))
+        hiding = playing {GameState.players = Map.adjust (\p -> p {Player.secretNotes = secret}) S.alice (GameState.players playing)}
+        listed seat = fmap SeatView.gameNotes (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat seat) hiding))
+    Spec.assertEqWith s "but not what she wrote in secret" (listed S.bob) (Just noted)
+    Spec.assertEqWith s "which she does" (listed S.alice) (Just (Map.unionWith (<>) noted secret))
     Spec.assertEqWith s "and bob's own, none" (fmap SeatView.draftNotes (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just Map.empty)
   Spec.it s "a seat's own library is hidden from it too" $ do
     gs <- started s registry

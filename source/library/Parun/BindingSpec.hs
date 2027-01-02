@@ -110,6 +110,7 @@ sampleSnapshot =
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.countsAsCreatures = Nothing,
+      PC.oracleText = Text.empty,
       PC.flipped = Nothing
     }
 

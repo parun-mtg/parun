@@ -3,6 +3,7 @@
 module Parun.Types.TurnUpRewrite where
 
 import qualified Parun.Types.AsCopy as AsCopy
+import qualified Parun.Types.Becoming as Becoming
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -22,4 +23,6 @@ data TurnUpRewrite ability effect
     AsCopy (AsCopy.AsCopy ability effect)
   | -- | CR 208.2b / 614.1e: the controller chooses one of these shapes as it is turned face up.
     ChoiceOf [EntryOption.EntryOption ability]
+  | -- | CR 614.1e / 611.2a: it becomes this for the rest of the game (The Good Time Sleuth).
+    Becomes Becoming.Becoming
   deriving (Eq, Ord, Show)

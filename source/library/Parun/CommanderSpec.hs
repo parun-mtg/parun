@@ -366,7 +366,7 @@ subgameParent mountain shimatsu =
 -- commander that entered the subgame's command zone straight into a library.
 playedSubgame :: GameState.GameState -> GameState.GameState
 playedSubgame parent =
-  snd (Engine.runGamePure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty))
+  snd (Engine.runGamePure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty Nothing))
 
 -- Take the commander out of the subgame's command zone and put it in alice's
 -- subgame graveyard, which is CR 730.5c's "(if it's there)" being false.
@@ -485,7 +485,7 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     jedit <- S.printingOf s registry "Jedit Ojanen"
     let parent = designating [(S.alice, shimatsu), (S.bob, jedit)] (Setup.emptyGame S.threePlayers)
         sub0 = Setup.subgameStateFrom S.alice parent
-        (_, seated) = Engine.runGamePure S.identityAnswer sub0 (Setup.startGameFromCards S.performer Set.empty)
+        (_, seated) = Engine.runGamePure S.identityAnswer sub0 (Setup.startGameFromCards S.performer Set.empty Nothing)
         departed = S.departs Departure.Type.Lost S.bob seated
         after = Setup.funnelBack departed parent
     Spec.assertEqWith s "two commanders went in" (Foldable.length (inCommandZone parent)) 2
@@ -534,10 +534,8 @@ restartSpec s registry = Spec.describe s "Restart" $ do
     let gs = commanderBoard mountain shimatsu 4
     case inCommandZone gs of
       [cmd] -> do
-        -- Exile first, because CR 728.5's only producer (Karn Liberated)
-        -- exiles before it restarts, and because startGameFromCards intersects
-        -- the exempt set with GameState.exile -- an exemption naming a card in
-        -- the command zone reaches nothing at all.
+        -- Exile first, as Karn Liberated does before he restarts: an exemption
+        -- naming a card in the command zone reaches nothing (Setup.exemptFrom).
         let exiled = S.runPure S.identityAnswer gs (Event.changeZone Settle.none cmd Zone.Exile)
             -- CR 400.7 mints a fresh id on the way to exile, so the exempt set
             -- has to name the POST-move object, read back out of the zone.

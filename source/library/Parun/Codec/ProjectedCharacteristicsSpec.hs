@@ -203,6 +203,7 @@ testCharacteristics =
       PC.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.singleton Color.White, CharacteristicColors.chosen = True, CharacteristicColors.outsideIdentity = False},
       PC.countsAsNamedFor = Set.singleton (CardName.MkCardName (Text.pack "Muscle Burst")),
       PC.countsAsCreatures = Just 5,
+      PC.oracleText = Text.pack "Flying",
       -- The recursive field, carrying the all-default record so the nested
       -- object's own defaults are exercised too (CR 707.3).
       PC.flipped = Just minimalCharacteristics
@@ -283,6 +284,7 @@ testCharacteristicsJson =
     <> "\"characteristicColors\":{\"colors\":[\"White\"],\"chosen\":true},"
     <> "\"countsAsNamedFor\":[\"Muscle Burst\"],"
     <> "\"countsAsCreatures\":5,"
+    <> "\"oracleText\":\"Flying\","
     <> "\"flipped\":{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]}}"
 
 -- | Every field but the two required ones at its default.
@@ -370,6 +372,7 @@ minimalCharacteristics =
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.countsAsCreatures = Nothing,
+      PC.oracleText = Text.empty,
       PC.flipped = Nothing
     }
 
