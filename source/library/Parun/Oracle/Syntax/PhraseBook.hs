@@ -402,6 +402,7 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StickerKind as StickerKind
@@ -1278,6 +1279,16 @@ entries =
                 PlayerStaticAbility.effect = PlayerEffect.CantCastMatching nonartifact Nothing
               },
     entry "it came under your control this turn" (Asked (least 1 (Quantity.ControlGained ControlWindow.ThisTurn you))),
+    -- No CR rule defines card advantage (Parun.Engine.CardAdvantage).
+    entry "a spell you control causes you to gain card advantage" . Happens . TriggerCondition.CausedBy $
+      CausedBy.MkCausedBy
+        { CausedBy.controller = PlayerRelation.You,
+          CausedBy.toController = False,
+          CausedBy.sourceKeyword = Nothing,
+          CausedBy.sourceKind = Just StackObjectKind.Spell,
+          CausedBy.sourceFilter = Nothing,
+          CausedBy.condition = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.GainCardAdvantage, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
+        },
     entry "a land's ability causes you to add one or more mana of the chosen color" (Happens (TriggerCondition.AbilityAddsMana AbilityAddsMana.MkAbilityAddsMana {AbilityAddsMana.player = PlayerRelation.You, AbilityAddsMana.source = Filter.HasCardType CardType.Land, AbilityAddsMana.mana = ManaSpecification.ChosenColor})),
     entry "choose a card name that hasn't been chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black Lotus. create a copy of the card with the chosen name. you may cast the copy" $
       Instructed
@@ -1832,7 +1843,7 @@ entries =
     after [slot "exiled"] "an opponent separates those cards into two piles. you may play lands and cast spells from one of those piles. if you cast a spell this way, you cast it without paying its mana cost" $
       Instructed
         [ Effect.ChoosePermanents ((choice (PlayerRef.Relative PlayerRelation.Opponent) (HowMany.UpTo Nothing) Zone.Exile (Filter.IsBound (slot "exiled")) (slot "pile")) {ChoosePermanents.pileChooser = Just you}),
-          Effect.OfferCast (OfferCast.MkOfferCast {OfferCast.ref = Just (ObjectRef.InSlot (slot "pile")), OfferCast.outsideTheGame = Nothing, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Play, OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}, OfferCast.repetition = CastRepetition.AnyNumber, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.slot = Nothing})
+          Effect.OfferCast (OfferCast.MkOfferCast {OfferCast.ref = Just (ObjectRef.InSlot (slot "pile")), OfferCast.outsideTheGame = Nothing, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Play, OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}, OfferCast.repetition = CastRepetition.AnyNumber, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.targeting = Nothing, OfferCast.slot = Nothing})
         ],
     entry "choose a creature card in an opponent's graveyard, then that player chooses a creature card in your graveyard. you may return those cards to the battlefield under their owners' control" $
       Told
@@ -1873,7 +1884,7 @@ entries =
       Does
         (PlayerRef.InSlot (slot "thatPlayer"))
         [ Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player (PlayerRef.InSlot (slot "thatPlayer")), ChooseQuality.among = Nothing}),
-          Effect.Replace (Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Unlimited, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.ManaR (ManaR.MkManaR {ManaR.matching = Filter.HasCardType CardType.Land, ManaR.produces = Just ManaInstead.ChosenColor, ManaR.amount = ManaScale.Keeps, ManaR.atLeast = Nothing, ManaR.producer = ManaProducer.TappedForMana, ManaR.player = PlayerRelation.AnyPlayer, ManaR.which = ManaFilter.NotOfType ManaType.Colorless})})
+          Effect.Replace (Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Unlimited, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.ManaR (ManaR.MkManaR {ManaR.matching = Filter.HasCardType CardType.Land, ManaR.produces = Just ManaInstead.ChosenColor, ManaR.amount = ManaScale.Keeps, ManaR.atLeast = Nothing, ManaR.producer = ManaProducer.TappedForMana, ManaR.player = PlayerRelation.AnyPlayer, ManaR.which = ManaFilter.NotOfType ManaType.Colorless, ManaR.everyone = False})})
         ],
     entry "chooses a creature type and returns any number of cards of that type from their graveyard to their hand" $
       Does
@@ -1919,7 +1930,7 @@ entries =
       Does
         (PlayerRef.InSlot (slot "target"))
         [ looking (slot "looked") (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = PlayerRef.InSlot (slot "target"), ChosenCardInHand.filter = Filter.And [], ChosenCardInHand.count = HowMany.Exactly (Quantity.InSlot (slot "X")), ChosenCardInHand.onePer = Nothing})),
-          Effect.OfferCast (OfferCast.MkOfferCast {OfferCast.ref = Just (those (slot "looked") (Filter.And [])), OfferCast.outsideTheGame = Nothing, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}, OfferCast.repetition = CastRepetition.Once, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.slot = Nothing})
+          Effect.OfferCast (OfferCast.MkOfferCast {OfferCast.ref = Just (those (slot "looked") (Filter.And [])), OfferCast.outsideTheGame = Nothing, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}, OfferCast.repetition = CastRepetition.Once, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.targeting = Nothing, OfferCast.slot = Nothing})
         ],
     entry "each opponent secretly chooses silence or snitch, then the choices are revealed. if each opponent chose silence, ~ deals 4 damage to each of them. if each opponent chose snitch, ~ deals 8 damage to each of them. otherwise, ~ deals 12 damage to each opponent who chose silence" $
       Told
@@ -1985,7 +1996,7 @@ entries =
           placing (ObjectRef.InSlot (slot "found")) Zone.Exile (Just (slot "exiled")) EntryRiders.defaultValue,
           moving Zone.Library (ObjectRef.ChosenCardFromAmong ((amongst (slot "exiled") HowMany.one (Filter.And [])) {ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent})) Nothing LibraryPlacement.defaultValue,
           Effect.Shuffle you,
-          Effect.OfferCast (OfferCast.MkOfferCast {OfferCast.ref = Just (those (slot "exiled") (Filter.And [])), OfferCast.outsideTheGame = Nothing, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}, OfferCast.repetition = CastRepetition.AnyNumber, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.slot = Nothing})
+          Effect.OfferCast (OfferCast.MkOfferCast {OfferCast.ref = Just (those (slot "exiled") (Filter.And [])), OfferCast.outsideTheGame = Nothing, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}, OfferCast.repetition = CastRepetition.AnyNumber, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.targeting = Nothing, OfferCast.slot = Nothing})
         ],
     entry "separate all creatures that player controls into two piles. only creatures in the pile of their choice can attack this turn" $
       Instructed
@@ -2653,7 +2664,7 @@ slot = SlotName.MkSlotName . Text.pack
 
 -- | An offer to cast what the slot holds, for its cost.
 offering :: SlotName.SlotName -> OfferCast.OfferCast
-offering held = OfferCast.MkOfferCast {OfferCast.ref = Just (ObjectRef.InSlot held), OfferCast.outsideTheGame = Nothing, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = casting, OfferCast.repetition = CastRepetition.Once, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.slot = Nothing}
+offering held = OfferCast.MkOfferCast {OfferCast.ref = Just (ObjectRef.InSlot held), OfferCast.outsideTheGame = Nothing, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = casting, OfferCast.repetition = CastRepetition.Once, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.targeting = Nothing, OfferCast.slot = Nothing}
 
 casting :: CastOffer.CastOffer
 casting = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}

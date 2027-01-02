@@ -386,6 +386,7 @@ hides acted = case acted of
   PlayerAction.Proliferate -> False
   PlayerAction.ClaimPrize -> False
   PlayerAction.LoseUnspentMana -> False
+  PlayerAction.GainCardAdvantage -> False
   PlayerAction.Donate -> False
   PlayerAction.TemptedByRing -> False
   PlayerAction.Blight -> False

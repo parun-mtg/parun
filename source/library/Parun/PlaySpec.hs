@@ -87,10 +87,12 @@ import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Limits as Limits
@@ -440,6 +442,13 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "told to Player 1, counted where it never saw them arrive" (departing (told (PlayerView.viewFor (Viewpoint.Seat S.alice) (leaves board)))) [Text.pack "2 permanents leave the game."]
     Spec.assertEqWith s "told to Player 3, named where it saw them arrive" (departing (told (PlayerView.viewFor (Viewpoint.Seat S.carol) (leaves seen)))) [Text.pack "Grizzly Bears and Forest leave the game."]
     Spec.assertEqWith s "told to Player 1, one" (departing (told (PlayerView.viewFor (Viewpoint.Seat S.alice) (leavesAs S.carol board)))) [Text.pack "A permanent leaves the game."]
+
+  Spec.it s "CR 731.2b two cards that became parts of permanents are told apart, and as still in the game" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (one, g1) = S.addObjectIn Zone.Graveyard piker S.alice (Setup.emptyGame S.bothPlayers)
+        (two, board) = S.addObjectIn Zone.Graveyard piker S.alice g1
+        joined oid = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid Zone.Graveyard GameExit.IntoPermanent True)
+    Spec.assertEq s (told (PlayerView.viewFor (Viewpoint.Seat S.bob) (witnessing (inOneGroup [joined one, joined two]) board))) (replicate 2 (Text.pack "Goblin Piker becomes part of a permanent."))
 
   Spec.it s "CR 104.2a a win is told to its reader as the board names the seat" $
     Spec.assertEq s (fmap (\reader -> Wording.result Wording.unnamed reader (Result.Won (pure S.alice))) [Nothing, Just S.alice, Just S.bob]) [Text.pack "Player 1 wins.", Text.pack "You win.", Text.pack "Player 1 wins."]

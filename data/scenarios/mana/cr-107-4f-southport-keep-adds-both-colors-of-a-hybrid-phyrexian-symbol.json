@@ -1,0 +1,16 @@
+{
+  "description": "CR 107.4f: Southport Keep adds {G}{U} for Tamiyo, Compleated Sage's {G/U/P}",
+  "note": "docs/decisions/which-hybrid-symbols-are-on-a-permanent.md.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Southport Keep", "label": "keep"}, {"card": "Tamiyo, Compleated Sage", "counters": [{"key": {"type": "Loyalty"}, "value": 5}]}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $keep", "yields": [[{"manaType": {"type": "Colored", "value": "Blue"}, "tags": [{"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Blue"}, "tags": [{"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}}
+  ]
+}

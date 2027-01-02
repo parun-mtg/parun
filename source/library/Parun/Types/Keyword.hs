@@ -4,6 +4,7 @@ module Parun.Types.Keyword where
 
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
@@ -427,7 +428,7 @@ data Keyword
   | -- | Alchemy's "Specialize [cost]", in no CR rule: this creature becomes another card for good.
     Specialize (Specialize.Specialize Keyword)
   | -- | Augment [cost], in no CR rule: from hand, this card combines with target host.
-    Augment (Cost.Cost Keyword)
+    Augment (Augment.Augment Keyword)
   | -- | Motivate [cost], in no CR rule: it can't attack or block until its controller has paid once.
     Motivate (Cost.Cost Keyword)
   | -- | Ransom--[cost], in no CR rule: what ends the effect UntilPaid offers to end for it.
@@ -527,6 +528,10 @@ data Keyword
     Harmonize (Cost.Cost Keyword)
   | -- | 702.196a: beam me up [cost], flashback also returning a creature you control to hand.
     BeamMeUp (BeamMeUp.BeamMeUp Keyword)
+  | -- | Playtest (Sunimret): cast for [cost] from the bottom of a library its owner begins to search.
+    ReverseMiracle (Cost.Cost Keyword)
+  | -- | Playtest (Biting Remark): cast for [cost] from among the cards its owner scries.
+    Scrycast (Cost.Cost Keyword)
   deriving (Eq, Ord, Show)
 
 -- Devoid takes TWO routes, decided by where the instance came from. A PRINTED

@@ -1638,7 +1638,7 @@ representativeEvents cond =
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _ _) -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob Nothing))
         -- CR 603.9's own event, the PlayerActs arm's shape and reasoning.
         TriggerCondition.PlayerLosesGame _ -> one (GameEvent.LostTheGame S.bob)
-        TriggerCondition.PlacesSticker _ -> one (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = S.bob, StickerPut.object = departed, StickerPut.kind = StickerKind.Art})
+        TriggerCondition.PlacesSticker _ -> one (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = S.bob, StickerPut.object = Just departed, StickerPut.kind = StickerKind.Art})
         -- CR 305.1's own event, binding its player and land.
         TriggerCondition.PlayerPlaysLand p -> one (GameEvent.LandPlayed (LandPlayed.MkLandPlayed S.bob departed (CastOrigin.FromZone (Maybe.fromMaybe Zone.Hand (PlaysLand.from p))) Nothing Nothing))
         -- TWO: CR 701.62b's manifest dread that binned nothing, and one that

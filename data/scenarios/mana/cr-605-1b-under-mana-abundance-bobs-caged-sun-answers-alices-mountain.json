@@ -1,0 +1,23 @@
+{
+  "description": "CR 605.1b / 614.1a: under Mana Abundance alice's Mountain causes bob to add {R}, so his Caged Sun triggers and every player adds its {R} too, paying for alice's Incinerate",
+  "note": "Mana Abundance's mana is added by each player, caused by the land. Alice's one Mountain makes {R} and bob's Sun's {R} reaches her as well, so the offer and the payment both count two.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Mana Abundance"}, {"card": "Mountain", "label": "mountain"}], "hand": [{"card": "Incinerate", "label": "incinerate"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "manaPool": "CCCCCC", "hand": [{"card": "Caged Sun", "label": "sun"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$sun"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseColor", "with": "Red"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "Cast $incinerate", "ActivateManaAbility $mountain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$incinerate", "targets": ["$bob"], "mana": ["$mountain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "bob", "is": [{"manaType": {"type": "Colored", "value": "Red"}, "tags": [{"Supertype": "Basic"}, {"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Red"}, "tags": [{"CardType": "Artifact"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}}
+  ]
+}
