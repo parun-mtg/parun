@@ -334,6 +334,7 @@ import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -860,6 +861,10 @@ effectPlayerRefs effect = case effect of
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
+  Effect.RemoveFromGame x -> case x of
+    RemoveFromGame.Objects _ -> []
+    RemoveFromGame.ChosenName -> []
+    RemoveFromGame.FromSideboard ref _ -> [ref]
   Effect.DrawGame -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
@@ -1028,7 +1033,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetOwner (SetOwner.MkSetOwner player _) -> [player]
   Effect.ExchangeOwnership {} -> []
   Effect.Shuffle ref -> [ref]
-  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
+  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
   Effect.GrantPlayFromExile x -> durationPlayerRefs (GrantPlayFromExile.duration x) <> [GrantPlayFromExile.player x]
@@ -1297,6 +1302,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
   Effect.RemoveCommanderDamage {} -> Map.empty
+  Effect.RemoveFromGame {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
@@ -1480,7 +1486,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ExchangeOwnership {} -> Map.empty
   Effect.Shuffle {} -> Map.empty
   -- The reference is a read, bound by an earlier effect of the list (CR 400.7).
-  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ _) -> joinSlots [maybe Map.empty objectRefSlots ref, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
+  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ targeting _) -> joinSlots [maybe Map.empty objectRefSlots ref, maybe Map.empty objectRefSlots targeting, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
   Effect.OfferNamedCopy x -> joinSlots (fmap quantitySlots (namedCopyQuantities x))
   Effect.OfferNotedCopy {} -> Map.empty
   Effect.GrantPlayFromExile grant -> joinTwo (durationSlots (GrantPlayFromExile.duration grant)) (maybe Map.empty conditionSlots (GrantPlayFromExile.condition grant))
@@ -2165,6 +2171,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
   Effect.RemoveCommanderDamage {} -> True
+  Effect.RemoveFromGame {} -> True
   Effect.DrawGame {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
@@ -2482,6 +2489,7 @@ hasRead wanted =
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
         Effect.RemoveCommanderDamage {} -> False
+        Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
@@ -2800,6 +2808,7 @@ boundSlots effect = case effect of
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
   Effect.RemoveCommanderDamage {} -> Set.empty
+  Effect.RemoveFromGame {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
@@ -4204,6 +4213,7 @@ foreseen effect = case effect of
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.ResetModes -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made

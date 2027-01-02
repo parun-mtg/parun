@@ -13,7 +13,9 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Play.Removed as Removed
 import qualified Parun.Play.Series as Series
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
@@ -38,12 +40,23 @@ data Heard
 new :: Link.Dealt -> Intermission
 new dealt = MkIntermission dealt Map.empty
 
--- | The list this seat started the match with, and the one it last played.
+-- | The list this seat started the match with, less the cards removed from the
+-- match, and the one it last played, less them too ('without').
 listsOf :: PlayerId.PlayerId -> Link.Dealt -> Maybe (Text.Text, Text.Text)
 listsOf seat dealt = do
   at <- Natural.toInt (PlayerId.unwrap seat)
   (_, current) <- Maybe.listToMaybe (drop at (NonEmpty.toList (Link.seats dealt)))
-  pure (Maybe.fromMaybe current (Maybe.listToMaybe (drop at (foldMap Series.began (Link.series dealt)))), current)
+  pure (Maybe.fromMaybe current (Maybe.listToMaybe (drop at (foldMap Series.started (Link.series dealt)))), current)
+
+-- | The match's next game without the cards a game removed from the match,
+-- each name's card's names read by `named`.
+without :: (CardName.CardName -> Set.Set CardName.CardName) -> Removed.Removed -> Link.Dealt -> Link.Dealt
+without named removed dealt =
+  let less i = Removed.without named (PlayerId.MkPlayerId i) removed
+   in dealt
+        { Link.seats = NonEmpty.zipWith (\i (name, contents) -> (name, less i contents)) (NonEmpty.iterate (+ 1) 0) (Link.seats dealt),
+          Link.series = fmap (\match -> match {Series.started = zipWith less [0 ..] (Series.started match)}) (Link.series dealt)
+        }
 
 -- | What the guest of this seat is asked: their list, unless it is here.
 request :: PlayerId.PlayerId -> Intermission -> [Link.Message]

@@ -370,6 +370,7 @@ withoutAnnouncement before entry between closed =
         gamesThisMatch <- newest (MatchScope.gamesThisMatch . GameState.match)
         gameNumber <- one (MatchScope.gameNumber . GameState.match)
         limits <- one (MatchScope.limits . GameState.match)
+        removals <- one (MatchScope.removals . GameState.match)
         turnAnchor <- one (TurnRegisters.turnAnchor . GameState.turn)
         extraTurnUnderWay <- one (TurnRegisters.extraTurnUnderWay . GameState.turn)
         -- Written only between priority decisions, which no announcement spans.
@@ -381,6 +382,7 @@ withoutAnnouncement before entry between closed =
         subgameLife <- one (Scratch.subgameLife . GameState.scratch)
         pendingShuffles <- one (Scratch.pendingShuffles . GameState.scratch)
         openSearches <- one (Scratch.openSearches . GameState.scratch)
+        offeredTargets <- one (Scratch.offeredTargets . GameState.scratch)
         replacementAcquisitions <- mapOf (Scratch.replacementAcquisitions . GameState.scratch)
         substituting <- mapOf (Scratch.substituting . GameState.scratch)
         spentReplacements <- one (Scratch.spentReplacements . GameState.scratch)
@@ -400,7 +402,8 @@ withoutAnnouncement before entry between closed =
                     MatchScope.subgamesThisMatch = subgamesThisMatch,
                     MatchScope.gamesThisMatch = gamesThisMatch,
                     MatchScope.gameNumber = gameNumber,
-                    MatchScope.limits = limits
+                    MatchScope.limits = limits,
+                    MatchScope.removals = removals
                   },
               GameState.objects = objects,
               GameState.library = library,
@@ -492,6 +495,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.subgameLife = subgameLife,
                     Scratch.pendingShuffles = pendingShuffles,
                     Scratch.openSearches = openSearches,
+                    Scratch.offeredTargets = offeredTargets,
                     Scratch.activating = activating,
                     Scratch.casting = casting,
                     Scratch.mustCast = mustCast,

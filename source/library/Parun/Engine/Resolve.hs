@@ -1068,7 +1068,7 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
                     _ -> board
                   next = case Slots.foreseen effect of
                     Nothing -> (board, doomed)
-                    Just (Foreseen.Destroys ref) -> (board, doomed <> Event.doomedAmong board board (filter (\x -> Set.member x (GameState.battlefield board)) (objects ref)))
+                    Just (Foreseen.Destroys ref) -> (board, doomed <> Event.doomedAmong (Common.asCausedBy (Resolution.ofSource oid controller legalHere) board) board (filter (\x -> Set.member x (GameState.battlefield board)) (objects ref)))
                     Just (Foreseen.Modifies modify) -> (Arms.Damage.modified began (Resolution.ofSource oid controller legalHere) modify (objects (ModifyTarget.ref modify)) board, doomed)
                     Just (Foreseen.Names bind) -> (Common.objectsBound oid (Just (BindObjects.slot bind)) (objects (BindObjects.objects bind)) board, doomed)
                in (next, Just (change, began))

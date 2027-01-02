@@ -46,6 +46,7 @@ import qualified Parun.Codec.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Codec.StackObjectKind as StackObjectKind
 import qualified Parun.Codec.StateBasedAction as StateBasedAction
 import qualified Parun.Codec.StatedFlip as StatedFlip
+import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.TapForMana as TapForMana
 import qualified Parun.Codec.TargetRestriction as TargetRestriction
 import qualified Parun.Codec.TurnScope as TurnScope
@@ -186,6 +187,7 @@ codec =
           Arm.nullary "ControlledWhileSearching" PlayerEffect.ControlledWhileSearching,
           Arm.nullary "BlocksFromPiles" PlayerEffect.BlocksFromPiles,
           Arm.nullary "TargetsAtRandom" PlayerEffect.TargetsAtRandom,
+          Arm.payload "HasSubtype" Subtype.codec PlayerEffect.HasSubtype (\x -> case x of PlayerEffect.HasSubtype y -> Just y; _ -> Nothing),
           Arm.payload "YouChoose" handedChoice (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.payload "CantAttackWithCreatures" attackBan PlayerEffect.CantAttackWithCreatures (\x -> case x of PlayerEffect.CantAttackWithCreatures y -> Just y; _ -> Nothing),
@@ -269,6 +271,7 @@ tagOf x = case x of
   PlayerEffect.ControlledWhileSearching {} -> "ControlledWhileSearching"
   PlayerEffect.BlocksFromPiles {} -> "BlocksFromPiles"
   PlayerEffect.TargetsAtRandom {} -> "TargetsAtRandom"
+  PlayerEffect.HasSubtype {} -> "HasSubtype"
   PlayerEffect.YouChoose {} -> "YouChoose"
   PlayerEffect.ExilesFoundWhileSearching {} -> "ExilesFoundWhileSearching"
   PlayerEffect.CantAttackWithCreatures {} -> "CantAttackWithCreatures"

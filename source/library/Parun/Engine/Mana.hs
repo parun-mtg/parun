@@ -359,7 +359,7 @@ manaSuppliesGiven xCeiling capacity watch readings board@(Snapshot.MkSnapshot {S
                     yieldLender = Nothing
                   }
           else plainYield (shareOf option)
-      shareOf option = Mana.MkMana (Foldable.concatMap (\(ref, mana) -> if Foldable.elem pid (recipientsOf pid (choosable option) gs ref) then Production.unitsOf mana else []) (Map.toList (ManaOption.yield (Production.undecided option))))
+      shareOf option = Mana.MkMana (Foldable.concatMap (\(ref, mana) -> shareFor watch pid oid (recipientsOf pid (choosable option) gs ref) (Production.unitsOf mana)) (Map.toList (ManaOption.yield (Production.undecided option))))
       pricedOn pool option =
         maybe
           (Mana.MkMana [])
@@ -703,7 +703,9 @@ manaSuppliesGiven xCeiling capacity watch readings board@(Snapshot.MkSnapshot {S
 data Watch = MkWatch
   { watchSample :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics),
     watchStanding :: Trigger.Standing,
-    watchHolders :: Set.Set ObjectId.ObjectId
+    watchHolders :: Set.Set ObjectId.ObjectId,
+    -- | Replacement.manaAdders of the board.
+    watchAdders :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> [(PlayerId.PlayerId, [ManaUnit.ManaUnit])]
   }
 
 watchOf :: Snapshot.Snapshot -> Watch
@@ -714,8 +716,15 @@ watchOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) =
    in MkWatch
         { watchSample = sample,
           watchStanding = standing,
-          watchHolders = Set.unions (fmap holders (watchedSources sample standing))
+          watchHolders = Set.unions (fmap holders (watchedSources sample standing)),
+          watchAdders = Replacement.manaAdders gs
         }
+
+-- CR 106.4 / 614.1a: what `pid` adds of these units, which their own ability of
+-- `oid` would add to each of these players' pools.
+shareFor :: Watch -> PlayerId.PlayerId -> ObjectId.ObjectId -> [PlayerId.PlayerId] -> [ManaUnit.ManaUnit] -> [ManaUnit.ManaUnit]
+shareFor watch pid oid recipients units =
+  Foldable.concatMap snd (filter ((== pid) . fst) (Foldable.concatMap (\recipient -> watchAdders watch (Just pid) oid recipient units) recipients))
 
 watchedSources :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> Trigger.Standing -> [Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))])]
 watchedSources sample standing =
@@ -759,11 +768,15 @@ triggeredYields watch gone pid chosen oid option share gs =
       tapped =
         fmap (\snapshot -> GameEvent.TappedForMana (TappedForMana.MkTappedForMana {TappedForMana.permanent = oid, TappedForMana.mana = types, TappedForMana.player = pid, TappedForMana.snapshot = snapshot})) (filter (\_ -> Foldable.elem CostComponent.TapThis (Cost.components (ManaOption.cost option)) && not (Set.null types)) (Maybe.maybeToList (Projection.objectSnapshot oid gs)))
       added =
-        do
-          (ref, mana) <- Map.toList (ManaOption.yield option)
-          Monad.guard (not (Foldable.null (Production.unitsOf mana)))
-          recipient <- recipientsOf pid chosen gs ref
-          pure (GameEvent.ManaAdded (ManaAdded.MkManaAdded {ManaAdded.player = recipient, ManaAdded.source = oid, ManaAdded.mana = Set.fromList (Production.typesOf mana), ManaAdded.cause = ManaAddedCause.ManaAbility}))
+        fmap
+          (\(adder, manaTypes) -> GameEvent.ManaAdded (ManaAdded.MkManaAdded {ManaAdded.player = adder, ManaAdded.source = oid, ManaAdded.mana = manaTypes, ManaAdded.cause = ManaAddedCause.ManaAbility}))
+          ( Map.toList . Map.fromListWith Set.union $ do
+              (ref, mana) <- Map.toList (ManaOption.yield option)
+              Monad.guard (not (Foldable.null (Production.unitsOf mana)))
+              recipient <- recipientsOf pid chosen gs ref
+              (adder, units) <- watchAdders watch (Just pid) oid recipient (Production.unitsOf mana)
+              pure (adder, Set.fromList (fmap ManaUnit.manaType units))
+          )
       resolved = GameEvent.ManaAbilityResolved (ManaAbilityResolved.MkManaAbilityResolved {ManaAbilityResolved.permanent = oid, ManaAbilityResolved.amount = Natural.length made})
       events = tapped <> added <> [resolved]
       board = Foldable.foldl' (flip (Event.recordEventOver (watchSample watch))) gs events
@@ -780,7 +793,7 @@ triggeredYields watch gone pid chosen oid option share gs =
           pure (pend entry logged)
       fired = filter (\pending -> ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy pending)) (PendingTrigger.ability pending)) (Event.reactionTriggersGiven (Just (Set.difference (watchHolders watch) gone)) (watchStanding watch) recorded board <> Maybe.mapMaybe (Trigger.asTriggered board) delayed)
       -- Each trigger's choices beside the ones before, a multiset once.
-      beside sofar pending = ListUtils.nubOrd (List.sort <$> ((<>) <$> sofar <*> triggerAdds pid board pending))
+      beside sofar pending = ListUtils.nubOrd (List.sort <$> ((<>) <$> sofar <*> triggerAdds (watchAdders watch) pid board pending))
    in fmap Mana.MkMana (Foldable.foldl' beside [[]] fired)
 
 -- What one fired triggered mana ability adds to `pid`'s pool, a list entry per
@@ -790,8 +803,11 @@ triggeredYields watch gone pid chosen oid option share gs =
 -- other effects pay for nothing and are not run. A clause whose "if" fails
 -- offers nothing (CR 608.2c), and one its "may" asks about offers its mana as
 -- accepted, the payer's to take (Snowfall).
-triggerAdds :: PlayerId.PlayerId -> GameState.GameState -> PendingTrigger.PendingTrigger -> [[ManaUnit.ManaUnit]]
-triggerAdds pid gs pending = case PendingTrigger.source pending of
+--
+-- CR 614.1a: where `adders` give the payer what another player would add, a
+-- type that player chooses is undecided (Production.undecidedUnit).
+triggerAdds :: (Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> [(PlayerId.PlayerId, [ManaUnit.ManaUnit])]) -> PlayerId.PlayerId -> GameState.GameState -> PendingTrigger.PendingTrigger -> [[ManaUnit.ManaUnit]]
+triggerAdds adders pid gs pending = case PendingTrigger.source pending of
   TriggerSource.Sourceless -> [[]]
   TriggerSource.OfObject source ->
     let controller = PendingTrigger.controller pending
@@ -820,15 +836,19 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
                 ManaUnit.producer = Production.producerOf sourceHere source gs,
                 ManaUnit.undecided = False
               }
-        adds addition
-          | Foldable.notElem pid (Maybe.fromMaybe [] (Players.named resolutionReads gs (ManaAddition.player addition))) = [[]]
-          | otherwise =
-              let howMany = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.fullView gs) context gs source (ManaAddition.count addition))))
-                  answer = Production.produced (Just controller) bound (Game.acquisitionOf source gs) source gs (ManaAddition.production addition)
-               in case answer of
-                    Production.Settles run -> [Foldable.concat (replicate howMany (fmap (unitOf answer addition) run))]
-                    Production.Offers spread offered -> fmap (fmap (unitOf answer addition)) (Production.choicesOf howMany spread offered)
-                    Production.PerSymbol symbols -> fmap (fmap (unitOf answer addition)) (Production.symbolRuns howMany symbols)
+        adds addition =
+          let howMany = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.fullView gs) context gs source (ManaAddition.count addition))))
+              answer = Production.produced (Just controller) bound (Game.acquisitionOf source gs) source gs (ManaAddition.production addition)
+              runs = case answer of
+                Production.Settles run -> [Foldable.concat (replicate howMany (fmap (unitOf answer addition) run))]
+                Production.Offers spread offered -> fmap (fmap (unitOf answer addition)) (Production.choicesOf howMany spread offered)
+                Production.PerSymbol symbols -> fmap (fmap (unitOf answer addition)) (Production.symbolRuns howMany symbols)
+              shareVia recipient =
+                let reaching run = Foldable.concatMap snd (filter ((== pid) . fst) (adders (Just controller) source recipient run))
+                 in case fmap reaching runs of
+                      share : _ : _ | recipient /= pid -> [fmap Production.undecidedUnit share]
+                      shares -> shares
+           in fmap Foldable.concat (traverse shareVia (Maybe.fromMaybe [] (Players.named resolutionReads gs (ManaAddition.player addition))))
      in case Modal.forcedSelection every (Modal.Type.selection modal) of
           Nothing -> [[]]
           Just selection -> fmap Foldable.concat (traverse adds (Foldable.concatMap (Maybe.mapMaybe ManaAbility.manaProduced . reached) (Modal.modesClauses selection modal)))
@@ -1005,7 +1025,8 @@ costingLife unit = unit {ManaUnit.tags = Set.insert ProductionTag.CostLife (Mana
 
 -- CR 106.13. Whole ManaUnits: production tags, retention and restrictions
 -- arrive as they left (Parun.ManaSpec's snow assertion). Nothing is retyped as
--- it arrives, False Dawn included
+-- it arrives, or added by another player: neither False Dawn nor Mana Abundance
+-- reaches it
 -- (docs/decisions/whether-false-dawn-retypes-the-mana-drain-power-moves.md).
 --
 -- Empty first, then add, so that the same player on both sides is a no-op

@@ -181,6 +181,7 @@ import qualified Parun.Play.KeySpec
 import qualified Parun.Play.Match.ConfigSpec
 import qualified Parun.Play.Match.FlagSpec
 import qualified Parun.Play.OpponentSpec
+import qualified Parun.Play.RemovedSpec
 import qualified Parun.Play.SeriesSpec
 import qualified Parun.Play.SideboardingSpec
 import qualified Parun.Play.TournamentSpec
@@ -436,6 +437,7 @@ spec s dataRoot reference cards corpus = do
   Parun.Play.DraftSpec.spec s
   Parun.Play.GeneratorSpec.spec s
   Parun.Play.KeySpec.spec s
+  Parun.Play.RemovedSpec.spec s
   Parun.Play.SeriesSpec.spec s
   Parun.Play.TournamentSpec.spec s
   Parun.Play.SideboardingSpec.spec s
