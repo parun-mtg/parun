@@ -131,7 +131,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- ping itself.
 --
 -- An ability targeting ITSELF is excluded EARLIER: Activate.activateAbility and
--- Engine.placeBorne choose its targets against the snapshot bound BEFORE
+-- TriggerPlacement.placeBorne choose its targets against the snapshot bound BEFORE
 -- minting it. Do not "tidy" that snapshot on its own: `source` here is the
 -- permanent, so a post-mint caller would offer the ability itself.
 -- Resolve.Common's re-aims (CR 115.7, 707.10c) are post-mint and subtract it
@@ -2826,7 +2826,7 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
       -- announcement makes the mode fillable. CR 601.2b names the modes before
       -- the X, so a cast and an activation ask before it exists.
       --
-      -- A trigger's seed IS its announcement (Parun.Engine.Engine.placeBorne),
+      -- A trigger's seed IS its announcement (TriggerPlacement.placeBorne),
       -- so a bound it cannot answer would be judged fillable here and admit
       -- nothing at CR 603.3d. No card can write one:
       -- Parun.AbilitySlotLintSpec's "every slot a triggered ability reads is

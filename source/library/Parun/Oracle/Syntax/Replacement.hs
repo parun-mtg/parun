@@ -560,7 +560,7 @@ counting timed =
   let make ((subject, kind), (f, scaling)) =
         let (held, rest) = List.partition isHolder (Noun.conjuncts f)
             whose = Maybe.fromMaybe (ControllerRelation.Related PlayerRelation.AnyPlayer) (Maybe.listToMaybe (Maybe.mapMaybe holderOf held))
-         in ReplacementEffect.CounterR CounterR.MkCounterR {CounterR.matching = CounterPattern.MkCounterPattern {CounterPattern.whichKind = kind, CounterPattern.subject = subject, CounterPattern.whose = whose, CounterPattern.onWhat = Noun.conjunction rest, CounterPattern.onWho = Nothing, CounterPattern.whichPlayerKind = Nothing}, CounterR.scaling = scaling, CounterR.barsAdditional = False}
+         in ReplacementEffect.CounterR CounterR.MkCounterR {CounterR.matching = CounterPattern.MkCounterPattern {CounterPattern.whichKind = kind, CounterPattern.subject = subject, CounterPattern.whose = whose, CounterPattern.onWhat = Noun.conjunction rest, CounterPattern.onWho = Nothing, CounterPattern.whichPlayerKind = Nothing}, CounterR.scaling = scaling, CounterR.barsAdditional = False, CounterR.perCoin = False}
       match r = case r of
         ReplacementEffect.CounterR c ->
           let p = CounterR.matching c
@@ -595,7 +595,7 @@ counting timed =
 -- instead" (CR 122.6).
 multiplying :: Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
 multiplying timed =
-  let doubled = ReplacementEffect.CounterR CounterR.MkCounterR {CounterR.matching = CounterPattern.MkCounterPattern {CounterPattern.whichKind = Nothing, CounterPattern.subject = CounterSubject.ByPlayer (ControllerRelation.Related PlayerRelation.You), CounterPattern.whose = ControllerRelation.Related PlayerRelation.AnyPlayer, CounterPattern.onWhat = Filter.And [], CounterPattern.onWho = Just (ControllerRelation.Related PlayerRelation.AnyPlayer), CounterPattern.whichPlayerKind = Nothing}, CounterR.scaling = Scaling.Multiply 2, CounterR.barsAdditional = False}
+  let doubled = ReplacementEffect.CounterR CounterR.MkCounterR {CounterR.matching = CounterPattern.MkCounterPattern {CounterPattern.whichKind = Nothing, CounterPattern.subject = CounterSubject.ByPlayer (ControllerRelation.Related PlayerRelation.You), CounterPattern.whose = ControllerRelation.Related PlayerRelation.AnyPlayer, CounterPattern.onWhat = Filter.And [], CounterPattern.onWho = Just (ControllerRelation.Related PlayerRelation.AnyPlayer), CounterPattern.whichPlayerKind = Nothing}, CounterR.scaling = Scaling.Multiply 2, CounterR.barsAdditional = False, CounterR.perCoin = False}
    in happening timed "you would put one or more counters on a permanent or player" "put twice that many of each of those kinds of counters on that permanent or player instead" doubled
 
 -- | "If you would roll one or more dice, instead roll that many dice plus one and

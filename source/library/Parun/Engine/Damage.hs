@@ -1411,7 +1411,7 @@ processDamage settle events = do
   -- The placements are simultaneous with the damage, so this reads `board`
   -- rather than the state it is running against.
   let (onObjects, onPlayers) = Either.partitionEithers (Foldable.concatMap counterResults survivors)
-  Monad.void (Event.putSharesTogether Nothing (addedUp CounterKind.MinusOneMinusOne onObjects))
+  Monad.void (Event.putSharesTogether Settle.none Nothing (addedUp CounterKind.MinusOneMinusOne onObjects))
   Event.putPlayerCounters (addedUp PlayerCounterKind.Poison onPlayers)
   -- CR 615.5: "the rest of the effect takes place immediately afterward".
   -- Parun.Engine.Resolve depends on this module, so the applications that carry

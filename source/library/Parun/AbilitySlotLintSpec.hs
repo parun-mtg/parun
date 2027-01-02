@@ -302,7 +302,7 @@ modalCountsOffend modal =
 --
 --   * Binding.triggerSource (CR 113.7), Binding.you (CR 109.5) and
 --     Binding.thisAbility (CR 603.3), stamped for EVERY triggered ability as it is
---     placed (Engine.placeBorne).
+--     placed (TriggerPlacement.placeBorne).
 --   * Binding.attachedHost: what the bearer was attached to as it triggered
 --     (Event.Trigger.hostIfReferredTo).
 --   * Event.eventBindingSlots, the condition-SPECIFIC half (CR 400.7e's `became`),
@@ -1733,7 +1733,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             EntryAct.RemoveCounters -> []
           _ -> []
         -- CR 107.3m: an enters-the-battlefield trigger's effects read the X
-        -- announced for the spell (Engine.placeBorne's enteredX), so a face
+        -- announced for the spell (TriggerPlacement.placeBorne's enteredX), so a face
         -- whose spell cost declares X may read it there (Pin Collection);
         -- CR 107.3i's cast trigger likewise (Genesis Hydra).
         enteredX face ability =

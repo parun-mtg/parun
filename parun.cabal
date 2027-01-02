@@ -2711,6 +2711,7 @@ library
     Parun.Engine.Throwing
     Parun.Engine.TimeTravel
     Parun.Engine.TokenMaking
+    Parun.Engine.TriggerPlacement
     Parun.Engine.Turn
     Parun.Engine.TurnEffect
     Parun.Engine.UntapRestriction

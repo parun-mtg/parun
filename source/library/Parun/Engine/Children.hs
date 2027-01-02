@@ -1492,8 +1492,8 @@ effectChildren c effect = case effect of
     fmap Effect.CreateCopy (CreateCopy.MkCreateCopy <$> onQuantity c quantity <*> copyOriginalChildren c original <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> traverse (onCopyException c (onQuantity c)) exceptions <*> onPlayer c creator <*> pure linked <*> traverse (onSlot c) linkExiled <*> pure zone)
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions newTargets exchange) ->
     fmap Effect.BecomeCopy (BecomeCopy.MkBecomeCopy <$> copyOriginalChildren c original <*> onObjectRef c subject <*> traverse (onDuration c) duration <*> traverse (onCopyException c (onQuantity c)) exceptions <*> pure newTargets <*> pure exchange)
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity copier exceptions named carrier) ->
-    fmap Effect.CopyStackObject (CopyStackObject.MkCopyStackObject <$> onObjectRef c ref <*> copyTargetsChildren c targets <*> onQuantity c quantity <*> onPlayer c copier <*> traverse (onCopyException c (onQuantity c)) exceptions <*> traverse (onSlot c) named <*> traverse (onObjectRef c) carrier)
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity copier exceptions named carrier chapter) ->
+    fmap Effect.CopyStackObject (CopyStackObject.MkCopyStackObject <$> onObjectRef c ref <*> copyTargetsChildren c targets <*> onQuantity c quantity <*> onPlayer c copier <*> traverse (onCopyException c (onQuantity c)) exceptions <*> traverse (onSlot c) named <*> traverse (onObjectRef c) carrier <*> pure chapter)
   Effect.Replace (Replace.MkReplace duration uses origin condition replacement) ->
     fmap Effect.Replace (Replace.MkReplace <$> onDuration c duration <*> pure uses <*> pure origin <*> traverse (onCondition c) condition <*> onReplacement c replacement)
   Effect.SkipPhase (SkipPhase.MkSkipPhase who selector uses duration count) ->
@@ -2566,6 +2566,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Casualty _casualty -> pure keyword_
   Keyword.ReadAhead -> keyword_ <$ keywordLooksBack c HistoryRead.Entries
   Keyword.BedtimeStory -> pure keyword_
+  Keyword.FlipAhead -> pure keyword_
   Keyword.Ravenous -> pure keyword_
   Keyword.Squad (PaidCopies.MkPaidCopies cost nonlegendary) -> fmap (\paid -> Keyword.Squad (PaidCopies.MkPaidCopies paid nonlegendary)) (keywordCost c cost)
   Keyword.Prototype _prototype -> pure keyword_
@@ -3123,8 +3124,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.DamageR (DamageR.MkDamageR matching rewrite riders optional eachSource) ->
     fmap ReplacementEffect.DamageR (DamageR.MkDamageR <$> replacementDamage c matching <*> damageRewriteChildren c rewrite <*> traverse (replacementEffect c) riders <*> pure optional <*> pure eachSource)
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching rewrite) -> fmap ReplacementEffect.DestructionR (DestructionR.MkDestructionR <$> traverse (replacementFilter c) matching <*> destructionRewriteChildren c rewrite)
-  ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern kind subject whose onWhat onWho playerKind) scaling barsAdditional) ->
-    fmap ReplacementEffect.CounterR (CounterR.MkCounterR <$> (CounterPattern.MkCounterPattern <$> traverse (replacementCounterKind c) kind <*> counterSubjectChildren c subject <*> replacementWhose c whose <*> replacementFilter c onWhat <*> traverse (replacementWhose c) onWho <*> pure playerKind) <*> scalingChildren c scaling <*> pure barsAdditional)
+  ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern kind subject whose onWhat onWho playerKind) scaling barsAdditional perCoin) ->
+    fmap ReplacementEffect.CounterR (CounterR.MkCounterR <$> (CounterPattern.MkCounterPattern <$> traverse (replacementCounterKind c) kind <*> counterSubjectChildren c subject <*> replacementWhose c whose <*> replacementFilter c onWhat <*> traverse (replacementWhose c) onWho <*> pure playerKind) <*> scalingChildren c scaling <*> pure barsAdditional <*> pure perCoin)
   ReplacementEffect.TokenR (TokenR.MkTokenR (TokenPattern.MkTokenPattern creator whose whatToken effectsOnly firstEachTurn) scaling plus underYourControl optional) ->
     fmap ReplacementEffect.TokenR (TokenR.MkTokenR <$> (TokenPattern.MkTokenPattern <$> replacementWhose c creator <*> replacementWhose c whose <*> replacementFilter c whatToken <*> pure effectsOnly <*> pure firstEachTurn) <*> traverse (scalingChildren c) scaling <*> traverse (tokenPlusChildren c) plus <*> pure underYourControl <*> pure optional)
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR matching requiring paying rewrite) ->

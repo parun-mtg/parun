@@ -3056,7 +3056,7 @@ triggerFrame live pending =
       oid = case PendingTrigger.source pending of
         TriggerSource.OfObject bearer -> bearer
         TriggerSource.Sourceless -> Bookkeeping.nextObjectId (GameState.bookkeeping gs)
-      -- CR 113.7a: the source slot Engine.placeBorne stamps, so a source that
+      -- CR 113.7a: the source slot TriggerPlacement.placeBorne stamps, so a source that
       -- died is read off its last known information at both checks.
       bindings = case PendingTrigger.source pending of
         TriggerSource.OfObject bearer -> Binding.setTriggerSource bearer (PendingTrigger.bindings pending)

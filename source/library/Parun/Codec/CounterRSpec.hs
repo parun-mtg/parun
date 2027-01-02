@@ -36,7 +36,8 @@ spec s = Spec.describe s "Parun.Codec.CounterR" $ do
                   CounterPattern.whichPlayerKind = Nothing
                 },
             CounterR.scaling = Scaling.AddMore (Quantity.Literal 1),
-            CounterR.barsAdditional = False
+            CounterR.barsAdditional = False,
+            CounterR.perCoin = False
           }
       )
       " {\"matching\":{\"whichKind\":{\"type\":\"PlusOnePlusOne\"},\"subject\":{\"type\":\"ByAnything\"},\"whose\":{\"type\":\"You\"},\"onWhat\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"scaling\":{\"type\":\"AddMore\",\"value\":{\"type\":\"Literal\",\"value\":1}}} "
@@ -57,7 +58,29 @@ spec s = Spec.describe s "Parun.Codec.CounterR" $ do
                   CounterPattern.whichPlayerKind = Just PlayerCounterKind.Poison
                 },
             CounterR.scaling = Scaling.Exactly (Quantity.Literal 1),
-            CounterR.barsAdditional = True
+            CounterR.barsAdditional = True,
+            CounterR.perCoin = False
           }
       )
       " {\"matching\":{\"subject\":{\"type\":\"ByAnything\"},\"onWhat\":{\"type\":\"Or\",\"value\":[]},\"onWho\":{\"type\":\"You\"},\"whichPlayerKind\":\"Poison\"},\"scaling\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":1}},\"barsAdditional\":true} "
+  -- Flip ahead's minted row.
+  Spec.it s "MkCounterR, a coin for each counter: it is written" $
+    CommonSpec.assertCodec
+      s
+      CounterR.codec
+      ( CounterR.MkCounterR
+          { CounterR.matching =
+              CounterPattern.MkCounterPattern
+                { CounterPattern.whichKind = Just CounterKind.Lore,
+                  CounterPattern.subject = CounterSubject.ByAnything,
+                  CounterPattern.whose = ControllerRelation.Related PlayerRelation.You,
+                  CounterPattern.onWhat = Filter.IsSource,
+                  CounterPattern.onWho = Nothing,
+                  CounterPattern.whichPlayerKind = Nothing
+                },
+            CounterR.scaling = Scaling.Multiply 1,
+            CounterR.barsAdditional = False,
+            CounterR.perCoin = True
+          }
+      )
+      " {\"matching\":{\"whichKind\":{\"type\":\"Lore\"},\"subject\":{\"type\":\"ByAnything\"},\"whose\":{\"type\":\"You\"},\"onWhat\":{\"type\":\"IsSource\"}},\"scaling\":{\"type\":\"Multiply\",\"value\":1},\"perCoin\":true} "

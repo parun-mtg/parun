@@ -65,7 +65,9 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Room as Room
+import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.SourceContext as SourceContext
+import qualified Parun.Engine.TriggerPlacement as TriggerPlacement
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -183,6 +185,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OutsideCard as OutsideCard
+import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
@@ -848,8 +851,12 @@ cantBeCopied oid obj kind gs =
       _ -> Copyability.Copyable
     StackObjectKind.TriggeredAbility -> Copyability.Copyable
 
+-- CR 707.10: a copy of an object on the stack, or of a card's chapter ability.
+copyStackObjectArm :: Resolution.Resolution -> CopyStackObject.CopyStackObject (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+copyStackObjectArm resolution payload = maybe (copyStackObject resolution payload) (copyChapter resolution payload) (CopyStackObject.chapter payload)
+
 copyStackObject :: Resolution.Resolution -> CopyStackObject.CopyStackObject (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quantity copierRef exceptions mSlot carrierRef) =
+copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quantity copierRef exceptions mSlot carrierRef _) =
   let each :: [a] -> (a -> Game.Type.Game [b]) -> Game.Type.Game [b]
       each xs f = Foldable.concat <$> traverse f xs
       -- CR 614.1a: copying a SPELL is an instruction a row can resize, proposed
@@ -1166,6 +1173,34 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
         -- The copies made, for a later instruction to name
         -- (data/scenarios/spinerock-tyrant).
         Common.bindObjects (Resolution.resolving resolution) mSlot minted
+
+-- CR 707.10 of a chapter ability no stack holds (CR 715.2): each named card's
+-- ability of that number, put onto the stack by each copier, its source the
+-- card where it sits and its modes and targets chosen there (CR 603.3c-d).
+-- Nothing triggered, so nothing records that it did. A card without the chapter
+-- copies nothing (The Many Deeds of Belzenlok's ruling).
+--
+-- "This Saga" is a permanent (CR 109.2), so from a card that isn't one it names
+-- nothing
+-- (docs/decisions/what-this-saga-is-in-a-copy-of-an-exiled-cards-chapter.md).
+copyChapter :: Resolution.Resolution -> CopyStackObject.CopyStackObject (GrantedAbility.GrantedAbility Card.Type.Card) -> Natural.Type.Natural -> Game.Type.Game ()
+copyChapter resolution payload number = do
+  gs <- State.get
+  let measure = Quantity.evaluateFor (Slots.effectViewOf resolution gs) (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) gs (Resolution.resolving resolution) (Resolution.source resolution)
+      copies = maybe 0 Integer.toIntSaturating (measure (CopyStackObject.quantity payload))
+      chapters = do
+        copier <- Common.apnapPlayersOf (CopyStackObject.copier payload) resolution gs
+        card <- Slots.objectRefObjects resolution gs (CopyStackObject.ref payload)
+        ability <- filter ((== Just number) . Saga.chapterOf) (PC.triggeredAbilities (Projection.project card gs))
+        List.replicate copies (copier, card, ability)
+  minted <- Traversable.for chapters $ \(copier, card, ability) -> do
+    abilId <- State.state Game.freshObjectId
+    now <- State.get
+    TriggerPlacement.placeBorne card (Event.eventless copier card Map.empty ability now) {PendingTrigger.stackId = Just abilId}
+    Monad.unless (Set.member card (GameState.battlefield now)) $
+      State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.insert Binding.triggerSource Binding.unfilled (Object.bindings o)}) abilId (GameState.objects g)})
+    State.gets (\after -> filter (\oid -> Maybe.isJust (Game.lookupObject oid after)) [abilId])
+  Common.bindObjects (Resolution.resolving resolution) (CopyStackObject.slot payload) (Foldable.concat minted)
 
 -- CR 115.7d over each named spell or ability still on the stack, asked of each
 -- player `chooser` names as the instruction begins (CR 608.2h), nobody where it

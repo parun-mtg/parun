@@ -14,6 +14,11 @@ data CounterR = MkCounterR
     --
     -- Unprinted: a bar on a permanent receiving counters; Parun.CardSpec's
     -- "barsAdditional only on a player pattern" keeps it out of card data.
-    barsAdditional :: Bool
+    barsAdditional :: Bool,
+    -- | CR 705.2: a coin flipped in place of each scaled counter; a loss repeats the Saga's chapter.
+    --
+    -- Flip ahead's row alone, minted by Parun.Engine.Keyword; Parun.CardSpec's
+    -- "no card writes perCoin" keeps it out of card data.
+    perCoin :: Bool
   }
   deriving (Eq, Ord, Show)

@@ -311,7 +311,7 @@ activateAshling ashlingId pump gs =
    in snd (Engine.runGamePure S.identityAnswer activated (Stack.resolveTop >> Engine.settleForPriority))
 
 -- CR 608.2n / 603.3: the same count on a TRIGGERED ability, read through the
--- thisAbility slot Parun.Engine.Engine.placeBorne stamps and filed by
+-- thisAbility slot TriggerPlacement.placeBorne stamps and filed by
 -- GameEvent.TriggeredAbilityResolved.
 --
 -- Rumor Gatherer: "Whenever another creature you control enters, scry 1. If

@@ -409,6 +409,8 @@ data Keyword
     ReadAhead
   | -- | Bedtime story: lacks CR 715.3a's ability, and CR 715.3c's counter comes at your end step.
     BedtimeStory
+  | -- | Flip ahead: a coin is flipped in place of each lore counter you'd put on it (CR 705, 715).
+    FlipAhead
   | -- | 702.156a: enters with X counters, X the spell's announced one (CR 107.3m).
     Ravenous
   | -- | 702.157a: squad [cost], payable any number of times for a token copy each.

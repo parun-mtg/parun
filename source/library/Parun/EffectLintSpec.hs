@@ -2045,7 +2045,7 @@ effectObjectRefs effect =
               pure ([CardFromAmong, RandomAmong, ChosenAmong], ref)
           )
             <> read_ [subject]
-        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets _ _ _ _ carrier) -> read_ (ref : CardSpec.copyTargetsRefs targets <> Foldable.toList carrier)
+        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets _ _ _ _ carrier _) -> read_ (ref : CardSpec.copyTargetsRefs targets <> Foldable.toList carrier)
         Effect.SetX (SetX.MkSetX _ ref) -> read_ [ref]
         Effect.Replace {} -> []
         Effect.SkipPhase {} -> []
@@ -3586,7 +3586,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- A copy's per-candidate ref may be an AllOf (Radiate); its own ref and a
     -- stated target may not.
     let both = ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)])
-        copies ref targets = Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing)
+        copies ref targets = Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing Nothing)
         spell = ObjectRef.EachMatching anyCard
     Spec.assertEqWith
       s
