@@ -58,6 +58,8 @@ data Seat = MkSeat
     -- | CR 123.2: the sticker sheets the player brought, by name, every one chosen.
     stickerSheets :: Seq.Seq Text.Text,
     -- | CR 905.2b: what the player noted during the draft, by card name.
-    draftNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote)
+    draftNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
+    -- | CR 100.6a: how many games of this match the player lost before this one.
+    gamesLost :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

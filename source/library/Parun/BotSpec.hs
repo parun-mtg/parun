@@ -470,6 +470,7 @@ spec s registry = Spec.describe s "Bot" $ do
     let components = [CostComponent.TapThis, CostComponent.SacrificeThis, CostComponent.ReturnThis]
         cards = fmap ObjectId.MkObjectId [8, 9, 10]
     Spec.assertEqWith s "components" (drawn (Prompt.OrderCostComponents decider S.alice (fmap ((,) oid . pure) components))) (Set.fromList (List.permutations [0, 1, 2]))
+    Spec.assertEqWith s "a hand" (drawn (Prompt.ArrangeHandCards decider S.alice cards)) (Set.fromList (List.permutations [0, 1, 2]))
     Spec.assertEqWith s "arranged" (drawn (Prompt.ArrangeLibraryCards decider S.alice cards)) (Set.fromList (List.permutations [0, 1, 2]))
 
   -- CR 701.22a: scry 2 puts any of the two on the bottom and the rest on
@@ -611,7 +612,7 @@ spec s registry = Spec.describe s "Bot" $ do
         names = fmap (CardName.MkCardName . Text.pack) ("Fire" :| ["Ice"])
         kinds = CounterKind.PlusOnePlusOne :| [CounterKind.Shield]
         stickers = StickerRef.MkStickerRef S.alice 0 StickerKind.Art 0 :| [StickerRef.MkStickerRef S.alice 1 StickerKind.Art 2]
-        grant = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.HasCardType CardType.Creature) PermissionLimit.Unlimited PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing
+        grant = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.HasCardType CardType.Creature) PermissionLimit.Unlimited PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing False
         permissions = Just (ObjectId.MkObjectId 8, grant) :| [Nothing]
         every :: (Ord r) => NonEmpty.NonEmpty r -> Set.Set r
         every = Set.fromList . NonEmpty.toList

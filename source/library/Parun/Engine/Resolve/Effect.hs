@@ -39,6 +39,7 @@ import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Flip as Event
+import qualified Parun.Engine.Event.Loyalty as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -731,6 +732,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.ExileHandThenDraw -> Damage.exileHandThenDraw (settleWith runSubgame) (Resolution.controller resolution)
   Effect.Note kind -> Damage.noteFor resolution kind
+  Effect.MarkTracker mark -> Damage.markTracker resolution mark
   Effect.RestartGame payload -> Damage.restartGame performHandAction runSubgame resolution payload
   Effect.PlaySubgame payload -> Damage.playSubgame runSubgame (Resolution.resolving resolution) payload
   Effect.ChoosePlayer payload -> Damage.choosePlayer resolution payload
@@ -809,6 +811,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
   Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
+  Effect.WinnerWinsMatch -> Zones.winnerWinsMatch
   Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload
   Effect.SetCoolness payload -> Zones.setCoolness resolution payload
@@ -1191,6 +1194,9 @@ runEntryEffect runSubgame pending = do
 -- `instead`). The queue is empty at every priority window.
 runReplacementEffects :: Runner.Runner -> Game.Type.Game ()
 runReplacementEffects runSubgame = do
+  -- A loyalty that counts permanents pays them out first, for damage before any
+  -- state-based action (B.O.B.'s ruling of 2020-02-29).
+  Event.settleLoyalty (settleWith runSubgame)
   queued <- State.gets (StoredEffects.pendingReplacementEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = Seq.empty}})
   Foldable.traverse_ (runDamageRewriteEffect runSubgame) queued
@@ -1209,8 +1215,45 @@ settleWith runSubgame =
       Settle.scrycast = \pid looked -> do
         offered <- keywordCasts (\keyword -> case keyword of Keyword.Type.Scrycast cost -> Just cost; _ -> Nothing) looked
         offerKeywordCasts runSubgame pid offered,
-      Settle.proliferate = \source pid times -> Monad.void (Common.inTurn (List.genericReplicate times (Common.proliferate source pid)))
+      Settle.proliferate = \source pid times -> Monad.void (Common.inTurn (List.genericReplicate times (Common.proliferate source pid))),
+      Settle.payMana = offerMana runSubgame
     }
+
+-- CR 608.2g: offer `payer` as one cost the prices these objects' effects put on
+-- what they are doing, and whether they paid; no price asks nothing. Not asked
+-- of a player who can't pay (CR 118.3) or has left the game (CR 800.4f); a
+-- payment that fails returns them to the choice (CR 734.1).
+--
+-- Each price paid is a tax of its object's controller's, and the whole unpaid is
+-- a cost not paid, asked or not:
+-- docs/decisions/what-a-tax-is-and-who-did-not-pay-the-1.md.
+offerMana :: Runner.Runner -> PayOffer.PayOffer -> PlayerId.PlayerId -> [(ObjectId.ObjectId, ManaCost.ManaCost)] -> Game.Type.Game Bool
+offerMana runSubgame offer payer prices = case prices of
+  [] -> pure True
+  (source, _) : _ -> do
+    began <- State.get
+    let price = ManaCost.MkManaCost (foldMap (ManaCost.unwrap . snd) prices)
+        cost = Cost.Type.MkCost (Just price) []
+        subject = PaymentSubject.ForNeither Nothing ManaNarrowing.none
+        playing = Foldable.elem payer (Game.stillPlaying began)
+        added = Cost.pricedBy began prices
+        attempt failed = do
+          gs <- State.get
+          decision <-
+            if playing && Cost.canPay subject payer source cost gs
+              then Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer source offer cost Seq.empty)
+              else pure PaymentDecision.Declines
+          if decision == PaymentDecision.Declines
+            then pure False
+            else do
+              (paid, answers) <- payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty subject payer source cost
+              Common.payAgain failed answers paid Maybe.isJust attempt
+        declined who = GameEvent.CostAnswered (CostAnswered.MkCostAnswered payer who (CostAnswer.Declined (CostAdjustments.Engine.applyAdjustments CostAdjustments.Engine.noAdjustments price)))
+    paid <- attempt Set.empty
+    if paid
+      then State.modify' (Event.recordTaxes payer (Foldable.sum added) added)
+      else Monad.when playing (Foldable.for_ (Projection.controllerWithLastKnown source began) (State.modify' . Event.recordEvent . declined))
+    pure paid
 
 -- The alternative costs `costOf` reads off the keywords of these library cards
 -- (CR 613.1f), each with the keyword offering it and the cards having it.
@@ -3068,11 +3111,12 @@ payGateCostThen runSubgame moment slots subject payer source cost = do
   --
   -- CR 601.2f's totalling is the identity: parun gathers cost adjustments for a
   -- SPELL and for an ACTIVATION and nowhere else, so the announced cost IS the
-  -- cost paid. A card that reduced a CR 118.12 cost would refute that;
-  -- data/cards/ prints none. It also keeps the offer exactly as permissive as
-  -- `Cost.canPay`, so Mana.announce's no-payable-route fallback stays
-  -- unreachable from here. CR 701.67a's taps are folded into the totalling for
-  -- the same reason. Discarded: rule 702.150a asks about a spell's own cost.
+  -- cost paid, but for the price of its draws, which Cost.payReadingThen adds
+  -- and Cost.canPay counts. A card that reduced a CR 118.12 cost would refute
+  -- that; data/cards/ prints none. It also keeps the offer exactly as
+  -- permissive as `Cost.canPay`, so Mana.announce's no-payable-route fallback
+  -- stays unreachable from here. CR 701.67a's taps are folded into the totalling
+  -- for the same reason. Discarded: rule 702.150a asks about a spell's own cost.
   (announced, _, _) <- Cost.announce subject ManaSpending.AsProduced payer source (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components cost) slots payer source gs) pure) cost
   -- DuringResolution, so the payment's events keep the resolution's cause
   -- (Cost.payComponent). CR 734.1's reversal base: rule 118.12's payment IS the

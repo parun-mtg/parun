@@ -158,6 +158,7 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.Mana as Mana.Type
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.Modification as Modification
@@ -380,10 +381,10 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
                 -- "the rest" sees the same group and finds these cards gone
                 -- (CR 400.7), one put back into the library it was looked at in
                 -- included (CR 701.20d, Event.forgetShown).
-                ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) -> do
+                ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_ first) -> do
                   members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
                   gs <- State.get
-                  pure (Slots.matchingFromAmong resolution gs filter_ members)
+                  pure ((if first then take 1 else id) (Slots.matchingFromAmong resolution gs filter_ members))
                 -- The resolving controller's own hand, not objectRefObjects'
                 -- planar team's: the controller cannot move a teammate's cards
                 -- (CR 810.5; docs/decisions/a-planes-you-is-the-planar-team.md;
@@ -1823,11 +1824,20 @@ arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuf
       -- rewrite ignores; Parun.EffectLintSpec's "no Arrange of graveyard cards
       -- states an end" keeps it out of card data.
       graveyards = filter (\pid -> Foldable.any (\x -> fmap (\obj -> (Object.zone obj, Object.owner obj)) (Game.lookupObject x gs) == Just (Zone.Graveyard, pid)) named) (Game.apnapOrder gs)
+      -- CR 608.2c: cards in a hand, or made in the command zone in no deck, lie
+      -- in no order of their own, so theirs is the one the slot is bound in, and
+      -- is asked for only where a slot keeps it
+      -- (zyym-mesmeric-lord-*, whammy-burn-*).
+      (loose, placed) = List.partition (\x -> Maybe.isJust slot && Maybe.isNothing (Common.pileOf x gs) && Foldable.any (\obj -> Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Command]) (Game.lookupObject x gs)) named
   -- APNAP (CR 101.4); each pile is rewritten before the next is asked.
-  Foldable.for_ arrangers $ \arranger -> do
+  ordered <- fmap (Maybe.fromMaybe loose) . Traversable.for arrangers $ \arranger -> do
     Foldable.traverse_ (Common.arrangeInLibrary arranger named end) (List.sortOn (\(_, holder) -> List.elemIndex holder (Game.apnapOrder gs)) piles)
     Foldable.traverse_ (\owner -> Event.arrangeGraveyard arranger owner (Set.fromList named)) graveyards
-  Common.bindObjects (Resolution.resolving resolution) slot named
+    case arranger of
+      _ | Foldable.length loose < 2 -> pure loose
+      Just pid -> Game.permute loose <$> Game.choose (Prompt.ArrangeHandCards (Decide.deciderFor pid gs) pid loose)
+      Nothing -> Game.honourShuffle loose <$> Game.ask (Prompt.Shuffle loose)
+  Common.bindObjects (Resolution.resolving resolution) slot (placed <> ordered)
 
 scry :: Settle.Settle -> Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
 scry settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
@@ -2277,6 +2287,12 @@ drawGame source controller = do
   gs <- State.get
   let drawn = Players.table (Plane.rangePerspective source controller gs) gs
   Departure.leaveGameTogether True Departure.Type.Drew (filter (\x -> Foldable.elem x drawn) (Game.apnapOrder gs))
+
+-- Snap Judgment: this game decides its match, for whoever files its result
+-- (Parun.Play.Series.noting). Nothing reads it in a game that is not one of a
+-- match.
+winnerWinsMatch :: Game.Type.Game ()
+winnerWinsMatch = State.modify' (\gs -> gs {GameState.match = (GameState.match gs) {MatchScope.decides = True}})
 
 -- CR 119.7 / 119.8: redistribute life totals, each new total being CR 119.5's
 -- gain or loss of the necessary amount. The roster is the players IN the game

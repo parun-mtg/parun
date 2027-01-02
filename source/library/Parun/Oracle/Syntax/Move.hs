@@ -107,7 +107,7 @@ move =
       -- 400.7).
       fallen = Grammar.admitting (\s _ -> Scope.departed s == Just Target.selfSlot) (Grammar.exactly Reference.self (ObjectRef.InSlot Target.becameSlot))
       -- An Aura another player owns went to their graveyard.
-      interred = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Target.becameSlot, EachCardFromAmong.filter = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)}
+      interred = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Target.becameSlot, EachCardFromAmong.filter = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), EachCardFromAmong.first = False}
       buried = Grammar.choice [Grammar.embed (const interred) (const (Just Target.becameSlot)) Reference.remains, Grammar.admitting (\s r -> not (Reference.widowed s) && (r == ObjectRef.InSlot Target.selfSlot || Foldable.elem Target.selfSlot (Scope.antecedent s))) named]
       -- "That player" after it, its owner.
       owned e s = case e of

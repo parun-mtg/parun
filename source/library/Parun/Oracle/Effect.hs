@@ -1651,6 +1651,7 @@ effect context e = case e of
   Effect.RemoveCommanderDamage {} -> []
   Effect.RemoveFromGame {} -> []
   Effect.DrawGame {} -> []
+  Effect.WinnerWinsMatch {} -> []
   Effect.RedistributeLifeTotals {} -> []
   Effect.IncreaseSpeed {} -> []
   Effect.SetCoolness {} -> []
@@ -1693,6 +1694,7 @@ effect context e = case e of
   Effect.FlipCoin f -> Player.flipped context f
   Effect.Guess {} -> []
   Effect.Note {} -> []
+  Effect.MarkTracker {} -> []
   Effect.ChooseCardName {} -> []
   Effect.ChooseQuality {} -> []
   Effect.TemptWithTheRing {} -> []

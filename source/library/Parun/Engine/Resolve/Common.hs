@@ -4028,6 +4028,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
+        Effect.WinnerWinsMatch {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals {} -> False
         Effect.IncreaseSpeed {} -> False
@@ -4263,6 +4264,7 @@ effectIsImpossible asked resolution gs effect =
           GuessSubject.Permanent among _ _ -> choosesFromNothing (ObjectRef.ChosenPermanents (guessedAmong among (Guess.guesser guess)))
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False
+        Effect.MarkTracker {} -> False
         Effect.Proliferate {} -> False
         Effect.Rethrow -> False
         Effect.RerollStoredResults _ -> False
@@ -4457,7 +4459,7 @@ kindsCanCross gs from to becoming kinds =
         MovedKinds.EveryOfKind wanted -> Map.member wanted onFrom
         MovedKinds.AnyNumberOfKind wanted -> Map.member wanted onFrom
         MovedKinds.EachAbsentKind ->
-          let onTo = Map.filter (> 0) (maybe Map.empty Object.counters (Game.lookupObject to gs))
+          let onTo = Map.filter (> 0) (Projection.countersOn to gs)
            in not (Map.null (Map.withoutKeys onFrom (Map.keysSet onTo)))
         MovedKinds.Every -> not (Map.null onFrom)
         MovedKinds.Chosen _ -> not (Map.null onFrom)
@@ -4521,7 +4523,7 @@ proliferateOnce source controller = do
 
 -- CR 122.1: the kinds of counter on a permanent, and on a player, in `gs`.
 objectKinds :: GameState.GameState -> ObjectId.ObjectId -> [CounterKind.CounterKind Keyword.Type.Keyword]
-objectKinds gs oid = foldMap (Map.keys . Map.filter (> 0) . Object.counters) (Game.lookupObject oid gs)
+objectKinds gs oid = Map.keys (Map.filter (> 0) (Projection.countersOn oid gs))
 
 playerKinds :: GameState.GameState -> PlayerId.PlayerId -> [PlayerCounterKind.PlayerCounterKind]
 playerKinds gs pid = foldMap (Map.keys . Map.filter (> 0) . Player.counters) (Map.lookup pid (GameState.players gs))
@@ -6136,7 +6138,8 @@ gateOptionsFor resolving source payer options gs =
 payGateAgreed :: Resolution.Resolution -> PayOffer.PayOffer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> PlayerId.PlayerId -> PayGate.PayGate -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> Game.Type.Game (Maybe (Cost.Type.Cost Keyword.Type.Keyword))
 payGateAgreed resolution offer earlier payer gate slots owed options = do
   gs <- State.get
-  let total cost = maybe cost (\x -> Cost.plus x cost) owed
+  let source = Resolution.source resolution
+      total cost = maybe cost (\x -> Cost.plus x cost) owed
       causing = asCausedBy resolution gs
       -- Picking an option pays nothing yet where the payer can still refuse.
       unsettled = case PayGate.obligation gate of
@@ -6157,7 +6160,7 @@ payGateAgreed resolution offer earlier payer gate slots owed options = do
         Just cost -> do
           decision <- case PayGate.obligation gate of
             PayObligation.Mandatory -> pure PaymentDecision.Pays
-            PayObligation.Optional -> Game.chooseRestarting (restartingOffer gate) (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer (Resolution.resolving resolution) offer cost earlier)
+            PayObligation.Optional -> Game.chooseRestarting (restartingOffer gate) (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer (Resolution.resolving resolution) offer (Cost.withDrawPrices payer source gs cost) earlier)
           pure (if decision == PaymentDecision.Pays then Just cost else Nothing)
 
 -- CR 104.4b: what an answer to a gate's offer restarts. Paying is an optional

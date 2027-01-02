@@ -57,6 +57,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
@@ -193,6 +194,8 @@ data Quantity
     ChosenSubtypes
   | -- | CR 607.2e: a number noted for the source; see Parun.Types.NoteReading.
     NotedNumber NoteReading.NoteReading
+  | -- | The number at that place of the source's own tracker; an unmarked place reads 0.
+    Tracked (TrackerPlace.TrackerPlace Quantity)
   | -- | CR 601.2h \/ 702.191a: how many mana were spent on the object, or on its X alone.
     ManaSpent ManaSpent.ManaSpent
   | -- | CR 111.6 / 608.2h: 1 if the object was a token, else 0.

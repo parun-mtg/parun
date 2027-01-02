@@ -41,6 +41,7 @@ import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
@@ -115,6 +116,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
       ObjectView.codec
       hidden {ObjectView.ringBearerFor = Just (PlayerId.MkPlayerId 1), ObjectView.protector = Just (PlayerId.MkPlayerId 0), ObjectView.classLevel = Just (ClassLevel.MkClassLevel 2), ObjectView.unlockedHalves = Set.singleton RoomHalf.LeftHalf, ObjectView.designations = Set.singleton Designation.Solved, ObjectView.designationValues = Map.singleton Designation.Stage 2, ObjectView.ventureRoom = Just (RoomIndex.MkRoomIndex 3)}
       (CommonSpec.withMembers hiddenJson "\"ringBearerFor\":1,\"protector\":0,\"classLevel\":2,\"unlockedHalves\":[\"LeftHalf\"],\"designations\":[\"Solved\"],\"designationValues\":[{\"key\":\"Stage\",\"value\":2}],\"ventureRoom\":3")
+  Spec.it s "a permanent's marked tracker" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.tracker = Map.fromList [(TrackerPlace.Numbered 4, 2), (TrackerPlace.Worded (Text.pack "instant"), 1)]} (CommonSpec.withMembers hiddenJson "\"tracker\":[{\"key\":{\"type\":\"Numbered\",\"value\":4},\"value\":2},{\"key\":{\"type\":\"Worded\",\"value\":\"instant\"},\"value\":1}]")
   -- CR 716.3d: a card exiled as its Adventure resolved.
   Spec.it s "a card on an adventure" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.onAdventure = True} (CommonSpec.withMembers hiddenJson "\"onAdventure\":true")
@@ -177,6 +180,7 @@ hidden =
       ObjectView.unlockedHalves = Set.empty,
       ObjectView.designations = Set.empty,
       ObjectView.designationValues = Map.empty,
+      ObjectView.tracker = Map.empty,
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,

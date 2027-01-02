@@ -208,7 +208,7 @@ reported :: Link.Dealt -> Maybe PlayerId.PlayerId -> Series.Outcome -> Tournamen
 reported game picked outcome event = Maybe.fromMaybe event $ do
   round' <- Link.inRound game
   match <- Link.series game
-  pure (Tournament.report round' (Series.number match) picked outcome (Series.started match) (fmap snd (Foldable.toList (Link.seats game))) event)
+  pure (Tournament.report round' match picked outcome (fmap snd (Foldable.toList (Link.seats game))) event)
 
 -- | Whether a kept game is over and done with: an event's, but not the one
 -- the event kept waits on.

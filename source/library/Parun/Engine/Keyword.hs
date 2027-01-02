@@ -1062,7 +1062,7 @@ expansionOf keyword = case keyword of
         -- 702.34a.
         KeywordExpansion.replacements = const []
       }
-  Keyword.Companion _ -> mempty
+  Keyword.Companion {} -> mempty
   Keyword.Foretell _ ->
     mempty
       { -- CR 702.143a grants the card in a hand CR 116.2h's special action and
@@ -1390,6 +1390,10 @@ expansionOf keyword = case keyword of
         -- reach: `handReplacementsOf` mints it.
         KeywordExpansion.replacements = const []
       }
+  -- Its exile is minted at the move, as rebound's is
+  -- (Parun.Engine.Replacement.installBankExile), and its permission as the next
+  -- game begins (Parun.Engine.Bank).
+  Keyword.Bank -> mempty
   Keyword.Rebound ->
     mempty
       { -- CR 702.88a grants no standing permission: the free cast from exile is the
@@ -2389,7 +2393,7 @@ numberOf keyword = case keyword of
   Keyword.Afterlife n -> Just n
   Keyword.Tribute n -> Just n
   Keyword.Renown n -> Just n
-  Keyword.Companion _ -> Nothing
+  Keyword.Companion {} -> Nothing
   Keyword.Equip _ -> Nothing
   Keyword.Fortify _ -> Nothing
   Keyword.AuraSwap _ -> Nothing
@@ -2579,6 +2583,7 @@ numberOf keyword = case keyword of
   Keyword.Mayhem _ -> Nothing
   Keyword.Madness _ -> Nothing
   Keyword.Rebound -> Nothing
+  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Nothing
   Keyword.Encore _ -> Nothing
 
@@ -3966,7 +3971,7 @@ handReplacementsOf keywords = Monad.guard (not (Foldable.null (madnessCosts keyw
 -- has no controller, and CR 108.4a substitutes its owner.
 graveyardReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 graveyardReplacementsOf =
-  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
+  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
 
 -- CR 702.35a's FIRST ability. `whenDestination = Just Graveyard`, because rule
 -- 702.35a redirects the graveyard alone, so a discard some other effect has
@@ -4788,6 +4793,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Prototype _ -> False
   Keyword.Prowl _ -> False
   Keyword.Rebound -> False
+  Keyword.Bank -> False
   Keyword.Replicate _ -> False
   Keyword.Ripple _ -> False
   Keyword.Sneak _ -> False
@@ -4840,7 +4846,7 @@ functionsOnBattlefield keyword = case keyword of
   -- which functions outside the game (CR 702.139a), and HiddenAgenda and
   -- DoubleAgenda, as its card is put into the command zone (CR 702.106a / 702.106f).
   Keyword.ChooseABackground -> False
-  Keyword.Companion _ -> False
+  Keyword.Companion {} -> False
   Keyword.DoctorsCompanion -> False
   Keyword.HiddenAgenda -> False
   Keyword.DoubleAgenda -> False
@@ -5047,7 +5053,7 @@ withoutQualities gone quality = case quality of
 -- silently answer Nothing.
 familyOf :: Keyword.Keyword -> Maybe KeywordFamily.KeywordFamily
 familyOf keyword = case keyword of
-  Keyword.Companion _ -> Just KeywordFamily.Companion
+  Keyword.Companion {} -> Just KeywordFamily.Companion
   -- CR 702.6a's "equip abilities" drops the cost (Parun.ActivateSpec's "Equip"
   -- group).
   Keyword.Equip _ -> Just KeywordFamily.Equip
@@ -5276,6 +5282,7 @@ familyOf keyword = case keyword of
   Keyword.Mayhem _ -> Just KeywordFamily.Mayhem
   Keyword.Madness _ -> Just KeywordFamily.Madness
   Keyword.Rebound -> Nothing
+  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Just KeywordFamily.Scavenge
   Keyword.Encore _ -> Just KeywordFamily.Encore
 
@@ -7515,7 +7522,7 @@ cascade =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match)),
+            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match False)),
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
@@ -7594,7 +7601,7 @@ ripple n =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source))),
+            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source) False)),
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
@@ -7784,6 +7791,10 @@ reboundSlot = SlotName.MkSlotName (Text.pack "rebounded")
 -- printed face.
 hasRebound :: Set.Set Keyword.Keyword -> Bool
 hasRebound = Set.member Keyword.Rebound
+
+-- Memory Bank: does this object have bank? Read where 'hasRebound' is.
+hasBank :: Set.Set Keyword.Keyword -> Bool
+hasBank = Set.member Keyword.Bank
 
 -- CR 702.50a: does this object have epic? Read by Parun.Engine.Resolve.applyEpic
 -- off Projection.keywordsOf and never off the printed face (CR 613.1f).

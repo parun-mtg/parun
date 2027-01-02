@@ -245,6 +245,7 @@ import qualified Parun.Types.CouldProduce as CouldProduce
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.CountedLoyalty as CountedLoyalty
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterDestination as CounterDestination
@@ -438,6 +439,7 @@ import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1190,7 +1192,7 @@ playerRefPositions =
         -- there answers [] rather than failing to compile.
         ("affect-players-named", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Named (plantedPlayer "ap-named")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-named"]),
         ("affect-players-all-but", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.AllBut (plantedPlayer "ap-all-but")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-all-but"]),
-        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing)), [plantedPlayer "ap-cast"]),
+        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing False)), [plantedPlayer "ap-cast"]),
         ("affect-players-play-lands-from", affecting (PlayerEffect.PlayLandsFrom (InZone.MkInZone Zone.Graveyard (plantedPlayer "ap-land"))), [plantedPlayer "ap-land"]),
         ("affect-players-plot-from", affecting (PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone (InZone.MkInZone Zone.Library (plantedPlayer "ap-plot")) (Filter.Type.And []))), [plantedPlayer "ap-plot"]),
         -- And an arm carrying none, so the traversal is shown answering nothing where
@@ -2069,7 +2071,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.LifeLossR {} -> []
   ReplacementEffect.LifeGainR {} -> []
   ReplacementEffect.CounterLossR {} -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR {} -> []
   ReplacementEffect.DrawCountR {} -> []
   ReplacementEffect.InstructionR {} -> []
@@ -3583,10 +3585,10 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.139a's condition, which is a Filter rather than a Cost. KeywordFramed
   -- like the rest: Parun.Engine.Companion.fulfilled matches it against a printed
   -- face through a bare Context, so no slot is in scope.
-  Keyword.Companion (CompanionCondition.EachCard predicate) -> [predicate]
-  Keyword.Companion (CompanionCondition.CardsOverMinimum _) -> []
-  Keyword.Companion (CompanionCondition.DifferentNames predicate) -> [predicate]
-  Keyword.Companion (CompanionCondition.SharedCardType predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.EachCard predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.CardsOverMinimum _) -> []
+  Keyword.Companion _ (CompanionCondition.DifferentNames predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.SharedCardType predicate) -> [predicate]
   -- CR 702.21a's cost, and rule 702.21b's perEach as mobilize's N.
   Keyword.Ward w -> Foldable.concatMap costFilters (Ward.cost w) <> foldMap keywordCountFilters (Ward.perEach w)
   -- CR 702.94a's payload is a Cost too, so its filters are reached the same way.
@@ -3938,6 +3940,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Madness (KeywordCost.ManaCostReducedBy _) -> []
   -- CR 702.88a carries no payload, retrace's position.
   Keyword.Rebound -> []
+  Keyword.Bank -> []
   -- CR 702.97a's and CR 702.141a's payloads are whole Costs, embalm's shape.
   Keyword.Scavenge cost -> costFilters cost
   Keyword.Encore cost -> costFilters cost
@@ -4297,7 +4300,7 @@ objectRefFilters ref = case ref of
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ f _ _ onePer _ _ _ _ _ _) -> unframed (f : foldMap onePerFilters onePer) <> refFilters ref
   -- The arm above's plural: the same Filter position, saying which members are
   -- taken rather than which may be picked, and linted the same way.
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ f) -> unframed [f]
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ f _) -> unframed [f]
   -- Lumbering Lightshield's "a nonland card at random from their hand" and the
   -- Gates' "seek a nonland card"; its PlayerRef names the seats whose zones are
   -- reached, so the Filter is the whole of what there is to lint -- the chosen
@@ -4411,6 +4414,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.ChosenSubtypes -> []
   Quantity.Type.ChosenNumber {} -> []
   Quantity.Type.NotedNumber _ -> []
+  Quantity.Type.Tracked place -> foldMap quantityKindFilters place
   Quantity.Type.ManaSpent _ -> []
   Quantity.Type.WasToken -> []
   Quantity.Type.WasAttacking _ -> []
@@ -4664,7 +4668,9 @@ modificationFilters amounts modification = case modification of
   Modification.IncreaseCost _ -> []
   Modification.SetManaCost _ -> []
   Modification.SetManaValue _ -> []
-  Modification.LoyaltyIsToughness -> []
+  Modification.LoyaltyIs measure -> case measure of
+    LoyaltyMeasure.Toughness -> []
+    LoyaltyMeasure.Permanents counted -> unframed [CountedLoyalty.permanents counted]
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
   Modification.CantBeGoaded -> []
@@ -5418,6 +5424,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
       DrawRewrite.Dredge _ -> []
       DrawRewrite.YouDraw -> []
       DrawRewrite.OthersMayPayLife _ -> []
+      DrawRewrite.UnlessPays _ -> []
       DrawRewrite.FromGraveyardOrLose filter_ _ -> unframed [filter_]
       DrawRewrite.RevealUntilChosenKind _ -> []
       DrawRewrite.DrawInstead _ -> []
@@ -6151,6 +6158,7 @@ effectFilters effect = case effect of
   Effect.ManifestDread (ManifestDread.MkManifestDread _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Venture {} -> []
   Effect.ExileHandThenDraw -> []
+  Effect.MarkTracker mark -> frame Unframed (foldMap quantityFilters mark)
   Effect.Note (NoteKind.Number quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Note NoteKind.ManaSpent -> []
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -6248,6 +6256,7 @@ effectFilters effect = case effect of
     RemoveFromGame.ChosenName -> []
     RemoveFromGame.FromSideboard {} -> []
   Effect.DrawGame {} -> []
+  Effect.WinnerWinsMatch {} -> []
   Effect.ReverseTurnOrder {} -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)

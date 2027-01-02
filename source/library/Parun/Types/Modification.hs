@@ -28,6 +28,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
@@ -211,9 +212,8 @@ data Modification ability
     SetManaCost ManaCost.ManaCost
   | -- | Its mana value is treated as this, whatever its mana cost (Irrefutable Evidence).
     SetManaValue Natural.Natural
-  | -- | Its toughness becomes its loyalty, in no CR rule
-    -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
-    LoyaltyIsToughness
+  | -- | Its loyalty is this in place of the loyalty counters put on it, in no CR rule.
+    LoyaltyIs LoyaltyMeasure.LoyaltyMeasure
   | -- | CR 122.1a / 613.4c: each +1\/+1 counter on it gives -1\/-1, and each -1\/-1 counter +1\/+1.
     ExchangeCounterBonuses
   | -- | CR 120.6 / 704.5g: lethal damage to it is read as the LethalDamage says.

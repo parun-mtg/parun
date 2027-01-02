@@ -121,11 +121,11 @@ rules table settings format cardPool =
               <> [deckChoices, supplementary family settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted family)]
    in case Format.rules format of
         -- CR 100.2a / 100.4a.
-        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) Deck.cards, prohibitedBeside, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, deckChoices, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
+        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) inDeck, prohibitedBeside, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, deckChoices, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
         -- CR 100.2b: no copy limit beyond the product's own, but a card's own
         -- "up to N" still caps the deck: Nazgûl's ruling of 2023-06-16 keeps a
         -- tenth in the sideboard.
-        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) Deck.cards, prohibitedBeside, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing Deck.cards] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, deckChoices, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
+        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) inDeck, prohibitedBeside, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing inDeck] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, deckChoices, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
         -- CR 903.5.
         RuleFamily.Commander -> commander RuleFamily.Commander
         -- CR 903.12a: Commander's rules, with CR 903.12c's commander, CR
@@ -137,7 +137,12 @@ rules table settings format cardPool =
 -- Deck and sideboard together: CR 100.4a counts the sideboard, and a card
 -- barred from the deck is barred from both (CR 407.3).
 bothSections :: Deck.Deck -> Map.Map Printing.Printing Natural.Natural
-bothSections = Map.unionWith (+) <$> Deck.cards <*> Deck.sideboard
+bothSections = Map.unionWith (+) <$> inDeck <*> Deck.sideboard
+
+-- The cards a deck's size is counted from: its banked ones too, which "still
+-- count toward your deck minimum" (Memory Bank).
+inDeck :: Deck.Deck -> Map.Map Printing.Printing Natural.Natural
+inDeck = Map.unionWith (+) <$> Deck.cards <*> Deck.banked
 
 -- CR 100.2a / 100.2b: a minimum deck size, counting the cards `counted`
 -- picks: the deck and not the sideboard (CR 100.4), and its commanders where
@@ -296,7 +301,7 @@ addedCommanders boosters held deck =
 
 -- CR 903.5a: the deck with its commanders, which it counts among its cards.
 withCommander :: Deck.Deck -> Map.Map Printing.Printing Natural.Natural
-withCommander deck = Map.unionWith (+) (Deck.cards deck) (Deck.commander deck)
+withCommander deck = Map.unionWith (+) (inDeck deck) (Deck.commander deck)
 
 -- Partner with itself (Mothers Yamazaki): a Commander deck, whose limit is one,
 -- may hold two. Every other format's limit is higher.
@@ -376,7 +381,7 @@ noSideboard :: Deck.Deck -> [Violation.Violation]
 noSideboard deck =
   let companion = Foldable.any (Foldable.any isCompanion . Face.keywordSet . Card.combined . Printing.card) (Map.keys (Deck.sideboard deck))
       isCompanion keyword = case keyword of
-        Keyword.Companion _ -> True
+        Keyword.Companion {} -> True
         _ -> False
    in sideboardAtMost (if companion then 1 else 0) deck
 
@@ -428,7 +433,8 @@ inIdentity size brawl deck
             printing <- Map.keys (Deck.commander deck) <> filter accompanies (Map.keys (Deck.sideboard deck))
             DeckRule.AnyColorIdentity matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
             pure matching
-          accompanies = Foldable.any (Companion.met context size (Map.toList (withCommander deck))) . Companion.conditionOn . Printing.card
+          -- docs/decisions/whether-a-banked-card-cast-from-exile-stays-banked.md.
+          accompanies = Foldable.any (Companion.met context size (Map.toList (withCommander deck {Deck.banked = Map.empty}))) . Companion.conditionOn . Printing.card
           context = Filter.contextFor Teams.none Nothing Nothing
           matches printing = Filter.matches context (Projection.viewOfPrinting printing)
           admitted printing = Foldable.any (matches printing) widened

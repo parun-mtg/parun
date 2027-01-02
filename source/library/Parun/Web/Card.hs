@@ -89,6 +89,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Vanguard as Vanguard
@@ -425,6 +426,15 @@ marked naming o =
            [("On an adventure", "On an adventure: it may be played from exile, though not as its Adventure (CR 716.3d)")]
        )
     <> fmap (\d -> Monad.join (,) (designationWord d <> foldMap (\n -> " " <> show n) (Map.lookup d (ObjectView.designationValues o)))) (Set.toList (ObjectView.designations o))
+    <> ( do
+           Monad.guard (not (Map.null (ObjectView.tracker o)))
+           let worded place = case place of
+                 TrackerPlace.Numbered n -> show n
+                 TrackerPlace.Worded word -> Text.unpack word
+               mark (place, n) = worded place <> (if n == 1 then "" else " \215" <> show n)
+               places = List.intercalate ", " (fmap mark (Map.toList (ObjectView.tracker o)))
+           pure ("Tracker: " <> places, "Marked on its printed tracker: " <> places)
+       )
     <> ( do
            Just n <- [ObjectView.beneathCopy o]
            pure ("Copy", "A copy: beneath the copy effect, it is " <> Text.unpack (CardName.unwrap n) <> " (CR 707.2)")
@@ -854,6 +864,7 @@ loyaltyNow o =
   let literal l = case l of
         Loyalty.Literal n -> show n
         Loyalty.Variable -> "X"
+        Loyalty.Star -> "*"
    in fmap (\l -> maybe (literal l) show (Map.lookup CounterKind.Loyalty (ObjectView.counters o))) (ObjectView.characteristics o >>= ProjectedCharacteristics.loyalty)
 
 -- | The object's defense, likewise its counters on the battlefield (CR
@@ -1389,6 +1400,7 @@ printedStats f =
       loyalty l = case l of
         Loyalty.Literal n -> show n
         Loyalty.Variable -> "X"
+        Loyalty.Star -> "*"
    in foldMap (\(p, t) -> [Element.el "span" ["pt"] [Element.attr "title" (Text.pack "Power and toughness")] [Element.string (number (Power.unwrap p) <> "/" <> number (Toughness.unwrap t))]]) ((,) <$> Face.power f <*> Face.toughness f)
         <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string (loyalty l)]]) (Face.loyalty f)
         <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string (show (Defense.unwrap d))]]) (Face.defense f)

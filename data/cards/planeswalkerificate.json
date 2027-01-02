@@ -91,7 +91,10 @@
               }
             },
             {
-              "type": "LoyaltyIsToughness"
+              "type": "LoyaltyIs",
+              "value": {
+                "type": "Toughness"
+              }
             },
             {
               "type": "GainAbility",
