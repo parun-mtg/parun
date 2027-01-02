@@ -44,6 +44,9 @@ check_page() {
   for file in page engine data sw; do
     node --check "source/web/$file.js"
   done
+  for file in source/web/stage/*.js; do
+    node --check --input-type=module < "$file"
+  done
 }
 
 # The page's own files into $out, with the version and commit the
@@ -60,6 +63,21 @@ put_page() {
     listed+="\"$shard\": \"./$shard.tar.gz\", "
   done
   sed -i "s|// @SHARDS@|$listed|" "$out/engine.js"
+  put_stage
+}
+
+# The stage (source/web/stage.html), a demo beside the page that plays in 3D on
+# the same engine, and what it takes of three.js.
+put_stage() {
+  local file
+  cp source/web/stage.html "$out/"
+  cp -r source/web/stage "$out/"
+  mkdir -p "$out/three/addons/postprocessing" "$out/three/addons/shaders"
+  cp "$THREE_JS/LICENSE" "$THREE_JS/build/three.module.js" "$THREE_JS/build/three.core.js" "$out/three/"
+  for file in postprocessing/{EffectComposer,MaskPass,OutputPass,Pass,RenderPass,ShaderPass,UnrealBloomPass} shaders/{CopyShader,LuminosityHighPassShader,OutputShader}; do
+    cp "$THREE_JS/examples/jsm/$file.js" "$out/three/addons/$file.js"
+  done
+  chmod -R u+w "$out/three"
 }
 
 # The names of the scenarios' shards.

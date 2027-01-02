@@ -14,7 +14,7 @@
 # each a chunk of the data (engine.js), "cards" for all of its four, "shards"
 # for every shard of the scenarios, "page" or "wasm".
 set -euo pipefail
-: "${BROWSER_WASI_SHIM:?is not set: run this in the wasm dev shell}"
+: "${BROWSER_WASI_SHIM:?is not set: run this in the wasm dev shell}" "${THREE_JS:?is not set: run this in the wasm dev shell}"
 cd "$(dirname "$0")/.."
 if [ $# -eq 0 ]; then
   exec node script/dev-web.js

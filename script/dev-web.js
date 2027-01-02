@@ -32,7 +32,7 @@ function partsOf(file) {
   if (top === "source") {
     if (file.endsWith(".hs")) return ["wasm"];
     if (file === "source/web/style.css") return ["style"];
-    return rest[0] === "web" && /\.(html|js|png|svg|webmanifest)$/.test(file) && rest[1] !== "manabrew.js" ? ["page"] : [];
+    return rest[0] === "web" && /\.(css|html|js|png|svg|webmanifest)$/.test(file) && rest[1] !== "manabrew.js" ? ["page"] : [];
   }
   if (top !== "data") return [];
   if (rest[0] === "scenarios") return file.endsWith(".json") ? ["scenarios", `scenarios-${shardOf(rest.slice(1).join("/").slice(0, -".json".length))}`] : [];
@@ -181,7 +181,9 @@ function client(mine) {
     }
     if (now.style !== mine.style) {
       mine.style = now.style;
-      const old = document.querySelectorAll('link[rel="stylesheet"]');
+      const old = document.querySelectorAll('link[href*="/style.css"]');
+      // The stage has a style sheet of its own, whose change reloads it.
+      if (old.length === 0) return;
       const fresh = old[0].cloneNode();
       fresh.href = `./style.css?${now.style}`;
       // The old one stays until the new one has loaded, so the page never
@@ -218,7 +220,7 @@ const server = http.createServer((request, response) => {
   // A URL's path holds no "..", and none of the site's files needs decoding.
   const file = path.join(site, pathname === "/" ? "index.html" : pathname);
   headers["Content-Type"] = types[path.extname(file)] ?? "application/octet-stream";
-  if (pathname === "/" || pathname === "/index.html") {
+  if (["/", "/index.html", "/stage.html"].includes(pathname)) {
     fs.readFile(file, "utf8", (problem, html) => {
       if (problem) return response.writeHead(404, headers).end();
       response.writeHead(200, headers).end(html.replace("<head>", () => `<head><script>(${client})(${JSON.stringify({ version, style })})</script>`));

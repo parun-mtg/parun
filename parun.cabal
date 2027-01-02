@@ -4593,6 +4593,7 @@ library
     Parun.Web.Sideboarding
     Parun.Web.SideboardingSpec
     Parun.Web.Spectator
+    Parun.Web.Stage
     Parun.Web.Stops
     Parun.Web.StopsMenu
     Parun.Web.StopsMenuSpec
@@ -4609,6 +4610,7 @@ library
     Parun.WebManabrewSpec
     Parun.WebQuestionSpec
     Parun.WebSpectatorSpec
+    Parun.WebStageSpec
     Parun.Weights
     Parun.Zepto
     Parun.ZeptoSpec
@@ -4663,6 +4665,7 @@ library browser
     Parun.Browser.Replay
     Parun.Browser.Shell
     Parun.Browser.Spectator
+    Parun.Browser.Stage
 
 executable parun
   import: executable
@@ -4694,7 +4697,7 @@ executable parun-web
   ghc-options:
     -no-hs-main
     -optl-mexec-model=reactor
-    "-optl-Wl,--export=start,--export=manabrew,--export=deckFacts"
+    "-optl-Wl,--export=start,--export=manabrew,--export=stage,--export=deckFacts"
 
   if !arch(wasm32)
     buildable: False

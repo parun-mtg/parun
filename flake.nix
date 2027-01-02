@@ -143,6 +143,12 @@
               url = "https://registry.npmjs.org/@bjorn3/browser_wasi_shim/-/browser_wasi_shim-0.4.2.tgz";
               hash = "sha256-lfKZk1ZFchBCqon+Pr+PoT1Kb6Hq8O+0NKsalWEfCnI=";
             };
+            # What the stage (source/web/stage.html) draws with, copied
+            # likewise.
+            THREE_JS = pkgs.fetchzip {
+              url = "https://registry.npmjs.org/three/-/three-0.188.0.tgz";
+              hash = "sha256-nmdQn2XXbx8PEFrIsIIivZrUuhRgfC/2mPSQTGRknPQ=";
+            };
 
             # The bundle's own wasm GHC comes second on the PATH.
             nativeBuildInputs = [

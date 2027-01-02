@@ -5,6 +5,7 @@
 -- view (gameView) and the prompt to whoever must answer it (promptFor).
 module Parun.Web.Manabrew.Match where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
@@ -145,7 +146,7 @@ advance match playing = do
     Paused.MkDone (Right gs) -> pure (reached match (MkOver gs))
     Paused.MkDone (Left why) -> pure (reached match (MkStopped why (gameOf match)))
     Paused.MkWaiting pending k ->
-      let (settled, remembered) = settle (memory match) (request pending)
+      let (settled, remembered) = settle Stops.full (memory match) (request pending)
           waiting = match {memory = remembered}
        in case settled of
             Just reply -> advance waiting (k reply)
@@ -173,19 +174,19 @@ gameOf match = case position match of
 -- Settling -------------------------------------------------------------------
 
 -- | The answer to a question its seat need not be asked, one it has answered
--- already or one with a single answer, and what is remembered after. A
--- refused answer is never made again for the seat.
-settle :: Memory -> Request.Request -> (Maybe R.Reply, Memory)
-settle remembered asked =
+-- already, one with a single answer or one its `setting` leaves to the client,
+-- and what is remembered after. A refused answer is never made again for the
+-- seat.
+settle :: Stops.Stops -> Memory -> Request.Request -> (Maybe R.Reply, Memory)
+settle setting remembered asked =
   let question = Request.question asked
       seat = Question.seat question
       kind = Text.unpack (Question.kind question)
       aimed = if Foldable.elem kind ["ChooseAttackTarget", "DeclareBands"] then remembered else remembered {aims = Map.empty}
       forgetful = aimed {tapped = Nothing, passing = Map.delete seat (passing aimed)}
-      paidOn = do
-        before <- tapped aimed
-        if samePayment before asked then Question.Web.paying (Just before) asked else Nothing
-   in case Question.Web.automatic Stops.full asked of
+      before = Monad.mfilter (\earlier -> samePayment earlier asked) (tapped aimed)
+      paidOn = Monad.guard (Stops.paysMana setting || Maybe.isJust before) *> Question.Web.paying before asked
+   in case Question.Web.automatic setting asked of
         -- CR 104.3a: a seat concedes by the directive (concede).
         Just reply -> (Just reply, if kind == "Concede" then remembered else aimed)
         _

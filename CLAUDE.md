@@ -76,6 +76,9 @@ to agents as written. What it doesn't say:
   While working, `script/dev-web.sh` serves the client and refreshes the page
   as its source changes, the game kept; the final check is still on a
   `script/build-web.sh` build.
+  The stage (`source/web/stage.html`) asks with the Manabrew prompts: one
+  added or reshaped in `Parun.Web.Manabrew.Ask` changes
+  `source/web/stage/prompts.js` too.
   Only those two compile `source/libraries/browser`: a native `cabal build`
   passes over its errors.
   Anything added to the turn bar is checked at a phone's width with the menu
