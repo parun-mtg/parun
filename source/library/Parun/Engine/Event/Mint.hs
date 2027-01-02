@@ -138,12 +138,16 @@ conjure pid card copied dest position concealed = do
       printingId <- State.state (Game.intern (Printing.ofCard card))
       oid <- State.state (mintCard pid Nothing printingId dest position TapState.Untapped)
       Foldable.for_ copied (markDuplicate oid)
-      Foldable.for_ concealed $ \lookers ->
-        State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True, Object.exileLookers = Set.map ExileLooker.ThePlayer lookers}) oid (GameState.objects g)})
+      Foldable.for_ concealed $ \lookers -> State.modify' (conceal lookers oid)
       -- Toralf's Disciple's ruling (2024-11-08): a conjured card is "put" into
       -- its zone.
       Record.recordPlaced True dest [oid]
       pure (Just oid)
+
+-- CR 406.3: a card minted into exile lies face down there, for these players
+-- alone to look at.
+conceal :: Set.Set PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+conceal lookers oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True, Object.exileLookers = Set.map ExileLooker.ThePlayer lookers}) oid (GameState.objects gs)}
 
 -- Write a duplicate's CR 707.2 snapshot onto an object already minted. Between
 -- the mint and the entry for the battlefield road, so CR 616.1's loop and CR

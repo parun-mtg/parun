@@ -462,7 +462,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 608.2g slotsOf finds the slot a cast offer's restriction reads" $ do
     let slot = SlotName.MkSlotName (Text.pack "bound")
         restriction = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.AmountInSlot slot))
-        offer = OfferCast.MkOfferCast Nothing False (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.Codec.defaultValue {CastOffer.restriction = Just restriction} CastRepetition.Once False False Nothing
+        offer = OfferCast.MkOfferCast Nothing Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.Codec.defaultValue {CastOffer.restriction = Just restriction} CastRepetition.Once False False Nothing
     Spec.assertEqWith s "slotsOf" (Map.keysSet (Resolve.slotsOf (Effect.OfferCast offer))) (Set.singleton slot)
   -- The card lint's READ side for CR 106.4's recipient: Shizuko, Caller of
   -- Autumn's "that player" is a slot read, so a payload naming a slot no
