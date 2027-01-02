@@ -13,6 +13,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
@@ -32,14 +34,19 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.EntryRefusal as EntryRefusal
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.MeldKind as MeldKind
 import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Moved as Moved
@@ -48,6 +55,8 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
@@ -82,7 +91,7 @@ meld settle controller victims resultCard tapState = do
       -- CR 713.5c: interned, so Game.cardOfSource answers every
       -- characteristic read past here from MeldSource.result.
       resultId <- State.state (Game.intern (Printing.ofCard resultCard))
-      let source cards = Source.OfMeld (MeldSource.MkMeldSource {MeldSource.result = resultId, MeldSource.components = cards})
+      let source cards = Source.OfMeld (MeldSource.MkMeldSource {MeldSource.result = resultId, MeldSource.components = cards, MeldSource.kind = MeldKind.Melded})
       -- CR 110.2: the one owner all the cards share, which `meldable` checked.
       enterAsOne settle controller owner origin melding source id tapState
 
@@ -122,6 +131,80 @@ combine settle controller victims tapState = do
           values = fold front
           components cards = Source.OfMerge (NonEmpty.zipWith (\card side -> ShownComponent.MkShownComponent (MergeComponent.OfCard card) (shown side) Facing.FaceUp) cards sides)
       enterAsOne settle controller owner (Object.zone object) (fmap (\(oid, pid, _) -> (oid, pid)) sides) components (Binding.setMergeCopy values (fold back) Nothing values) tapState
+
+-- "That card becomes this creature's back face and that back face has
+-- nightbound": `joining`, a card off the battlefield, becomes part of `host`,
+-- which is a transforming double-faced permanent from then on (Werewhat's
+-- ruling). Of a double-faced card `chooser` picks the face, and the other is as
+-- though it did not exist. Answers whether it happened.
+-- docs/decisions/what-a-card-that-becomes-a-back-face-gives-it.md
+--
+-- The double-faced card the two make is interned, so the rules for turning over
+-- read it as any other, and each face's copiable values are stamped as a
+-- double-faced token's are (CR 707.8a): the host's as they are, a copy effect's
+-- included, and the card's own. The back face has the front's mana value (CR
+-- 202.3b).
+becomeBackFace :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
+becomeBackFace chooser joining host = do
+  gs <- State.get
+  let parts = do
+        permanent <- Game.lookupObject host gs
+        hostCard <- Game.cardOf host gs
+        front <- frontOf permanent
+        object <- Game.lookupObject joining gs
+        pid <- case Object.source object of
+          Source.OfCard x -> Just x
+          _ -> Nothing
+        card <- Game.cardOf joining gs
+        Just (permanent, hostCard, front, object, pid, card)
+      -- What the permanent is made of before the card joins it, and whether a
+      -- token heads it.
+      frontOf permanent = case Object.source permanent of
+        Source.OfCard pid -> Just (MeldKind.CardBacked, Game.componentCardOf permanent pid :| [])
+        Source.OfToken pid -> Just (MeldKind.TokenBacked, Game.componentCardOf permanent pid :| [])
+        source -> fmap ((,) MeldKind.CardBacked) (NonEmpty.nonEmpty (Maybe.mapMaybe Game.cardOfComponent (Foldable.toList (Game.componentsOf source))))
+  case parts of
+    Nothing -> pure False
+    Just (permanent, hostCard, (kind, heads), object, pid, card) -> do
+      picked <-
+        if Card.isDoubleFaced card
+          then Game.chooseAmong (\decider who -> Prompt.ChooseHalf decider who joining) chooser (fmap Face.name (NonEmpty.toList (Card.Type.faces card)))
+          else pure Nothing
+      let front = Card.frontFace hostCard
+          chosen = Maybe.fromMaybe (Card.frontFace card) (picked >>= \name -> Card.faceNamed name card)
+          nightbound :: Map.Map Keyword.Keyword Natural.Natural -> Map.Map Keyword.Keyword Natural.Natural
+          nightbound = Map.insertWith (+) Keyword.Nightbound 1
+          -- A face is referred to by its name, so two alike are told apart by
+          -- the card's; the stamped values keep the name (Parun.Types.Card).
+          apart name = if name == Face.name front then CardName.MkCardName (CardName.unwrap name <> Text.pack " (back face)") else name
+          back = chosen {Face.name = apart (Face.name chosen), Face.keywords = nightbound (Face.keywords chosen)}
+          facing name board = board {GameState.objects = Map.adjust (\o -> o {Object.face = name}) joining (GameState.objects board)}
+          unflipped pc = pc {PC.flipped = Nothing}
+          frontValues = unflipped (Copy.facedSnapshot host gs)
+          ownValues = unflipped (Copy.facedSnapshot joining (facing (Just (Face.name chosen)) gs))
+          backValues = ownValues {PC.keywords = nightbound (PC.keywords ownValues), PC.manaValue = PC.manaValue frontValues}
+          joined = (Game.componentCardOf object pid) {ComponentCard.owner = if Object.owner object == Object.owner permanent then Nothing else Just (Object.owner object)}
+      resultId <- State.state (Game.intern (Printing.ofCard hostCard {Card.Type.layout = Layout.Transforming, Card.Type.faces = front :| [back]}))
+      State.modify' (\g -> Leave.forgetObject g joining)
+      stickers <- State.state (Game.restampPlacements (Seq.sortOn StickerPlacement.timestamp (Object.stickers object)))
+      State.modify' $ \g ->
+        g
+          { GameState.objects =
+              Map.adjust
+                ( \o ->
+                    o
+                      { Object.source = Source.OfMeld MeldSource.MkMeldSource {MeldSource.result = resultId, MeldSource.components = heads <> (joined :| []), MeldSource.kind = kind},
+                        Object.face = Nothing,
+                        Object.bindings = Binding.setTurnedCopy (Just backValues) (Binding.setOwnCopy frontValues (Object.bindings o)),
+                        Object.stickers = Object.stickers o <> stickers
+                      }
+                )
+                host
+                (GameState.objects g)
+          }
+      Carry.perpetuate joining (Seq.singleton host)
+      Carry.keepEnchanted joining (Seq.singleton host)
+      pure True
 
 -- CR 713.6: these cards, each with its printing, enter as the one permanent
 -- `source` makes of them, `stamp` writing what its bindings say of its values.
@@ -196,6 +279,10 @@ enterAsOne settle controller owner origin melding source stamp tapState = do
         Core.changeZoneWithCause settle Nothing (Relocation.plain oid zone) {Relocation.position = end, Relocation.asOf = Just asOf}
       Foldable.for_ shuffles (\cause -> Caused.causedBy cause (Foldable.traverse_ Library.shuffleForEntry owners))
       pure Nothing
+    -- CR 731.2b: each card joins the permanent, in order.
+    Just (EntryRefusal.Merged host) -> do
+      State.put gs
+      Nothing <$ Foldable.traverse_ (\(oid, _) -> Merge.stick oid host) melding
     -- CR 101.2 / 614.17d: a "can't enter" effect names the permanent as it
     -- would exist, so nothing has happened and both cards stay where they
     -- are (CR 701.42c). (data/scenarios/planechase's Bad Wolf Bay meld

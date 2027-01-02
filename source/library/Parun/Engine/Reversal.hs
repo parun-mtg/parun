@@ -250,6 +250,7 @@ withoutAnnouncement before entry between closed =
         enteredFrom <- mapOf (Scratch.enteredFrom . GameState.scratch)
         enteringPutters <- mapOf (Scratch.enteringPutters . GameState.scratch)
         putting <- one (Scratch.putting . GameState.scratch)
+        merging <- mapOf (Scratch.merging . GameState.scratch)
         enteringPending <- mapOf (Scratch.enteringPending . GameState.scratch)
         enteringSince <- one (Scratch.enteringSince . GameState.scratch)
         deferredLots <- one (Scratch.deferredLots . GameState.scratch)
@@ -476,6 +477,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.enteringSubjects = enteringSubjects,
                     Scratch.enteringPutters = enteringPutters,
                     Scratch.putting = putting,
+                    Scratch.merging = merging,
                     Scratch.enteringSpells = enteringSpells,
                     Scratch.enteredFrom = enteredFrom,
                     Scratch.enteringPending = enteringPending,
