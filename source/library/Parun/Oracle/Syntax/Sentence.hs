@@ -63,6 +63,7 @@ import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -613,7 +614,7 @@ voluntary :: Clause.Clause Card.Card Ability -> Bool
 voluntary c = Clause.optionality c /= Optionality.Mandatory || Maybe.isJust (Clause.payGate c) || Foldable.any (\e -> case e of Effect.PayAny _ -> True; _ -> False) (Clause.effects c)
 
 payload :: ModeSelection.ModeSelection -> ModeMemory.ModeMemory -> [Mode.Mode Card.Card Ability] -> Modal.Modal Card.Card Ability
-payload selection memory modes = Modal.MkModal {Modal.modes = Seq.fromList modes, Modal.selection = selection, Modal.memory = memory, Modal.shared = Seq.empty}
+payload selection memory modes = Modal.MkModal {Modal.modes = Seq.fromList modes, Modal.selection = selection, Modal.memory = memory, Modal.listing = ModeListing.Bulleted, Modal.shared = Seq.empty}
 
 -- | Clauses with the target slots their words announce.
 moded :: Grammar [Clause.Clause Card.Card Ability] -> Grammar (Mode.Mode Card.Card Ability)

@@ -3,6 +3,7 @@
 module Parun.Types.PrintingTable where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Types.PrintingEntry as PrintingEntry
@@ -29,3 +30,8 @@ empty = MkPrintingTable {date = Text.empty, printings = Map.empty, sets = Map.em
 -- PrintingEntry.card; none for a code the table lacks.
 cardsIn :: Text.Text -> PrintingTable -> Set.Set Text.Text
 cardsIn code = foldMap (Set.fromList . fmap PrintingEntry.card . Map.elems) . Map.lookup code . printings
+
+-- | Every watermark a printing in the table has, each once, in order
+-- (docs/decisions/what-a-watermark-is-and-which-may-be-chosen.md).
+watermarks :: PrintingTable -> [Text.Text]
+watermarks = Set.toAscList . foldMap (Set.fromList . Maybe.mapMaybe PrintingEntry.watermark . Map.elems) . printings

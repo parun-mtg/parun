@@ -1646,6 +1646,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
                     CastOffer.Type.reduction = 0,
                     CastOffer.Type.additionalMana = Nothing,
                     CastOffer.Type.x = Nothing,
+                    CastOffer.Type.additionalModes = 0,
                     CastOffer.Type.withoutExtraTurns = False
                   },
               OfferCast.repetition = CastRepetition.Once,

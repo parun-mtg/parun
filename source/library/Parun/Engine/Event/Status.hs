@@ -124,7 +124,7 @@ resampleTransformed oid gs =
           Just i ->
             let at = scanned + i
                 group = LoggedEvent.group (Seq.index logged at)
-                resampled = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = GameEvent.Transformed (transformedAt oid gs)}
+                resampled = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = GameEvent.Transformed (transformedAt oid gs), LoggedEvent.audience = Nothing}
              in (Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.update at resampled logged}) gs)
                   { GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.Lazy.adjust (const (Trigger.battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}
                   }

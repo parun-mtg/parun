@@ -89,6 +89,7 @@ targetsCreature =
         Pool.CardsInGraveyard _ -> False
         Pool.CardsInExile -> False
         Pool.CardsInAnte -> False
+        Pool.CardsInHand -> False
         Pool.Players -> False
         Pool.PlayersAndPlaneswalkers -> False
         Pool.Spells -> False

@@ -88,6 +88,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
@@ -357,7 +358,7 @@ penalties p =
   let became = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became permanent"))
       sacrificed = Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect became Sacrificer.PermanentController Nothing Nothing)
       instructed = Clause.MkClause {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing, Clause.simultaneous = False, Clause.effects = Seq.singleton sacrificed}
-      whole = Modal.MkModal {Modal.modes = Seq.singleton Mode.MkMode {Mode.clauses = Seq.singleton instructed, Mode.targetSlots = Map.empty}, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.shared = Seq.empty}
+      whole = Modal.MkModal {Modal.modes = Seq.singleton Mode.MkMode {Mode.clauses = Seq.singleton instructed, Mode.targetSlots = Map.empty}, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.listing = ModeListing.Bulleted, Modal.shared = Seq.empty}
       cleanup = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.Cleanup) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
    in case p of
         CastingPermission.CastAsThoughItHadFlash f
