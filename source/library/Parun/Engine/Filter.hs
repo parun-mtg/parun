@@ -2715,6 +2715,7 @@ matches context view predicate = case predicate of
     (Just oid, _) -> Set.member oid (Map.findWithDefault Set.empty slot (slotObjects context))
     (Nothing, Just pid) -> Set.member pid (Map.findWithDefault Set.empty slot (slotPlayers context))
     (Nothing, Nothing) -> False
+  Filter.AmountBound slot -> Foldable.any (> 0) (Map.lookup slot (boundAmounts context))
   -- IsBound over the announcement's every target at once (Binding.announcedTargets).
   Filter.IsTarget -> matches context view (Filter.IsBound Binding.announcedTargets)
   -- An object alone: no card asks it of a player view.
@@ -3547,6 +3548,7 @@ manaValueThresholds predicate = case predicate of
   Filter.WouldDestroy f -> manaValueThresholds f
   Filter.TargetsPlayer _ -> []
   Filter.IsBound _ -> []
+  Filter.AmountBound _ -> []
   Filter.IsTarget -> []
   Filter.CouldBeTargetedBy _ -> []
   Filter.ControllerRelatesToBound {} -> []
@@ -3723,6 +3725,7 @@ statesAQuality predicate = case predicate of
   Filter.WouldDestroy _ -> True
   Filter.TargetsPlayer _ -> True
   Filter.IsBound _ -> True
+  Filter.AmountBound _ -> False
   Filter.IsTarget -> True
   Filter.CouldBeTargetedBy _ -> True
   Filter.ControllerRelatesToBound {} -> True
@@ -3931,6 +3934,7 @@ readsSourceValues predicate = case predicate of
   Filter.WouldDestroy f -> readsSourceValues f
   Filter.TargetsPlayer _ -> False
   Filter.IsBound _ -> False
+  Filter.AmountBound _ -> False
   Filter.IsTarget -> False
   Filter.CouldBeTargetedBy _ -> False
   Filter.ControllerRelatesToBound {} -> False
@@ -4097,6 +4101,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.WouldDestroy {} -> False
   Filter.TargetsPlayer {} -> False
   Filter.IsBound {} -> False
+  Filter.AmountBound {} -> False
   Filter.IsTarget {} -> False
   Filter.CouldBeTargetedBy {} -> False
   Filter.ControllerRelatesToBound {} -> False

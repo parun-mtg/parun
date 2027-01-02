@@ -590,6 +590,7 @@ filterNames asking criterion = case criterion of
   -- The parity, printed or the source's choice, is the same for every candidate.
   Filter.MeasureParity measure _parity -> measureNames asking measure
   Filter.IsTarget -> slotNames asking Binding.Engine.announcedTargets
+  Filter.AmountBound slot -> slotNames asking slot
   Filter.DeclaredThisTurn _ role ->
     keyed asking <> case role of
       DeclaredRole.Attacked {} -> history asking HistoryRead.Attacks

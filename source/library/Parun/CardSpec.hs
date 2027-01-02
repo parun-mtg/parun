@@ -2752,9 +2752,9 @@ modalActivated modes =
 -- declaration one and the binding one -- by being added here and nowhere else.
 reservedSlots :: Set.Set SlotName.SlotName
 reservedSlots =
-  -- Binding.optionalCostPaid for each index a face could print; Primitive
-  -- Justice prints the most, two.
-  Set.fromList (fmap Binding.optionalCostPaid [0 .. 3])
+  -- Binding.optionalCostPaid for each index a face could print; Cleaver Blow
+  -- prints the most, six.
+  Set.fromList (fmap Binding.optionalCostPaid [0 .. 5])
     -- Likewise Binding.additionalCostChosen.
     <> Set.fromList (fmap Binding.additionalCostChosen [0 .. 3])
     <> Set.fromList
@@ -7675,6 +7675,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (stripsHandAbilities (reaching (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Land)))) "lands in every zone losing all abilities is rejected"
     Spec.assertBool s (not (stripsHandAbilities (reaching (Affected.Matching (Filter.Type.And []))))) "permanents losing all abilities is accepted"
     Spec.assertBool s (stripsHandAbilities landSubtype) "CR 305.7 a land type set in every zone is rejected"
+  -- Game.splicedKeywords and Game.splicedModes hand a spell only the keywords and
+  -- the spell abilities of a card spliced onto it. A delayed ability belongs to
+  -- the spell ability arming it.
+  Spec.it s "CR 702.47c no card writes splice beside an ability no spell gains" $ do
+    let splices = Foldable.any ((== Just KeywordFamily.Splice) . KeywordEngine.familyOf) . Map.keys . Face.keywords
+        abilities face =
+          Foldable.length (Face.staticAbilities face)
+            + Foldable.length (Face.activatedAbilities face)
+            + Foldable.length (Face.triggeredAbilities face)
+            + Foldable.length (Face.replacementEffects face)
+            + Foldable.length (Face.playerAbilities face)
+            + Foldable.length (Face.lentKeywords face)
+            + Foldable.length (Face.characteristicPT face)
+        offends face = splices face && abilities face /= 0
+        offenders = fmap fst (filter (Foldable.any (offends . surveyedFace) . snd) pool)
+    Spec.assertEqWith s "no card with splice has another ability" (fmap (S.nameOf . Printing.card) offenders) []
+    elemental <- S.printingOf s registry "Lifening Elemental"
+    jailer <- S.printingOf s registry "Yixlid Jailer"
+    let lifening = S.combinedFace elemental
+    Spec.assertBool s (not (offends lifening)) "Lifening Elemental is accepted"
+    Spec.assertBool s (offends lifening {Face.staticAbilities = Face.staticAbilities (S.combinedFace jailer)}) "and rejected with Yixlid Jailer's static ability"
   -- Parun.Types.FlipCoin's `each` gives each object or player one coin by one
   -- flipper; several coins an owner, or several flippers save where each flips
   -- their own (Goblin Assassin), would leave unsaid which coin is the owner's.
