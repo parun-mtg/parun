@@ -109,6 +109,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
           }
       )
       (CommonSpec.withMembers hiddenJson "\"chosenSubtype\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"chooser\":3,\"subtype\":\"Merfolk\"}]}],\"chosenPlayers\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"key\":{\"type\":\"SecretChooser\"},\"value\":0}]}]")
+  Spec.it s "CR 607.2d the name of a chosen card" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.chosenCardNames = Map.singleton Acquisition.Own (CardName.MkCardName (Text.pack "Krosa"))} (CommonSpec.withMembers hiddenJson "\"chosenCardNames\":[{\"key\":{\"type\":\"Own\"},\"value\":\"Krosa\"}]")
   -- CR 701.54b / 310.9 / 717.2b / 709.5c / 720.3b / 309.4.
   Spec.it s "a permanent's designations" $
     CommonSpec.assertCodec
@@ -184,6 +186,7 @@ hidden =
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,
+      ObjectView.chosenCardNames = Map.empty,
       ObjectView.commanderTax = Nothing,
       ObjectView.faceDownPile = Nothing
     }

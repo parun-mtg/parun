@@ -7,6 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityView as AbilityView
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AffectedBy as AffectedBy
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.CardName as CardName
@@ -88,6 +89,8 @@ data ObjectView = MkObjectView
     ventureRoom :: Maybe RoomIndex.RoomIndex,
     -- | CR 607.2d: its choices, a secret one the seat is not privy to showing only its chooser.
     chosen :: ObjectChoices.ObjectChoices,
+    -- | CR 607.2d: the name of each card `chosen` holds (ObjectChoices.card), a printing outside the game.
+    chosenCardNames :: Map.Map Acquisition.Acquisition CardName.CardName,
     -- | Its relations to other objects, carried on this end only, but a pairing on both.
     links :: Seq.Seq ObjectLink.ObjectLink,
     -- | CR 611: the sources of the continuous effects on it, oldest first (CR 613.7), if seen.

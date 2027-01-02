@@ -4077,7 +4077,8 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
             ("pithing-needle-stops-the-named-cards-non-mana-abilities", 3, "Pithing Needle", "Named Prodigal Sorcerer", "Named Prodigal Sorcerer"),
             ("entry-replacement/cr-120-1-the-doll-s-own-t-ability-feeds-its-own-trigger", 3, "Stuffy Doll", "Player 2", "Chosen player: Player 2"),
             ("arachne-psionic-weaver-makes-every-players-spells-of-a-noncreature-chosen-type-cost-one-more", 4, "Arachne, Psionic Weaver", "Artifact", "Chosen card type: Artifact"),
-            ("talion-the-kindly-lord-drains-an-opponent-casting-the-chosen-mana-value-power-or-toughness", 3, "Talion, the Kindly Lord", "4", "Chosen number: 4")
+            ("talion-the-kindly-lord-drains-an-opponent-casting-the-chosen-mana-value-power-or-toughness", 3, "Talion, the Kindly Lord", "4", "Chosen number: 4"),
+            ("polis-the-planeshifter-has-the-abilities-of-the-last-plane-chosen", 5, "Polis the Planeshifter", "Krosa", "Chosen card: Krosa")
           ]
         badge = Text.pack "class=\"badge state chosen-value\""
     Foldable.for_ cases $ \(scenario, at, name, label, tip) -> do

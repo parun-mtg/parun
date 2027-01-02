@@ -451,7 +451,7 @@ marked naming o =
         <> (Monad.guard (life > 0) *> [("Tax +" <> show life <> " life", more (show life <> " life"))])
 
 -- | The choices an object holds (CR 607.2d), short and spelled out: a
--- creature type, colour, card type, name, player, number or objects, each
+-- creature type, colour, card type, name, card, player, number or objects, each
 -- acquisition's (CR 607.5) alike.
 chosen :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [(String, String)]
 chosen naming view o =
@@ -498,8 +498,7 @@ chosen naming view o =
           <> each ObjectChoices.keyword (foldMap (\w -> [(Text.unpack w, "Chosen keyword: " <> Text.unpack w)]) . Maybe.listToMaybe . Oracle.Keyword.printed (Text.pack "this creature"))
           <> each ObjectChoices.printed (foldMap (\(quality, w) -> [(Text.unpack w, "Chosen " <> (case quality of PrintedQuality.Watermark -> "watermark"; PrintedQuality.Set -> "set"; PrintedQuality.Artist -> "artist") <> ": " <> Text.unpack w)]) . Map.toList)
           <> each ObjectChoices.names named
-          -- Not implemented: the card chosen (ObjectChoices.card), whose name the view
-          -- does not carry (#17024).
+          <> fmap ((\w -> (w, "Chosen card: " <> w)) . Text.unpack . CardName.unwrap) (Map.elems (ObjectView.chosenCardNames o))
           <> each ObjectChoices.players (fmap (uncurry picked) . Map.toList)
           <> each ObjectChoices.number (\ns -> let w = joined (fmap show (NonEmpty.toList ns)) in [(w, "Chosen number: " <> w)])
           <> each ObjectChoices.numberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
