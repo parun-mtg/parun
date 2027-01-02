@@ -15,9 +15,10 @@ import qualified Parun.Types.Printing as Printing
 -- | The whole record, which is what a card FILE holds and what
 -- Parun.CardsSpec's honesty round trip over the corpus reads.
 --
--- The card's own keys plus CR 718.1's `lights`, CR 207.5's `circled` and CR
--- 903.4b's `chosenColor`, `identity` and `facts`, which a card file never
--- writes: Parun.Registry reads files as cards, and each belongs to a printing.
+-- The card's own keys plus CR 718.1's `lights`, CR 207.5's `circled`, the
+-- `options` chosen, CR 903.4b's `chosenColor`, `identity` and `facts`, which a
+-- card file never writes: Parun.Registry reads files as cards, and each belongs
+-- to a printing.
 codec :: Codec.Codec Printing.Printing
 codec =
   Fields.object $
@@ -25,6 +26,7 @@ codec =
       <$> Card.fields Printing.card
       <*> Fields.defaulted "lights" Set.empty (Common.set Common.natural) Printing.lights
       <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) Printing.circled
+      <*> Fields.defaulted "options" Set.empty (Common.set Common.text) Printing.options
       <*> Fields.defaulted "chosenColor" Nothing (Common.maybe Color.codec) Printing.chosenColor
       <*> Fields.defaulted "identity" Nothing (Common.maybe PrintingIdentity.codec) Printing.identity
       <*> Fields.defaulted "facts" Nothing (Common.maybe PrintingFacts.codec) Printing.facts

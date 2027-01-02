@@ -6,6 +6,7 @@
 module Parun.CardSpec where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -20,6 +21,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
 import qualified GHC.Stack as Stack
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Face as Face.Codec
@@ -277,6 +279,8 @@ import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
+import qualified Parun.Types.DeckOption as DeckOption
+import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Defense as Defense
@@ -725,7 +729,8 @@ vanillaFace name typeLine =
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
-      Face.circlesTwo = False,
+      Face.circles = 0,
+      Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
@@ -8782,20 +8787,41 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 flagged = Foldable.any Face.anteOnly faces
              in if prints == flagged then Nothing else Just (path <> ": prints the ante reminder " <> show prints <> " but anteOnly is " <> show flagged)
     Spec.assertEqWith s "every ante card is flagged, and only those" (Maybe.mapMaybe offends corpus) []
-  -- CR 207.5: a card circles two colours exactly when it prints the
-  -- instruction; Parun.Legality reads the flag and never the text.
-  Spec.it s "CR 207.5 a card circles two colours exactly when it prints the instruction" $ do
+  -- CR 207.5: a card circles colours exactly when it prints the instruction;
+  -- Parun.Legality reads the number and never the text.
+  Spec.it s "CR 207.5 a card circles one colour or two exactly when it prints the instruction" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    -- Your Mana Rock's own words are the second.
-    let instructions = fmap Text.pack ["circle two of the colors", "write two different colors on"]
+    -- Your Mana Rock's own words are the second, Unknown Event Shores' the third.
+    let instructions :: [(Text.Text, Natural.Natural)]
+        instructions = fmap (Bifunctor.first Text.pack) [("circle two of the colors", 2), ("write two different colors on", 2), ("choose white, blue, black, red, or green (Circle it", 1)]
+        offends (path, result) = case result of
+          Left reason -> Just (path <> ": " <> Text.unpack reason)
+          Right card ->
+            let faces = Foldable.toList (Card.Type.faces card)
+                prints = Foldable.sum (fmap snd (filter (\(line, _) -> Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces) instructions))
+                circled = Foldable.sum (fmap Face.circles faces)
+             in if prints == circled then Nothing else Just (path <> ": says to circle " <> show prints <> " but circles is " <> show circled)
+    Spec.assertEqWith s "every card printing the instruction says how many, and only those" (Maybe.mapMaybe offends corpus) []
+  -- Parun.Engine.DeckOption reads the options and never the text, and
+  -- Parun.DeckList writes each by its name, a word among others in braces.
+  Spec.it s "a card offers options to its deck's builder exactly when it prints them, each named by a word of its own" $ do
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
+    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from"]
+        word name = not (Text.null name) && name == Text.toLower name && not (Text.any (\c -> Char.isSpace c || Foldable.elem c "{}") name)
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
                 prints = Foldable.any (\line -> Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces) instructions
-                flagged = Foldable.any Face.circlesTwo faces
-             in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
-    Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
+                offers = Maybe.mapMaybe Face.deckOptions faces
+                names = Foldable.concatMap (fmap DeckOption.name . DeckOptions.options) offers
+             in if prints /= not (Foldable.null names)
+                  then Just (path <> ": prints options " <> show prints <> " but offers " <> show names)
+                  else
+                    if Foldable.length offers <= 1 && Foldable.all word names && Set.size (Set.fromList names) == Foldable.length names
+                      then Nothing
+                      else Just (path <> ": options a deck list can't tell apart: " <> show names)
+    Spec.assertEqWith s "every card printing options offers them, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
   -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
   -- the Compleat); Parun.Legality reads the field and never the text.

@@ -238,6 +238,8 @@ import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
+import qualified Parun.Types.DeckOption as DeckOption
+import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.DeclaredRole as DeclaredRole
@@ -3777,7 +3779,7 @@ faceLeaves =
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
 {-# SPECIALIZE faceChildren :: FaceChildren card (Const.Const [a]) -> Face.Face card -> Const.Const [a] (Face.Face card) #-}
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander commanderLife claimsStartingPlayer additionalHand startingHandSize anteOnly circlesTwo deckLimit deckRules pregameExile draftAbilities countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices becomesAsPaid optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander commanderLife claimsStartingPlayer additionalHand startingHandSize anteOnly circles deckOptions deckLimit deckRules pregameExile draftAbilities countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices becomesAsPaid optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3791,7 +3793,8 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> pure additionalHand
     <*> traverse (faceStartingHandSize c) startingHandSize
     <*> pure anteOnly
-    <*> pure circlesTwo
+    <*> pure circles
+    <*> traverse (deckOptionsChildren c) deckOptions
     <*> pure deckLimit
     <*> traverseSet (faceDeckRule c) deckRules
     <*> traverse (facePregameExile c) pregameExile
@@ -3850,6 +3853,17 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> traverse (faceHandAction c) openingHandActions
     <*> traverse (faceHandAction c) gameStartActions
     <*> traverse (faceSpecialAction c) specialActions
+
+-- | What the options a face offers as its deck is built add to it, each a child
+-- of the face as the abilities it prints are.
+deckOptionsChildren :: (Applicative f) => FaceChildren card f -> DeckOptions.DeckOptions card -> f (DeckOptions.DeckOptions card)
+deckOptionsChildren c (DeckOptions.MkDeckOptions exactlyOne options) =
+  let option (DeckOption.MkDeckOption name points genericMana power toughness keywords activatedAbilities triggeredAbilities) =
+        DeckOption.MkDeckOption name points genericMana power toughness
+          <$> fmap (Map.fromListWith (+)) (traverse (\(printed, count) -> (\k -> (k, count)) <$> faceKeyword c printed) (Map.toList keywords))
+          <*> traverse (faceActivated c) activatedAbilities
+          <*> traverse (faceTriggered c) triggeredAbilities
+   in DeckOptions.MkDeckOptions exactlyOne <$> traverse option options
 
 -- | What each of a face's children answers, in order: 'faceChildren' gathering
 -- a list. Monomorphic so the unoptimized test layer calls the specialized walk.

@@ -833,6 +833,9 @@ library
     Parun.Codec.DealtDamageToSpec
     Parun.Codec.DeckLimit
     Parun.Codec.DeckLimitSpec
+    Parun.Codec.DeckOption
+    Parun.Codec.DeckOptions
+    Parun.Codec.DeckOptionsSpec
     Parun.Codec.DeckRule
     Parun.Codec.DeckRuleSpec
     Parun.Codec.DeclarationTrigger
@@ -2471,6 +2474,7 @@ library
     Parun.Engine.Damage
     Parun.Engine.Daytime
     Parun.Engine.Decide
+    Parun.Engine.DeckOption
     Parun.Engine.Defender
     Parun.Engine.Departure
     Parun.Engine.Deploy
@@ -3498,6 +3502,8 @@ library
     Parun.Types.Decider
     Parun.Types.Deck
     Parun.Types.DeckLimit
+    Parun.Types.DeckOption
+    Parun.Types.DeckOptions
     Parun.Types.DeckRule
     Parun.Types.DeclarationTrigger
     Parun.Types.DeclaredRole

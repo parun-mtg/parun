@@ -408,11 +408,11 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- Between them: two halves, two faces, every stat a face prints, and a choice
   -- in every section of a list and in one.
   Spec.it s "the card search indexes a card from its printed parts as from the whole of it" $ do
-    let files = ["akroma-angel-of-wrath-avatar.json", "cryptic-spires.json", "invasion-of-zendikar-awakened-skyclave.json", "jace-beleren.json", "tarmogoyf.json", "the-prismatic-piper.json", "wax-wane.json"]
+    let files = ["akroma-angel-of-wrath-avatar.json", "built-bear.json", "cryptic-spires.json", "invasion-of-zendikar-awakened-skyclave.json", "jace-beleren.json", "tarmogoyf.json", "the-prismatic-piper.json", "wax-wane.json"]
     Foldable.for_ files $ \file -> do
       bytes <- Encoding.encodeUtf8 <$> S.committedJson dataRoot file
       let whole = Registry.parseCard bytes
-          unchosen entry = entry {CardIndex.choices = Set.empty}
+          unchosen entry = entry {CardIndex.choices = Map.empty}
           indexed = either (const Nothing) CardIndex.entryOf whole
       Spec.assertBool s (Maybe.isJust indexed) (file <> " is indexed")
       Spec.assertEqWith s file (CardIndex.entryRead (Registry.parsePrinted bytes) whole) indexed

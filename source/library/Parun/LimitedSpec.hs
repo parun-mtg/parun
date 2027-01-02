@@ -144,6 +144,12 @@ spec s dataRoot registry = Spec.describe s "Limited" $ do
     deck <- built [("Grizzly Bears", 12), ("Savannah Lions", 11), ("Cryptic Spires", 1)]
     Spec.assertEqWith s "circled" (Set.delete Set.empty (Set.map Printing.circled (Map.keysSet (Deck.cards deck)))) (Set.singleton (Set.fromList [Color.White, Color.Green]))
 
+  Spec.it s "chooses a number for every Common Curve Filler, in the deck or beside it" $ do
+    deck <- built [("Common Curve Filler", 30)]
+    let fillers = Map.filterWithKey (\printing _ -> S.printingName printing == CardName.MkCardName (Text.pack "Common Curve Filler"))
+        counts held = Map.toList (Map.mapKeysWith (+) (Set.size . Printing.options) (fillers held))
+    Spec.assertEqWith s "one each" (counts (Deck.cards deck), counts (Deck.sideboard deck)) ([(1, 23)], [(1, 7)])
+
   Spec.it s "a card is worth its printing's rarity: Lightning Bolt uncommon in A25, common in LEA" $ do
     let at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
         (lea, a25) = (at "LEA" "161", at "A25" "141")

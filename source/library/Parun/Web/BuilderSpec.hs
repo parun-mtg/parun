@@ -28,10 +28,11 @@ import qualified Parun.Web.PacksSpec as PacksSpec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s =
   let page = Html.toText . Builder.view
-      card name = CardIndex.MkEntry (CardName.MkCardName (Text.pack name)) [printed name []] Nothing 1 Set.empty Set.empty (Text.toCaseFold (Text.pack name)) False Set.empty True
+      card name = CardIndex.MkEntry (CardName.MkCardName (Text.pack name)) [printed name []] Nothing 1 Set.empty Set.empty (Text.toCaseFold (Text.pack name)) False Map.empty True
+      colours n = DeckList.MkOffer (fmap (\c -> (DeckList.Color c, 0)) Color.five) n n
       printed name said = CardIndex.MkPrinted (Text.pack name) Nothing (Text.pack "Instant") (fmap Text.pack said) []
       spires = named "Cryptic Spires"
-      indexed = Builder.withIndex (Seq.fromList [(card "Cryptic Spires") {CardIndex.choices = Set.fromList (fmap (\section -> (section, DeckList.CircledColors)) [DeckList.Main, DeckList.Side, DeckList.Commander])}, (card "Lightning Bolt") {CardIndex.faces = [printed "Lightning Bolt" ["Lightning Bolt deals 3 damage to any target."]]}, (card "Mountain") {CardIndex.basic = True}, card "Shock", (card "Front Face") {CardIndex.faces = [printed "Front Face" [], printed "Back Face" []]}]) fresh
+      indexed = Builder.withIndex (Seq.fromList [(card "Cryptic Spires") {CardIndex.choices = Map.fromList (fmap (\section -> ((section, DeckList.CircledColors), colours 2)) [DeckList.Main, DeckList.Side, DeckList.Commander])}, (card "Lightning Bolt") {CardIndex.faces = [printed "Lightning Bolt" ["Lightning Bolt deals 3 damage to any target."]]}, (card "Mountain") {CardIndex.basic = True}, card "Shock", (card "Front Face") {CardIndex.faces = [printed "Front Face" [], printed "Back Face" []]}]) fresh
       planechase = Builder.withIndex (Seq.fromList [(card "Akoum") {CardIndex.types = Set.singleton CardType.Plane}, (card "Bant") {CardIndex.types = Set.singleton CardType.Plane}, (card "Chaotic Aether") {CardIndex.types = Set.singleton CardType.Phenomenon}, card "Lightning Bolt", (card "Mountain") {CardIndex.basic = True}]) fresh
       pooled text = Builder.update Builder.MkUsePool Text.empty (Builder.update Builder.MkPoolText (Text.pack text) (Builder.update Builder.MkPoolChoice (Text.pack "paste") indexed))
       constructed = Builder.update Builder.MkFormat (Text.pack "constructed") fresh
@@ -445,10 +446,10 @@ spec s =
             Spec.assertEq s (Builder.format (Builder.open Nothing Text.empty (Text.pack "Format:\nFormat: modern\n1 Island\n") fresh)) (Text.pack "modern")
 
           Spec.it s "CR 903.4b replaces a commander's chosen colour" $ do
-            let piper = (card "The Prismatic Piper") {CardIndex.choices = Set.singleton (DeckList.Commander, DeckList.CommanderColor)}
+            let piper = (card "The Prismatic Piper") {CardIndex.choices = Map.singleton (DeckList.Commander, DeckList.CommanderColor) (colours 1)}
                 b = tap (Builder.MkAdd DeckList.Commander (named "The Prismatic Piper")) (Builder.withIndex (Seq.singleton piper) fresh)
-                picked = tap (Builder.MkChoose DeckList.Commander (named "The Prismatic Piper") Color.Green) (tap (Builder.MkChoose DeckList.Commander (named "The Prismatic Piper") Color.Red) b)
-            Spec.assertEq s (Builder.chosenFor DeckList.Commander (named "The Prismatic Piper") picked) (Set.singleton Color.Green)
+                picked = tap (Builder.MkChoose DeckList.Commander (named "The Prismatic Piper") (DeckList.Color Color.Green)) (tap (Builder.MkChoose DeckList.Commander (named "The Prismatic Piper") (DeckList.Color Color.Red)) b)
+            Spec.assertEq s (Builder.chosenFor DeckList.Commander (named "The Prismatic Piper") picked) (Set.singleton (DeckList.Color Color.Green))
 
           Spec.it s "saves a pasted pool before any card is in the deck" $ do
             Spec.assertEq s (Builder.saveTarget Seq.empty (Builder.update Builder.MkSaveName (Text.pack "Sealed") (pooled "1 Shock\n"))) (Right (Text.pack "saved/sealed"))
@@ -518,15 +519,32 @@ spec s =
         Spec.describe s "choices" $ do
           Spec.it s "CR 207.5 reads a circled choice into colours, and writes it back" $ do
             let opened = Builder.open Nothing Text.empty (Text.pack "2 Cryptic Spires {circled: U B}\n") indexed
-            Spec.assertEq s (Builder.chosenFor DeckList.Main spires opened, Builder.listText opened) (Set.fromList [Color.Blue, Color.Black], Text.pack "2 Cryptic Spires {circled: U B}\n")
+            Spec.assertEq s (Builder.chosenFor DeckList.Main spires opened, Builder.listText opened) (Set.fromList [DeckList.Color Color.Blue, DeckList.Color Color.Black], Text.pack "2 Cryptic Spires {circled: U B}\n")
 
           Spec.it s "CR 207.5 toggles a circled colour" $ do
-            let picked = tap (Builder.MkChoose DeckList.Main spires Color.Red) (tap (Builder.MkChoose DeckList.Main spires Color.Green) (tap (Builder.MkAdd DeckList.Main spires) indexed))
+            let picked = tap (Builder.MkChoose DeckList.Main spires (DeckList.Color Color.Red)) (tap (Builder.MkChoose DeckList.Main spires (DeckList.Color Color.Green)) (tap (Builder.MkAdd DeckList.Main spires) indexed))
             Spec.assertEq s (Builder.listText picked) (Text.pack "1 Cryptic Spires {circled: R G}\n")
 
           Spec.it s "offers the colours to circle on a card that circles them" $ do
             let shown = page (tap (Builder.MkAdd DeckList.Main spires) indexed)
             Spec.assertBool s (Text.isInfixOf (Text.pack "Circle two colours") shown) "offered"
+
+          Spec.it s "takes one option of a card that needs one, a second in place of the first" $ do
+            let filler = named "Common Curve Filler"
+                entry = (card "Common Curve Filler") {CardIndex.choices = Map.singleton (DeckList.Main, DeckList.DeckOptions) (DeckList.MkOffer (fmap (\n -> (DeckList.Option (Text.pack (show n)), 0)) [1 :: Int .. 9]) 1 1)}
+                added = tap (Builder.MkAdd DeckList.Main filler) (Builder.withIndex (Seq.singleton entry) fresh)
+                pick n = tap (Builder.MkChoose DeckList.Main filler (DeckList.Option (Text.pack n)))
+            Spec.assertEq s (Builder.listText (pick "7" (pick "4" added))) (Text.pack "1 Common Curve Filler {options: 7}\n")
+            Spec.assertBool s (Text.isInfixOf (Text.pack "Choose one") (page added)) "offered"
+
+          Spec.it s "takes any options of a card that offers them, with the points of each" $ do
+            let bear = named "Built Bear"
+                entry = (card "Built Bear") {CardIndex.choices = Map.singleton (DeckList.Main, DeckList.DeckOptions) (DeckList.MkOffer [(DeckList.Option (Text.pack "ward"), 1), (DeckList.Option (Text.pack "+1/+1"), 3)] 0 2)}
+                added = tap (Builder.MkAdd DeckList.Main bear) (Builder.withIndex (Seq.singleton entry) fresh)
+                pick n = tap (Builder.MkChoose DeckList.Main bear (DeckList.Option (Text.pack n)))
+            Spec.assertEq s (Builder.listText (pick "+1/+1" (pick "ward" added))) (Text.pack "1 Built Bear {options: +1/+1 ward}\n")
+            Spec.assertEq s (Builder.listText (pick "ward" (pick "ward" added))) (Text.pack "1 Built Bear\n")
+            Spec.assertBool s (Text.isInfixOf (Text.pack "+1/+1 (3)") (page added)) "offered"
 
         Spec.describe s "polish" $ do
           Spec.it s "refuses to save an empty deck" $ do
