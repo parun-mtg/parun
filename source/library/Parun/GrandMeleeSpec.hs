@@ -120,6 +120,12 @@ spec s registry =
           Spec.assertEqWith s "CR 103.1 seat 0's turn is the first" (Turn.isFirstTurnOfGame (melee forest 8)) True
           Spec.assertEqWith s "CR 807.4b seat 4's opening turn is not" (fmap (Turn.isFirstTurnOfGame . snd) (turnStates 1 (melee forest 8))) [False]
 
+        -- CR 103.1 / 807.4b: what Impatient Iguana does, once the markers were
+        -- handed out from seat 0.
+        Spec.it s "CR 807.4b a new starting player is handed the first marker" $ do
+          let changed = snd (Engine.runGamePure S.identityAnswer (GrandMelee.setUp (seated 9)) (Setup.changeStartingPlayer (seat 2)))
+          Spec.assertEqWith s "CR 807.4b every fourth seat from seat 2" (holders changed) [2, 6]
+
         -- CR 807.4d over a departed seat: seat 2 concedes during seat 0's turn, so
         -- seat 1, given seat 0's marker, has seats 3, 4 and 5 as its three to the
         -- left and waits while seat 4's marker is at seat 5.

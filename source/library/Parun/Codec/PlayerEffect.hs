@@ -8,6 +8,7 @@ import qualified Parun.Codec.AttackCost as AttackCost
 import qualified Parun.Codec.BearersTrigger as BearersTrigger
 import qualified Parun.Codec.BlockCost as BlockCost
 import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
+import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.CastFromZone as CastFromZone
 import qualified Parun.Codec.CastsCounted as CastsCounted
 import qualified Parun.Codec.Color as Color
@@ -149,6 +150,7 @@ codec =
           Arm.nullary "OneCommanderInCommandZone" PlayerEffect.OneCommanderInCommandZone,
           Arm.nullary "BargainsAnyPermanent" PlayerEffect.BargainsAnyPermanent,
           Arm.nullary "MayChooseOneOrMoreModes" PlayerEffect.MayChooseOneOrMoreModes,
+          Arm.payload "SacrificesInterchangeably" (Common.set CardType.codec) PlayerEffect.SacrificesInterchangeably (\x -> case x of PlayerEffect.SacrificesInterchangeably y -> Just y; _ -> Nothing),
           Arm.payload "MaximumLifeTotal" Common.natural PlayerEffect.MaximumLifeTotal (\x -> case x of PlayerEffect.MaximumLifeTotal y -> Just y; _ -> Nothing),
           Arm.payload "DontLoseUnspentMana" unspentMana (uncurry PlayerEffect.DontLoseUnspentMana) (\x -> case x of PlayerEffect.DontLoseUnspentMana y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "LoseLifeForUnspentMana" PlayerEffect.LoseLifeForUnspentMana,
@@ -181,6 +183,7 @@ codec =
           Arm.nullary "TurnEffectsDontEnd" PlayerEffect.TurnEffectsDontEnd,
           Arm.nullary "StackReversed" PlayerEffect.StackReversed,
           Arm.nullary "TurnOrderReversed" PlayerEffect.TurnOrderReversed,
+          Arm.nullary "LibraryTurnedOver" PlayerEffect.LibraryTurnedOver,
           Arm.payload "DrawsDuringDrawSteps" PlayerRelation.codec PlayerEffect.DrawsDuringDrawSteps (\x -> case x of PlayerEffect.DrawsDuringDrawSteps y -> Just y; _ -> Nothing),
           Arm.payload "EntriesTrigger" EntriesTrigger.codec PlayerEffect.EntriesTrigger (\x -> case x of PlayerEffect.EntriesTrigger y -> Just y; _ -> Nothing),
           Arm.payload "BearersTrigger" BearersTrigger.codec PlayerEffect.BearersTrigger (\x -> case x of PlayerEffect.BearersTrigger y -> Just y; _ -> Nothing),
@@ -233,6 +236,7 @@ tagOf x = case x of
   PlayerEffect.OneCommanderInCommandZone -> "OneCommanderInCommandZone"
   PlayerEffect.BargainsAnyPermanent -> "BargainsAnyPermanent"
   PlayerEffect.MayChooseOneOrMoreModes -> "MayChooseOneOrMoreModes"
+  PlayerEffect.SacrificesInterchangeably {} -> "SacrificesInterchangeably"
   PlayerEffect.MaximumLifeTotal {} -> "MaximumLifeTotal"
   PlayerEffect.DontLoseUnspentMana {} -> "DontLoseUnspentMana"
   PlayerEffect.LoseLifeForUnspentMana {} -> "LoseLifeForUnspentMana"
@@ -265,6 +269,7 @@ tagOf x = case x of
   PlayerEffect.TurnEffectsDontEnd {} -> "TurnEffectsDontEnd"
   PlayerEffect.StackReversed {} -> "StackReversed"
   PlayerEffect.TurnOrderReversed {} -> "TurnOrderReversed"
+  PlayerEffect.LibraryTurnedOver {} -> "LibraryTurnedOver"
   PlayerEffect.DrawsDuringDrawSteps {} -> "DrawsDuringDrawSteps"
   PlayerEffect.EntriesTrigger {} -> "EntriesTrigger"
   PlayerEffect.BearersTrigger {} -> "BearersTrigger"

@@ -403,6 +403,7 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StickerKind as StickerKind
@@ -1279,6 +1280,16 @@ entries =
                 PlayerStaticAbility.effect = PlayerEffect.CantCastMatching nonartifact Nothing
               },
     entry "it came under your control this turn" (Asked (least 1 (Quantity.ControlGained ControlWindow.ThisTurn you))),
+    -- No CR rule defines card advantage (Parun.Engine.CardAdvantage).
+    entry "a spell you control causes you to gain card advantage" . Happens . TriggerCondition.CausedBy $
+      CausedBy.MkCausedBy
+        { CausedBy.controller = PlayerRelation.You,
+          CausedBy.toController = False,
+          CausedBy.sourceKeyword = Nothing,
+          CausedBy.sourceKind = Just StackObjectKind.Spell,
+          CausedBy.sourceFilter = Nothing,
+          CausedBy.condition = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.GainCardAdvantage, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
+        },
     entry "a land's ability causes you to add one or more mana of the chosen color" (Happens (TriggerCondition.AbilityAddsMana AbilityAddsMana.MkAbilityAddsMana {AbilityAddsMana.player = PlayerRelation.You, AbilityAddsMana.source = Filter.HasCardType CardType.Land, AbilityAddsMana.mana = ManaSpecification.ChosenColor})),
     entry "choose a card name that hasn't been chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black Lotus. create a copy of the card with the chosen name. you may cast the copy" $
       Instructed

@@ -117,7 +117,8 @@
                         "type": "Indefinite"
                       },
                       "modification": {
-                        "type": "ExchangeTextBoxes"
+                        "type": "MoveTextBoxes",
+                        "value": "Exchange"
                       },
                       "ref": {
                         "type": "AllOf",

@@ -307,7 +307,7 @@ data Face card = MkFace
     openingHandActions :: [HandAction.HandAction card],
     -- | CR 902.7 / 315.5a / 103.3: a vanguard's, conspiracy's or commander's are taken unasked, a deck card's offered.
     --
-    -- The offer is Parun.Engine.Mulligan.deckActions' (Buried Ogre); a
+    -- The offer is Parun.Engine.Mulligan.deckActions' (Buried Ogre, Rift); a
     -- commander's states "if this creature is your commander" as its condition.
     --
     -- Unprinted: a HandAction condition on a vanguard's or conspiracy's, which

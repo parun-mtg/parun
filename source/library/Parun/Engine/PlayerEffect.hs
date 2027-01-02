@@ -111,6 +111,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostChange as KeywordCostChange
@@ -185,6 +186,7 @@ import qualified Parun.Types.TapForMana as TapForMana
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -285,6 +287,16 @@ playerAbilitiesOf carrier gs =
           -- halves against its OWN designations.
           Left printed -> foldMap Face.playerAbilities printed
 
+-- CR 613.7a: each player ability of `carrier`'s text with the timestamp of its
+-- effect, which for a text box gained beside its own is the gain's
+-- (Projection.addedTextBoxes), those abilities coming last.
+stampedPlayerAbilitiesOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> [PlayerStaticAbility.PlayerStaticAbility] -> [(Timestamp.Timestamp, PlayerStaticAbility.PlayerStaticAbility)]
+stampedPlayerAbilitiesOf carrier object gs abilities =
+  let full = Maybe.isJust (Projection.fullTextOf carrier gs)
+      own = Maybe.fromMaybe (Projection.staticTimestampOf carrier object gs) (Monad.mfilter (const full) (Projection.fullTextSince carrier gs))
+      gained = Foldable.concatMap (\(ts, box) -> ts <$ PC.playerAbilities (TextBox.text box)) (Projection.textBoxesStanding full carrier gs)
+   in zip (replicate (Foldable.length abilities - Foldable.length gained) own <> gained) abilities
+
 -- One object's rows, each ability stamped and read through `changes`,
 -- CR 612.1's word swap over the text it is printed in -- none for a
 -- granted one (CR 612.3). `controller` is the row's "you".
@@ -367,7 +379,8 @@ printedRows gs =
                     -- Computed HERE rather than hoisted beside anySetter above:
                     -- readerTextChanges folds the whole continuous-effect list.
                     let changes = Projection.readerTextChanges oid gs
-                        stamped = fmap ((,) (Projection.staticTimestampOf oid object gs)) kept
+                        stands ability = functionsIn oid gs ability && not (removed (PlayerStaticAbility.name ability) oid)
+                        stamped = filter (stands . snd) (stampedPlayerAbilitiesOf oid object gs (playerAbilitiesOf oid gs))
                      in rowsOf gs changes oid controller stamped
                   else []
       -- CR 613.1f / 613.10 / 613.11: the player abilities layer 6 GRANTED a
@@ -632,6 +645,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -668,6 +682,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -781,6 +796,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -814,6 +830,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -872,6 +889,7 @@ searchPortion pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana _ _ -> Nothing
@@ -902,6 +920,7 @@ searchPortion pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -974,6 +993,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -1004,6 +1024,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -1124,6 +1145,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -1154,6 +1176,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -1235,6 +1258,27 @@ withModeEffects pid gs =
   Modal.changingSelection $ \count selection ->
     if Foldable.any ((== PlayerEffect.MayChooseOneOrMoreModes) . snd) (applying pid gs) then Modal.orOneOrMore count selection else selection
 
+-- CR 701.21a: what `pid` may sacrifice where a sacrifice asks for this, each
+-- interchange in force admitted
+-- (docs/decisions/what-slobad-lets-a-sacrifice-take.md).
+sacrificeFilter :: PlayerId.PlayerId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
+sacrificeFilter pid gs filter_ =
+  let widen f effect = case effect of
+        PlayerEffect.SacrificesInterchangeably types -> Filter.interchanging types f
+        _ -> f
+   in Foldable.foldl' widen filter_ (fmap snd (applying pid gs))
+
+-- sacrificeFilter where the predicate itself says whose permanents it takes:
+-- each player's interchange admits only what that player controls.
+sacrificeFilterForEach :: GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
+sacrificeFilterForEach gs filter_ =
+  let widened = do
+        pid <- GameState.seating gs
+        let theirs = sacrificeFilter pid gs filter_
+        Monad.guard (theirs /= filter_)
+        pure (Filter.Type.And [Filter.Type.HeldByPlayer Holder.Controller pid, theirs])
+   in if Foldable.null widened then filter_ else Filter.Type.Or (filter_ : widened)
+
 -- CR 732.1 / 101.2: can the game not become this? The rule names no player, so
 -- one the effect reaches is enough.
 prohibitsDaytime :: Daytime.Daytime -> GameState.GameState -> Bool
@@ -1276,6 +1320,7 @@ exemptsFrom action oid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -1303,6 +1348,7 @@ exemptsFrom action oid gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -1401,26 +1447,43 @@ drawStepDraws pid gs =
 -- | CR 101.4: do static abilities reverse the turn order right now? The printed
 -- sentence names no player, so each row counts once however many seats it
 -- reaches, and reverses the order once more, an even number cancelling out.
-turnOrderReversedByStatic :: GameState.GameState -> Bool
-turnOrderReversedByStatic gs =
+turnOrderReversedByStatic :: [(PlayerId.PlayerId, [(RowSource.RowSource, PlayerEffect.PlayerEffect)])] -> Bool
+turnOrderReversedByStatic each =
   let sources =
         Set.fromList
           ( do
-              (_, rows) <- applyingEach gs
+              (_, rows) <- each
               (source, PlayerEffect.TurnOrderReversed) <- rows
               pure source
           )
    in odd (Set.size sources)
 
--- | CR 101.4 / 611.3a: 'turnOrderReversedByStatic', sampled into
--- Bookkeeping.turnOrderReversedByStatic for Parun.Engine.Turn.turnOrder, which
--- sits below the gather of static abilities. Nothing announces a static ability
--- starting or stopping to apply, so the settle before priority and each
--- instruction of a resolution (Parun.Engine.Resolve.Effect.applyEffectWith)
--- sample it.
-sampleTurnOrder :: GameState.GameState -> GameState.GameState
-sampleTurnOrder gs =
-  gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.turnOrderReversedByStatic = turnOrderReversedByStatic gs}}
+-- | CR 401.2: the players whose libraries static abilities hold turned over
+-- right now. Each row turns the library over once more, an even number
+-- cancelling out.
+librariesTurnedOver :: [(PlayerId.PlayerId, [(RowSource.RowSource, PlayerEffect.PlayerEffect)])] -> Set.Set PlayerId.PlayerId
+librariesTurnedOver each = Set.fromList (fmap fst (filter (odd . Foldable.length . filter ((== PlayerEffect.LibraryTurnedOver) . snd) . snd) each))
+
+-- | CR 101.4 / 401.2 / 611.3a: what static abilities say of the turn order and
+-- of which way up each library lies. 'turnOrderReversedByStatic' is sampled into
+-- Bookkeeping for Parun.Engine.Turn.turnOrder, which sits below the gather of
+-- static abilities, and a library whose owner joins or leaves
+-- 'librariesTurnedOver' is reversed where it lies
+-- (docs/decisions/what-turning-the-libraries-over-does.md). Nothing announces a
+-- static ability starting or stopping to apply, so the settle before priority
+-- and each instruction of a resolution
+-- (Parun.Engine.Resolve.Effect.applyEffectWith) sample them.
+sampleStatics :: GameState.GameState -> GameState.GameState
+sampleStatics gs =
+  let each = applyingEach gs
+      bookkeeping = GameState.bookkeeping gs
+      earlier = Bookkeeping.librariesTurnedOver bookkeeping
+      now = librariesTurnedOver each
+      turned = Set.union (Set.difference earlier now) (Set.difference now earlier)
+   in gs
+        { GameState.bookkeeping = bookkeeping {Bookkeeping.turnOrderReversedByStatic = turnOrderReversedByStatic each, Bookkeeping.librariesTurnedOver = now},
+          GameState.library = Foldable.foldr (Map.adjust Seq.reverse) (GameState.library gs) turned
+        }
 
 -- CR 701.32 / 904.9 / 101.2: may no scheme be set in motion right now? The
 -- printed sentence names no player, so it is gathered from every still-playing
@@ -1435,6 +1498,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -1463,6 +1527,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -1546,6 +1611,7 @@ moveRules move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
@@ -1572,6 +1638,7 @@ moveRules move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -1690,6 +1757,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
@@ -1716,6 +1784,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -1808,6 +1877,7 @@ attackBans pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -1832,6 +1902,7 @@ attackBans pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -1897,6 +1968,7 @@ combatCostsOver pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -1921,6 +1993,7 @@ combatCostsOver pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -2881,6 +2954,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.OneCommanderInCommandZone -> Nothing
   PlayerEffect.BargainsAnyPermanent -> Nothing
   PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+  PlayerEffect.SacrificesInterchangeably {} -> Nothing
   PlayerEffect.MaximumLifeTotal _ -> Nothing
   PlayerEffect.ReduceMaximumHandSize _ -> Nothing
   PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -2908,6 +2982,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
   PlayerEffect.DrawsFrom _ -> Nothing
   PlayerEffect.TurnOrderReversed -> Nothing
+  PlayerEffect.LibraryTurnedOver -> Nothing
   PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
   PlayerEffect.EntriesTrigger _ -> Nothing
   PlayerEffect.BearersTrigger _ -> Nothing
@@ -3150,6 +3225,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.OneCommanderInCommandZone -> Nothing
   PlayerEffect.BargainsAnyPermanent -> Nothing
   PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+  PlayerEffect.SacrificesInterchangeably {} -> Nothing
   PlayerEffect.MaximumLifeTotal _ -> Nothing
   PlayerEffect.ReduceMaximumHandSize _ -> Nothing
   PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -3177,6 +3253,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
   PlayerEffect.DrawsFrom _ -> Nothing
   PlayerEffect.TurnOrderReversed -> Nothing
+  PlayerEffect.LibraryTurnedOver -> Nothing
   PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
   PlayerEffect.EntriesTrigger _ -> Nothing
   PlayerEffect.BearersTrigger _ -> Nothing
@@ -3621,6 +3698,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -3648,6 +3726,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -3710,6 +3789,7 @@ playLandPiles effects pid gs =
         PlayerEffect.OneCommanderInCommandZone -> []
         PlayerEffect.BargainsAnyPermanent -> []
         PlayerEffect.MayChooseOneOrMoreModes -> []
+        PlayerEffect.SacrificesInterchangeably {} -> []
         PlayerEffect.MaximumLifeTotal _ -> []
         PlayerEffect.ReduceMaximumHandSize _ -> []
         PlayerEffect.DontLoseUnspentMana {} -> []
@@ -3737,6 +3817,7 @@ playLandPiles effects pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> []
         PlayerEffect.DrawsFrom _ -> []
         PlayerEffect.TurnOrderReversed -> []
+        PlayerEffect.LibraryTurnedOver -> []
         PlayerEffect.DrawsDuringDrawSteps _ -> []
         PlayerEffect.EntriesTrigger _ -> []
         PlayerEffect.BearersTrigger _ -> []
@@ -3831,6 +3912,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -3865,6 +3947,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -3950,6 +4033,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -3979,6 +4063,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -4053,6 +4138,7 @@ protectionCarriers gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -4082,6 +4168,7 @@ protectionCarriers gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4168,6 +4255,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -4195,6 +4283,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4267,6 +4356,7 @@ votesAllowed pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -4300,6 +4390,7 @@ votesAllowed pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4358,6 +4449,7 @@ offeredExtras pid gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal {} -> False
         PlayerEffect.ReduceMaximumHandSize {} -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -4391,6 +4483,7 @@ offeredExtras pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -4450,6 +4543,7 @@ cascadeActions pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -4483,6 +4577,7 @@ cascadeActions pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4541,6 +4636,7 @@ drawReveals pid nth gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -4574,6 +4670,7 @@ drawReveals pid nth gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4634,6 +4731,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -4667,6 +4765,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4740,6 +4839,7 @@ maximumHandSize pid gs =
         PlayerEffect.OneCommanderInCommandZone -> current
         PlayerEffect.BargainsAnyPermanent -> current
         PlayerEffect.MayChooseOneOrMoreModes -> current
+        PlayerEffect.SacrificesInterchangeably {} -> current
         PlayerEffect.MaximumLifeTotal _ -> current
         PlayerEffect.CantCastSpells -> current
         PlayerEffect.CantActivateAbilities {} -> current
@@ -4778,6 +4878,7 @@ maximumHandSize pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> current
         PlayerEffect.DrawsFrom _ -> current
         PlayerEffect.TurnOrderReversed -> current
+        PlayerEffect.LibraryTurnedOver -> current
         PlayerEffect.DrawsDuringDrawSteps _ -> current
         PlayerEffect.EntriesTrigger _ -> current
         PlayerEffect.BearersTrigger _ -> current
@@ -4867,6 +4968,7 @@ unspentManaRows pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
@@ -4895,6 +4997,7 @@ unspentManaRows pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4957,6 +5060,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -4990,6 +5094,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -5073,6 +5178,7 @@ forbids reaches pid live =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -5106,6 +5212,7 @@ forbids reaches pid live =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -5345,6 +5452,7 @@ precludes outcome pid gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -5378,6 +5486,7 @@ precludes outcome pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -5449,6 +5558,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
@@ -5477,6 +5587,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -5631,6 +5742,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
         PlayerEffect.MayChooseOneOrMoreModes -> False
+        PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
@@ -5666,6 +5778,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -5724,6 +5837,7 @@ targetingRestrictions =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -5752,6 +5866,7 @@ targetingRestrictions =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -5830,6 +5945,7 @@ hexproofExemptions =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -5858,6 +5974,7 @@ hexproofExemptions =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -5945,6 +6062,7 @@ unpreventable gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -5997,6 +6115,7 @@ unpreventable gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -6042,6 +6161,7 @@ unredirectable gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6094,6 +6214,7 @@ unredirectable gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -6132,6 +6253,7 @@ damageAsThough gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6184,6 +6306,7 @@ damageAsThough gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -6234,6 +6357,7 @@ statedFlips pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -6267,6 +6391,7 @@ statedFlips pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6329,6 +6454,7 @@ rollModifiers pid gs =
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
         PlayerEffect.MayChooseOneOrMoreModes -> Nothing
+        PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
@@ -6362,6 +6488,7 @@ rollModifiers pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6520,6 +6647,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
   PlayerEffect.MayChooseOneOrMoreModes -> pure effect
+  PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana {} -> pure effect
@@ -6553,6 +6681,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
   PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
+  PlayerEffect.LibraryTurnedOver -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger _ -> pure effect
   PlayerEffect.BearersTrigger _ -> pure effect
@@ -6638,6 +6767,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
   PlayerEffect.MayChooseOneOrMoreModes -> pure effect
+  PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana {} -> pure effect
@@ -6671,6 +6801,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
   PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
+  PlayerEffect.LibraryTurnedOver -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger _ -> pure effect
   PlayerEffect.BearersTrigger _ -> pure effect

@@ -269,6 +269,8 @@ data Effect card ability
     LoseGame PlayerRef.PlayerRef
   | -- | CR 104.2b / 801.14: the players named each win the game, within their range.
     WinGame PlayerRef.PlayerRef
+  | -- | CR 103.1: the player named becomes the starting player, before the first turn.
+    BecomeStartingPlayer PlayerRef.PlayerRef
   | -- | CR 903.8: how often the players named have cast each commander from the command zone becomes 0.
     ResetCommanderTax PlayerRef.PlayerRef
   | -- | CR 903.10a: the damage these commanders have dealt the players named is counted no more.
