@@ -85,8 +85,10 @@ printed value = do
     Nothing -> Right []
     Just (Value.Null _) -> Right []
     Just v -> Common.asArray v >>= traverse Common.asText >>= traverse colour
-  supertypes <- words' "supertypes" >>= traverse (enumWord supertypeWords "supertype")
-  types <- words' "types" >>= traverse (enumWord typeWords "type")
+  -- MTGJSON lists an unlisted supertype, Orb of Origin's Poly, among the types.
+  (strays, typeNames) <- fmap (List.partition (\word -> Map.member (Text.unpack word) supertypeWords)) (words' "types")
+  supertypes <- words' "supertypes" >>= traverse (enumWord supertypeWords "supertype") . (<> strays)
+  types <- traverse (enumWord typeWords "type") typeNames
   subtypes <- words' "subtypes" >>= traverse (enumWord subtypeWords "subtype")
   power <- nullable "power"
   toughness <- nullable "toughness"

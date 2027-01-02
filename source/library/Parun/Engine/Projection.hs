@@ -220,6 +220,7 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.WithCounters as WithCounters
@@ -3753,7 +3754,33 @@ gatherGiven typesSettled stripped waited functioning gs =
       castGrants = castGrantGathered gs
       encodings = encodedGathered gs
       stickers = stickerGathered gs
-   in withStaticGrants typesSettled stripped waited functioning gs (stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers)
+      gathered = stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers
+   in withStaticGrants typesSettled stripped waited functioning gs (gathered <> Maybe.mapMaybe continuousLoss gathered)
+
+-- "As long as a continuous artifact is tapped, it loses all abilities" (Orb of
+-- Origin): a layer-6 loss beside each effect granting the supertype, at that
+-- effect's timestamp. The rule is the supertype's and no part of the granting
+-- ability, so it is an effect of its own (gEffect Nothing), its set read at
+-- layer 6: an artifact animated in layer 4 is not continuous by then, and two
+-- tapped Orbs each lose their abilities while CR 613.6 keeps the other's grant.
+--
+-- Unprinted: the supertype from anywhere but a static ability's Matching set;
+-- Parun.CardSpec's "only a static ability makes a permanent continuous" keeps
+-- it out of card data.
+continuousLoss :: Gathered -> Maybe Gathered
+continuousLoss c = case (gModification c, gAffected c) of
+  (Modification.AddSupertype (Supertype.Unlisted UnlistedSupertype.Continuous), Affected.Matching granted) ->
+    Just
+      c
+        { gEffect = Nothing,
+          gAffected = Affected.Matching (Filter.Type.And [Filter.Type.HasSupertype (Supertype.Unlisted UnlistedSupertype.Continuous), Filter.Type.IsTapped, granted]),
+          gLayer = Layer.Ability,
+          gLowest = Layer.Ability,
+          gRulesText = False,
+          gOrder = Nothing,
+          gModification = Modification.LoseAllAbilities Nothing
+        }
+  _ -> Nothing
 
 -- CR 613.1f / 113.7: `base` with the effects of the static abilities that other
 -- static abilities grant appended. Only the layer fold knows who such a grant
@@ -4354,7 +4381,8 @@ removesNamed name m = case m of
 -- not at layer 6. For a static ability's remover it is not re-derived:
 -- decisionsUpTo hands back projectWith's own memo, so this gate and the fold
 -- cannot drift. An unkeyed remover is a stored effect, whose set CR 611.2c
--- fixed, so the projectUpTo reading answers it. Parun.ProjectionSpec's
+-- fixed, or a continuous artifact's loss (continuousLoss), whose set is decided
+-- at layer 6, so the projectUpTo reading answers it. Parun.ProjectionSpec's
 -- "Silencing Fog strips a creature" proves the single-part case.
 --
 -- A wipe counts for every ability (wipesAbilities); a named removal only for
@@ -5313,7 +5341,8 @@ filterReads f = case f of
   Filter.Type.IsFaceDown -> Set.empty
   -- NOTHING even though the nest names characteristics, and it must not be
   -- descended into: CR 708.12 reads the PRINTED card
-  -- (Parun.Engine.Game.faceUpFaceOf), which no layer can reach.
+  -- (Parun.Engine.Game.faceUpFaceOf), or what a token was created with, which
+  -- no layer can reach.
   Filter.Type.RepresentedByCard _ _ -> Set.empty
   -- CR 406.3a: being exiled face down is no characteristic.
   Filter.Type.IsExiledFaceDown -> Set.empty
