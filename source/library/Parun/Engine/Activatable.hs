@@ -88,13 +88,6 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 302.6, asked of the ability's cost. The whole reading lives in
--- Parun.Engine.Cost, because the mana window needs it too and cannot come
--- through here (CR 605.3b).
-sicknessOkGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
-sicknessOkGiven grants pcs pid srcId ability =
-  Cost.sicknessOkGiven grants pcs pid srcId (ActivatedAbility.cost ability)
-
 -- The abilities to consider activating, by the zone the object is in
 -- (abilitiesForGiven's arms). Flashback and its like are casting permissions
 -- (CR 702.34a), so they reach Parun.Engine.Cast.
@@ -242,16 +235,23 @@ activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
 -- player" or "owner" widens who and never the zone, activatorOfGiven answering
 -- Nothing where abilities are not read at all. CR 800.4 takes a departed player
 -- out of "any player", hence `stillPlaying`.
-mayActivateGiven :: [Projection.ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
-mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcId gs of
+--
+-- `effects` is `pid`'s PlayerEffect.applying list: a permanent one of its rows
+-- lets them activate as though they controlled it (The Fearsome Flock) is
+-- usually theirs to activate, beside whoever controls it.
+mayActivateGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
+mayActivateGiven effects grants pid srcId ability gs = case activatorOfGiven grants srcId gs of
   Nothing -> False
-  Just usual -> Players.activatorPermits (\x -> Projection.controllerOf x gs) (ActivatedAbility.activator ability) usual srcId pid gs && Foldable.elem pid (Game.stillPlaying gs)
+  Just usual ->
+    let permits as = Players.activatorPermits (\x -> Projection.controllerOf x gs) (ActivatedAbility.activator ability) as srcId pid gs
+     in (permits usual || (ActivatedAbility.activator ability == Activator.Related PlayerRelation.You && PlayerEffect.activationGrants effects gs srcId)) && Foldable.elem pid (Game.stillPlaying gs)
 
 -- The objects whose activated abilities `pid` may be offered: what this player
 -- controls, plus their own hand, graveyard, command zone and exiled cards (CR
 -- 400.3, 108.4a, 902.6, 114.2) and a card in their library printed with an
 -- ability functioning there (CR 113.6b), plus a permanent someone else controls
--- whose ability says this player may activate it (CR 602.1b), plus a spell on
+-- whose ability says this player may activate it (CR 602.1b) or that an effect
+-- lets them activate as though they controlled it, plus a spell on
 -- the stack, whoever controls it, with an ability functioning there that this
 -- player may activate (CR 113.6b; Lightning Storm).
 --
@@ -262,15 +262,16 @@ mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcI
 -- Parun.ActivateSpec's Withered Wretch negative goes red only when both are
 -- neutralized.
 activationSources :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-activationSources pid gs = activationSourcesGiven (Projection.controlGrants gs) Map.empty pid gs
+activationSources pid gs = activationSourcesGiven (PlayerEffect.applying pid gs) (Projection.controlGrants gs) Map.empty pid gs
 
-activationSourcesGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-activationSourcesGiven grants pcs pid gs =
+activationSourcesGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+activationSourcesGiven effects grants pcs pid gs =
   let own = Projection.controlsGiven grants pid gs
       mine = Set.fromList own
-      openToThem oid ability = ActivatedAbility.activator ability /= Activator.Related PlayerRelation.You && mayActivateGiven grants pid oid ability gs
+      granted = PlayerEffect.activationGrants effects gs
+      openToThem oid ability = (ActivatedAbility.activator ability /= Activator.Related PlayerRelation.You || granted oid) && mayActivateGiven effects grants pid oid ability gs
       others = filter (\oid -> not (Set.member oid mine) && Foldable.any (openToThem oid) (abilitiesForGiven pcs Map.empty oid gs)) (Set.toList (GameState.battlefield gs))
-      spells = filter (\oid -> Foldable.any (\ability -> mayActivateGiven grants pid oid ability gs) (abilitiesForGiven pcs Map.empty oid gs)) (TurnRegisters.stack (GameState.turn gs))
+      spells = filter (\oid -> Foldable.any (\ability -> mayActivateGiven effects grants pid oid ability gs) (abilitiesForGiven pcs Map.empty oid gs)) (TurnRegisters.stack (GameState.turn gs))
       -- Read off the printed face, so no library is projected card by card.
       statesLibrary oid = case Game.faceOf oid gs of
         Nothing -> False
@@ -681,11 +682,21 @@ activatable pid srcId ability gs =
   let (pools, sources) = freshPools pid gs
    in activatableGiven pools sources pid srcId ability
 
+-- `activatable` at a cost paid in place of the ability's own, as
+-- Parun.Engine.Activate.Announce takes one.
+activatableInstead :: Cost.Type.Cost Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
+activatableInstead instead pid srcId ability gs =
+  let (pools, sources) = freshPools pid gs
+   in activatableAt (Just instead) pools sources pid srcId ability
+
 activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
-activatableGiven pools sources pid srcId ability =
+activatableGiven = activatableAt Nothing
+
+activatableAt :: Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
+activatableAt instead pools sources pid srcId ability =
   let Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.offBoard = offBoard, Snapshot.grants = grants} = Target.board pools
       rows = Snapshot.playerRowsOf (Target.board pools) pid
-   in mayActivateGiven grants pid srcId ability gs
+   in mayActivateGiven rows grants pid srcId ability gs
         -- CR 801.6. Not asked of a mana ability's windows (Cost.manaActivations):
         -- their sources are the permanents the player controls
         -- (Mana.manaSourcesGiven), always in range by CR 801.2b.
@@ -711,12 +722,15 @@ activatableGiven pools sources pid srcId ability =
         -- CR 602.5's player-axis prohibition (Sen Triplets), which exempts no
         -- mana ability, so Cost.manaActivations carries this conjunct too.
         && not (PlayerEffect.prohibitsActivatingGiven (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) srcId gs rows)
-        && sicknessOkGiven grants pcs pid srcId ability gs
+        -- CR 302.6, asked of the cost paid. The whole reading lives in
+        -- Parun.Engine.Cost, because the mana window needs it too and cannot
+        -- come through here (CR 605.3b).
+        && Cost.sicknessOkGiven grants pcs pid srcId (Maybe.fromMaybe (ActivatedAbility.cost ability) instead) gs
         && riderOk pid srcId ability gs
         && loyaltyOk pid srcId ability gs
         -- CR 107.3c: an X its text defines off no card is undefined.
         && not (Cost.undefinedX pid srcId ability gs)
-        && not (Foldable.null (announceableGiven pools sources pid srcId ability))
+        && not (Foldable.null (announceableGiven instead pools sources pid srcId ability))
 
 -- CR 601.2d / 602.2b: the choices of permanent to unattach (Cost.unattachChoices)
 -- this activation could be announced with, Nothing alone where no division reads
@@ -725,8 +739,8 @@ activatableGiven pools sources pid srcId ability =
 -- data/scenarios' captain-america-first-avenger-is-not-offered-* prove the gate,
 -- and captain-america-first-avenger-does-not-divide-for-an-equipment-its-mana-would-take
 -- the offer.
-announceableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [Maybe ObjectId.ObjectId]
-announceableGiven pools sources pid srcId ability =
+announceableGiven :: Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [Maybe ObjectId.ObjectId]
+announceableGiven instead pools sources pid srcId ability =
   let gs = Snapshot.state (Target.board pools)
       modal = ActivatedAbility.modal ability
       -- CR 700.2a's fillable modes and CR 601.2c's candidate targets under a
@@ -757,16 +771,16 @@ announceableGiven pools sources pid srcId ability =
       legalUnder chosen =
         let seed = foldMap unattachSeed chosen
             (fillable, aimable) = announcement seed
-         in selectable fillable && Foldable.any (\cost -> Foldable.any (legalAt seed fillable aimable cost) (xsFor cost)) (costsUnattaching chosen rows pid srcId ability gs)
+         in selectable fillable && Foldable.any (\cost -> Foldable.any (legalAt seed fillable aimable cost) (xsFor cost)) (maybe (costsUnattaching chosen rows pid srcId ability gs) pure instead)
       xsFor cost = boundXs mCeiling floorX modal gs (gateXs mCeiling floorX pid srcId gs cost)
       rows = Snapshot.playerRowsOf (Target.board pools) pid
-   in filter legalUnder (maybe [Nothing] (fmap Just) (Cost.unattachChoices (Target.board pools) pid srcId ability))
+   in filter legalUnder (if Maybe.isJust instead then [Nothing] else maybe [Nothing] (fmap Just) (Cost.unattachChoices (Target.board pools) pid srcId ability))
 
 -- `announceableGiven` off the plain board, as `activatable` asks its gate.
 announceable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Maybe ObjectId.ObjectId]
 announceable pid srcId ability gs =
   let (pools, sources) = freshPools pid gs
-   in announceableGiven pools sources pid srcId ability
+   in announceableGiven Nothing pools sources pid srcId ability
 
 -- What activatableGiven and announceableGiven are handed for one ability, off
 -- Snapshot.each.

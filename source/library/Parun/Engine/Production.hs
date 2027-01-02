@@ -40,6 +40,7 @@ import qualified Parun.Engine.ManaFilter as ManaFilter
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.NoteList as NoteList
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
@@ -72,7 +73,6 @@ import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostSymbols as CostSymbols
 import qualified Parun.Types.CouldProduce as CouldProduce
-import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -107,7 +107,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Pool as Pool
@@ -211,20 +210,8 @@ producedAsking you bound asked acquisition oid gs production =
         ManaProduction.InCommanderIdentity ->
           among (foldMap (fmap ManaType.Colored . Set.toList) (controller >>= (\x -> Commander.commanderColorIdentity x gs)))
         ManaProduction.Circled -> among (fmap ManaType.Colored (Set.toList (PC.circled (Projection.project oid gs))))
-        ManaProduction.DraftNoted card ->
-          let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (controller >>= (\x -> Map.lookup x (GameState.players gs)))
-           in among
-                ( fmap
-                    ManaType.Colored
-                    ( Set.toList
-                        ( Set.fromList
-                            ( do
-                                DraftNote.Color color <- Foldable.toList noted
-                                pure color
-                            )
-                        )
-                    )
-                )
+        ManaProduction.NotedColors list spread ->
+          amongSpread spread (fmap ManaType.Colored (Set.toList (foldMap (\x -> NoteList.colorsOn (GameState.players gs) x list) controller)))
         -- Framed by the slots, so Omnath, Locus of All's "its colors" reads the card
         -- its own look bound
         -- (omnath-locus-of-all-reveals-a-three-symbol-card-*). Mana has CR

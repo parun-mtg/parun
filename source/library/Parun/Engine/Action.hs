@@ -301,7 +301,7 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       activations =
         let forObject oid =
               fmap (Action.Activate oid) (filter (Activatable.activatableGiven pools supplySources pid oid) (Activatable.abilitiesForGiven pcs (Snapshot.offBoard snapshot) oid gs))
-         in Foldable.concatMap forObject (Activatable.activationSourcesGiven grants pcs pid gs)
+         in Foldable.concatMap forObject (Activatable.activationSourcesGiven rows grants pcs pid gs)
       -- CR 605.3a's first window: Activatable.activatableGiven refuses a mana
       -- ability outright (CR 605.3b), so the list above cannot serve it.
       --

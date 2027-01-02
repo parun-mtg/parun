@@ -12,6 +12,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import qualified Data.Functor.Identity as Identity
 import Data.List ((\\))
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -52,6 +53,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity.Engine
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Subtype as Subtype.Engine
@@ -157,6 +159,7 @@ import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.CopyPart as CopyPart
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
@@ -421,11 +424,13 @@ import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.TokenPlus as TokenPlus
 import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
@@ -555,6 +560,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.HasPlayerDesignation {} -> False
   Quantity.Type.IsStartingPlayer {} -> False
   Quantity.Type.PlayedWholePool {} -> False
+  Quantity.Type.WasWayBehind {} -> False
   Quantity.Type.NamedOutsideTheGame {} -> False
   Quantity.Type.IsActivePlayer {} -> False
   Quantity.Type.TurnsBegun {} -> False
@@ -612,6 +618,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.ActivationsThisTurn _ -> False
   Quantity.Type.RollTotalsThisTurn _ -> False
   Quantity.Type.PermanentsDiedThisTurn -> False
+  Quantity.Type.MostSourcesOnStack -> False
   Quantity.Type.TurnIs _ -> False
   Quantity.Type.DamagePreventedThisWay -> False
   Quantity.Type.CardsExiledWithSource -> False
@@ -665,10 +672,19 @@ printedBoxOffends card =
 -- control replaces the event with itself, which no printing says. The fields are
 -- elided on the wire, so the codec cannot refuse such a row; card data is held to it here.
 --
+-- Unprinted: one running effects in the tokens' place that also scales them or
+-- takes control, whose match (Replacement.sparedTokens) reads the count unscaled.
+--
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 idleTokenRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 idleTokenRowOffends replacement = case replacement of
-  ReplacementEffect.TokenR (TokenR.MkTokenR _ scaling plus underYourControl _) -> Maybe.isNothing scaling && Maybe.isNothing plus && not underYourControl
+  ReplacementEffect.TokenR (TokenR.MkTokenR _ scaling plus underYourControl _) -> case plus of
+    Nothing -> Maybe.isNothing scaling && not underYourControl
+    Just (TokenPlus.RunEffects _ _) -> Maybe.isJust scaling || underYourControl
+    Just (TokenPlus.One _) -> False
+    Just (TokenPlus.ThatMany _) -> False
+    Just (TokenPlus.Instead _) -> False
+    Just (TokenPlus.InsteadCopies _) -> False
   ReplacementEffect.DamageR {} -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
@@ -1440,6 +1456,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.KeywordRiderGrant _ -> False
   PlayerEffect.LoyaltyGrant _ -> False
   PlayerEffect.MayTapForMana _ -> False
+  PlayerEffect.MayActivateAsController _ -> False
   PlayerEffect.CantBeCountered _ -> False
   PlayerEffect.SpellsYouCast _ _ -> False
   PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -1528,6 +1545,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.KeywordRiderGrant _ -> False
   PlayerEffect.LoyaltyGrant _ -> False
   PlayerEffect.MayTapForMana _ -> False
+  PlayerEffect.MayActivateAsController _ -> False
   PlayerEffect.CantBeCountered _ -> False
   PlayerEffect.SpellsYouCast _ _ -> False
   PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -1848,6 +1866,7 @@ effectObjectRefs effect =
         Effect.AddMana {} -> []
         Effect.Firebend {} -> []
         Effect.ActivateManaAbilities {} -> []
+        Effect.ActivateWithoutPaying {} -> []
         Effect.MoveMana {} -> []
         Effect.Search {} -> []
         Effect.ExileAllGraveyards -> []
@@ -1970,6 +1989,7 @@ effectObjectRefs effect =
         Effect.ReverseTurnOrder {} -> []
         Effect.RedistributeLifeTotals -> []
         Effect.IncreaseSpeed {} -> []
+        Effect.SetCoolness {} -> []
         Effect.DecreaseSpeed {} -> []
         -- CR 111.1's token holds a whole card, but the refs printed ON it are another
         -- object's; mintedFaces is that axis, and every caller here sweeps one face at
@@ -2064,7 +2084,7 @@ effectObjectRefs effect =
         Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
         Effect.Goad ref -> read_ [ref]
-        Effect.TriggerAbilityOf ref -> read_ [ref]
+        Effect.TriggerAbilityOf payload -> read_ [TriggerAbilityOf.ref payload]
         Effect.ChooseSides ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
         Effect.Pair ref -> [([OnePermanent], ref)]
@@ -2428,13 +2448,39 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no effect makes a permanent a copy of a random reference card" $ do
     let becomesRandom effect = case effect of
           Effect.BecomeCopy x -> case BecomeCopy.original x of
-            CopyOriginal.AtRandom _ -> True
+            CopyOriginal.AtRandom {} -> True
             _ -> False
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any becomesRandom . CardSpec.surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
-    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False))) "a random BecomeCopy offends"
+    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False))) "a random BecomeCopy offends"
+  -- Unprinted: half of a card that is no Room (CopyPart.OneHalf,
+  -- Parun.Engine.Resolve.Arms.Objects.chosenHalf); Blu, Mansion Prince copies
+  -- half a Room.
+  Spec.it s "only a Room is copied by the half" $ do
+    let room = Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Room)
+        roomsOnly f = case f of
+          Filter.Type.And fs -> Foldable.elem room fs
+          _ -> f == room
+        halves effect = case effect of
+          Effect.CreateCopy x | CopyOriginal.AtRandom CopyPart.OneHalf from <- CreateCopy.original x -> [from]
+          _ -> []
+        asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap halves . CardSpec.surveyedAuthoredEffects) surveys)) pool)
+        offends = not . roomsOnly . FromReference.filter
+    Spec.assertBool s (not (Foldable.null asked)) "no card copies half a card"
+    Spec.assertEqWith s "half of another card" (fmap fst (filter (Foldable.any offends . snd) asked)) []
+    -- Not vacuous: the same pick over every card offends.
+    Spec.assertBool s (Foldable.all (Foldable.all (\from -> offends from {FromReference.filter = Filter.Type.And []}) . snd) asked) "half of any card offends"
+  -- Layout.Room's half is a token copy's (CR 709.5b), never a printed card's.
+  Spec.it s "no card is printed as one half of a Room" $ do
+    let lone layout = case layout of
+          Layout.Room half -> Maybe.isJust half
+          _ -> False
+        offenders = fmap (S.nameOf . Printing.card . fst) (filter (lone . Card.Type.layout . Printing.card . fst) pool)
+    Spec.assertEqWith s "a lone half" offenders []
+    -- Not vacuous: a lone half offends.
+    Spec.assertBool s (lone (Layout.Room (Just minBound))) "a lone half offends"
   -- CastingCosts.becomesAsPaid names a card for each option of the first choice,
   -- and one the reference lacks would leave the spell as it is.
   Spec.it s "a spell that becomes a card as it is paid for names one in the pool for each option" $ do
@@ -2475,14 +2521,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             NamedCopySource.Choosing from -> [from]
             NamedCopySource.AtRandom from -> [from]
             NamedCopySource.SameManaCostAs _ from -> [from]
-          Effect.CreateCopy x | CopyOriginal.AtRandom from <- CreateCopy.original x -> [from]
-          Effect.BecomeCopy x | CopyOriginal.AtRandom from <- BecomeCopy.original x -> [from]
+          Effect.CreateCopy x | CopyOriginal.AtRandom _ from <- CreateCopy.original x -> [from]
+          Effect.BecomeCopy x | CopyOriginal.AtRandom _ from <- BecomeCopy.original x -> [from]
           _ -> []
         table = PrintingTable.printings (Registry.printings registry)
         sets = Maybe.mapMaybe FromReference.set . picks
         unknown = filter (\code -> Map.notMember code table) . sets
         named f = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap f . CardSpec.surveyedAuthoredEffects) surveys)) pool)
-        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield)
+        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield)
     Spec.assertBool s (not (Foldable.null (named sets))) "no card names a set"
     Spec.assertEqWith s "a set the table lacks" (named unknown) []
     -- Not vacuous: a doctored code offends, its case counting, and a real one does not.
@@ -3993,6 +4039,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Nothing, _) -> False
             (Just (EntryHost.Specified {}), _) -> False
             (_, CopyOriginal.OfObject _) -> True
+            (_, CopyOriginal.AtRandom {}) -> True
             (Just (EntryHost.Chosen CardSelection.AtRandom Nothing _), _) -> False
             (Just _, _) -> True
           _ -> False
@@ -4841,6 +4888,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any isTokenR printed) "setup: the Queen prints a token row"
     Spec.assertBool s (not (Foldable.any idleTokenRowOffends printed)) "the real Queen appends a Soldier"
     Spec.assertBool s (Foldable.any (idleTokenRowOffends . idle) printed) "and the same row with the Soldier dropped is rejected"
+    let running replacement = case replacement of
+          ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern _ _ _ optional) -> ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern (Just (Scaling.Multiply 2)) (Just (TokenPlus.RunEffects 0 Seq.empty)) False optional)
+          _ -> replacement
+    Spec.assertBool s (Foldable.any (idleTokenRowOffends . running) printed) "and one scaling the tokens it runs effects in place of is rejected"
+  -- CR 707.9b: a delayed ability's "this ability" is the one that created it,
+  -- and Projection.View's LoseThisAbility arm looks for that among the
+  -- replacements alone.
+  Spec.it s "no card's triggered or activated ability arms a delayed ability whose copy lacks this ability" $ do
+    let lacking effect = Const.getConst (Children.effectChildren Children.effectLeaves {Children.onEffect = Const.Const . lacking, Children.onCopyException = \_ exception -> Const.Const (Monad.guard (exception == CopyException.LoseThisAbility) :: [()])} effect)
+        offends face =
+          let named = Map.keysSet (Map.filter (Foldable.any (not . Foldable.null . lacking) . Modal.allEffects . TriggeredAbility.modal) (Face.delayedAbilities face))
+              modals = fmap TriggeredAbility.modal (Face.triggeredAbilities face) <> fmap ActivatedAbility.modal (Face.activatedAbilities face)
+           in Foldable.any (Foldable.any (Foldable.any (flip Set.member named . ArmDelayedTrigger.name) . Referent.armsOf) . Modal.allEffects) modals
+    ps <- S.allPrintings s corpus
+    lotus <- S.printingOf s registry "Mirrored Lotus"
+    let face = S.combinedFace lotus
+        arming = Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger (AbilityName.MkAbilityName (Text.pack "reflect")) Onset.Immediately Nothing Nothing Nothing)
+        armed = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = const (Identity.Identity arming)}
+        doctored = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = armed (ActivatedAbility.modal ability)}) (Face.activatedAbilities face)}
+    Spec.assertBool s (offends doctored) "the Lotus arming reflect from its mana ability is rejected"
+    Spec.assertEqWith s "and no card does" (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace offends . Printing.card) ps)) []
   -- CR 701.24a: the shuffle rider randomizes a library, so the redirect carrying
   -- it has to name one. See shufflingOutsideLibraryOffends.
   Spec.it s "no card shuffles a redirect that does not send the card into a library" $ do
@@ -5374,7 +5442,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The sibling lints' guard: a sweep that never sees a name beyond a file's
     -- own proves nothing about the names a lookup reaches only by fallback.
     Spec.assertBool s (Set.size names > Foldable.length corpus) "the pool has a card with more than one name"
-    Spec.assertEqWith s "no name is owned by two cards" (Registry.ambiguities parsed) []
+    Spec.assertEqWith s "no name is owned by two cards" (Registry.ambiguities (Registry.claims parsed)) []
   -- An alternative face sharing a real card's name is that card's text again:
   -- a prepare spell reprinting it (Encouraging Aviator's Jump), which the
   -- registry leaves the name to the real card for (Parun.Registry.index). So is
@@ -5387,8 +5455,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           (_, result) <- corpus
           either (const []) pure result
         alternativesOf card = filter (\face -> Set.notMember (Face.name face) (Card.combinedNames card)) (NonEmpty.toList (Card.Type.faces card))
+        -- A variant (Card.variant) leaves its name to the other card of it.
         owned = Map.fromList $ do
-          card <- cards
+          card <- filter (Maybe.isNothing . Card.Type.variant) cards
           name <- Set.toList (Card.combinedNames card)
           face <- Maybe.maybeToList (Card.faceNamed name card)
           pure (name, face)
@@ -5728,13 +5797,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, gained WhichTurn.ThisGame])
-      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, gained WhichTurn.ThisGame, drawn WhichTurn.TheirLastTurn])
+      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, times Happening.CastFromCommandZone WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn, drawn WhichTurn.TheirLastTurn])
-      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, times Happening.CastFromCommandZone WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn])
+      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
     let sourcesOf which = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage Nothing Set.empty) (Filter.Type.And []) which)) Regenerability.Regenerable Nothing Nothing Nothing)))}
     Spec.assertEqWith
       s
@@ -6212,16 +6281,14 @@ controllerOfDealtToOffends card =
 -- counting madness's exiles; an arrival tally since your last turn or this
 -- game; the sources of damage of any but this turn and last turn (MTGJSON
 -- AtomicCards, 2026-12-30, `dealt damage to you last turn`: Herald of Vengeance
--- alone); a life, draw, damage, discard or times-happened tally during their last
--- turn (Simic, Value Engine's draws, not in data/cards/, are the printing that
--- would refute the draw clause).
+-- alone); a life, damage, discard or times-happened tally during their last turn.
 tallyWindowOffends :: CardSpec.Surveyed -> Bool
 tallyWindowOffends card =
   let arrivalOffends scope = case scope of
         Scope.InHistory (EventShape.CardArrivedIn arrival) -> CardArrivedIn.turn arrival == WhichTurn.SinceOwnLastTurn || CardArrivedIn.turn arrival == WhichTurn.ThisGame
         _ -> False
       quantityOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
-        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> Foldable.elem which [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
+        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> Foldable.elem which [WhichTurn.SinceOwnLastTurn, WhichTurn.ThisGame]
         Quantity.Type.LifeChanged tally -> Foldable.elem (LifeTally.turn tally) [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn] || LifeTally.turn tally == WhichTurn.ThisGame && LifeTally.direction tally == LifeDirection.Lost
         Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
         Quantity.Type.PlayersDealtDamage tally -> Foldable.elem (DamageTally.turn tally) [WhichTurn.TheirLastTurn, WhichTurn.ThisGame]

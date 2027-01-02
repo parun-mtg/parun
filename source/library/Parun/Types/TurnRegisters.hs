@@ -77,6 +77,10 @@ data TurnRegisters = MkTurnRegisters
     wouldCreateTokens :: Set.Set PlayerId.PlayerId,
     -- | CR 121.2 / 614.1a: who would have drawn a card this turn, and which draw, drawn or not.
     wouldDraw :: Set.Set (PlayerId.PlayerId, DrawKind.DrawKind),
+    -- | Knight of Lost Causes: who was way behind an opponent at some point this turn.
+    wayBehind :: Set.Set PlayerId.PlayerId,
+    -- | CR 405.1: the most the stack held at once this turn, as Parun.Engine.HighMark counts it.
+    mostOnStack :: Natural.Natural,
     -- | CR 602.5b: how often each object's abilities were activated this turn (TimesEachTurn).
     --
     -- Keyed by the ability as printed (CR 612.1), and counted for its

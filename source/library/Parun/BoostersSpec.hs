@@ -16,8 +16,8 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Boosters as Boosters
+import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Ingest as Ingest
 import qualified Parun.Play.Booster as Play.Booster
 import qualified Parun.Play.CardColors as CardColors
 import qualified Parun.Play.Generator as Generator
@@ -54,14 +54,14 @@ spec s dataRoot registry = Spec.describe s "Boosters" $ do
   Spec.it s "every card is in the pool" $ do
     boosters <- loaded
     cards <- Registry.characteristics registry >>= either (S.brokenCorpus s) pure
-    let known = Set.fromList (fmap Ingest.cardKey cards)
+    let known = Set.fromList (fmap EngineCard.cardKey cards)
     Foldable.for_ (Map.toList boosters) $ \(code, booster) ->
       Spec.assertEqWith s (Text.unpack code <> "'s cards") (Set.filter (maybe True (\key -> Set.notMember key known) . keyAt) (printingsOf booster)) Set.empty
 
   Spec.it s "a booster of every set opens, whole and with no card twice from a sheet" $ do
     boosters <- loaded
     cards <- Registry.characteristics registry >>= either (S.brokenCorpus s) pure
-    let colours = Map.fromList (fmap (\card -> (Ingest.cardKey card, CardColors.cardColors card)) cards)
+    let colours = Map.fromList (fmap (\card -> (EngineCard.cardKey card, CardColors.cardColors card)) cards)
         coloured printing = Maybe.fromMaybe Set.empty (keyAt printing >>= \named -> Map.lookup named colours)
         key = Key.UnsafeKey (Seq.replicate 8 15453)
     Foldable.for_ (zip [0 ..] (Map.toList boosters)) $ \(n, (code, booster)) -> do

@@ -43,6 +43,11 @@ data Player = MkPlayer
     -- may pass it. Nothing lowers it unless a spell or ability says so
     -- (Hazoret, Godseeker's ruling, 2025-02-07).
     speed :: Maybe Natural.Natural,
+    -- | Rainbow Dash: how cool this player is, as a percentage.
+    --
+    -- NOT a PlayerCounterKind: proliferate (CR 701.34a) would find it if it
+    -- were.
+    coolness :: Natural.Natural,
     -- | CR 702.131c \/ 702.195b: the rest-of-game marks this player has, which others may share.
     designations :: Set.Set PlayerDesignation.PlayerDesignation,
     -- | CR 903.3 / 702.124a: this player's commanders, designated by their deck or promoted since.
@@ -108,7 +113,7 @@ data Player = MkPlayer
     completedDungeonNames :: Set.Set CardName.CardName,
     -- | CR 905.2b: what this player noted during the draft, by the name of the card noted for.
     draftNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
-    -- | The lists this player keeps for this game, by the name of the card that writes each.
+    -- | The lists this player keeps for this game, by the name its cards write each under.
     --
     -- Public, and begun again by a restart and a subgame (CR 728.1, 730.1b).
     gameNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),

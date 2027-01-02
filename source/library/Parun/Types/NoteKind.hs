@@ -13,6 +13,6 @@ data NoteKind
     ManaSpent
   | -- | A number, replacing the last (CR 607.2e) or added to the player's total (CR 607.1).
     Number Quantity.Quantity (Maybe PlayerRef.PlayerRef)
-  | -- | One more note on the controller's list of this name, for the rest of the game.
+  | -- | A note on the controller's list of this name, for the rest of the game.
     InGame CardName.CardName KeptNote.KeptNote
   deriving (Eq, Ord, Show)

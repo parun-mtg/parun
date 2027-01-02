@@ -24,6 +24,7 @@ import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
@@ -103,7 +104,7 @@ import qualified Parun.Types.ZonePair as ZonePair
 isManaAbility :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 isManaAbility ab =
   let effects = Modal.allEffects (ActivatedAbility.modal ab)
-   in not (Foldable.null (Maybe.mapMaybe manaProduced effects))
+   in Foldable.any (\effect -> Maybe.isJust (manaProduced effect) || Maybe.isJust (tapsOthers effect)) effects
         && Map.null (Modal.allTargetSlots (ActivatedAbility.modal ab))
         && not (Foldable.any movesLibraryCard effects)
         && not (Foldable.any costMovesLibraryCard (Cost.components (ActivatedAbility.cost ab)))
@@ -379,6 +380,16 @@ intoLibrary destination = case destination of
   CostDestination.Exile -> False
   CostDestination.Hand -> False
 
+-- CR 106.12 / 605.1a: does this effect have its player tap others' permanents
+-- for mana? That adds mana to their pool as it resolves, so an activated ability
+-- doing so is a mana ability (docs/decisions/whether-tapping-others-lands-for-mana-is-a-mana-ability.md).
+-- Drain Power's own instruction, naming who activates, is printed on no
+-- activated ability.
+tapsOthers :: Effect.Effect card ability -> Maybe ActivateManaAbilities.ActivateManaAbilities
+tapsOthers effect = case effect of
+  Effect.ActivateManaAbilities payload | Maybe.isJust (ActivateManaAbilities.tapping payload) -> Just payload
+  _ -> Nothing
+
 -- CR 605: does this effect add mana, and on what instruction?
 --
 -- Returns the WHOLE ManaAddition rather than a settled ManaType: CR 605.1a asks
@@ -398,6 +409,7 @@ manaProduced effect = case effect of
   Effect.ActivateManaAbilities {} -> Nothing
   -- CR 106.13: mana reaches a pool without an instruction that ADDS it, so
   -- there is no ManaAddition to answer with.
+  Effect.ActivateWithoutPaying {} -> Nothing
   Effect.MoveMana {} -> Nothing
   Effect.DealDamage (DealDamage.MkDealDamage {}) -> Nothing
   Effect.Fight {} -> Nothing
@@ -492,6 +504,7 @@ manaProduced effect = case effect of
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.DecreaseSpeed {} -> Nothing
   Effect.Create {} -> Nothing
   Effect.Conjure {} -> Nothing
@@ -631,6 +644,7 @@ playerChoice effect = case effect of
   Effect.AddMana _ -> Nothing
   Effect.Firebend _ -> Nothing
   Effect.ActivateManaAbilities {} -> Nothing
+  Effect.ActivateWithoutPaying {} -> Nothing
   Effect.MoveMana {} -> Nothing
   Effect.DealDamage {} -> Nothing
   Effect.Fight {} -> Nothing
@@ -725,6 +739,7 @@ playerChoice effect = case effect of
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.DecreaseSpeed {} -> Nothing
   Effect.Create {} -> Nothing
   Effect.Conjure {} -> Nothing
@@ -857,6 +872,7 @@ settles effect = case effect of
   Effect.AddMana _ -> Nothing
   Effect.Firebend _ -> Nothing
   Effect.ActivateManaAbilities {} -> Nothing
+  Effect.ActivateWithoutPaying {} -> Nothing
   Effect.MoveMana {} -> Nothing
   Effect.DealDamage {} -> Nothing
   Effect.Fight {} -> Nothing
@@ -971,6 +987,7 @@ settles effect = case effect of
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.DecreaseSpeed {} -> Nothing
   Effect.Create {} -> Nothing
   Effect.Conjure {} -> Nothing
@@ -1172,6 +1189,7 @@ movesLibraryCard effect = case effect of
   Effect.AddMana _ -> False
   Effect.Firebend _ -> False
   Effect.ActivateManaAbilities {} -> False
+  Effect.ActivateWithoutPaying {} -> False
   Effect.MoveMana {} -> False
   Effect.DealDamage (DealDamage.MkDealDamage {}) -> False
   Effect.Fight {} -> False
@@ -1264,6 +1282,7 @@ movesLibraryCard effect = case effect of
   Effect.ReverseTurnOrder {} -> False
   Effect.RedistributeLifeTotals -> False
   Effect.IncreaseSpeed {} -> False
+  Effect.SetCoolness {} -> False
   Effect.DecreaseSpeed {} -> False
   -- CR 111.1: a token is created rather than moved.
   Effect.Create {} -> False

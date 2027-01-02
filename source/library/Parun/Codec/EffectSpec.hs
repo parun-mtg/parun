@@ -20,6 +20,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
@@ -309,6 +310,8 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
+import qualified Parun.Types.TriggerChoice as TriggerChoice
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
@@ -429,13 +432,21 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (ManaProduction.OfType (ManaType.Colored Color.Green)) (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False))
       " {\"type\":\"AddMana\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"production\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Green\"}}}} "
+  -- CR 602.2: The Kinnan Hirer's "activate the ability".
+  Spec.it s "ActivateWithoutPaying" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 5])) []) (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"ActivateWithoutPaying\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":5}]},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 605.3 / CR 106.13: Drain Power's two clauses.
   Spec.it s "ActivateManaAbilities" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Filter.HasCardType CardType.Land)))
+      (Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Filter.HasCardType CardType.Land) Nothing))
       " {\"type\":\"ActivateManaAbilities\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   Spec.it s "MoveMana" $
     CommonSpec.assertJsonCodec
@@ -1019,6 +1030,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.RedistributeLifeTotals
       " {\"type\":\"RedistributeLifeTotals\"} "
+  Spec.it s "SetCoolness" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 0)))
+      " {\"type\":\"SetCoolness\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":0}}} "
   -- CR 702.179's speed, up and down. Synthetic Speed Boost's own value.
   Spec.it s "IncreaseSpeed" $
     CommonSpec.assertJsonCodec
@@ -1881,8 +1899,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.TriggerAbilityOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
-      " {\"type\":\"TriggerAbilityOf\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+      (Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) TriggerChoice.Chosen))
+      " {\"type\":\"TriggerAbilityOf\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- CR 701.15a, which shares Detain's wire shape down to the field: both are a
   -- bare ObjectRef whose duration and whose actor the rulebook fixes, so the tag
   -- is the only thing telling them apart. data/cards prints the slot arm (Jeering

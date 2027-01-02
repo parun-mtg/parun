@@ -48,7 +48,7 @@ data ReplacementEffect card ability effect
   | DamageR (DamageR.DamageR effect)
   | DestructionR (DestructionR.DestructionR effect)
   | CounterR CounterR.CounterR
-  | TokenR (TokenR.TokenR card)
+  | TokenR (TokenR.TokenR card effect)
   | -- | CR 614.1e: "As [this permanent] is turned face up", applied as it turns (CR 708.11).
     TurnUpR (TurnUpR.TurnUpR ability effect)
   | -- | CR 701.3a: "As this Equipment becomes attached to a creature", once the move is written.

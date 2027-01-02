@@ -158,6 +158,7 @@ codec =
       Arm.payload "HasPlayerDesignation" PlayerDesignationTally.codec Quantity.HasPlayerDesignation (\x -> case x of Quantity.HasPlayerDesignation y -> Just y; _ -> Nothing),
       Arm.payload "IsStartingPlayer" PlayerRef.codec Quantity.IsStartingPlayer (\x -> case x of Quantity.IsStartingPlayer y -> Just y; _ -> Nothing),
       Arm.payload "PlayedWholePool" PlayerRef.codec Quantity.PlayedWholePool (\x -> case x of Quantity.PlayedWholePool y -> Just y; _ -> Nothing),
+      Arm.payload "WasWayBehind" PlayerRef.codec Quantity.WasWayBehind (\x -> case x of Quantity.WasWayBehind y -> Just y; _ -> Nothing),
       Arm.payload "NamedOutsideTheGame" namedOutsideCodec (uncurry Quantity.NamedOutsideTheGame) (\x -> case x of Quantity.NamedOutsideTheGame name ref -> Just (name, ref); _ -> Nothing),
       Arm.payload "IsActivePlayer" PlayerRef.codec Quantity.IsActivePlayer (\x -> case x of Quantity.IsActivePlayer y -> Just y; _ -> Nothing),
       -- CR 500.7's count, flat as Parun.Codec.SkipWindow's whole turns: one tag
@@ -290,6 +291,7 @@ codec =
       Arm.payload "ActivationsThisTurn" ActivationsThisTurn.codec Quantity.ActivationsThisTurn (\x -> case x of Quantity.ActivationsThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "RollTotalsThisTurn" (RollTotalsThisTurn.codec codec) Quantity.RollTotalsThisTurn (\x -> case x of Quantity.RollTotalsThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "PermanentsDiedThisTurn" Quantity.PermanentsDiedThisTurn,
+      Arm.nullary "MostSourcesOnStack" Quantity.MostSourcesOnStack,
       Arm.nullary "DamagePreventedThisWay" Quantity.DamagePreventedThisWay,
       Arm.nullary "CardsExiledWithSource" Quantity.CardsExiledWithSource,
       Arm.payload "SpellsCastUsingThisTurn" KeywordFamily.codec Quantity.SpellsCastUsingThisTurn (\x -> case x of Quantity.SpellsCastUsingThisTurn y -> Just y; _ -> Nothing),
@@ -307,6 +309,7 @@ codec =
       Arm.payload "CommanderTax" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderTax) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderTax y -> Just y; _ -> Nothing),
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
       Arm.payload "CompanionsAdded" PlayerRef.codec (Quantity.Recorded PlayerRecord.CompanionsAdded) (\x -> case x of Quantity.Recorded PlayerRecord.CompanionsAdded y -> Just y; _ -> Nothing),
+      Arm.payload "Coolness" PlayerRef.codec (Quantity.Recorded PlayerRecord.Coolness) (\x -> case x of Quantity.Recorded PlayerRecord.Coolness y -> Just y; _ -> Nothing),
       Arm.payload "CommanderColors" CommanderColors.codec Quantity.CommanderColors (\x -> case x of Quantity.CommanderColors y -> Just y; _ -> Nothing),
       -- CR 309.7 asked of ONE dungeon, so a player and a printed name go on the
       -- wire together -- PlayerCounters' payload shape. The threshold that turns
@@ -498,6 +501,7 @@ tagOf x = case x of
   Quantity.HasPlayerDesignation {} -> "HasPlayerDesignation"
   Quantity.IsStartingPlayer {} -> "IsStartingPlayer"
   Quantity.PlayedWholePool {} -> "PlayedWholePool"
+  Quantity.WasWayBehind {} -> "WasWayBehind"
   Quantity.NamedOutsideTheGame {} -> "NamedOutsideTheGame"
   Quantity.IsActivePlayer {} -> "IsActivePlayer"
   Quantity.TurnsBegun _ TurnsSince.BecameForetold _ -> "TurnsBegunSinceForetold"
@@ -563,6 +567,7 @@ tagOf x = case x of
   Quantity.ActivationsThisTurn {} -> "ActivationsThisTurn"
   Quantity.RollTotalsThisTurn {} -> "RollTotalsThisTurn"
   Quantity.PermanentsDiedThisTurn {} -> "PermanentsDiedThisTurn"
+  Quantity.MostSourcesOnStack {} -> "MostSourcesOnStack"
   Quantity.DamagePreventedThisWay {} -> "DamagePreventedThisWay"
   Quantity.CardsExiledWithSource {} -> "CardsExiledWithSource"
   Quantity.SpellsCastUsingThisTurn {} -> "SpellsCastUsingThisTurn"
@@ -575,6 +580,7 @@ tagOf x = case x of
   Quantity.Recorded PlayerRecord.CommanderTax _ -> "CommanderTax"
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.Recorded PlayerRecord.CompanionsAdded _ -> "CompanionsAdded"
+  Quantity.Recorded PlayerRecord.Coolness _ -> "Coolness"
   Quantity.CommanderColors {} -> "CommanderColors"
   Quantity.CompletedDungeon {} -> "CompletedDungeon"
   Quantity.NoteTally {} -> "NoteTally"

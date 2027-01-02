@@ -17,4 +17,6 @@ data PlayerRecord
     RingTemptations
   | -- | Companions an effect has added for that player this game (Companion.made).
     CompanionsAdded
+  | -- | That player's percentage of coolness (Player.coolness).
+    Coolness
   deriving (Bounded, Enum, Eq, Ord, Show)
