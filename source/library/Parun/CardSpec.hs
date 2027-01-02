@@ -62,7 +62,6 @@ import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -7018,7 +7017,7 @@ investigateMisflagged card =
   let face = ownFace card
       -- Val, Marooned Surveyor's event, which names investigating among others and
       -- tells no one to.
-      paragraphs = Text.lines (Text.replace (Text.pack "Whenever you discover, investigate,") Text.empty (maybe Text.empty Normalise.withoutReminders (Face.oracleText face)))
+      paragraphs = Text.lines (Text.replace (Text.pack "Whenever you discover, investigate,") Text.empty (maybe Text.empty Text.Extra.withoutReminders (Face.oracleText face)))
       says line = Foldable.any (\x -> Foldable.elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
       -- "I, III -- ..." is two abilities, and a line no chapter symbol heads is one.
       abilities line =
@@ -7068,7 +7067,7 @@ typeChangeMisset card =
                 | not (Text.isPrefixOf (Text.pack "become") verb) -> False
                 | otherwise -> wrote ChangeMode.InAddition first || (Foldable.notElem (Text.pack "artifact") set && wroteCreature ChangeMode.InAddition)
          in Foldable.any wrong (settings (Text.words paragraph))
-   in Foldable.any offends (Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face)))
+   in Foldable.any offends (Text.lines (maybe Text.empty Text.Extra.withoutReminders (Face.oracleText face)))
 
 -- The effects of each ability or mode a face prints, one list per Oracle
 -- paragraph it is written in, or per numeral of a chapter line: each mode of its spell, rooms and printed and

@@ -13,7 +13,6 @@ import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
@@ -40,7 +39,7 @@ normalise line name =
     . Text.lines
     . selfReferences line name
     . Text.toLower
-    . withoutReminders
+    . Text.Extra.withoutReminders
 
 -- | Lowercase text with every way a card names itself written "~": its name; a
 -- legendary name's part before the comma, or a one-word one before " the " or "
@@ -122,62 +121,19 @@ nounReferences = referring [] []
 referring :: [Text.Text] -> [Text.Text] -> Text.Text -> Text.Text
 referring names given text =
   let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "battle", "spacecraft", "room", "contraption"]
-      written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
+      written symbol needles t = Foldable.foldl' (\u needle -> Text.Extra.replaceWord needle (Text.pack symbol) u) t needles
       -- Each of the nouns looked for only where any of them may be.
       calling needles t = if Text.isInfixOf (Text.pack "this ") t then written "~" needles t else t
-      called symbol t = Foldable.foldl' (\u name -> replaceWordUnless (Text.isSuffixOf (Text.pack "named ")) name (Text.pack symbol) u) (named_ symbol t) given
+      called symbol t = Foldable.foldl' (\u name -> Text.Extra.replaceWordUnless (Text.isSuffixOf (Text.pack "named ")) name (Text.pack symbol) u) (named_ symbol t) given
       -- "Roll a six-sided die" is no roll of Six-Sided Die.
-      named_ symbol t = Foldable.foldl' (\u name -> replaceWordUnless (Text.isSuffixOf (Text.pack "roll a ")) name (Text.pack symbol) u) t names
+      named_ symbol t = Foldable.foldl' (\u name -> Text.Extra.replaceWordUnless (Text.isSuffixOf (Text.pack "roll a ")) name (Text.pack symbol) u) t names
       unquoted = called "~" . calling nouns
       quoted = called "^" . calling (Text.pack "this token" : Text.pack "this emblem" : nouns)
       -- A quotation never runs over a line break.
       marked = Text.intercalate (Text.pack "\"") . List.zipWith id (cycle [unquoted, quoted]) . Text.Extra.splitOn (pure '"')
       named = Text.intercalate (Text.pack "\n") (fmap marked (Text.Extra.splitOn (pure '\n') text))
       pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("counter on her", "counter on it"), ("counters on her", "counters on it"), ("put her into", "put it into")] <> (do whose <- ["his", "her"]; what <- [" owner", " sneak cost", " additional cost", " other types", " combat damage"]; pure (whose <> what, "its" <> what))
-   in Foldable.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
-
--- | Every occurrence of the needle standing as whole words replaced, so a card
--- named Shock leaves "shockwave" alone.
-replaceWord :: Text.Text -> Text.Text -> Text.Text -> Text.Text
-replaceWord = replaceWordUnless (const False)
-
--- | 'replaceWord', but where what stands before the needle, back to the one
--- before it, passes the test.
-replaceWordUnless :: (Text.Text -> Bool) -> Text.Text -> Text.Text -> Text.Text -> Text.Text
-replaceWordUnless spared needle replacement haystack =
-  let wordy = maybe False Char.isAlphaNum
-      final = fmap snd . Text.unsnoc
-      go previous rest = case Text.Extra.breakOn needle rest of
-        (prefix, match)
-          | Text.null match -> prefix
-          | otherwise ->
-              let after = Text.drop (Text.length needle) match
-                  before = Monad.mplus (final prefix) previous
-                  bounded = not (wordy before) && not (wordy (fmap fst (Text.uncons after))) && not (spared prefix)
-                  kept = if bounded then replacement else needle
-               in prefix <> kept <> go (final needle) after
-   in if Text.null needle then haystack else go Nothing haystack
-
--- | The text with every parenthesised span removed, nested ones included, and
--- the spaces before each: "you get {E} (an energy counter)." is "you get {E}.".
-withoutReminders :: Text.Text -> Text.Text
-withoutReminders t = if Text.isInfixOf (Text.pack "(") t then foldMap snd (filter (not . fst) (reminders t)) else t
-
--- | The text cut where reminder text (CR 207.2a) starts and stops, each piece
--- with whether it is reminder text: a parenthesised span, nested ones
--- included, and the spaces before it. A line break is never part of one, so a
--- span running over it is a piece on each line (Those Old Scientists), and a
--- run of breaks is a piece of its own.
-reminders :: Text.Text -> [(Bool, Text.Text)]
-reminders =
-  let go depth string = case string of
-        [] -> []
-        '(' : rest -> (True, '(') : go (depth + 1) rest
-        ')' : rest | depth > 0 -> (True, ')') : go (depth - 1) rest
-        ' ' : rest | '(' : _ <- dropWhile (== ' ') rest -> (True, ' ') : go depth rest
-        c : rest -> (depth > 0 && c /= '\n', c) : go depth rest
-      piece xs = (fst (NonEmpty.head xs), Text.pack (Foldable.toList (fmap snd xs)))
-   in fmap piece . NonEmpty.groupBy (\(r, c) (q, d) -> r == q && (c == '\n') == (d == '\n')) . go (0 :: Int) . Text.unpack
+   in Foldable.foldl' (\t (pronoun, replacement) -> Text.Extra.replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 
 -- | Oracle text with the flavor word heading each line or mode dropped (CR
 -- 207.2d): what precedes a line's first " \8212 ", past a mode's bullet, when
@@ -191,7 +147,7 @@ reminders =
 -- stamped side goes through this, so a heading the renderer prints that is not
 -- an ability word fails the check until it is exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap headingKey anchors <> fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "tosolve", "visit", "maxspeed"]))
+withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap Text.Extra.headingKey anchors <> fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "tosolve", "visit", "maxspeed"]))
 
 -- | The words a permanent chooses between as it enters, each naming abilities it
 -- then has (CR 614.12c), as they are printed.
@@ -199,7 +155,7 @@ anchors :: [Text.Text]
 anchors = fmap Text.pack ["Abzan", "Believe", "Brotherhood", "Doubt", "Dragons", "Enclave", "Jeskai", "Khans", "Legion", "Mardu", "Mirran", "NCR", "Phyrexian", "Sultai", "Temur"]
 
 abilityWordKeys :: Set.Set Text.Text
-abilityWordKeys = Set.fromList (fmap (headingKey . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])
+abilityWordKeys = Set.fromList (fmap (Text.Extra.headingKey . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])
 
 -- | The ability words heading a text's lines (CR 207.2c), each with its dash.
 abilityWords :: Text.Text -> [Text.Text]
@@ -207,12 +163,8 @@ abilityWords text = do
   line <- Text.lines text
   let dash = Text.pack " \8212 "
       (heading, rest) = Text.Extra.breakOn dash line
-  Monad.guard (not (Text.null rest) && Set.member (headingKey heading) abilityWordKeys)
+  Monad.guard (not (Text.null rest) && Set.member (Text.Extra.headingKey heading) abilityWordKeys)
   pure (heading <> dash)
-
--- | A heading's letters and digits, as 'withoutHeadingsBut' looks it up.
-headingKey :: Text.Text -> Text.Text
-headingKey = Text.toLower . Text.filter Char.isAlphaNum
 
 -- | Oracle text with each heading dropped but those whose 'headingKey' is given.
 -- "Suspend 17 \8212 {0}" has no heading, and is respelled as suspend is written,
@@ -246,7 +198,7 @@ withoutHeadingsBut kept =
         maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
           && not (Text.any (\x -> Foldable.elem x punctuation) (Text.replace (Text.pack "...") Text.empty (withoutThousandsSeparators heading)))
           && not (Text.all (\x -> Foldable.elem x ("IVX" :: String)) heading)
-          && Set.notMember (headingKey heading) kept
+          && Set.notMember (Text.Extra.headingKey heading) kept
       withoutThousandsSeparators heading =
         let cs = Text.unpack heading
          in Text.pack

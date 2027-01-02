@@ -14,6 +14,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Normalise as Normalise
@@ -252,7 +253,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (fmap Text.pack ["haste", "horsemanship"]) (Normalise.normalise TypeLine.empty x (Text.pack "Haste; horsemanship (This creature can't be blocked except by creatures with horsemanship.)"))
 
   Spec.it s "CR 207.2a reminders cuts out nested reminder text, and a line break inside one" $ do
-    let cut text = let pieces = Normalise.reminders (Text.pack text) in (fmap (fmap Text.unpack) pieces, Text.unpack (Normalise.withoutReminders (Text.pack text)))
+    let cut text = let pieces = Text.Extra.reminders (Text.pack text) in (fmap (fmap Text.unpack) pieces, Text.unpack (Text.Extra.withoutReminders (Text.pack text)))
     Spec.assertEqWith s "nested" (cut "Flash (Any time (even now).) here") ([(False, "Flash"), (True, " (Any time (even now).)"), (False, " here")], "Flash here")
     Spec.assertEqWith s "over a line break" (cut "(As\nstep.)\nDraw.") ([(True, "(As"), (False, "\n"), (True, "step.)"), (False, "\n"), (False, "Draw.")], "\n\nDraw.")
 

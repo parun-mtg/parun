@@ -32,9 +32,9 @@ import qualified Parun.Engine.MadeUpName as MadeUpName
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
-import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Series as Series
@@ -740,7 +740,7 @@ actionLabel :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerV
 actionLabel naming texts shown option = Offer.actionName (Just naming) shown $ case (option, Protocol.field "object" option >>= Offer.objectOf) of
   (R.Object pairs, Just oid)
     | (Protocol.field "action" option >>= Offer.textOf) == Just (Text.pack "Activate") ->
-        R.Object (fmap (\(k, v) -> (k, if k == Text.pack "text" then maybe v (R.Text . Text.strip . Normalise.withoutReminders . Card.asShown texts shown oid) (Offer.textOf v) else v)) pairs)
+        R.Object (fmap (\(k, v) -> (k, if k == Text.pack "text" then maybe v (R.Text . Text.strip . Text.Extra.withoutReminders . Card.asShown texts shown oid) (Offer.textOf v) else v)) pairs)
   _ -> option
 
 -- | How each tile and seat looks and what tapping it does for this request:

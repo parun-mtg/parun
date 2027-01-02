@@ -761,6 +761,7 @@ filterChildren children predicate = case predicate of
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameContains _ -> pure predicate
+  Filter.TextHasWord _ -> pure predicate
   Filter.NameAlliterates -> pure predicate
   Filter.NameHasChosenLetter _ -> pure predicate
   Filter.NameBeginsWithAny _ -> pure predicate

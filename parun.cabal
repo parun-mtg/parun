@@ -2712,6 +2712,7 @@ library
     Parun.Engine.RuleAbilities
     Parun.Engine.RuleFamily
     Parun.Engine.RulePermission
+    Parun.Engine.RulesText
     Parun.Engine.Saga
     Parun.Engine.Sba
     Parun.Engine.Scheme
@@ -3104,6 +3105,7 @@ library
     Parun.ReversalSpec
     Parun.RingSpec
     Parun.RoomSpec
+    Parun.RulesTextSpec
     Parun.SagaSpec
     Parun.Scenario
     Parun.Scenario.Chosen
@@ -3877,6 +3879,7 @@ library
     Parun.Types.KeptNote
     Parun.Types.Key
     Parun.Types.Keyword
+    Parun.Types.KeywordAction
     Parun.Types.KeywordCost
     Parun.Types.KeywordCostChange
     Parun.Types.KeywordCostPart

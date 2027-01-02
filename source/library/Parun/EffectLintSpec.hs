@@ -59,6 +59,7 @@ import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.FilterPositionLintSpec as FilterPositionLintSpec
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Boolean as Boolean
@@ -67,7 +68,6 @@ import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -3218,7 +3218,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             _ -> True
           _ -> False
         prints stems surveyed =
-          let text = Text.toLower (maybe Text.empty Normalise.withoutReminders (Face.oracleText (CardSpec.surveyedFace surveyed)))
+          let text = Text.toLower (maybe Text.empty Text.Extra.withoutReminders (Face.oracleText (CardSpec.surveyedFace surveyed)))
            in Foldable.any (\stem -> Foldable.elem (Text.pack stem) (Text.words (Text.map (\c -> if Char.isAlpha c then c else ' ') text))) stems
         -- The Celestial Toymaker's own count prints both words.
         counts = Map.member (Text.pack "InstructedThisTurn") . CardSpec.surveyedStrings
@@ -5593,7 +5593,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Just real, _) -> fmap (\face -> (face, real)) faces
             (Nothing, first : rest) -> fmap (\face -> (face, first)) rest
             (Nothing, []) -> []
-        unprinted face = face {Face.oracleText = fmap (Text.strip . Normalise.withoutReminders) (Face.oracleText face)}
+        unprinted face = face {Face.oracleText = fmap (Text.strip . Text.Extra.withoutReminders) (Face.oracleText face)}
         offenders = fmap (\(alternative, _) -> Face.name alternative) (filter (\(alternative, real) -> unprinted alternative /= unprinted real) shared)
     Spec.assertBool s (Foldable.any (\y -> Map.member y owned) (Map.keys held)) "the pool has an alternative face named for a card"
     Spec.assertBool s (Foldable.any ((> 1) . Foldable.length) (Map.elems (Map.withoutKeys held (Map.keysSet owned)))) "and one two cards share"
@@ -6643,7 +6643,7 @@ boundStepEnds =
 -- (Binding.departedPermanent)?
 ownerAsControllerOffends :: CardSpec.Surveyed -> Bool
 ownerAsControllerOffends card =
-  let text = maybe Text.empty Normalise.withoutReminders (Face.oracleText (CardSpec.surveyedFace card))
+  let text = maybe Text.empty Text.Extra.withoutReminders (Face.oracleText (CardSpec.surveyedFace card))
       says needle = Text.isInfixOf (Text.pack needle) text
       onlyOwner = says "owner" && not (Foldable.any says ["control", "opponent", "a player", "each player", "players"])
       reads_ slots = onlyOwner || Foldable.elem Binding.departedCard slots

@@ -4,6 +4,7 @@ module Parun.Codec.ProjectedCharacteristics where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Codec.AbilityKind as AbilityKind
 import qualified Parun.Codec.ActivatedAbility as ActivatedAbility
 import qualified Parun.Codec.AlternativeCost as AlternativeCost
@@ -147,4 +148,5 @@ codec =
       <*> Fields.defaulted "characteristicColors" Nothing (Common.maybe CharacteristicColors.codec) PC.characteristicColors
       <*> Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) PC.countsAsNamedFor
       <*> Fields.defaulted "countsAsCreatures" Nothing (Common.maybe Common.natural) PC.countsAsCreatures
+      <*> Fields.defaulted "oracleText" Text.empty Common.text PC.oracleText
       <*> Fields.defaulted "flipped" Nothing (Common.maybe codec) PC.flipped

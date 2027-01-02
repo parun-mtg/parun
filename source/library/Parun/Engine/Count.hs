@@ -41,9 +41,11 @@ import qualified Parun.Engine.Numeral as Numeral
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
+import qualified Parun.Engine.RulesText as RulesText
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural.Extra
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityTrait as AbilityTrait
@@ -867,6 +869,7 @@ aggregate quantityOf evaluated aggregation members =
         Aggregation.Distinct DistinctOf.NameLetters -> toInteger (Set.size (Set.unions (fmap (foldMap NameWords.englishLetters . Filter.names . snd) members)))
         -- CR 109.3: a token or a card made by name alone has no printing.
         Aggregation.Distinct DistinctOf.ExpansionSymbols -> toInteger (Set.size (Set.unions (fmap (Filter.expansionSymbols . snd) members)))
+        Aggregation.Distinct DistinctOf.NamedAbilities -> toInteger (Set.size (Set.unions (fmap (Filter.namedAbilities . snd) members)))
         Aggregation.Distinct DistinctOf.ReleaseYears -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (Filter.releaseYear . snd) members)))
         -- The size of the largest group of members holding one value in common,
         -- not "pairwise sharing", which is not transitive. A member joins a
@@ -2228,6 +2231,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.names = PC.names snapshot,
       Filter.countsAsNamedFor = PC.countsAsNamedFor snapshot,
       Filter.countsAsCreatures = PC.countsAsCreatures snapshot,
+      Filter.rulesText = Text.Extra.withoutReminders (PC.oracleText snapshot),
+      Filter.textNames = RulesText.textNames snapshot,
       Filter.cardTypes = PC.cardTypes snapshot,
       -- CR 205.4a
       -- (data/scenarios/count/cr-700-6-a-legendary-spell-cast-this-turn-is-historic-and.json).
@@ -2614,6 +2619,8 @@ overlaySnapshot deploy zone home lapsed snapshot live =
         { Filter.names = Filter.names sampled,
           Filter.countsAsNamedFor = Filter.countsAsNamedFor sampled,
           Filter.countsAsCreatures = Filter.countsAsCreatures sampled,
+          Filter.rulesText = Filter.rulesText sampled,
+          Filter.textNames = Filter.textNames sampled,
           Filter.cardTypes = Filter.cardTypes sampled,
           Filter.supertypes = Filter.supertypes sampled,
           Filter.colors = Filter.colors sampled,
