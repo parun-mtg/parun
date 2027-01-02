@@ -339,9 +339,7 @@ section 6 says what is out of scope and why.
 | Look at Me, I'm R&D | UND, UNH | Not yet | A number changed everywhere in the text of every card | #16631 |
 | Look at Me, I'm the DCI | UGL, UND | Not yet | A card banned for the rest of the match | #16630 |
 | Loose Lips | UNH | Impossible | What a player says, does, knows or is |  |
-| Lord of Atlanta | UNK | Not yet | Whether a card is a playtest card, which neither card data nor a filter records (Fear of the Unknown on #16714 wants the same) | #16727 |
 | Lutri, Pauper Otter | MB2 | Impossible | The colors of expansion symbols, which its ruling tells apart from rarity |  |
-| Magic Designer | UNK | Not yet | Whether a card is a playtest card, which neither card data nor a filter records (Fear of the Unknown on #16714 wants the same) | #16727 |
 | Magic Word | UND, UST | Impossible | What a player says, does, knows or is |  |
 | Magical Hacker | UNH | Not yet | A text change of + to -, in abilities, loyalty costs and counters | #16682 |
 | Magik, Illyana Rasputin // Darkchild, Demon Uncaged | MDD | Not yet | Its release: the set is not out yet |  |
@@ -469,7 +467,6 @@ section 6 says what is out of scope and why.
 | Ring of Unity | NAU | Not yet | Its release: the set is not out yet |  |
 | Ring Out | UNK | Not yet | A cast from a search of the library whose target is fixed | #16727 |
 | Rings a Bell | UND | Impossible | What a player says, does, knows or is |  |
-| Rinta, Cousin of Sitka | UNK | Not yet | Whether a card is a playtest card, which neither card data nor a filter records (Fear of the Unknown on #16714 wants the same) | #16727 |
 | Rip to Pieces | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Rise from the Nether | MDD | Not yet | Its release: the set is not out yet |  |
 | Robo- | UST | Not yet | Augment: a card combined with a host | #16624 |
@@ -634,7 +631,6 @@ section 6 says what is out of scope and why.
 | The Meld Hound | UNK | Not yet | A spell melded with an exiled card, whatever the two are | #16731 |
 | The Mox Painter | UNK | Impossible | A Mox Lotus token, whose mana is infinite; every amount is a finite whole number |  |
 | The Multiplayer Nitpickers | UNK | Not yet | One more player or opponent wherever an effect counts them | #16731 |
-| The Mystery Booster | UNK | Not yet | A deck rule and an offered cast, both by set | #16727 |
 | The Mystery Raceway | UNK | Impossible | Which team won a race at one 2023 event |  |
 | The No Mana Bard | UNK | Not yet | A token's creation replaced by something else than tokens | #16731 |
 | The Noble Serpent | NAC | Not yet | Its release: the set is not out yet |  |
@@ -663,7 +659,6 @@ section 6 says what is out of scope and why.
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Ultimate Nightmare of Wizards of the Coast® Customer Service | UGL | Not yet | {X}{Y}{Z}. CR 107.3p has Y follow X's rules | #16669 |
-| The Unknown Wizard | UNK | Not yet | Whether a card is a playtest card | #16727 |
 | The Urza Finder | UNK | Not yet | A random card legal in a format | #16731 |
 | The Vanquisher | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Vast Scrier | UNK | Not yet | "whenever this creature attacks" triggering for a creature that enters attacking | #16731 |
