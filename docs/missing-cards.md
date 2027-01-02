@@ -679,7 +679,6 @@ section 6 says what is out of scope and why.
 | The Commander Recommender | UNK | Impossible | The players' surroundings or belongings (another deck brought) |  |
 | The Companion of the Wilds | UNK | Not yet | A companion whose deck is of two sets and playtest cards, castable from outside the game | #16727 |
 | The Convention Enthusiast | UNK | Impossible | The players' surroundings or belongings (other games' cards) |  |
-| The Convincing General | UNK | Not yet | Two creature types treated as one, everywhere | #16731 |
 | The Cosplayzer | UNK | Not yet | An ability copied the first time each turn it is activated or triggers, and a name with its first letter changed | #16731 |
 | The Countering Runner | UNK | Not yet | Psychic damage, which causes no loss of life and loses the game at 20 | #16731 |
 | The Curve Keeper | UNK | Not yet | The longest run of consecutive mana values among permanents | #16731 |
@@ -770,7 +769,6 @@ section 6 says what is out of scope and why.
 | The Zabulous Cosplayer | UNK | Not yet | Entering as a copy of a random tournament-legal card of the reference | #16731 |
 | The Zassacre Zirl | UNK | Not yet | One of two commanders that stops being one | #16731 |
 | The Zonian Brawler | UNK | Not yet | A commander that changes the starting life total and the minimum deck size, and a trigger on lethal damage from a fight or a bite | #16731 |
-| Theopholos, Order Acolyte | UNK | Not yet | A starting life total raised by a commander, for a deck of one color | #16731 |
 | Third Stage of Magic Design | UNK | Impossible | Whether letters spell a word, which the players settle |  |
 | Thopter Pie Network | HHO | Impossible | What a player says, does, knows or is |  |
 | Thought Partition | YEOE | Not yet | An effect that sets a card's mana cost | #16748 |

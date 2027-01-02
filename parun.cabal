@@ -577,6 +577,8 @@ library
     Parun.Codec.CombineSpec
     Parun.Codec.CommanderColors
     Parun.Codec.CommanderColorsSpec
+    Parun.Codec.CommanderLife
+    Parun.Codec.CommanderLifeSpec
     Parun.Codec.CommittedCrime
     Parun.Codec.CommittedCrimeSpec
     Parun.Codec.CompanionCondition
@@ -2072,6 +2074,8 @@ library
     Parun.Codec.StackPlacementSpec
     Parun.Codec.StartingHandSize
     Parun.Codec.StartingHandSizeSpec
+    Parun.Codec.StartingLifeChange
+    Parun.Codec.StartingLifeChangeSpec
     Parun.Codec.StartingLifeTotal
     Parun.Codec.StateBasedAction
     Parun.Codec.StateBasedActionSpec
@@ -3315,6 +3319,7 @@ library
     Parun.Types.CombatStep
     Parun.Types.Combine
     Parun.Types.CommanderColors
+    Parun.Types.CommanderLife
     Parun.Types.CommandZoneDecision
     Parun.Types.Commitment
     Parun.Types.CommittedCrime
@@ -4286,6 +4291,7 @@ library
     Parun.Types.Staged
     Parun.Types.Start
     Parun.Types.StartingHandSize
+    Parun.Types.StartingLifeChange
     Parun.Types.StartingLifeTotal
     Parun.Types.StateBasedAction
     Parun.Types.StatedFlip

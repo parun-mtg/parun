@@ -11,7 +11,8 @@
   103.5's opening hands, the starting player's first, then each other
   player's in turn order (CR 103.6's order). The beginning of the game spans
   CR 103's setup (CR 401.1, 402.1, 613.7i), so no Leyline is out yet to see
-  the Elf enter.
+  the Elf enter. What a commander does "as the game begins" (The Convincing
+  General) is done then too, after its owner's vanguard's.
 - **Rejected**: After every CR 103 step before the first turn, once CR 103.7's
   starting plane is set: each Leyline put out from an opening hand would see
   the Elf enter. Inside CR 103.6's window: that window is for cards in an

@@ -87,6 +87,7 @@ zonesFunctionedAgainst itself delayed effect =
           ObjectRef.EachCardInYourHand -> Set.empty
           ObjectRef.EachCardInHiddenZone _ -> Set.empty
           ObjectRef.EachCard _ -> Set.empty
+          ObjectRef.EachAnywhere _ -> Set.empty
           ObjectRef.EachCardInExiledPile _ -> Set.empty
           ObjectRef.EachCardEncodedOnSource {} -> Set.empty
           ObjectRef.EachSpell _ -> Set.empty
