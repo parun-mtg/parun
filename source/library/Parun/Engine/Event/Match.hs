@@ -646,6 +646,21 @@ firstThisTurn admits groupEvents event gs =
       | Foldable.any ((== event) . LoggedEvent.event) groupEvents -> Foldable.any ((== LoggedEvent.group first) . LoggedEvent.group) groupEvents
       | otherwise -> LoggedEvent.event first == event
 
+-- CR 602.2b / 603.2: when this logged event used an ability of `bearer` whose
+-- controller `admits`, if it did: an activation as it was logged, and a
+-- triggered ability with the event it triggered on, though logged only as it is
+-- gathered, and after that event where that was itself an activation. A mana
+-- ability is no use
+-- (docs/decisions/whether-a-mana-ability-is-the-first-ability-the-cosplayzer-copies.md);
+-- a triggered one is never logged (CR 605.4a).
+usedMoment :: (PlayerId.PlayerId -> Bool) -> ObjectId.ObjectId -> LoggedEvent.LoggedEvent -> Maybe (EventGroup.EventGroup, Bool)
+usedMoment admits bearer logged = case LoggedEvent.event logged of
+  GameEvent.AbilityActivated activated
+    | AbilityWasActivated.source activated == bearer, Maybe.isJust (AbilityWasActivated.ability activated), admits (AbilityWasActivated.player activated) -> Just (LoggedEvent.group logged, False)
+  GameEvent.AbilityTriggered record
+    | AbilityTriggered.source record == TriggerSource.OfObject bearer, admits (AbilityTriggered.controller record) -> Just (Maybe.fromMaybe (LoggedEvent.group logged) (AbilityTriggered.firedIn record), True)
+  _ -> Nothing
+
 -- CR 601.2c: whether the condition admits this targeting. The filters read
 -- `atEvent`'s view, last known information once gone; `chosenOnly` drops a
 -- target no player chose.
@@ -2093,8 +2108,19 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- the game its entry left, not one state-based actions have changed
         -- since
         -- (data/scenarios/aboleth-spawn-copies-an-ability-of-an-enchantment-that-was-a-creature-only-as-it-entered.json).
+        --
+        -- CR 602.2b / 603.2 for WatchedAbility.OfBearer: the bearer's own, by
+        -- id, activated or triggering, its first each turn by usedMoment.
         TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch watched relation) ->
-          let ownAttack record = case AbilityTriggered.source record of
+          let used = usedMoment (PlayerRelation.holds (Game.teams gs) relation you) bearer
+              -- A reaction's record is read off the log itself, with the
+              -- group it triggered in.
+              ofBearer frequency = case Maybe.mapMaybe used (filter ((== event) . LoggedEvent.event) groupEvents) of
+                [] -> False
+                moments -> case frequency of
+                  TriggerFrequency.EveryTime -> True
+                  TriggerFrequency.FirstTimeEachTurn -> Foldable.all (\earlier -> Foldable.any (<= earlier) moments) (Maybe.mapMaybe used (Foldable.toList (Turn.eventsThisTurn gs)))
+              ownAttack record = case AbilityTriggered.source record of
                 TriggerSource.Sourceless -> False
                 TriggerSource.OfObject srcId ->
                   PlayerRelation.holds (Game.teams gs) relation you (AbilityTriggered.controller record)
@@ -2123,6 +2149,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (WatchedAbility.SagaFinalChapter ChapterMoment.Resolves, GameEvent.TriggeredAbilityFinished record) -> finalChapter record
                 (WatchedAbility.CausedByOwnAttack, GameEvent.AbilityTriggered record) -> ownAttack record
                 (WatchedAbility.CausedByEntry entry, GameEvent.AbilityTriggered record) -> byEntry entry record
+                (WatchedAbility.OfBearer frequency, _) -> ofBearer frequency
                 _ -> False
         -- CR 603.7 / 603.7c. Binding.objectSlots and not Binding.objectsOf: the
         -- printed sentence is about one creature, and a slot holding several

@@ -617,7 +617,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               AbilityTriggered.causers = Map.empty,
               AbilityTriggered.printed = Nothing,
               AbilityTriggered.acquisition = Acquisition.Own,
-              AbilityTriggered.audience = Nothing
+              AbilityTriggered.audience = Nothing,
+              AbilityTriggered.firedIn = Nothing
             }
       )
       " {\"type\":\"AbilityTriggered\",\"value\":{\"source\":{\"type\":\"OfObject\",\"value\":7},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
@@ -1000,7 +1001,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               AbilityTriggered.causers = Map.empty,
               AbilityTriggered.printed = Nothing,
               AbilityTriggered.acquisition = Acquisition.Own,
-              AbilityTriggered.audience = Nothing
+              AbilityTriggered.audience = Nothing,
+              AbilityTriggered.firedIn = Nothing
             }
       )
       " {\"type\":\"TriggeredAbilityFinished\",\"value\":{\"source\":{\"type\":\"OfObject\",\"value\":7},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "

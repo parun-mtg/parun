@@ -44,6 +44,7 @@ mayGain designation oid gs = case designation of
   Designation.Renowned -> True
   Designation.Monstrous -> True
   Designation.Suspected -> True
+  Designation.Soospected -> True
   Designation.Solved -> True
   Designation.Saddled -> True
   Designation.Prepared -> hasPrepareSpell oid gs

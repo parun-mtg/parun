@@ -960,7 +960,7 @@ pileNames stamp = case stamp of
 -- data/cards/ is itself a mana source, the one kind of candidate asked.
 triggeredNames :: ObjectId.ObjectId -> AbilityTriggered.AbilityTriggered -> Bool
 triggeredNames oid entry = case entry of
-  AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers _printed _acquisition _audience ->
+  AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers _printed _acquisition _audience _firedIn ->
     Foldable.any (Binding.isAcquiredFrom oid) (TriggeredAbility.name ability) || stackObject == Just oid || Foldable.or (Map.mapWithKey (\move causer -> causerNames move && Set.member oid causer) causers) || case source of
       TriggerSource.OfObject object -> object == oid
       TriggerSource.Sourceless -> False

@@ -1,0 +1,79 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Higher Level Zone Monster",
+      "oracleText": "You may have this creature enter as a copy of any creature on the battlefield, except it enters with an additional +1/+1 counter on it and it's the colors of your choice in addition to its other colors.",
+      "power": {
+        "type": "Literal",
+        "value": 0
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "AsCopy",
+                "value": {
+                  "clauses": [
+                    {
+                      "counters": [
+                        {
+                          "count": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          }
+                        }
+                      ],
+                      "exceptions": [
+                        {
+                          "type": "ChooseColors",
+                          "value": "InAddition"
+                        }
+                      ]
+                    }
+                  ],
+                  "eligible": {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 0
+      },
+      "typeLine": {
+        "subtypes": [
+          "Shapeshifter"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

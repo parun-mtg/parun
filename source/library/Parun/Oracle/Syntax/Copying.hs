@@ -666,6 +666,9 @@ counting count e = case e of
   CopyException.RemoveSupertypes ts -> Just (CopyException.RemoveSupertypes ts)
   CopyException.SetName n -> Just (CopyException.SetName n)
   CopyException.SetColors how cs -> Just (CopyException.SetColors how cs)
+  CopyException.ChooseColors how -> Just (CopyException.ChooseColors how)
+  CopyException.SetInitial letter -> Just (CopyException.SetInitial letter)
+  CopyException.GainKeywordAtManaCost k -> Just (CopyException.GainKeywordAtManaCost k)
   CopyException.NoManaCost -> Just CopyException.NoManaCost
   CopyException.GainAbility a -> Just (CopyException.GainAbility a)
   _ -> Nothing

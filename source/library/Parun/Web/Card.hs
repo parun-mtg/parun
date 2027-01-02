@@ -492,6 +492,7 @@ designationWord d = case d of
   Designation.Renowned -> "Renowned"
   Designation.Monstrous -> "Monstrous"
   Designation.Suspected -> "Suspected"
+  Designation.Soospected -> "Soospected"
   Designation.Solved -> "Solved"
   Designation.Saddled -> "Saddled"
   Designation.Prepared -> "Prepared"

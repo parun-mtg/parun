@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -37,6 +38,8 @@ data AbilityTriggered = MkAbilityTriggered
     -- | CR 607.5: its acquisition as it triggered, which its memory is keyed by beside `printed`.
     acquisition :: !Acquisition.Acquisition,
     -- | Who is shown the ability, as TriggeredAbilitySource.audience; Nothing for every seat.
-    audience :: !(Maybe TriggerAudience.TriggerAudience)
+    audience :: !(Maybe TriggerAudience.TriggerAudience),
+    -- | CR 603.2: the event it triggered on, which is when it triggered; Nothing where none fired it.
+    firedIn :: !(Maybe EventGroup.EventGroup)
   }
   deriving (Eq, Ord, Show)

@@ -774,7 +774,8 @@ gathered gs =
         CounterKind.BasePowerToughness _ _ -> False
         CounterKind.UnsafePowerToughness _ _ -> False
         CounterKind.Named _ -> False
-      -- CR 701.60c: a suspected permanent "can't block". The menace half is in
+      -- CR 701.60c: a suspected permanent "can't block", and so a soospected one
+      -- (The Miniaturizer's reminder text). The keyword half is in
       -- Parun.Engine.Projection.designationGathered.
       --
       -- The RULES grant this ability rather than the permanent's rules text
@@ -789,7 +790,7 @@ gathered gs =
       --   subtype spares the ability rule 701.60c granted").
       designationRows source = case Game.lookupObject source gs of
         Just obj
-          | Set.member Designation.Suspected (Object.designations obj),
+          | not (Set.disjoint (Set.fromList [Designation.Suspected, Designation.Soospected]) (Object.designations obj)),
             not (removedAfter (Object.timestamp obj) source) ->
               [(source, [], CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless (Affected.Matching Filter.Type.IsSource) Nothing Nothing Nothing))]
         _ -> []

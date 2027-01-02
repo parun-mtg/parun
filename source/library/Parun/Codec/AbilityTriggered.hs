@@ -5,6 +5,7 @@ module Parun.Codec.AbilityTriggered where
 import qualified Data.Map.Strict as Map
 import qualified Parun.Codec.Acquisition as Acquisition
 import qualified Parun.Codec.Card as Card
+import qualified Parun.Codec.EventGroup as EventGroup
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerId as PlayerId
@@ -34,3 +35,4 @@ codec =
       <*> Fields.defaulted "printed" Nothing (Common.maybe (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec))) AbilityTriggered.printed
       <*> Fields.defaulted "acquisition" Acquisition.Type.Own Acquisition.codec AbilityTriggered.acquisition
       <*> Fields.defaulted "audience" Nothing (Common.maybe TriggerAudience.codec) AbilityTriggered.audience
+      <*> Fields.defaulted "firedIn" Nothing (Common.maybe EventGroup.codec) AbilityTriggered.firedIn

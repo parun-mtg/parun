@@ -471,8 +471,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- a copy of it copies nothing
   -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
   -- CR 113.7's source too, and the life and sacrifices paid, where any.
-  (TriggerCondition.AbilityActivated _, GameEvent.AbilityActivated activated) ->
-    Binding.setTriggerPlayer (AbilityWasActivated.player activated) (Binding.setBecame (AbilityWasActivated.source activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) (Binding.setLifePaid (AbilityWasActivated.lifePaid activated) (Binding.setSacrificed (AbilityWasActivated.sacrificed activated) Map.empty))))
+  (TriggerCondition.AbilityActivated _, GameEvent.AbilityActivated activated) -> eventBindingsOfActivation activated
   -- CR 601.2i / 602.2b / 603.3 / 707.10: the arrival, under the cast spell's
   -- slot whichever kind it is, and its controller. A match leaves the arrival
   -- on the stack, so each road binds both.
@@ -656,6 +655,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   --
   -- CR 707.10's "that ability" is the id Engine.reactions reserved for it,
   -- which every record that function mints carries.
+  (TriggerCondition.AbilityWatch _, GameEvent.AbilityActivated activated) -> eventBindingsOfActivation activated
   (TriggerCondition.AbilityWatch _, GameEvent.AbilityTriggered record) -> watchedAbilityBindings record
   (TriggerCondition.AbilityWatch _, GameEvent.TriggeredAbilityFinished record) -> watchedAbilityBindings record
   -- CR 120.3's "that much", read by the damage's RECIPIENT: the event's amount,
@@ -1332,8 +1332,13 @@ setArrivals slot arrived = Map.insert slot $ case arrived of
   only :<| Seq.Empty -> Binding.toObject only
   every -> Binding.toObjects every
 
--- An AbilityWatch watcher's bindings off either event's record: the watched
--- ability's source under CR 400.7e's slot, its controller (CR 603.3a), and
+-- An activation's bindings, AbilityActivated's and AbilityWatch's alike.
+eventBindingsOfActivation :: AbilityWasActivated.AbilityWasActivated -> Map.Map SlotName.SlotName Binding.Type.Binding
+eventBindingsOfActivation activated =
+  Binding.setTriggerPlayer (AbilityWasActivated.player activated) (Binding.setBecame (AbilityWasActivated.source activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) (Binding.setLifePaid (AbilityWasActivated.lifePaid activated) (Binding.setSacrificed (AbilityWasActivated.sacrificed activated) Map.empty))))
+
+-- An AbilityWatch watcher's bindings off a triggered ability's record: the
+-- watched ability's source under CR 400.7e's slot, its controller (CR 603.3a), and
 -- the ability itself where the record names its stack object.
 watchedAbilityBindings :: AbilityTriggered.AbilityTriggered -> Map.Map SlotName.SlotName Binding.Type.Binding
 watchedAbilityBindings record = case AbilityTriggered.source record of
@@ -1569,6 +1574,7 @@ eventBindingSlots cond = case cond of
     WatchedAbility.SagaFinalChapter ChapterMoment.Resolves -> Set.fromList [Binding.became, Binding.triggerPlayer]
     WatchedAbility.CausedByOwnAttack -> Set.fromList [Binding.became, Binding.thatAbility, Binding.triggerPlayer]
     WatchedAbility.CausedByEntry _ -> Set.fromList [Binding.became, Binding.thatAbility, Binding.triggerPlayer]
+    WatchedAbility.OfBearer _ -> Set.fromList [Binding.became, Binding.thatAbility, Binding.triggerPlayer]
   -- CR 726.1's newly crowned player. A per-CONDITION set cannot depend on the
   -- relation, so under You it is a second name for CR 109.5's "you".
   TriggerCondition.PlayerBecomesMonarch _ -> Set.singleton Binding.triggerPlayer

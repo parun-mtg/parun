@@ -17,6 +17,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
+import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
@@ -60,6 +61,27 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
       (CopyException.codec Common.integer Common.text)
       (CopyException.LoseKeywords (Set.fromList [Keyword.Dethrone, Keyword.Haste]))
       " {\"type\":\"LoseKeywords\",\"value\":[{\"type\":\"Haste\"},{\"type\":\"Dethrone\"}]} "
+
+  Spec.it s "GainKeywordAtManaCost round-trips" $
+    CommonSpec.assertCodec
+      s
+      (CopyException.codec Common.integer Common.text)
+      (CopyException.GainKeywordAtManaCost CostKeyword.Equip)
+      " {\"type\":\"GainKeywordAtManaCost\",\"value\":\"Equip\"} "
+
+  Spec.it s "SetInitial round-trips" $
+    CommonSpec.assertCodec
+      s
+      (CopyException.codec Common.integer Common.text)
+      (CopyException.SetInitial (Text.pack "Z"))
+      " {\"type\":\"SetInitial\",\"value\":\"Z\"} "
+
+  Spec.it s "ChooseColors round-trips" $
+    CommonSpec.assertCodec
+      s
+      (CopyException.codec Common.integer Common.text)
+      (CopyException.ChooseColors ChangeMode.InAddition)
+      " {\"type\":\"ChooseColors\",\"value\":\"InAddition\"} "
 
   Spec.it s "CardTypes InAddition round-trips, ascending by card type" $
     CommonSpec.assertCodec

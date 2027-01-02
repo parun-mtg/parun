@@ -4491,6 +4491,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Unearth -> []
     CostKeyword.Embalm -> []
     CostKeyword.Encore _ -> []
+    CostKeyword.Equip -> []
     CostKeyword.Disguise -> []
     CostKeyword.Blitz -> []
     CostKeyword.Evoke _ -> []
@@ -4655,6 +4656,7 @@ triggerConditionFilters triggerCondition =
           WatchedAbility.SagaFinalChapter _ -> []
           WatchedAbility.CausedByOwnAttack -> []
           WatchedAbility.CausedByEntry entry -> unframed [CausingEntry.entrant entry]
+          WatchedAbility.OfBearer _ -> []
         -- A card-zone trigger's Matching card is card text like any other: Planar
         -- Void's "another card", Dutiful Knowledge Seeker's "cards".
         TriggerCondition.LeavesZone t -> actingFilters (LeavesZoneTrigger.card t)
@@ -5074,14 +5076,18 @@ copyExceptionFilters statedFilters exception = case exception of
     frame AffectedSetFramed (Foldable.concatMap quantityFilters [CharacteristicPT.power defined, CharacteristicPT.toughness defined])
   CopyException.GainKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
   CopyException.LoseKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
+  -- No beam me up is priced here (Modification.GainKeywordAtManaCost's Filter).
+  CopyException.GainKeywordAtManaCost keyword -> modificationFilters Unframed (Modification.GainKeywordAtManaCost keyword)
   CopyException.CardTypes {} -> []
   CopyException.AddSubtypes _ -> []
   CopyException.SetSubtypes _ -> []
   CopyException.AddSupertypes _ -> []
   CopyException.RemoveSupertypes _ -> []
   CopyException.SetName _ -> []
+  CopyException.SetInitial _ -> []
   CopyException.SetLoyalty _ -> []
   CopyException.SetColors {} -> []
+  CopyException.ChooseColors _ -> []
   CopyException.NoManaCost -> []
   -- CR 707.9c's clause names a characteristic and no keyword either.
   CopyException.DontCopy _ -> []

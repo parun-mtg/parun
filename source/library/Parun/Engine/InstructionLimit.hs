@@ -86,7 +86,8 @@ instructionRecord controller src =
                   AbilityTriggered.causers = Map.empty,
                   AbilityTriggered.printed = TriggeredAbilitySource.printed src,
                   AbilityTriggered.acquisition = TriggeredAbilitySource.acquisition src,
-                  AbilityTriggered.audience = TriggeredAbilitySource.audience src
+                  AbilityTriggered.audience = TriggeredAbilitySource.audience src,
+                  AbilityTriggered.firedIn = Nothing
                 }
             )
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
