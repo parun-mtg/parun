@@ -3,6 +3,9 @@
     {
       "keywords": [
         {
+          "type": "Vigilance"
+        },
+        {
           "type": "Companion",
           "value": {
             "type": "EachCard",
@@ -27,9 +30,6 @@
               ]
             }
           }
-        },
-        {
-          "type": "Vigilance"
         }
       ],
       "manaCost": [
