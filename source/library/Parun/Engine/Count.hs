@@ -1135,7 +1135,7 @@ snapshotView viewOf context gs shape event = case event of
         -- vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json,
         -- rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json,
         -- kadena-discounts-only-the-first-face-down-creature-spell-each-turn.json).
-        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.printing = Game.sourceOfWithLastKnown spell gs >>= \source -> Game.shownPrinting faceDown source gs, Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: the caster the event recorded is the view's controller.
           -- The view is of the stack object the cast made, so
@@ -1574,7 +1574,7 @@ arrivalMatches arrival zc =
 departedView :: ViewOf -> GameState.GameState -> ZoneChange.ZoneChange -> PC.ProjectedCharacteristics -> Filter.View
 departedView viewOf gs zc snapshot = case Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)) of
   Just lastKnown -> lastKnownView viewOf (ZoneChange.departed zc) gs lastKnown {LastKnown.characteristics = snapshot}
-  Nothing -> (viewOfSnapshot (deployIn gs (ZoneChange.from zc)) Nothing Nothing (Game.isToken (ZoneChange.object zc) gs) Map.empty (ZoneChange.from zc) Zone.Battlefield Set.empty snapshot) {Filter.isCard = Game.isCardObject (ZoneChange.object zc) gs, Filter.doubleFaced = Game.isDoubleFacedCard (ZoneChange.object zc) gs}
+  Nothing -> (viewOfSnapshot (deployIn gs (ZoneChange.from zc)) Nothing Nothing (Game.isToken (ZoneChange.object zc) gs) Map.empty (ZoneChange.from zc) Zone.Battlefield Set.empty snapshot) {Filter.isCard = Game.isCardObject (ZoneChange.object zc) gs, Filter.doubleFaced = Game.isDoubleFacedCard (ZoneChange.object zc) gs, Filter.printing = Game.shownPrintingOf (ZoneChange.object zc) gs}
 
 -- CR 113.7a / 608.2h: `live`'s view of an object that exists, else the view of
 -- the record filed under its id once it has left (lastKnownView), else Nothing.
@@ -1663,6 +1663,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.targetCount = Foldable.sum (fmap Natural.Extra.length (Map.elems (LastKnown.targets lastKnown))),
           Filter.isCard = Game.sourceIsCard (LastKnown.source lastKnown),
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
+          Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.source lastKnown) gs,
           Filter.tapped = LastKnown.tapped lastKnown,
           Filter.faceDown = LastKnown.faceDown lastKnown,
           -- CR 608.2h: the designations it had as it left, and their values
@@ -2265,6 +2266,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- CR 712.1: each caller holding the object overlays it, as `isCard`
       -- above.
       Filter.doubleFaced = False,
+      -- Likewise.
+      Filter.printing = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this
       -- comes from the caller, off CR 608.2h's record for a move and empty for
