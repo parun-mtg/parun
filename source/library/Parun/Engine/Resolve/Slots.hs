@@ -7,6 +7,7 @@
 module Parun.Engine.Resolve.Slots where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifoldable as Bifoldable
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Functor
@@ -256,6 +257,7 @@ import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManifestDread as ManifestDread.Type
+import qualified Parun.Types.MarkTracker as MarkTracker
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
@@ -994,7 +996,7 @@ effectPlayerRefs effect = case effect of
   Effect.RollDie rollDie -> [RollDie.roller rollDie]
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
   Effect.ExileHandThenDraw -> []
-  Effect.MarkTracker {} -> []
+  Effect.MarkTracker mark -> Bifoldable.bifoldMap pure (const []) (MarkTracker.place mark)
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
   Effect.Note (NoteKind.InGame _ _) -> []

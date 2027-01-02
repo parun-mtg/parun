@@ -8,6 +8,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Types.PrintedQuality as PrintedQuality
+import qualified Parun.Types.PrintingArt as PrintingArt
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.SetEntry as SetEntry
@@ -20,13 +21,15 @@ data PrintingTable = MkPrintingTable
     -- | By set code, as MTGJSON writes it (upper case), then by collector number.
     printings :: Map.Map Text.Text (Map.Map Text.Text PrintingEntry.PrintingEntry),
     -- | The sets `printings` names, by the same code.
-    sets :: Map.Map Text.Text SetEntry.SetEntry
+    sets :: Map.Map Text.Text SetEntry.SetEntry,
+    -- | Who drew them, from a file of its own, data/printing-art.json.
+    art :: PrintingArt.PrintingArt
   }
   deriving (Eq, Show)
 
 -- | A table with no printing, which names none.
 empty :: PrintingTable
-empty = MkPrintingTable {date = Text.empty, printings = Map.empty, sets = Map.empty}
+empty = MkPrintingTable {date = Text.empty, printings = Map.empty, sets = Map.empty, art = PrintingArt.empty}
 
 -- | The cards with a printing in the set of this code, each by its
 -- PrintingEntry.card; none for a code the table lacks.

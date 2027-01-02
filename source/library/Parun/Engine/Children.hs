@@ -3,6 +3,7 @@
 module Parun.Engine.Children where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bitraversable as Bitraversable
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Map.Strict as Map
@@ -771,6 +772,7 @@ filterChildren children predicate = case predicate of
   Filter.MeasureParity {} -> pure predicate
   Filter.ManaCostRepeatsSymbol -> pure predicate
   Filter.ManaCostHasSymbol kind -> fmap Filter.ManaCostHasSymbol (manaSymbolKindChildren (colorWord children) kind)
+  Filter.HasNumeral _ -> pure predicate
   Filter.HasManaCost _ -> pure predicate
   -- ONE: a neighbor of the one player the slot binds.
   Filter.HeldBy holder (ControllerRelation.Neighbor neighbor (Just name)) -> fmap (Filter.HeldBy holder . ControllerRelation.Neighbor neighbor . Just) (slot children SlotArity.One name)
@@ -1158,7 +1160,7 @@ quantityChildren children quantity =
           NoteReading.Latest -> pure quantity
           NoteReading.TotalFor ref -> fmap (Quantity.NotedNumber . NoteReading.TotalFor) (player children ref)
           NoteReading.GreatestThisTurn -> pure quantity
-        Quantity.Tracked place -> fmap Quantity.Tracked (traverse (term children) place)
+        Quantity.Tracked place -> fmap Quantity.Tracked (Bitraversable.bitraverse (player children) (term children) place)
         Quantity.ManaSpent spent -> fmap Quantity.ManaSpent (manaSpentChildren (colorWord children) spent)
         Quantity.WasToken -> pure quantity
         Quantity.LaterPaymentsOffered -> pure quantity
@@ -2229,6 +2231,7 @@ triggerConditionChildren c condition = case condition of
           <*> triggerTurn c turn
       )
   TriggerCondition.SelfBecomesClassLevel _ -> pure condition
+  TriggerCondition.TrackerChanges _ -> pure condition
   TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal comparison phase copies while_ thisWay additionalCost) ->
     fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure comparison <*> pure phase <*> pure copies <*> traverse (triggerState c) while_ <*> pure thisWay <*> pure additionalCost)
   TriggerCondition.AbilityActivated filter_ -> fmap TriggerCondition.AbilityActivated (triggerFilter c filter_)

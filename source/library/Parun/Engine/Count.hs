@@ -37,6 +37,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.NameWords as NameWords
+import qualified Parun.Engine.Numeral as Numeral
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
@@ -1190,7 +1191,7 @@ snapshotView viewOf context gs shape event = case event of
         -- vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json,
         -- rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json,
         -- kadena-discounts-only-the-first-face-down-creature-spell-each-turn.json).
-        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.printing = Game.sourceOfWithLastKnown spell gs >>= \source -> Game.shownPrinting faceDown source gs, Filter.identity = Just spell}
+        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.printing = Game.sourceOfWithLastKnown spell gs >>= \source -> Game.shownPrinting faceDown (Game.shownFaceWithLastKnown spell gs) source gs, Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: the caster the event recorded is the view's controller.
           -- The view is of the stack object the cast made, so
@@ -1438,6 +1439,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -1766,7 +1768,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.unCard = Game.sourceIsUnCard gs (LastKnown.source lastKnown),
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
           Filter.combined = Game.sourceIsCombined (LastKnown.source lastKnown),
-          Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.source lastKnown) gs,
+          Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.face lastKnown) (LastKnown.source lastKnown) gs,
           Filter.tapped = LastKnown.tapped lastKnown,
           Filter.faceDown = LastKnown.faceDown lastKnown,
           -- CR 608.2h: the designations it had as it left, and their values
@@ -2250,6 +2252,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.manaValue = PC.manaValue snapshot,
       -- CR 202.1.
       Filter.manaCost = PC.manaCost snapshot,
+      Filter.numerals = Numeral.shown snapshot,
       Filter.controller = mController,
       -- CR 108.3: the caller's to supply, off CR 608.2h's record or, for a
       -- cast, off Game.ownerWithLastKnown, since a spell still on the stack has
@@ -2625,6 +2628,7 @@ overlaySnapshot deploy zone home lapsed snapshot live =
           Filter.intensity = Filter.intensity sampled,
           Filter.manaValue = Filter.manaValue sampled,
           Filter.manaCost = Filter.manaCost sampled,
+          Filter.numerals = Filter.numerals sampled,
           Filter.activatedAbilityCosts = Filter.activatedAbilityCosts sampled,
           Filter.hasAbility = Filter.hasAbility sampled,
           Filter.controllerGrants = Filter.controllerGrants sampled,

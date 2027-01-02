@@ -182,6 +182,7 @@ witnessed viewpoint logged =
     GameEvent.DaytimeChanged _ -> Visibility.Visible
     GameEvent.GameBegan -> Visibility.Visible
     GameEvent.ClassLevelSet {} -> Visibility.Visible
+    GameEvent.TrackerChanged {} -> Visibility.Visible
     GameEvent.Plotted {} -> Visibility.Visible
     GameEvent.BecameTapped {} -> Visibility.Visible
     GameEvent.TappedToPay {} -> Visibility.Visible

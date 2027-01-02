@@ -48,6 +48,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
@@ -81,6 +82,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Violation as Violation
 import qualified Parun.Types.Zone as Zone
@@ -297,6 +299,20 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
         asked g = fmap (\view -> Filter.matches (Filter.contextIn g Nothing Nothing) view (Filter.Type.Printed (PrintedFact.AtRarity Rarity.MkUncommon))) (Projection.viewWithLastKnownAnywhere g oid)
     Spec.assertEqWith s "after it left" (asked (gone gs)) (Just True)
     Spec.assertEqWith s "after it left face down" (asked (gone hidden)) (Just False)
+
+  -- A split card shows both halves and a double-faced one its front; Fire // Ice
+  -- is by David Martin and Franz Vohwinkel, Kuja by Masateru Ikeda.
+  Spec.it s "CR 709.1, 712.1 a split card in a hand is by both its halves' artists, a double-faced one by its front's" $ do
+    let byArtists name identity = do
+          card <- S.printingOf s registry name
+          entry <- maybe (Spec.assertFailure s "not in the table") pure (Registry.printingAt registry identity)
+          let (oid, gs) = S.addHandCard (Registry.printedAs registry (Printing.card card) identity entry) S.alice empty
+          pure (fmap (Filter.traitValues Trait.Artist) (Projection.viewWithLastKnownAnywhere gs oid))
+        people = Just . Set.fromList . fmap (DifferingValue.MkWord . Text.pack)
+    split <- byArtists "Fire" (at "APC" "128")
+    Spec.assertEqWith s "Fire // Ice" split (people ["David Martin", "Franz Vohwinkel"])
+    doubleFaced <- byArtists "Kuja, Genome Sorcerer" (at "FIN" "399")
+    Spec.assertEqWith s "Kuja" doubleFaced (people ["Masateru Ikeda"])
 
   Spec.it s "a sheet offers the printed text only once it comes, where it differs, or says it did not load, and never Oracle text in its place" $ do
     bolt <- printingAt "Lightning Bolt" lea

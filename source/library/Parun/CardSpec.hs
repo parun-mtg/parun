@@ -461,6 +461,7 @@ import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
+import qualified Parun.Types.MarkTracker as MarkTracker
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Meld as Meld
@@ -679,6 +680,7 @@ import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TransformR as TransformR
@@ -1107,6 +1109,7 @@ playerRefPositions =
         ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice Nothing Nothing), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing Nothing Nothing False), [plantedPlayer "dr"]),
         ("note-number", Effect.Note (NoteKind.Number one (Just (plantedPlayer "nn"))), [plantedPlayer "nn"]),
+        ("mark-tracker", Effect.MarkTracker (MarkTracker.MkMarkTracker (TrackerPlace.OfPlayer (plantedPlayer "mt")) one), [plantedPlayer "mt"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp")) []), [plantedPlayer "pp"]),
         ("put-counters-from-putter", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (ObjectRef.EachMatching (Filter.Type.And [])) (Just (plantedPlayer "pfp"))), [plantedPlayer "pfp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
@@ -4957,6 +4960,7 @@ triggerConditionFilters triggerCondition =
             CounterHolder.Self -> []
             CounterHolder.Permanent f _ -> unframed [f]
         TriggerCondition.SelfBecomesClassLevel _ -> []
+        TriggerCondition.TrackerChanges _ -> []
         -- CR 601.2i's "whenever you cast a [type] spell" carries one directly, over
         -- the spell rather than over a permanent; "this spell" names the bearer and
         -- needs no Filter to say so.

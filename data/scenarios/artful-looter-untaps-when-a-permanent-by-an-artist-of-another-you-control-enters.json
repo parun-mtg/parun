@@ -1,0 +1,112 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Artful Looter",
+            "label": "looter",
+            "printing": {
+              "number": "25",
+              "set": "UNH"
+            },
+            "tapped": true
+          },
+          {
+            "card": "Killer Bees",
+            "printing": {
+              "number": "307",
+              "set": "5ED"
+            }
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mishra's Factory",
+            "label": "factory",
+            "printing": {
+              "number": "361",
+              "set": "4ED"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.6a: Artful Looter untaps when a permanent enters that shares an artist with another permanent you control",
+  "note": "Mishra's Factory is by Kaja and Phil Foglio together, Killer Bees by Phil Foglio alone: one in common is enough.",
+  "timeline": [
+    {
+      "do": {
+        "PlayLand": "$factory"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$looter",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

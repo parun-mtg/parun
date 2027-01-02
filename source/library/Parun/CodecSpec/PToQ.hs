@@ -101,6 +101,7 @@ import qualified Parun.Codec.PrintedCardSpec
 import qualified Parun.Codec.PrintedQualitySpec
 import qualified Parun.Codec.PrintedReplacementSpec
 import qualified Parun.Codec.PrintedTextsSpec
+import qualified Parun.Codec.PrintingArtSpec
 import qualified Parun.Codec.PrintingIdSpec
 import qualified Parun.Codec.PrintingSpec
 import qualified Parun.Codec.PrintingTableSpec
@@ -136,6 +137,7 @@ spec s = do
   Parun.Codec.PutIntoZoneTriggerSpec.spec s
   Parun.Codec.PuzzleSpec.spec s
   Parun.Codec.PregameExileSpec.spec s
+  Parun.Codec.PrintingArtSpec.spec s
   Parun.Codec.PrintingTableSpec.spec s
   Parun.Codec.QuotientSpec.spec s
   Parun.Codec.PlayerInstructionSpec.spec s

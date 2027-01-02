@@ -2,6 +2,7 @@
 
 module Parun.Codec.MarkTracker where
 
+import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.TrackerPlace as TrackerPlace
 import qualified Parun.JsonCodec.Codec as Codec
@@ -13,5 +14,5 @@ codec :: Codec.Codec (MarkTracker.MarkTracker Quantity.Type.Quantity)
 codec =
   Fields.object $
     MarkTracker.MkMarkTracker
-      <$> Fields.required "place" (TrackerPlace.codec Quantity.codec) MarkTracker.place
+      <$> Fields.required "place" (TrackerPlace.codec PlayerRef.codec Quantity.codec) MarkTracker.place
       <*> Fields.required "value" Quantity.codec MarkTracker.value

@@ -93,12 +93,12 @@ put_deck_facts() {
   put_decks -C "$staging" deck-facts.bundle
 }
 
-# The rules data: the printings, each card's first, their sets and the
-# legalities as bundles, and the sticker sheets.
+# The rules data: the printings, each card's first, their sets, who drew
+# them and the legalities as bundles, and the sticker sheets.
 put_rules() {
   node script/bundle-data.js rules "$staging"
   minified sticker-sheets
-  pack rules -C "$staging" printings.bundle first-printings.bundle sets.bundle legalities.bundle -C "$staging/data" sticker-sheets
+  pack rules -C "$staging" printings.bundle first-printings.bundle sets.bundle credits.bundle printing-art.bundle legalities.bundle -C "$staging/data" sticker-sheets
 }
 
 # The printed texts, fetched only for a card's sheet.
