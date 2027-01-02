@@ -373,6 +373,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GateX as GateX
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -4071,6 +4072,7 @@ costComponentFilters component = case component of
   CostComponent.RevealSecretChoice -> []
   CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
+  CostComponent.GiveFromOutsideTheGame f -> [f]
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []
@@ -6227,6 +6229,8 @@ effectFilters effect = case effect of
   Effect.LoseGame {} -> []
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
+  Effect.AddCompanions {} -> []
+  Effect.GiveFromOutsideTheGame given -> outsideTheGameFramed [GiveFromOutsideTheGame.filter given]
   Effect.BecomeStartingPlayer {} -> []
   Effect.RemoveCommanderDamage x -> frame SourceHostFramed (objectRefFilters (RemoveCommanderDamage.commanders x))
   Effect.RemoveFromGame x -> case x of

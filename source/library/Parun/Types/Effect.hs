@@ -2,6 +2,7 @@
 
 module Parun.Types.Effect where
 
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.AddPhases as AddPhases
@@ -23,6 +24,7 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.Bolster as Bolster
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -77,6 +79,7 @@ import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -261,6 +264,10 @@ data Effect card ability
     ExchangeCardZones ExchangeCardZones.ExchangeCardZones
   | -- | CR 108.3 / 407.3: a player becomes the owner of the named objects.
     SetOwner SetOwner.SetOwner
+  | -- | CR 108.3b: give an opponent a card you own from outside the game, where it stays.
+    GiveFromOutsideTheGame GiveFromOutsideTheGame.GiveFromOutsideTheGame
+  | -- | CR 702.139a: add a card of each of these names as a companion of the controller's.
+    AddCompanions (NonEmpty.NonEmpty CardName.CardName)
   | -- | CR 701.12a / 108.3: the objects two refs name trade owners.
     ExchangeOwnership ExchangeOwnership.ExchangeOwnership
   | -- | CR 119.5: the players named each gain or lose life to end up with this total.

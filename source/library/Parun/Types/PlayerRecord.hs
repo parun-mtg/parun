@@ -15,6 +15,8 @@ data PlayerRecord
     CommanderTax
   | -- | CR 701.54c: times the Ring has tempted that player (Player.ringTemptations).
     RingTemptations
+  | -- | Companions an effect has added for that player this game (Companion.made).
+    CompanionsAdded
   | -- | That player's percentage of coolness (Player.coolness).
     Coolness
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -4,6 +4,7 @@ module Parun.Codec.EffectSpec where
 
 import qualified Data.Either as Either
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -157,6 +158,7 @@ import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -2411,6 +2413,20 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChangeCommander (ChangeCommander.MkChangeCommander (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))) CommanderChange.Ends))
       " {\"type\":\"ChangeCommander\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"chosen\"},\"change\":\"Ends\"}} "
+  Spec.it s "GiveFromOutsideTheGame" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame (Filter.And []) (SlotName.MkSlotName (Text.pack "recipient")) (SlotName.MkSlotName (Text.pack "gift"))))
+      " {\"type\":\"GiveFromOutsideTheGame\",\"value\":{\"filter\":{\"type\":\"And\",\"value\":[]},\"player\":\"recipient\",\"slot\":\"gift\"}} "
+  Spec.it s "AddCompanions" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.AddCompanions (CardName.MkCardName (Text.pack "Helm of Kaldra") NonEmpty.:| []))
+      " {\"type\":\"AddCompanions\",\"value\":[\"Helm of Kaldra\"]} "
   Spec.it s "ResetCommanderTax" $
     CommonSpec.assertJsonCodec
       s

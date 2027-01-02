@@ -35,6 +35,7 @@ import qualified Parun.Codec.BindObjects as BindObjects
 import qualified Parun.Codec.BindPlayers as BindPlayers
 import qualified Parun.Codec.Blight as Blight
 import qualified Parun.Codec.Bolster as Bolster
+import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.ChangeCommander as ChangeCommander
 import qualified Parun.Codec.ChangeTargets as ChangeTargets
@@ -89,6 +90,7 @@ import qualified Parun.Codec.ForbidAttack as ForbidAttack
 import qualified Parun.Codec.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Codec.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Codec.GainControl as GainControl
+import qualified Parun.Codec.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Codec.GrantCopyCast as GrantCopyCast
 import qualified Parun.Codec.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Codec.GrantPlayFromExile as GrantPlayFromExile
@@ -397,6 +399,8 @@ codec cardCodec abilityCodec =
           Arm.payload "ShuffleIntoLibrary" ShuffleIntoLibrary.codec Effect.ShuffleIntoLibrary (\x -> case x of Effect.ShuffleIntoLibrary y -> Just y; _ -> Nothing),
           Arm.payload "Ante" Ante.codec Effect.Ante (\x -> case x of Effect.Ante y -> Just y; _ -> Nothing),
           Arm.payload "PutSticker" PutSticker.codec Effect.PutSticker (\x -> case x of Effect.PutSticker y -> Just y; _ -> Nothing),
+          Arm.payload "GiveFromOutsideTheGame" GiveFromOutsideTheGame.codec Effect.GiveFromOutsideTheGame (\x -> case x of Effect.GiveFromOutsideTheGame y -> Just y; _ -> Nothing),
+          Arm.payload "AddCompanions" (Common.nonEmpty CardName.codec) Effect.AddCompanions (\x -> case x of Effect.AddCompanions y -> Just y; _ -> Nothing),
           Arm.payload "SetOwner" SetOwner.codec Effect.SetOwner (\x -> case x of Effect.SetOwner y -> Just y; _ -> Nothing),
           Arm.payload "ExchangeOwnership" ExchangeOwnership.codec Effect.ExchangeOwnership (\x -> case x of Effect.ExchangeOwnership y -> Just y; _ -> Nothing),
           Arm.payload "Shuffle" PlayerRef.codec Effect.Shuffle (\x -> case x of Effect.Shuffle y -> Just y; _ -> Nothing),
@@ -511,6 +515,8 @@ tagOf x = case x of
   Effect.LoseGame {} -> "LoseGame"
   Effect.WinGame {} -> "WinGame"
   Effect.ResetCommanderTax {} -> "ResetCommanderTax"
+  Effect.AddCompanions {} -> "AddCompanions"
+  Effect.GiveFromOutsideTheGame {} -> "GiveFromOutsideTheGame"
   Effect.BecomeStartingPlayer {} -> "BecomeStartingPlayer"
   Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.RemoveFromGame {} -> "RemoveFromGame"

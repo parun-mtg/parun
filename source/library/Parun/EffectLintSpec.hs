@@ -1998,6 +1998,8 @@ effectObjectRefs effect =
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
+        Effect.AddCompanions {} -> []
+        Effect.GiveFromOutsideTheGame {} -> []
         Effect.BecomeStartingPlayer {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.RemoveFromGame x -> case x of

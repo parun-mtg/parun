@@ -4227,11 +4227,13 @@ remintedFrom gs =
 -- 2015-06-22;
 -- ereboss-titan-does-not-return-when-an-opponent-leaves-with-a-creature-card-in-their-graveyard).
 -- A card an effect brought into a subgame always did (CR 730.4a), and so did one
--- that became part of a permanent (CR 731.2b).
+-- that became part of a permanent (CR 731.2b) or that an effect put outside the
+-- game.
 leftItsZone :: LeftTheGame.LeftTheGame -> Bool
 leftItsZone l = case LeftTheGame.cause l of
   GameExit.OwnerLeft -> LeftTheGame.from l == Zone.Battlefield
   GameExit.IntoSubgame -> True
+  GameExit.PutOutside -> True
   GameExit.IntoPermanent -> True
 
 -- CR 400.7: the event group this turn in which this id stopped existing: the

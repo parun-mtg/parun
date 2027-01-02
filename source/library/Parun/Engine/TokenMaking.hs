@@ -254,6 +254,8 @@ createsToken effect = case effect of
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
+  Effect.GiveFromOutsideTheGame {} -> False
+  Effect.AddCompanions {} -> False
   Effect.BecomeStartingPlayer {} -> False
   Effect.RemoveCommanderDamage {} -> False
   Effect.RemoveFromGame {} -> False

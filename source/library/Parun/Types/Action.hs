@@ -13,6 +13,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
@@ -54,8 +55,8 @@ data Action
     --
     -- No half is carried: no printing has suspend on a multi-faced card.
     Suspend ObjectId.ObjectId
-  | -- | CR 116.2g / 702.139a: pay {3} to put Player.companion (CR 103.2b) into your hand.
-    PutCompanionIntoHand
+  | -- | CR 116.2g / 702.139a: pay {3} to put this one of Player.companions into your hand.
+    PutCompanionIntoHand OutsideCard.OutsideCard
   | -- | CR 116.2c: pay a cost to END an effect, by its source, then the resolution that stored it.
     --
     -- One payment ends every effect that resolution stored; two offers from one
