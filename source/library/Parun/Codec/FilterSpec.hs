@@ -1133,6 +1133,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.Printed (PrintedFact.Watermarked Nothing))
       " {\"type\":\"Printed\",\"value\":{\"type\":\"Watermarked\"}} "
+  Spec.it s "Printed, with an artist" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.ByArtist (Text.pack "Kev Walker")))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"ByArtist\",\"value\":\"Kev Walker\"}} "
   Spec.it s "IsExiledFaceDown" $
     CommonSpec.assertCodec
       s

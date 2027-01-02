@@ -27,7 +27,9 @@
                     "value": {
                       "quality": {
                         "type": "Printed",
-                        "value": "Artist"
+                        "value": {
+                          "quality": "Artist"
+                        }
                       }
                     }
                   },

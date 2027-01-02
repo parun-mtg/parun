@@ -241,6 +241,8 @@ library
     Parun.Codec.Arrange
     Parun.Codec.ArrangedArrival
     Parun.Codec.ArrangeSpec
+    Parun.Codec.ArtistInitials
+    Parun.Codec.ArtistInitialsSpec
     Parun.Codec.AsCopy
     Parun.Codec.AsCopySpec
     Parun.Codec.AtMost
@@ -3253,6 +3255,7 @@ library
     Parun.Types.ArrangedArrival
     Parun.Types.Arrival
     Parun.Types.ArrivalEnd
+    Parun.Types.ArtistInitials
     Parun.Types.AsCopy
     Parun.Types.Asked
     Parun.Types.AtMost

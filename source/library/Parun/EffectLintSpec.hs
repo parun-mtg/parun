@@ -1972,13 +1972,15 @@ effectObjectRefs effect =
         -- library. Mapping the Maze's "in your hand or graveyard" is ChosenAmong.
         -- Racketeer Boss's "up to two" of a hand is bound as a group.
         Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, AnyCardsInHand, RandomInHand, RandomInGraveyard, RandomInLibrary, ChosenAmong], ref)]
-        -- Master of Predicaments' "choose a card in your hand" asks here;
+        -- Master of Predicaments' "choose a card in your hand" and Squirrel
+        -- Farm's "reveal a card in your hand" ask here;
         -- Liar's Pendulum's whole hand asks nothing.
         Effect.Guess guess -> case Guess.subject guess of
           GuessSubject.Cards cards -> [([CardInHand], CardGuess.cards cards)]
           GuessSubject.SecretNumber _ -> []
           GuessSubject.Permanent {} -> []
           GuessSubject.Names _ -> []
+          GuessSubject.Artist card -> [([CardInHand], card)]
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []

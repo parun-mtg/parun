@@ -190,6 +190,7 @@ import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
@@ -206,6 +207,7 @@ import qualified Parun.Types.RepeatPicks as RepeatPicks
 import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -1844,6 +1846,26 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
         Event.announce pid (Resolution.source resolution) (fmap AnnouncedChoice.MkName answers)
         gs <- State.get
         outcome (Claim.fillable (\name -> Natural.length (filter (== name) answers)) (fmap (\oid -> (Game.namesOf oid gs, 1)) named))
+    -- CR 701.20a with the credit covered: the reveal is logged, which tells the
+    -- card's characteristics, but opens no window on the card itself, whose set
+    -- and number would tell the artist
+    -- (docs/decisions/what-a-guess-at-an-artist-is-told.md). No card is no guess
+    -- (CR 609.3).
+    GuessSubject.Artist card -> do
+      named <- Common.askingObjects Common.Present Nothing resolution chosen card
+      before <- State.get
+      case Maybe.mapMaybe (\oid -> fmap ((,) oid . Object.owner) (Game.lookupObject oid before)) named of
+        [(oid, owner)] -> do
+          Event.reveal RevealCause.Ordinary owner oid
+          asked <- Common.askedChooser resolution guesser
+          Foldable.for_ asked $ \pid -> do
+            answer <- Event.askPrinted PrintedQuality.Artist [] pid (Resolution.source resolution)
+            Foldable.for_ answer $ \(word, artist) -> do
+              State.modify' (guessed (Just pid))
+              Event.announce pid (Resolution.source resolution) [AnnouncedChoice.MkWord word]
+              gs <- State.get
+              outcome (Foldable.any (Set.member artist . Filter.artists) (Slots.effectViewOf resolution gs oid))
+        _ -> pure ()
 
 arrange :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
 arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do

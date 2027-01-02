@@ -276,6 +276,8 @@ import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Protection as Protection
@@ -4400,15 +4402,15 @@ mintedAttachRestrictionsOf = Foldable.concatMap mintedAttachRestrictionsFor . Ma
 -- `shared` answers a Filter.Shares anchor with the values it reads in the
 -- granter's frame (withShared), such as CR 607.2a's "each of the exiled card's
 -- card types".
-grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
-grantedBy granter chosen colorless subtype cardType number chosenPlayer you already shared keyword =
+grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Map.Map PrintedQuality.PrintedQuality Text.Text -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
+grantedBy granter chosen colorless subtype cardType number printed chosenPlayer you already shared keyword =
   let spare filter_ = case filter_ of
         Filter.IsSource -> Filter.IsObject granter
         Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> maybe (Filter.Or []) (Filter.HeldByPlayer Holder.Controller) you
         Filter.AttachedNoLaterThanSource -> Filter.Or (fmap Filter.IsObject already)
         Filter.And filters -> Filter.And (fmap spare filters)
         _ -> filter_
-   in case withShared shared (withChoices chosen colorless subtype cardType number chosenPlayer keyword) of
+   in case withShared shared (withChoices chosen colorless subtype cardType number printed chosenPlayer keyword) of
         Keyword.Protection protection ->
           Keyword.Protection protection {Protection.spares = fmap spare (Protection.spares protection)}
         -- The unreturnable's IsSource is the granter, not the card holding the
@@ -4426,7 +4428,8 @@ grantedBy granter chosen colorless subtype cardType number chosenPlayer you alre
 -- several; colorless, where `colorless` says so, is no colour at all (CR
 -- 105.2c); hexproof's likewise (CR 702.11d). Filter.HasChosenSubtype, bare or a
 -- conjunct, is a landwalk's (CR 702.14a) or a protection's. Bare too are
--- Filter.HasChosenCardType and the parity of the chosen number. A comparison
+-- Filter.HasChosenCardType, Filter.HasChosenPrinted and the parity of the chosen
+-- number. A comparison
 -- against Operand.ChosenNumber may be under Not, And or Or (Haktos the
 -- Unscarred's ruling, 2020-01-24). CR 702.16k's Filter.OfChosenPlayer names the
 -- player, so a shared one is protection from that player (CR 702.1c; the
@@ -4440,8 +4443,8 @@ grantedBy granter chosen colorless subtype cardType number chosenPlayer you alre
 -- grantedBy's first half, and part of Parun.Engine.Projection.freezeQuantities'
 -- answer for a resolution's grant, whose source has left the stack by
 -- projection.
-withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Keyword.Keyword -> Keyword.Keyword
-withChoices chosen colorless subtype cardType number chosenPlayer keyword =
+withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Map.Map PrintedQuality.PrintedQuality Text.Text -> Maybe PlayerId.PlayerId -> Keyword.Keyword -> Keyword.Keyword
+withChoices chosen colorless subtype cardType number printed chosenPlayer keyword =
   let subtypeWritten criterion = case criterion of
         Filter.HasChosenSubtype ChoiceReading.CandidateOwner -> criterion
         Filter.HasChosenSubtype reading -> case foldMap (ChoiceOrdinal.chosenBy reading (const False)) subtype of
@@ -4489,6 +4492,11 @@ withChoices chosen colorless subtype cardType number chosenPlayer keyword =
                 protection
                   { Protection.quality = maybe (Filter.Or []) Filter.HasCardType (ChoiceOrdinal.chosenAt ordinal =<< cardType)
                   }
+          | Filter.HasChosenPrinted quality <- Protection.quality protection ->
+              Keyword.Protection
+                protection
+                  { Protection.quality = maybe (Filter.Or []) (Filter.Printed . printedFact quality) (Map.lookup quality printed)
+                  }
           | readsChosenSubtype (Protection.quality protection) ->
               Keyword.Protection
                 protection
@@ -4507,6 +4515,13 @@ withChoices chosen colorless subtype cardType number chosenPlayer keyword =
         Keyword.Hexproof (Just (Filter.HasChosenColor Nothing)) -> Keyword.Hexproof (Just baked)
         Keyword.Landwalk criterion -> Keyword.Landwalk (subtypeWritten criterion)
         _ -> keyword
+
+-- What a printing with this value of the quality answers.
+printedFact :: PrintedQuality.PrintedQuality -> Text.Text -> PrintedFact.PrintedFact
+printedFact quality value = case quality of
+  PrintedQuality.Watermark -> PrintedFact.Watermarked (Just value)
+  PrintedQuality.Set -> PrintedFact.InSet value
+  PrintedQuality.Artist -> PrintedFact.ByArtist value
 
 -- CR 702.16k / 608.2h: a bare Filter.OfChosenPlayer as the player chosen, and
 -- the empty Or, protection from nothing, where none was.

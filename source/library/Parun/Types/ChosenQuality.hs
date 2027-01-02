@@ -47,8 +47,8 @@ data ChosenQuality keyword
     CardName (Filter.Filter keyword)
   | -- | CR 607.2d: a keyword ability an object the Filter matches has, its payload with it (ObjectChoices.keyword).
     Keyword (Filter.Filter keyword)
-  | -- | CR 607.2d: a watermark, set or artist the printing table has (ObjectChoices.printed).
-    Printed PrintedQuality.PrintedQuality
+  | -- | CR 607.2d: a watermark, set or artist the printing table has (ObjectChoices.printed), other than these.
+    Printed PrintedQuality.PrintedQuality [Text.Text]
   | -- | CR 108.1 / 607.2d: a random card of the Oracle reference the Filter matches, replacing the last (ObjectChoices.card).
     RandomCard (Filter.Filter keyword)
   deriving (Eq, Ord, Show)

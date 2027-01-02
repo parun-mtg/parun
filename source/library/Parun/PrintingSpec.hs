@@ -22,6 +22,8 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Engine.Activatable as Activatable
+import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
@@ -30,6 +32,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Stack as Stack.Engine
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -42,6 +45,7 @@ import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -76,6 +80,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SeatView as SeatView
@@ -313,6 +318,31 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     Spec.assertEqWith s "Fire // Ice" split (people ["David Martin", "Franz Vohwinkel"])
     doubleFaced <- byArtists "Kuja, Genome Sorcerer" (at "FIN" "399")
     Spec.assertEqWith s "Kuja" doubleFaced (people ["Masateru Ikeda"])
+
+  -- Here since a scenario reads no board at the prompt, and its answer is among
+  -- every artist there is.
+  Spec.it s "CR 701.20a a card Squirrel Farm reveals with its credit covered is known by its name, not by its printing" $ do
+    farm <- S.printingOf s registry "Squirrel Farm"
+    giant <- printingAt "Hill Giant" (at "10E" "212")
+    forest <- S.printingOf s registry "Forest"
+    let (source, g0) = S.addPermanent farm S.alice (S.landsFor forest S.alice 2 empty)
+        (oid, gs) = S.addHandCard giant S.alice g0
+        artists = Map.fromList (fmap (\name -> (Text.pack name, Text.pack name)) ["Dan Frazier", "Kev Walker"])
+        seen view = do
+          seat <- filter ((== S.alice) . SeatView.player) (PlayerView.Type.seats view)
+          pure (fmap ObjectView.object (SeatView.hand seat), fmap (\o -> (ObjectView.object o, fmap ProjectedCharacteristics.names (ObjectView.characteristics o), Foldable.toList (ObjectView.printed o))) (SeatView.knownHand seat))
+        answer :: Asked.Asked GameState.GameState r -> State.State [([ObjectId.ObjectId], [(ObjectId.ObjectId, Maybe (Set.Set CardName.CardName), [PrintedCard.PrintedCard])])] r
+        answer question = case Asked.prompt question of
+          Prompt.ReferencePrinted _ -> pure artists
+          Prompt.ChooseWord _ pid _ artistsOffered | pid == S.bob -> do
+            State.modify' (<> seen (PlayerView.viewFor (Viewpoint.Seat S.bob) (Asked.game question)))
+            pure (NonEmpty.head artistsOffered)
+          prompt -> pure (S.identityAnswer prompt)
+        activated = do
+          Foldable.traverse_ (Activate.activateAbility S.alice source) (Activatable.abilitiesFor source gs)
+          Stack.Engine.resolveTop
+        (_, asked) = State.runState (Engine.runGameAsked answer gs activated) []
+    Spec.assertEqWith s "bob at his guess" asked [([], [(oid, Just (Set.singleton (CardName.MkCardName (Text.pack "Hill Giant"))), [])])]
 
   Spec.it s "a sheet offers the printed text only once it comes, where it differs, or says it did not load, and never Oracle text in its place" $ do
     bolt <- printingAt "Lightning Bolt" lea

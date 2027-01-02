@@ -95,6 +95,11 @@ initialLetter text = initial text >>= letterPosition
 initial :: Text.Text -> Maybe Char
 initial text = fmap Char.toUpper (Text.find (not . passedOver) text >>= \c -> if Char.isLetter c then Just c else Nothing)
 
+-- | The first letter the text holds, upper case, whatever its alphabet and with
+-- any accent: docs/decisions/which-letter-is-an-artists-first.md.
+firstLetter :: Text.Text -> Maybe Char
+firstLetter = fmap Char.toUpper . Text.find Char.isLetter
+
 -- | Treacherous Trapezist's "alliterative": two or more capitalized words, by CR
 -- 123.6a's count of words, begin with the same letter, adjacent or not (its
 -- rulings).

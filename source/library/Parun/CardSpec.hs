@@ -5999,7 +5999,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
-  ChosenQuality.Printed _ -> []
+  ChosenQuality.Printed _ _ -> []
   ChosenQuality.RandomCard cards -> unframed [cards]
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
@@ -6202,6 +6202,7 @@ effectFilters effect = case effect of
   Effect.MarkTracker mark -> frame Unframed (foldMap quantityFilters mark)
   Effect.Note (NoteKind.Number quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Note NoteKind.ManaSpent -> []
+  Effect.Note NoteKind.ArtistInitials {} -> []
   Effect.Note (NoteKind.InGame _ note) -> case note of
     KeptNote.Number quantity -> frame Unframed (quantityFilters quantity)
     KeptNote.ChosenName -> []
@@ -6260,6 +6261,7 @@ effectFilters effect = case effect of
     GuessSubject.SecretNumber _ -> []
     GuessSubject.Permanent among _ _ -> [(SlotPoolFramed, among)]
     GuessSubject.Names cards -> frame SourceHostFramed (objectRefFilters cards)
+    GuessSubject.Artist card -> frame SourceHostFramed (objectRefFilters card)
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)

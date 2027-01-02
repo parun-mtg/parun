@@ -201,8 +201,14 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Printed PrintedQuality.Watermark)
-      " {\"type\":\"Printed\",\"value\":\"Watermark\"} "
+      (ChosenQuality.Printed PrintedQuality.Watermark [])
+      " {\"type\":\"Printed\",\"value\":{\"quality\":\"Watermark\"}} "
+  Spec.it s "Printed, with an exception" $
+    CommonSpec.assertCodec
+      s
+      (ChosenQuality.codec Keyword.codec)
+      (ChosenQuality.Printed PrintedQuality.Artist [Text.pack "Rebecca Guay"])
+      " {\"type\":\"Printed\",\"value\":{\"except\":[\"Rebecca Guay\"],\"quality\":\"Artist\"}} "
   Spec.it s "Keyword" $
     CommonSpec.assertCodec
       s

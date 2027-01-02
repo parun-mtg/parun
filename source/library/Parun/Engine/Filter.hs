@@ -2567,6 +2567,7 @@ printedAs fact view =
           | Just box <- textBoxPrint view, inTextBox mark -> Set.member mark (TextBoxPrint.marks box)
           | otherwise -> Foldable.any (Set.member mark . PrintingFacts.marks) facts
         PrintedFact.Watermarked wanted -> maybe (not . Set.null) Set.member wanted (watermarks view)
+        PrintedFact.ByArtist artist -> Set.member artist (artists view)
 
 -- CR 207.2: is this mark something the text box holds?
 inTextBox :: PrintingMark.PrintingMark -> Bool
