@@ -401,7 +401,7 @@ createsToken effect = case effect of
   Effect.GrantCopyCast {} -> False
   Effect.GrantLookAtExiled {} -> False
   Effect.MakePlotted {} -> False
-  Effect.PromoteToCommander {} -> False
+  Effect.ChangeCommander {} -> False
   Effect.MakeForetold {} -> False
   Effect.MakeWarped {} -> False
   Effect.ForEach {} -> False
