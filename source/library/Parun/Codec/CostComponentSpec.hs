@@ -52,6 +52,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ManaCostSource as ManaCostSource
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
@@ -621,12 +622,12 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       (CostComponent.WaterbendInstead [CostAmount.Fixed 1, CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))])
       " {\"type\":\"WaterbendInstead\",\"value\":[{\"type\":\"Fixed\",\"value\":1},{\"type\":\"Announced\",\"value\":\"X\"}]} "
   -- CR 602.1e's offer: a bare criterion.
-  Spec.it s "TapInsteadOfMana" $
+  Spec.it s "InsteadOfMana" $
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.TapInsteadOfMana (Filter.HasCardType CardType.Creature))
-      " {\"type\":\"TapInsteadOfMana\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+      (CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"InsteadOfMana\",\"value\":{\"type\":\"TapPermanent\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 101.1: Katara, Water Tribe's Hope's "X can't be 0".
   Spec.it s "VariableAtLeast" $
     CommonSpec.assertCodec

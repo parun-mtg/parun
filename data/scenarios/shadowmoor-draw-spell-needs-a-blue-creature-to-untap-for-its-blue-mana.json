@@ -1,0 +1,92 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "crow",
+            "tapped": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p1",
+            "tapped": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p2",
+            "tapped": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p3",
+            "tapped": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shadowmoor Draw Spell",
+            "label": "draw"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Shadowmoor Draw Spell: four tapped creatures, none of them blue, can't pay {3}{U}",
+  "note": "The board of shadowmoor-draw-spell-untaps-four-creatures-to-pay-its-whole-cost with a red creature in the Storm Crow's place, and no Stormsculptor.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

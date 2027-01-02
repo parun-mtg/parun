@@ -45,7 +45,6 @@ section 6 says what is out of scope and why.
 | Art Appreciation | UNF | Impossible | People outside the game |  |
 | Artful Looter | UNH | Not yet | A card's artist | #16625 |
 | Artist Alley | UNK | Impossible | A physical act or object (signatures on the card) |  |
-| Ashiok, Genderfear | PUNK | Not yet | Loyalty removed from your planeswalkers, spent as mana | #16652 |
 | Ashnod's Coupon | PAL04, UGL | Impossible | A physical act or object (a drink) |  |
 | Ass Whuppin' | PUNH, UNH | Impossible | People outside the game |  |
 | Assembled Ensemble | UNF | Impossible | Its art |  |
@@ -537,7 +536,6 @@ section 6 says what is out of scope and why.
 | Serpentine | ULST, UST | Not yet | Augment: a card combined with a host | #16624 |
 | Seventh Stage of Magic Design | UNK | Impossible | Every spell, activated ability and triggered ability of yours doubled as a static rule, mana abilities included |  |
 | Sex Appeal | UGL | Impossible | What a player says, does, knows or is |  |
-| Shadowmoor Draw Spell | UNK | Not yet | Untap convoke, tapped creatures untapped to pay | #16731 |
 | Sharp Eraser | UNK | Impossible | A card's text with words erased by its player, so long as it still makes sense |  |
 | Shellephant | UST | Impossible | An ability working in every zone that sets power and toughness there for good, and "and/or" creature types |  |
 | Shen, Wish Granter | UNK | Impossible | Seven token cards shuffled into a library, as Bone Rattler and Gunk Slug want, once a game for each player |  |

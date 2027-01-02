@@ -28,6 +28,7 @@ import qualified Parun.Codec.ManaSpec
 import qualified Parun.Codec.ManaSpecificationSpec
 import qualified Parun.Codec.ManaSpendingSpec
 import qualified Parun.Codec.ManaSpentSpec
+import qualified Parun.Codec.ManaSubstituteSpec
 import qualified Parun.Codec.ManaSymbolKindSpec
 import qualified Parun.Codec.ManaSymbolSpec
 import qualified Parun.Codec.ManaTypeSpec
@@ -116,6 +117,7 @@ import qualified Parun.Spec as Spec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.ManaSpentSpec.spec s
+  Parun.Codec.ManaSubstituteSpec.spec s
   Parun.Codec.NeighborSpec.spec s
   Parun.Codec.NextStepOfSpec.spec s
   Parun.Codec.NextWindowOfSpec.spec s

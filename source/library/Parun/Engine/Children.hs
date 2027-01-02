@@ -403,6 +403,7 @@ import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
@@ -2393,7 +2394,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Ninjutsu (Ninjutsu.MkNinjutsu cost variant) -> fmap (\paid -> Keyword.Ninjutsu (Ninjutsu.MkNinjutsu paid variant)) (keywordCost c cost)
   Keyword.Epic -> pure keyword_
   Keyword.Paradigm -> pure keyword_
-  Keyword.Convoke -> pure keyword_
+  Keyword.Convoke _ -> pure keyword_
   Keyword.Dredge _natural -> pure keyword_
   Keyword.Bloodthirst _natural -> keyword_ <$ keywordLooksBack c HistoryRead.Damage
   Keyword.Haunt -> pure keyword_
@@ -2672,7 +2673,8 @@ costComponentChildren c component = case component of
   CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costColor c) (costFilter c) quality
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> costAmountChildren c amount
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
-  CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
+  CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent criterion) -> CostComponent.InsteadOfMana . ManaSubstitute.TapPermanent <$> costFilter c criterion
+  CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty criterion) -> CostComponent.InsteadOfMana . ManaSubstitute.SpendLoyalty <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
   CostComponent.VariableIs _ -> pure component
   CostComponent.OneInstruction _ -> pure component

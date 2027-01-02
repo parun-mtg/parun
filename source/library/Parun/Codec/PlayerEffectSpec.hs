@@ -425,7 +425,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.SpellsYouCast (Filter.And []) [Keyword.Convoke])
+      (PlayerEffect.SpellsYouCast (Filter.And []) [Keyword.Convoke TapState.Tapped])
       " {\"type\":\"SpellsYouCast\",\"value\":{\"keywords\":[{\"type\":\"Convoke\"}],\"matching\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 701.46a / 609.4 / Biomancer's Familiar: the bound target, as a Filter.
   Spec.it s "AdaptIgnoringCounters" $

@@ -87526,6 +87526,7 @@
     "PUNK": {
       "2027-03": {"card":"Alena, Frontline Rush","rarity":"rare","marks":"fp"},
       "2027-04": {"card":"Chandra, Pride of Avishkar","rarity":"rare","marks":"fp"},
+      "2027-09": {"card":"Ashiok, Genderfear","rarity":"rare","marks":"fp"},
       "2027-18": {"card":"Felothar, Rights and Wrongs","rarity":"rare","marks":"fp"},
       "2027-05": {"card":"Halana, Covering Fire","rarity":"rare","marks":"fp"},
       "2027-11": {"card":"Huatli, Inventor's Inspiration","rarity":"rare","marks":"fp"},
@@ -106604,6 +106605,7 @@
       "70": {"card":"Zzzyxas's Abyss","rarity":"rare","border":"silver","marks":"f"}
     },
     "UNK": {
+      "20230510": {"card":"Shadowmoor Draw Spell","marks":"p"},
       "20250901": {"card":"17-Year Cicadas","rarity":"uncommon","marks":"p","year":2025},
       "20260506": {"card":"A Chaotic Night in Vegas","rarity":"rare","marks":"p","year":2026},
       "20230522": {"card":"Across the Multiverse","rarity":"uncommon","marks":"p"},

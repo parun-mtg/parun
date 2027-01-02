@@ -440,6 +440,7 @@ import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
@@ -3855,7 +3856,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Epic -> []
   Keyword.Paradigm -> []
   Keyword.Cipher -> []
-  Keyword.Convoke -> []
+  Keyword.Convoke _ -> []
   Keyword.Delve -> []
   Keyword.Improvise -> []
   -- CR 702.41a's [text], which is a Filter rather than a Cost. KeywordFramed like
@@ -4023,7 +4024,8 @@ costComponentFilters component = case component of
   CostComponent.Waterbend _ -> []
   CostComponent.WaterbendInstead _ -> []
   -- Heirloom Epic's "an untapped creature you control".
-  CostComponent.TapInsteadOfMana f -> [f]
+  CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent f) -> [f]
+  CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty f) -> [f]
   CostComponent.VariableAtLeast _ -> []
   CostComponent.VariableIs _ -> []
   CostComponent.OneInstruction _ -> []
@@ -7214,7 +7216,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
               tapped = foldMap turnedAsCost (spellCostsOf card)
               counted = Set.fromList (Foldable.concatMap Cost.announcedCounts (spellCostsOf card))
               convoking =
-                if Map.member Keyword.Convoke (Face.keywords card)
+                if Foldable.any ((== Just KeywordFamily.Convoke) . KeywordEngine.familyOf) (Map.keys (Face.keywords card))
                   then Set.singleton Binding.convokers
                   else Set.empty
               recorded = Set.unions (fmap Cost.announcedRecords (spellCostsOf card))
@@ -7245,7 +7247,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- CR 702.51c: a pair differing in the convoke the slot is bound by.
     let convokedReading keywords = oneFaced ((vanillaFace "Convoked" instantLine) {Face.keywords = keywords, Face.spell = lintModal [Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.convokers))] []})
     Spec.assertBool s (sweeps (convokedReading Map.empty)) "a spell without convoke reading its convokers is caught"
-    Spec.assertBool s (not (sweeps (convokedReading (Map.singleton Keyword.Convoke 1)))) "and one with it is accepted"
+    Spec.assertBool s (not (sweeps (convokedReading (Map.singleton (Keyword.Convoke TapState.Tapped) 1)))) "and one with it is accepted"
     -- CR 608.2c: shared clauses (Call Damage Control's) read the modes' slots,
     -- and only those. The first reading is a mode's slot only they read; the
     -- second is a name no mode declares, beside a mode reading its own.

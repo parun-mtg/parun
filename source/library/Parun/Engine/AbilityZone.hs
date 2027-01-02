@@ -189,7 +189,7 @@ zoneOfComponent component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing

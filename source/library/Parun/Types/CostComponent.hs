@@ -22,6 +22,7 @@ import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.ManaCostSource as ManaCostSource
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
@@ -159,8 +160,8 @@ data CostComponent keyword
     Waterbend CostAmount.CostAmount
   | -- | CR 118.9 / 701.67a: Waterbend's licence on an alternative cost, these amounts summed.
     WaterbendInstead [CostAmount.CostAmount]
-  | -- | CR 602.1e: a matching permanent may be tapped rather than pay each mana of the total cost.
-    TapInsteadOfMana (Filter.Filter keyword)
+  | -- | CR 602.1e / 609.4b: this may be spent rather than pay each mana of the total cost.
+    InsteadOfMana (ManaSubstitute.ManaSubstitute keyword)
   | -- | CR 101.1: the X announced for this cost can't be less than this; a limit and not a payment.
     VariableAtLeast Natural.Natural
   | -- | CR 107.3: X is this number for a spell cast for this cost; a definition and not a payment.

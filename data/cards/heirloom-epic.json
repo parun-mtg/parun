@@ -9,28 +9,31 @@
                 "type": "TapThis"
               },
               {
-                "type": "TapInsteadOfMana",
+                "type": "InsteadOfMana",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
+                  "type": "TapPermanent",
+                  "value": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "Controller",
+                          "relation": "You"
+                        }
+                      },
+                      {
+                        "type": "Not",
+                        "value": {
+                          "type": "IsTapped"
+                        }
                       }
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsTapped"
-                      }
-                    }
-                  ]
+                    ]
+                  }
                 }
               }
             ],

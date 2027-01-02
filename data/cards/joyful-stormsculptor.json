@@ -111,10 +111,8 @@
                       }
                     },
                     {
-                      "type": "HasKeyword",
-                      "value": {
-                        "type": "Convoke"
-                      }
+                      "type": "HasKeywordFamily",
+                      "value": "Convoke"
                     }
                   ]
                 }
