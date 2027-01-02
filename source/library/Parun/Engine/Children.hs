@@ -1450,8 +1450,8 @@ effectChildren c effect = case effect of
   Effect.Draw (Draw.MkDraw who quantity named drawers counted among fromBottom) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted <*> traverse (onSlot c) among <*> pure fromBottom)
   Effect.Mill (Mill.MkMill who quantity tally named) -> fmap Effect.Mill (Mill.MkMill <$> onPlayer c who <*> onQuantity c quantity <*> traverse (millTallyChildren c) tally <*> traverse (onSlot c) named)
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
-  Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown) ->
-    fmap (\rewritten -> Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown)) (onFilter c filter_)
+  Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown selection sharing intoCommanderGames mSlot) ->
+    (\rewritten named -> Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown selection sharing intoCommanderGames named)) <$> onFilter c filter_ <*> traverse (onSlot c) mSlot
   Effect.ExileThisSpell -> pure effect
   Effect.LookAt (LookAt.MkLookAt ref named looker) -> fmap Effect.LookAt (LookAt.MkLookAt <$> onObjectRef c ref <*> onSlot c named <*> onPlayer c looker)
   Effect.Arrange (Arrange.MkArrange ref chooser end named selection shuffler) -> fmap Effect.Arrange (Arrange.MkArrange <$> onObjectRef c ref <*> onPlayer c chooser <*> pure end <*> traverse (onSlot c) named <*> pure selection <*> traverse (onPlayer c) shuffler)
@@ -2762,6 +2762,7 @@ costComponentChildren c component = case component of
   CostComponent.UnstoreResult _ -> pure component
   CostComponent.GiveUpLandPlay -> pure component
   CostComponent.GiveFromOutsideTheGame criterion -> CostComponent.GiveFromOutsideTheGame <$> costFilter c criterion
+  CostComponent.FromOutsideTheGame payload -> (\criterion -> CostComponent.FromOutsideTheGame payload {FromOutsideTheGame.filter = criterion}) <$> costFilter c (FromOutsideTheGame.filter payload)
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, left as written rather than through
   -- costSubtype. Parun.Codec.CostComponent refuses it.
@@ -3282,8 +3283,8 @@ damageRewriteChildren c rewrite = case rewrite of
 drawRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> DrawRewrite.DrawRewrite effect -> f (DrawRewrite.DrawRewrite effect)
 drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.GainLife _ -> pure rewrite
-  DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown) ->
-    fmap (\rewritten -> DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown)) (replacementFilter c filter_)
+  DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown selection sharing intoCommanderGames mSlot) ->
+    fmap (\rewritten -> DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown selection sharing intoCommanderGames mSlot)) (replacementFilter c filter_)
   DrawRewrite.Dredge _ -> pure rewrite
   DrawRewrite.YouDraw -> pure rewrite
   DrawRewrite.OthersMayPayLife _ -> pure rewrite

@@ -4109,6 +4109,8 @@ costComponentFilters component = case component of
   CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
   CostComponent.GiveFromOutsideTheGame f -> [f]
+  -- Greatest Show in the Multiverse's "instant and/or sorcery cards".
+  CostComponent.FromOutsideTheGame payload -> [FromOutsideTheGame.filter payload]
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []

@@ -875,7 +875,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.PutCounterOfEachKind payload -> Counters.putCounterOfEachKind (settleWith runSubgame) resolution chosen payload
   Effect.ChooseCardName payload -> Counters.chooseCardName resolution payload
   Effect.ChooseQuality payload -> Counters.chooseQuality resolution payload
-  Effect.FromOutsideTheGame payload -> Counters.fromOutsideTheGame (Resolution.source resolution) (Resolution.controller resolution) payload
+  Effect.FromOutsideTheGame payload -> Counters.fromOutsideTheGame resolution payload
   Effect.ExileThisSpell -> Counters.exileThisSpell (settleWith runSubgame) (Resolution.resolving resolution)
   Effect.RemoveCounters payload -> Counters.removeCounters resolution payload
   Effect.RemoveCountersAmong payload -> Counters.removeCountersAmong resolution payload

@@ -149,6 +149,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlashPermission as FlashPermission
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
@@ -201,6 +202,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
@@ -518,14 +520,15 @@ returnsAsCost =
 
 -- Does this cost exile cards Parun.Engine.Cost.linkPaidExiles links to its
 -- source on the activated road (CR 607.2a)? Its ExilePermanents,
--- BeholdAndExile, MoveCardsFromHand- and MoveCardsFromGraveyard-to-exile and
--- CollectEvidence arms; CollectEvidenceOfTargets is fixed to the last.
+-- BeholdAndExile, MoveCardsFromHand-, MoveCardsFromGraveyard- and
+-- FromOutsideTheGame-to-exile and CollectEvidence arms; CollectEvidenceOfTargets is fixed to the last.
 linksExilesAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 linksExilesAsCost =
   let links component = case component of
         CostComponent.ExilePermanents {} -> True
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.destination exile == CostDestination.Exile
         CostComponent.BeholdAndExile {} -> True
+        CostComponent.FromOutsideTheGame payload -> FromOutsideTheGame.destination payload == OutsideDestination.Exile
         CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == CostDestination.Exile
         CostComponent.CollectEvidence {} -> True
         CostComponent.CollectEvidenceOfTargets -> True
