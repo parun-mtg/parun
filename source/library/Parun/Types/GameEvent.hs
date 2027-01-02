@@ -2,6 +2,7 @@
 
 module Parun.Types.GameEvent where
 
+import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
@@ -130,6 +131,8 @@ data GameEvent
     BecameAttacked BecameAttacked.BecameAttacked
   | -- | CR 508.3d: a player declared attackers, one event per declaration that named any.
     AttackersDeclared PlayerId.PlayerId
+  | -- | CR 702.22c: these creatures attacked as a band, one event per band declared.
+    BandDeclared (Set.Set ObjectId.ObjectId)
   | -- | CR 509.1g: a creature became a blocking creature, one event per attacker (CR 509.3b).
     BecameBlocking BecameBlocking.BecameBlocking
   | -- | CR 509.1h: an attacking creature that was unblocked became blocked (CR 509.3c).

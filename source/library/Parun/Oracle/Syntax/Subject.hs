@@ -104,6 +104,7 @@ filters c =
               _ -> []
           AttackTrigger.Attacked a -> foldMap (pure . AttackCount.filter) (AttackedTrigger.attackers a)
           AttackTrigger.Declaration a -> foldMap (pure . AttackCount.filter) (DeclarationTrigger.attackers a)
+          AttackTrigger.Banded a -> [AttackCount.filter a]
           AttackTrigger.Unblocked a -> [UnblockedTrigger.creature a]
         TriggerCondition.Blocks t -> BlockTrigger.creature t : counted (BlockTrigger.count t)
         TriggerCondition.DealsDamage t -> acting (DamageTrigger.actor t) <> Foldable.concatMap harmed (Set.toList (DamageTrigger.recipients t))

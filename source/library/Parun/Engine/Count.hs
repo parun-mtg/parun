@@ -1388,6 +1388,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   -- CR 601.2h / 608.2i: the permanent as it was tapped, off the event's
   -- snapshot (adrestia-draws-*), with this one payment as its turn's.

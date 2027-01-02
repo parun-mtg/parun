@@ -103,6 +103,8 @@ data Keyword
   | Vigilance -- 702.20
   | -- | 702.21a: ward [cost]; CR 702.21b's X rides the payload's second field.
     Ward (Ward.Ward Keyword)
+  | -- | Aggressive (Bear with Set's Mechanic): a second combat phase for such creatures alone (CR 500.8).
+    Aggressive
   | Banding -- 702.22
   | -- | 702.22b: "bands with other [quality]" (CR 702.22c).
     BandsWithOther (Filter.Filter Keyword)
@@ -164,6 +166,8 @@ data Keyword
     -- The minted "Reveal this card" component keeps the card in hand until it
     -- is paid (CR 118.3). It reveals nothing itself, CR 602.2a having done so.
     Ninjutsu (Ninjutsu.Ninjutsu Keyword)
+  | -- | Ustujnin [cost] (Reverse Ninja): ninjutsu's mirror, a blocker swapped for a blocking creature.
+    Ustujnin (Cost.Cost Keyword)
   | -- | 702.50a: two SPELL abilities, performed by Parun.Engine.Resolve.applyEpic. (Parun.CastSpec)
     Epic
   | -- | 702.192a: a free copy each precombat main phase (Parun.Engine.Resolve.applyParadigm).

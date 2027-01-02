@@ -67,7 +67,6 @@ section 6 says what is out of scope and why.
 | Barce, Friend Finder | UNK | Not yet | Partner given to any other legend of one color or fewer, and a dead legend that takes the place of ONE of your commanders | #16705 |
 | Baron Von Count | ULST, UST | Not yet | A counter at a numeral, and which numerals a spell's text holds | #16689 |
 | Bat- | UND | Not yet | Augment: a card combined with a host | #16624 |
-| Bear with Set's Mechanic | CMB1, CMB2 | Not yet | Aggressive, an additional combat phase after the first where only creatures with aggressive attack, added only if you control one as the first ends | #16663 |
 | Better Than One | ULST, UST | Impossible | People outside the game |  |
 | B.F.M. (Big Furry Monster) | UGL | Not yet | Two cards cast together as one spell and one 99/99 permanent | #16669 |
 | Bicycle Elemental | PF26 | Impossible | Whether letters spell a word, which the players settle |  |
@@ -115,7 +114,6 @@ section 6 says what is out of scope and why.
 | Chaos Orb | 2ED, 30A, CED, CEI, LEA, LEB, O90P | Not yet | A flip that can miss, and the permanent it lands on | #250 |
 | Chaos Wrap | HHO | Impossible | A physical act or object |  |
 | Charm School | UGL | Impossible | A physical act or object |  |
-| Chatzuk, Mighty Guitarist | MB2 | Not yet | A trigger on creatures attacking in a band, reading the band | #16673 |
 | Cheap Ass | UNH | Impossible | ½ generic mana in a cost, and ½ toughness; every amount is a finite whole number |  |
 | Cheatyface | UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Cheer | HHO | Impossible | What a player says, does, knows or is |  |
@@ -496,7 +494,6 @@ section 6 says what is out of scope and why.
 | Refreshing Elixir | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Remodel | UNH | Not yet | A card's artist | #16625 |
 | Retto, Family Racer | UNK | Impossible | What a player says, does, knows or is (a phrase said aloud) |  |
-| Reverse Ninja | UNK | Not yet | Ustujnin, entering the battlefield blocking the creature that the returned blocker was blocking | #16727 |
 | Rhino- | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Richard Garfield, Ph.D. | P30M, ULST, UND, UNH | Not yet | A spell cast as another card of the same mana cost | #16507 |
 | Rift | CMB1, CMB2 | Not yet | A card put into the opening hand before the draw, for one fewer card | #16678 |
@@ -512,7 +509,6 @@ section 6 says what is out of scope and why.
 | Rod of Spanking | UNH | Impossible | What a player says, does, knows or is |  |
 | Royal Booster | OUNK | Impossible | A booster pack opened as a deck the monarch draws from |  |
 | Ruff, Underdog Champ | CMB1, CMB2 | Not yet | Whether you have lost a game this match, and errata making Hound mean Dog once it is revealed | #16678 |
-| Rule with an Even Hand | MB2 | Not yet | No attack with an odd number of creatures | #16691 |
 | "Rumors of My Death . . ." | UST | Not yet | Watermarks | #16689 |
 | Runed Terror | MB2 | Impossible | Players take their phases in turn, so several turns are under way at once |  |
 | Sacrifice Play | UST | Impossible | People outside the game |  |

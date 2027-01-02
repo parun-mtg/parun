@@ -3547,6 +3547,7 @@ keywordPayloadFilters keyword = case keyword of
   -- flashback's and entwine's may.
   Keyword.Morph (Morph.MkMorph cost _) -> costFilters cost
   -- CR 702.22: plain banding names no quality, so it filters nothing.
+  Keyword.Aggressive -> []
   Keyword.Banding -> []
   -- CR 702.22b's quality.
   Keyword.BandsWithOther quality -> [quality]
@@ -3887,6 +3888,7 @@ keywordPayloadFilters keyword = case keyword of
   -- shape.
   Keyword.Transmute cost -> costFilters cost
   Keyword.Transfigure cost -> costFilters cost
+  Keyword.Ustujnin cost -> costFilters cost
   -- CR 702.146a's and CR 702.180a's payloads are whole Costs too. Harmonize's
   -- tap and its criterion are NOT here: rule 702.180a's "tapping up to one
   -- untapped creature you control" is the RULE's own words, written into the
@@ -4743,6 +4745,7 @@ triggerConditionFilters triggerCondition =
                   pure (AttackCount.filter count)
               )
               <> foldMap (frame Unframed . conditionFilters) (DeclarationTrigger.while t)
+          AttackTrigger.Banded count -> unframed [AttackCount.filter count]
           AttackTrigger.Unblocked t -> unframed [UnblockedTrigger.creature t]
         -- CR 509.3 names a quality of the creature that blocks or becomes blocked
         -- (Venom's "enchanted creature", CR 701.54c's "your Ring-bearer") and of the
@@ -5460,6 +5463,7 @@ combatRestrictionFilters restriction =
         CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless affected alongside _ condition _) -> affectedSet affected <> unframed (Maybe.maybeToList alongside) <> foldMap conditionFilters condition
         CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless affected alongside _ condition _) -> affectedSet affected <> unframed (Maybe.maybeToList alongside) <> foldMap conditionFilters condition
         CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless _ _ condition) -> foldMap conditionFilters condition
+        CombatRestriction.CantAttackOddly _ -> []
         -- The attackers a per-attacker bound counts against are an Affected, and
         -- the bound a Quantity (Tromokratis counts creatures).
         CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit _ attackers counting condition) -> quantityFilters limit <> foldMap affectedSet attackers <> foldMap affectedSet counting <> foldMap conditionFilters condition
