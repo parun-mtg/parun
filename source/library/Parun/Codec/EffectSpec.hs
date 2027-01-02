@@ -51,6 +51,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer.Type
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
@@ -78,6 +79,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CommanderChange as CommanderChange
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -244,7 +246,6 @@ import qualified Parun.Types.PreventAllDamage as PreventAllDamage
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
-import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
@@ -1045,25 +1046,25 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 2) card plain Nothing you False False Nothing Nothing False [] False))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 2) card plain Nothing you False False Nothing Nothing False [] False False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Goblin Piker\"}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain (Just slot) you False False Nothing Nothing False [] False))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain (Just slot) you False False Nothing Nothing False [] False False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Goblin Piker\",\"slot\":\"token\"}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 2) card attacking Nothing you False False Nothing Nothing False [] False))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 2) card attacking Nothing you False False Nothing Nothing False [] False False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Goblin Piker\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}}}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card attacking (Just slot) you False False Nothing Nothing False [] False))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card attacking (Just slot) you False False Nothing Nothing False [] False False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Goblin Piker\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}},\"slot\":\"token\"}} "
     -- CR 111.2's creator, the one key of the three that is not a card's own
     -- name: Rampage of the Clans writes the controller of the permanent the
@@ -1072,7 +1073,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain Nothing (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "victim"))) False False Nothing Nothing False [] False))
+      (Effect.Create (Create.MkCreate (Quantity.Literal 1) card plain Nothing (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "victim"))) False False Nothing Nothing False [] False False))
       " {\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Goblin Piker\",\"creator\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"victim\"}}}} "
   -- The count elided at one and the destination stated, which is what "conjure a
   -- card named Ornithopter into your hand" prints.
@@ -2363,13 +2364,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.MakePlotted (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "foretold"))))
       )
       "MakeForetold and MakePlotted of the same slot encode differently"
-  Spec.it s "PromoteToCommander" $
+  Spec.it s "ChangeCommander" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))) True))
-      " {\"type\":\"PromoteToCommander\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"chosen\"},\"only\":true}} "
+      (Effect.ChangeCommander (ChangeCommander.MkChangeCommander (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))) CommanderChange.Ends))
+      " {\"type\":\"ChangeCommander\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"chosen\"},\"change\":\"Ends\"}} "
   Spec.it s "ResetCommanderTax" $
     CommonSpec.assertJsonCodec
       s

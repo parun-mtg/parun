@@ -161,6 +161,7 @@ import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CausingEntry as CausingEntry
+import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -199,6 +200,7 @@ import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CommanderChange as CommanderChange
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Compares as Compares
@@ -547,7 +549,6 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as PC
-import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
@@ -1039,7 +1040,7 @@ objectRefPositions =
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaCost (plantedRef "cl")))), [plantedRef "cl"]),
-        ("promote-to-commander", Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (plantedRef "pc") False), [plantedRef "pc"]),
+        ("change-commander", Effect.ChangeCommander (ChangeCommander.MkChangeCommander (plantedRef "pc") CommanderChange.Joins), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (plantedRef "cd") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cd"]),
@@ -1099,7 +1100,7 @@ playerRefPositions =
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.EachMatching (Filter.Type.And [])) (plantedPlayer "cd")), [plantedPlayer "cd"]),
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
-        ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False [] False), [plantedPlayer "cr"]),
+        ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False [] False False), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing), [plantedPlayer "ccp"]),
         ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") (Just (plantedPlayer "co")) []), [plantedPlayer "cj", plantedPlayer "co"]),
         ("create-emblem", Effect.CreateEmblem (CreateEmblem.MkCreateEmblem () (plantedPlayer "ce")), [plantedPlayer "ce"]),
@@ -4170,6 +4171,7 @@ objectRefFilters ref = case ref of
     HiddenZone.Library -> unframed (Foldable.toList f)
   -- Static Discharge's "cards you own named Static Discharge".
   ObjectRef.EachCard f -> unframed [f]
+  ObjectRef.EachCommander _ -> refFilters ref
   -- The Convincing General's "your creatures and creature cards everywhere".
   ObjectRef.EachAnywhere f -> unframed [f]
   -- Hoarding Dragon's "the exiled card" usually holds none: CR 607.2a's set is
@@ -6293,7 +6295,7 @@ effectFilters effect = case effect of
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.PromoteToCommander x -> frame SourceHostFramed (objectRefFilters (PromoteToCommander.objects x))
+  Effect.ChangeCommander x -> frame SourceHostFramed (objectRefFilters (ChangeCommander.objects x))
   Effect.MakeForetold x -> frame SourceHostFramed (objectRefFilters (MakeForetold.cards x))
   Effect.MakeWarped ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.DoesNotUntapNext payload -> frame SourceHostFramed (objectRefFilters (DoesNotUntapNext.ref payload))
@@ -7136,7 +7138,7 @@ mintingSpell mint face =
 
 -- CR 111.1: "create a token", the token being `face`.
 createToken :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (oneFaced face) EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False)
+createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (oneFaced face) EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False False)
 
 -- "Conjure a card named ... into your hand", the card being `face`.
 conjureCard :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
@@ -9524,7 +9526,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.activatedAbilities =
                 [ oneEffectActivated
                     (costOf [])
-                    (Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) tokenLiar EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False))
+                    (Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) tokenLiar EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False False))
                 ]
             }
     Spec.assertEqWith s "no printing writes the key" (fmap (S.nameOf . Printing.card) offenders) []
@@ -9569,7 +9571,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace doomedTraveler))
       ) of
       [token] -> do
@@ -9589,7 +9591,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace inkshield))
       ) of
       [token] -> do
@@ -9605,7 +9607,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace tomb))
       ) of
       [token] -> do
@@ -9875,13 +9877,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         onEveryFace f card = card {Card.Type.faces = fmap f (Card.Type.faces card)}
         -- The graft on the minted TOKEN, on every face of it.
         armToken effect = case effect of
-          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _ _ _ _) -> Effect.Create (Create.MkCreate quantity (onEveryFace arm token) riders slot creator False False Nothing Nothing False [] False)
+          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _ _ _ _ _) -> Effect.Create (Create.MkCreate quantity (onEveryFace arm token) riders slot creator False False Nothing Nothing False [] False False)
           other -> other
         -- The same, on the BACK face of a two-faced token whose front is clean.
         armBackFace effect = case effect of
-          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _ _ _ _) ->
+          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _ _ _ _ _) ->
             let front = NonEmpty.head (Card.Type.faces token)
-             in Effect.Create (Create.MkCreate quantity (token {Card.Type.faces = front :| [arm front]}) riders slot creator False False Nothing Nothing False [] False)
+             in Effect.Create (Create.MkCreate quantity (token {Card.Type.faces = front :| [arm front]}) riders slot creator False False Nothing Nothing False [] False False)
           other -> other
         -- The same, on a minted EMBLEM in place of the token.
         armEmblem effect = case effect of

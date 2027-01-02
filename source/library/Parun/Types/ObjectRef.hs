@@ -21,6 +21,7 @@ import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
@@ -47,6 +48,8 @@ data ObjectRef
     EachCardInHiddenZone EachCardInHiddenZone.EachCardInHiddenZone
   | -- | CR 108.2: every card the filter matches, in every zone at once, never a token or a copy.
     EachCard (Filter.Filter Keyword.Keyword)
+  | -- | CR 903.3: each commander of the players named, in every zone, phased out or a token included.
+    EachCommander PlayerRef.PlayerRef
   | -- | CR 109.1: every object matching the filter, in every zone at once, and each that comes to later.
     --
     -- Written in a Face.gameStartActions alone (Parun.EffectLintSpec): what a

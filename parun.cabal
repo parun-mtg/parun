@@ -459,6 +459,8 @@ library
     Parun.Codec.CausingEntrySpec
     Parun.Codec.CeilingSpan
     Parun.Codec.CeilingSpanSpec
+    Parun.Codec.ChangeCommander
+    Parun.Codec.ChangeCommanderSpec
     Parun.Codec.ChangeCount
     Parun.Codec.ChangeCountSpec
     Parun.Codec.ChangeMode
@@ -575,6 +577,8 @@ library
     Parun.Codec.CombatStepSpec
     Parun.Codec.Combine
     Parun.Codec.CombineSpec
+    Parun.Codec.CommanderChange
+    Parun.Codec.CommanderChangeSpec
     Parun.Codec.CommanderColors
     Parun.Codec.CommanderColorsSpec
     Parun.Codec.CommanderLife
@@ -1803,8 +1807,6 @@ library
     Parun.Codec.ProhibitSpec
     Parun.Codec.ProjectedCharacteristics
     Parun.Codec.ProjectedCharacteristicsSpec
-    Parun.Codec.PromoteToCommander
-    Parun.Codec.PromoteToCommanderSpec
     Parun.Codec.Protection
     Parun.Codec.ProtectionSpec
     Parun.Codec.Prototype
@@ -3273,6 +3275,7 @@ library
     Parun.Types.CausedBy
     Parun.Types.CausingEntry
     Parun.Types.CeilingSpan
+    Parun.Types.ChangeCommander
     Parun.Types.ChangeCount
     Parun.Types.ChangeMode
     Parun.Types.ChangeTargets
@@ -3341,6 +3344,7 @@ library
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
     Parun.Types.Combine
+    Parun.Types.CommanderChange
     Parun.Types.CommanderColors
     Parun.Types.CommanderLife
     Parun.Types.CommandZoneDecision
@@ -4133,7 +4137,6 @@ library
     Parun.Types.ProhibitedCost
     Parun.Types.Prohibition
     Parun.Types.ProjectedCharacteristics
-    Parun.Types.PromoteToCommander
     Parun.Types.Prompt
     Parun.Types.PromptKind
     Parun.Types.ProposedEvent

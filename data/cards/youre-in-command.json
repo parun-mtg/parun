@@ -30,13 +30,13 @@
                     }
                   },
                   {
-                    "type": "PromoteToCommander",
+                    "type": "ChangeCommander",
                     "value": {
+                      "change": "Replaces",
                       "objects": {
                         "type": "InSlot",
                         "value": "target"
-                      },
-                      "only": true
+                      }
                     }
                   }
                 ]

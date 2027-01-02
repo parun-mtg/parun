@@ -45,6 +45,7 @@ codec cardCodec abilityCodec =
       <*> Fields.defaulted "individually" False Common.boolean Create.individually
       <*> Fields.defaulted "also" [] (Common.list (CreatePart.codec cardCodec)) Create.also
       <*> Fields.defaulted "named" False Common.boolean Create.named
+      <*> Fields.defaulted "alsoCommander" False Common.boolean Create.alsoCommander
 
 printable :: Create.Create card ability -> Either Text.Text (Create.Create card ability)
 printable create =
@@ -55,6 +56,7 @@ printable create =
         | Create.investigate create = refused "investigate"
         | Create.individually create = refused "individually"
         | Create.named create = refused "named"
+        | Create.alsoCommander create = refused "alsoCommander"
         | Maybe.isJust (Create.die create) = refused "die"
         | Maybe.isJust (Create.triggeredAbilitiesOf create) = refused "triggeredAbilitiesOf"
         | not (Foldable.null (EntryRiders.characteristics (Create.riders create))) = refused "characteristics"

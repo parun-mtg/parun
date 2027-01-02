@@ -32,8 +32,7 @@ barred :: GameSettings.GameSettings -> Face.Face card -> Bool
 barred settings face = Face.anteOnly face && not (GameSettings.ante settings)
 
 -- | CR 108.3: the cards an object is, a merged or melded permanent (CR 731.2,
--- 701.42a) being several. A token, an emblem and a copy carry no identity, so
--- are none.
+-- 701.42a) being several. A token, an emblem and a copy are none.
 cardsOf :: Object.Object -> [(PrintingId.PrintingId, CardIdentity.CardIdentity)]
 cardsOf = fmap snd . ownedCardsOf
 
@@ -42,7 +41,10 @@ ownedCardsOf :: Object.Object -> [(PlayerId.PlayerId, (PrintingId.PrintingId, Ca
 ownedCardsOf obj =
   let components = Game.componentsOf (Object.source obj)
    in if Seq.null components
-        then fmap ((,) (Object.owner obj)) . Maybe.maybeToList $ ((,) <$> Game.printingIdOfSource (Object.source obj) <*> Object.identity obj)
+        then do
+          -- A token that is a commander has an identity too.
+          Monad.guard (Game.sourceIsCard (Object.source obj))
+          fmap ((,) (Object.owner obj)) . Maybe.maybeToList $ ((,) <$> Game.printingIdOfSource (Object.source obj) <*> Object.identity obj)
         else do
           Just card <- fmap Game.cardOfComponent (Foldable.toList components)
           Just identity <- [ComponentCard.identity card]

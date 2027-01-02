@@ -1,0 +1,226 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Master Chef",
+            "label": "chef"
+          }
+        ],
+        "command": [
+          {
+            "card": "The Tale of Jimothy",
+            "commander": true,
+            "label": "tale"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alicelib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "m1"
+          },
+          {
+            "card": "Swamp",
+            "label": "m2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Doom Blade",
+            "label": "blade"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "boblib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "The Tale of Jimothy, cast as alice's commander, makes Jimothy one as he is created, so Master Chef has him enter with a counter; he dies with no offer of the command zone, being no card (CR 903.9a)",
+  "final": [
+    {
+      "Count": {
+        "card": "Jimothy",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Jimothy",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "The Tale of Jimothy",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Destroyed and not dealt lethal damage: the token is then in the graveyard as state-based actions are next checked, when a card would be offered.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$f1"
+          ],
+          "object": "$tale"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 1,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "Jimothy"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Jimothy",
+          "power": 3,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m1",
+            "$m2"
+          ],
+          "object": "$blade"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

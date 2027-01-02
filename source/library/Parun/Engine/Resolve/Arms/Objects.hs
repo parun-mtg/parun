@@ -22,6 +22,7 @@ import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
@@ -228,7 +229,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 create :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Create.Create Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator linked investigate die lenders individually _ madeUp) = do
+create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator linked investigate die lenders individually _ madeUp commanding) = do
   gs <- State.get
   -- CR 111.3: every triggered ability of each object `lenders` names is written
   -- into the token's text off the pre-effect board (CR 608.2h), so the
@@ -303,7 +304,7 @@ create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator
       -- queen-allenal-adds-one-soldier-to-bestial-menace-s-three-kinds). The
       -- tap state (CR 110.5b) and counters (CR 122.6) go through the funnel, so
       -- a counter replacement reaches them.
-      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks (Resolution.resolving resolution) gs)
+      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks (Resolution.resolving resolution) gs) (commanding && Commander.isCommanderOf creating (Resolution.source resolution) gs)
     -- CR 701.16a: each Clue is one investigate by its creator, in APNAP order.
     -- No scenario sees the count past the first: MTGJSON's cards reading
     -- "whenever you investigate" or "investigated" (2026-12-04) are Erdwal
@@ -624,7 +625,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
             case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
               Nothing -> pure []
               -- CR 508.4 / 509.4.
-              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks (Resolution.resolving resolution) gs))
+              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks (Resolution.resolving resolution) gs) False)
     _ -> pure []
   -- CR 607.2c: the source's later abilities mean this token.
   Monad.when linked (State.modify' (\g -> Foldable.foldr (Common.linkEntrant (Resolution.resolving resolution) (Resolution.source resolution)) g minted))
