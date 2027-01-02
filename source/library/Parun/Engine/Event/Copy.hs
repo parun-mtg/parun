@@ -17,6 +17,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Choice as Choice
 import qualified Parun.Engine.Event.Delayed as Delayed
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
@@ -176,7 +177,9 @@ becomeCopyAs batch candidate asCopy oid = do
               holds = Condition.holds (Projection.fullView hypothetical) (Replacement.candidateContext hypothetical framing) hypothetical copier
               applies clause = Foldable.all holds (CopyClause.condition clause)
               held = filter applies clauses
-              stamped = stampWith (foldMap CopyClause.exceptions held)
+          -- CR 614.12a: chosen as it enters, once it is known what is copied.
+          settled <- traverse (Choice.settleChosenColors controller oid) (foldMap CopyClause.exceptions held)
+          let stamped = stampWith settled
           State.modify' $ \g -> case AsCopy.duration asCopy of
             Nothing -> case AsCopy.recipient asCopy of
               CopyRecipient.ThisObject -> stampOnto stamped g

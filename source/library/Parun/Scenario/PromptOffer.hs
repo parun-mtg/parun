@@ -321,6 +321,18 @@ offerOf namer gs prompt = case prompt of
               )
               <> [Nothing]
           )
+  -- CR 706.2: the results in roll order, each given each number, then none; a
+  -- number by the characteristic it is, or null for a stored result.
+  Prompt.SwapDieRoll _ _ source results numbers ->
+    let pairs = (,) <$> zip [0 ..] (NonEmpty.toList results) <*> zip [0 ..] (NonEmpty.toList numbers)
+        entry ((_, result), (_, (measure, number))) = fields [("result", R.Number result), ("number", R.Number number), ("of", maybe R.Null (Reply.encode (Reply.viaCodec Codec.Measure.codec) namer) measure)]
+     in choosing
+          namer
+          prompt
+          "options"
+          Nothing
+          ([("source", object namer source), ("results", R.Array (fmap R.Number (NonEmpty.toList results))), ("entries", R.Array (fmap entry pairs))] <> thrownBeside namer gs)
+          (fmap (\((index, _), (which, _)) -> Just (index, which)) pairs <> [Nothing])
   -- CR 101.4b: what earlier seats answered to the same "may".
   Prompt.ChooseOptional _ _ source _ _ earlier -> fields [("source", object namer source), ("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.viaCodec Codec.OptionalDecision.codec))) namer earlier)]
   Prompt.ChooseGuess _ _ source proposition -> fields [("source", object namer source), ("proposition", Reply.encode (Reply.viaCodec (Codec.Filter.codec Codec.Keyword.codec)) namer proposition)]

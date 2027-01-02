@@ -29,6 +29,7 @@ import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mulligan as Mulligan
@@ -1235,6 +1236,26 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     Spec.assertEqWith s "the main game turned up alice's Academy" (cardNames (Planechase.faceUp before) before) ["Academy at Tolaria West"]
     Spec.assertEqWith s "CR 730.2a the subgame turned up a plane from the communal deck" (fmap (Foldable.length . Planechase.faceUp) (Maybe.listToMaybe (reverse subStates))) (Just 1)
     Spec.assertEqWith s "CR 730.5a both are back in the communal deck" (List.sort (cardNames (Planechase.deckOf S.alice after) after)) ["Tazeem", "The Caldaia"]
+
+  -- CR 730.5a names cards that began the subgame in a supplementary deck. A
+  -- plane and a scheme an effect made there, which no card represents
+  -- (ConjureDestination.Command), began it in none and come back in none.
+  Spec.it s "CR 730.5a a plane and a scheme made in the subgame join no deck of the main game" $ do
+    academy <- S.printingOf s registry "Academy at Tolaria West"
+    pools <- S.printingOf s registry "Pools of Becoming"
+    look <- S.printingOf s registry "Look Skyward and Despair"
+    useful <- S.printingOf s registry "Make Yourself Useful"
+    board <- supplementaryBoard s registry (\d -> d {Deck.sideDecks = Map.fromList [(SideDeck.Planar, Map.singleton academy 1), (SideDeck.Scheme, Map.singleton look 1)]}) id
+    before <- withShahrazad s registry board
+    let (_, asks) = State.runState (Engine.runGameAsked recordAsked before Engine.priorityLoop) []
+    case fmap (\(_, g, _) -> g) (filter (\(depth, _, _) -> depth == 1) asks) of
+      [] -> Spec.assertBool s False "a subgame was played"
+      sub : _ -> do
+        let made = S.runPure S.identityAnswer sub (Foldable.for_ [pools, useful] (Event.makeFaceUp S.alice . Printing.card))
+            after = Setup.funnelBack made before
+        Spec.assertEqWith s "both are face up in the subgame" (cardNames (Planechase.faceUp made <> Archenemy.faceUp made) made) (cardNames (Planechase.faceUp sub) sub <> ["Pools of Becoming"] <> cardNames (Archenemy.faceUp sub) sub <> ["Make Yourself Useful"])
+        Spec.assertEqWith s "alice's planar deck is the Academy" (cardNames (Planechase.deckOf S.alice after) after) ["Academy at Tolaria West"]
+        Spec.assertEqWith s "and her scheme deck Look Skyward" (cardNames (Archenemy.deckOf S.alice after) after) ["Look Skyward and Despair"]
 
   -- CR 730.2a / 103.4e / 904.9 / 730.5a: the scheme deck moves into the
   -- subgame, so alice is its archenemy -- at 40 life, setting a scheme in

@@ -114,6 +114,7 @@ import qualified Parun.Types.CastOffer as CastOffer.Type
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CeilingSpan as CeilingSpan
+import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -324,6 +325,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlayAllowance as PlayAllowance
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -347,7 +349,6 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prohibit as Prohibit
-import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
@@ -1709,6 +1710,7 @@ questionOf ref = case ref of
   ObjectRef.EachCardInYourHand -> Nothing
   ObjectRef.EachCardInHiddenZone {} -> Nothing
   ObjectRef.EachCard _ -> Nothing
+  ObjectRef.EachCommander _ -> Nothing
   ObjectRef.EachAnywhere _ -> Nothing
   ObjectRef.EachCardInExiledPile _ -> Nothing
   ObjectRef.EachCardEncodedOnSource {} -> Nothing
@@ -2054,7 +2056,7 @@ effectObjectRefs effect =
         Effect.Pair ref -> [([OnePermanent], ref)]
         Effect.GrantLookAtExiled grant -> read_ [GrantLookAtExiled.cards grant]
         Effect.MakePlotted ref -> read_ [ref]
-        Effect.PromoteToCommander x -> read_ [PromoteToCommander.objects x]
+        Effect.ChangeCommander x -> read_ [ChangeCommander.objects x]
         Effect.MakeForetold x -> read_ [MakeForetold.cards x]
         Effect.MakeWarped ref -> read_ [ref]
         Effect.DoesNotUntapNext payload -> read_ [DoesNotUntapNext.ref payload]
@@ -2588,7 +2590,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- record to keep one field off one opcode would duplicate the other two.
   Spec.it s "no Create carries CR 712.11a's transformed entry rider" $ do
     let creates effect = case effect of
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> EntryRiders.transformed riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> EntryRiders.transformed riders
           _ -> False
         moves effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.transformed riders
@@ -2754,7 +2756,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded _)) -> Maybe.isJust mDiscarded
           _ -> False
         bindsTokens effect = case effect of
-          Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _) -> Maybe.isJust mSlot
+          Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _ _) -> Maybe.isJust mSlot
           _ -> False
         exiledSlot = SlotName.MkSlotName (Text.pack "exiled")
         destroyedSlot = SlotName.MkSlotName (Text.pack "destroyed")
@@ -2823,12 +2825,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 False
                 []
                 False
+                False
             )
         victimSlot = SlotName.MkSlotName (Text.pack "victim")
         discarding = Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (PlayerRef.InSlot victimSlot) (Quantity.Type.Literal 1) (Just destroyedSlot) False))
         -- CR 701.9b's chooser, capped at `n` cards of a hand at one seat.
         choosing n = Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (PlayerRef.Relative PlayerRelation.You) (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.HasCardType CardType.Creature) (Just (Quantity.Type.Literal n))) (Just destroyedSlot)))
-        minting n = Effect.Create (Create.MkCreate (Quantity.Type.Literal n) (CardSpec.oneFaced (CardSpec.vanillaFace "Soldier" (CardSpec.spellLine CardType.Creature Set.empty []))) EntryRiders.defaultValue (Just destroyedSlot) (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False)
+        minting n = Effect.Create (Create.MkCreate (Quantity.Type.Literal n) (CardSpec.oneFaced (CardSpec.vanillaFace "Soldier" (CardSpec.spellLine CardType.Creature Set.empty []))) EntryRiders.defaultValue (Just destroyedSlot) (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False False)
     -- Half the rejected shape is in the pool: Act on Impulse binds a group. No
     -- card in data/cards/ pairs one with a singular read of the same slot, so the
     -- REJECTING direction is proven against a hand-built pair rather than by a
@@ -3317,7 +3320,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any riders . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has an exile permission carrying a rider"
     Spec.assertEqWith s "a permission outside exile carries no exile-only rider" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the lint itself catches keywords and a land play's or per-type budget on a permission outside exile" $ do
-    let bare zone = GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.Type.And [])) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] zone (Filter.Type.And [])
+    let bare zone = GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.Type.And [])) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] zone (Filter.Type.And []) PlayPermissionOrigin.Granted
         keyworded zone = (bare zone) {GrantPlayFromExile.keywords = [Keyword.Undaunted]}
         budgeted zone = (bare zone) {GrantPlayFromExile.upTo = Just (PlayAllowance.Plays 1)}
         castOnly grant = grant {GrantPlayFromExile.verb = PermissionVerb.Cast}
@@ -3559,7 +3562,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (CardSpec.vanillaFace "Nightmare" (CardSpec.spellLine CardType.Creature Set.empty []))
               { Face.spell = oneEffectSpell [reading]
               }
-        creating = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) token EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False)
+        creating = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) token EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False False)
         collided = (CardSpec.vanillaFace "Collided" CardSpec.instantLine) {Face.spell = oneEffectSpell [creating, reading]}
     Spec.assertBool s (Set.member victim (mintedOwn creating)) "the minted face does carry the predicate"
     Spec.assertBool s (Set.member victim (viaFilters collided)) "a minted face cancels its own effect's position and not another effect's"
@@ -3572,7 +3575,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no effect exiles face down anywhere but exile" $ do
     let offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> EntryRiders.exiledFaceDown riders && zone /= Zone.Exile
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> EntryRiders.exiledFaceDown riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> EntryRiders.exiledFaceDown riders
           _ -> False
         hides effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.exiledFaceDown riders
@@ -3939,7 +3942,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders) && zone /= Zone.Battlefield
           _ -> False
         creates effect = case effect of
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders)
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders)
           _ -> False
         moves effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders)
@@ -3971,7 +3974,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> (specified riders || chosenAmong riders) && zone /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> chosenAmong riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> chosenAmong riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ original riders _ _ _ _ _) -> case (EntryRiders.attachedTo riders, original) of
             (Nothing, _) -> False
             (Just (EntryHost.Specified _), _) -> False
@@ -3986,7 +3989,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> specified riders
           _ -> False
         creates effect = case effect of
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> specified riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> specified riders
           _ -> False
         moves effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> chosenAmong riders
@@ -4141,7 +4144,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no effect enters face down anywhere but the battlefield" $ do
     let offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders) && zone /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders)
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders)
           _ -> False
         entersFaceDown effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders)
@@ -4159,7 +4162,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "only a move onto the battlefield enters flipped" $ do
     let offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> EntryRiders.flipped riders && zone /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> EntryRiders.flipped riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> EntryRiders.flipped riders
           _ -> False
         flips effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.flipped riders
@@ -4173,7 +4176,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "only a move onto the battlefield notes a card" $ do
     let offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> EntryRiders.noted riders && zone /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> EntryRiders.noted riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> EntryRiders.noted riders
           _ -> False
         notes effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.noted riders
@@ -4187,7 +4190,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "only a move onto the battlefield enters with a slot's counters" $ do
     let offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.countersOf riders) && zone /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.countersOf riders)
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.countersOf riders)
           _ -> False
         copies effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.countersOf riders)
@@ -4202,7 +4205,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "only a move onto the battlefield enters tapped on a condition" $ do
     let offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.tappedIf riders) && zone /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.tappedIf riders)
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.tappedIf riders)
           _ -> False
         conditions effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.tappedIf riders)
@@ -4216,7 +4219,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "only a move onto the battlefield admits an instant or sorcery" $ do
     let offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> EntryRiders.admitsInstantOrSorcery riders && zone /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> EntryRiders.admitsInstantOrSorcery riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> EntryRiders.admitsInstantOrSorcery riders
           _ -> False
         admits effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.admitsInstantOrSorcery riders
@@ -4253,10 +4256,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Modification.ChosenSubtype _ ChangeMode.Replace SubtypeFamily.CreatureType -> True
           _ -> False
         offends effect = case effect of
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> not (Foldable.all defines (EntryRiders.characteristics riders))
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> not (Foldable.all defines (EntryRiders.characteristics riders))
           _ -> False
         carries effect = case effect of
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> not (Seq.null (EntryRiders.characteristics riders))
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> not (Seq.null (EntryRiders.characteristics riders))
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     -- Guards against a vacuous sweep: Riptide Replicator prints one.
@@ -4309,7 +4312,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no Create or CreateCopy conditions an entry counter on the entrant" $ do
     let gated riders = Foldable.any (Maybe.isJust . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
         offends effect = case effect of
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> gated riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> gated riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> gated riders
           _ -> False
         doctored = EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.MkEntryCounter CounterKind.PlusOnePlusOne (Just (Filter.Type.HasCardType CardType.Creature))) (Quantity.Type.Literal 1)}
@@ -4387,7 +4390,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         offends effect = case effect of
           Effect.MoveToZone move -> divided effect && MoveToZone.zone move /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> divides riders
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> divides riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> divides riders
           Effect.Meld (Meld.MkMeld _ _ riders) -> divides riders
           _ -> False
@@ -4402,7 +4405,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a division rides a move onto the battlefield" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offends . effectsOf) pool)) []
   Spec.it s "no Create names an instructed player in its entry rider" $ do
     let offends effect = case effect of
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _) -> EntryRiders.under riders /= EntryRiders.under EntryRiders.defaultValue && EntryRiders.under riders /= EntryController.Stated Nothing
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> EntryRiders.under riders /= EntryRiders.under EntryRiders.defaultValue && EntryRiders.under riders /= EntryController.Stated Nothing
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "a token's controller is its creator" (fmap (S.nameOf . Printing.card) offenders) []
@@ -5575,6 +5578,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList restated)}
     Spec.assertBool s (not (CardSpec.anyFace ownPowerToughnessOffends (Printing.card geometry))) "the real Applied Geometry is accepted"
     Spec.assertBool s (ownPowerToughnessOffends planted) "a token copy taking its own power and toughness is rejected"
+  -- CR 707.9b, swept over the pool. See chosenColorsOffend.
+  Spec.it s "CR 707.9b no card has a player choose a copy's colors outside an entry" $ do
+    let offenders = fmap fst (filter (Foldable.any chosenColorsOffend . snd) pool)
+    Spec.assertEqWith s "chosen colors sit only on an entering copy" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: Applied Geometry's token with chosen colors.
+  Spec.it s "the lint itself catches chosen colors on a token copy" $ do
+    geometry <- S.printingOf s registry "Applied Geometry"
+    let recolored = do
+          Effect.CreateCopy e <- Foldable.concatMap CardSpec.cardAuthoredEffects (Card.Type.faces (Printing.card geometry))
+          pure (Effect.CreateCopy e {CreateCopy.exceptions = [CopyException.ChooseColors ChangeMode.InAddition]})
+        planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList recolored)}
+    Spec.assertBool s (not (CardSpec.anyFace chosenColorsOffend (Printing.card geometry))) "the real Applied Geometry is accepted"
+    Spec.assertBool s (chosenColorsOffend planted) "a token copy with chosen colors is rejected"
   -- CR 607.2h, swept over the pool. See thisWayOffends.
   Spec.it s "CR 607.2h no card writes a \"when you do\" its one permission does not answer" $ do
     let offenders = fmap fst (filter (Foldable.any thisWayOffends . snd) pool)
@@ -6499,6 +6515,20 @@ ownPowerToughnessOffends card =
         _ -> False
    in Foldable.any offends (CardSpec.cardAuthoredEffects card)
 
+-- Unprinted: a resolving copy effect whose colors a player chooses, which only
+-- Parun.Engine.Event.Copy.becomeCopyAs asks for.
+chosenColorsOffend :: (CardSpec.Surveyable a) => a -> Bool
+chosenColorsOffend card =
+  let chosen exception = case exception of
+        CopyException.ChooseColors _ -> True
+        _ -> False
+      offends effect = case effect of
+        Effect.CreateCopy e -> Foldable.any chosen (CreateCopy.exceptions e)
+        Effect.CopyStackObject e -> Foldable.any chosen (CopyStackObject.exceptions e)
+        Effect.BecomeCopy e -> Foldable.any chosen (BecomeCopy.exceptions e)
+        _ -> False
+   in Foldable.any offends (CardSpec.cardAuthoredEffects card)
+
 -- CR 611.2a: Duration.UntilUsed arms Expiry.WhenUsed, which only
 -- Parun.Engine.PlayerEffect's spending functions end early, on a stored player
 -- effect castUse, manaCostUse or adaptUse answers for, and a delayed trigger's
@@ -6771,6 +6801,7 @@ movesAtMostOne ref = case ref of
   ObjectRef.EachCardInYourHand -> False
   ObjectRef.EachCardInHiddenZone {} -> False
   ObjectRef.EachCard _ -> False
+  ObjectRef.EachCommander _ -> False
   ObjectRef.EachAnywhere _ -> False
   -- CR 607.3 is what makes this one plural even where the card's own
   -- words are singular: an ability referring to "the exiled card" whose
@@ -7069,7 +7100,7 @@ boundPlurally effect = case effect of
   -- effect created whatever the printed count says, so CR 614.16 makes
   -- a literal one plural too -- a doubler, or Queen Allenal of Ruadach
   -- appending a Soldier.
-  Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _) -> Maybe.maybeToList mSlot
+  Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _ _) -> Maybe.maybeToList mSlot
   -- Create's arm and Create's test: Resolve.bindObjects binds both.
   Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _) -> Maybe.maybeToList mSlot
   -- CR 701.36a's copy, through the same Resolve.bindObjects.

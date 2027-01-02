@@ -30,7 +30,7 @@ spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
     CommonSpec.assertCodec
       s
       CastOffer.codec
-      CastOffer.MkCastOffer {CastOffer.transformed = True, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing}
+      CastOffer.MkCastOffer {CastOffer.transformed = True, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}
       " {\"transformed\":true,\"withoutPayingManaCost\":true} "
   Spec.it s "MkCastOffer, an ordinary cast omits both keys" $
     CommonSpec.assertCodec
@@ -45,13 +45,13 @@ spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
     CommonSpec.assertCodec
       s
       CastOffer.codec
-      CastOffer.MkCastOffer {CastOffer.transformed = True, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing}
+      CastOffer.MkCastOffer {CastOffer.transformed = True, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}
       " {\"transformed\":true} "
   Spec.it s "MkCastOffer, free alone" $
     CommonSpec.assertCodec
       s
       CastOffer.codec
-      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing}
+      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}
       " {\"withoutPayingManaCost\":true} "
   -- CR 702.94a's own offer: the alternative cost STATED, which is the rider
   -- withoutPayingManaCost cannot express -- miracle pays something.
@@ -59,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
     CommonSpec.assertCodec
       s
       CastOffer.codec
-      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (InsteadCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)])) [])), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing}
+      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (InsteadCost.Stated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)])) [])), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}
       " {\"payingInstead\":{\"type\":\"Stated\",\"value\":{\"mana\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}]}}} "
   -- Amped Raptor's offer: a cost known only once the half is.
   Spec.it s "MkCastOffer, the mana value paid as energy" $
@@ -75,7 +75,7 @@ spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
     CommonSpec.assertCodec
       s
       CastOffer.codec
-      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AnyType, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing}
+      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AnyType, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}
       " {\"spending\":\"AnyType\"} "
   -- CR 702.85a's second condition, which no cost rider can express: it narrows
   -- which HALF the offer reaches rather than what is paid for it.
@@ -83,7 +83,7 @@ spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
     CommonSpec.assertCodec
       s
       CastOffer.codec
-      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Just (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.OfSource Measure.ManaValue))), CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing}
+      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Just (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.OfSource Measure.ManaValue))), CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}
       " {\"withoutPayingManaCost\":true,\"restriction\":{\"type\":\"Measures\",\"value\":{\"measure\":\"ManaValue\",\"comparison\":\"LessThan\",\"operand\":{\"type\":\"OfSource\",\"value\":\"ManaValue\"}}}} "
   -- Illusionary Mask's offer: face down, turning face up before the events
   -- the set names, and only a card the activation's mana could pay for.
@@ -91,7 +91,7 @@ spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
     CommonSpec.assertCodec
       s
       CastOffer.codec
-      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Just (Set.singleton TurnUpEvent.BecomesTapped), CastOffer.payableFromSpent = True, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing}
+      CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Just (Set.singleton TurnUpEvent.BecomesTapped), CastOffer.payableFromSpent = True, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False}
       " {\"withoutPayingManaCost\":true,\"faceDown\":[\"BecomesTapped\"],\"payableFromSpent\":true} "
   -- God-Eternal Kefnet's "that copy costs {2} less to cast".
   Spec.it s "MkCastOffer, a reduction" $
@@ -114,3 +114,10 @@ spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
       CastOffer.codec
       CastOffer.defaultValue {CastOffer.withoutPayingManaCost = True, CastOffer.x = Just 3}
       " {\"withoutPayingManaCost\":true,\"x\":3} "
+  -- Niv-Mizzet's Diary's "It can't cause you to take extra turns."
+  Spec.it s "MkCastOffer, no extra turns" $
+    CommonSpec.assertCodec
+      s
+      CastOffer.codec
+      CastOffer.defaultValue {CastOffer.withoutExtraTurns = True}
+      " {\"withoutExtraTurns\":true} "

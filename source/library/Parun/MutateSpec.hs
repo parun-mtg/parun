@@ -319,7 +319,7 @@ spec s registry = Spec.describe s "Mutate" $ do
         -- The fixture facts, after it: the permanent really was a merge of a
         -- card and a token under one printing, and CR 903.9b's offer
         -- really was accepted.
-        Spec.assertEqWith s "setup: the components were a card and a token under one printing" (fmap (Foldable.toList . Game.componentsOf . Object.source) (Game.lookupObject oid board)) (Just [MergeComponent.OfCard (ComponentCard.MkComponentCard pid (Game.lookupObject oid base >>= Object.identity) Nothing Nothing), MergeComponent.OfToken pid])
+        Spec.assertEqWith s "setup: the components were a card and a token under one printing" (fmap (Foldable.toList . Game.componentsOf . Object.source) (Game.lookupObject oid board)) (Just [MergeComponent.OfCard (ComponentCard.MkComponentCard pid (Game.lookupObject oid base >>= Object.identity) Nothing Nothing), MergeComponent.OfToken pid Nothing])
         Spec.assertEqWith s "setup: the merged permanent left the battlefield" (Game.lookupObject oid after) Nothing
   -- CR 731.3b over CR 731.3e's split: two Cubwardens under a Cat token are both
   -- exiled by bob's Leyline of the Void, so bob, its controller, orders their
@@ -506,7 +506,7 @@ asMergeOfCardAndToken oid pid gs =
   gs
     { GameState.objects =
         Map.adjust
-          (\o -> o {Object.source = Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (Game.componentCardOf o pid) :| [MergeComponent.OfToken pid]))})
+          (\o -> o {Object.source = Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (Game.componentCardOf o pid) :| [MergeComponent.OfToken pid Nothing]))})
           oid
           (GameState.objects gs)
     }

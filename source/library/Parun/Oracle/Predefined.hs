@@ -84,6 +84,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Piling as Piling
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -292,7 +293,8 @@ playExiled =
         GrantPlayFromExile.upTo = Nothing,
         GrantPlayFromExile.keywords = [],
         GrantPlayFromExile.zone = GrantZone.Exile,
-        GrantPlayFromExile.matching = Filter.And []
+        GrantPlayFromExile.matching = Filter.And [],
+        GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
       }
 fetch =
   Effect.Search

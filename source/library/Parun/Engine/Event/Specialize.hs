@@ -90,7 +90,7 @@ specialized form snapshot oid object gs =
                 shown
                   { ShownComponent.component = case ShownComponent.component shown of
                       MergeComponent.OfCard card -> MergeComponent.OfCard (became card)
-                      MergeComponent.OfToken _ -> MergeComponent.OfToken form
+                      MergeComponent.OfToken _ identity -> MergeComponent.OfToken form identity
                       MergeComponent.OfMeld meld -> MergeComponent.OfMeld (melded meld),
                     ShownComponent.face = Nothing
                   }
