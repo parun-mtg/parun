@@ -114,7 +114,6 @@ section 6 says what is out of scope and why.
 | Catch of the Day | MB2 | Not yet | A triggered ability picked as it enters that copies as part of the card (its ruling) | #16673 |
 | Censorship | UGL | Impossible | What a player says, does, knows or is |  |
 | Centrifuge | UNF | Not yet | Each player draws from the library of the player to their right, so a hand holds a card that is not its owner's (its rulings) | #16689 |
-| Champion of the Hareish | MB2 | Not yet | A buddy list, creature types a player keeps for the game | #16673 |
 | Chandra's Dragonmech | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Chaos Confetti | UGL | Impossible | A physical act or object |  |
 | Chaos Orb | 2ED, 30A, CED, CEI, LEA, LEB, O90P | Not yet | A flip that can miss, and the permanent it lands on | #250 |
@@ -706,8 +705,6 @@ section 6 says what is out of scope and why.
 | The Inspector Inspector | UNK | Not yet | Entering as a copy of a card of the reference | #16731 |
 | The Judge of Height | UNK | Not yet | A count of creatures by the sum of toughness and mana value | #16731 |
 | The Kami Knight | UNK | Not yet | Whatever an Equipment gives its wearer, given to others too, and creatures that can't be goaded | #16731 |
-| The Keeper of Dark Pacts | UNK | Not yet | A number doubled for the rest of the game by an ability of any object of the name | #16731 |
-| The Keeper of Favorite Cards | UNK | Not yet | A list of card names a player keeps for the rest of the game | #16731 |
 | The Keeper of Kaldra | UNK | Not yet | Three companions gained during the game | #16731 |
 | The Kinnan Hirer | UNK | Not yet | An ability of another permanent activated by an effect | #16731 |
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |

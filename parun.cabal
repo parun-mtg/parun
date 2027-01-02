@@ -902,8 +902,6 @@ library
     Parun.Codec.DraftBoosterSpec
     Parun.Codec.DraftNote
     Parun.Codec.DraftNoteSpec
-    Parun.Codec.DraftNoteTally
-    Parun.Codec.DraftNoteTallySpec
     Parun.Codec.Draw
     Parun.Codec.DrawCountR
     Parun.Codec.DrawCountRewrite
@@ -1217,6 +1215,8 @@ library
     Parun.Codec.KeepOneOfTopSpec
     Parun.Codec.KeptDrawUnrevealed
     Parun.Codec.KeptDrawUnrevealedSpec
+    Parun.Codec.KeptNote
+    Parun.Codec.KeptNoteSpec
     Parun.Codec.Keyword
     Parun.Codec.KeywordCost
     Parun.Codec.KeywordCostPart
@@ -1503,8 +1503,14 @@ library
     Parun.Codec.NoteFoldSpec
     Parun.Codec.NoteKind
     Parun.Codec.NoteKindSpec
+    Parun.Codec.NoteList
+    Parun.Codec.NoteListSpec
+    Parun.Codec.NotePeriod
+    Parun.Codec.NotePeriodSpec
     Parun.Codec.NoteReading
     Parun.Codec.NoteReadingSpec
+    Parun.Codec.NoteTally
+    Parun.Codec.NoteTallySpec
     Parun.Codec.NumberClass
     Parun.Codec.NumberClassSpec
     Parun.Codec.NumberFloor
@@ -2549,6 +2555,7 @@ library
     Parun.Engine.MoveDuration
     Parun.Engine.Mulligan
     Parun.Engine.NameWords
+    Parun.Engine.NoteList
     Parun.Engine.ObjectIds
     Parun.Engine.ObjectRestriction
     Parun.Engine.Offered
@@ -3519,7 +3526,6 @@ library
     Parun.Types.DraftAbility
     Parun.Types.DraftBooster
     Parun.Types.DraftNote
-    Parun.Types.DraftNoteTally
     Parun.Types.Draw
     Parun.Types.DrawCountR
     Parun.Types.DrawCountRewrite
@@ -3716,6 +3722,7 @@ library
     Parun.Types.JoinedAttack
     Parun.Types.KeepOneOfTop
     Parun.Types.KeptDrawUnrevealed
+    Parun.Types.KeptNote
     Parun.Types.Key
     Parun.Types.Keyword
     Parun.Types.KeywordCost
@@ -3907,7 +3914,10 @@ library
     Parun.Types.Noted
     Parun.Types.NoteFold
     Parun.Types.NoteKind
+    Parun.Types.NoteList
+    Parun.Types.NotePeriod
     Parun.Types.NoteReading
+    Parun.Types.NoteTally
     Parun.Types.NumberClass
     Parun.Types.NumberFloor
     Parun.Types.NumberGuess

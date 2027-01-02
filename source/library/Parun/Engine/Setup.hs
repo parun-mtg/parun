@@ -188,6 +188,7 @@ gameWith settings order =
               Player.completedDungeonNames = Set.empty,
               -- CR 905.2b: createDeck's to fill.
               Player.draftNotes = Map.empty,
+              Player.gameNotes = Map.empty,
               -- CR 103.2a: createDeck's to fill.
               Player.startingDeck = Map.empty,
               Player.startingCards = Set.empty,
@@ -1054,9 +1055,10 @@ resetPlayers settings seats stated lifeModifier players =
               -- CR 103.2d: the new game draws again. Player.stickerSheets is
               -- NOT reset, for Player.dungeons' reason.
               --
-              -- Player.draftNotes is NOT reset either
+              -- Nor is Player.draftNotes, unlike Player.gameNotes
               -- (docs/decisions/whether-a-restart-or-a-subgame-keeps-what-was-noted-during-the-draft.md).
-              Player.chosenStickerSheets = Set.empty
+              Player.chosenStickerSheets = Set.empty,
+              Player.gameNotes = Map.empty
             }
         Status.Departed _ -> player
    in Map.mapWithKey reset players

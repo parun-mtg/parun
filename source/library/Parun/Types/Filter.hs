@@ -48,6 +48,7 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -191,8 +192,8 @@ data Filter keyword
     ControllerRelatesToBound PlayerRelation.PlayerRelation Hop.Hop SlotName.SlotName
   | -- | CR 201.4: it has a name this chooser chose for the source this resolution (CR 608.2c).
     HasChosenName NameChooser.NameChooser
-  | -- | CR 905.2b: its name, colour or creature type was noted by the perspective for such cards.
-    Noted CardName.CardName
+  | -- | CR 905.2b: its name, colour or creature type is on this list of the perspective's notes.
+    Noted NoteList.NoteList
   | -- | CR 105.2 / 607.2d: it has the colour the source chose, or one Shares reads off the anchor.
     HasChosenColor (Maybe (Anchor.Anchor (Filter keyword)))
   | -- | CR 205.3: it has a subtype the source chose, as the reading says; False where none is.

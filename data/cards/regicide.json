@@ -40,7 +40,9 @@
               "target": {
                 "filter": {
                   "type": "Noted",
-                  "value": "Regicide"
+                  "value": {
+                    "card": "Regicide"
+                  }
                 },
                 "pool": {
                   "type": "Creatures"

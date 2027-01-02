@@ -387,6 +387,7 @@ import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
@@ -4382,7 +4383,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.Recorded _ _ -> []
   Quantity.Type.CommanderColors _ -> []
   Quantity.Type.CompletedDungeon {} -> []
-  Quantity.Type.DraftNotes {} -> []
+  Quantity.Type.NoteTally {} -> []
   Quantity.Type.EnteredThisTurn -> []
   Quantity.Type.PlaneswalkedTo _ -> []
   Quantity.Type.EnteredFrom _ -> []
@@ -6024,6 +6025,10 @@ effectFilters effect = case effect of
   Effect.ExileHandThenDraw -> []
   Effect.Note (NoteKind.Number quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Note NoteKind.ManaSpent -> []
+  Effect.Note (NoteKind.InGame _ note) -> case note of
+    KeptNote.Number quantity -> frame Unframed (quantityFilters quantity)
+    KeptNote.ChosenName -> []
+    KeptNote.CreatureTypeOf _ -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)

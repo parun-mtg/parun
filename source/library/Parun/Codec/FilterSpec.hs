@@ -73,6 +73,8 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.NoteList as NoteList
+import qualified Parun.Types.NotePeriod as NotePeriod
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairedAction as PairedAction
@@ -485,8 +487,8 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.Noted (CardName.MkCardName (Text.pack "Regicide")))
-      " {\"type\":\"Noted\",\"value\":\"Regicide\"} "
+      (Filter.Noted (NoteList.MkNoteList (CardName.MkCardName (Text.pack "Regicide")) NotePeriod.Draft))
+      " {\"type\":\"Noted\",\"value\":{\"card\":\"Regicide\"}} "
   Spec.it s "HasChosenSubtype" $
     CommonSpec.assertCodec
       s
