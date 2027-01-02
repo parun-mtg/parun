@@ -171,6 +171,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Venture {} -> Set.empty
         Effect.ExileHandThenDraw -> Set.empty
         Effect.Note {} -> Set.empty
+        Effect.MarkTracker {} -> Set.empty
         Effect.PlayerSacrifices {} -> Set.empty
         Effect.Vote {} -> Set.empty
         Effect.Bid {} -> Set.empty

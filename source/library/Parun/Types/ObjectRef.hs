@@ -88,7 +88,7 @@ data ObjectRef
     ChosenCardInHand ChosenCardInHand.ChosenCardInHand
   | -- | CR 608.2d: a card chosen out of the group a slot holds.
     ChosenCardFromAmong ChosenCardFromAmong.ChosenCardFromAmong
-  | -- | CR 608.2c: every card in the group a slot holds that the filter matches.
+  | -- | CR 608.2c: every card in the group a slot holds that the filter matches, or the first.
     EachCardFromAmong EachCardFromAmong.EachCardFromAmong
   | -- | CR 701.20a / 701.9b: cards drawn at random from the hidden zones named.
     RandomCard RandomCard.RandomCard

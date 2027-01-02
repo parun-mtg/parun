@@ -386,7 +386,7 @@ noSideboard :: Deck.Deck -> [Violation.Violation]
 noSideboard deck =
   let companion = Foldable.any (Foldable.any isCompanion . Face.keywordSet . Card.combined . Printing.card) (Map.keys (Deck.sideboard deck))
       isCompanion keyword = case keyword of
-        Keyword.Companion _ -> True
+        Keyword.Companion {} -> True
         _ -> False
    in sideboardAtMost (if companion then 1 else 0) deck
 

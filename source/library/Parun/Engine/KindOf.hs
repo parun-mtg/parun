@@ -162,6 +162,7 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseLibraryEnd {} -> PromptKind.ChooseLibraryEnd
   Prompt.ArrangeLibraryArrivals {} -> PromptKind.ArrangeLibraryArrivals
   Prompt.ArrangeLibraryCards {} -> PromptKind.ArrangeLibraryCards
+  Prompt.ArrangeHandCards {} -> PromptKind.ArrangeHandCards
   Prompt.ArrangeGraveyardCards {} -> PromptKind.ArrangeGraveyardCards
   Prompt.ChooseModes {} -> PromptKind.ChooseModes
   Prompt.ChooseCopyTarget {} -> PromptKind.ChooseCopyTarget

@@ -100,7 +100,6 @@ import qualified Parun.Engine.WaitingPeriod as WaitingPeriod
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -3555,10 +3554,10 @@ settlingThisAbility resolving gs armed =
   let carried source = case source of
         Source.OfTrigger t ->
           let ability = TriggeredAbilitySource.ability t
-           in Source.OfTrigger t {TriggeredAbilitySource.ability = ability {TriggeredAbility.modal = modalCarryingDelayed (TriggeredAbility.name ability) (TriggeredAbilitySource.delayed t) (TriggeredAbility.modal ability)}}
+           in Source.OfTrigger t {TriggeredAbilitySource.ability = ability {TriggeredAbility.modal = Projection.modalCarryingDelayed (TriggeredAbility.name ability) (TriggeredAbilitySource.delayed t) (TriggeredAbility.modal ability)}}
         Source.OfAbility a ->
           let ability = ActivatedAbilitySource.ability a
-           in Source.OfAbility a {ActivatedAbilitySource.ability = ability {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name ability) (ActivatedAbilitySource.delayed a) (ActivatedAbility.modal ability)}}
+           in Source.OfAbility a {ActivatedAbilitySource.ability = ability {ActivatedAbility.modal = Projection.modalCarryingDelayed (ActivatedAbility.name ability) (ActivatedAbilitySource.delayed a) (ActivatedAbility.modal ability)}}
         _ -> source
       settledException exception = case exception of
         CopyException.GainThisAbility -> maybe exception CopyException.GainAbility (thisAbilitySource resolving gs >>= Projection.thisAbility . carried)
@@ -4264,6 +4263,7 @@ effectIsImpossible asked resolution gs effect =
           GuessSubject.Permanent among _ _ -> choosesFromNothing (ObjectRef.ChosenPermanents (guessedAmong among (Guess.guesser guess)))
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False
+        Effect.MarkTracker {} -> False
         Effect.Proliferate {} -> False
         Effect.Rethrow -> False
         Effect.RerollStoredResults _ -> False
@@ -4458,7 +4458,7 @@ kindsCanCross gs from to becoming kinds =
         MovedKinds.EveryOfKind wanted -> Map.member wanted onFrom
         MovedKinds.AnyNumberOfKind wanted -> Map.member wanted onFrom
         MovedKinds.EachAbsentKind ->
-          let onTo = Map.filter (> 0) (maybe Map.empty Object.counters (Game.lookupObject to gs))
+          let onTo = Map.filter (> 0) (Projection.countersOn to gs)
            in not (Map.null (Map.withoutKeys onFrom (Map.keysSet onTo)))
         MovedKinds.Every -> not (Map.null onFrom)
         MovedKinds.Chosen _ -> not (Map.null onFrom)
@@ -4522,7 +4522,7 @@ proliferateOnce source controller = do
 
 -- CR 122.1: the kinds of counter on a permanent, and on a player, in `gs`.
 objectKinds :: GameState.GameState -> ObjectId.ObjectId -> [CounterKind.CounterKind Keyword.Type.Keyword]
-objectKinds gs oid = foldMap (Map.keys . Map.filter (> 0) . Object.counters) (Game.lookupObject oid gs)
+objectKinds gs oid = Map.keys (Map.filter (> 0) (Projection.countersOn oid gs))
 
 playerKinds :: GameState.GameState -> PlayerId.PlayerId -> [PlayerCounterKind.PlayerCounterKind]
 playerKinds gs pid = foldMap (Map.keys . Map.filter (> 0) . Player.counters) (Map.lookup pid (GameState.players gs))
@@ -4649,7 +4649,7 @@ expandGrant resolution gs modification = case modification of
               LentCards.Bound -> (Slots.matchingFromAmong resolution gs among (boundObjects resolution gs), \oid -> Projection.lenderWithLastKnown (Game.castCardOf oid gs) gs)
               _ -> (Slots.battlefieldMatching resolution gs among, \oid -> Projection.project oid gs)
             named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom (Resolution.resolving resolution) (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
-            withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) (Projection.delayedSnapshotOf oid gs) (ActivatedAbility.modal a)}
+            withDelayed oid a = a {ActivatedAbility.modal = Projection.modalCarryingDelayed (ActivatedAbility.name a) (Projection.delayedSnapshotOf oid gs) (ActivatedAbility.modal a)}
             lent oid =
               let pc = lenderOf oid
                   abilities = filter (Projection.lendsKind only loyalty) (Projection.intrinsicManaAbilitiesOf pc <> PC.activatedAbilities pc)
@@ -4665,23 +4665,12 @@ sharedByBackup :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Bi
 sharedByBackup source bindings above gs =
   let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics source gs) (Binding.placedSourceCopyOf bindings))
       printedAbove keyword = Set.member keyword above
-      activatedCarrying a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) declared (ActivatedAbility.modal a)}
-      declared = Projection.delayedSnapshotOf source gs
-      triggeredCarrying t = t {TriggeredAbility.modal = modalCarryingDelayed (TriggeredAbility.name t) declared (TriggeredAbility.modal t)}
       granted keyword count
         | Keyword.familyOf keyword == Just KeywordFamily.Backup = []
         | printedAbove keyword = []
         | otherwise = List.genericReplicate count (Modification.GainKeyword keyword)
    in Foldable.concatMap (uncurry granted) (Map.toAscList (PC.keywords pc))
-        <> fmap (Modification.GainAbility . GrantedAbility.Activated . activatedCarrying) (PC.activatedAbilities pc)
-        <> fmap (Modification.GainAbility . GrantedAbility.Triggered . triggeredCarrying) (PC.triggeredAbilities pc)
-        <> fmap (Modification.GainAbility . GrantedAbility.Static) (PC.staticAbilities pc)
-        <> ( do
-               Monad.guard (PC.ruleAbilities pc /= mempty)
-               [Modification.GainAbility (GrantedAbility.Rules (PC.ruleAbilities pc))]
-           )
-        <> fmap (Modification.GainAbility . GrantedAbility.Replacement) (PC.replacementEffects pc)
-        <> fmap (Modification.GainAbility . GrantedAbility.Player) (PC.playerAbilities pc)
+        <> Projection.abilityGrants (Projection.delayedSnapshotOf source gs) (PC.activatedAbilities pc) (PC.triggeredAbilities pc) (PC.staticAbilities pc) (PC.ruleAbilities pc) (PC.replacementEffects pc) (PC.playerAbilities pc)
         <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (CastingCosts.costReductions (PC.castingCosts pc))
 
 -- Every object the resolution's slots name.
@@ -4693,11 +4682,6 @@ boundObjects resolution gs = Set.toAscList (Slots.effectTargetObjects (Binding.r
 keywordsNamed :: KeywordDesignator.KeywordDesignator Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId] -> [Keyword.Type.Keyword]
 keywordsNamed designator gs =
   filter (Keyword.designates designator) . Set.toAscList . foldMap (\oid -> Map.keysSet (PC.keywords (Projection.projectWithLastKnown Map.empty oid gs)))
-
--- CR 603.7 / 613.1f: `modal` with each delayed ability it arms by name carried
--- as the ability named `reader` among `delayed` means it (Projection.carryingDelayed).
-modalCarryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-modalCarryingDelayed reader delayed = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . Projection.carryingDelayed reader delayed}
 
 -- CR 614.12: the other permanents that entered in the same event as `oid` (CR
 -- 608.2f), which its entry's replacement effects do not see (Ixidron's ruling,

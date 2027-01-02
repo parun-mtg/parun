@@ -130,14 +130,15 @@ matchesPrinted predicate source pid gs =
   let context = Projection.sourceContext gs (Just pid) source
    in \view -> Filter.matches context view predicate
 
--- `eligible`, whoever is to see the cards.
+-- `eligible`, whoever is to see the cards. None in a Commander game (CR 903.11),
+-- into which no wish brings a card: the one effect that does is a permission
+-- (`offerOwned`).
 admissible :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
-admissible predicate source pid gs =
-  -- CR 903.11: no effect in the pool specifically brings a card into a
-  -- Commander game, so a wish brings in nothing there. One that does
-  -- (Playtest Wish) needs a classification on its payload, and still meets
-  -- `commanderAdmits`.
-  if Commander.isCommanderGame gs then [] else ownedOutside (not . barredCard gs) predicate source pid gs
+admissible predicate source pid gs = if Commander.isCommanderGame gs then [] else bringable predicate source pid gs
+
+-- `admissible` in any game.
+bringable :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
+bringable predicate source pid gs = ownedOutside (not . barredCard gs) predicate source pid gs
 
 -- A card no effect brings into the game: a conspiracy (CR 315.3), a
 -- nontraditional card (CR 108.5), or an ante card (CR 407.3).
@@ -616,8 +617,8 @@ standIn mint pid printingId card gs =
 -- CR 400.11 / 601.3: as `pid` is asked for a priority action, one `standIn` for
 -- each printing in their sideboard pool and, in a subgame, each main-game card
 -- of theirs (CR 730.4), where a CastFrom permission opens their cards outside
--- the game. `eligible` admits the cards, so a Commander game offers none (CR
--- 903.11).
+-- the game (PlayerEffect.opensOutside). In a Commander game each meets CR
+-- 903.11a (`commanderAdmits`).
 --
 -- Only `pid` is shown them, so their ids are Game.freshHiddenId's: the next
 -- object every seat sees takes the id it would have, however many printings
@@ -653,7 +654,7 @@ offerOwned pid gs0 =
       hasNone = Map.null (maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))) && Map.null (GameState.outsideObjects gs)
    in case if hasNone then [] else PlayerEffect.outsideGrants pid gs of
         [] -> gs
-        source : _ -> Foldable.foldl' offer gs (eligible (Filter.Type.And []) source pid gs)
+        source : _ -> Foldable.foldl' offer gs (if seesOutside pid gs then filter (\card -> commanderAdmits pid card gs) (bringable (Filter.Type.And []) source pid gs) else [])
 
 -- CR 400.11: `discardOutsideFinds`, sparing one stand-in.
 keepOutsideFind :: Maybe ObjectId.ObjectId -> GameState.GameState -> GameState.GameState

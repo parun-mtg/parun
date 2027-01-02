@@ -1090,14 +1090,16 @@ processDamage settle events = do
       -- because Object.counters is Natural, and destroying nothing (CR 120.5):
       -- CR 704.5i and CR 704.5v are what read the 0.
       --
-      -- Modification.LoyaltyIsToughness's loyalty is toughness, so the loss
-      -- lowers that instead, Event.removeCountersPure's redirect.
+      -- A loyalty that is toughness is lowered there instead, and one that counts
+      -- permanents owes a sacrifice (Modification.LoyaltyIs), as in
+      -- Event.removeCountersPure.
       removeCounters g (oid, kind, n)
         | n > 0 && Event.loyaltyAsToughness oid kind g = Event.moveToughness oid (negate (toInteger n)) g
         | otherwise =
             let have obj = Map.findWithDefault 0 kind (Object.counters obj)
                 strip obj = obj {Object.counters = Map.insert kind (Natural.minusSaturating (have obj) n) (Object.counters obj)}
-             in g {GameState.objects = Map.adjust strip oid (GameState.objects g)}
+                stripped = g {GameState.objects = Map.adjust strip oid (GameState.objects g)}
+             in if n == 0 then stripped else Maybe.fromMaybe stripped (Event.oweLoyalty oid kind (negate (toInteger (min n (Projection.counterCount kind oid g)))) g)
       -- CR 120.3e's mark. CR 120.3c's and CR 120.3h's counters are
       -- `counterLosses` below, so a permanent that is both a creature and a
       -- planeswalker takes the mark AND loses loyalty counters from one event.
@@ -1193,7 +1195,7 @@ processDamage settle events = do
       -- events, so the record describes what actually came off past
       -- removeCounters' floor.
       permanentHit ev = Recipient.objectOf (DamageEvent.target ev)
-      countersOn kind oid gs = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
+      countersOn = Projection.counterCount
       -- CR 120.3h: each event's source's controller, by the card type that earned
       -- the removal (`counterLossOf`'s own events).
       takersOf cardType oid = Set.fromList (Maybe.mapMaybe (\ev -> Projection.controllerWithLastKnown (DamageEvent.source ev) board) (lossesTo cardType oid))

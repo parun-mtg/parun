@@ -9,6 +9,8 @@ data PermanentAction
     Evolve
   | -- | CR 702.140d: a mutating creature spell merged with it.
     Mutate
+  | -- | In no CR rule: a card with augment was combined with it.
+    Augment
   | -- | CR 702.149c: only when the training ability put one or more counters.
     Train
   | -- | CR 701.43a: its exert was paid (CR 701.43d); a second exert is a second act (CR 701.43b).

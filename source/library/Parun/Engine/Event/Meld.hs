@@ -52,6 +52,8 @@ import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
@@ -130,7 +132,14 @@ combine settle controller victims tapState = do
           back (oid, _, _) = Copy.facedSnapshot oid (Game.withFaceTurned oid gs)
           values = fold front
           components cards = Source.OfMerge (NonEmpty.zipWith (\card side -> ShownComponent.MkShownComponent (MergeComponent.OfCard card) (shown side) Facing.FaceUp) cards sides)
-      enterAsOne settle controller owner (Object.zone object) (fmap (\(oid, pid, _) -> (oid, pid)) sides) components (Binding.setMergeCopy values (fold back) Nothing values) tapState
+          augmenting = case sides of
+            one :| [other] -> Projection.augments (front one) (front other) || Projection.augments (front other) (front one)
+            _ -> False
+      entered <- enterAsOne settle controller owner (Object.zone object) (fmap (\(oid, pid, _) -> (oid, pid)) sides) components (Binding.setMergeCopy values (fold back) Nothing values) tapState
+      -- docs/decisions/what-augmenting-a-creature-is.md
+      Monad.when augmenting . Foldable.for_ entered $ \new ->
+        State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Augment new Nothing Nothing [controller] Nothing)))
+      pure entered
 
 -- "That card becomes this creature's back face and that back face has
 -- nightbound": `joining`, a card off the battlefield, becomes part of `host`,

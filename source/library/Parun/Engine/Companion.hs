@@ -31,7 +31,9 @@ import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.Companion as Companion
 import qualified Parun.Types.CompanionCondition as CompanionCondition
+import qualified Parun.Types.CompanionUse as CompanionUse
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
@@ -42,10 +44,13 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.PaymentSubject as PaymentSubject
+import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -71,10 +76,14 @@ conditionOf printingId gs = do
 
 -- conditionOf, of a card in no game.
 conditionOn :: Card.Type.Card -> Maybe (CompanionCondition.CompanionCondition Keyword.Keyword)
-conditionOn card =
+conditionOn = fmap snd . abilityOn
+
+-- The companion ability a card prints.
+abilityOn :: Card.Type.Card -> Maybe (CompanionUse.CompanionUse, CompanionCondition.CompanionCondition Keyword.Keyword)
+abilityOn card =
   Maybe.listToMaybe
     ( Maybe.mapMaybe
-        (\keyword -> case keyword of Keyword.Companion predicate -> Just predicate; _ -> Nothing)
+        (\keyword -> case keyword of Keyword.Companion use predicate -> Just (use, predicate); _ -> Nothing)
         (Foldable.toList (Face.keywordSet (Game.resolveFaceFor Nothing card)))
     )
 
@@ -189,28 +198,73 @@ reveal pid = do
               Map.adjust (\p -> p {Player.companions = foldMap (Seq.singleton . ofCard False) chosen}) pid (GameState.players gs)
           }
 
--- CR 116.2g. The rule leaves implicit that the card is still outside the game: a
--- wish (CR 400.11b) spends the same pool entry or outside object. In a Commander
--- game CR 903.11a's limits apply to the card's coming in
+-- CR 702.139a: the player's companions whose ability lets them do `use` with
+-- the card, each once. One an effect made is always out there, and is for the
+-- hand. In a Commander game CR 903.11a's limits apply to the card's coming in
 -- (Event.commanderAdmits, CR 702.139d), not to the reveal.
+usable :: CompanionUse.CompanionUse -> PlayerId.PlayerId -> GameState.GameState -> [Companion.Companion]
+usable use pid gs =
+  let printingOf card = case card of
+        OutsideCard.InPool printingId -> Just printingId
+        OutsideCard.InAnotherGame outerId -> OutsideObject.printing <$> Map.lookup outerId (GameState.outsideObjects gs)
+      useOf companion
+        | Companion.made companion = Just CompanionUse.PutIntoHand
+        | otherwise = do
+            printingId <- printingOf (Companion.card companion)
+            card <- Game.cardOfPrinting printingId gs
+            fst <$> abilityOn card
+      open companion =
+        not (Companion.taken companion)
+          && useOf companion == Just use
+          && (Companion.made companion || stillOutside pid (Companion.card companion) gs)
+          && Event.commanderAdmits pid (Companion.card companion) gs
+   in filter open (Foldable.toList (foldMap Player.companions (Map.lookup pid (GameState.players gs))))
+
+-- CR 702.139a: the player has used this companion, which they do once.
+markTaken :: Companion.Companion -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+markTaken companion pid gs =
+  let taking x = if x == companion then x {Companion.taken = True} else x
+   in gs {GameState.players = Map.adjust (\p -> p {Player.companions = fmap taking (Player.companions p)}) pid (GameState.players gs)}
+
+-- CR 601.3 / 702.139a: as `pid` is asked for a priority action, a companion they
+-- may cast from outside the game stands in as an object holding that permission,
+-- the same object Event.offerOutside stood in where another permission opens the
+-- card too. The cast under it is `markCast`.
+-- docs/decisions/what-old-companion-lets-its-player-do.md
+offer :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+offer pid before =
+  let standing gs companion =
+        let card = Companion.card companion
+            finds = GameState.outsideFinds gs
+            (stand, stood) = case filter (\oid -> Map.lookup oid finds == Just card) (Game.standInsOf pid gs) of
+              oid : _ -> (Just oid, gs)
+              [] -> Event.standInLone pid card gs
+            permission oid = (ExilePlayPermission.defaultValue pid oid) {ExilePlayPermission.verb = PermissionVerb.Cast}
+            permitted oid = stood {GameState.objects = Map.adjust (\o -> o {Object.playPermissions = [permission oid]}) oid (GameState.objects stood)}
+         in maybe gs permitted stand
+   in Foldable.foldl' standing before (usable CompanionUse.Cast pid before)
+
+-- CR 702.139a: `pid` cast the stand-in `oid` under `offer`'s permission, asked
+-- of the state `before` the cast.
+markCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
+markCast pid oid before gs =
+  let cast companion = Just (Companion.card companion) == Map.lookup oid (GameState.outsideFinds before)
+   in maybe gs (\companion -> markTaken companion pid gs) (Foldable.find cast (usable CompanionUse.Cast pid before))
+
+-- CR 116.2g. The rule leaves implicit that the card is still outside the game: a
+-- wish (CR 400.11b) spends the same pool entry or outside object.
 --
 -- Cost.canPay and NOT Cost.total's CR 601.2f adjustments, a special action
 -- being neither a cast nor an activation. The PRIORITY clause has no
 -- conjunct: legalActions is asked only of the priority holder.
---
--- Each companion once. One an effect made is always out there.
 takeable :: PlayerId.PlayerId -> GameState.GameState -> [Companion.Companion]
 takeable pid gs =
-  let open companion =
-        not (Companion.taken companion)
-          && (Companion.made companion || stillOutside pid (Companion.card companion) gs)
-          && Event.commanderAdmits pid (Companion.card companion) gs
-   in case filter open (Foldable.toList (foldMap Player.companions (Map.lookup pid (GameState.players gs)))) of
-        offered@(_ : _)
-          | Turn.sorcerySpeedWindow pid gs
-              && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs ->
-              offered
-        _ -> []
+  case usable CompanionUse.PutIntoHand pid gs of
+    offered@(_ : _)
+      | Turn.sorcerySpeedWindow pid gs
+          && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs ->
+          offered
+    _ -> []
 
 -- CR 702.139a: a companion not yet taken.
 ofCard :: Bool -> OutsideCard.OutsideCard -> Companion.Companion
@@ -250,8 +304,4 @@ take perform pid card = do
       case card of
         OutsideCard.InPool printingId | Companion.made companion -> Event.bringMade arrival pid printingId
         _ -> Monad.void (Event.bringChosen arrival False pid [card])
-      State.modify' $ \gs ->
-        gs
-          { GameState.players =
-              Map.adjust (\p -> p {Player.companions = fmap (\x -> if x == companion then x {Companion.taken = True} else x) (Player.companions p)}) pid (GameState.players gs)
-          }
+      State.modify' (markTaken companion pid)

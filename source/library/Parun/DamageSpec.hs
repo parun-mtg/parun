@@ -502,6 +502,7 @@ lastKnownRiderSpec s registry =
                     LastKnown.host = Nothing,
                     -- CR 607.2d: nothing here chose anything.
                     LastKnown.chosen = ObjectChoices.empty,
+                    LastKnown.tracker = Map.empty,
                     LastKnown.acquisition = Acquisition.Own,
                     -- CR 508.1k / 509.1g: this board declares no combat at all.
                     LastKnown.attacking = False,

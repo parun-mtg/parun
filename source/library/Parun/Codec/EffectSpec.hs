@@ -198,6 +198,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
+import qualified Parun.Types.MarkTracker as MarkTracker
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Mill as Mill
@@ -313,6 +314,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerChoice as TriggerChoice
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
@@ -2641,6 +2643,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Designate\",\"value\":{\"designation\":\"Suspected\",\"slot\":\"self\"}} "
   -- CR 717.2a's first half. Designate's shape with a number where that has a
   -- designation tag.
+  Spec.it s "MarkTracker" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Effect.MarkTracker (MarkTracker.MkMarkTracker (TrackerPlace.Worded (Text.pack "instant")) (Quantity.Literal 1)))
+      " {\"type\":\"MarkTracker\",\"value\":{\"place\":{\"type\":\"Worded\",\"value\":\"instant\"},\"value\":{\"type\":\"Literal\",\"value\":1}}} "
   Spec.it s "SetClassLevel" $
     CommonSpec.assertJsonCodec
       s

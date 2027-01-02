@@ -1933,7 +1933,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                     Concession.Continues -> do
                       -- CR 400.11: the cards outside the game a permission
                       -- lets `p` play stand in as objects while they choose.
-                      State.modify' (Event.offerOutside p)
+                      State.modify' (Companion.offer p . Event.offerOutside p)
                       -- CR 108.1: what the menu's play-as-copy offers read.
                       Cast.learnPlayAsCopyCards p
                       offering <- State.get

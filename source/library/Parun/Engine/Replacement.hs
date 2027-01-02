@@ -5620,7 +5620,7 @@ asCounterLoss event = case event of
 -- CR 122.1: how many counters of one kind an object has, zero for one that is
 -- not there.
 countersOn :: CounterKind.CounterKind Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-countersOn kind oid gs = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
+countersOn = Projection.counterCount
 
 -- The player who would gain life and how much of the gain has survived, or
 -- Nothing when a replacement took the event outright.
