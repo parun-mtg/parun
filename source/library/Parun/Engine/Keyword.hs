@@ -44,6 +44,7 @@ import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeamMeUp as BeamMeUp
@@ -1174,7 +1175,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = const []
       }
   Keyword.Specialize spec -> mempty {KeywordExpansion.onBattlefield = perInstance [specialize spec]}
-  Keyword.Augment cost -> mempty {KeywordExpansion.fromHand = [augment cost]}
+  Keyword.Augment augmenting -> mempty {KeywordExpansion.fromHand = [augment augmenting]}
   -- The special action is Parun.Engine.Motivate's. Both halves of "can't attack or
   -- block" ask whether the creature's controller is among those who paid, so
   -- it stays motivated for a player who loses it and gets it back (Lazier
@@ -1744,18 +1745,20 @@ specialize spec =
         }
 
 -- Augment's whole ability: "[cost], Reveal this card from your hand: Combine it
--- with target host. Augment only as a sorcery."
-augment :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-augment cost =
+-- with target host. Augment only as a sorcery.", the last sentence lifted by
+-- Ninja's "You may activate this card's augment ability any time you could cast
+-- an instant."
+augment :: Augment.Augment Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+augment (Augment.MkAugment cost instantSpeed) =
   let slot = TargetSlot.required Pool.Creatures (Just (Filter.HasSupertype (Supertype.Unlisted UnlistedSupertype.Host)))
-      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget}
+      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget, Combine.origin = Nothing}
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.RevealThis]},
           ActivatedAbility.modal = Mint.oneModeTargeting (Map.singleton augmentTarget slot) (Seq.singleton effect),
           ActivatedAbility.maximumX = [],
           ActivatedAbility.definedX = Nothing,
-          ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
+          ActivatedAbility.restrictions = if instantSpeed then [] else [ActivationRestriction.SorcerySpeed],
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,

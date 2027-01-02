@@ -2112,7 +2112,7 @@ effectObjectRefs effect =
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
         Effect.Specialize into -> read_ [SpecializeInto.ref into]
-        Effect.Combine (Combine.MkCombine card host) -> read_ [card, host]
+        Effect.Combine (Combine.MkCombine card host _) -> read_ [card, host]
         Effect.BecomeProtector {} -> []
         Effect.Mentor {} -> []
         Effect.Exploit -> []

@@ -121,6 +121,7 @@ import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeamMeUp as BeamMeUp
@@ -3926,7 +3927,7 @@ keywordPayloadFilters keyword = case keyword of
   -- cost, so both halves are the card's own words.
   Keyword.Craft crafting -> costFilters (Craft.cost crafting) <> (ExileMaterials.whichObjects (Craft.materials crafting) : ExileMaterials.oneEach (Craft.materials crafting))
   Keyword.Specialize specializing -> costFilters (Specialize.cost specializing)
-  Keyword.Augment cost -> costFilters cost
+  Keyword.Augment augmenting -> costFilters (Augment.cost augmenting)
   Keyword.Motivate cost -> costFilters cost
   Keyword.Ransom cost -> costFilters cost
   -- CR 702.47a's payload is a [quality] and a Cost, both printed.
@@ -6382,7 +6383,7 @@ effectFilters effect = case effect of
   Effect.SetHalfLocked halves -> frame SourceHostFramed (objectRefFilters (SetHalfLocked.ref halves))
   Effect.CounterAndMark _ -> []
   Effect.Specialize into -> frame SourceHostFramed (objectRefFilters (SpecializeInto.ref into))
-  Effect.Combine (Combine.MkCombine card host) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
+  Effect.Combine (Combine.MkCombine card host _) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
   Effect.BecomeProtector _ -> []
   Effect.Mentor _ -> []
   Effect.Exploit -> []

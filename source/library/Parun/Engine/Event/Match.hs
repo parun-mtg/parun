@@ -800,8 +800,8 @@ removalAdmitted admits removal = case admits of
 -- Parun.LeavesTriggerSpec's "CR 603.10a an exiled Kithkin Brinefarer" cases). A
 -- Self bearer is the departing card (CR 113.6k).
 --
--- GameEvent.LeftTheGame (CR 730.4a) is admitted only where the trigger names no
--- destination (Parun.OutsideTheGameSpec's Spirit Mascot case).
+-- GameEvent.LeftTheGame (CR 730.4a, 731.2b) is admitted only where the trigger
+-- names no destination (Parun.OutsideTheGameSpec's Spirit Mascot case).
 leavesZone :: Bool -> Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
 leavesZone delayed before board atEvent gs bearer you admitsTurn t event =
   let seen revealed = case LeavesZoneTrigger.card t of
