@@ -990,7 +990,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = perInstance [fabricate n]
       }
   -- CR 702.124a: deck-construction abilities, which function before the game
-  -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
+  -- begins and mint nothing in it. Parun.Engine.Commander.Designation.designations reads them.
   Keyword.Partner -> mempty
   Keyword.PartnerText _ -> mempty
   Keyword.PartnerWith name ->
@@ -7083,7 +7083,7 @@ soulshiftX :: SlotName.SlotName
 soulshiftX = SlotName.MkSlotName (Text.pack "soulshift X")
 
 -- CR 702.124j's SECOND ability. The rule's first ability is deck construction,
--- read by Parun.Engine.Commander.designations.
+-- read by Parun.Engine.Commander.Designation.designations.
 --
 -- The searcher and the library are the SAME target slot, rule 702.124j's "their
 -- library" being the targeted player's (Parun.Types.Search.owner). The "may"
@@ -7190,7 +7190,7 @@ miracle cost =
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.additionalModes = 0, CastOffer.withoutExtraTurns = False},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
@@ -7531,6 +7531,7 @@ cascade =
                     CastOffer.reduction = 0,
                     CastOffer.additionalMana = Nothing,
                     CastOffer.x = Nothing,
+                    CastOffer.additionalModes = 0,
                     CastOffer.withoutExtraTurns = False
                   },
               OfferCast.repetition = CastRepetition.Once,
@@ -7608,6 +7609,7 @@ ripple n =
                     CastOffer.reduction = 0,
                     CastOffer.additionalMana = Nothing,
                     CastOffer.x = Nothing,
+                    CastOffer.additionalModes = 0,
                     CastOffer.withoutExtraTurns = False
                   },
               OfferCast.repetition = CastRepetition.AnyNumber,
@@ -7692,7 +7694,7 @@ suspendLastCounter keyword =
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just keyword, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just keyword, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.additionalModes = 0, CastOffer.withoutExtraTurns = False},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Play,
@@ -7755,7 +7757,7 @@ reboundUpkeep =
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just Keyword.Rebound, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just Keyword.Rebound, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.additionalModes = 0, CastOffer.withoutExtraTurns = False},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
@@ -7802,7 +7804,7 @@ cipherTrigger card =
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.additionalModes = 0, CastOffer.withoutExtraTurns = False},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
@@ -7893,7 +7895,7 @@ paradigmCopy =
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.additionalModes = 0, CastOffer.withoutExtraTurns = False},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
@@ -7934,7 +7936,7 @@ madnessCast payload =
               -- trigger's controller and the two seats coincide.
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf payload), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf payload), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.additionalModes = 0, CastOffer.withoutExtraTurns = False},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
               -- A card that is a land by its front face is played (Madlands),

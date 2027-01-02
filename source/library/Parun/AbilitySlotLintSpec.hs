@@ -182,6 +182,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -763,7 +764,7 @@ modalTrigger condition modes =
   Mint.triggerOf
     condition
     Nothing
-    (Modal.MkModal (Seq.fromList modes) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+    (Modal.MkModal (Seq.fromList modes) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
 
 -- The slots an ARMING carrier declares as targets. CR 603.7c captures from the
 -- object that armed whatever the ability mentions, so a target chosen for the
@@ -980,6 +981,19 @@ randomModesCardOffends face =
         _ -> False
    in Foldable.any (picks . Modal.selection . ActivatedAbility.modal) (Face.activatedAbilities (CardSpec.ownFace face) <> CardSpec.grantedActivatedAbilities face)
         || Foldable.any (underMay . Modal.selection) (Face.spell (CardSpec.ownFace face) : fmap TriggeredAbility.modal (Face.triggeredAbilities (CardSpec.ownFace face) <> CardSpec.grantedTriggeredAbilities face))
+
+-- Does this face print an instruction replaced by another without saying when
+-- (ChooseInstead.condition)? Only an effect makes the choice its player's
+-- (Modal.orInstead).
+unconditionedInsteadOffends :: (CardSpec.Surveyable a) => a -> Bool
+unconditionedInsteadOffends face =
+  let silent selection = case selection of
+        ModeSelection.ChooseInstead ci -> Maybe.isNothing (ChooseInstead.condition ci) || Foldable.any silent ci
+        ModeSelection.ChooseOptionally inner -> silent inner
+        _ -> False
+      triggered = fmap TriggeredAbility.modal (Face.triggeredAbilities (CardSpec.ownFace face) <> CardSpec.grantedTriggeredAbilities face)
+      activated = fmap ActivatedAbility.modal (Face.activatedAbilities (CardSpec.ownFace face) <> CardSpec.grantedActivatedAbilities face)
+   in Foldable.any (silent . Modal.selection) (Face.spell (CardSpec.ownFace face) : triggered <> activated)
 
 -- Does this mode write an apart or crowded joint check
 -- Parun.Engine.Cast.castAimable prices only up to Target.subsetBudget
@@ -1824,6 +1838,17 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no activated ability picks its modes at random" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted randomModesCardOffends . snd) pool)
     Spec.assertEqWith s "random modes are a trigger's or a spell's" (fmap (S.nameOf . Printing.card) offenders) []
+  Spec.it s "every instruction replaced by another says when" $ do
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted unconditionedInsteadOffends . snd) pool)
+    Spec.assertEqWith s "no card offers two instructions" (fmap (S.nameOf . Printing.card) offenders) []
+    mary <- S.printingOf s registry "Typhoid Mary, Fractured"
+    let face = S.combinedFace mary
+        silenced selection = case selection of
+          ModeSelection.ChooseInstead ci -> ModeSelection.ChooseInstead ci {ChooseInstead.condition = Nothing}
+          _ -> selection
+        doctored ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.selection = silenced (Modal.selection (TriggeredAbility.modal ability))}}
+    Spec.assertBool s (not (unconditionedInsteadOffends face)) "Typhoid Mary says when"
+    Spec.assertBool s (unconditionedInsteadOffends face {Face.triggeredAbilities = fmap doctored (Face.triggeredAbilities face)}) "and without it she is rejected"
   -- The lint itself, on Typhoid Mary's modes moved onto an activated ability,
   -- and put under a "you may", on its trigger and on its spell.
   Spec.it s "the lint itself catches an activated ability picking its modes at random" $ do
@@ -2685,7 +2710,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         watching permanent = (CardSpec.vanillaFace "Arming" CardSpec.instantLine) {Face.delayedAbilities = Map.singleton later (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies permanent)) [CardSpec.lintMode [] []])}
         named = watching (LeavingPermanent.Bound chosen)
         unnamed = watching LeavingPermanent.Self
-        spell face = CardSpec.modalSlotsOffend (CardSpec.armedReads face) Set.empty (Modal.MkModal (Seq.fromList arming) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+        spell face = CardSpec.modalSlotsOffend (CardSpec.armedReads face) Set.empty (Modal.MkModal (Seq.fromList arming) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty)
         triggered face = triggeredAbilityOffendsGiven (CardSpec.armedReads face) Set.empty (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) arming)
         activated face = activatedAbilityOffendsGiven (CardSpec.armedReads face) (CardSpec.modalActivated arming)
     Spec.assertEqWith s "the condition naming the slot is accepted" (fmap ($ named) [spell, triggered, activated]) [False, False, False]

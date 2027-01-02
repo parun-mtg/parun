@@ -487,7 +487,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "range" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2)))) (selections [[0], [1], [0, 1]])
     Spec.assertEqWith s "repeats" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 2)))) (selections [[0, 0], [0, 1], [1, 1]])
     -- CR 700.2i: up to three pawprints over modes worth one and two.
-    Spec.assertEqWith s "pawprints" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 3) (Seq.fromList [1, 2]) True)))) (selections [[], [0], [1], [0, 0], [0, 1], [0, 0, 0]])
+    Spec.assertEqWith s "pawprints" (drawn (Prompt.ChooseModes decider S.alice oid modes (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 3) (Seq.fromList [1, 2]) True 0)))) (selections [[], [0], [1], [0, 0], [0, 1], [0, 0, 0]])
 
   -- CR 601.2c: "up to three targets" with two legal is zero to two.
   Spec.it s "announces any target count the board can supply" $ do
@@ -870,7 +870,7 @@ declares prompt answer = case prompt of
 
 setUp :: Answerer.Answerer (Asked.Asked GameState.GameState) (State.State Generator.Generator) -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.State Generator.Generator GameState.GameState
 setUp answerer matchup =
-  fmap snd (Engine.runGameAsked (Answerer.unwrap answerer) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup))
+  fmap snd (Engine.runGameAsked (Answerer.unwrap answerer) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup))
 
 -- Four Grizzly Bears and three Forests apiece: the opening hands empty both
 -- libraries, so the game ends at the second turn's draw (CR 704.5b). For a

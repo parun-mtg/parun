@@ -85,6 +85,7 @@ spec s registry = Spec.describe s "Adventure" $ do
               CastOffer.reduction = 0,
               CastOffer.additionalMana = Nothing,
               CastOffer.x = Nothing,
+              CastOffer.additionalModes = 0,
               CastOffer.withoutExtraTurns = False
             }
         context bound = (Filter.contextIn gs (Just S.alice) Nothing) {Filter.sourceMeasures = Map.singleton Measure.ManaValue bound}

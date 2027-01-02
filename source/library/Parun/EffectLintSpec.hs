@@ -1453,6 +1453,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.MayChooseOneOrMoreModes -> False
   PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1545,6 +1546,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.MayChooseOneOrMoreModes -> False
   PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -2061,6 +2063,7 @@ effectObjectRefs effect =
         Effect.SwitchBlockers {} -> []
         Effect.ExchangeBlocks {} -> []
         Effect.Counter (Counter.MkCounter ref _ _ _) -> read_ [ref]
+        Effect.ResolveSpell ref -> read_ [ref]
         -- Only the one permanent Phylactery Lich chooses: no test reaches "up to".
         Effect.PutCounters put -> fmap (\part -> ([OnePermanent], PutCountersPart.ref part)) (Foldable.toList (PutCounters.parts put))
         -- A READ: which of the swept objects get a part is asked of the
@@ -2086,9 +2089,10 @@ effectObjectRefs effect =
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
         -- Each question here has a gameplay scenario; Truth or Tale's pile
-        -- choice, Hew the Entwood's "any number" and Juggle the Performance's
-        -- random cards of a library are three.
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary], BindObjects.objects payload)]
+        -- choice, Hew the Entwood's "any number", Juggle the Performance's
+        -- random cards of a library and Barce, Friend Finder's "one of your
+        -- commanders" are four.
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary, ChosenAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         -- The scenario
         -- sajis-torrent-taps-a-random-number-of-creatures-its-caster-picks

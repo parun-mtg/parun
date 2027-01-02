@@ -1,0 +1,191 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "The Five Stages of Grief",
+            "label": "saga"
+          },
+          {
+            "card": "Forest",
+            "label": "forest-1"
+          },
+          {
+            "card": "Forest",
+            "label": "forest-2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Fog",
+            "label": "fog"
+          }
+        ],
+        "library": [
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mountain-1"
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain-2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "shock"
+          }
+        ],
+        "library": [
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Serra Angel"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DrawStep",
+    "turn": 3
+  },
+  "description": "CR 601.2f, 611.2a: under The Five Stages of Grief's first chapter two lands cast a creature spell and no one's one-mana instant, until its controller's next turn",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $bears",
+            "ActivateManaAbility $forest-1",
+            "ActivateManaAbility $forest-2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $mountain-1",
+            "ActivateManaAbility $mountain-2"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $bears",
+            "Cast $fog",
+            "ActivateManaAbility $forest-1",
+            "ActivateManaAbility $forest-2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 5
+    }
+  ]
+}

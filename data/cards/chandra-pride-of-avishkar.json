@@ -217,9 +217,10 @@
         {
           "type": "AlsoCommander",
           "value": {
-            "subtypes": [
-              "Nissa"
-            ]
+            "matching": {
+              "type": "HasSubtype",
+              "value": "Nissa"
+            }
           }
         }
       ],

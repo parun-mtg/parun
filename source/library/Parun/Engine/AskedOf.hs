@@ -33,6 +33,7 @@ subjectOf prompt = case prompt of
   Prompt.LookUpCard {} -> Nothing
   Prompt.ReferenceCards {} -> Nothing
   Prompt.ReferenceNames {} -> Nothing
+  Prompt.ReferenceWatermarks -> Nothing
   Prompt.ChooseDieResult _ pid _ _ _ -> Just pid
   Prompt.ChooseStoredRerolls _ pid _ _ -> Just pid
   Prompt.Rethrow _ pid _ _ _ -> Just pid
@@ -241,6 +242,7 @@ deciderOf prompt = case prompt of
   Prompt.LookUpCard {} -> Nothing
   Prompt.ReferenceCards {} -> Nothing
   Prompt.ReferenceNames {} -> Nothing
+  Prompt.ReferenceWatermarks -> Nothing
   Prompt.ChooseDieResult decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.FlipCoin {} -> Nothing
   Prompt.CallCoin decider _ -> Just (Decider.unwrap decider)

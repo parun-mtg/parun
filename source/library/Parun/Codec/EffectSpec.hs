@@ -1652,6 +1652,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
                     CastOffer.Type.reduction = 0,
                     CastOffer.Type.additionalMana = Nothing,
                     CastOffer.Type.x = Nothing,
+                    CastOffer.Type.additionalModes = 0,
                     CastOffer.Type.withoutExtraTurns = False
                   },
               OfferCast.repetition = CastRepetition.Once,
@@ -1899,6 +1900,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Airbend (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       )
       "Assimilate and Airbend of the same slot encode differently"
+  Spec.it s "ResolveSpell" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ResolveSpell (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))))
+      " {\"type\":\"ResolveSpell\",\"value\":{\"type\":\"InSlot\",\"value\":\"spell\"}} "
   Spec.it s "HoldTurnEffect" $
     CommonSpec.assertJsonCodec s toJson fromJson Effect.HoldTurnEffect " {\"type\":\"HoldTurnEffect\"} "
   Spec.it s "TriggerAbilityOf" $

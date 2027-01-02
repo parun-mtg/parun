@@ -550,7 +550,7 @@ paysWithWhite p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ -> Just (NonEmpty.head candidates)
   Prompt.ChooseManaYield _ _ _ candidates ->
     S.optionYielding
-      (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}])
+      (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}])
       candidates
   _ -> S.identityAnswer p
 
@@ -625,7 +625,7 @@ palladiumMyrSpec s registry = Spec.describe s "Palladium Myr" $ do
         (myrId, gs) = S.addPermanent palladiumMyr S.alice g1
         -- CR 106.3: the Myr is an artifact creature and, under Ashaya, a land
         -- whichever yield is taken, so both units carry all three card-type tags.
-        artifactUnit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.fromList [ProductionTag.CardType CardType.Artifact, ProductionTag.CardType CardType.Creature, ProductionTag.CardType CardType.Land], ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
+        artifactUnit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.fromList [ProductionTag.CardType CardType.Artifact, ProductionTag.CardType CardType.Creature, ProductionTag.CardType CardType.Land], ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
         green = artifactUnit (ManaType.Colored Color.Green)
         colorless = artifactUnit ManaType.Colorless
     Spec.assertEqWith
@@ -734,7 +734,7 @@ manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
     urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
     let (confluenceId, g1) = S.addPermanent manaConfluence S.alice (Setup.emptyGame S.bothPlayers)
         (_, gs) = S.addPermanent urborg S.alice g1
-        black = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Black, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}]
+        black = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Black, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}]
         -- The offered black option that is CR 305.6's free one, or the printed
         -- one that charges the life -- `printed` picks which.
         buysBlack :: Bool -> Prompt.Prompt r -> r
@@ -1628,6 +1628,7 @@ unitOf manaType =
       ManaUnit.spendTrigger = Nothing,
       ManaUnit.sourceChoices = Nothing,
       ManaUnit.sourceLastExiled = Nothing,
+      ManaUnit.sourceWatermarks = Set.empty,
       ManaUnit.producer = Nothing,
       ManaUnit.undecided = False
     }
@@ -1995,6 +1996,7 @@ genericBarSpec s = Spec.describe s "CR 107.4b mana barred from generic mana" $ d
             ManaUnit.spendTrigger = Nothing,
             ManaUnit.sourceChoices = Nothing,
             ManaUnit.sourceLastExiled = Nothing,
+            ManaUnit.sourceWatermarks = Set.empty,
             ManaUnit.producer = Nothing,
             ManaUnit.undecided = False
           }

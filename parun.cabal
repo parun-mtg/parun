@@ -669,6 +669,12 @@ library
     Parun.Codec.CostAddition
     Parun.Codec.CostAmount
     Parun.Codec.CostAmountSpec
+    Parun.Codec.CostAnswer
+    Parun.Codec.CostAnswered
+    Parun.Codec.CostAnsweredSpec
+    Parun.Codec.CostAnsweredTrigger
+    Parun.Codec.CostAnsweredTriggerSpec
+    Parun.Codec.CostAnswerSpec
     Parun.Codec.CostBasis
     Parun.Codec.CostBasisSpec
     Parun.Codec.CostChange
@@ -1450,6 +1456,8 @@ library
     Parun.Codec.Mode
     Parun.Codec.ModeIndex
     Parun.Codec.ModeIndexSpec
+    Parun.Codec.ModeListing
+    Parun.Codec.ModeListingSpec
     Parun.Codec.ModeMemory
     Parun.Codec.ModeMemorySpec
     Parun.Codec.ModeSelection
@@ -2496,6 +2504,7 @@ library
     Parun.Engine.Combat
     Parun.Engine.CombatRestriction
     Parun.Engine.Commander
+    Parun.Engine.Commander.Designation
     Parun.Engine.Companion
     Parun.Engine.Condition
     Parun.Engine.Conspiracy
@@ -3457,6 +3466,9 @@ library
     Parun.Types.CostAddition
     Parun.Types.CostAdjustments
     Parun.Types.CostAmount
+    Parun.Types.CostAnswer
+    Parun.Types.CostAnswered
+    Parun.Types.CostAnsweredTrigger
     Parun.Types.CostBasis
     Parun.Types.CostChange
     Parun.Types.CostChoice
@@ -3951,6 +3963,7 @@ library
     Parun.Types.ModeChoice
     Parun.Types.ModeIndex
     Parun.Types.ModeInstance
+    Parun.Types.ModeListing
     Parun.Types.ModeMemory
     Parun.Types.ModeSelection
     Parun.Types.Modification
@@ -4311,6 +4324,7 @@ library
     Parun.Types.RuleFamily
     Parun.Types.RulePermission
     Parun.Types.RuleWaiver
+    Parun.Types.Runner
     Parun.Types.Sacrifice
     Parun.Types.SacrificeCause
     Parun.Types.SacrificeEffect
@@ -4463,6 +4477,7 @@ library
     Parun.Types.Teams
     Parun.Types.TextBox
     Parun.Types.TextBoxMove
+    Parun.Types.TextBoxPrint
     Parun.Types.TextWord
     Parun.Types.TheseDiscard
     Parun.Types.Threshold

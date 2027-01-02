@@ -89,6 +89,7 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AloneUnless as AloneUnless
+import qualified Parun.Types.AlsoCommander as AlsoCommander
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Amass as Amass
@@ -466,6 +467,7 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -1027,6 +1029,7 @@ objectRefPositions =
         ("earthbend", Effect.Earthbend (Earthbend.MkEarthbend (Quantity.Type.Literal 1) (plantedRef "eb")), [plantedRef "eb"]),
         ("airbend", Effect.Airbend (plantedRef "ab"), [plantedRef "ab"]),
         ("assimilate", Effect.Assimilate (plantedRef "as"), [plantedRef "as"]),
+        ("resolve-spell", Effect.ResolveSpell (plantedRef "rs"), [plantedRef "rs"]),
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
         ("goad", Effect.Goad (plantedRef "go") Nothing, [plantedRef "go"]),
         ("choose-sides", Effect.ChooseSides (plantedRef "cs"), [plantedRef "cs"]),
@@ -2735,7 +2738,7 @@ modalActivated modes =
   ActivatedAbility.MkActivatedAbility
     { ActivatedAbility.costChoices = [],
       ActivatedAbility.cost = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []},
-      ActivatedAbility.modal = Modal.MkModal (Seq.fromList modes) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty,
+      ActivatedAbility.modal = Modal.MkModal (Seq.fromList modes) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty,
       ActivatedAbility.maximumX = [],
       ActivatedAbility.definedX = Nothing,
       ActivatedAbility.restrictions = [],
@@ -2763,6 +2766,7 @@ reservedSlots =
         Binding.chosenForOthers,
         Binding.chosenModes,
         Binding.modeChooser,
+        Binding.additionalModes,
         Binding.copySource,
         Binding.ownCopySource,
         Binding.turnedCopySource,
@@ -3609,7 +3613,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.SpaceSculptor -> []
   -- CR 702.124h, CR 702.124i, CR 702.124k and CR 702.124m name no quality
   -- either: all four are read before the game begins, by
-  -- Parun.Engine.Commander.designations, and mint no Filter at all.
+  -- Parun.Engine.Commander.Designation.designations, and mint no Filter at all.
   Keyword.Partner -> []
   Keyword.PartnerText _ -> []
   Keyword.ChooseABackground -> []
@@ -4864,6 +4868,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.PlayerFacesDilemma _ -> []
         TriggerCondition.PlayerCommitsCrime _ -> []
         TriggerCondition.PlayerExpends _ -> []
+        TriggerCondition.CostAnswered _ -> []
         TriggerCondition.PlayerRollsResult _ -> []
         TriggerCondition.Visit -> []
         TriggerCondition.ChaosEnsues -> []
@@ -4998,6 +5003,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> []
   PlayerEffect.OneCommanderInCommandZone -> []
   PlayerEffect.BargainsAnyPermanent -> []
+  PlayerEffect.MayChooseOneOrMoreModes -> []
   PlayerEffect.SacrificesInterchangeably {} -> []
   PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
@@ -5935,6 +5941,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
+  ChosenQuality.Watermark -> []
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).
@@ -6109,6 +6116,7 @@ effectFilters effect = case effect of
   -- Rule 701.65a states no count, so the exiled objects' own Filters are all of it.
   Effect.Airbend ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Assimilate ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.ResolveSpell ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.TemptWithTheRing -> []
   Effect.OpenAttraction -> []
   Effect.RollToVisit -> []
@@ -6879,6 +6887,10 @@ faceFilters surveyed =
             <> ( do
                    DeckRule.NoneMatching matching <- Set.toList (Face.deckRules card)
                    pure (Unframed, matching)
+               )
+            <> ( do
+                   DeckRule.AlsoCommander also <- Set.toList (Face.deckRules card)
+                   pure (Unframed, AlsoCommander.matching also)
                )
             <> Foldable.concatMap conditionFilters (StartingHandSize.condition =<< Face.startingHandSize card)
             <> fmap (\exile -> (Unframed, PregameExile.filter exile)) (Maybe.maybeToList (Face.pregameExile card))

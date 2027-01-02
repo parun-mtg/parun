@@ -105,6 +105,8 @@ data Response
     LookedUpCard (Maybe Card.Card)
   | -- | CR 108.1: the names the Oracle card reference answered a filter with.
     ReferenceCardNames [CardName.CardName]
+  | -- | Answers ReferenceWatermarks.
+    WatermarksInTable [Text.Text]
   | -- | CR 705.1: the face a flipped coin came up.
     FlippedCoin CoinFace.CoinFace
   | -- | CR 705.2: the face the flipping player called.

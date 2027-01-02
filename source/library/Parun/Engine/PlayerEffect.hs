@@ -39,6 +39,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.IgnoredAbility as IgnoredAbility
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaFilter as ManaFilter
+import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
@@ -135,6 +136,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.Ninjutsu as Ninjutsu
@@ -645,6 +647,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -795,6 +798,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -887,6 +891,7 @@ searchPortion pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -990,6 +995,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1141,6 +1147,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1246,6 +1253,14 @@ commanderLimit pid gs =
 bargainsAnyPermanent :: PlayerId.PlayerId -> GameState.GameState -> Bool
 bargainsAnyPermanent pid gs = Foldable.any ((== PlayerEffect.BargainsAnyPermanent) . snd) (applying pid gs)
 
+-- CR 700.2 / 613.11: a modal spell or ability `pid` controls, its instruction
+-- letting them choose one or more modes in place of the number printed where an
+-- effect says so (Far Out).
+withModeEffects :: PlayerId.PlayerId -> GameState.GameState -> Modal.Type.Modal card ability -> Modal.Type.Modal card ability
+withModeEffects pid gs =
+  Modal.changingSelection $ \count selection ->
+    if Foldable.any ((== PlayerEffect.MayChooseOneOrMoreModes) . snd) (applying pid gs) then Modal.orOneOrMore count selection else selection
+
 -- CR 701.21a: what `pid` may sacrifice where a sacrifice asks for this, each
 -- interchange in force admitted
 -- (docs/decisions/what-slobad-lets-a-sacrifice-take.md).
@@ -1335,6 +1350,7 @@ exemptsFrom action oid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1513,6 +1529,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1623,6 +1640,7 @@ moveRules move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -1768,6 +1786,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -1885,6 +1904,7 @@ attackBans pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -1975,6 +1995,7 @@ combatCostsOver pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -2227,6 +2248,27 @@ spellCostAdjustments targets pid oid gs =
         (\source wanted -> perTargetCount peers targets pid source gs wanted)
         (perEachCount pid oid gs)
 
+-- | CR 601.2f: the mana each player's effects add to what `pid` pays to cast
+-- `oid`, the keyword's cost it is cast for included, before any reduction.
+-- Arguments as spellCostAdjustments'.
+spellTaxes :: Set.Set Recipient.Recipient -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+spellTaxes targets pid oid gs =
+  let peers = Projection.fullView gs
+      castFor = Keyword.familyOf =<< Object.castUsing =<< Game.lookupObject oid gs
+   in taxesOf
+        (spellCostRows pid oid gs <> foldMap (\family -> keywordCostRows (applying pid) family pid oid gs) castFor)
+        (\source wanted -> perTargetCount peers targets pid source gs wanted)
+        (perEachCount pid oid gs)
+
+-- The mana modifierAdjustments' increases come to, by the player each row's
+-- "you" names (CR 109.5). A row no player controls taxes nobody.
+taxesOf :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+taxesOf rows counted each = Map.fromListWith (+) $ do
+  row@(source, _) <- rows
+  Just who <- [RowSource.controller source]
+  let added = CostAdjustments.increases (modifierAdjustments [row] counted each)
+  pure (who, Integer.toNaturalSaturating (Foldable.sum (fmap Quantity.manaCostValue added)))
+
 -- CR 118.7 / 116.2: the cost increases, reductions and additional components
 -- that apply to `pid` paying the cost of this special action with `oid`: the
 -- Room whose door is unlocked, or the card being plotted. A special action has
@@ -2259,17 +2301,15 @@ keywordCostAdjustments family pid = keywordCostAdjustmentsGiven (applying pid) f
 -- list: activationCostAdjustmentsGiven's contract.
 keywordCostAdjustmentsGiven :: (GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]) -> KeywordFamily.KeywordFamily -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 keywordCostAdjustmentsGiven effects family pid oid gs =
-  let reaches source modifier =
-        CostModifier.subject modifier == CostSubject.KeywordCosts family
-          && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
-   in modifierAdjustments
-        ( do
-            (source, PlayerEffect.ModifyCost modifier) <- effects gs
-            Monad.guard (reaches source modifier)
-            pure (source, modifier)
-        )
-        (\_ _ -> 0)
-        (perEachCount pid oid gs)
+  modifierAdjustments (keywordCostRows effects family pid oid gs) (\_ _ -> 0) (perEachCount pid oid gs)
+
+-- The ModifyCost rows that reach the cost `family`'s keyword offers.
+keywordCostRows :: (GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]) -> KeywordFamily.KeywordFamily -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, CostModifier.CostModifier)]
+keywordCostRows effects family pid oid gs = do
+  (source, PlayerEffect.ModifyCost modifier) <- effects gs
+  Monad.guard (CostModifier.subject modifier == CostSubject.KeywordCosts family)
+  Monad.guard (matchesObjectFor pid source (CostModifier.matching modifier) oid gs)
+  pure (source, modifier)
 
 -- CR 601.2f: those adjustments as a change to the cost `keyword` offers, for a
 -- payment pricing it within a cost holding `beside` generic mana of its own.
@@ -2687,17 +2727,11 @@ alternativeKeywordRows effects pid srcId stamp gs =
 activationCostAdjustments :: Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationCostAdjustments targets facts pid srcId gs = activationCostAdjustmentsGiven (applying pid gs) pid targets facts srcId gs
 
--- The same gather given the effect list the CALLER has already taken:
--- `applying` walks everything in play and does not depend on which permanent's
--- ability is being adjusted, so a loop over permanents hoists it.
---
--- IT MUST BE `applying pid gs`'s OWN ANSWER for the same pid and the same
--- board; nothing in the type says so. The per-object half it lacks,
--- ownActivationRows, is added here.
-activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-activationCostAdjustmentsGiven effects pid targets facts srcId gs =
-  let peers = Projection.fullView gs
-      -- CR 602.1b: an instruction of the source's own ability misses one another
+-- CR 602.2b / 601.2f: the ModifyCost rows that reach `pid` activating this
+-- ability of `srcId`, given activationCostAdjustmentsGiven's effect list.
+activationCostRows :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, CostModifier.CostModifier)]
+activationCostRows effects pid facts srcId gs =
+  let -- CR 602.1b: an instruction of the source's own ability misses one another
       -- object lent it, whatever name or keyword they share; the lent one's
       -- comes under the lender's name (Projection.lentCostRows;
       -- agatha-s-soul-cauldron-lends-a-drain-its-holder-s-own-drain-does-not-cheapen).
@@ -2718,13 +2752,35 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
         CostSubject.Spells -> False
         CostSubject.SpecialActions _ -> False
         CostSubject.KeywordCosts _ -> False
+   in do
+        (source, PlayerEffect.ModifyCost modifier) <- effects <> ownActivationRows pid srcId gs
+        Monad.guard (reaches source modifier)
+        pure (source, modifier)
+
+-- | spellTaxes for an activation (CR 602.2b), arguments as
+-- activationCostAdjustments'.
+activationTaxes :: Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+activationTaxes targets facts pid srcId gs =
+  let peers = Projection.fullView gs
+      effects = applying pid gs
+   in taxesOf
+        (activationCostRows effects pid facts srcId gs <> foldMap (\family -> keywordCostRows (const effects) family pid srcId gs) (Keyword.familyOf =<< AbilityFacts.keyword facts))
+        (\source perTarget -> perTargetCount peers targets pid source gs perTarget)
+        (perEachCount pid srcId gs)
+
+-- The same gather given the effect list the CALLER has already taken:
+-- `applying` walks everything in play and does not depend on which permanent's
+-- ability is being adjusted, so a loop over permanents hoists it.
+--
+-- IT MUST BE `applying pid gs`'s OWN ANSWER for the same pid and the same
+-- board; nothing in the type says so. The per-object half it lacks,
+-- ownActivationRows, is added here.
+activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationCostAdjustmentsGiven effects pid targets facts srcId gs =
+  let peers = Projection.fullView gs
       gathered =
         modifierAdjustments
-          ( do
-              (source, PlayerEffect.ModifyCost modifier) <- effects <> ownActivationRows pid srcId gs
-              Monad.guard (reaches source modifier)
-              pure (source, modifier)
-          )
+          (activationCostRows effects pid facts srcId gs)
           -- CR 601.2c's chosen targets, players included: Dwarven Mauler's "equip
           -- abilities you activate THAT TARGET THIS CREATURE", High Troller's
           -- "targeted". None on an empty set.
@@ -2944,6 +3000,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> Nothing
   PlayerEffect.OneCommanderInCommandZone -> Nothing
   PlayerEffect.BargainsAnyPermanent -> Nothing
+  PlayerEffect.MayChooseOneOrMoreModes -> Nothing
   PlayerEffect.SacrificesInterchangeably {} -> Nothing
   PlayerEffect.MaximumLifeTotal _ -> Nothing
   PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -3214,6 +3271,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> Nothing
   PlayerEffect.OneCommanderInCommandZone -> Nothing
   PlayerEffect.BargainsAnyPermanent -> Nothing
+  PlayerEffect.MayChooseOneOrMoreModes -> Nothing
   PlayerEffect.SacrificesInterchangeably {} -> Nothing
   PlayerEffect.MaximumLifeTotal _ -> Nothing
   PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -3686,6 +3744,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -3776,6 +3835,7 @@ playLandPiles effects pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> []
         PlayerEffect.OneCommanderInCommandZone -> []
         PlayerEffect.BargainsAnyPermanent -> []
+        PlayerEffect.MayChooseOneOrMoreModes -> []
         PlayerEffect.SacrificesInterchangeably {} -> []
         PlayerEffect.MaximumLifeTotal _ -> []
         PlayerEffect.ReduceMaximumHandSize _ -> []
@@ -3898,6 +3958,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -4018,6 +4079,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -4122,6 +4184,7 @@ protectionCarriers gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -4238,6 +4301,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -4338,6 +4402,7 @@ votesAllowed pid gs =
         PlayerEffect.MultiplyCommanderDamage {} -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
@@ -4430,6 +4495,7 @@ offeredExtras pid gs =
         PlayerEffect.MultiplyCommanderDamage {} -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal {} -> False
         PlayerEffect.ReduceMaximumHandSize {} -> False
@@ -4523,6 +4589,7 @@ cascadeActions pid gs =
         PlayerEffect.MultiplyCommanderDamage {} -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
@@ -4615,6 +4682,7 @@ drawReveals pid nth gs =
         PlayerEffect.MultiplyCommanderDamage {} -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
@@ -4709,6 +4777,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.MultiplyCommanderDamage {} -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
@@ -4816,6 +4885,7 @@ maximumHandSize pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> current
         PlayerEffect.OneCommanderInCommandZone -> current
         PlayerEffect.BargainsAnyPermanent -> current
+        PlayerEffect.MayChooseOneOrMoreModes -> current
         PlayerEffect.SacrificesInterchangeably {} -> current
         PlayerEffect.MaximumLifeTotal _ -> current
         PlayerEffect.CantCastSpells -> current
@@ -4944,6 +5014,7 @@ unspentManaRows pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -5035,6 +5106,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -5152,6 +5224,7 @@ forbids reaches pid live =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -5425,6 +5498,7 @@ precludes outcome pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -5530,6 +5604,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -5713,6 +5788,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> False
         PlayerEffect.OneCommanderInCommandZone -> False
         PlayerEffect.BargainsAnyPermanent -> False
+        PlayerEffect.MayChooseOneOrMoreModes -> False
         PlayerEffect.SacrificesInterchangeably {} -> False
         PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -5807,6 +5883,7 @@ targetingRestrictions =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -5914,6 +5991,7 @@ hexproofExemptions =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -6083,6 +6161,7 @@ unpreventable gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -6181,6 +6260,7 @@ unredirectable gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -6272,6 +6352,7 @@ damageAsThough gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -6322,6 +6403,7 @@ statedFlips pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -6418,6 +6500,7 @@ rollModifiers pid gs =
         PlayerEffect.MultiplyCommanderDamage _ -> Nothing
         PlayerEffect.OneCommanderInCommandZone -> Nothing
         PlayerEffect.BargainsAnyPermanent -> Nothing
+        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
         PlayerEffect.SacrificesInterchangeably {} -> Nothing
         PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
@@ -6610,6 +6693,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> pure effect
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
+  PlayerEffect.MayChooseOneOrMoreModes -> pure effect
   PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
@@ -6729,6 +6813,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> pure effect
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
+  PlayerEffect.MayChooseOneOrMoreModes -> pure effect
   PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect

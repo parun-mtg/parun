@@ -743,7 +743,7 @@ offerOf namer gs prompt = case prompt of
   -- takes, under @"sizes"@ the sizes it allows where they leave a gap ("you
   -- may choose two": zero or two), (CR 700.2d) whether one may be chosen
   -- again, and (CR 700.2i) each one's pawprints, the selection's `most` being
-  -- their budget.
+  -- their budget and the modes past it an effect allows.
   Prompt.ChooseModes _ _ source legal selection ->
     subset
       namer
@@ -1142,7 +1142,7 @@ branchText self mode branch = Maybe.listToMaybe $ do
 delayedEvent :: Reply.Namer -> Maybe PlayerId.PlayerId -> GameEvent.GameEvent -> R.Reply
 delayedEvent namer seat event
   | Just pid <- seat,
-    Visibility.witnessed (Viewpoint.Seat pid) (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event) == Visibility.Type.Visible =
+    Visibility.witnessed (Viewpoint.Seat pid) (LoggedEvent.logged (EventGroup.MkEventGroup 0) event) == Visibility.Type.Visible =
       Reply.encode (Reply.viaCodec Codec.GameEvent.codec) namer event
   | otherwise = R.Null
 

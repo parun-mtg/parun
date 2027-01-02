@@ -1247,7 +1247,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       Spec.assertEqWith s "the backs" (Foldable.length (foldMap backsIn hands)) 2
     Spec.it s "CR 400.2 a card seen earlier is a dimmed tile after those seen now, only to be read, in place of a back" $ do
       (ids, g) <- dealt
-      let told oid gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.Revealed (Revealed.MkRevealed S.bob oid RevealCause.Ordinary (Projection.project oid gs))}}}
+      let told oid gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.Revealed (Revealed.MkRevealed S.bob oid RevealCause.Ordinary (Projection.project oid gs)), LoggedEvent.audience = Nothing}}}
           -- The Bears revealed and hidden again, the Forest revealed now, the Bolt never.
           (bears, forest) = case ids of
             b : f : _ -> ([b], [f])
@@ -3582,6 +3582,24 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         "Festering Goblin's ability targets Goblin Piker.",
         "Your Festering Goblin's ability",
         "Goblin Piker is put into your graveyard from the battlefield."
+      ]
+    tells
+      "CR 608.1 a spell another makes resolve is its own, and the rest of the other's is the other's"
+      "nah-yeah-resolves-a-spell-beneath-others-before-they-do"
+      [5]
+      [ "Turn 1: your turn",
+        "You get mana from Forest and Forest.",
+        "You cast Grizzly Bears.",
+        "You get mana from Mountain.",
+        "You cast Shock.",
+        "Shock targets Player 2.",
+        "You get mana from Island.",
+        "You cast Nah Yeah.",
+        "Nah Yeah targets Grizzly Bears.",
+        "Your Nah Yeah",
+        "  Nah Yeah is put into your graveyard from the stack.",
+        "Your Grizzly Bears",
+        "  Grizzly Bears moves from the stack to the battlefield."
       ]
     tells
       "CR 608.2b no legal target"

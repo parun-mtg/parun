@@ -22,8 +22,9 @@
   and one card's answer is what CR 731.2a does with everything else.
 - **Site**: `Parun.Engine.Game.shownPrinting`. Proved by the scenarios named
   `well-done-*`, `across-the-multiverse-*`, `duh-destroys-*`, `old-guard-taps-*`,
-  `border-guardian-passes-*` and `lord-of-atlanta-gives-*`, and after a
+  `border-guardian-passes-*`, `lord-of-atlanta-gives-*` and
+  `a-secret-base-with-no-printing-*`, and after a
   permanent has left by
   `Parun.PrintingSpec`'s "CR 608.2h a permanent that has left is still the
   printing it was, and a face-down one still none".
-- **Issue**: #16822, #16824.
+- **Issue**: #16822, #16824, #16833.
