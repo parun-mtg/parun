@@ -22,6 +22,7 @@ import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expiry as Expiry
+import qualified Parun.Types.Held as Held
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -239,3 +240,9 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
       Expiry.codec
       (Expiry.OnEvent (EventExpiry.MkEventExpiry (PlayerId.MkPlayerId 0) DurationEvent.SourceTurnedFaceDown WhileLimit.Unlimited))
       " {\"type\":\"OnEvent\",\"value\":{\"controller\":0,\"event\":{\"type\":\"SourceTurnedFaceDown\"}}} "
+  Spec.it s "Held carries the duration it keeps" $
+    CommonSpec.assertCodec
+      s
+      Expiry.codec
+      (Expiry.Held (Held.MkHeld (Set.singleton (ObjectId.MkObjectId 3)) True Expiry.AtCleanup))
+      " {\"type\":\"Held\",\"value\":{\"by\":[3],\"due\":true,\"expiry\":{\"type\":\"AtCleanup\"}}} "

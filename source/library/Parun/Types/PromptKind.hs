@@ -77,6 +77,8 @@ data PromptKind
   | ChooseReadAheadChapter
   | ChooseDamageSource
   | ChooseDelayedTriggerEvent
+  | ChooseTurnEffect
+  | ChooseTriggeredAbility
   | ChooseCardInGraveyard
   | ChooseCardInHand
   | ChooseCardFromAmong
@@ -161,6 +163,7 @@ data PromptKind
   | ChooseDesignation
   | ChooseManaType
   | ChooseCardType
+  | ChooseKeyword
   | ChooseCardName
   | NameToken
   | ChooseGuess

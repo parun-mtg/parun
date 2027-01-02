@@ -52,7 +52,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseOfferedCastSpell _ _ offers -> Foldable.elem chosen offers
   Prompt.RollDie sides -> 1 <= chosen && chosen <= sides
   Prompt.RandomNumber low high -> low <= chosen && chosen <= high
-  Prompt.ChooseMixedCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
+  Prompt.ChooseMixedCounterRemoval _ _ _ _ _ bearers _ -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.ChoosePlayerCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.ChooseWordSwap _ _ _ _ families newWord -> TextWord.swappable families newWord chosen
   Prompt.RandomFirstPlayer players -> Foldable.elem chosen players
@@ -112,6 +112,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseRevealOnEntry _ _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) chosen
   Prompt.ChooseManaType _ _ _ types -> Foldable.elem chosen types
   Prompt.ChooseCardType _ _ _ types -> Foldable.elem chosen types
+  Prompt.ChooseKeyword _ _ _ keywords -> Foldable.elem chosen keywords
   Prompt.ChooseCombatDamageMeasure _ _ _ measures -> Foldable.elem chosen (fmap fst measures)
   Prompt.ChooseColor _ _ _ colors -> Foldable.elem chosen colors
   Prompt.ChooseDesignation _ _ _ sectors -> Foldable.elem chosen sectors
@@ -173,6 +174,8 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseReplacement _ _ entries -> indexInto entries chosen
   Prompt.ChooseEntryOption _ _ _ options -> indexInto options chosen
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (NonEmpty.toList events) chosen
+  Prompt.ChooseTurnEffect _ _ _ effects -> indexInto (NonEmpty.toList effects) chosen
+  Prompt.ChooseTriggeredAbility _ _ _ entries -> indexInto (NonEmpty.toList entries) chosen
   Prompt.ChooseRollModifier _ _ modifiers -> indexInto (NonEmpty.toList modifiers) chosen
   -- A permutation of the indices of what is ordered (Parun.Engine.Game.permute).
   Prompt.OrderTriggers _ _ entries -> permutationOf entries chosen

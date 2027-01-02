@@ -322,6 +322,7 @@ codec =
       -- "you", so a card writing this arm states the zone alone unless its
       -- clause is agentless.
       Arm.payload "AsCast" codec Quantity.AsCast (\x -> case x of Quantity.AsCast y -> Just y; _ -> Nothing),
+      Arm.payload "AsLastIn" asLastInCodec (uncurry Quantity.AsLastIn) (\x -> case x of Quantity.AsLastIn zone inner -> Just (zone, inner); _ -> Nothing),
       Arm.payload "WasCastFrom" CastFrom.codec Quantity.WasCastFrom (\x -> case x of Quantity.WasCastFrom y -> Just y; _ -> Nothing),
       -- CR 509.1g's declaration read against the object the quantity is aimed at,
       -- so only the number of blockers skipped is on the wire.
@@ -424,6 +425,14 @@ actionsDoneCodec =
     (,)
       <$> Fields.required "actions" (Common.set PlayerAction.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
+
+-- AsLastIn's payload: the zone, and what is read of the card there.
+asLastInCodec :: Codec.Codec (ZoneType.Zone, Quantity.Quantity)
+asLastInCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "zone" Zone.codec fst
+      <*> Fields.required "quantity" codec snd
 
 -- NamedOutsideTheGame's payload: the name, and whose cards.
 namedOutsideCodec :: Codec.Codec (CardNameType.CardName, PlayerRefType.PlayerRef)
@@ -563,6 +572,7 @@ tagOf x = case x of
   Quantity.StationMeasure {} -> "StationMeasure"
   Quantity.ControllerGranted {} -> "ControllerGranted"
   Quantity.AsCast {} -> "AsCast"
+  Quantity.AsLastIn {} -> "AsLastIn"
 
 -- | CR 509.1g's bare "was blocking" is the bare tag; CR 506.5's "alone" carries
 -- its value.

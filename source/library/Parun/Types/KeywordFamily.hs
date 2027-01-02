@@ -63,6 +63,8 @@ data KeywordFamily
     Offering
   | -- | CR 702.49a: ninjutsu [cost], and CR 702.49d's commander ninjutsu.
     Ninjutsu
+  | -- | Ustujnin [cost] (Reverse Ninja).
+    Ustujnin
   | -- | CR 702.52a: dredge N.
     Dredge
   | -- | CR 702.54a: bloodthirst N, and CR 702.54b's bloodthirst X.

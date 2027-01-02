@@ -21,6 +21,7 @@ import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
+import qualified Parun.Engine.AddedPhases as AddedPhases
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Binding as Binding
@@ -141,7 +142,9 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
@@ -331,10 +334,10 @@ untapAll settle begun actives = do
               pure named
           )
       heldBack = UntapRestriction.heldWholeStep others gs
-      untapping = Foldable.concatMap fst determined <> filter (\x -> Set.member x extended && not (Set.member x heldBack)) others
+      untapping = Foldable.concatMap (\(x, _, _) -> x) determined <> filter (\x -> Set.member x extended && not (Set.member x heldBack)) others
       -- One step each, whether held as the step began, now (phased in since), or
       -- both.
-      spent = Set.fromList (begun <> Foldable.concatMap snd determined)
+      spent = Set.fromList (begun <> Foldable.concatMap (\(_, x, _) -> x) determined)
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       returning = do
         oid <- Foldable.concatMap (\pid -> Projection.controls pid gs) (GameState.seating gs)
@@ -365,6 +368,7 @@ untapAll settle begun actives = do
       let marked = Foldable.any (\obj -> Foldable.any (\x -> Set.member x (Object.returnsDuringUntap obj)) actives) (GameState.objects live)
        in if marked then live {GameState.objects = Map.map unmark (GameState.objects live)} else live
     Monad.void (Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Hand)) returning))
+  Foldable.for_ (zip actives determined) $ \(pid, (_, _, declined)) -> Foldable.traverse_ (leaveTapped settle pid) declined
   -- CR 603.10's board just after the untap, filed while the game still stands
   -- in the untap step: no priority comes until the upkeep (CR 502.4), whose
   -- settle would otherwise file it, and a BecomesTapState's `while` reads the
@@ -376,8 +380,11 @@ heldOneShot :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 heldOneShot pid gs = filter (\oid -> maybe False ((> 0) . Object.doesNotUntapFor) (Game.lookupObject oid gs)) (Projection.controls pid gs)
 
 -- One active player's half of `untapAll`: the permanents `pid` determines will
--- untap, and the ones an Object.doesNotUntapFor holds.
-determineUntap :: PlayerId.PlayerId -> Game.Type.Game ([ObjectId.ObjectId], [ObjectId.ObjectId])
+-- untap, the ones an Object.doesNotUntapFor holds, and the ones `pid` chose not
+-- to untap under a UntapHold.Elective that says what follows, with its counter.
+-- One a cap left no room for was not chosen so
+-- (docs/decisions/whether-a-permanent-a-cap-keeps-tapped-was-chosen-not-to-untap.md).
+determineUntap :: PlayerId.PlayerId -> Game.Type.Game ([ObjectId.ObjectId], [ObjectId.ObjectId], [(ObjectId.ObjectId, CounterKind.CounterKind Keyword.Type.Keyword)])
 determineUntap pid = do
   gs <- State.get
   let ids = Projection.controls pid gs
@@ -387,7 +394,10 @@ determineUntap pid = do
         Set.unions
           (fmap snd (filter (\(h, _) -> h == hold) restrictions))
       prohibited = Set.union (holding UntapHold.Forbidden) (holding UntapHold.Never)
-      elective = holding UntapHold.Elective
+      electives = do
+        (UntapHold.Elective kind, named) <- restrictions
+        pure (kind, named)
+      elective = foldMap snd electives
       caps = do
         (UntapHold.AtMost n, counted) <- restrictions
         pure (n, counted)
@@ -433,14 +443,27 @@ determineUntap pid = do
                       ) of
         [] -> Nothing
         ns -> Just (Foldable.minimum ns)
-  untapping <- case offered of
+  (untapping, declined) <- case offered of
     first : _
       | overflows || Foldable.any (\x -> Set.member x elective) offered -> do
           chosen <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor pid gs) pid first AnyNumberOf.ToUntap offered ceiling_ Seq.empty)
           let settled = UntapRestriction.settle caps elective offered chosen
-          pure (filter (\oid -> Foldable.notElem oid offered || Set.member oid settled) allowed)
-    _ -> pure allowed
-  pure (untapping, held)
+              declines = do
+                (Just kind, named) <- electives
+                oid <- offered
+                Monad.guard (Set.member oid named && not (Set.member oid settled) && UntapRestriction.fits caps settled oid)
+                pure (oid, kind)
+          pure (filter (\oid -> Foldable.notElem oid offered || Set.member oid settled) allowed, declines)
+    _ -> pure (allowed, [])
+  pure (untapping, held, declined)
+
+-- CR 502.3: what UntapHold.Elective says follows `pid` choosing not to untap
+-- `oid`, the life counting the new counter.
+leaveTapped :: Settle.Settle -> PlayerId.PlayerId -> (ObjectId.ObjectId, CounterKind.CounterKind Keyword.Type.Keyword) -> Game.Type.Game ()
+leaveTapped settle pid (oid, kind) = do
+  Monad.void (Event.putCounters (CounterCause.ByEffect pid) oid kind 1)
+  owed <- State.gets (maybe 0 (Map.findWithDefault 0 kind . Object.counters) . Game.lookupObject oid)
+  Monad.when (owed > 0) (Monad.void (Event.loseTogether settle LifeLossCause.ByEffect (Map.singleton pid (Seq.singleton owed))))
 
 -- CR 302.6, for `pid` alone. It iterates `Projection.controls`, so it settles
 -- for whoever CURRENTLY controls the permanent. A phased-out permanent `pid`
@@ -1411,7 +1434,7 @@ settlePasses = Restart.from $ do
   -- CR 701.23h: one effect's searches of a library are one, and no effect
   -- outlasts its resolution (Doomsday's shuffles nothing).
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.openSearches = Seq.empty}})
-  swept <- Expiry.sweepConditional Nothing
+  swept <- Expiry.sweepConditional PlayerEffect.settling Nothing
   State.modify' (WaitingPeriod.sample Nothing)
   -- CR 610.3's second one-shot effect: a return zone change is not something an
   -- Expiry sweep can perform.
@@ -2920,7 +2943,7 @@ endPhase ending = do
   -- CR 511.3, at the END of the end of combat step and not in
   -- runTurnBasedActions: creatures stay attacking for the whole step, its
   -- priority round included.
-  Monad.when (ending == PhaseSelector.CombatPhase) (State.modify' Combat.clearCombat)
+  Monad.when (ending == PhaseSelector.CombatPhase) (State.modify' (AddedPhases.aggressive . Combat.clearCombat))
 
 runStepThatBegan :: Phase.Phase -> Game.Type.Game ()
 runStepThatBegan phase = startStep phase >>= finishBegunStep
@@ -3121,7 +3144,9 @@ playSubgame = do
   -- the state the main game resumes from under CR 730.5.
   State.modify' (\g -> g {GameState.match = (GameState.match g) {MatchScope.subgamesThisMatch = 1 + MatchScope.subgamesThisMatch (GameState.match g)}})
   counted <- State.get
-  let sub0 = Setup.subgameStateFrom starter counted
+  let -- A starting life total the instruction states replaces all of it.
+      raised = if Maybe.isJust (Scratch.subgameLife (GameState.scratch counted)) then id else Setup.increaseStartingLife
+      sub0 = raised (Setup.subgameStateFrom starter counted)
   -- CR 730.1a: every question the subgame raises passes outward through this
   -- frame, the one place that knows both games, so this is where the parent is
   -- pushed onto the tag -- once per level a nested question climbs (CR 730.6).

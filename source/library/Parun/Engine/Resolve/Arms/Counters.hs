@@ -20,6 +20,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.AddedPhases as AddedPhases
 import qualified Parun.Engine.Airbend as Airbend
 import qualified Parun.Engine.Amass as Amass
 import qualified Parun.Engine.Archenemy as Archenemy
@@ -33,6 +34,7 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Contraption as Contraption
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.CounterKinds as CounterKinds
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
@@ -43,7 +45,6 @@ import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Counters as Event
 import qualified Parun.Engine.Event.Counterspell as Event
-import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Meld as Event
 import qualified Parun.Engine.Event.Outside as Event
@@ -79,6 +80,7 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TimeTravel as TimeTravel
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Engine.TurnEffect as TurnEffect
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AddPhases as AddPhases
@@ -626,7 +628,7 @@ removeCounters resolution (RemoveCounters.MkRemoveCounters kind quantity ref mTa
     State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) tally (Foldable.sum (fmap (\(target, n) -> min n (present target)) asked)))
 
 removeCountersAmong :: Resolution.Resolution -> RemoveCountersAmong.RemoveCountersAmong -> Game.Type.Game ()
-removeCountersAmong resolution (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which mTally) = do
+removeCountersAmong resolution (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which mTally removers) = do
   -- CR 608.2d: the resolving controller divides the removal among the
   -- permanents the ObjectRef names. An answer that does not add up takes the
   -- least the card allows.
@@ -639,6 +641,7 @@ removeCountersAmong resolution (RemoveCountersAmong.MkRemoveCountersAmong count 
         Just n | n > 0 -> Integer.toNaturalSaturating n
         _ -> 0
   removed <- case which of
+    _ | Just ref <- removers -> removeByEach resolution gs asked count which permanents (Common.apnapPlayersOf ref resolution gs)
     WhichCounters.OfKind kind -> do
       let offered = Common.carrying gs kind permanents
       division <- case count of
@@ -675,7 +678,7 @@ removeCountersAmong resolution (RemoveCountersAmong.MkRemoveCountersAmong count 
             division <- case Cost.onlyMixedDivision spread owed offered of
               Just only -> pure only
               Nothing -> do
-                answer <- Game.choose (Prompt.ChooseMixedCounterRemoval decider (Resolution.controller resolution) (Resolution.source resolution) spread owed offered)
+                answer <- Game.choose (Prompt.ChooseMixedCounterRemoval decider (Resolution.controller resolution) (Resolution.source resolution) spread owed offered Seq.empty)
                 pure (if Cost.dividesMixedRemoval spread owed offered answer then answer else Cost.fillMixedInOrder spread owed offered)
             let flat = Cost.flattenMixed division
             Foldable.for_ (Map.toList flat) (\((permanent, kind), taken) -> Event.removeCounters (Just (Resolution.controller resolution)) permanent kind taken)
@@ -709,8 +712,32 @@ removeCountersAmong resolution (RemoveCountersAmong.MkRemoveCountersAmong count 
   -- Bound even where nothing came off.
   Foldable.for_ mTally $ \tally -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) tally removed)
 
+-- CR 101.4: each of these players in turn divides a removal of that many among
+-- the permanents they control, knowing what was chosen before, and then every
+-- counter chosen comes off at once (Largepox's ruling, 2019-11-12). Answers how
+-- many did.
+removeByEach :: Resolution.Resolution -> GameState.GameState -> (Quantity.Type.Quantity -> Natural.Type.Natural) -> RemovalCount.RemovalCount -> WhichCounters.WhichCounters Keyword.Keyword -> [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> Game.Type.Game Natural.Type.Natural
+removeByEach resolution gs asked count which permanents players = do
+  let pickFor made pid = do
+        let offered = Common.removableAmong gs which (filter (\oid -> Projection.controllerOf oid gs == Just pid) permanents)
+            splitBy spread owed = case Cost.onlyMixedDivision spread owed offered of
+              Just only -> pure only
+              Nothing -> do
+                answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor pid gs) pid (Resolution.source resolution) spread owed offered made)
+                pure (if Cost.dividesMixedRemoval spread owed offered answer then answer else Cost.fillMixedInOrder spread owed offered)
+        picked <- case count of
+          RemovalCount.Exactly quantity -> splitBy CounterSpread.FromAmong (min (asked quantity) (Foldable.sum (fmap Foldable.sum offered)))
+          RemovalCount.UpTo quantity -> splitBy CounterSpread.FromAmongAtMost (asked quantity)
+          RemovalCount.AnyNumber -> splitBy CounterSpread.FromAmongAtLeast 0
+          RemovalCount.All -> pure offered
+        pure (made |> (pid, picked))
+  chosen <- Foldable.foldlM pickFor Seq.empty players
+  let taken = fmap (fmap Cost.flattenMixed) chosen
+  Event.simultaneously (Foldable.for_ taken (\(pid, flat) -> Foldable.for_ (Map.toList flat) (\((permanent, kind), n) -> Event.removeCounters (Just pid) permanent kind n)))
+  pure (Foldable.sum (fmap (Foldable.sum . snd) taken))
+
 moveCounters :: Resolution.Resolution -> MoveCounters.MoveCounters -> Game.Type.Game ()
-moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot toRef) = do
+moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot becoming toRef) = do
   -- CR 122.5: move counters off each permanent `from` names onto those `to`
   -- names. ATOMIC, so every impossibility the rule names is checked BEFORE
   -- either half runs; this is not a RemoveCounters followed by a PutCounters.
@@ -748,7 +775,7 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot toRef) 
               -- `onFrom` leaves out a kind that can't be removed (CR 101.2;
               -- Fear of Sleep Paralysis's ruling of 2024-09-20) and one the
               -- destination refuses.
-              let onFrom = Common.movableCounters gs from to
+              let onFrom = Common.movableCounters gs from to becoming
                   -- CR 609.3 for a count larger than the object has. The clamp
                   -- is load-bearing: Event.removeCounters saturates where the
                   -- placement does not, so an unclamped pair would place more
@@ -765,8 +792,16 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot toRef) 
                      in if taken == 0
                           then pure Map.empty
                           else do
+                            landing <- landed kind taken
                             Event.removeCounters (Just (Resolution.controller resolution)) from kind taken
-                            pure (Map.singleton kind taken)
+                            pure landing
+                  -- What they land as, one at a time where that is a choice
+                  -- (CR 608.2d).
+                  landed kind taken = case Common.landingKinds gs to becoming kind of
+                    [only] -> pure (Map.singleton only taken)
+                    landings -> do
+                      picks <- traverse (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.PlacedOn to)) (Resolution.controller resolution)) (List.genericReplicate taken landings)
+                      pure (Map.fromListWith (+) (fmap (\landing -> (landing, 1)) (Maybe.catMaybes picks)))
                in case kinds of
                     MovedKinds.Every -> fmap (Map.unionsWith (+)) (traverse (uncurry move) (Map.toList onFrom))
                     MovedKinds.Named wanted quantity -> move wanted (askedFor quantity)
@@ -874,6 +909,9 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot toRef) 
                           (CounterRestriction.removable gs fromOne)
                       ofKind wanted = Map.restrictKeys onFrom (Set.singleton wanted)
                       question = case kinds of
+                        -- Unprinted: a move onto a group that changes the kind
+                        -- (Parun.Types.MoveCounters).
+                        _ | Maybe.isJust becoming -> Nothing
                         MovedKinds.AnyNumber -> Just (MoveSpread.AnyNumber, onFrom)
                         MovedKinds.AnyNumberOfKind wanted -> Just (MoveSpread.AnyNumber, ofKind wanted)
                         MovedKinds.AtLeastOne -> Just (MoveSpread.AtLeastOne, onFrom)
@@ -1101,7 +1139,7 @@ anotherOrRemoveOne source controller gs candidates = do
     if Map.null offered
       then pure forced
       else do
-        answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered)
+        answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered Seq.empty)
         pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty) <> forced)
   -- CR 608.2f: one bracket for both halves. The puts first, so their CR 616.1
   -- loops read the board before the removals.
@@ -1366,6 +1404,20 @@ populate settle resolving controller mSlot = Populate.populate settle controller
 timeTravel :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 timeTravel resolving controller = TimeTravel.timeTravel controller resolving
 
+-- CR 611.2b: nothing where the source is no longer tapped on the battlefield,
+-- or where no such effect exists (Grand Marshal Macie's rulings of 2022-10-07).
+holdTurnEffect :: Resolution.Resolution -> Game.Type.Game ()
+holdTurnEffect resolution = do
+  gs <- State.get
+  let holder = Resolution.source resolution
+      you = Resolution.controller resolution
+  Monad.when (Expiry.remainsTapped gs holder) . Foldable.for_ (NonEmpty.nonEmpty (TurnEffect.offered gs)) $ \offered -> do
+    answer <- case offered of
+      _ :| [] -> pure 0
+      _ -> Game.choose (Prompt.ChooseTurnEffect (Decide.deciderFor you gs) you holder (fmap TurnEffect.shown offered))
+    let chosen = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (List.genericDrop answer (NonEmpty.toList offered)))
+    State.modify' (TurnEffect.hold holder chosen)
+
 -- CR 701.70a.
 recruit :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()
 recruit = Recruit.recruit
@@ -1590,7 +1642,7 @@ chooseCounterKind :: Resolution.Resolution -> ChooseCounterKind.ChooseCounterKin
 chooseCounterKind resolution (ChooseCounterKind.MkChooseCounterKind slot among chooser) = do
   asked <- Common.askedChooser resolution chooser
   Foldable.for_ asked $ \pid -> do
-    picked <- Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.NamedFor (Resolution.source resolution))) pid (NonEmpty.toList among)
+    picked <- Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.NamedFor (Resolution.source resolution))) pid (maybe CounterKinds.printed NonEmpty.toList among)
     Foldable.for_ picked $ \kind -> do
       State.modify' (Common.bindOrDetach (Resolution.resolving resolution) slot (Binding.toKinds (Map.singleton kind 1)))
       Event.announce pid (Resolution.source resolution) [AnnouncedChoice.MkCounterKind kind]
@@ -1816,20 +1868,14 @@ phaseOut resolution payload = do
         | otherwise = g {GameState.links = (GameState.links g) {Links.phasedOutWith = Map.unionWith Set.union (Map.fromSet (const (Set.singleton source)) left) (Links.phasedOutWith (GameState.links g))}}
   State.put (linked (maybe after (\slot -> Common.bindAmountSlot (Resolution.resolving resolution) slot tally after) (PhaseOut.slot payload)))
 
--- CR 500.8: add the phases directly after the specified phase, or none when the
--- turn holds no such phase, or when "you get" them on another player's turn
--- (CR 500.10a). A combat phase already named by its place in the schedule keeps
--- its name (Turn.recountCombatPhase).
+-- CR 500.8: AddedPhases.splice, or nothing when "you get" the phases on another
+-- player's turn (CR 500.10a).
 addPhases :: PlayerId.PlayerId -> AddPhases.AddPhases -> Game.Type.Game ()
 addPhases controller added =
   State.modify' $ \gs ->
-    let turn = GameState.turn gs
-        elsewhere = AddPhases.grant added == PhaseGrant.YouGet && TurnRegisters.activePlayer turn /= controller
-        begun = Turn.stepsBegun gs
-        spliced = Turn.splicePhases added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
-        recount = Turn.recountCombatPhase added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
-        extended phases = Event.recountCombatPhases recount (Expiry.recountCombatPhases recount gs {GameState.turn = turn {TurnRegisters.remaining = phases}})
-     in if elsewhere then gs else maybe gs extended spliced
+    if AddPhases.grant added == PhaseGrant.YouGet && TurnRegisters.activePlayer (GameState.turn gs) /= controller
+      then gs
+      else AddedPhases.splice added gs
 
 -- CR 500.9: directly after the step this is resolving in, the head of
 -- `remaining`.
@@ -1990,7 +2036,8 @@ endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame = do
             -- combat" mana retention rides the UNIT and carries no Expiry, so
             -- the phase ending here has to end it too. The mana goes with this
             -- step's own CR 500.5 sweep in Engine.endStep.
-            Mana.endRetentionAtEndOf PhaseSelector.CombatPhase (Expiry.dropAtEndOf PhaseSelector.CombatPhase skipped)
+            -- Aggressive reads this end of the phase as any other.
+            AddedPhases.aggressive (Mana.endRetentionAtEndOf PhaseSelector.CombatPhase (Expiry.dropAtEndOf PhaseSelector.CombatPhase skipped))
       -- CR 725.2f: the SAME signal CR 725.1f raises. Engine.runStep lowers it
       -- at whichever step heads the schedule: the cleanup step under CR 725.1d,
       -- the following phase under CR 725.2d.

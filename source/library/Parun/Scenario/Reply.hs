@@ -463,6 +463,8 @@ shapeOf prompt = case prompt of
   Prompt.ChooseReadAheadChapter {} -> natural
   Prompt.ChooseDamageSource {} -> object
   Prompt.ChooseDelayedTriggerEvent {} -> natural
+  Prompt.ChooseTurnEffect {} -> natural
+  Prompt.ChooseTriggeredAbility {} -> natural
   Prompt.ChooseCardInGraveyard {} -> object
   Prompt.ChooseCardInHand {} -> object
   Prompt.ChooseCardFromAmong {} -> object
@@ -528,6 +530,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseManaType {} -> viaCodec Codec.ManaType.codec
   Prompt.ChooseCombatDamageMeasure {} -> viaCodec Codec.Measure.codec
   Prompt.ChooseCardType {} -> viaCodec Codec.CardType.codec
+  Prompt.ChooseKeyword {} -> viaCodec Codec.Keyword.codec
   Prompt.ChooseCardName {} -> viaCodec Codec.CardName.codec
   Prompt.NameToken {} -> viaCodec Codec.CardName.codec
   Prompt.ChooseGuess {} -> named [GuessAnswer.Holds, GuessAnswer.DoesNotHold]

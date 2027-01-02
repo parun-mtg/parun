@@ -127,6 +127,7 @@ witnessed viewpoint logged =
     GameEvent.AttackerDeclared {} -> Visibility.Visible
     GameEvent.BecameAttacked {} -> Visibility.Visible
     GameEvent.AttackersDeclared {} -> Visibility.Visible
+    GameEvent.BandDeclared {} -> Visibility.Visible
     GameEvent.BecameBlocking {} -> Visibility.Visible
     GameEvent.AttackerBlocked {} -> Visibility.Visible
     GameEvent.AttackerUnblocked {} -> Visibility.Visible

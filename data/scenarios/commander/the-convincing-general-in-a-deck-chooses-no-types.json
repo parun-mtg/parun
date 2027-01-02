@@ -1,0 +1,126 @@
+{
+  "description": "The Convincing General in a library is nobody's commander, so as the game begins its owner is asked for no creature type and its Bear stays a Bear",
+  "game": [
+    {
+      "deck": [
+        "1 Grizzly Bears",
+        "1 The Convincing General",
+        "7 Wastes"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "9 Wastes"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Grizzly Bears",
+            "The Convincing General",
+            "Wastes",
+            "Wastes#2",
+            "Wastes#3",
+            "Wastes#4",
+            "Wastes#5",
+            "Wastes#6",
+            "Wastes#7"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Wastes#8",
+            "Wastes#9",
+            "Wastes#10",
+            "Wastes#11",
+            "Wastes#12",
+            "Wastes#13",
+            "Wastes#14",
+            "Wastes#15",
+            "Wastes#16"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Grizzly Bears",
+          "subtypes": [
+            "Bear"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              "alice",
+              "DeclareMulligan"
+            ],
+            [
+              "bob",
+              "DeclareMulligan"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

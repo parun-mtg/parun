@@ -15,7 +15,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- ref naming no seat skips the instruction (CR 101.3).
 data ChooseCounterKind = MkChooseCounterKind
   { slot :: SlotName.SlotName,
-    among :: NonEmpty.NonEmpty (CounterKind.CounterKind Keyword.Keyword),
+    -- | The kinds offered, or for Nothing every kind a printed card refers to (CounterKinds.printed).
+    among :: Maybe (NonEmpty.NonEmpty (CounterKind.CounterKind Keyword.Keyword)),
     chooser :: PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)

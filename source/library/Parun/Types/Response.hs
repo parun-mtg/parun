@@ -182,6 +182,10 @@ data Response
     ChoseDamageSource ObjectId.ObjectId
   | -- | CR 603.7b: which simultaneous occurrence was chosen, as a position in those offered.
     ChoseDelayedTriggerEvent Natural.Natural
+  | -- | CR 608.2d: which stored effect was chosen, as a position in those offered.
+    ChoseTurnEffect Natural.Natural
+  | -- | CR 608.2d: which triggered ability was chosen, as a position in those offered.
+    ChoseTriggeredAbility Natural.Natural
   | -- | CR 706.4: which result the roller chose, as a position in the offered results.
     ChoseDieResult Natural.Natural
   | -- | CR 706.8b: how many of each stored result a player chose to reroll.
@@ -320,6 +324,8 @@ data Response
     ChoseManaType ManaType.ManaType
   | -- | CR 205.2a: the card type a player chose.
     ChoseCardType CardType.CardType
+  | -- | CR 607.2d: the keyword ability a player chose.
+    ChoseKeyword Keyword.Keyword
   | -- | CR 201.4 / 614.1c: the card name a player chose as an object entered.
     ChoseCardName CardName.CardName
   | -- | CR 111.4: the name a player made up for a token, as they gave it.

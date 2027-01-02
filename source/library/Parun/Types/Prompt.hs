@@ -101,6 +101,7 @@ import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
@@ -317,6 +318,10 @@ data Prompt r where
   --
   -- Indexed in log order, since the events may compare equal.
   ChooseDelayedTriggerEvent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty GameEvent.GameEvent -> Prompt Natural.Natural
+  -- | CR 608.2d: which "until end of turn" or "this turn" effect is kept, by index.
+  ChooseTurnEffect :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty StatedEffect.StatedEffect -> Prompt Natural.Natural
+  -- | CR 608.2d: which of a permanent's triggered abilities an effect has trigger, by index.
+  ChooseTriggeredAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty TriggerEntry.TriggerEntry -> Prompt Natural.Natural
   -- | CR 608.2d: which graveyard card is taken, the PlayerId being the chooser, not the owner.
   --
   -- ONE of these per card an exact count names, in APNAP order (CR 101.4). The
@@ -547,6 +552,8 @@ data Prompt r where
   ChooseManaType :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaType.ManaType -> Prompt ManaType.ManaType
   -- | CR 205.2a: which of the offered card types a player chooses.
   ChooseCardType :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardType.CardType -> Prompt CardType.CardType
+  -- | CR 607.2d: which of the offered keyword abilities a player chooses.
+  ChooseKeyword :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Keyword.Keyword -> Prompt Keyword.Keyword
   -- | CR 201.4: the card name a player chooses, the Filter being CR 201.4a's restriction.
   --
   -- No candidate list: every card in the Oracle card reference is on offer,
@@ -687,8 +694,9 @@ data Prompt r where
   -- | CR 122.1 / 601.2h / 608.2d: how many counters of EACH kind come off each permanent.
   --
   -- The Map is what each candidate carries, and the CounterSpread how the
-  -- Natural binds the answer.
-  ChooseMixedCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
+  -- Natural binds the answer. The Seq is what the players before this one chose
+  -- to remove where several do at once (CR 101.4b).
+  ChooseMixedCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) -> Seq.Seq (PlayerId.PlayerId, Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)) -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
   -- | CR 122.1 / 608.2d: ChooseMixedCounterRemoval for the counters players carry.
   ChoosePlayerCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural) -> Prompt (Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural))
   -- | CR 701.3a: where an attached permanent is moved to, its current host left out (CR 701.3b).

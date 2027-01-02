@@ -177,7 +177,7 @@ printedAs card identity entry =
   (Printing.ofCard card)
     { Printing.lights = PrintingEntry.lights entry,
       Printing.identity = Just identity,
-      Printing.facts = Just PrintingFacts.MkPrintingFacts {PrintingFacts.rarity = PrintingEntry.rarity entry, PrintingFacts.marks = PrintingEntry.marks entry}
+      Printing.facts = Just PrintingFacts.MkPrintingFacts {PrintingFacts.rarity = PrintingEntry.rarity entry, PrintingFacts.border = PrintingEntry.border entry, PrintingFacts.marks = PrintingEntry.marks entry}
     }
 
 -- | How rare this printing is, if the table says.

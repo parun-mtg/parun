@@ -125,6 +125,7 @@ import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
@@ -1647,6 +1648,11 @@ combatReplaySpec s =
           let p = Prompt.ChooseCardType decider S.alice oid (CardType.Artifact :| [CardType.Creature, CardType.Land])
           Spec.assertEqWith s "choosing land round trips" (Replay.decode p (Replay.encode p CardType.Land)) (Just CardType.Land)
           Spec.assertEqWith s "choosing artifact round trips" (Replay.decode p (Replay.encode p CardType.Artifact)) (Just CardType.Artifact)
+        -- CR 607.2d: Heroes of Bloomburrow's choice.
+        Spec.it s "ChooseKeyword round-trips through the transcript" $ do
+          let p = Prompt.ChooseKeyword decider S.alice oid (Keyword.Flying :| [Keyword.Reach])
+          Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p Keyword.Reach)) (Just Keyword.Reach)
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer p) Keyword.Flying
         -- CR 701.47a: which Army an amassing player put the counters on is a
         -- decision, so it has to survive a transcript like any other.
         Spec.it s "ChooseAmass round-trips through the transcript" $ do
@@ -1709,6 +1715,13 @@ combatReplaySpec s =
                   (GameEvent.LifeGained (LifeChange.MkLifeChange S.alice 4 True Nothing Nothing) :| [GameEvent.LifeGained (LifeChange.MkLifeChange S.bob 4 True Nothing Nothing)])
           Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 1)) (Just 1)
           Spec.assertEqWith s "choosing the first round trips" (Replay.decode p (Replay.encode p 0)) (Just 0)
+        Spec.it s "ChooseTurnEffect and ChooseTriggeredAbility round-trip, each apart from the other" $ do
+          let effects = Prompt.ChooseTurnEffect decider S.alice oid (StatedEffect.of_ oid :| [StatedEffect.of_ (ObjectId.MkObjectId 8)])
+              abilities = Prompt.ChooseTriggeredAbility decider S.alice oid (fmap (TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid)) (Monarch.crownSteal Crown.Monarch :| [Monarch.endStepReward Crown.Monarch]))
+          Spec.assertEqWith s "the second effect" (Replay.decode effects (Replay.encode effects 1)) (Just 1)
+          Spec.assertEqWith s "the second ability" (Replay.decode abilities (Replay.encode abilities 1)) (Just 1)
+          Spec.assertEqWith s "an effect is no ability" (Replay.decode abilities (Replay.encode effects 1)) Nothing
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer effects, Replay.defaultAnswer abilities) (0, 0)
         Spec.it s "a chosen simultaneous occurrence does not decode as a read-ahead chapter" $ do
           -- Discriminating: fails if ChooseDelayedTriggerEvent reuses another
           -- Natural-shaped response rather than getting its own. The two index
@@ -1923,7 +1936,7 @@ combatReplaySpec s =
               b = ObjectId.MkObjectId 13
               vigilance = CounterKind.Keyword Keyword.Vigilance
               offered = Map.fromList [(a, Map.fromList [(CounterKind.PlusOnePlusOne, 2 :: Natural.Natural), (vigilance, 1)]), (b, Map.singleton CounterKind.PlusOnePlusOne 1)]
-              p = Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 3 offered
+              p = Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 3 offered Seq.empty
               division = Map.fromList [(a, Map.singleton vigilance 1), (b, Map.singleton CounterKind.PlusOnePlusOne (1 :: Natural.Natural))]
           Spec.assertEqWith s "a division by kind round trips" (Replay.decode p (Replay.encode p division)) (Just division)
           -- Discriminating: fails if the mixed prompt shares a one-kind response.

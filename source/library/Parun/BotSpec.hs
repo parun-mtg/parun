@@ -142,6 +142,7 @@ import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
@@ -392,9 +393,9 @@ spec s registry = Spec.describe s "Bot" $ do
         totalling p =
           Set.fromList
             (fmap snd (filter (\(total, _) -> p total) every))
-    Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers)) (totalling (== 2))
-    Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers)) (totalling (>= 2))
-    Spec.assertEqWith s "from one" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromOne 2 bearers)) (Set.singleton (Map.singleton one (Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)])))
+    Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers Seq.empty)) (totalling (== 2))
+    Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers Seq.empty)) (totalling (>= 2))
+    Spec.assertEqWith s "from one" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromOne 2 bearers Seq.empty)) (Set.singleton (Map.singleton one (Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)])))
 
   -- CR 608.2d: three among two candidates, each named at least one.
   Spec.it s "distributes an amount every way that names each candidate at least once" $ do
@@ -630,6 +631,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "graveyard cards" (drawn (Prompt.ChooseCardInGraveyard decider S.alice oid objects Seq.empty)) (every objects)
     Spec.assertEqWith s "combat damage measures" (drawn (Prompt.ChooseCombatDamageMeasure decider S.alice oid ((Measure.Toughness, 5) :| [(Measure.ManaValue, 3)]))) (Set.fromList [Measure.Toughness, Measure.ManaValue])
     Spec.assertEqWith s "card types" (drawn (Prompt.ChooseCardType decider S.alice oid (CardType.Artifact :| [CardType.Land]))) (Set.fromList [CardType.Artifact, CardType.Land])
+    Spec.assertEqWith s "keywords" (drawn (Prompt.ChooseKeyword decider S.alice oid (Keyword.Flying :| [Keyword.Reach]))) (Set.fromList [Keyword.Flying, Keyword.Reach])
     Spec.assertEqWith s "coin results" (drawn (Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(Nothing, [CoinFace.Heads, CoinFace.Tails])] 0)) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
     Spec.assertEqWith s "conjured cards" (drawn (Prompt.ChooseConjuredCard decider S.alice names)) (every names)
     Spec.assertEqWith s "counter kinds" (drawn (Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)) kinds)) (every kinds)
@@ -661,6 +663,8 @@ spec s registry = Spec.describe s "Bot" $ do
         shape power = EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
         entry source = ReplacementEntry.MkReplacementEntry (ObjectId.MkObjectId source) (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Assemble (Filter.And []) (InstructionRewrite.Scaled (Scaling.Multiply 2)))) Nothing
     Spec.assertEqWith s "occurrences" (drawn (Prompt.ChooseDelayedTriggerEvent decider S.alice oid (gained S.alice :| [gained S.bob]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "stored effects" (drawn (Prompt.ChooseTurnEffect decider S.alice oid (StatedEffect.of_ oid :| [StatedEffect.of_ oid]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "triggered abilities" (drawn (Prompt.ChooseTriggeredAbility decider S.alice oid (fmap (TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid)) (Monarch.crownSteal Crown.Monarch :| [Monarch.endStepReward Crown.Monarch])))) (Set.fromList [0, 1])
     Spec.assertEqWith s "die results" (drawn (Prompt.ChooseDieResult decider S.alice Nothing False ((3, S.alice, [], []) :| [(5, S.alice, [], []), (5, S.alice, [], [])]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "entry options" (drawn (Prompt.ChooseEntryOption decider S.alice oid [shape 3, shape 2])) (Set.fromList [0, 1])
     Spec.assertEqWith s "replacements" (drawn (Prompt.ChooseReplacement decider S.alice [entry 8, entry 9, entry 10])) (Set.fromList [0, 1, 2])

@@ -64,6 +64,8 @@ codec =
       Arm.payload "Landwalk" (Filter.codec codec) Keyword.Landwalk (\x -> case x of Keyword.Landwalk y -> Just y; _ -> Nothing),
       Arm.nullary "Lifelink" Keyword.Lifelink,
       Arm.nullary "Tantrum" Keyword.Tantrum,
+      Arm.nullary "Nimble" Keyword.Nimble,
+      Arm.nullary "Thoughtweft" Keyword.Thoughtweft,
       Arm.nullary "LivingMetal" Keyword.LivingMetal,
       Arm.payload "MoreThanMeetsTheEye" (Cost.codec codec) Keyword.MoreThanMeetsTheEye (\x -> case x of Keyword.MoreThanMeetsTheEye y -> Just y; _ -> Nothing),
       Arm.payload "Protection" (Protection.codec codec) Keyword.Protection (\x -> case x of Keyword.Protection y -> Just y; _ -> Nothing),
@@ -73,6 +75,7 @@ codec =
       Arm.nullary "TrampleOverPlaneswalkers" Keyword.TrampleOverPlaneswalkers,
       Arm.nullary "Vigilance" Keyword.Vigilance,
       Arm.payload "Ward" (Ward.codec codec) Keyword.Ward (\x -> case x of Keyword.Ward y -> Just y; _ -> Nothing),
+      Arm.nullary "Aggressive" Keyword.Aggressive,
       Arm.nullary "Banding" Keyword.Banding,
       Arm.payload "BandsWithOther" (Filter.codec codec) Keyword.BandsWithOther (\x -> case x of Keyword.BandsWithOther y -> Just y; _ -> Nothing),
       Arm.payload "Rampage" Common.natural Keyword.Rampage (\x -> case x of Keyword.Rampage y -> Just y; _ -> Nothing),
@@ -274,6 +277,7 @@ codec =
       Arm.nullary "Rebound" Keyword.Rebound,
       Arm.payload "Scavenge" (Cost.codec codec) Keyword.Scavenge (\x -> case x of Keyword.Scavenge y -> Just y; _ -> Nothing),
       Arm.payload "Transmute" (Cost.codec codec) Keyword.Transmute (\x -> case x of Keyword.Transmute y -> Just y; _ -> Nothing),
+      Arm.payload "Ustujnin" (Cost.codec codec) Keyword.Ustujnin (\x -> case x of Keyword.Ustujnin y -> Just y; _ -> Nothing),
       Arm.payload "Transfigure" (Cost.codec codec) Keyword.Transfigure (\x -> case x of Keyword.Transfigure y -> Just y; _ -> Nothing),
       Arm.payload "Encore" (Cost.codec codec) Keyword.Encore (\x -> case x of Keyword.Encore y -> Just y; _ -> Nothing),
       Arm.payload "Disturb" (Cost.codec codec) Keyword.Disturb (\x -> case x of Keyword.Disturb y -> Just y; _ -> Nothing),
@@ -299,6 +303,8 @@ tagOf x = case x of
   Keyword.Landwalk {} -> "Landwalk"
   Keyword.Lifelink {} -> "Lifelink"
   Keyword.Tantrum {} -> "Tantrum"
+  Keyword.Nimble {} -> "Nimble"
+  Keyword.Thoughtweft {} -> "Thoughtweft"
   Keyword.LivingMetal {} -> "LivingMetal"
   Keyword.MoreThanMeetsTheEye {} -> "MoreThanMeetsTheEye"
   Keyword.Protection {} -> "Protection"
@@ -308,6 +314,7 @@ tagOf x = case x of
   Keyword.TrampleOverPlaneswalkers {} -> "TrampleOverPlaneswalkers"
   Keyword.Vigilance {} -> "Vigilance"
   Keyword.Ward {} -> "Ward"
+  Keyword.Aggressive {} -> "Aggressive"
   Keyword.Banding {} -> "Banding"
   Keyword.BandsWithOther {} -> "BandsWithOther"
   Keyword.Rampage {} -> "Rampage"
@@ -490,6 +497,7 @@ tagOf x = case x of
   Keyword.Rebound {} -> "Rebound"
   Keyword.Scavenge {} -> "Scavenge"
   Keyword.Transmute {} -> "Transmute"
+  Keyword.Ustujnin {} -> "Ustujnin"
   Keyword.Transfigure {} -> "Transfigure"
   Keyword.Encore {} -> "Encore"
   Keyword.Disturb {} -> "Disturb"

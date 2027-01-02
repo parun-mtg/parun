@@ -304,6 +304,7 @@ unpredictable event = case event of
   GameEvent.AttackerDeclared {} -> False
   GameEvent.BecameAttacked {} -> False
   GameEvent.AttackersDeclared {} -> False
+  GameEvent.BandDeclared {} -> False
   GameEvent.BecameBlocking {} -> False
   GameEvent.AttackerBlocked {} -> False
   GameEvent.AttackerUnblocked {} -> False

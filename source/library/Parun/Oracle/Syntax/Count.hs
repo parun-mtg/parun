@@ -598,7 +598,7 @@ itself = Grammar.admitting (const (== Target.selfSlot)) (Grammar.choice [Grammar
 -- | "Time it was kicked" (CR 702.33c), of a source with multikicker.
 kicked :: String -> Grammar Quantity.Quantity
 kicked noun =
-  let offered s = foldMap (\k -> case k of Keyword.Multikicker _ -> [KeywordDesignator.OfKeyword k]; _ -> []) (Set.toList (Scope.offers s)) <> (Monad.guard (Foldable.length (filter isKicker (Set.toList (Scope.offers s))) > 1) *> [KeywordDesignator.Printed KeywordFamily.Kicker])
+  let offered s = foldMap (\k -> case k of Keyword.Multikicker _ -> [KeywordDesignator.OfKeyword k]; _ -> []) (Set.toList (Scope.offers s)) <> (Monad.guard (Foldable.length (filter isKicker (Set.toList (Scope.offers s))) > 1) *> [KeywordDesignator.Printed (Just KeywordFamily.Kicker)])
       -- "Kicker {G} and/or {W}" (CR 702.33b).
       isKicker k = case k of
         Keyword.Kicker _ -> True

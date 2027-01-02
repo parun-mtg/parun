@@ -62,6 +62,7 @@ import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.VotesReceived as VotesReceived
+import qualified Parun.Types.Zone as Zone
 
 -- | A number that may not be a literal number.
 --
@@ -304,4 +305,8 @@ data Quantity
     ControllerGranted ControllerGrant.ControllerGrant
   | -- | CR 601.2i: the inner quantity as the spell became cast (CR 400.7d); 0 if it never was.
     AsCast Quantity
+  | -- | CR 400.7 / 608.2h: the inner quantity of the card it was in that zone, before it moved; else 0.
+    --
+    -- Seen through the spell a permanent was (CR 400.7d), no further back.
+    AsLastIn Zone.Zone Quantity
   deriving (Eq, Ord, Show)

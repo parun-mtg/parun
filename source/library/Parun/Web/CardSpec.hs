@@ -35,6 +35,7 @@ import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.Held as Held
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
@@ -192,6 +193,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       lasts (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry them (Just (Cost.MkCost Nothing [])) cast Nothing)) "until Player 2 pays to end it"
       lasts (Expiry.WhenUsed Nothing WhileLimit.UntilEndOfTurn) "until it is used or the turn ends"
       lasts (Expiry.WhenUsed Nothing WhileLimit.Unlimited) "until it is used"
+      lasts (Expiry.Held (Held.MkHeld (Set.singleton permanent) True Expiry.AtCleanup)) "for as long as object 5 stays tapped"
       lasts (Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard WhileLimit.Unlimited)) "until its event happens"
     Spec.it s "CR 613.11 says each rule changed, after the layers" $ do
       let ruled changes = (entry (Just spell) [] Nothing) {AffectedBy.rules = Set.fromList changes}
