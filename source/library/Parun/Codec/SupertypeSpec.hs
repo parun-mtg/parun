@@ -21,6 +21,13 @@ spec s = Spec.describe s "Parun.Codec.Supertype" $ do
       (Supertype.Listed ListedSupertype.Basic)
       " \"Basic\" "
 
+  Spec.it s "Continuous" $
+    CommonSpec.assertCodec
+      s
+      Supertype.codec
+      (Supertype.Unlisted UnlistedSupertype.Continuous)
+      " \"Continuous\" "
+
   Spec.it s "Host" $
     CommonSpec.assertCodec
       s
@@ -35,12 +42,26 @@ spec s = Spec.describe s "Parun.Codec.Supertype" $ do
       (Supertype.Listed ListedSupertype.Legendary)
       " \"Legendary\" "
 
+  Spec.it s "Mono" $
+    CommonSpec.assertCodec
+      s
+      Supertype.codec
+      (Supertype.Unlisted UnlistedSupertype.Mono)
+      " \"Mono\" "
+
   Spec.it s "Ongoing" $
     CommonSpec.assertCodec
       s
       Supertype.codec
       (Supertype.Listed ListedSupertype.Ongoing)
       " \"Ongoing\" "
+
+  Spec.it s "Poly" $
+    CommonSpec.assertCodec
+      s
+      Supertype.codec
+      (Supertype.Unlisted UnlistedSupertype.Poly)
+      " \"Poly\" "
 
   Spec.it s "Snow" $
     CommonSpec.assertCodec

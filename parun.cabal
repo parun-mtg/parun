@@ -2497,6 +2497,7 @@ library
     Parun.Engine.Combat
     Parun.Engine.CombatRestriction
     Parun.Engine.Commander
+    Parun.Engine.Commander.Designation
     Parun.Engine.Companion
     Parun.Engine.Condition
     Parun.Engine.Conspiracy
@@ -2681,6 +2682,7 @@ library
     Parun.Engine.Stored
     Parun.Engine.Subtype
     Parun.Engine.Summoning
+    Parun.Engine.SuperHaste
     Parun.Engine.Suspend
     Parun.Engine.TapRole
     Parun.Engine.Target

@@ -53306,6 +53306,7 @@
       "616": {"card":"Omenpath to Naya","rarity":"rare","marks":"rp"},
       "71": {"card":"Once Upon a Time","rarity":"rare","border":"white"},
       "259": {"card":"Oracle of the Alpha","rarity":"uncommon"},
+      "609": {"card":"Orb of Origin","rarity":"rare","marks":"rp"},
       "169": {"card":"Pact of Negation","rarity":"rare","marks":"f"},
       "534": {"card":"Panglacial Shinobi","rarity":"rare","marks":"rp"},
       "33": {"card":"Paradoxical Outcome","rarity":"rare","border":"white","marks":"f"},
@@ -70710,6 +70711,7 @@
     "PH18": {
       "1": {"card":"Kharis & the Beholder","rarity":"mythic","marks":"r"},
       "2": {"card":"Optimus Prime, Inspiring Leader","rarity":"mythic","watermark":"transformers","marks":"f"},
+      "3": {"card":"Sol, Advocate Eternal","rarity":"mythic","marks":"fr"},
       "4": {"card":"The Legend of Arena","rarity":"mythic"},
       "4†": {"card":"The Legend of Arena","rarity":"mythic"}
     },
@@ -70732,10 +70734,12 @@
     "PH22": {
       "2": {"card":"Elusen, the Giving","rarity":"mythic"},
       "4": {"card":"Svega, the Unconventional","rarity":"mythic"},
-      "1": {"card":"Treizeci, Sun of Serra","rarity":"mythic","marks":"ro"}
+      "1": {"card":"Treizeci, Sun of Serra","rarity":"mythic","marks":"ro"},
+      "5": {"card":"Wizard from Beyond","rarity":"mythic","marks":"r"}
     },
     "PH23": {
       "1": {"card":"Mr. Monopoly, On the Go","rarity":"mythic"},
+      "2": {"card":"Ormacar, Relic Wraith","rarity":"mythic","marks":"r"},
       "4": {"card":"Southport Keep","rarity":"mythic","year":2023}
     },
     "PHEL": {
@@ -106711,6 +106715,7 @@
       "20230502": {"card":"Azorius Traffic Enforcement","rarity":"rare","marks":"rp"},
       "20240624": {"card":"Bag of Stroopwafels","rarity":"uncommon","marks":"p","year":2024},
       "20230925": {"card":"Banned Eldraine Card","rarity":"rare","marks":"p"},
+      "20230709": {"card":"Barce, Friend Finder","rarity":"mythic","marks":"fp"},
       "20230549": {"card":"Battle Myrsphere","rarity":"rare","marks":"rp"},
       "20230913": {"card":"Believe in the Cleave","marks":"p"},
       "20260507": {"card":"Bin Chicken","rarity":"rare","marks":"fp","year":2026},
@@ -106847,6 +106852,7 @@
       "20250811": {"card":"May the Mana Be with You","marks":"p","year":2025},
       "20230733": {"card":"Maître Tree","rarity":"rare","marks":"p"},
       "20230249": {"card":"Melira's Snacks","marks":"rp"},
+      "20230210": {"card":"Memnarchitect","rarity":"rare","marks":"rp"},
       "20230532": {"card":"Merfolk Surveyor","marks":"rp"},
       "20250220": {"card":"Mijo, the Bull","rarity":"rare","marks":"p","year":2025},
       "20230250": {"card":"Mindslaver Toolkit","rarity":"rare","marks":"p"},

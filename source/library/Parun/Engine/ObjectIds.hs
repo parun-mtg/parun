@@ -69,6 +69,7 @@ action f chosen = case chosen of
   Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
   Action.Motivate oid -> Action.Motivate <$> f oid
+  Action.SuperHaste oid -> Action.SuperHaste <$> f oid
   Action.PayLifeForMana _ _ -> pure chosen
   Action.RollPlanarDie -> pure chosen
   Action.RepeatPass -> pure chosen

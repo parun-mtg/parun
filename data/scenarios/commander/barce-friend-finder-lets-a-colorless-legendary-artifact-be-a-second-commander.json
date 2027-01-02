@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124h: Barce, Friend Finder's legend is any legendary card, so Alhammarret's Archive, of no color, can be a commander beside her",
+  "final": [
+    {
+      "Count": {
+        "card": "Barce, Friend Finder",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Alhammarret's Archive",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Barce, Friend Finder",
+        "Alhammarret's Archive"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

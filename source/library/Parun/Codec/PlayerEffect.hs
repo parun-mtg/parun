@@ -8,6 +8,7 @@ import qualified Parun.Codec.AttackCost as AttackCost
 import qualified Parun.Codec.BearersTrigger as BearersTrigger
 import qualified Parun.Codec.BlockCost as BlockCost
 import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
+import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.CastFromZone as CastFromZone
 import qualified Parun.Codec.CastsCounted as CastsCounted
 import qualified Parun.Codec.Color as Color
@@ -148,6 +149,7 @@ codec =
           Arm.payload "MultiplyCommanderDamage" Common.natural PlayerEffect.MultiplyCommanderDamage (\x -> case x of PlayerEffect.MultiplyCommanderDamage y -> Just y; _ -> Nothing),
           Arm.nullary "OneCommanderInCommandZone" PlayerEffect.OneCommanderInCommandZone,
           Arm.nullary "BargainsAnyPermanent" PlayerEffect.BargainsAnyPermanent,
+          Arm.payload "SacrificesInterchangeably" (Common.set CardType.codec) PlayerEffect.SacrificesInterchangeably (\x -> case x of PlayerEffect.SacrificesInterchangeably y -> Just y; _ -> Nothing),
           Arm.payload "MaximumLifeTotal" Common.natural PlayerEffect.MaximumLifeTotal (\x -> case x of PlayerEffect.MaximumLifeTotal y -> Just y; _ -> Nothing),
           Arm.payload "DontLoseUnspentMana" unspentMana (uncurry PlayerEffect.DontLoseUnspentMana) (\x -> case x of PlayerEffect.DontLoseUnspentMana y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "LoseLifeForUnspentMana" PlayerEffect.LoseLifeForUnspentMana,
@@ -232,6 +234,7 @@ tagOf x = case x of
   PlayerEffect.MultiplyCommanderDamage {} -> "MultiplyCommanderDamage"
   PlayerEffect.OneCommanderInCommandZone -> "OneCommanderInCommandZone"
   PlayerEffect.BargainsAnyPermanent -> "BargainsAnyPermanent"
+  PlayerEffect.SacrificesInterchangeably {} -> "SacrificesInterchangeably"
   PlayerEffect.MaximumLifeTotal {} -> "MaximumLifeTotal"
   PlayerEffect.DontLoseUnspentMana {} -> "DontLoseUnspentMana"
   PlayerEffect.LoseLifeForUnspentMana {} -> "LoseLifeForUnspentMana"

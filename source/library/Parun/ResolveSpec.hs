@@ -1849,6 +1849,7 @@ subgameSpellOn borrowed name effects gs0 =
             Face.pregameExile = Nothing,
             Face.draftAbilities = [],
             Face.countsAsNamedFor = Set.empty,
+            Face.countsAsCreatures = Nothing,
             Face.keywords = Map.empty,
             Face.colorIndicator = Set.empty,
             Face.staticAbilities = [],

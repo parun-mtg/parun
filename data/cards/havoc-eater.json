@@ -51,8 +51,11 @@
                       {
                         "type": "Goad",
                         "value": {
-                          "type": "InSlot",
-                          "value": "target"
+                          "goaded": "goaded",
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
                         }
                       },
                       {
@@ -77,7 +80,7 @@
                               },
                               "scope": {
                                 "type": "OverBound",
-                                "value": "target"
+                                "value": "goaded"
                               }
                             }
                           },

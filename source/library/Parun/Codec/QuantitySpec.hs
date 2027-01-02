@@ -710,6 +710,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       Quantity.WasToken
       " {\"type\":\"WasToken\"} "
+  Spec.it s "LaterPaymentsOffered" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      Quantity.LaterPaymentsOffered
+      " {\"type\":\"LaterPaymentsOffered\"} "
   Spec.it s "WasAttacking" $
     CommonSpec.assertCodec
       s

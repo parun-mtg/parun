@@ -483,6 +483,7 @@ manaActivationOffer action = case action of
   A.DiscardFromHand _ -> False
   A.PerformAsASorcery _ -> False
   A.Motivate _ -> False
+  A.SuperHaste _ -> False
   A.TurnConspiracyFaceUp _ -> False
   A.Ignore _ _ -> False
   A.Plot {} -> False

@@ -31,4 +31,6 @@ data RuleWaiver
     AttackTap
   | -- | CR 122.2: counters remain on it as it moves to any zone but a player's hand or library.
     CounterLoss
+  | -- | CR 701.23a: its owner's search of their library may find it whatever the search asks for.
+    SearchedQuality
   deriving (Eq, Ord, Show)

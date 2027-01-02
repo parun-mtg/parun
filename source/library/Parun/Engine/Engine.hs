@@ -2188,7 +2188,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         Action.Type.EndEffect _ resolution -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ EndEffect.endEffect performManaAbility p resolution
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2c: a payment that leaves the offer in place.
+                        -- CR 116.2c: a payment that ends no effect.
                         Action.Type.MakeLaterPayment _ createdAt -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
@@ -2202,6 +2202,11 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- Lazier Goblin's ruling: a special action.
                         Action.Type.Motivate oid -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ Motivate.motivate performManaAbility p oid
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
+                        -- Rocket-Powered Turbo Slug's reminder text: no stack
+                        -- and no cast.
+                        Action.Type.SuperHaste oid -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSuperHaste playSubgame p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c / 116.3: Channel's life for mana.
                         Action.Type.PayLifeForMana life mana -> do
