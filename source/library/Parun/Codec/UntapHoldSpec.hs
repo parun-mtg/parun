@@ -8,6 +8,7 @@ import qualified Parun.Codec.UntapHold as UntapHold
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.UntapHold as UntapHold
 
@@ -23,8 +24,14 @@ spec s = Spec.describe s "Parun.Codec.UntapHold" $ do
     CommonSpec.assertCodec
       s
       UntapHold.codec
-      UntapHold.Elective
+      (UntapHold.Elective Nothing)
       " {\"type\":\"Elective\"} "
+  Spec.it s "Elective with a counter" $
+    CommonSpec.assertCodec
+      s
+      UntapHold.codec
+      (UntapHold.Elective (Just CounterKind.Time))
+      " {\"type\":\"Elective\",\"value\":{\"type\":\"Time\"}} "
   Spec.it s "AtMost" $
     CommonSpec.assertCodec
       s

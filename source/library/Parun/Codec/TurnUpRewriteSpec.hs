@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
     CommonSpec.assertCodec
       s
       (TurnUpRewrite.codec Common.text Common.text)
-      (TurnUpRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) (Just (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown WhileLimit.Unlimited)) CopyRecipient.ThisObject True))
+      (TurnUpRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) (Just (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown WhileLimit.Unlimited)) CopyRecipient.ThisObject True))
       " {\"type\":\"AsCopy\",\"value\":{\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"duration\":{\"type\":\"UntilEvent\",\"value\":{\"type\":\"SourceTurnedFaceDown\"}}}} "
   Spec.it s "ChoiceOf (Aquamorph Entity, CR 208.2b)" $
     CommonSpec.assertCodec

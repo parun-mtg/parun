@@ -715,6 +715,7 @@ objectWith before entry between closed =
         boughtBack <- field Object.boughtBack
         unannounced <- field Object.unannounced
         spliced <- field Object.spliced
+        extraTurnsWithheldFrom <- field Object.extraTurnsWithheldFrom
         phyrexianLifePaid <- field Object.phyrexianLifePaid
         manaSpent <- field Object.manaSpent
         announcedX <- field Object.announcedX
@@ -806,6 +807,7 @@ objectWith before entry between closed =
               Object.boughtBack = boughtBack,
               Object.unannounced = unannounced,
               Object.spliced = spliced,
+              Object.extraTurnsWithheldFrom = extraTurnsWithheldFrom,
               Object.phyrexianLifePaid = phyrexianLifePaid,
               Object.manaSpent = manaSpent,
               Object.announcedX = announcedX,

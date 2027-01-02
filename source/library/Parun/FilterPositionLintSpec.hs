@@ -895,6 +895,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.HasExileMark {} -> False
   Filter.Type.Transformed {} -> False
   Filter.Type.IsDoubleFaced {} -> False
+  Filter.Type.IsCombined {} -> False
   Filter.Type.Printed {} -> False
   Filter.Type.IsRingBearer {} -> False
   Filter.Type.IsPaired {} -> False
@@ -6863,7 +6864,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
                               Create.also = [],
-                              Create.named = False
+                              Create.named = False,
+                              Create.alsoCommander = False
                             }
                       ]
                       Map.empty
@@ -7018,7 +7020,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
                               Create.also = [],
-                              Create.named = False
+                              Create.named = False,
+                              Create.alsoCommander = False
                             }
                       ]
                       Map.empty

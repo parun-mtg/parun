@@ -98,6 +98,13 @@ spec s = Spec.describe s "Parun.Codec.EventShape" $ do
       (EventShape.codec Keyword.codec)
       (EventShape.SourceDealtDamage SourceDealtDamage.MkSourceDealtDamage {SourceDealtDamage.kind = Just DamageKind.Combat, SourceDealtDamage.recipients = Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))})
       " {\"type\":\"SourceDealtDamage\",\"value\":{\"kind\":\"Combat\",\"recipients\":[{\"type\":\"Player\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}]}} "
+  -- CR 305.1 / 601.2i, Friarball's: payloadless.
+  Spec.it s "Played" $
+    CommonSpec.assertCodec
+      s
+      (EventShape.codec Keyword.codec)
+      EventShape.Played
+      " {\"type\":\"Played\"} "
   -- CR 120.3: payloadless.
   Spec.it s "PermanentDealtDamage" $
     CommonSpec.assertCodec

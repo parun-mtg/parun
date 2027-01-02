@@ -585,6 +585,7 @@ alike :: AsCopy.AsCopy Ability Effect
 alike =
   AsCopy.MkAsCopy
     { AsCopy.eligible = Filter.IsSource,
+      AsCopy.count = Quantity.Literal 1,
       AsCopy.amount = Nothing,
       AsCopy.clauses = [],
       AsCopy.tapped = False,
@@ -604,6 +605,7 @@ entry quotation =
         Just
           AsCopy.MkAsCopy
             { AsCopy.eligible = f,
+              AsCopy.count = Quantity.Literal 1,
               AsCopy.amount = Nothing,
               AsCopy.clauses = Monad.guard (not (Foldable.null plain)) *> [CopyClause.MkCopyClause {CopyClause.condition = Nothing, CopyClause.exceptions = plain, CopyClause.counters = Nothing, CopyClause.copiedCounters = False}],
               AsCopy.tapped = tapped,
@@ -666,6 +668,9 @@ counting count e = case e of
   CopyException.RemoveSupertypes ts -> Just (CopyException.RemoveSupertypes ts)
   CopyException.SetName n -> Just (CopyException.SetName n)
   CopyException.SetColors how cs -> Just (CopyException.SetColors how cs)
+  CopyException.ChooseColors how -> Just (CopyException.ChooseColors how)
+  CopyException.SetInitial letter -> Just (CopyException.SetInitial letter)
+  CopyException.GainKeywordAtManaCost k -> Just (CopyException.GainKeywordAtManaCost k)
   CopyException.NoManaCost -> Just CopyException.NoManaCost
   CopyException.GainAbility a -> Just (CopyException.GainAbility a)
   _ -> Nothing

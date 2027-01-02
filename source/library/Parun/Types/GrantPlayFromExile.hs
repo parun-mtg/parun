@@ -13,6 +13,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayAllowance as PlayAllowance
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.TapState as TapState
 
@@ -55,6 +56,8 @@ data GrantPlayFromExile = MkGrantPlayFromExile
     -- | CR 601.3: where the covered cards must lie to be granted.
     zone :: GrantZone.GrantZone,
     -- | CR 601.3e: which spells may be cast under it; everything where the card says no quality.
-    matching :: Filter.Filter Keyword.Keyword
+    matching :: Filter.Filter Keyword.Keyword,
+    -- | CR 716.3d: Adventure puts the cards on an adventure for `player`, in place of any other's.
+    origin :: PlayPermissionOrigin.PlayPermissionOrigin
   }
   deriving (Eq, Ord, Show)

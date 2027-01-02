@@ -23,6 +23,7 @@ import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.CastOffer as CastOffer
+import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseCardName as ChooseCardName
@@ -113,7 +114,6 @@ import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PreventAllDamage as PreventAllDamage
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Prohibit as Prohibit
-import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
@@ -348,6 +348,8 @@ data Effect card ability
     Detain ObjectRef.ObjectRef
   | -- | CR 701.15a: goad the permanents named, until this resolution's controller's next turn.
     Goad ObjectRef.ObjectRef
+  | -- | CR 603.2: a triggered ability chosen of the permanent named triggers, under your control.
+    TriggerAbilityOf ObjectRef.ObjectRef
   | -- | Each object's controller puts it to the left or right of the source (Problematic Volcano).
     ChooseSides ObjectRef.ObjectRef
   | -- | CR 702.95a: pair the source with the permanent named, if CR 702.95c and CR 702.95d allow.
@@ -539,6 +541,8 @@ data Effect card ability
     Learn
   | -- | CR 701.56a: the resolving controller time travels.
     TimeTravel
+  | -- | CR 611.2b: a chosen "until end of turn" or "this turn" effect doesn't end while the source stays tapped.
+    HoldTurnEffect
   | -- | CR 701.70a: the resolving controller recruits.
     Recruit
   | -- | CR 701.57a: the payload's player discovers.
@@ -581,8 +585,8 @@ data Effect card ability
     GrantLookAtExiled GrantLookAtExiled.GrantLookAtExiled
   | -- | CR 702.170c: the objects the ObjectRef names each become plotted.
     MakePlotted ObjectRef.ObjectRef
-  | -- | CR 903.3: each card representing the objects named becomes its owner's commander, or their only one.
-    PromoteToCommander PromoteToCommander.PromoteToCommander
+  | -- | CR 903.3: the cards representing the objects named become, or stop being, their owners' commanders.
+    ChangeCommander ChangeCommander.ChangeCommander
   | -- | CR 702.143d: the objects named each become foretold this turn, with this reduction.
     MakeForetold MakeForetold.MakeForetold
   | -- | CR 702.185b: the objects named each become warped this turn. Engine-minted, never authored.
