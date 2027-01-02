@@ -3945,6 +3945,7 @@ library
     Parun.Types.MutateSide
     Parun.Types.NameChooser
     Parun.Types.NamedCopySource
+    Parun.Types.NamedHosts
     Parun.Types.NameInsertion
     Parun.Types.NameLikeness
     Parun.Types.NameReading

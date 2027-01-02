@@ -14,6 +14,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Conspiracy as Conspiracy
@@ -26,6 +27,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Face as Face
@@ -44,6 +46,7 @@ import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 
@@ -62,14 +65,30 @@ actionCost =
 conditionOf :: PrintingId.PrintingId -> GameState.GameState -> Maybe (CompanionCondition.CompanionCondition Keyword.Keyword)
 conditionOf printingId gs = do
   card <- Game.cardOfPrinting printingId gs
-  let face = Game.resolveFaceFor Nothing card
+  conditionOn card
+
+-- conditionOf, of a card in no game.
+conditionOn :: Card.Type.Card -> Maybe (CompanionCondition.CompanionCondition Keyword.Keyword)
+conditionOn card =
   Maybe.listToMaybe
     ( Maybe.mapMaybe
         (\keyword -> case keyword of Keyword.Companion predicate -> Just predicate; _ -> Nothing)
-        (Foldable.toList (Face.keywordSet face))
+        (Foldable.toList (Face.keywordSet (Game.resolveFaceFor Nothing card)))
     )
 
--- CR 702.139a.
+-- CR 702.139a: `met` by this player's starting deck.
+--
+-- Player.startingDeck and never the library (CR 702.139b): the deck once the
+-- sideboard was set aside and before the commander was, not what is left after
+-- opening hands.
+fulfilled :: CompanionCondition.CompanionCondition Keyword.Keyword -> PlayerId.PlayerId -> GameState.GameState -> Bool
+fulfilled condition pid gs =
+  let held = maybe Map.empty Player.startingDeck (Map.lookup pid (GameState.players gs))
+      deck = Maybe.mapMaybe (\(printingId, n) -> fmap (\printing -> (printing, n)) (Game.printingOf printingId gs)) (Map.toAscList held)
+   in met (Filter.contextIn gs (Just pid) Nothing) (Conspiracy.minimumDeckSize pid gs) deck condition
+
+-- CR 702.139a's condition, of a deck and its minimum size, in a game or before
+-- one.
 --
 -- DifferentNames counts a printing held twice as two cards and compares CR
 -- 709.4a's names (Card.combinedNames), so a split card shares a name with a
@@ -82,27 +101,21 @@ conditionOf printingId gs = do
 -- game under no format, which Yorion, Sky Nomad's ruling of 2020-04-17 calls
 -- casual freeform play.
 --
--- Player.startingDeck and never the library (CR 702.139b): the deck once the
--- sideboard was set aside and before the commander was, not what is left after
--- opening hands. Matched against the PRINTED face: nothing has changed a
--- characteristic yet, and a commander is already in the command zone (CR
--- 903.6).
-fulfilled :: CompanionCondition.CompanionCondition Keyword.Keyword -> PlayerId.PlayerId -> GameState.GameState -> Bool
-fulfilled condition pid gs =
-  let context = Filter.contextIn gs (Just pid) Nothing
-      deck = filter (\(_, n) -> n > 0) (Map.toAscList (maybe Map.empty Player.startingDeck (Map.lookup pid (GameState.players gs))))
-      viewOf printingId = fmap Projection.viewOfPrinting (Game.printingOf printingId gs)
-      admits predicate printingId = maybe False (\view -> Filter.matches context view predicate) (viewOf printingId)
+-- Matched against the PRINTED face: nothing has changed a characteristic yet,
+-- and a commander is already in the command zone (CR 903.6).
+met :: Filter.Context -> Natural.Type.Natural -> [(Printing.Printing, Natural.Type.Natural)] -> CompanionCondition.CompanionCondition Keyword.Keyword -> Bool
+met context minimum_ held condition =
+  let deck = filter (\(_, n) -> n > 0) held
+      admits predicate printing = Filter.matches context (Projection.viewOfPrinting printing) predicate
    in case condition of
         CompanionCondition.EachCard predicate -> Foldable.all (admits predicate . fst) deck
         CompanionCondition.DifferentNames predicate ->
           let named =
                 Foldable.concat
                   ( do
-                      (printingId, n) <- deck
-                      Monad.guard (admits predicate printingId)
-                      Just card <- [Game.cardOfPrinting printingId gs]
-                      pure (replicate (Natural.toIntSaturating n) (Card.combinedNames card))
+                      (printing, n) <- deck
+                      Monad.guard (admits predicate printing)
+                      pure (replicate (Natural.toIntSaturating n) (Card.combinedNames (Printing.card printing)))
                   )
               go seen names = case names of
                 [] -> True
@@ -110,15 +123,14 @@ fulfilled condition pid gs =
            in go Set.empty named
         CompanionCondition.SharedCardType predicate ->
           case ( do
-                   (printingId, _) <- deck
-                   Just view <- [viewOf printingId]
-                   Monad.guard (Filter.matches context view predicate)
-                   pure (Filter.cardTypes view)
+                   (printing, _) <- deck
+                   Monad.guard (admits predicate printing)
+                   pure (Filter.cardTypes (Projection.viewOfPrinting printing))
                ) of
             [] -> True
             first : rest -> not (Set.null (Foldable.foldl' Set.intersection first rest))
         CompanionCondition.CardsOverMinimum extra ->
-          Foldable.sum (fmap snd deck) >= Conspiracy.minimumDeckSize pid gs + extra
+          Foldable.sum (fmap snd deck) >= minimum_ + extra
 
 -- CR 103.2b, in interning order.
 --
