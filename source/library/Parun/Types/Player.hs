@@ -101,6 +101,10 @@ data Player = MkPlayer
     completedDungeonNames :: Set.Set CardName.CardName,
     -- | CR 905.2b: what this player noted during the draft, by the name of the card noted for.
     draftNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
+    -- | The lists this player keeps for this game, by the name of the card that writes each.
+    --
+    -- Public, and begun again by a restart and a subgame (CR 728.1, 730.1b).
+    gameNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
     -- | CR 103.2a / 702.139b: this player's STARTING DECK, counted per printing.
     --
     -- Less the sideboard but with the commander; the vanguard and the dungeons

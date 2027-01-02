@@ -441,6 +441,22 @@ seatHead naming marks board own s =
                   Element.el "span" ["dealt-by"] [] (fmap dealtLine dealtBy)
                 ]
             )
+      -- CR 905.2b: each list of notes the seat keeps, which every player may
+      -- look at, opening to what is on it; a list of each game's apart.
+      notes =
+        do
+          (said, lists) <- [("drafting", SeatView.draftNotes s), ("this game", SeatView.gameNotes s)]
+          (card, list) <- Map.toList lists
+          Monad.guard (not (Foldable.null list))
+          List.singleton
+            ( Element.el
+                "details"
+                ["count", "notes"]
+                []
+                [ Element.el "summary" [] [Element.attr "title" (Text.pack ("Noted " <> said <> " for " <> Text.unpack (CardName.unwrap card)))] [Element.el "span" ["k"] [] [Element.text (CardName.unwrap card)], Element.string (show (Foldable.length list))],
+                  Element.el "span" ["dealt-by"] [] [Element.text (Text.intercalate (Text.pack ", ") (fmap (Wording.note (name naming)) (Foldable.toList list)))]
+                ]
+            )
       -- The seat's team (CR 808.1), or that it is an archenemy (CR
       -- 904.2a / 904.12b) in its team's place, designations (CR 726.1,
       -- 727.1, 701.54c, 702.179b, 702.131c, 702.195b, 309.7) and player
@@ -509,6 +525,7 @@ seatHead naming marks board own s =
                   <> keyedBy "ante" (zonePile Zone.Ante "Ante" (SeatView.ante s))
                   <> keyedBy "phased" (pile naming marks board ["phased"] [] (Just Icon.MkPhasedOut) "Phased out" (phasedOut board pid))
                   <> keyedBy "designation" designations
+                  <> keyedBy "notes" notes
               )
           ]
           <> ( do

@@ -243,6 +243,14 @@ setupSpec s registry = Spec.describe s "Setup" $ do
     Spec.assertEqWith s "bob noted nothing" (notesOf S.bob built) (Just Map.empty)
     Spec.assertEqWith s "a subgame keeps alice's notes" (notesOf S.alice (Setup.subgameStateFrom S.alice built)) (Just notes)
 
+  Spec.it s "CR 730.1b a subgame begins without what was noted in the game" $ do
+    let notes = Map.singleton (CardName.MkCardName (Text.pack "The Keeper of Dark Pacts")) (Seq.singleton (DraftNote.Number 2))
+        empty = Setup.emptyGame S.bothPlayers
+        played = empty {GameState.players = Map.adjust (\p -> p {Player.gameNotes = notes}) S.alice (GameState.players empty)}
+        notesOf gs = fmap Player.gameNotes (Map.lookup S.alice (GameState.players gs))
+    Spec.assertEqWith s "the game has them" (notesOf played) (Just notes)
+    Spec.assertEqWith s "the subgame none" (notesOf (Setup.subgameStateFrom S.alice played)) (Just Map.empty)
+
   -- CR 701.24a: its owner saw which card was offered, and the shuffle's fresh id
   -- is what keeps them from following it through the library.
   Spec.it s "CR 701.24a a Buried Ogre left in the deck is a new object once shuffled" $ do

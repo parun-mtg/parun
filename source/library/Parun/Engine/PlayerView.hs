@@ -207,7 +207,7 @@ extraStep gs =
 -- much to build at every decision. A library card whose id reached a seat is
 -- re-minted when shuffled (Parun.Engine.Event.Reveal.forgetShown), so no seat
 -- follows it through.
--- The draft notes, the commander damage and who is an archenemy go to every
+-- The notes, the commander damage and who is an archenemy go to every
 -- seat (CR 905.2b, 903.10a, 904.2a).
 seatView :: Viewpoint.Viewpoint -> GameState.GameState -> PlayerId.PlayerId -> Maybe SeatView.SeatView
 seatView viewpoint gs seat = do
@@ -243,6 +243,7 @@ seatView viewpoint gs seat = do
         SeatView.designations = Player.designations player,
         SeatView.completedDungeons = Player.completedDungeons player,
         SeatView.draftNotes = Player.draftNotes player,
+        SeatView.gameNotes = Player.gameNotes player,
         SeatView.commanderDamage = Commander.commanderDamageTo seat gs
       }
 
