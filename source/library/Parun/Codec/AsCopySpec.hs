@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- CR 707.9d: Quicksilver Gargantuan's "except it's 7/7", beside the same
   -- eligible set.
@@ -54,15 +54,21 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [CopyClause.MkCopyClause Nothing [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 7 7))] Nothing False] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [CopyClause.MkCopyClause Nothing [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 7 7))] Nothing False] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"clauses\":[{\"exceptions\":[{\"type\":\"SetPowerToughness\",\"value\":{\"type\":\"Numbers\",\"value\":{\"power\":7,\"toughness\":7}}}]}]} "
   -- CR 614.1d inside CR 614.1c: Vesuva's "enter tapped as a copy".
   Spec.it s "MkAsCopy, entering tapped (Vesuva)" $
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Land) Nothing [] True Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Land) (Quantity.Literal 1) Nothing [] True Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"tapped\":true} "
+  Spec.it s "MkAsCopy, of several objects (It Came from Planet Glurg)" $
+    CommonSpec.assertCodec
+      s
+      (AsCopy.codec Common.text Common.text)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 2) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
+      " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"Literal\",\"value\":2}} "
   -- CR 707.9e: Altered Ego's "except it enters with X additional +1/+1 counters
   -- on it", the exception that is an additional effect. CR 107.3m's X is the
   -- announced one, spelled as the slot Parun.Engine.Quantity.substituteAnnouncedX
@@ -71,7 +77,7 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [CopyClause.MkCopyClause Nothing [] (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))) False] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [CopyClause.MkCopyClause Nothing [] (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))) False] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"clauses\":[{\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"InSlot\",\"value\":\"X\"}}]}]} "
   -- CR 707.9g: the linked "when you do" trigger's effects, Wall of Stolen
   -- Identity's; the effect codec is a parameter, so text stands in for it.
@@ -79,7 +85,7 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False (Seq.fromList [Text.pack "tap", Text.pack "forbid"]) (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False (Seq.fromList [Text.pack "tap", Text.pack "forbid"]) (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"whenYouDo\":[\"tap\",\"forbid\"]} "
   -- CR 707.5 over a graveyard: Superior Spider-Man's "any creature card in a
   -- graveyard".
@@ -88,25 +94,25 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) (Just (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown WhileLimit.Unlimited)) CopyRecipient.ThisObject True)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) (Just (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown WhileLimit.Unlimited)) CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"duration\":{\"type\":\"UntilEvent\",\"value\":{\"type\":\"SourceTurnedFaceDown\"}}} "
   Spec.it s "MkAsCopy, from a graveyard (Superior Spider-Man)" $
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Graveyard) Nothing CopyRecipient.ThisObject True)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Graveyard) Nothing CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"among\":{\"type\":\"InZone\",\"value\":\"Graveyard\"}} "
   Spec.it s "MkAsCopy, from the craft materials onto its host (Dinosaur Headdress)" $
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InPile ExiledPile.CraftMaterials) Nothing CopyRecipient.ItsHost False)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False Seq.empty (CopyDomain.InPile ExiledPile.CraftMaterials) Nothing CopyRecipient.ItsHost False)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"among\":{\"type\":\"InPile\",\"value\":{\"type\":\"CraftMaterials\"}},\"recipient\":\"ItsHost\",\"optional\":false} "
   Spec.it s "MkAsCopy, onto its host and chosen (Metamorphic Alteration)" $
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ItsHost False)
+      (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ItsHost False)
       " {\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"recipient\":\"ItsHost\",\"optional\":false} "
   -- CR 707.9f: Spark Double's "it enters with an additional +1/+1 counter on it
   -- if it's a creature" beside its unconditional "it isn't legendary".
@@ -116,6 +122,7 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
       (AsCopy.codec Common.text Common.text)
       ( AsCopy.MkAsCopy
           (Filter.HasCardType CardType.Creature)
+          (Quantity.Literal 1)
           Nothing
           [ CopyClause.MkCopyClause Nothing [CopyException.RemoveSupertypes (Set.singleton (Supertype.Listed ListedSupertype.Legendary))] Nothing False,
             CopyClause.MkCopyClause (Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 1)))) [] (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1))) False
@@ -134,5 +141,5 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
     CommonSpec.assertCodec
       s
       (AsCopy.codec Common.text Common.text)
-      (AsCopy.MkAsCopy (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost Operand.EnclosingAmount)) (Just (Quantity.ManaSpent ManaSpent.Total)) [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
+      (AsCopy.MkAsCopy (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost Operand.EnclosingAmount)) (Quantity.Literal 1) (Just (Quantity.ManaSpent ManaSpent.Total)) [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"Measures\",\"value\":{\"measure\":\"ManaValue\",\"comparison\":\"AtMost\",\"operand\":{\"type\":\"EnclosingAmount\"}}},\"amount\":{\"type\":\"ManaSpent\",\"value\":{\"type\":\"Total\"}}} "

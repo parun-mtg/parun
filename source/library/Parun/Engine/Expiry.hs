@@ -49,6 +49,7 @@ import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -73,6 +74,7 @@ import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Held as Held
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
@@ -90,11 +92,15 @@ import qualified Parun.Types.PlaneswalkedFrom as PlaneswalkedFrom
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpendTrigger as SpendTrigger
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.StepOccurrence as StepOccurrence
@@ -102,6 +108,8 @@ import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
 import qualified Parun.Types.StepOfSeats as StepOfSeats
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredKind as StoredKind
+import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.UntilPaid as UntilPaid
@@ -392,6 +400,7 @@ begun gs expiry = case expiry of
   Expiry.WhenPaid _ -> True
   Expiry.WhenUsed _ _ -> True
   Expiry.OnEvent _ -> True
+  Expiry.Held held -> begun gs (Held.expiry held)
 
 -- CR 611.2b: a "for as long as" duration armed false, which only a later
 -- instruction of its resolution can begin (settleUnbegun).
@@ -435,7 +444,10 @@ data Moment
   | -- | CR 500.5: this step or phase ends.
     EndOf PhaseSelector.PhaseSelector
   | -- | CR 611.2b / 704.3: a settle re-reads every "for as long as" condition.
-    Settle
+    --
+    -- And whether an "until end of turn" effect kept past its time (Held) ends
+    -- once nothing keeps it, as Cleanup's.
+    Settle Bool
   | -- | CR 116.2c: the pay-to-end price this resolution's effects state was paid.
     -- Ends ALL of them: one printed sentence can store several.
     PaidFor ObjectId.ObjectId
@@ -466,6 +478,9 @@ endsAt gs moment source expiry =
         Cleanup _ -> True
         _ -> False
       turnEffectsEnd = moment == Cleanup True
+      settling = case moment of
+        Settle _ -> True
+        _ -> False
       departedTurnOf p = moment == TurnOf p && Foldable.notElem p (Game.stillPlaying gs)
       -- CR 500.1 / 725.1f: the turn ends. At its cleanup step, except that a turn
       -- whose phases are reversed (Topsy Turvy) takes that step second, so its
@@ -494,7 +509,7 @@ endsAt gs moment source expiry =
         Expiry.Perpetual _ -> False
         -- CR 514.2: a stated "until end of turn" ends it at cleanup as well.
         Expiry.While (While.MkWhile you cond Nothing limit) ->
-          (moment == Settle && not (conditionHolds you source cond gs))
+          (settling && not (conditionHolds you source cond gs))
             || (turnEffectsEnd && limit == WhileLimit.UntilEndOfTurn)
         -- CR 611.2b: not yet begun, so nothing ends it; sweepConditional begins it
         -- or holds it off the board.
@@ -574,7 +589,7 @@ endsAt gs moment source expiry =
         -- 400.7) can never turn face down, so the row is dropped at the next
         -- settle: Parun.Engine.Interchangeable still reads every row's timestamp.
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceTurnedFaceDown _) ->
-          moment == TurnedFaceDown source || (moment == Settle && Maybe.isNothing (Game.lookupObject source gs))
+          moment == TurnedFaceDown source || (settling && Maybe.isNothing (Game.lookupObject source gs))
         -- CR 611.2a / 601.2i, read off the spell from the baked seat. Not by its
         -- source leaving: the effect is a resolved one, which outlives it.
         Expiry.OnEvent (EventExpiry.MkEventExpiry you (DurationEvent.SpellCast criterion) _) -> case moment of
@@ -607,7 +622,49 @@ endsAt gs moment source expiry =
         -- the row was armed ends it at the first settle, so the effect does
         -- nothing: Squidnapper's 2019-11-12 ruling.
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceLeftBattlefield _) ->
-          moment == Settle && Set.notMember source (GameState.battlefield gs) && Map.notMember source (GameState.phasedOut gs)
+          settling && Set.notMember source (GameState.battlefield gs) && Map.notMember source (GameState.phasedOut gs)
+        -- CR 611.2b: kept from ending at a cleanup step while a permanent
+        -- remains tapped, and once none does ended at once if such a step has
+        -- passed (Grand Marshal Macie's rulings of 2022-10-07). Every other
+        -- ending is the kept duration's own.
+        Expiry.Held held
+          | Foldable.any (remainsTapped gs) (Held.by held) -> endsAt gs (if atCleanup then Cleanup False else moment) source (Held.expiry held)
+          | Held.due held, Settle True <- moment -> True
+          | otherwise -> endsAt gs moment source (Held.expiry held)
+
+-- CR 611.2b / 702.26f: a phased-out permanent can't be seen to remain tapped.
+remainsTapped :: GameState.GameState -> ObjectId.ObjectId -> Bool
+remainsTapped gs oid = Set.member oid (GameState.battlefield gs) && maybe False ((== TapState.Tapped) . Object.tapped) (Game.lookupObject oid gs)
+
+-- CR 514.2: is this an "until end of turn" or "this turn" effect, which a
+-- cleanup step ends unless told not to?
+endsWithTurn :: GameState.GameState -> ObjectId.ObjectId -> Expiry.Expiry -> Bool
+endsWithTurn gs source expiry = case expiry of
+  Expiry.Held held -> endsWithTurn gs source (Held.expiry held)
+  _ -> endsAt gs (Cleanup True) source expiry && not (endsAt gs (Cleanup False) source expiry)
+
+-- CR 611.2b: the expiry kept from ending at cleanup while `holder` remains
+-- tapped, beside whatever else keeps it.
+heldBy :: ObjectId.ObjectId -> Expiry.Expiry -> Expiry.Expiry
+heldBy holder expiry = Expiry.Held $ case expiry of
+  Expiry.Held held -> held {Held.by = Set.insert holder (Held.by held)}
+  _ -> Held.MkHeld {Held.by = Set.singleton holder, Held.due = False, Held.expiry = expiry}
+
+-- CR 611.2b: the expiry less every holder no longer tapped, which can't keep it
+-- again by becoming tapped again; the kept duration itself once none is left.
+released :: GameState.GameState -> Expiry.Expiry -> Expiry.Expiry
+released gs expiry = case expiry of
+  Expiry.Held held ->
+    let still = Set.filter (remainsTapped gs) (Held.by held)
+     in if Set.null still then Held.expiry held else Expiry.Held held {Held.by = still}
+  _ -> expiry
+
+-- CR 514.2: a cleanup step that ends "until end of turn" effects has passed a
+-- kept one by.
+passedOver :: GameState.GameState -> ObjectId.ObjectId -> Expiry.Expiry -> Expiry.Expiry
+passedOver gs source expiry = case expiry of
+  Expiry.Held held | endsAt gs (Cleanup True) source (Held.expiry held) -> Expiry.Held held {Held.due = True}
+  _ -> expiry
 
 -- CR 603.7b: how many more times a delayed trigger triggers, Nothing for no
 -- limit. With no stated duration it is once, or the uses a boon has left, and
@@ -618,6 +675,7 @@ usesLeft gs entry =
   let counted = case DelayedTrigger.kind entry of
         DelayedKind.Ordinary -> 1
         DelayedKind.Boon uses -> uses
+        DelayedKind.Forced -> 1
    in case DelayedTrigger.expiry entry of
         Nothing -> Just counted
         Just (Expiry.WhenPaid _) -> Just counted
@@ -658,10 +716,11 @@ dropAtCleanupIf turnEffectsEnd gs =
             _ -> Nothing
       kept = Seq.fromList (Maybe.mapMaybe lapse (Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))))
    in -- Rule 702.171b's mark holds no Expiry, so traverseExpiries does not walk it.
-      swept
-        { GameState.objects = (if turnEffectsEnd then clearedSaddles else id) (GameState.objects swept),
-          GameState.stored = (GameState.stored swept) {StoredEffects.delayedTriggers = kept}
-        }
+      (if turnEffectsEnd then editExpiries (\source -> Just . passedOver gs source) else id)
+        swept
+          { GameState.objects = (if turnEffectsEnd then clearedSaddles else id) (GameState.objects swept),
+            GameState.stored = (GameState.stored swept) {StoredEffects.delayedTriggers = kept}
+          }
 
 -- CR 611.2b: drop every While whose condition has stopped holding. The effect
 -- is DELETED, not masked: one that has ended stays ended even if the condition
@@ -672,20 +731,23 @@ dropAtCleanupIf turnEffectsEnd gs =
 -- instruction reads the board the ended effect leaves
 -- (data/scenarios/aerial-assault-counts-a-flyer-willbreaker-s-death-hands-back.json).
 -- `resolution` is that instruction's resolving object, Nothing at a settle:
--- settleUnbegun begins its rows first.
-sweepConditional :: Maybe ObjectId.ObjectId -> Game.Type.Game Bool
-sweepConditional resolution = do
-  swept <- State.gets (sweptConditional resolution)
+-- settleUnbegun begins its rows first. `moment` is the board's Settle
+-- (PlayerEffect.settling), a parameter because that module imports this one.
+sweepConditional :: (GameState.GameState -> Moment) -> Maybe ObjectId.ObjectId -> Game.Type.Game Bool
+sweepConditional moment resolution = do
+  swept <- State.gets (sweptConditional moment resolution)
   Foldable.for_ swept State.put
   pure (Maybe.isJust swept)
 
 -- `sweepConditional`'s board, Nothing where nothing changed. Scanned before
 -- rebuilding, so the usual no-op sweep rewrites nothing.
-sweptConditional :: Maybe ObjectId.ObjectId -> GameState.GameState -> Maybe GameState.GameState
-sweptConditional resolution before =
+sweptConditional :: (GameState.GameState -> Moment) -> Maybe ObjectId.ObjectId -> GameState.GameState -> Maybe GameState.GameState
+sweptConditional moment resolution before =
   let (moved, gs) = settleUnbegun resolution before
-      changed = moved || Foldable.any (uncurry (endsAt gs Settle)) (sourcedExpiries gs) || Foldable.any (orphanedHostCopy gs) (StoredEffects.copyEffects (GameState.stored gs))
-   in Monad.guard changed *> Just (dropOrphanedHostCopies (sweep Settle gs))
+      now = moment gs
+      moves (source, expiry) = endsAt gs now source expiry || released gs expiry /= expiry
+      changed = moved || Foldable.any moves (sourcedExpiries gs) || Foldable.any (orphanedHostCopy gs) (StoredEffects.copyEffects (GameState.stored gs))
+   in Monad.guard changed *> Just (dropOrphanedHostCopies (mapExpiries (released gs) (sweep now gs)))
 
 -- CR 611.2b's third sentence: a "for as long as" duration that has yet to begin
 -- (While.unbegun) waits off the board (Snapshots.unbegunRows), applying to
@@ -741,7 +803,7 @@ settleUnbegun resolution gs =
 onlyWhere :: (ObjectId.ObjectId -> Expiry.Expiry -> Bool) -> GameState.GameState -> GameState.GameState
 onlyWhere keep gs =
   let row :: StoredKind.StoredKind r -> r -> Maybe r
-      row kind r = case Const.getConst (rowExpiry (\source expiry -> Const.Const [(source, expiry)]) kind r) of
+      row kind r = case Const.getConst (rowExpiry (\stated expiry -> Const.Const [(StatedEffect.source stated, expiry)]) kind r) of
         [(source, expiry)] | keep source expiry -> Just r
         _ -> Nothing
       permission p = keep (ExilePlayPermission.source p) (ExilePlayPermission.expiry p)
@@ -903,53 +965,91 @@ windowReached gs afterObjectTurn =
 -- ManaUnit.spendTrigger); the mana stays (CR 106.4;
 -- the-unluckiest-planeswalker-s-mana-kept-past-the-turn-makes-no-gremlin).
 traverseExpiries :: (Applicative f) => (ObjectId.ObjectId -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> GameState.GameState -> f GameState.GameState
-traverseExpiries edit gs =
-  let permission p = fmap (fmap (\e -> p {ExilePlayPermission.expiry = e})) (edit (ExilePlayPermission.source p) (ExilePlayPermission.expiry p))
+traverseExpiries edit = traverseStated (edit . StatedEffect.source)
+
+-- traverseExpiries, each row described rather than named by its source alone.
+traverseStated :: (Applicative f) => (StatedEffect.StatedEffect -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> GameState.GameState -> f GameState.GameState
+traverseStated edit gs =
+  let permission oid p = fmap (fmap (\e -> p {ExilePlayPermission.expiry = e})) (edit (statedPermission p) {StatedEffect.objects = Set.singleton oid} (ExilePlayPermission.expiry p))
       -- Nearly every object has none, and is kept rather than copied.
-      object o
+      object oid o
         | Foldable.null (Object.playPermissions o) = pure o
-        | otherwise = fmap (\kept -> o {Object.playPermissions = Maybe.catMaybes kept}) (traverse permission (Object.playPermissions o))
+        | otherwise = fmap (\kept -> o {Object.playPermissions = Maybe.catMaybes kept}) (traverse (permission oid) (Object.playPermissions o))
       spend trigger = case SpendTrigger.expiry trigger of
         Nothing -> pure (Just trigger)
-        Just e -> fmap (fmap (\e' -> trigger {SpendTrigger.expiry = Just e'})) (edit (SpendTrigger.source trigger) e)
+        Just e -> fmap (fmap (\e' -> trigger {SpendTrigger.expiry = Just e'})) (edit (StatedEffect.of_ (SpendTrigger.source trigger)) e)
       unit u = maybe (pure u) (fmap (\kept -> u {ManaUnit.spendTrigger = kept}) . spend) (ManaUnit.spendTrigger u)
       pool = fmap Mana.MkMana . traverse unit . Mana.unwrap
-      -- `traverse edit`, sharing a map in which no value holds a row.
-      among holds edited rows = if Foldable.any holds rows then traverse edited rows else pure rows
+      -- `traverseWithKey`, sharing a map in which no value holds a row.
+      among holds edited rows = if Foldable.any holds rows then Map.traverseWithKey edited rows else pure rows
    in (\stored objects manaPool -> gs {GameState.stored = stored, GameState.objects = objects, GameState.manaPool = manaPool})
         <$> Stored.traverseRows (rowExpiry edit) (GameState.stored gs)
         <*> among (not . Foldable.null . Object.playPermissions) object (GameState.objects gs)
-        <*> among (Foldable.any (Maybe.isJust . ManaUnit.spendTrigger) . Mana.unwrap) pool (GameState.manaPool gs)
+        <*> among (Foldable.any (Maybe.isJust . ManaUnit.spendTrigger) . Mana.unwrap) (const pool) (GameState.manaPool gs)
 
 -- One stored row under traverseExpiries' edit. A delayed trigger stating no
 -- duration (CR 603.7b) is kept. So is a pending queue's entry: each is drained
 -- before the next priority window (the StoredEffects fields say where), so no
 -- duration could end one first.
-rowExpiry :: (Applicative f) => (ObjectId.ObjectId -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> StoredKind.StoredKind r -> r -> f (Maybe r)
+rowExpiry :: (Applicative f) => (StatedEffect.StatedEffect -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> StoredKind.StoredKind r -> r -> f (Maybe r)
 rowExpiry edit kind row = case kind of
-  StoredKind.Continuous -> withExpiry edit ContinuousEffect.source ContinuousEffect.expiry (\x e -> x {ContinuousEffect.expiry = e}) row
-  StoredKind.Copy -> withExpiry edit ActiveCopy.source ActiveCopy.expiry (\x e -> x {ActiveCopy.expiry = e}) row
-  StoredKind.Replacement -> withExpiry edit ActiveReplacement.source ActiveReplacement.expiry (\x e -> x {ActiveReplacement.expiry = e}) row
-  StoredKind.PlayerEffect -> withExpiry edit ActivePlayerEffect.source ActivePlayerEffect.expiry (\x e -> x {ActivePlayerEffect.expiry = e}) row
-  StoredKind.BlockRequirement -> withExpiry edit ActiveBlockRequirement.source ActiveBlockRequirement.expiry (\x e -> x {ActiveBlockRequirement.expiry = e}) row
-  StoredKind.AttackRequirement -> withExpiry edit ActiveAttackRequirement.source ActiveAttackRequirement.expiry (\x e -> x {ActiveAttackRequirement.expiry = e}) row
-  StoredKind.ObjectProhibition -> withExpiry edit ActiveObjectProhibition.source ActiveObjectProhibition.expiry (\x e -> x {ActiveObjectProhibition.expiry = e}) row
-  StoredKind.AttackProhibition -> withExpiry edit ActiveAttackProhibition.source ActiveAttackProhibition.expiry (\x e -> x {ActiveAttackProhibition.expiry = e}) row
-  StoredKind.Evasion -> withExpiry edit ActiveEvasion.source ActiveEvasion.expiry (\x e -> x {ActiveEvasion.expiry = e}) row
-  StoredKind.RuleWaiver -> withExpiry edit ActiveRuleWaiver.source ActiveRuleWaiver.expiry (\x e -> x {ActiveRuleWaiver.expiry = e}) row
-  StoredKind.IgnoredAbility -> withExpiry edit IgnoredAbility.source IgnoredAbility.expiry (\x e -> x {IgnoredAbility.expiry = e}) row
-  StoredKind.LaterPayment -> withExpiry edit (PreventionRider.source . ActiveLaterPayment.payoff) ActiveLaterPayment.expiry (\x e -> x {ActiveLaterPayment.expiry = e}) row
-  StoredKind.CopyCast -> withExpiry edit (ExilePlayPermission.source . ActiveCopyCast.permission) (ExilePlayPermission.expiry . ActiveCopyCast.permission) (\x e -> x {ActiveCopyCast.permission = (ActiveCopyCast.permission x) {ExilePlayPermission.expiry = e}}) row
+  StoredKind.Continuous -> withExpiry edit (\x -> (stamped (ContinuousEffect.source x) (ContinuousEffect.timestamp x)) {StatedEffect.objects = theseObjects (ContinuousEffect.affected x)}) ContinuousEffect.expiry (\x e -> x {ContinuousEffect.expiry = e}) row
+  StoredKind.Copy -> withExpiry edit (\x -> (stamped (ActiveCopy.source x) (ActiveCopy.timestamp x)) {StatedEffect.objects = copied (ActiveCopy.covers x)}) ActiveCopy.expiry (\x e -> x {ActiveCopy.expiry = e}) row
+  StoredKind.Replacement -> withExpiry edit (\x -> (stamped (ActiveReplacement.source x) (ActiveReplacement.timestamp x)) {StatedEffect.objects = foldMap (foldMap (foldMap Set.singleton . Recipient.objectOf)) (ActiveReplacement.slots x), StatedEffect.players = foldMap (foldMap (foldMap Set.singleton . Recipient.playerOf)) (ActiveReplacement.slots x)}) ActiveReplacement.expiry (\x e -> x {ActiveReplacement.expiry = e}) row
+  StoredKind.PlayerEffect -> withExpiry edit (\x -> (stamped (ActivePlayerEffect.source x) (ActivePlayerEffect.timestamp x)) {StatedEffect.objects = Set.unions (ActivePlayerEffect.slots x), StatedEffect.players = reached (ActivePlayerEffect.controller x) (ActivePlayerEffect.scope x)}) ActivePlayerEffect.expiry (\x e -> x {ActivePlayerEffect.expiry = e}) row
+  StoredKind.BlockRequirement -> withExpiry edit (\x -> (stamped (ActiveBlockRequirement.source x) (ActiveBlockRequirement.timestamp x)) {StatedEffect.objects = namedSide (ActiveBlockRequirement.blocker x) <> foldMap namedSide (ActiveBlockRequirement.attacker x)}) ActiveBlockRequirement.expiry (\x e -> x {ActiveBlockRequirement.expiry = e}) row
+  StoredKind.AttackRequirement -> withExpiry edit (\x -> (stamped (ActiveAttackRequirement.source x) (ActiveAttackRequirement.timestamp x)) {StatedEffect.objects = namedSide (ActiveAttackRequirement.attacker x)}) ActiveAttackRequirement.expiry (\x e -> x {ActiveAttackRequirement.expiry = e}) row
+  StoredKind.ObjectProhibition -> withExpiry edit (\x -> (stamped (ActiveObjectProhibition.source x) (ActiveObjectProhibition.timestamp x)) {StatedEffect.objects = namedSide (ActiveObjectProhibition.affected x)}) ActiveObjectProhibition.expiry (\x e -> x {ActiveObjectProhibition.expiry = e}) row
+  StoredKind.AttackProhibition -> withExpiry edit (\x -> (stamped (ActiveAttackProhibition.source x) (ActiveAttackProhibition.timestamp x)) {StatedEffect.objects = namedSide (ActiveAttackProhibition.affected x)}) ActiveAttackProhibition.expiry (\x e -> x {ActiveAttackProhibition.expiry = e}) row
+  StoredKind.Evasion -> withExpiry edit (\x -> stamped (ActiveEvasion.source x) (ActiveEvasion.timestamp x)) ActiveEvasion.expiry (\x e -> x {ActiveEvasion.expiry = e}) row
+  StoredKind.RuleWaiver -> withExpiry edit (\x -> stamped (ActiveRuleWaiver.source x) (ActiveRuleWaiver.timestamp x)) ActiveRuleWaiver.expiry (\x e -> x {ActiveRuleWaiver.expiry = e}) row
+  StoredKind.IgnoredAbility -> withExpiry edit (\x -> (StatedEffect.of_ (IgnoredAbility.source x)) {StatedEffect.players = Set.singleton (IgnoredAbility.player x)}) IgnoredAbility.expiry (\x e -> x {IgnoredAbility.expiry = e}) row
+  StoredKind.LaterPayment -> withExpiry edit (\x -> (stamped (PreventionRider.source (ActiveLaterPayment.payoff x)) (ActiveLaterPayment.createdAt x)) {StatedEffect.players = Set.singleton (PreventionRider.controller (ActiveLaterPayment.payoff x))}) ActiveLaterPayment.expiry (\x e -> x {ActiveLaterPayment.expiry = e}) row
+  StoredKind.CopyCast -> withExpiry edit (\x -> (statedPermission (ActiveCopyCast.permission x)) {StatedEffect.began = Just (ActiveCopyCast.timestamp x)}) (ExilePlayPermission.expiry . ActiveCopyCast.permission) (\x e -> x {ActiveCopyCast.permission = (ActiveCopyCast.permission x) {ExilePlayPermission.expiry = e}}) row
   StoredKind.DelayedTrigger -> case DelayedTrigger.expiry row of
     Nothing -> pure (Just row)
-    Just e -> fmap (fmap (\e' -> row {DelayedTrigger.expiry = Just e'})) (edit (DelayedTrigger.source row) e)
+    Just e -> fmap (fmap (\e' -> row {DelayedTrigger.expiry = Just e'})) (edit (stamped (DelayedTrigger.source row) (DelayedTrigger.createdAt row)) {StatedEffect.objects = Set.fromList (Binding.referents (DelayedTrigger.bindings row))} e)
   StoredKind.PendingPreventionRider -> pure (Just row)
   StoredKind.PendingReplacementEffect -> pure (Just row)
   StoredKind.PendingSkipEffect -> pure (Just row)
   StoredKind.PendingEntryEffect -> pure (Just row)
 
-withExpiry :: (Functor f) => (ObjectId.ObjectId -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> (r -> ObjectId.ObjectId) -> (r -> Expiry.Expiry) -> (r -> Expiry.Expiry -> r) -> r -> f (Maybe r)
-withExpiry edit source expiry set row = fmap (set row) <$> edit (source row) (expiry row)
+withExpiry :: (Functor f) => (StatedEffect.StatedEffect -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> (r -> StatedEffect.StatedEffect) -> (r -> Expiry.Expiry) -> (r -> Expiry.Expiry -> r) -> r -> f (Maybe r)
+withExpiry edit stated expiry set row = fmap (set row) <$> edit (stated row) (expiry row)
+
+-- What rowExpiry says of a row: a timestamped one, a play permission, and the
+-- objects and players each kind's scope names, none for a class of them (CR
+-- 611.2c).
+stamped :: ObjectId.ObjectId -> Timestamp.Timestamp -> StatedEffect.StatedEffect
+stamped source timestamp = (StatedEffect.of_ source) {StatedEffect.began = Just timestamp}
+
+statedPermission :: ExilePlayPermission.ExilePlayPermission -> StatedEffect.StatedEffect
+statedPermission p =
+  (StatedEffect.of_ (ExilePlayPermission.source p))
+    { StatedEffect.resolution = ExilePlayPermission.resolution p,
+      StatedEffect.players = Set.singleton (ExilePlayPermission.player p)
+    }
+
+theseObjects :: Affected.Affected -> Set.Set ObjectId.ObjectId
+theseObjects affected = case affected of
+  Affected.TheseObjects oids -> oids
+  _ -> Set.empty
+
+copied :: CopyCoverage.CopyCoverage -> Set.Set ObjectId.ObjectId
+copied covers = case covers of
+  CopyCoverage.These oids -> oids
+  _ -> Set.empty
+
+namedSide :: RestrictedCreatures.RestrictedCreatures ObjectId.ObjectId -> Set.Set ObjectId.ObjectId
+namedSide side = case side of
+  RestrictedCreatures.Named oid -> Set.singleton oid
+  RestrictedCreatures.Matching _ -> Set.empty
+
+reached :: PlayerId.PlayerId -> AffectedPlayers.AffectedPlayers PlayerId.PlayerId -> Set.Set PlayerId.PlayerId
+reached controller scope = case scope of
+  AffectedPlayers.Named pid -> Set.singleton pid
+  AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You) -> Set.singleton controller
+  _ -> Set.empty
 
 editExpiries :: (ObjectId.ObjectId -> Expiry.Expiry -> Maybe Expiry.Expiry) -> GameState.GameState -> GameState.GameState
 editExpiries edit = Identity.runIdentity . traverseExpiries (\source -> Identity.Identity . edit source)

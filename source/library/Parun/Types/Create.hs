@@ -52,7 +52,14 @@ data Create card ability = MkCreate
     --
     -- Unprinted: several tokens named by one instruction, which
     -- Parun.Codec.Create refuses.
-    named :: Bool
+    named :: Bool,
+    -- | CR 101.1 / 903.3: if the source is their creator's commander, each of these tokens is too.
+    --
+    -- (docs/decisions/whether-each-jimothy-is-your-commander.md)
+    --
+    -- Unprinted: another kind of token made beside one, which
+    -- Parun.Codec.Create refuses.
+    alsoCommander :: Bool
   }
   deriving (Eq, Ord, Show)
 

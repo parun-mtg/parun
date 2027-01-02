@@ -132,7 +132,7 @@ spec s registry = Spec.describe s "Meld" $ do
         (gId, g2) = S.addExiledCard garrison S.alice g1
         slot = SlotName.MkSlotName (Text.pack "melding")
         bound = Map.singleton slot (Set.fromList [Recipient.ToObject bId, Recipient.ToObject gId])
-        effect = Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Printing.card piker) EntryRiders.defaultValue)
+        effect = Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Just (Printing.card piker)) EntryRiders.defaultValue)
         after = S.runPure S.identityAnswer g2 (Resolve.applyEffect S.noSource S.noSource S.alice bound Map.empty effect)
     Spec.assertEqWith s "the Garrison is still in exile" (Game.zoneMembers Zone.Exile S.alice after) [gId]
     Spec.assertEqWith s "the Battlements is still the only permanent" (Set.toList (GameState.battlefield after)) [bId]
@@ -405,7 +405,7 @@ meldedOn base one two into =
       (secondId, g2) = S.addExiledCard two S.alice g1
       slot = SlotName.MkSlotName (Text.pack "melding")
       bound = Map.singleton slot (Set.fromList [Recipient.ToObject firstId, Recipient.ToObject secondId])
-      effect = Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Printing.card into) EntryRiders.defaultValue)
+      effect = Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Just (Printing.card into)) EntryRiders.defaultValue)
    in (firstId, secondId, S.runPure S.identityAnswer g2 (Resolve.applyEffect S.noSource S.noSource S.alice bound Map.empty effect))
 
 melded :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)

@@ -11,6 +11,9 @@
   leaves the game, the augment card is exiled, as CR 800.4a exiles what a
   departing player controlled. If the augment card's owner leaves, the card
   goes and the creature stays as it is.
+  The same holds of two creature cards combined, whose owner
+  docs/decisions/what-two-creature-cards-combined-into-one-become.md names in
+  the host's place.
 - **Rejected**: Both cards to the host's owner, which CR 400.3 forbids. The
   augment card leaving with the host's owner, who doesn't own it. The creature
   reverting to its host, since nothing ends the combination.

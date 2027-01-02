@@ -77,6 +77,8 @@ data PromptKind
   | ChooseReadAheadChapter
   | ChooseDamageSource
   | ChooseDelayedTriggerEvent
+  | ChooseTurnEffect
+  | ChooseTriggeredAbility
   | ChooseCardInGraveyard
   | ChooseCardInHand
   | ChooseCardFromAmong
@@ -95,6 +97,7 @@ data PromptKind
   | ChooseSticker
   | ChooseStickerOrNone
   | ChooseNamePosition
+  | ChooseHostAbility
   | ChooseCompanion
   | ChooseFromOutsideTheGame
   | ChooseRoom

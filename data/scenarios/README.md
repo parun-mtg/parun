@@ -43,7 +43,7 @@ subdirectory named for that spec.
   which brings that printing's lights unless `lights` is given (`{ "set":
   "10E", "number": "39" }`; a card placed without one has no rarity, set or
   mark to be asked for), the colours `circled` on it, a
-  Cryptic Spires' (CR 207.5, `["Blue", "Black"]`), and the `designations` it
+  Cryptic Spires' (CR 207.5, `["Blue", "Black"]`), the `options` chosen for it as its deck was built, a Built Bear's (`["ward", "+1/+1"]`), and the `designations` it
   carries, a battlefield Contraption's sprocket (`["Sprocket1"]`), and the `stickers` already on it (CR 123.1), each `{ "owner": "alice", "sheet": 0, "kind": "Ability", "index": 0 }` naming a sticker its owner seat's `stickerSheets` print (CR 123.3a, a name sticker's `position` too, CR 123.6b), put as a placement puts one but with no "whenever you place a sticker" event. `stack` lists the
   spells on the stack, top first, each a placement with its `owner` seat
   (CR 112.1, `{ "owner": "alice", "card": "Divination" }`); a placed spell was

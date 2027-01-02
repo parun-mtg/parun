@@ -51,6 +51,7 @@ import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Contraption as Contraption
+import qualified Parun.Engine.DeckOption as DeckOption
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Damage as Event.Damage
@@ -1059,12 +1060,15 @@ placeAll registry zone deck owner placements board = case placements of
       Right Nothing -> pure (Left (Failure.MkUnknownCard (Placement.card placement)))
       Right (Just _) | Placement.token placement && zone /= Zone.Battlefield -> pure (Left (Failure.MkTokenOffBattlefield (Placement.card placement)))
       Right (Just card) | Just name <- Placement.face placement, Maybe.isNothing (Engine.Card.faceNamed name card) -> pure (Left (Failure.MkUnknownFace (Placement.card placement) name))
+      -- None chosen stands, where a deck list refuses it: the card as made by
+      -- its name alone.
+      Right (Just card) | not (Set.null (Placement.options placement)) && not (DeckOption.admits card (Placement.options placement)) -> pure (Left (Failure.MkUnknownOptions (Placement.card placement) (Placement.options placement)))
       Right (Just _) | Maybe.isJust (Placement.exiledWith placement) && zone /= Zone.Exile -> pure (Left (Failure.MkExiledWithOutsideExile (Placement.card placement)))
       Right (Just card) | Just identity <- Placement.printing placement, Maybe.isNothing (printedThere registry card identity) -> pure (Left (Failure.MkUnknownPrinting (Placement.card placement) identity))
       Right (Just card) -> do
         let printed = Maybe.fromMaybe (Printing.ofCard card) (Placement.printing placement >>= printedThere registry card)
             lit = if Set.null (Placement.lights placement) then Printing.lights printed else Placement.lights placement
-            (printingId, interned) = Game.intern printed {Printing.lights = lit, Printing.circled = Placement.circled placement} (Staged.state board)
+            (printingId, interned) = Game.intern (DeckOption.choose (Placement.options placement) printed) {Printing.lights = lit, Printing.circled = Placement.circled placement} (Staged.state board)
             (oid, inZone) = Setup.placeCard zone owner printingId interned
             placedCard = maybe inZone (\kind -> Setup.intoSideDeck kind owner oid inZone) deck
             -- CR 903.3: a commander is designated by its card identity, which
@@ -2786,6 +2790,7 @@ render failure = case failure of
   Failure.MkUnknownOwner label -> Label.unwrap label <> Text.pack " owns a spell on the stack but has no seat"
   Failure.MkUnannouncedSpell name -> Text.pack "a spell " <> CardName.unwrap name <> Text.pack " placed on the stack with a mode or target to choose"
   Failure.MkUnknownFace name face -> CardName.unwrap name <> Text.pack " has no face named " <> CardName.unwrap face
+  Failure.MkUnknownOptions name options -> CardName.unwrap name <> Text.pack " offers no choice of " <> Text.intercalate (Text.pack ", ") (Set.toList options)
   Failure.MkIllegalAttachment label -> Text.pack "a placement cannot be attached to " <> Label.unwrap label
   Failure.MkIllegalEmperor label -> Label.unwrap label <> Text.pack " is an emperor on no team, or not its team's only one"
   Failure.MkUnsharedLife label -> Label.unwrap label <> Text.pack "'s life differs from a teammate's, but the team shares one total"

@@ -125,6 +125,7 @@ import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
@@ -1488,6 +1489,11 @@ combatReplaySpec s =
           let p = Prompt.ChooseNamePosition decider S.bob (ObjectId.MkObjectId 7) (0 :| [1, 2])
           Spec.assertEqWith s "choosing the last round trips" (Replay.decode p (Replay.encode p 2)) (Just 2)
           Spec.assertEqWith s "a short transcript puts it first" (Replay.defaultAnswer p) 0
+        -- Augment: which host ability goes is a decision.
+        Spec.it s "ChooseHostAbility round-trips through the transcript" $ do
+          let p = Prompt.ChooseHostAbility decider S.bob (ObjectId.MkObjectId 7) (1 :| [2])
+          Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 2)) (Just 2)
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer p) 1
         -- CR 103.2b: whether a player revealed a companion before the game began,
         -- and which, is a decision, so it has to survive a transcript like any
         -- other.
@@ -1714,6 +1720,13 @@ combatReplaySpec s =
                   (GameEvent.LifeGained (LifeChange.MkLifeChange S.alice 4 True Nothing Nothing) :| [GameEvent.LifeGained (LifeChange.MkLifeChange S.bob 4 True Nothing Nothing)])
           Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 1)) (Just 1)
           Spec.assertEqWith s "choosing the first round trips" (Replay.decode p (Replay.encode p 0)) (Just 0)
+        Spec.it s "ChooseTurnEffect and ChooseTriggeredAbility round-trip, each apart from the other" $ do
+          let effects = Prompt.ChooseTurnEffect decider S.alice oid (StatedEffect.of_ oid :| [StatedEffect.of_ (ObjectId.MkObjectId 8)])
+              abilities = Prompt.ChooseTriggeredAbility decider S.alice oid (fmap (TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid)) (Monarch.crownSteal Crown.Monarch :| [Monarch.endStepReward Crown.Monarch]))
+          Spec.assertEqWith s "the second effect" (Replay.decode effects (Replay.encode effects 1)) (Just 1)
+          Spec.assertEqWith s "the second ability" (Replay.decode abilities (Replay.encode abilities 1)) (Just 1)
+          Spec.assertEqWith s "an effect is no ability" (Replay.decode abilities (Replay.encode effects 1)) Nothing
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer effects, Replay.defaultAnswer abilities) (0, 0)
         Spec.it s "a chosen simultaneous occurrence does not decode as a read-ahead chapter" $ do
           -- Discriminating: fails if ChooseDelayedTriggerEvent reuses another
           -- Natural-shaped response rather than getting its own. The two index
