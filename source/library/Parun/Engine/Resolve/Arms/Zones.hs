@@ -79,7 +79,6 @@ import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.Binding as Binding.Type
-import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardGuess as CardGuess
@@ -105,7 +104,6 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryRun as EntryRun
@@ -439,15 +437,7 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
           -- CR 509.4: the attacking creature the effect SPECIFIED. Read once,
           -- ahead of the fold and off the pre-move board (CR 608.2f). Exactly
           -- one object or nothing.
-          mBlocked <- case EntryRiders.blocking entry of
-            Nothing -> pure Nothing
-            -- CR 509.4's main clause: Combat asks the controller.
-            Just EntryBlock.Chosen -> pure (Just BlockChoice.AnyAttacker)
-            Just (EntryBlock.Specified slot) -> do
-              named <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
-              pure $ case named of
-                [attacker] -> Just (BlockChoice.SpecifiedAttacker attacker)
-                _ -> Nothing
+          mBlocked <- Common.entryBlock (Resolution.legal resolution) (Resolution.resolving resolution) chosen entry
           -- CR 508.4, read ONCE off the same pre-move board.
           let mAttack = Common.entryAttack (Resolution.legal resolution) (Resolution.resolving resolution) entry before
               -- CR 110.2a: whose control each object enters under and who puts

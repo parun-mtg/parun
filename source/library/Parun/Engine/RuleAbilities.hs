@@ -34,6 +34,7 @@ nameOf cr = case cr of
   CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless _ _ _ _ n) -> n
   CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless _ _ _ _ n) -> n
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- CR 613.1f: the rows whose name `keep` admits. A family whose rows carry no name

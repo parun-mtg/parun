@@ -323,7 +323,8 @@ blockable board gs attacker blocker =
       Combat.intimidateAllowsGiven,
       \pcs -> Combat.shadowAllowsGiven pcs Set.empty,
       Combat.horsemanshipAllowsGiven,
-      Combat.skulkAllowsGiven
+      Combat.skulkAllowsGiven,
+      Combat.nimbleAllowsGiven
     ]
 
 -- | The attackers declared (CR 508.1a), of those offered: every one where the

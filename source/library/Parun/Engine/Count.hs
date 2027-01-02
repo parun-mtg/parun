@@ -1388,6 +1388,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   -- CR 601.2h / 608.2i: the permanent as it was tapped, off the event's
   -- snapshot (adrestia-draws-*), with this one payment as its turn's.
@@ -2372,6 +2373,7 @@ characteristicsHaveAbility activated pc trait = case trait of
   Just (AbilityTrait.IsNamed name) -> characteristicsHaveNamedAbility name pc
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (PC.triggeredAbilities pc)
   Just AbilityTrait.IsNotKeyword -> characteristicsHaveNonkeywordAbility pc
+  Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (PC.activatedAbilities pc)
 
 characteristicsHaveAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAnyAbility activated pc =

@@ -2638,6 +2638,7 @@ componentDemandGrowsWith slot component =
         CostComponent.RevealTopOfLibrary _ -> False
         CostComponent.DrawCard -> False
         CostComponent.RevealSecretChoice -> False
+        CostComponent.GiveUpLandPlay -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X,
 -- or Nothing. Less a layer-6 wipe reaching the spell (CR 113.6e,
@@ -3023,6 +3024,7 @@ causedActOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
@@ -3127,6 +3129,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
 -- Binding.discardedCard off what ARRIVED in a public zone (CR 400.7j):
@@ -4134,6 +4137,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.GiveUpLandPlay -> Nothing
         -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
         -- CR 107.6's {Q} spends TAPPED-ness, a third axis. Two such claims take
@@ -5596,6 +5600,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.GiveUpLandPlay -> Nothing
         -- Counted by `lifeCeiling`, CR 119.4.
         CostComponent.PayLife _ -> Nothing
         CostComponent.PayComputedLife _ -> Nothing
@@ -5906,6 +5911,7 @@ drawsOnCards component = case component of
   CostComponent.RevealTopOfLibrary _ -> True
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -6088,6 +6094,7 @@ costReads component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
@@ -6299,6 +6306,7 @@ targetComputed component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -6366,6 +6374,7 @@ announcedRecord component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
@@ -6454,6 +6463,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
+  CostComponent.GiveUpLandPlay -> 0
 
 -- CR 107.14's payments a cost owes outside its mana part, added up. Total for
 -- lifeOwedBy's reason.
@@ -6520,6 +6530,7 @@ energyOwedByComponent component = case component of
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
+  CostComponent.GiveUpLandPlay -> 0
 
 -- The counters a cost removes (CR 118.3, 122.1): what the mana paying the cost
 -- cannot also spend. Total, so a new component removing counters must answer
@@ -6611,6 +6622,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.GiveUpLandPlay -> Nothing
 
 -- CR 118.3 for ONE component. `slots` is what CR 601.2c has bound, or would bind
 -- under the announcement the caller is measuring; every criterion below is read
@@ -6947,6 +6959,12 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- The card's ruling: only the player who secretly chose can reveal the
   -- choice, so a new controller can't pay, nor anyone where none was made.
   CostComponent.RevealSecretChoice -> Maybe.isJust (secretChoiceOf pid oid gs)
+  -- Boulder Jockey's rulings: only on the payer's own turn, and only a land play
+  -- they still have.
+  --
+  -- Unprinted: two of this component in one cost, which this offers on one play
+  -- left and the payment then reverses (CR 734.1).
+  CostComponent.GiveUpLandPlay -> PlayerEffect.landDropOpen (PlayerEffect.applying pid gs) pid gs
 
 -- CR 601.2b: a component BEFORE X is announced names no amount to measure, so
 -- it is unpayable (CR 601.2). Unreachable from every cast and activation path,
@@ -7217,6 +7235,7 @@ criteriaOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.GiveUpLandPlay -> []
 
 -- CR 734.1: put back what an action the player could not legally complete did.
 --
@@ -8275,6 +8294,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- CR 121.1: into the hand, a hidden zone (CR 400.2).
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
   CostComponent.RevealThis -> False
   -- Only at random. Proved by the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
@@ -8597,6 +8617,7 @@ sourceOnly component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
   CostComponent.PayPlayerCounters _ _ -> Nothing
@@ -8710,6 +8731,7 @@ orderSensitive component = case component of
   -- could spend.
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.GiveUpLandPlay -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
   CostComponent.PayPlayerCounters _ _ -> False
@@ -9999,6 +10021,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Just secret -> do
         Event.revealSecretChoice (Game.acquisitionOf oid gs) secret
         pure bindsNothing
+  -- Boulder Jockey's ruling: no land is played, so GameState.landsPlayed, which
+  -- cards count, is left alone.
+  CostComponent.GiveUpLandPlay -> do
+    State.modify' (\g -> g {GameState.landPlaysGivenUp = Map.insertWith (+) pid 1 (GameState.landPlaysGivenUp g)})
+    pure bindsNothing
   -- CR 701.21a: the player chooses which of their permanents dies. Elided only
   -- when forced: exactly as many candidates as the count, or a count of 0.
   -- Three payable Mountains and a count of two IS asked: they differ in tap
@@ -10376,7 +10403,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
               CounterSpread.FromAmongAtMost -> mixedRemovalCandidates slots pid oid which partner criterion gs
         division <- case onlyMixedDivision spread n offered of
           Just only -> pure only
-          Nothing -> Game.choose (Prompt.ChooseMixedCounterRemoval decider pid oid spread n offered)
+          Nothing -> Game.choose (Prompt.ChooseMixedCounterRemoval decider pid oid spread n offered Seq.empty)
         if dividesMixedRemoval spread n offered division
           then do
             let flat = flattenMixed division

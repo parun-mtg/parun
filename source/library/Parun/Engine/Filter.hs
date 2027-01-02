@@ -2456,6 +2456,7 @@ printedAs :: PrintedFact.PrintedFact -> Printing.Printing -> Bool
 printedAs fact held = case fact of
   PrintedFact.InSet code -> fmap PrintingIdentity.set (Printing.identity held) == Just code
   PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity (Printing.facts held) == Just rarity
+  PrintedFact.Bordered border -> fmap PrintingFacts.border (Printing.facts held) == Just border
   PrintedFact.Marked mark -> Foldable.any (Set.member mark . PrintingFacts.marks) (Printing.facts held)
 
 -- A pure fold over the Filter tree that never inspects which effect produced

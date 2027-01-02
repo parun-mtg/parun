@@ -20,3 +20,9 @@ spec s = Spec.describe s "Parun.Codec.EntryBlock" $ do
       EntryBlock.codec
       (EntryBlock.Specified (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"Specified\",\"value\":\"target\"} "
+  Spec.it s "SameAs" $
+    CommonSpec.assertCodec
+      s
+      EntryBlock.codec
+      (EntryBlock.SameAs (SlotName.MkSlotName (Text.pack "target")))
+      " {\"type\":\"SameAs\",\"value\":\"target\"} "
