@@ -1331,7 +1331,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- binds. The card-authored filters are reads too: the recipient description
   -- and CR 609.7b's source properties ride the installed row, and CR 609.7a's
   -- chosen-source predicate is asked once as this effect resolves.
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects) -> joinSlots [durationSlots duration, riderSlotsOf effects]
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects _) -> joinSlots [durationSlots duration, riderSlotsOf effects]
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ _ whatRecipient _ chosenSource whatSource quantity rider) ->
     joinSlots
       [ durationSlots duration,
@@ -2201,7 +2201,7 @@ ownSlotsAreExhaustive effect = case effect of
       && Foldable.all Quantity.slotsAreExhaustive (snd (replacementRowReads re))
       && Foldable.all slotsAreExhaustive (replacementRowEffects re)
   Effect.SkipPhase (SkipPhase.MkSkipPhase _ _ _ duration count) -> durationSlotsAreExhaustive duration && Quantity.slotsAreExhaustive count
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects) -> durationSlotsAreExhaustive duration && Foldable.all slotsAreExhaustive effects
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects _) -> durationSlotsAreExhaustive duration && Foldable.all slotsAreExhaustive effects
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ _ _ _ _ _ quantity rider) ->
     durationSlotsAreExhaustive duration && Quantity.slotsAreExhaustive quantity && Foldable.all slotsAreExhaustive rider
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ _ _ _ _ _ rider _) ->
@@ -2515,7 +2515,7 @@ hasRead wanted =
         Effect.Replace (Replace.MkReplace _ _ _ _ re) -> hasRead wanted (replacementRowEffects re) || Foldable.any (Quantity.hasRead wanted) (snd (replacementRowReads re))
         Effect.SkipPhase skipPhase -> Quantity.hasRead wanted (SkipPhase.count skipPhase)
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ quantity rider) -> Quantity.hasRead wanted quantity || hasRead wanted (Foldable.toList rider)
-        Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects) -> hasRead wanted (Foldable.toList effects)
+        Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects _) -> hasRead wanted (Foldable.toList effects)
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ amount _ _ _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) amount
@@ -2828,7 +2828,7 @@ boundSlots effect = case effect of
   Effect.SkipPhase {} -> Set.empty
   -- CR 615.5's rider is an effect list, so a name IT authors is this card's.
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ _ rider) -> foldMap boundSlots rider
-  Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects) -> foldMap boundSlots effects
+  Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects _) -> foldMap boundSlots effects
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.RedirectDamage {} -> Set.empty

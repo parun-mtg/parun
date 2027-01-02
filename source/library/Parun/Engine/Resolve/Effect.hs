@@ -66,6 +66,7 @@ import qualified Parun.Engine.Resolve.Arms.Zones as Zones
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
+import qualified Parun.Engine.SuperHaste as SuperHaste
 import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -179,6 +180,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
@@ -1037,6 +1039,19 @@ runSorcerySpeedAction runSubgame pid source = do
        ) of
     effects : _ -> Monad.void (runCarrying runSubgame source pid Map.empty Map.empty effects)
     [] -> pure ()
+
+-- Keyword.SuperHaste's special action, without the stack (CR 116.1). The debt is
+-- "if you do": a card that reached no battlefield, by a replacement or a
+-- prohibition, owes nothing.
+runSuperHaste :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+runSuperHaste runSubgame pid card = do
+  before <- State.get
+  Monad.when (SuperHaste.canEnter Map.empty pid card before) $ do
+    bound <- runCarrying runSubgame card pid Map.empty (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject card))) [Keyword.superHasteEntry]
+    after <- State.get
+    let entered = filter (\oid -> Set.member oid (GameState.battlefield after)) (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Keyword.superHasteSlot bound)))
+    Foldable.for_ entered $ \oid ->
+      runCarrying runSubgame oid pid Map.empty Map.empty (Keyword.superHasteDebt (ProjectedCharacteristics.manaCost (Projection.project card before)))
 
 -- CR 707.10: a StoredEffects.copyCasts row's "if you cast a spell this way,
 -- copy this ability if ...", run as the spell it allowed becomes cast
