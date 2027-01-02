@@ -44,6 +44,7 @@ import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Switch as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
@@ -577,12 +578,15 @@ exchangeZones settle resolution (ExchangeZones.MkExchangeZones player exchanged)
 -- zone (CR 400.11), it is brought in where `other` was, and `other` is put
 -- outside the game (the scenarios named wizened-arbiter-*).
 --
+-- `inPlace` is Mary O'Kill's switch (Event.switch), which asks for no one owner
+-- and moves the permanent nowhere.
+--
 -- Implementation-defined: a library card from neither end of its library, which
 -- LibraryPosition cannot name, sends the other card to the bottom. CR 701.12d
 -- names no position, and no printed card exchanges with a card inside a
 -- library.
 exchangeCardZones :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeCardZones.ExchangeCardZones -> Game.Type.Game ()
-exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZones one other) = do
+exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZones one other inPlace) = do
   ones <- Common.askingObjects Common.Present Nothing resolution chosen one
   current <- State.get
   case ListUtils.nubOrd ones of
@@ -619,6 +623,7 @@ exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZone
           outside = Map.member a (GameState.outsideFinds before)
       case ListUtils.nubOrd others of
         [b]
+          | inPlace -> Monad.when (zoneOf a == Just Zone.Battlefield && zoneOf b == Just Zone.Hand) (Event.switch a b)
           | a /= b,
             Common.exchangeable b before,
             Just zoneA <- zoneOf a,

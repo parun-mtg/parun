@@ -4011,7 +4011,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.ExchangeZones {} -> False
         -- CR 701.12a: either side naming nothing it can exchange stops both; a
         -- hand holding no card the filter admits offers nothing (CR 702.65b).
-        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> Foldable.any (\ref -> choosesFromNothing ref || namesOnlyTheGone ref) [one, other]
+        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other _) -> Foldable.any (\ref -> choosesFromNothing ref || namesOnlyTheGone ref) [one, other]
         -- CR 119.5: reaching the total is a gain or a loss, either of which can
         -- be forbidden.
         Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity ref quantity) ->

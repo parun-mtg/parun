@@ -11,6 +11,8 @@ data ExchangeCardZones = MkExchangeCardZones
     -- It may be a card a search holds outside the game, where `other` then goes (CR 400.11).
     one :: ObjectRef.ObjectRef,
     -- | The other side, asked only once `one` has named its card.
-    other :: ObjectRef.ObjectRef
+    other :: ObjectRef.ObjectRef,
+    -- | Whether `one`, a permanent, stays the object it is as `other`'s card takes its place (Mary O'Kill).
+    inPlace :: Bool
   }
   deriving (Eq, Ord, Show)
