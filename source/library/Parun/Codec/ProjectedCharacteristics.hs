@@ -37,6 +37,7 @@ import qualified Parun.Codec.LethalDamage as LethalDamage
 import qualified Parun.Codec.Loyalty as Loyalty
 import qualified Parun.Codec.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Codec.ManaCost as ManaCost
+import qualified Parun.Codec.ManaSymbol as ManaSymbol
 import qualified Parun.Codec.Modal as Modal
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerStaticAbility as PlayerStaticAbility
@@ -138,6 +139,7 @@ codec =
       <*> Fields.defaulted "counterability" Counterability.Type.Counterable Counterability.codec PC.counterability
       <*> Fields.defaulted "copyability" Copyability.Type.Copyable Copyability.codec PC.copyability
       <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) PC.circled
+      <*> Fields.defaulted "textSymbols" Set.empty (Common.set ManaSymbol.codec) PC.textSymbols
       <*> Fields.defaulted "characteristicColors" Nothing (Common.maybe CharacteristicColors.codec) PC.characteristicColors
       <*> Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) PC.countsAsNamedFor
       <*> Fields.defaulted "flipped" Nothing (Common.maybe codec) PC.flipped

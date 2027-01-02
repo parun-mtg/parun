@@ -4859,8 +4859,8 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                   made paid option = do
                     (offered, priced) <- Production.manaRepricingsGiven Production.Activating (Just pid) slots (Just paid) Map.empty source board
                     Monad.guard (offered == option)
-                    let units = Foldable.concatMap (\(ref, mana) -> if Foldable.elem pid (Mana.recipientsOf pid Map.empty paid ref) then Production.unitsOf mana else []) (Map.toList (ManaOption.yield priced))
-                        watch = Mana.sourceWatch from
+                    let watch = Mana.sourceWatch from
+                        units = Foldable.concatMap (\(ref, mana) -> Mana.shareFor watch pid source (Mana.recipientsOf pid Map.empty paid ref) (Production.unitsOf mana)) (Map.toList (ManaOption.yield priced))
                     -- CR 605.4a: with what the mana triggers it fires add.
                     bonus <- Mana.triggeredYields watch (Set.intersection (Mana.watchHolders watch) (Set.fromList taken)) pid Map.empty source priced (Mana.Type.MkMana units) board
                     let resolving = do
@@ -5855,6 +5855,16 @@ canPaySomeCompletion slots subject spending pid oid total_ substitute cost gs =
 lifeForManaOffers :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Natural.Type.Natural, ManaType.ManaType)]
 lifeForManaOffers effects pid gs = filter (Event.lifePayable pid gs . fst) (fmap (\(_, life, mana) -> (life, mana)) (PlayerEffect.lifeForMana effects))
 
+-- CR 106.3 / 106.4: each of these players adds the units beside them, made by
+-- `source`, every addition recorded (CR 605.1b).
+addingMana :: ManaAddedCause.ManaAddedCause -> ObjectId.ObjectId -> [(PlayerId.PlayerId, [ManaUnit.ManaUnit])] -> GameState.GameState -> GameState.GameState
+addingMana cause source additions gs =
+  let adding state (adder, units) =
+        Event.recordEvent
+          (GameEvent.ManaAdded (ManaAdded.MkManaAdded {ManaAdded.player = adder, ManaAdded.source = source, ManaAdded.mana = Set.fromList (fmap ManaUnit.manaType units), ManaAdded.cause = cause}))
+          (Mana.addMana adder units state)
+   in Foldable.foldl' adding gs additions
+
 -- CR 116.2c: Channel's special action. No mana ability (CR 605.1a), so nothing
 -- it adds fires a triggered mana ability (CR 605.5a), and an ordinary trigger
 -- watching the mana reaches the stack through CR 117.5's scan. Answers the
@@ -5871,12 +5881,11 @@ payLifeForMana perform pid life manaType = Mana.setApart $ do
     [] -> pure noActivations
     source : _ -> do
       _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid life
-      let unit = Mana.lifeForManaUnit manaType
-          added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = source, ManaAdded.mana = Set.singleton manaType, ManaAdded.cause = ManaAddedCause.SpecialAction}
-      State.modify' (Event.recordEvent (GameEvent.ManaAdded added) . Mana.addMana pid [unit])
+      additions <- State.gets (\gs -> Replacement.manaAdders gs (Just pid) source pid [Mana.lifeForManaUnit manaType])
+      State.modify' (addingMana ManaAddedCause.SpecialAction source additions)
       end <- State.get
       pure
-        ( [ManaActivation.MkManaActivation {ManaActivation.sources = source :| [], ManaActivation.spent = [], ManaActivation.added = [unit], ManaActivation.reversible = False}],
+        ( [ManaActivation.MkManaActivation {ManaActivation.sources = source :| [], ManaActivation.spent = [], ManaActivation.added = Foldable.concatMap snd (filter ((== pid) . fst) additions), ManaActivation.reversible = False}],
           [ManaSegment.MkManaSegment {ManaSegment.activation = 0, ManaSegment.opened = start, ManaSegment.closed = end}]
         )
 
@@ -9576,7 +9585,9 @@ tapForManaWith perform window singled inFlight refused instructed activator oid 
                             -- CR 106.6: mana made under a grant (Piracy) carries the
                             -- grant's restriction, whoever's pool it reaches.
                             let activated = fmap (fmap (fmap (maybe id Mana.restrictUnit (Monad.join (access chosen))))) shares
-                            State.modify' (\g -> Foldable.foldl' (\acc (recipient, units) -> Mana.addMana recipient units acc) g activated)
+                                -- CR 614.1a: Mana Abundance's "instead all players add that mana".
+                                additions = Foldable.concatMap (uncurry (Replacement.manaAdders gsNow (Just controller) oid)) activated
+                            State.modify' (\g -> Foldable.foldl' (\acc (adder, units) -> Mana.addMana adder units acc) g additions)
                             -- CR 608.2c: the "that color" the trailing effects
                             -- read. A clause's shares are added as one, so its
                             -- additions are not told apart: Parun.CardSpec
@@ -9598,7 +9609,7 @@ tapForManaWith perform window singled inFlight refused instructed activator oid 
                             bound2 <- ManaAbilityPerformer.effects perform oid reader controller bound1 (filter (Maybe.isNothing . ManaAbility.manaProduced) trailing)
                             Monad.when choosing $
                               State.modify' (Game.recordChoice Chosen.Colors acquisition (const standing) oid)
-                            pure (answers2, bound2, filled <> shares, made <> produced)
+                            pure (answers2, bound2, filled <> additions, made <> produced)
                   -- CR 602.2's history, off `gs`, the board the activation
                   -- began on: a Treasure its own cost sacrificed is still
                   -- logged as what it was. The intrinsic route is logged too,
@@ -10686,8 +10697,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
       let here = Projection.project oid g
           stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Production.productionTagsGiven (Production.manaTypesFor (Just pid) oid g) here oid g, ManaUnit.producer = Production.producerOf here oid g}
           unit = Replacement.resolutionUnit g pid oid (stamped printed)
-          added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton (ManaUnit.manaType unit), ManaAdded.cause = ManaAddedCause.Resolution}
-       in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)
+       in addingMana ManaAddedCause.Resolution oid (Replacement.manaAdders g (Just pid) oid pid [unit]) g
     pure bindsNothing
   -- CR 613.1b: the payer chooses among `criterionPool` and gains control of it
   -- indefinitely, a layer-2 effect from the object the cost is on (CR 611.2c).

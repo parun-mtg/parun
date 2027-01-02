@@ -49,6 +49,7 @@ import qualified Parun.Engine.ManaFilter as ManaFilter
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -220,6 +221,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpellExile as SpellExile
+import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TextBox as TextBox
@@ -600,21 +602,7 @@ changesLoss before gs event candidate = case (ReplacementCandidate.effect candid
 -- source binds `manaRewrites gs` once and gathers once.
 manaRewrites :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite]
 manaRewrites gs =
-  let viewOf = Projection.viewWithLastKnownAnywhere gs
-      isManaR candidate = case ReplacementCandidate.effect candidate of
-        ReplacementEffect.ManaR {} -> True
-        _ -> False
-      rows = do
-        candidate <- collect (Projection.replacementsAffecting gs) False isManaR gs (StoredEffects.replacements (GameState.stored gs))
-        ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]
-        pure (candidate, row)
-      -- CR 106.12b's event is the tapping; SpellOrAbility's is any production
-      -- by either (CR 614.1a). Either way `producing` controls it.
-      watches producing tapped candidate row =
-        PlayerRelation.holdsFor (Game.teams gs) (ManaR.player row) (ReplacementCandidate.controller candidate) producing
-          && case ManaR.producer row of
-            ManaProducer.TappedForMana -> tapped
-            ManaProducer.SpellOrAbility -> True
+  let rowsFor = manaRows gs
       -- Each state is the rows applied so far and what they come to.
       outcomes producing applying units =
         let indexed = zip [0 :: Int ..] applying
@@ -658,9 +646,48 @@ manaRewrites gs =
          in ListUtils.nubOrd
               (fmap snd (filter (not . Set.null . fst) (settle [(Set.empty, ManaRewrite.MkManaRewrite {ManaRewrite.retypes = [], ManaRewrite.amount = Nothing, ManaRewrite.factor = 1, ManaRewrite.chooser = Nothing})])))
    in \activator oid tapped units ->
+        let (producing, rows) = rowsFor activator oid tapped
+         in outcomes producing (filter (not . ManaR.everyone . snd) rows) units
+
+-- The ManaR rows watching a production of `oid`'s, as manaRewrites takes it,
+-- and the player who controls it. A caller asking of every source binds
+-- `manaRows gs` once.
+manaRows :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> (Maybe PlayerId.PlayerId, [(ReplacementCandidate.ReplacementCandidate, ManaR.ManaR)])
+manaRows gs =
+  let viewOf = Projection.viewWithLastKnownAnywhere gs
+      isManaR candidate = case ReplacementCandidate.effect candidate of
+        ReplacementEffect.ManaR {} -> True
+        _ -> False
+      every = do
+        candidate <- collect (Projection.replacementsAffecting gs) False isManaR gs (StoredEffects.replacements (GameState.stored gs))
+        ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]
+        pure (candidate, row)
+      -- CR 106.12b's event is the tapping; SpellOrAbility's is any production
+      -- by either (CR 614.1a). Either way `producing` controls it.
+      watches producing tapped candidate row =
+        PlayerRelation.holdsFor (Game.teams gs) (ManaR.player row) (ReplacementCandidate.controller candidate) producing
+          && case ManaR.producer row of
+            ManaProducer.TappedForMana -> tapped
+            ManaProducer.SpellOrAbility -> True
+   in \activator oid tapped ->
         let producing = activator Applicative.<|> Projection.controllerWithLastKnown oid gs
             reached (candidate, row) = watches producing tapped candidate row && Foldable.any (\view -> Filter.matches (candidateContext gs candidate) view (ManaR.matching row)) (viewOf oid)
-         in outcomes producing (filter reached rows) units
+         in (producing, filter reached every)
+
+-- CR 614.1a: who adds the mana `oid` would add to `pid`'s pool, and what each
+-- adds: `pid` the units as they are, or, under a row reaching everyone (Mana
+-- Abundance), each player the same units, whose "you" is then that player (its
+-- rulings). Each addition is its own event, so two players who would each add
+-- mana make every player add both (CR 614.5). `activator` is manaRewrites'.
+manaAdders :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> [(PlayerId.PlayerId, [ManaUnit.ManaUnit])]
+manaAdders gs =
+  let rowsFor = manaRows gs
+      everyone candidate = Players.table (Count.reachOf (candidateContext gs candidate) gs) gs
+      addedBy pid unit = unit {ManaUnit.spendTrigger = fmap (\trigger -> trigger {SpendTrigger.controller = pid}) (ManaUnit.spendTrigger unit)}
+   in \activator oid pid units ->
+        case filter (ManaR.everyone . snd) (snd (rowsFor activator oid False)) of
+          [] -> [(pid, units)]
+          rows -> fmap (\adder -> (adder, fmap (addedBy adder) units)) (Foldable.foldl' (\adders (candidate, _) -> Foldable.concatMap (const (everyone candidate)) adders) [pid] rows)
 
 manaReplacers :: GameState.GameState -> Set.Set ObjectId.ObjectId
 manaReplacers =

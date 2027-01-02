@@ -1381,6 +1381,7 @@ exchangeTextBoxFrom from pc =
       -- CR 207.5: the circled symbols are rules text. Unproven: no test
       -- exchanges a Cryptic Spires' text.
       PC.circled = PC.circled from,
+      PC.textSymbols = PC.textSymbols from,
       PC.characteristicColors = PC.characteristicColors from,
       PC.countsAsNamedFor = PC.countsAsNamedFor from
     }
