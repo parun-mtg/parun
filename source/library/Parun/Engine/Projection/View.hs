@@ -796,15 +796,23 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.faceDown = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs),
       -- CR 708.12: the card representing this object, its shown side read off
       -- Game.faceUpFaceOf so that CR 708.2a's substitution in Game.faceOf does
-      -- not reach it. Empty where no card is behind the object -- a token
+      -- not reach it. Neither side where no card is behind the object -- a token
       -- (CR 108.2b), an ability on the stack.
+      --
+      -- CardSide.Original is a token's too (CR 111.3): the values a token copy
+      -- was created with, or the face the token was made from.
       Filter.representedCard =
-        if Game.isCardObject oid gs
-          then
-            Map.mapMaybe
-              (fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Just (Face.name face)) (Object.source obj) gs}))
-              (Map.fromList [(CardSide.Shown, Game.faceUpFaceOf oid gs), (CardSide.Back, Game.cardOf oid gs >>= Card.backFace)])
-          else Map.empty,
+        let sided face = (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Just (Face.name face)) (Object.source obj) gs}
+            front = fmap (Game.resolveFaceFor Nothing) (Game.cardOf oid gs)
+            sides faces = fmap sided (Map.mapMaybe id (Map.fromList faces))
+         in if Game.isCardObject oid gs
+              then sides [(CardSide.Shown, Game.faceUpFaceOf oid gs), (CardSide.Back, Game.cardOf oid gs >>= Card.backFace), (CardSide.Original, front)]
+              else
+                if Game.isToken oid gs
+                  then case Binding.createdAs (Game.isFrontFaceUp oid gs) . Object.bindings =<< Game.lookupObject oid gs of
+                    Just created -> Map.singleton CardSide.Original ((viewOfCharacteristics peers oid created controller Map.empty gs) {Filter.representedCard = Map.empty})
+                    Nothing -> sides [(CardSide.Original, front)]
+                  else Map.empty,
       -- CR 406.3's rider. NO zone conjunct: only the move into exile sets
       -- Object.exiledFaceDown, and CR 400.7 mints a fresh incarnation on the
       -- way out.

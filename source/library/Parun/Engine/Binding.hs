@@ -1716,6 +1716,15 @@ setEntryShape turned pc m =
           | otherwise -> Just (Binding.empty {Binding.copy = Binding.copy =<< Map.lookup ownCopySource m})
    in Map.alter (const beneath) beneathShape (setTurnedCopy turned (setOwnCopy pc m))
 
+-- CR 111.3: the values a token copy was created with, its front face's where
+-- `frontUp` says which is showing, beneath any copy effect and as-enters shape;
+-- Nothing for an object whose printing holds them.
+createdAs :: Bool -> Map.Map SlotName.SlotName Binding.Binding -> Maybe ProjectedCharacteristics.ProjectedCharacteristics
+createdAs frontUp m =
+  let created = withoutEntryShape m
+      own = Binding.copy =<< Map.lookup ownCopySource created
+   in if frontUp then own else Foldable.asum [turnedCopyOf created, own]
+
 -- Undoes `setEntryShape`.
 withoutEntryShape :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 withoutEntryShape m = case Map.lookup beneathShape m of

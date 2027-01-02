@@ -7810,6 +7810,22 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (offends monkey {Face.triggeredAbilities = []}) "an augment card with no half ability is rejected"
     Spec.assertBool s (offends kitten {Face.triggeredAbilities = []}) "a host with no enters ability is rejected"
     Spec.assertBool s (offends kitten {Face.triggeredAbilities = Face.triggeredAbilities kitten <> Face.triggeredAbilities monkey}) "a half ability on a card without augment is rejected"
+  -- Unprinted: the supertype printed, or given by anything but a static
+  -- ability's Matching set: Parun.Engine.Projection.continuousLoss reads that
+  -- one alone.
+  Spec.it s "only a static ability makes a permanent continuous" $ do
+    let continuous = Supertype.Unlisted UnlistedSupertype.Continuous
+        given face = Foldable.sum $ do
+          ability <- Face.staticAbilities face
+          Affected.Matching _ <- [StaticAbility.affected ability]
+          pure (Foldable.length (filter (== Modification.AddSupertype continuous) (Foldable.toList (StaticAbility.modifications ability))))
+        offends face = surveyedAtoms (Text.pack "Continuous") (survey face) /= given face
+    Spec.assertEqWith s "no card makes a permanent continuous another way" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offends . Card.Type.faces . Printing.card . fst) pool)) []
+    orb <- fmap S.combinedFace (S.printingOf s registry "Orb of Origin")
+    Spec.assertEqWith s "Orb of Origin does, once" (given orb) 1
+    let line = Face.typeLine orb
+    Spec.assertBool s (offends orb {Face.typeLine = line {TypeLine.supertypes = Set.insert continuous (TypeLine.supertypes line)}}) "a printed continuous is rejected"
+    Spec.assertBool s (offends orb {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.affected = Affected.Attached}) (Face.staticAbilities orb)}) "one given to what it is attached to is rejected"
   -- Leyline of the Void's CR 103.6a action reads `self`, so a sweep that did not
   -- subtract the performer's binding would demand a targetSlots entry the
   -- reserved-name sweep below forbids.
