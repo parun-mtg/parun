@@ -1,0 +1,183 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Xerex Squire",
+      "oracleText": "Whenever Xerex Squire attacks, calculate the hypotenuse of another creature you control. Xerex Squire's power and toughness become equal to that number, rounded up, until end of turn. (To calculate a hypotenuse, let A be that creature's power and B be that creature's toughness. Then C = √(a² + b²). C is the hypotenuse. Or just look up a calculator online.)",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Attacks",
+            "value": {
+              "type": "Attacker",
+              "value": {}
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ChoosePermanents",
+                        "value": {
+                          "permanents": {
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                },
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsSource"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "slot": "measured"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "SquareRoot",
+                            "value": {
+                              "quantity": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Total",
+                                    "value": {
+                                      "type": "Plus",
+                                      "value": {
+                                        "left": {
+                                          "type": "Exponentiation",
+                                          "value": {
+                                            "base": {
+                                              "type": "Measure",
+                                              "value": "Power"
+                                            },
+                                            "exponent": {
+                                              "type": "Literal",
+                                              "value": 2
+                                            }
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "Exponentiation",
+                                          "value": {
+                                            "base": {
+                                              "type": "Measure",
+                                              "value": "Toughness"
+                                            },
+                                            "exponent": {
+                                              "type": "Literal",
+                                              "value": 2
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "measured"
+                                  }
+                                }
+                              },
+                              "rounding": "Up"
+                            }
+                          },
+                          "slot": "hypotenuse"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
+                            "type": "SetBasePowerToughness",
+                            "value": {
+                              "power": {
+                                "type": "InSlot",
+                                "value": "hypotenuse"
+                              },
+                              "toughness": {
+                                "type": "InSlot",
+                                "value": "hypotenuse"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Knight"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

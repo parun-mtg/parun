@@ -268,6 +268,7 @@ costMovesLibraryCard component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
@@ -342,6 +343,7 @@ costFills component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 
@@ -511,6 +513,7 @@ manaProduced effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
@@ -736,6 +739,7 @@ playerChoice effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
@@ -976,6 +980,7 @@ settles effect = case effect of
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
+  Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
@@ -1275,6 +1280,7 @@ movesLibraryCard effect = case effect of
   Effect.Host _ -> False
   Effect.Detain _ -> False
   Effect.Goad _ -> False
+  Effect.ChooseSides _ -> False
   Effect.Pair _ -> False
   Effect.GrantLookAtExiled _ -> False
   Effect.MakePlotted _ -> False

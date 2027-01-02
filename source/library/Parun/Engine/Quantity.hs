@@ -28,6 +28,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaCount as ManaCount
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.NameWords as NameWords
+import qualified Parun.Engine.NoteList as NoteList
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
@@ -73,7 +74,6 @@ import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DraftNote as DraftNote
-import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -110,6 +110,7 @@ import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameStickerTest as NameStickerTest
 import qualified Parun.Types.NoteFold as NoteFold
 import qualified Parun.Types.NoteReading as NoteReading
+import qualified Parun.Types.NoteTally as NoteTally
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectDamage as ObjectDamage
@@ -142,6 +143,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpellWasCast as SpellWasCast
+import qualified Parun.Types.SquareRoot as SquareRoot
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.StaticRead as StaticRead
 import qualified Parun.Types.StickerContent as StickerContent
@@ -271,10 +273,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
              in fmap (+ Foldable.sum defined) (Filter.measureOf measure view)
         Quantity.Measure measure ->
           mView >>= \view ->
-            Foldable.asum
-              [ Filter.measureOf measure view,
-                if Filter.zeroMissingPowerToughness context && Maybe.isNothing (Filter.playerIdentity view) && Foldable.elem measure [Measure.Power, Measure.Toughness, Measure.TotalPowerAndToughness] then Just 0 else Nothing
-              ]
+            Filter.measureOf measure (if Filter.zeroMissingPowerToughness context && Maybe.isNothing (Filter.playerIdentity view) then Filter.withMissingPowerToughness view else view)
         -- Alchemy's intensity, read off the same view in every zone.
         Quantity.Intensity -> mView >>= Filter.intensity
         -- Off the same view, so a copy reads its copiable cost (CR 707.2) and a
@@ -1072,10 +1071,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 905.2b. A copy entering under another player reads its
         -- controller's notes, which are none if they drafted none (Lurking
         -- Automaton's and Cogwork Grinder's rulings of 2014-05-29).
-        Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally ref name fold) -> case playersOf ref of
+        Quantity.NoteTally (NoteTally.MkNoteTally ref list fold) -> case playersOf ref of
           Just [pid] ->
             let noted = do
-                  DraftNote.Number n <- Foldable.toList (maybe Seq.empty (Map.findWithDefault Seq.empty name . Player.draftNotes) (Map.lookup pid (GameState.players gs)))
+                  DraftNote.Number n <- Foldable.toList (NoteList.notesOn (GameState.players gs) pid list)
                   pure n
                 folded = case fold of
                   NoteFold.Total -> Foldable.sum noted
@@ -1240,6 +1239,24 @@ divide rounding n d
       Rounding.Down -> div n d
       Rounding.Up -> negate (div (negate n) d)
 
+-- CR 107.1a, by bisection on integers: no floating-point number is exact over
+-- them all. Implementation-defined: a negative number, which has no root,
+-- answers 0.
+squareRoot :: Rounding.Rounding -> Integer -> Integer
+squareRoot rounding n
+  | n <= 0 = 0
+  | otherwise =
+      let -- low * low <= n < high * high throughout.
+          search low high =
+            let middle = div (low + high) 2
+             in if high - low <= 1
+                  then low
+                  else if middle * middle <= n then search middle high else search low middle
+          floored = search 0 (n + 1)
+       in case rounding of
+            Rounding.Down -> floored
+            Rounding.Up -> if floored * floored == n then floored else floored + 1
+
 -- CR 107.1. A negative exponent would make a fraction CR 107.1a has the card
 -- round, no card prints one, and it reads 0 here. Negate has no floor here, CR
 -- 107.1b's "zero is used instead" being NonNegative's or the readers' to apply.
@@ -1251,6 +1268,7 @@ calculate arithmetic = case arithmetic of
   Arithmetic.Exponentiation (Exponentiation.MkExponentiation b e)
     | e < 0 -> 0
     | otherwise -> b ^ e
+  Arithmetic.SquareRoot (SquareRoot.MkSquareRoot rounding a) -> squareRoot rounding a
   Arithmetic.Negate a -> negate a
   Arithmetic.NonNegative a -> max 0 a
 
@@ -1673,7 +1691,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.Recorded _ _ -> False
   Quantity.CommanderColors _ -> False
   Quantity.CompletedDungeon {} -> False
-  Quantity.DraftNotes {} -> False
+  Quantity.NoteTally {} -> False
   Quantity.EnteredThisTurn -> False
   Quantity.PlaneswalkedTo _ -> False
   Quantity.EnteredFrom _ -> False

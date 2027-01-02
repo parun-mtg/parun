@@ -23,6 +23,7 @@ codec quantityCodec =
       Arm.nullary "DistinctNames" Aggregation.DistinctNames,
       Arm.payload "OneOfEach" (Common.set Subtype.codec) Aggregation.OneOfEach (\x -> case x of Aggregation.OneOfEach y -> Just y; _ -> Nothing),
       Arm.payload "Greatest" quantityCodec Aggregation.Greatest (\x -> case x of Aggregation.Greatest y -> Just y; _ -> Nothing),
+      Arm.payload "LongestRun" quantityCodec Aggregation.LongestRun (\x -> case x of Aggregation.LongestRun y -> Just y; _ -> Nothing),
       Arm.payload "Total" quantityCodec Aggregation.Total (\x -> case x of Aggregation.Total y -> Just y; _ -> Nothing)
     ]
 
@@ -34,4 +35,5 @@ tagOf x = case x of
   Aggregation.DistinctNames {} -> "DistinctNames"
   Aggregation.OneOfEach {} -> "OneOfEach"
   Aggregation.Greatest {} -> "Greatest"
+  Aggregation.LongestRun {} -> "LongestRun"
   Aggregation.Total {} -> "Total"

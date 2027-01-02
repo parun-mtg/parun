@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Krosan Drover"
+          },
+          {
+            "card": "Sphere of Resistance"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bringer of Green Zenith's Twilight",
+            "label": "bringer"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "WUBRG",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Krosan Drover takes {1} off a Bringer of Green Zenith's Twilight cast for {W}{U}{B}{R}{G} under Sphere of Resistance, its mana value being 7",
+  "note": "CR 601.2f: five mana pay the total only where the reduction for mana value 6 or greater is counted.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$bringer"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Bringer of Green Zenith's Twilight",
+          "power": 12,
+          "toughness": 12
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

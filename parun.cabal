@@ -902,8 +902,6 @@ library
     Parun.Codec.DraftBoosterSpec
     Parun.Codec.DraftNote
     Parun.Codec.DraftNoteSpec
-    Parun.Codec.DraftNoteTally
-    Parun.Codec.DraftNoteTallySpec
     Parun.Codec.Draw
     Parun.Codec.DrawCountR
     Parun.Codec.DrawCountRewrite
@@ -911,6 +909,8 @@ library
     Parun.Codec.DrawCountRSpec
     Parun.Codec.DrawnUnder
     Parun.Codec.DrawnUnderSpec
+    Parun.Codec.DrawPlace
+    Parun.Codec.DrawPlaceSpec
     Parun.Codec.DrawR
     Parun.Codec.DrawReveal
     Parun.Codec.DrawRevealSpec
@@ -1217,6 +1217,8 @@ library
     Parun.Codec.KeepOneOfTopSpec
     Parun.Codec.KeptDrawUnrevealed
     Parun.Codec.KeptDrawUnrevealedSpec
+    Parun.Codec.KeptNote
+    Parun.Codec.KeptNoteSpec
     Parun.Codec.Keyword
     Parun.Codec.KeywordCost
     Parun.Codec.KeywordCostPart
@@ -1503,8 +1505,14 @@ library
     Parun.Codec.NoteFoldSpec
     Parun.Codec.NoteKind
     Parun.Codec.NoteKindSpec
+    Parun.Codec.NoteList
+    Parun.Codec.NoteListSpec
+    Parun.Codec.NotePeriod
+    Parun.Codec.NotePeriodSpec
     Parun.Codec.NoteReading
     Parun.Codec.NoteReadingSpec
+    Parun.Codec.NoteTally
+    Parun.Codec.NoteTallySpec
     Parun.Codec.NumberClass
     Parun.Codec.NumberClassSpec
     Parun.Codec.NumberFloor
@@ -2069,6 +2077,8 @@ library
     Parun.Codec.SpentOnSpec
     Parun.Codec.Splice
     Parun.Codec.SpliceSpec
+    Parun.Codec.SquareRoot
+    Parun.Codec.SquareRootSpec
     Parun.Codec.StackedAbility
     Parun.Codec.StackedAbilitySpec
     Parun.Codec.StackObjectKind
@@ -2549,6 +2559,7 @@ library
     Parun.Engine.MoveDuration
     Parun.Engine.Mulligan
     Parun.Engine.NameWords
+    Parun.Engine.NoteList
     Parun.Engine.ObjectIds
     Parun.Engine.ObjectRestriction
     Parun.Engine.Offered
@@ -2602,6 +2613,7 @@ library
     Parun.Engine.Setup
     Parun.Engine.Shortcut
     Parun.Engine.Shown
+    Parun.Engine.Side
     Parun.Engine.Snapshot
     Parun.Engine.Soulbond
     Parun.Engine.SourceContext
@@ -3226,6 +3238,7 @@ library
     Parun.Types.CardName
     Parun.Types.CardSelection
     Parun.Types.CardsFromHand
+    Parun.Types.CardSide
     Parun.Types.CardTally
     Parun.Types.CardType
     Parun.Types.CardTypeOffer
@@ -3519,12 +3532,12 @@ library
     Parun.Types.DraftAbility
     Parun.Types.DraftBooster
     Parun.Types.DraftNote
-    Parun.Types.DraftNoteTally
     Parun.Types.Draw
     Parun.Types.DrawCountR
     Parun.Types.DrawCountRewrite
     Parun.Types.DrawKind
     Parun.Types.DrawnUnder
+    Parun.Types.DrawPlace
     Parun.Types.DrawR
     Parun.Types.DrawReveal
     Parun.Types.DrawRewrite
@@ -3716,6 +3729,7 @@ library
     Parun.Types.JoinedAttack
     Parun.Types.KeepOneOfTop
     Parun.Types.KeptDrawUnrevealed
+    Parun.Types.KeptNote
     Parun.Types.Key
     Parun.Types.Keyword
     Parun.Types.KeywordCost
@@ -3907,7 +3921,10 @@ library
     Parun.Types.Noted
     Parun.Types.NoteFold
     Parun.Types.NoteKind
+    Parun.Types.NoteList
+    Parun.Types.NotePeriod
     Parun.Types.NoteReading
+    Parun.Types.NoteTally
     Parun.Types.NumberClass
     Parun.Types.NumberFloor
     Parun.Types.NumberGuess
@@ -4289,6 +4306,7 @@ library
     Parun.Types.SpendTrigger
     Parun.Types.SpentOn
     Parun.Types.Splice
+    Parun.Types.SquareRoot
     Parun.Types.StackedAbility
     Parun.Types.StackObjectKind
     Parun.Types.StackPlacement

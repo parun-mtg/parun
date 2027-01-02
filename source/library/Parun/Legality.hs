@@ -101,7 +101,7 @@ rules table settings format cardPool =
         let brawl = family == RuleFamily.Brawl
             draft = family == RuleFamily.CommanderDraft
             size = RuleFamily.Engine.minimumDeckSize family
-         in [atLeastReduced size withCommander, prohibitedByConspiracy, conspiraciesInDeck]
+         in [atLeastReduced size withCommander, prohibitedBeside, conspiraciesInDeck]
               <> ( do
                      Monad.guard (not draft)
                      [commanderAtMost size]
@@ -118,11 +118,11 @@ rules table settings format cardPool =
               <> [circledColors, supplementary family settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted family)]
    in case Format.rules format of
         -- CR 100.2a / 100.4a.
-        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) Deck.cards, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, circledColors, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
+        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) Deck.cards, prohibitedBeside, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, circledColors, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
         -- CR 100.2b: no copy limit beyond the product's own, but a card's own
         -- "up to N" still caps the deck: Nazgûl's ruling of 2023-06-16 keeps a
         -- tenth in the sideboard.
-        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) Deck.cards, prohibitedByConspiracy, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing Deck.cards] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, circledColors, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
+        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) Deck.cards, prohibitedBeside, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing Deck.cards] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, circledColors, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
         -- CR 903.5.
         RuleFamily.Commander -> commander RuleFamily.Commander
         -- CR 903.12a: Commander's rules, with CR 903.12c's commander, CR
@@ -151,15 +151,16 @@ atLeastReduced least counted deck =
   let conspiring = fmap (\(printing, count) -> (Card.combined (Printing.card printing), count)) (Map.toList (Deck.conspiracies deck))
    in atLeast Nothing (Conspiracy.reducedMinimum conspiring least) counted deck
 
--- CR 101.1 / 315.5a: no card in the starting deck that a conspiracy its player
--- starts the game with forbids there, by the card's printed characteristics.
-prohibitedByConspiracy :: Deck.Deck -> [Violation.Violation]
-prohibitedByConspiracy deck = Set.toList . Set.fromList $ do
-  conspiring <- fmap (Card.combined . Printing.card) (Map.keys (Deck.conspiracies deck))
-  DeckRule.NoneMatching matching <- Set.toList (Face.deckRules conspiring)
+-- CR 101.1 / 315.5a / 902.3: no card in the starting deck that a conspiracy or
+-- the vanguard its player starts the game with forbids there, by the card's
+-- printed characteristics.
+prohibitedBeside :: Deck.Deck -> [Violation.Violation]
+prohibitedBeside deck = Set.toList . Set.fromList $ do
+  beside <- fmap (Card.combined . Printing.card) (Map.keys (Deck.conspiracies deck) <> Foldable.toList (Deck.vanguard deck))
+  DeckRule.NoneMatching matching <- Set.toList (Face.deckRules beside)
   printing <- Map.keys (withCommander deck)
   Monad.guard (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfPrinting printing) matching)
-  pure (Violation.ProhibitedCard (Face.name (Card.combined (Printing.card printing))) (Face.name conspiring))
+  pure (Violation.ProhibitedCard (Face.name (Card.combined (Printing.card printing))) (Face.name beside))
 
 -- CR 903.5a / 903.12d: a maximum deck size, counting as `atLeast` does.
 atMost :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
@@ -426,7 +427,7 @@ inIdentity brawl deck
           within extra printing = Set.isSubsetOf (deckColors printing) (foldMap Set.singleton extra <> identity)
           candidates = filter (\printing -> not (exempt printing) && not (admitted printing) && not (within Nothing printing)) (Map.keys (Deck.cards deck))
           admits matching color printing = matches printing matching && within (Just color) printing
-          choose matching = admits matching (Foldable.maximumBy (Ord.comparing (\color -> (Foldable.length (filter (admits matching color) candidates), Ord.Down color))) [minBound .. maxBound])
+          choose matching = admits matching (Foldable.maximumBy (Ord.comparing (\color -> (Foldable.length (filter (admits matching color) candidates), Ord.Down color))) Color.five)
           extraColors = do
             printing <- Map.keys (Deck.commander deck)
             DeckRule.ChosenExtraColor matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))

@@ -16,12 +16,13 @@ import qualified Parun.Types.TextWord as TextWord
 -- without a wrapper, and a land type written before colour words were swappable
 -- decodes unchanged. Two subtypes in no such list are spelled apart from the
 -- word they share for that reason: UnlistedSubtype.DungeonType (Dungeon Master)
--- and LocusCreature (Swarm of Locus).
+-- and LocusCreature (Swarm of Locus). The colour words are CR 105.1's five: gold
+-- is no such word (CR 612.2), and would share Gold's spelling.
 codec :: Codec.Codec TextWord.TextWord
 codec =
   Arm.taggedWith
     (Common.nullary . tagOf)
-    ( fmap (\c -> Arm.nullary (show c) (TextWord.ColorWord c)) [minBound :: Color.Color ..]
+    ( fmap (\c -> Arm.nullary (show c) (TextWord.ColorWord c)) Color.five
         <> fmap (\s -> Arm.nullary (Subtype.name s) (TextWord.SubtypeWord s)) Subtype.every
         <> fmap (\t -> Arm.nullary (show t) (TextWord.CardTypeWord t)) [minBound :: CardType.CardType ..]
     )

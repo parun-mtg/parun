@@ -258,7 +258,6 @@ import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
-import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawCountR as DrawCountR
 import qualified Parun.Types.DrawR as DrawR
@@ -357,6 +356,7 @@ import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
@@ -436,6 +436,7 @@ import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.NoteReading as NoteReading
+import qualified Parun.Types.NoteTally as NoteTally
 import qualified Parun.Types.NumberGuess as NumberGuess
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectDamage as ObjectDamage
@@ -866,7 +867,7 @@ filterChildren children predicate = case predicate of
   Filter.FromSource f -> fmap Filter.FromSource (nest children f)
   Filter.IsTapped -> pure predicate
   Filter.IsFaceDown -> pure predicate
-  Filter.RepresentedByCard f -> fmap Filter.RepresentedByCard (nest children f)
+  Filter.RepresentedByCard side f -> fmap (Filter.RepresentedByCard side) (nest children f)
   Filter.IsExiledFaceDown -> pure predicate
   Filter.HasExileMark _ -> pure predicate
   Filter.Transformed -> pure predicate
@@ -879,6 +880,7 @@ filterChildren children predicate = case predicate of
   Filter.IsBlockPartnerOf anchor role -> fmap (\x -> Filter.IsBlockPartnerOf x role) (anchorChildren children anchor)
   Filter.BandmateOfSource -> pure predicate
   Filter.HasDesignation _ -> pure predicate
+  Filter.OnSideOfSource _ -> pure predicate
   Filter.HasCounters comparison operand kind -> Filter.HasCounters comparison <$> operandChildren children operand <*> counterKindChildren children kind
   Filter.HasCountersOfAnyKind -> pure predicate
   Filter.HasSticker _ -> pure predicate
@@ -1158,7 +1160,7 @@ quantityChildren children quantity =
         Quantity.Recorded record ref -> fmap (Quantity.Recorded record) (player children ref)
         Quantity.CommanderColors (CommanderColors.MkCommanderColors ref colors) -> fmap (\renamed -> Quantity.CommanderColors (CommanderColors.MkCommanderColors renamed colors)) (player children ref)
         Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon ref name) -> fmap (\renamed -> Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon renamed name)) (player children ref)
-        Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally ref name fold) -> fmap (\renamed -> Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally renamed name fold)) (player children ref)
+        Quantity.NoteTally (NoteTally.MkNoteTally ref list fold) -> fmap (\renamed -> Quantity.NoteTally (NoteTally.MkNoteTally renamed list fold)) (player children ref)
         Quantity.EnteredThisTurn -> pure quantity
         Quantity.PlaneswalkedTo ref -> fmap Quantity.PlaneswalkedTo (player children ref)
         Quantity.EnteredFrom from -> fmap Quantity.EnteredFrom (inZoneChildren children from)
@@ -1198,6 +1200,7 @@ aggregationChildren children aggregation = case aggregation of
   Aggregation.DistinctNames -> pure aggregation
   Aggregation.OneOfEach subtypes -> fmap Aggregation.OneOfEach (traverseSet (subtypeWord children) subtypes)
   Aggregation.Greatest q -> fmap Aggregation.Greatest (member children q)
+  Aggregation.LongestRun q -> fmap Aggregation.LongestRun (member children q)
   Aggregation.Total q -> fmap Aggregation.Total (member children q)
 
 dealtDamageChildren :: (Applicative f) => Children keyword f -> DealtDamage.DealtDamage PlayerRef.PlayerRef -> f (DealtDamage.DealtDamage PlayerRef.PlayerRef)
@@ -1559,6 +1562,7 @@ effectChildren c effect = case effect of
   Effect.Untap ref -> fmap Effect.Untap (onObjectRef c ref)
   Effect.Detain ref -> fmap Effect.Detain (onObjectRef c ref)
   Effect.Goad ref -> fmap Effect.Goad (onObjectRef c ref)
+  Effect.ChooseSides ref -> fmap Effect.ChooseSides (onObjectRef c ref)
   Effect.Pair ref -> fmap Effect.Pair (onObjectRef c ref)
   Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext ref steps) -> fmap (\rewritten -> Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext rewritten steps)) (onObjectRef c ref)
   Effect.ReturnDuringNextUntap ref -> fmap Effect.ReturnDuringNextUntap (onObjectRef c ref)
@@ -1670,6 +1674,11 @@ effectChildren c effect = case effect of
       ( case kind of
           NoteKind.ManaSpent -> pure kind
           NoteKind.Number quantity for -> NoteKind.Number <$> onQuantity c quantity <*> traverse (onPlayer c) for
+          NoteKind.InGame card note ->
+            NoteKind.InGame card <$> case note of
+              KeptNote.Number quantity -> KeptNote.Number <$> onQuantity c quantity
+              KeptNote.ChosenName -> pure note
+              KeptNote.CreatureTypeOf named -> KeptNote.CreatureTypeOf <$> onSlot c named
       )
   Effect.Proliferate targeted ->
     let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named
@@ -1941,7 +1950,7 @@ voteChoicesChildren c choices = case choices of
 -- and the keyword it is offered by.
 castOfferChildren :: (Applicative f) => EffectChildren card ability f -> CastOffer.CastOffer -> f CastOffer.CastOffer
 castOfferChildren c offer = case offer of
-  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana ->
+  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana x ->
     CastOffer.MkCastOffer transformed withoutPaying
       <$> traverse
         ( \instead -> case instead of
@@ -1958,6 +1967,7 @@ castOfferChildren c offer = case offer of
       <*> pure payableFromSpent
       <*> pure reduction
       <*> pure additionalMana
+      <*> pure x
 
 loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
 loopOrderChildren c order = case order of
@@ -2658,6 +2668,7 @@ costComponentChildren c component = case component of
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
   CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
+  CostComponent.VariableIs _ -> pure component
   CostComponent.OneInstruction _ -> pure component
   CostComponent.PayManaCostOf source ->
     CostComponent.PayManaCostOf <$> case source of
@@ -2835,7 +2846,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.TurnEffectsDontEnd -> pure effect
   PlayerEffect.StackReversed -> pure effect
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
-  PlayerEffect.DrawsFromBottom -> pure effect
+  PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger entrants bearers move triggering) ->
@@ -3042,8 +3053,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst firstEachTurn sourceKeyword sourceFilter rewrite) ->
     fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure firstEachTurn <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR whose atLeast rewrite) -> fmap ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR <$> replacementWhose c whose <*> pure atLeast <*> pure rewrite)
-  ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose rewrite) ->
-    fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> instructionRewriteChildren c rewrite)
+  ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose spellFilter rewrite) ->
+    fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> traverse (replacementFilter c) spellFilter <*> instructionRewriteChildren c rewrite)
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR whose rewrite) -> fmap ReplacementEffect.DieRollR (DieRollR.MkDieRollR <$> replacementWhose c whose <*> pure rewrite)
   ReplacementEffect.PerformerR (PerformerR.MkPerformerR instruction performer rewrite) ->
     fmap ReplacementEffect.PerformerR (PerformerR.MkPerformerR instruction <$> replacementFilter c performer <*> instructionRewriteChildren c rewrite)
@@ -3080,6 +3091,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.Riot -> pure rewrite
   EntryRewrite.ReadAhead -> pure rewrite
   EntryRewrite.Unleash -> pure rewrite
+  EntryRewrite.ChooseSide -> pure rewrite
   EntryRewrite.Sunburst -> pure rewrite
   EntryRewrite.ModularSunburst -> pure rewrite
   -- CR 702.54a: bloodthirst reads whether an opponent was dealt damage this turn.
@@ -3202,12 +3214,13 @@ untapRewriteChildren c rewrite = case rewrite of
   UntapRewrite.RunEffects effects -> UntapRewrite.RunEffects <$> traverse (replacementEffect c) effects
 
 -- | What a life loss replacement does (CR 614.1a).
-lifeLossRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> LifeLossRewrite.LifeLossRewrite -> f LifeLossRewrite.LifeLossRewrite
+lifeLossRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> LifeLossRewrite.LifeLossRewrite effect -> f (LifeLossRewrite.LifeLossRewrite effect)
 lifeLossRewriteChildren c rewrite = case rewrite of
   LifeLossRewrite.LeaveAtLeast _ -> pure rewrite
   LifeLossRewrite.Scaled scaling -> LifeLossRewrite.Scaled <$> scalingChildren c scaling
   LifeLossRewrite.ExileFromTopOfYourLibrary -> pure rewrite
   LifeLossRewrite.GainInstead -> pure rewrite
+  LifeLossRewrite.RunEffects effects ifCant -> LifeLossRewrite.RunEffects <$> traverse (replacementEffect c) effects <*> traverse (replacementEffect c) ifCant
   LifeLossRewrite.TransformSourceOrLose _ -> pure rewrite
 
 -- | What a life gain replacement does (CR 614.1a).

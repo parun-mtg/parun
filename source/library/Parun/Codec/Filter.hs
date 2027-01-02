@@ -49,6 +49,7 @@ import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.Codec.Measures as Measures
 import qualified Parun.Codec.NameChooser as NameChooser
+import qualified Parun.Codec.NoteList as NoteList
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Operand as Operand
 import qualified Parun.Codec.ParityOperand as ParityOperand
@@ -61,6 +62,7 @@ import qualified Parun.Codec.PrintedFact as PrintedFact
 import qualified Parun.Codec.ProducedType as ProducedType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
+import qualified Parun.Codec.SeatSide as SeatSide
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.StickerKind as StickerKind
 import qualified Parun.Codec.Subtype as Subtype
@@ -76,6 +78,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria.Type
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackWindow as AttackWindow.Type
 import qualified Parun.Types.BlockRole as BlockRole.Type
+import qualified Parun.Types.CardSide as CardSide
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading.Type
 import qualified Parun.Types.Comparison as Comparison
@@ -172,7 +175,7 @@ codec keywordCodec =
       Arm.payload "HasChosenName" NameChooser.codec Filter.HasChosenName (\x -> case x of Filter.HasChosenName y -> Just y; _ -> Nothing),
       -- A bare tag reads the candidate's colours, a card's usual reading.
       Arm.optionalPayload "HasChosenColor" (Anchor.codec (codec keywordCodec)) Filter.HasChosenColor (\x -> case x of Filter.HasChosenColor y -> Just y; _ -> Nothing),
-      Arm.payload "Noted" CardName.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
+      Arm.payload "Noted" NoteList.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
       -- A bare tag is the first choice, a card's only one.
       Arm.optionalPayload "HasChosenSubtype" ChoiceReading.codec (Filter.HasChosenSubtype . Maybe.fromMaybe (ChoiceReading.Type.At ChoiceOrdinal.First)) (\x -> case x of Filter.HasChosenSubtype (ChoiceReading.Type.At ChoiceOrdinal.First) -> Just Nothing; Filter.HasChosenSubtype reading -> Just (Just reading); _ -> Nothing),
       Arm.optionalPayload "HasChosenCardType" ChoiceOrdinal.codec (Filter.HasChosenCardType . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenCardType ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenCardType ordinal -> Just (Just ordinal); _ -> Nothing),
@@ -248,7 +251,8 @@ codec keywordCodec =
       Arm.nullary "IsFaceDown" Filter.IsFaceDown,
       -- Recursive for AttachedTo's reason, the payload describing the CARD
       -- representing the candidate rather than the candidate.
-      Arm.payload "RepresentedByCard" (codec keywordCodec) Filter.RepresentedByCard (\x -> case x of Filter.RepresentedByCard y -> Just y; _ -> Nothing),
+      Arm.payload "RepresentedByCard" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Shown) (\x -> case x of Filter.RepresentedByCard CardSide.Shown y -> Just y; _ -> Nothing),
+      Arm.payload "HasBackFace" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Back) (\x -> case x of Filter.RepresentedByCard CardSide.Back y -> Just y; _ -> Nothing),
       Arm.nullary "IsExiledFaceDown" Filter.IsExiledFaceDown,
       Arm.payload "HasExileMark" ExileMark.codec Filter.HasExileMark (\x -> case x of Filter.HasExileMark y -> Just y; _ -> Nothing),
       Arm.nullary "Transformed" Filter.Transformed,
@@ -261,6 +265,7 @@ codec keywordCodec =
       Arm.nullary "BandmateOfSource" Filter.BandmateOfSource,
       Arm.payload "IsBlockPartnerOf" (blockPartnerOf (codec keywordCodec)) (uncurry Filter.IsBlockPartnerOf) (\x -> case x of Filter.IsBlockPartnerOf a r -> Just (a, r); _ -> Nothing),
       Arm.payload "HasDesignation" Designation.codec Filter.HasDesignation (\x -> case x of Filter.HasDesignation y -> Just y; _ -> Nothing),
+      Arm.payload "OnSideOfSource" SeatSide.codec Filter.OnSideOfSource (\x -> case x of Filter.OnSideOfSource y -> Just y; _ -> Nothing),
       Arm.payload "HasCounters" (hasCounters keywordCodec) (\(c, o, k) -> Filter.HasCounters c o k) (\x -> case x of Filter.HasCounters c o k -> Just (c, o, k); _ -> Nothing),
       Arm.nullary "HasCountersOfAnyKind" Filter.HasCountersOfAnyKind,
       Arm.payload "HasSticker" StickerKind.codec Filter.HasSticker (\x -> case x of Filter.HasSticker y -> Just y; _ -> Nothing),
@@ -567,7 +572,8 @@ tagOf x = case x of
   Filter.FromSource {} -> "FromSource"
   Filter.IsTapped {} -> "IsTapped"
   Filter.IsFaceDown {} -> "IsFaceDown"
-  Filter.RepresentedByCard {} -> "RepresentedByCard"
+  Filter.RepresentedByCard CardSide.Shown _ -> "RepresentedByCard"
+  Filter.RepresentedByCard CardSide.Back _ -> "HasBackFace"
   Filter.IsExiledFaceDown {} -> "IsExiledFaceDown"
   Filter.HasExileMark {} -> "HasExileMark"
   Filter.Transformed {} -> "Transformed"
@@ -580,6 +586,7 @@ tagOf x = case x of
   Filter.IsBlockPartnerOf {} -> "IsBlockPartnerOf"
   Filter.BandmateOfSource {} -> "BandmateOfSource"
   Filter.HasDesignation {} -> "HasDesignation"
+  Filter.OnSideOfSource {} -> "OnSideOfSource"
   Filter.HasCounters {} -> "HasCounters"
   Filter.HasCountersOfAnyKind {} -> "HasCountersOfAnyKind"
   Filter.HasSticker {} -> "HasSticker"

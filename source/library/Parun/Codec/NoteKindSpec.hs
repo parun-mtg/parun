@@ -2,10 +2,13 @@
 
 module Parun.Codec.NoteKindSpec where
 
+import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.NoteKind as NoteKind
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -31,3 +34,9 @@ spec s = Spec.describe s "Parun.Codec.NoteKind" $ do
       NoteKind.codec
       (NoteKind.Number (Quantity.Literal 19) (Just (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"Number\",\"value\":{\"for\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":19}}} "
+  Spec.it s "InGame" $
+    CommonSpec.assertCodec
+      s
+      NoteKind.codec
+      (NoteKind.InGame (CardName.MkCardName (Text.pack "The Keeper of Favorite Cards")) KeptNote.ChosenName)
+      " {\"type\":\"InGame\",\"value\":{\"card\":\"The Keeper of Favorite Cards\",\"note\":{\"type\":\"ChosenName\"}}} "

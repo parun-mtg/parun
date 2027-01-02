@@ -387,6 +387,7 @@ import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
@@ -1005,6 +1006,7 @@ objectRefPositions =
         ("assimilate", Effect.Assimilate (plantedRef "as"), [plantedRef "as"]),
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
         ("goad", Effect.Goad (plantedRef "go"), [plantedRef "go"]),
+        ("choose-sides", Effect.ChooseSides (plantedRef "cs"), [plantedRef "cs"]),
         ("does-not-untap-next", Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (plantedRef "du") 1), [plantedRef "du"]),
         ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
         ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
@@ -1192,7 +1194,7 @@ plantedPlayer = PlayerRef.InSlot . SlotName.MkSlotName . Text.pack
 quantityCounts :: Quantity.Type.Quantity -> [Count.Type.Count Quantity.Type.Quantity]
 quantityCounts = QuantitySlot.nestedCounts
 
--- The Quantities a Count's AGGREGATION carries: Greatest and Total. Named so
+-- The Quantities a Count's AGGREGATION carries: Greatest, LongestRun and Total. Named so
 -- quantityKindFilters below and Parun.Engine.QuantitySlot's own Count descent
 -- reach the same field rather than each spelling the aggregation out.
 countQuantities :: Count.Type.Count Quantity.Type.Quantity -> [Quantity.Type.Quantity]
@@ -1203,6 +1205,7 @@ countQuantities count = case Count.Type.aggregation count of
   Aggregation.DistinctNames -> []
   Aggregation.OneOfEach _ -> []
   Aggregation.Greatest quantity -> [quantity]
+  Aggregation.LongestRun quantity -> [quantity]
   Aggregation.Total quantity -> [quantity]
 
 -- Every Count reachable from a Condition, off Resolve.conditionQuantities.
@@ -2028,6 +2031,7 @@ replacementRewriteEffects replacement = case replacement of
   -- CR 614.1a's instead-effects (Edge of Malacol).
   ReplacementEffect.UntapR (UntapR.MkUntapR _ _ (UntapRewrite.RunEffects effects)) -> Foldable.toList effects
   ReplacementEffect.UntapR _ -> []
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> Foldable.toList (effects <> ifCant)
   ReplacementEffect.LifeLossR {} -> []
   ReplacementEffect.LifeGainR {} -> []
   ReplacementEffect.CounterLossR {} -> []
@@ -3299,21 +3303,21 @@ protectionDomains qualities =
   let unwritten quality = case quality of
         Filter.Type.Unwritten nested -> nested
         _ -> quality
-      domain :: (Bounded a, Enum a, Ord a) => String -> [a] -> Maybe (String, Bool)
-      domain label named =
+      domain :: (Ord a) => String -> [a] -> [a] -> Maybe (String, Bool)
+      domain label universe named =
         let size = Set.size (Set.fromList named)
-         in if size < 2 then Nothing else Just (label, size == Foldable.length (universe named))
-      universe :: (Bounded a, Enum a) => [a] -> [a]
-      universe _ = [minBound .. maxBound]
+         in if size < 2 then Nothing else Just (label, size == Foldable.length universe)
    in Maybe.catMaybes
         [ domain
             "color"
+            Color.five
             ( do
                 Filter.Type.HasColor color <- fmap unwritten qualities
                 pure color
             ),
           domain
             "card type"
+            [minBound .. maxBound]
             ( do
                 Filter.Type.HasCardType cardType <- fmap unwritten qualities
                 pure cardType
@@ -4016,6 +4020,7 @@ costComponentFilters component = case component of
   -- Heirloom Epic's "an untapped creature you control".
   CostComponent.TapInsteadOfMana f -> [f]
   CostComponent.VariableAtLeast _ -> []
+  CostComponent.VariableIs _ -> []
   CostComponent.OneInstruction _ -> []
   CostComponent.PayManaCostOf _ -> []
 
@@ -4385,7 +4390,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.Recorded _ _ -> []
   Quantity.Type.CommanderColors _ -> []
   Quantity.Type.CompletedDungeon {} -> []
-  Quantity.Type.DraftNotes {} -> []
+  Quantity.Type.NoteTally {} -> []
   Quantity.Type.EnteredThisTurn -> []
   Quantity.Type.PlaneswalkedTo _ -> []
   Quantity.Type.EnteredFrom _ -> []
@@ -4980,7 +4985,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.TurnEffectsDontEnd -> []
   PlayerEffect.StackReversed -> []
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
-  PlayerEffect.DrawsFromBottom -> []
+  PlayerEffect.DrawsFrom _ -> []
   PlayerEffect.TurnOrderReversed -> []
   PlayerEffect.DrawsDuringDrawSteps _ -> []
   PlayerEffect.EntriesTrigger e -> [EntriesTrigger.entrants e, EntriesTrigger.bearers e]
@@ -5176,6 +5181,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.UnderControlOf _ -> []
   EntryRewrite.Riot -> []
   EntryRewrite.Unleash -> []
+  EntryRewrite.ChooseSide -> []
   EntryRewrite.Sunburst -> []
   EntryRewrite.ModularSunburst -> []
   EntryRewrite.Bloodthirst _ -> []
@@ -5311,9 +5317,11 @@ replacementEffectFilters replacementEffect = case replacementEffect of
       DrawRewrite.KeepOneOfTopThenDraw keep -> foldMap quantityFilters keep
       DrawRewrite.RunEffects _ _ -> []
   ReplacementEffect.DrawCountR {} -> []
-  ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
-  ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.PutCountersInstead row)) -> unframed [CountersInstead.filter row]
-  ReplacementEffect.InstructionR {} -> []
+  ReplacementEffect.InstructionR row ->
+    unframed (Maybe.maybeToList (InstructionR.spellFilter row)) <> case InstructionR.rewrite row of
+      InstructionRewrite.Scaled scaling -> scalingFilters scaling
+      InstructionRewrite.PutCountersInstead instead -> unframed [CountersInstead.filter instead]
+      _ -> []
   ReplacementEffect.DieRollR {} -> []
   ReplacementEffect.PerformerR (PerformerR.MkPerformerR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
   ReplacementEffect.PerformerR {} -> []
@@ -6027,6 +6035,10 @@ effectFilters effect = case effect of
   Effect.ExileHandThenDraw -> []
   Effect.Note (NoteKind.Number quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Note NoteKind.ManaSpent -> []
+  Effect.Note (NoteKind.InGame _ note) -> case note of
+    KeptNote.Number quantity -> frame Unframed (quantityFilters quantity)
+    KeptNote.ChosenName -> []
+    KeptNote.CreatureTypeOf _ -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)
@@ -6254,6 +6266,7 @@ effectFilters effect = case effect of
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)

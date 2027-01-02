@@ -326,7 +326,7 @@ wordSwapsOf :: ObjectId.ObjectId -> GameState.GameState -> Modification.Modifica
 wordSwapsOf src gs m = case m of
   Modification.ChangeWord swap -> [swap]
   Modification.ChosenColorWord -> case fmap Set.toList (Game.currentChoice Chosen.Colors src gs) of
-    Just [chosen] -> fmap (\c -> ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen)) (filter (\c -> c /= chosen) [minBound .. maxBound])
+    Just [chosen] -> fmap (\c -> ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen)) (filter (\c -> c /= chosen) Color.five)
     _ -> []
   _ -> []
 
@@ -379,9 +379,10 @@ applyWordSwaps swaps pc =
 -- The frame a gathered effect's modification reads its filters in: `src`'s,
 -- reaching `oid`.
 --
--- CR 201.2a / 613.1f: the source's names as this layer stands, off the running
--- board, since withCharacteristicsOf cannot reach inside the fold
--- (data/scenarios/marvin-murderous-mimic). Count.withSourceSlot binds CR
+-- CR 201.2a / 613.1f: the source's names and measures as this layer stands, off
+-- the running board, since withCharacteristicsOf cannot reach inside the fold
+-- (data/scenarios/marvin-murderous-mimic;
+-- the-judge-of-height-counts-the-creatures-it-is-taller-than). Count.withSourceSlot binds CR
 -- 113.7's source slot.
 --
 -- CR 508.5a: for a source with no attack of its own, the defending player is
@@ -391,7 +392,8 @@ modificationContext :: Count.ViewOf -> ObjectId.ObjectId -> GameState.GameState 
 modificationContext viewOf src gs oid =
   let framed = Count.withSourceSlot (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src)
    in framed
-        { Filter.sourceNames = foldMap Filter.names (viewOf src),
+        { Filter.sourceMeasures = sourceMeasuresOf (viewOf src),
+          Filter.sourceNames = foldMap Filter.names (viewOf src),
           Filter.defendingPlayers = case Filter.defendingPlayers framed of
             [] -> Maybe.maybeToList (Defender.defendingPlayerOf (const viewOf) oid gs)
             own -> own
@@ -2081,7 +2083,7 @@ withCharacteristicsFrom view object gs context =
 
 -- The source's measures a Filter.Measures OfSource operand reads, off its view.
 sourceMeasuresOf :: Maybe Filter.View -> Map.Map Measure.Measure Integer
-sourceMeasuresOf = foldMap (\v -> Map.union (Filter.measuresOf v) (Map.fromList [(Measure.Power, 0), (Measure.Toughness, 0), (Measure.TotalPowerAndToughness, 0)]))
+sourceMeasuresOf = foldMap (Filter.measuresOf . Filter.withMissingPowerToughness)
 
 -- CR 509.1b: the context a pairwise blocking restriction or cost is matched in,
 -- framed by the creature being compared rather than by the restriction's
@@ -4853,6 +4855,7 @@ measureReads measure = case measure of
   Measure.Power -> Set.singleton PowerA
   Measure.Toughness -> Set.singleton PowerA
   Measure.TotalPowerAndToughness -> Set.singleton PowerA
+  Measure.TotalToughnessAndManaValue -> Set.singleton PowerA
   -- PowerA is all of layer 7: over-declared (Aspect's note).
   Measure.BasePower -> Set.singleton PowerA
   Measure.BaseToughness -> Set.singleton PowerA
@@ -5144,7 +5147,7 @@ filterReads f = case f of
   -- NOTHING even though the nest names characteristics, and it must not be
   -- descended into: CR 708.12 reads the PRINTED card
   -- (Parun.Engine.Game.faceUpFaceOf), which no layer can reach.
-  Filter.Type.RepresentedByCard _ -> Set.empty
+  Filter.Type.RepresentedByCard _ _ -> Set.empty
   -- CR 406.3a: being exiled face down is no characteristic.
   Filter.Type.IsExiledFaceDown -> Set.empty
   Filter.Type.HasExileMark _ -> Set.empty
@@ -5201,6 +5204,7 @@ filterReads f = case f of
   -- What CR 701.60c hangs off `Suspected` IS in layer 6, but that is what the
   -- designation WRITES, not what this reads.
   Filter.Type.HasDesignation _ -> Set.empty
+  Filter.Type.OnSideOfSource _ -> Set.empty
   -- The count reads nothing: counters are no characteristic (CR 109.3). The
   -- operand reads what a Measures atom's does.
   Filter.Type.HasCounters _ operand _ -> operandReads operand
@@ -5272,7 +5276,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsAttackedBy g -> filterReadsPeers g
   -- DESCENT for Controls' reason: CR 708.12's nest is matched against
   -- viewOfCard, which takes no `peers`.
-  Filter.Type.RepresentedByCard g -> filterReadsPeers g
+  Filter.Type.RepresentedByCard _ g -> filterReadsPeers g
   -- DESCENT: CR 113.7's source view comes through `peers`.
   Filter.Type.FromSource g -> filterReadsPeers g
   Filter.Type.And fs -> Foldable.any filterReadsPeers fs
@@ -5418,6 +5422,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsBlockPartnerOf anchor _ -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.BandmateOfSource -> False
   Filter.Type.HasDesignation _ -> False
+  Filter.Type.OnSideOfSource _ -> False
   Filter.Type.HasCounters _ operand _ -> operandReadsOthers operand
   Filter.Type.HasCountersOfAnyKind -> False
   Filter.Type.HasSticker _ -> False
@@ -5777,7 +5782,7 @@ quantityReads q = case q of
   -- CR 903.4a: read off the printed cards, which no layer writes.
   Quantity.Type.CommanderColors _ -> Set.empty
   Quantity.Type.CompletedDungeon {} -> Set.empty
-  Quantity.Type.DraftNotes {} -> Set.empty
+  Quantity.Type.NoteTally {} -> Set.empty
   Quantity.Type.EnteredThisTurn -> Set.empty
   Quantity.Type.PlaneswalkedTo _ -> Set.empty
   Quantity.Type.EnteredFrom _ -> Set.empty
@@ -5815,6 +5820,7 @@ aggregationReads a = case a of
   Aggregation.DistinctNames -> Set.empty
   Aggregation.OneOfEach _ -> Set.singleton Subtypes
   Aggregation.Greatest q -> quantityReads q
+  Aggregation.LongestRun q -> quantityReads q
   Aggregation.Total q -> quantityReads q
 
 -- What could move `c`'s affected set -- Nothing when nothing can. A

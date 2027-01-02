@@ -24,6 +24,8 @@ data Aggregation quantity
     OneOfEach (Set.Set Subtype.Subtype)
   | -- | The largest per-member quantity; the least is this arm between two Arithmetic.Negate.
     Greatest quantity
+  | -- | The most consecutive integers among a per-member quantity's values, repeats counting once.
+    LongestRun quantity
   | -- | The sum of a per-member quantity.
     --
     -- (planeswalker/cr-107-3-202-3-the-7-s-x-is-the-total-mana-value-of-the-cards)

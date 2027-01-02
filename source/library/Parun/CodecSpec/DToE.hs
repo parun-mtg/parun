@@ -60,9 +60,9 @@ import qualified Parun.Codec.DoesNotUntapNextSpec
 import qualified Parun.Codec.DraftAbilitySpec
 import qualified Parun.Codec.DraftBoosterSpec
 import qualified Parun.Codec.DraftNoteSpec
-import qualified Parun.Codec.DraftNoteTallySpec
 import qualified Parun.Codec.DrawCountRSpec
 import qualified Parun.Codec.DrawCountRewriteSpec
+import qualified Parun.Codec.DrawPlaceSpec
 import qualified Parun.Codec.DrawRSpec
 import qualified Parun.Codec.DrawRevealSpec
 import qualified Parun.Codec.DrawRewriteSpec
@@ -149,7 +149,6 @@ spec s = do
   Parun.Codec.EntryBearerSpec.spec s
   Parun.Codec.DraftAbilitySpec.spec s
   Parun.Codec.DraftNoteSpec.spec s
-  Parun.Codec.DraftNoteTallySpec.spec s
   Parun.Codec.ExploitTriggerSpec.spec s
   Parun.Codec.DamageDirectionSpec.spec s
   Parun.Codec.DamageEventSpec.spec s
@@ -204,6 +203,7 @@ spec s = do
   Parun.Codec.DoesNotUntapNextSpec.spec s
   Parun.Codec.DrawCountRewriteSpec.spec s
   Parun.Codec.DrawCountRSpec.spec s
+  Parun.Codec.DrawPlaceSpec.spec s
   Parun.Codec.DrawRewriteSpec.spec s
   Parun.Codec.DrawRSpec.spec s
   Parun.Codec.DrawSpec.spec s

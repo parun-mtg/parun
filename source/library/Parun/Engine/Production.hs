@@ -227,10 +227,12 @@ producedAsking you bound asked acquisition oid gs production =
                 )
         -- Framed by the slots, so Omnath, Locus of All's "its colors" reads the card
         -- its own look bound
-        -- (omnath-locus-of-all-reveals-a-three-symbol-card-*).
+        -- (omnath-locus-of-all-reveals-a-three-symbol-card-*). Mana has CR
+        -- 106.1a's five colors, so a gold or pink object adds none
+        -- (bloom-tender-adds-no-mana-for-a-gold-dragon).
         ManaProduction.ColorAmong (ColorAmong.MkColorAmong matching spread) ->
           let colorsOf other = maybe Set.empty (\view -> if Filter.matches framed view matching then Filter.colors view else Set.empty) (viewOf other)
-              found = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keysSet (GameState.objects gs))))
+              found = fmap ManaType.Colored (Set.toList (Set.intersection (Set.fromList Color.five) (foldMap colorsOf (Map.keysSet (GameState.objects gs)))))
            in maybe (Settles found) (\x -> amongSpread x found) spread
         -- An object a slot names is read off CR 608.2h's last known information
         -- once gone.

@@ -59,6 +59,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
@@ -665,7 +666,7 @@ describedBy heard named =
         t <- Continuous.static context attached (Face.enchant face) s
         granted <- Maybe.maybeToList (Text.stripPrefix (Prose.capitalise (Filter.Oracle.color c <> Text.pack " creatures you control have")) t)
         pure (Text.strip (Text.dropEnd 1 granted) <> Text.pack " if it's " <> Filter.Oracle.color c)
-      hues = Monad.guard (Foldable.null domain) *> Maybe.mapMaybe (\c -> Maybe.listToMaybe (statics >>= \s -> fmap ((,) s) (hued c s))) [minBound .. maxBound]
+      hues = Monad.guard (Foldable.null domain) *> Maybe.mapMaybe (\c -> Maybe.listToMaybe (statics >>= \s -> fmap ((,) s) (hued c s))) Color.five
       coloring = if Foldable.length hues == 5 then fmap fst hues else []
       coloringSentence = Prose.sentence (Text.pack "each creature you control has " <> Prose.listing "and" (fmap snd hues))
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
@@ -816,7 +817,7 @@ constructors shown =
 colorDefining :: Text.Text -> CharacteristicColors.CharacteristicColors -> [Text.Text]
 colorDefining self defined = case (Set.toList (CharacteristicColors.colors defined), CharacteristicColors.chosen defined) of
   ([], True) -> [Text.pack "If " <> self <> Text.pack " is your commander, choose a color before the game begins. " <> self <> Text.pack " is the chosen color."]
-  (colors, False) | Set.fromList colors == Set.fromList [minBound .. maxBound] -> [self <> Text.pack " is all colors." <> (if CharacteristicColors.outsideIdentity defined then Text.pack " This ability doesn't affect its color identity." else Text.empty)]
+  (colors, False) | Set.fromList colors == Set.fromList Color.five -> [self <> Text.pack " is all colors." <> (if CharacteristicColors.outsideIdentity defined then Text.pack " This ability doesn't affect its color identity." else Text.empty)]
   _ -> []
 
 -- | CR 113.6b: the line by which a graveyard card counts as named `n` for

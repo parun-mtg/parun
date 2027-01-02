@@ -667,7 +667,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         entering condition = withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [(triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [clause [gainLife 1]] []) {TriggeredAbility.intervening = Just condition}]})
     Spec.assertBool s (Oracle.says (entering (spent 1 Color.Red)) spark (Text.pack "When Spark enters, if {R} was spent to cast it, you gain 1 life.")) "{R}"
     Spec.assertBool s (Oracle.says (entering (spent 2 Color.White)) spark (Text.pack "When Spark enters, if {W}{W} was spent to cast it, you gain 1 life.")) "{W}{W}"
-    Spec.assertBool s (Oracle.says (entering (Condition.Any (fmap (spent 3) [minBound .. maxBound]))) spark (Text.pack "Adamant \8212 When Spark enters, if at least three mana of the same color was spent to cast it, you gain 1 life.")) "adamant"
+    Spec.assertBool s (Oracle.says (entering (Condition.Any (fmap (spent 3) Color.five))) spark (Text.pack "Adamant \8212 When Spark enters, if at least three mana of the same color was spent to cast it, you gain 1 life.")) "adamant"
     Spec.assertEq s Nothing (Oracle.render (entering (Condition.Any (fmap (spent 3) [Color.White, Color.Blue, Color.Black, Color.Red]))))
     Spec.assertEq s Nothing (Oracle.render (entering (spent 3 Color.Red)))
     Spec.assertEq s (Just (Text.pack "At the beginning of your end step, if {R} was spent to cast Spark, you gain 1 life.")) (Oracle.render (gated endStep (spent 1 Color.Red) [gainLife 1]))
@@ -1031,7 +1031,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- colour identity alone (Fallaji Wayfarer), and nothing when it does not
   -- (Transguild Courier).
   Spec.it s "render prints a colour-defining ability and whether it reaches the colour identity" $ do
-    let defining outside = withFace (\f -> f {Face.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.fromList [minBound .. maxBound], CharacteristicColors.chosen = False, CharacteristicColors.outsideIdentity = outside}})
+    let defining outside = withFace (\f -> f {Face.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.fromList Color.five, CharacteristicColors.chosen = False, CharacteristicColors.outsideIdentity = outside}})
     Spec.assertEq s (Just (Text.pack "Spark is all colors. This ability doesn't affect its color identity.")) (Oracle.render (defining True))
     Spec.assertEq s (Just (Text.pack "Spark is all colors.")) (Oracle.render (defining False))
 

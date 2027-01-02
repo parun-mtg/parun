@@ -64,6 +64,7 @@ codec abilityCodec effectCodec =
       Arm.payload "NameIt" Common.natural EntryRewrite.NameIt (\x -> case x of EntryRewrite.NameIt y -> Just y; _ -> Nothing),
       Arm.nullary "Riot" EntryRewrite.Riot,
       Arm.nullary "Unleash" EntryRewrite.Unleash,
+      Arm.nullary "ChooseSide" EntryRewrite.ChooseSide,
       Arm.nullary "Sunburst" EntryRewrite.Sunburst,
       Arm.nullary "ModularSunburst" EntryRewrite.ModularSunburst,
       -- Optional for Parun.Codec.Keyword's reason: rule 702.54b's X is the absent
@@ -125,6 +126,7 @@ tagOf x = case x of
   EntryRewrite.ReadAhead {} -> "ReadAhead"
   EntryRewrite.Riot {} -> "Riot"
   EntryRewrite.Unleash {} -> "Unleash"
+  EntryRewrite.ChooseSide {} -> "ChooseSide"
   EntryRewrite.Sunburst {} -> "Sunburst"
   EntryRewrite.ModularSunburst {} -> "ModularSunburst"
   EntryRewrite.Bloodthirst {} -> "Bloodthirst"

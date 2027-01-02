@@ -1621,7 +1621,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
                     CastOffer.Type.faceDown = Nothing,
                     CastOffer.Type.payableFromSpent = False,
                     CastOffer.Type.reduction = 0,
-                    CastOffer.Type.additionalMana = Nothing
+                    CastOffer.Type.additionalMana = Nothing,
+                    CastOffer.Type.x = Nothing
                   },
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -1882,6 +1883,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Detain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       )
       "Goad and Detain of the same slot encode differently"
+  Spec.it s "ChooseSides (Problematic Volcano)" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseSides (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"ChooseSides\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 702.95a, which shares Goad's wire shape for Goad's reason: a bare
   -- ObjectRef, the rulebook fixing everything else. data/cards prints the chosen
   -- arm (Wolfir Silverheart's soulbond mints it); the slot arm is the second

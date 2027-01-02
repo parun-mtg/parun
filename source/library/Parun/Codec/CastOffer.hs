@@ -30,6 +30,7 @@ codec =
       <*> Fields.defaulted "payableFromSpent" False Common.boolean CastOffer.payableFromSpent
       <*> Fields.defaulted "reduction" 0 Common.natural CastOffer.reduction
       <*> Fields.defaulted "additionalMana" Nothing (Common.maybe ManaCost.codec) CastOffer.additionalMana
+      <*> Fields.defaulted "x" Nothing (Common.maybe Common.natural) CastOffer.x
 
 -- | The value the codec elides entirely: an offer that transforms nothing,
 -- applies no alternative cost, widens no payment and narrows no half is an
@@ -49,5 +50,6 @@ defaultValue =
       CastOffer.faceDown = Nothing,
       CastOffer.payableFromSpent = False,
       CastOffer.reduction = 0,
-      CastOffer.additionalMana = Nothing
+      CastOffer.additionalMana = Nothing,
+      CastOffer.x = Nothing
     }
