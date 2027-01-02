@@ -860,6 +860,7 @@ effectPlayerRefs effect = case effect of
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
+  Effect.BecomeStartingPlayer ref -> [ref]
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
   Effect.RemoveFromGame x -> case x of
     RemoveFromGame.Objects _ -> []
@@ -1034,7 +1035,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetOwner (SetOwner.MkSetOwner player _) -> [player]
   Effect.ExchangeOwnership {} -> []
   Effect.Shuffle ref -> [ref]
-  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
+  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
   Effect.GrantPlayFromExile x -> durationPlayerRefs (GrantPlayFromExile.duration x) <> [GrantPlayFromExile.player x]
@@ -1303,6 +1304,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LoseGame {} -> Map.empty
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
+  Effect.BecomeStartingPlayer {} -> Map.empty
   Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.RemoveFromGame {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
@@ -1488,7 +1490,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ExchangeOwnership {} -> Map.empty
   Effect.Shuffle {} -> Map.empty
   -- The reference is a read, bound by an earlier effect of the list (CR 400.7).
-  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ _) -> joinSlots [maybe Map.empty objectRefSlots ref, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
+  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ targeting _) -> joinSlots [maybe Map.empty objectRefSlots ref, maybe Map.empty objectRefSlots targeting, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
   Effect.OfferNamedCopy x -> joinSlots (fmap quantitySlots (namedCopyQuantities x))
   Effect.OfferNotedCopy {} -> Map.empty
   Effect.GrantPlayFromExile grant -> joinTwo (durationSlots (GrantPlayFromExile.duration grant)) (maybe Map.empty conditionSlots (GrantPlayFromExile.condition grant))
@@ -1949,6 +1951,7 @@ damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.RedirectMatching _ -> []
   DamageRewrite.TurnFaceUp -> []
   DamageRewrite.AlsoToSourceController -> []
+  DamageRewrite.AddDieRoll _ -> []
   DamageRewrite.HealSourceFirst -> []
 
 tokenPlusReads :: TokenPlus.TokenPlus card effect -> [Filter.Type.Filter Keyword.Type.Keyword]
@@ -1982,6 +1985,7 @@ damageRewriteReads rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> ([], [])
   DamageRewrite.TurnFaceUp -> ([], [])
   DamageRewrite.AlsoToSourceController -> ([], [])
+  DamageRewrite.AddDieRoll _ -> ([], [])
   DamageRewrite.HealSourceFirst -> ([], [])
 
 filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
@@ -2173,6 +2177,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.LoseGame {} -> True
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
+  Effect.BecomeStartingPlayer {} -> True
   Effect.RemoveCommanderDamage {} -> True
   Effect.RemoveFromGame {} -> True
   Effect.DrawGame {} -> True
@@ -2492,6 +2497,7 @@ hasRead wanted =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.BecomeStartingPlayer {} -> False
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
@@ -2812,6 +2818,7 @@ boundSlots effect = case effect of
   Effect.LoseGame {} -> Set.empty
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
+  Effect.BecomeStartingPlayer {} -> Set.empty
   Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.RemoveFromGame {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
@@ -4218,6 +4225,7 @@ foreseen effect = case effect of
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.ResetModes -> Nothing

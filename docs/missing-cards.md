@@ -64,7 +64,6 @@ section 6 says what is out of scope and why.
 | Better Than One | ULST, UST | Impossible | People outside the game |  |
 | B.F.M. (Big Furry Monster) | UGL | Not yet | Two cards cast together as one spell and one 99/99 permanent | #16669 |
 | Bicycle Elemental | PF26 | Impossible | Whether letters spell a word, which the players settle |  |
-| Biting Remark | CMB1, CMB2 | Not yet | Scrycast, a cast in the middle of a scry | #16663 |
 | Blacker Lotus | OLEP, SLD, UGL | Impossible | A physical act or object (the card torn up) |  |
 | Blue Ribbon | UNF | Impossible | People outside the game |  |
 | Blue Screen of Death | UNK | Impossible | A physical act or object (the seconds taken) |  |
@@ -143,7 +142,6 @@ section 6 says what is out of scope and why.
 | Devil K. Nevil | UNF | Impossible | A physical act or object |  |
 | Disorienting Glower | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Distract the Hydra | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Do-It-Yourself Seraph | ULST, UST | Not yet | The whole text box of each exiled card, not only its activated abilities | #16689 |
 | Don't Try This at Home | UNF | Impossible | Its art |  |
 | Don't Worry About It | MB2 | Not yet | An Aura enchanting a card in a hand | #16673 |
 | Do-Over | CMB1, CMB2 | Impossible | Restarting the turn from its beginning |  |
@@ -211,8 +209,6 @@ section 6 says what is out of scope and why.
 | Gimme Five | UST | Impossible | What a player says, does, knows or is |  |
 | Glimpse, the Unthinkable | MB2 | Not yet | A permanent, and a card name, that can't be chosen; and one slug with Glimpse the Unthinkable | #16673 |
 | Gluetius Maximus | UNH | Impossible | What a player says, does, knows or is |  |
-| Goblin Blastronauts | UNF | Not yet | "copy the spell, ability, or Attraction visit that caused you to roll that die" | #16718 |
-| Goblin Bowling Team | UGL | Not yet | Damage "plus the result of a six-sided die roll" instead | #16669 |
 | Goblin Cruciverbalist | UNF | Impossible | Whether letters spell a word, which the players settle |  |
 | Goblin Girder Gang | UNF | Impossible | Its art |  |
 | Goblin Haberdasher | UND, UST | Impossible | Its art |  |
@@ -259,7 +255,6 @@ section 6 says what is out of scope and why.
 | Illuminating Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | I'm Rubber, You're Glue | UGL | Impossible | What a player says, does, knows or is |  |
 | Imaginary Friends (Plane) | PSSC | Not yet | A spell cast as another card legal in the format | #16507 |
-| Impatient Iguana | CMB1, CMB2 | Not yet | Revealed from an opening hand to become the starting player, and what follows when several are | #16663 |
 | Impounding Lot-Bot | UNF | Impossible | What a player says, does, knows or is |  |
 | Impulsive Charge | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Impulsive Destruction | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -311,7 +306,7 @@ section 6 says what is out of scope and why.
 | Loose Lips | UNH | Impossible | What a player says, does, knows or is |  |
 | Lutri, Pauper Otter | MB2 | Impossible | The colors of expansion symbols, which its ruling tells apart from rarity |  |
 | Magic Word | UND, UST | Impossible | What a player says, does, knows or is |  |
-| Magical Hacker | UNH | Not yet | A text change of + to -, in abilities, loyalty costs and counters | #16682 |
+| Magical Hacker | UNH | Not yet | A text change of + to -: a mark on `PutCounters`, `ModifyPowerToughness` and the cards tokens are defined by, for a sign the card's text does not print (Adapt, a doubled power, a Role token), which a swap leaves alone, and an `AddLoyaltyToThis` that can hold the X of a [−X] turned [+X] | #16682 |
 | Magik, Illyana Rasputin // Darkchild, Demon Uncaged | MDD | Not yet | Its release: the set is not out yet |  |
 | Man of Measure | UNH | Impossible | What a player says, does, knows or is |  |
 | Mana Flair | UNH | Not yet | A card's artist | #16625 |
@@ -371,7 +366,6 @@ section 6 says what is out of scope and why.
 | Old-Fashioned Vampire | UST | Impossible | The players' surroundings or belongings (whether it is dark outdoors) |  |
 | Omega-Level Threat | OUNK | Impossible | What a player says, does, knows or is |  |
 | Omniclown Colossus // Pie-roclasm | UNF | Impossible | π damage; every amount is a finite whole number |  |
-| Omnipresent Impostor | MB2 | Not yet | Found in place of any card a search looks for | #16691 |
 | Oozeavite | UNK | Not yet | Keyword counters that are also +1/+1 counters | #16727 |
 | Opening Ceremony | UNF | Impossible | Opening a booster pack |  |
 | Orb of Origin | MB2 | Not yet | The mono, poly and continuous supertypes | #16691 |
@@ -380,14 +374,12 @@ section 6 says what is out of scope and why.
 | Our Market Research Shows That Players Like Really Long Card Names So We Made this Card to Have the Absolute Longest Card Name Ever Elemental | UNH | Impossible | Its art |  |
 | Over My Dead Bodies | ULST, UST | Impossible | Cards in graveyards attacking and blocking |  |
 | Ow | UGL | Impossible | What a player says, does, knows or is |  |
-| Panglacial Shinobi | MB2 | Not yet | Library ninjutsu, an activated ability used in the middle of a search | #16691 |
 | Park Map | UNF | Not yet | Whether two cards have the same art, a fact of the printing as the artist is | #16625 |
 | Park Re-Entry | UNF | Impossible | Its art |  |
 | Party Crasher | UST | Not yet | An attack in an opponent's combat | #16689 |
 | Penance Stare | MDD | Not yet | Its release: the set is not out yet |  |
 | Persecute Artist | UNH | Not yet | A card's artist | #16625 |
 | Phila, Unsealed | UNK | Impossible | Which team won one 2023 event |  |
-| Phoebe, Head of S.N.E.A.K. | ULST, UST | Not yet | Flavor text, and a text box moved for good from one creature to another | #16689 |
 | Phoenix Heart | PCEL | Impossible | What a player says, does, knows or is |  |
 | Phone a Friend | UNF | Impossible | People outside the game |  |
 | Photo Op | UNF | Impossible | People outside the game |  |
@@ -423,9 +415,7 @@ section 6 says what is out of scope and why.
 | Remodel | UNH | Not yet | A card's artist | #16625 |
 | Retto, Family Racer | UNK | Impossible | What a player says, does, knows or is (a phrase said aloud) |  |
 | Richard Garfield, Ph.D. | P30M, ULST, UND, UNH | Not yet | A spell cast as another card of the same mana cost | #16507 |
-| Rift | CMB1, CMB2 | Not yet | A card put into the opening hand before the draw, for one fewer card | #16678 |
 | Ring of Unity | NAU | Not yet | Its release: the set is not out yet |  |
-| Ring Out | UNK | Not yet | A cast from a search of the library whose target is fixed | #16727 |
 | Rings a Bell | UND | Impossible | What a player says, does, knows or is |  |
 | Rip to Pieces | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Rise from the Nether | MDD | Not yet | Its release: the set is not out yet |  |
@@ -462,7 +452,6 @@ section 6 says what is out of scope and why.
 | Sixth Stage of Magic Design | UNK | Impossible | The colors of expansion symbols, as Lutri, Pauper Otter |  |
 | Skull Saucer | UND, UST | Impossible | What a player says, does, knows or is |  |
 | Slaying Mantis | UND, UST | Impossible | A physical act or object |  |
-| Slobad, Actually Just Fine | UNK | Not yet | A creature sacrificed where an artifact is asked for, and the reverse | #16731 |
 | Sly Spy | UST | Not yet | A way to tell the variants apart (a collector number, say); two variants read which way a creature faces in its art, and one takes a player's finger out of the game | #16689 |
 | Smart Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Smelt // Herd // Saw | CMB1, CMB2 | Not yet | Nothing known; its halves' names are other cards', so it is a variant | #16868 |
@@ -510,7 +499,6 @@ section 6 says what is out of scope and why.
 | Success! | UST | Not yet | Whether a creature is a host or has augment | #16624 |
 | Sue, Everlasting Dinosaur | UNK | Not yet | Fossilize, given to cards at their mana cost less {2} | #16731 |
 | Summon the Pack | ULST, UST | Impossible | Opening a booster pack |  |
-| Sunimret | CMB1, CMB2 | Not yet | Reverse miracle, a cast from the bottom of the library as you begin to search it, for its own cost | #16678 |
 | Super Secret Tech | UNH | Impossible | Foils |  |
 | Super-Duper Lost | UNF | Impossible | The players' surroundings or belongings |  |
 | Supersize | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
@@ -625,7 +613,6 @@ section 6 says what is out of scope and why.
 | Ticking Mime Bomb | UNF | Impossible | People outside the game |  |
 | Time Machine | UNH | Impossible | An effect that waits for the next game |  |
 | Time Sidewalk | CMB1, CMB2 | Impossible | Token cards, as Bone Rattler and Gunk Slug want |  |
-| Toofer, Keeper of the Full Grip | MB2 | Not yet | Card advantage, each player's cards counted before a spell was cast and after it resolves | #16691 |
 | Topdeck the Halls | HHO | Impossible | Foils, promos and alternate frames or art |  |
 | Torn Between Heads | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Touch and Go | UNH | Impossible | What a player says, does, knows or is |  |
@@ -660,7 +647,6 @@ section 6 says what is out of scope and why.
 | Water Gun Balloon Game | UND, UNF, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Watermarket | ULST, UST | Not yet | Watermarks | #16689 |
 | Weaponized Scrap | CMB1, CMB2 | Impossible | Upgrade, a card that moves onto a permanent without entering and stays joined to it |  |
-| Welcome to Australia | UNK | Not yet | Libraries flipped over, and every power and toughness switched by a static ability | #16731 |
 | Werewhat | MB2 | Not yet | A card exiled as it enters becomes its back face, and the two are one double-faced permanent until it leaves | #16691 |
 | Wet Willie of the Damned | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Whammy Burn | CMB1, CMB2 | Not yet | A whammy deck, and revealing cards one at a time until its owner stops | #16678 |

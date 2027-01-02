@@ -983,6 +983,7 @@ engineMintedDamage rewrite = case rewrite of
   -- it instead.
   DamageRewrite.TurnFaceUp -> True
   DamageRewrite.AlsoToSourceController -> True
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- The destruction half of the same question. CR 701.19a's regeneration IS printed
@@ -1245,6 +1246,7 @@ preventsDamage rewrite = case rewrite of
   -- Illusionary Mask's damage is dealt, to or from the face-up permanent.
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- The non-vacuity half of riderWithoutPreventionOffends' lint, isPhaseR's shape.
@@ -1416,6 +1418,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
+  PlayerEffect.LibraryTurnedOver -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
   PlayerEffect.BearersTrigger _ -> False
@@ -1446,6 +1449,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
   PlayerEffect.DontLoseUnspentMana {} -> False
@@ -1510,6 +1514,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
+  PlayerEffect.LibraryTurnedOver -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
   PlayerEffect.BearersTrigger _ -> False
@@ -1536,6 +1541,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
   PlayerEffect.DontLoseUnspentMana {} -> False
@@ -1987,6 +1993,7 @@ effectObjectRefs effect =
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
+        Effect.BecomeStartingPlayer {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.RemoveFromGame x -> case x of
           RemoveFromGame.Objects ref -> read_ [ref]
@@ -2178,7 +2185,7 @@ effectObjectRefs effect =
         -- Word of Command's "choose a card from it", out of the hand it looked at.
         -- And Arcane Savant's "a card you exiled with cards named Arcane Savant",
         -- chosen in exile, and Mysterious Stranger's "choose one of them at random".
-        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer))
+        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer)) <> read_ (Maybe.maybeToList (OfferCast.targeting offer))
         Effect.GrantPlayFromExile grant -> read_ [GrantPlayFromExile.ref grant]
         -- Chandra, Pyromaster's "an instant or sorcery card exiled this way" and Sylvan Library's
         -- "choose two cards in your hand", asked by

@@ -1463,6 +1463,7 @@ effectChildren c effect = case effect of
   Effect.LoseGame who -> fmap Effect.LoseGame (onPlayer c who)
   Effect.WinGame who -> fmap Effect.WinGame (onPlayer c who)
   Effect.ResetCommanderTax who -> fmap Effect.ResetCommanderTax (onPlayer c who)
+  Effect.BecomeStartingPlayer who -> fmap Effect.BecomeStartingPlayer (onPlayer c who)
   Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) -> fmap Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage <$> onObjectRef c commanders <*> onPlayer c from)
   Effect.RemoveFromGame removal -> fmap Effect.RemoveFromGame $ case removal of
     RemoveFromGame.Objects ref -> fmap RemoveFromGame.Objects (onObjectRef c ref)
@@ -1767,7 +1768,7 @@ effectChildren c effect = case effect of
   Effect.PutSticker (PutSticker.MkPutSticker who ref kinds cap free bound optional from) ->
     fmap Effect.PutSticker (PutSticker.MkPutSticker <$> onPlayer c who <*> onObjectRef c ref <*> pure kinds <*> traverse (onQuantity c) cap <*> pure free <*> traverse (onSlot c) bound <*> pure optional <*> traverse (onObjectRef c) from)
   Effect.Shuffle who -> fmap Effect.Shuffle (onPlayer c who)
-  Effect.OfferCast (OfferCast.MkOfferCast ref outside caster optionality verb offer repetition copied controlWhileResolving named) ->
+  Effect.OfferCast (OfferCast.MkOfferCast ref outside caster optionality verb offer repetition copied controlWhileResolving targeting named) ->
     fmap
       Effect.OfferCast
       ( OfferCast.MkOfferCast
@@ -1780,6 +1781,7 @@ effectChildren c effect = case effect of
           <*> castRepetitionChildren c repetition
           <*> pure copied
           <*> pure controlWhileResolving
+          <*> traverse (onObjectRef c) targeting
           <*> traverse (onSlot c) named
       )
   Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice optionality) ->
@@ -2562,6 +2564,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Ransom cost -> fmap Keyword.Ransom (keywordCost c cost)
   Keyword.Disguise cost -> fmap Keyword.Disguise (keywordCost c cost)
   Keyword.Plot cost -> fmap Keyword.Plot (keywordCost c cost)
+  Keyword.ReverseMiracle cost -> fmap Keyword.ReverseMiracle (keywordCost c cost)
+  Keyword.Scrycast cost -> fmap Keyword.Scrycast (keywordCost c cost)
   Keyword.Saddle _natural -> pure keyword_
   Keyword.Spree -> pure keyword_
   Keyword.Offspring (PaidCopies.MkPaidCopies cost nonlegendary) -> fmap (\paid -> Keyword.Offspring (PaidCopies.MkPaidCopies paid nonlegendary)) (keywordCost c cost)
@@ -2680,7 +2684,7 @@ costComponentChildren c component = case component of
   CostComponent.Sacrifice (Sacrifice.MkSacrifice n criterion apart) -> fmap CostComponent.Sacrifice (Sacrifice.MkSacrifice <$> objectCountChildren c n <*> costFilter c criterion <*> pure apart)
   CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower power criterion family act) -> fmap CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower power <$> costFilter c criterion <*> pure family <*> pure act)
   CostComponent.TapPermanents (TapPermanents.MkTapPermanents n criterion sharing becoming) -> fmap CostComponent.TapPermanents (TapPermanents.MkTapPermanents <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing <*> pure becoming)
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) -> fmap CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents <$> costAmountChildren c n <*> costFilter c criterion)
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion into) -> fmap CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents <$> costAmountChildren c n <*> costFilter c criterion <*> pure into)
   CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents n criterion zone) -> fmap CostComponent.ExilePermanents ((\criterion' -> ExilePermanents.MkExilePermanents n criterion' zone) <$> costFilter c criterion)
   CostComponent.Unattach criterion -> CostComponent.Unattach <$> costFilter c criterion
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards n criterion selection sharing apart) -> fmap CostComponent.DiscardCards (DiscardCards.MkDiscardCards <$> objectCountChildren c n <*> costFilter c criterion <*> pure selection <*> pure sharing <*> pure apart)
@@ -2866,6 +2870,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> pure effect
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
+  PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana which becomes -> PlayerEffect.DontLoseUnspentMana <$> playerManaFilter c which <*> traverse (manaTypeChildren (playerColor c)) becomes
@@ -2910,6 +2915,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
   PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
+  PlayerEffect.LibraryTurnedOver -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger entrants bearers move triggering tapping) ->
     fmap PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger <$> playerFilter c entrants <*> playerFilter c bearers <*> pure move <*> pure triggering <*> traverse (playerFilter c) tapping)
@@ -3225,6 +3231,7 @@ damageRewriteChildren c rewrite = case rewrite of
   DamageRewrite.RunEffects effects ifCant -> DamageRewrite.RunEffects <$> traverse (replacementEffect c) effects <*> traverse (replacementEffect c) ifCant
   DamageRewrite.TurnFaceUp -> pure rewrite
   DamageRewrite.AlsoToSourceController -> pure rewrite
+  DamageRewrite.AddDieRoll _ -> pure rewrite
   DamageRewrite.HealSourceFirst -> pure rewrite
 
 -- | What a draw replacement does (CR 614.1a).
@@ -4545,7 +4552,8 @@ modificationChildren c modification = case modification of
   Modification.RemoveSupertype _ -> pure modification
   Modification.ChangeWord _ -> pure modification
   Modification.ChosenColorWord -> pure modification
-  Modification.ExchangeTextBoxes -> pure modification
+  Modification.MoveTextBoxes _ -> pure modification
+  Modification.HasExiledTextBoxes -> pure modification
   Modification.AddNamesMatching filter_ -> Modification.AddNamesMatching <$> modificationFilter c filter_
   Modification.HasFullText (FullText.MkFullText graveyard alsoHas) ->
     fmap Modification.HasFullText (FullText.MkFullText <$> modificationPlayer c graveyard <*> traverse (modificationAbility c) alsoHas)

@@ -1618,6 +1618,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
       )
@@ -1653,6 +1654,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
       )
@@ -2410,6 +2412,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ResetCommanderTax (PlayerRef.Relative PlayerRelation.AnyPlayer))
       " {\"type\":\"ResetCommanderTax\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}} "
+  Spec.it s "BecomeStartingPlayer" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.BecomeStartingPlayer (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"BecomeStartingPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "RemoveCommanderDamage" $
     CommonSpec.assertJsonCodec
       s
