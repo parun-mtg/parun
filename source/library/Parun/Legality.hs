@@ -104,12 +104,12 @@ rules table settings format cardPool =
         let brawl = family == RuleFamily.Brawl
             draft = family == RuleFamily.CommanderDraft
             size = RuleFamily.Engine.minimumDeckSize family
-         in [atLeastReduced size withCommander, prohibitedBeside, conspiraciesInDeck]
+         in [\deck -> atLeastReduced (ledMinimum size deck) withCommander deck, prohibitedBeside, conspiraciesInDeck]
               <> ( do
                      Monad.guard (not draft)
                      [commanderAtMost size]
                  )
-              <> [copiesAtMost Nothing restricted (if draft then Nothing else Just 1) withCommander, noSideboard, commanders settings {GameSettings.brawl = brawl, GameSettings.format = Just format}, inIdentity size brawl]
+              <> [copiesAtMost Nothing restricted (if draft then Nothing else Just 1) withCommander, noSideboard, commanders settings {GameSettings.brawl = brawl, GameSettings.format = Just format}, \deck -> inIdentity (ledMinimum size deck) brawl deck]
               <> foldMap (pure . inPool) standing
               <> ( do
                      Monad.guard draft
@@ -158,6 +158,11 @@ atLeastReduced :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Nat
 atLeastReduced least counted deck =
   let conspiring = fmap (\(printing, count) -> (Card.combined (Printing.card printing), count)) (Map.toList (Deck.conspiracies deck))
    in atLeast Nothing (Conspiracy.reducedMinimum conspiring least) counted deck
+
+-- CR 903.5e: the minimum deck size the deck's commander states, or else this
+-- one. CR 903.5a's maximum stays the format's.
+ledMinimum :: Natural.Natural -> Deck.Deck -> Natural.Natural
+ledMinimum least deck = Conspiracy.statedMinimum (fmap (Card.frontFace . Printing.card) (Map.keys (Deck.commander deck))) least
 
 -- CR 101.1 / 315.5a / 902.3 / 903.5e: no card in the starting deck that its
 -- commander forbids there, or a conspiracy or the vanguard its player starts

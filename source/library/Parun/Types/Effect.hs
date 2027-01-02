@@ -155,6 +155,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Undesignate as Undesignate
@@ -383,8 +384,8 @@ data Effect card ability
     DoesNotUntapNext DoesNotUntapNext.DoesNotUntapNext
   | -- | CR 502.3: return those named to hand in your next untap step, whoever controls them.
     ReturnDuringNextUntap ObjectRef.ObjectRef
-  | -- | CR 701.27a: transform the permanents the ObjectRef names.
-    Transform ObjectRef.ObjectRef
+  | -- | CR 701.27a: transform the permanents the ObjectRef names, to their other face or a third side.
+    Transform (Transform.Transform card)
   | -- | CR 701.28a: convert the permanents named, by Transform's implementation.
     Convert ObjectRef.ObjectRef
   | -- | CR 710.2: flip the permanents the ObjectRef names, a status change (CR 110.5).

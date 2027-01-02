@@ -125,8 +125,10 @@ tier r = case r of
   Recipient.ToPlayer _ -> 2
   -- Unreachable, and the same for every arm this module writes for it: a pile is
   -- replaced before a target is recorded (Parun.Engine.Target.drawFromPiles), so
-  -- no damage ever names one.
+  -- no damage ever names one. Nor a tracker, which has no damage to be dealt
+  -- (CR 120.1).
   Recipient.ToPile _ -> 0
+  Recipient.ToTracker _ -> 0
 
 -- CR 510.1e's other half: the gates the trample rules stack, as ORDERED TIERS:
 --
@@ -187,6 +189,7 @@ deathtouchedRecipients events thresholds = Set.fromList $ do
     Recipient.ToBattle _ -> []
     Recipient.ToPlayer _ -> []
     Recipient.ToPile _ -> []
+    Recipient.ToTracker _ -> []
 
 -- CR 702.19b-c / 702.2c: how much of each threshold these announced events
 -- already pay -- their damage to the recipient, capped at its threshold, or
@@ -224,11 +227,13 @@ totalsOf events = Map.fromListWith (+) (fmap (\ev -> (DamageEvent.target ev, Dam
 -- everyone (tiersCleared's `lethal`), but only once the whole step has been
 -- announced.
 lethalFrom :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Natural.Type.Natural
-lethalFrom gs source creature =
+lethalFrom gs source = lethalGiven (Projection.hasKeyword Keyword.Deathtouch source gs) gs
+
+-- lethalFrom, told whether the source has deathtouch.
+lethalGiven :: Bool -> GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural
+lethalGiven deathtouch gs creature =
   let lethal = lethalRemaining gs creature
-   in if lethal > 0 && Projection.hasKeyword Keyword.Deathtouch source gs
-        then 1
-        else lethal
+   in if lethal > 0 && deathtouch then 1 else lethal
 
 -- CR 120.6: how much more damage this creature can take before it is lethal.
 -- Read through the projection the way the CR 704.5g SBA reads it:
@@ -1057,13 +1062,17 @@ processDamage settle events = do
   let -- The events CR 120.4b deals, each carrying its CR 120.10 excess.
       -- CR 120.3's recipient card types and controller are stamped, read off
       -- the same board, so a later reader sees what the recipient was.
-      survivors = fmap (\ev -> ev {DamageEvent.recipientCardTypes = Projection.damagedCardTypes board (DamageEvent.target ev), DamageEvent.recipientController = Recipient.objectOf (DamageEvent.target ev) >>= (\x -> Projection.controllerOf x board), DamageEvent.recipientToughness = toughnessOf ev}) (settleExcess board resolved)
+      survivors = fmap (\ev -> ev {DamageEvent.recipientCardTypes = Projection.damagedCardTypes board (DamageEvent.target ev), DamageEvent.recipientController = Recipient.objectOf (DamageEvent.target ev) >>= (\x -> Projection.controllerOf x board), DamageEvent.recipientToughness = toughnessOf ev, DamageEvent.lethal = lethalOn ev}) (settleExcess board resolved)
       -- CR 120.4b: read before `counterResults` lowers it:
       -- docs/decisions/when-a-damage-trigger-reads-the-damaged-creatures-toughness.md.
-      toughnessOf ev = do
+      toughnessOf ev = creatureHit ev >>= \oid -> Projection.toughnessOf oid board
+      creatureHit ev = do
         oid <- Recipient.objectOf (DamageEvent.target ev)
-        Monad.guard (Set.member CardType.Creature (Projection.damagedCardTypes board (DamageEvent.target ev)))
-        Projection.toughnessOf oid board
+        oid <$ Monad.guard (Set.member CardType.Creature (Projection.damagedCardTypes board (DamageEvent.target ev)))
+      -- CR 120.6, each event by itself, the damage already marked and its
+      -- source's deathtouch (CR 702.2e) counting:
+      -- docs/decisions/which-damage-a-biting-creature-deals-and-when-it-is-lethal.md.
+      lethalOn ev = maybe False (\oid -> DamageEvent.amount ev >= lethalGiven (DamageEvent.dealtByDeathtouch ev) board oid) (creatureHit ev)
       -- CR 120.3e: mark the damage. CR 120.3d's -1/-1 counters are in
       -- `counterResults` below.
       --
@@ -1127,6 +1136,7 @@ processDamage settle events = do
         Recipient.ToBattle oid -> onPermanent ev oid g
         Recipient.ToObject oid -> onPermanent ev oid g
         Recipient.ToPile _ -> g
+        Recipient.ToTracker _ -> g
         -- CR 120.3a's life loss is NOT here: a replacement effect can rewrite it
         -- (CR 120.4c), so it goes through the CR 616.1 loop, a Game action,
         -- where this fold is pure. The `lost` pass below performs it.
@@ -1256,6 +1266,7 @@ processDamage settle events = do
                       Recipient.ToObject oid -> onObject oid
                       Recipient.ToPlayer pid -> [Right (pid, Map.singleton cause poison)]
                       Recipient.ToPile _ -> []
+                      Recipient.ToTracker _ -> []
       -- CR 510.2: the batch's counters on one recipient are one placement, by
       -- each putter's share, so a replacement applies to it once (CR 614.5;
       -- Vizier of Remedies' ruling of 2017-04-18;

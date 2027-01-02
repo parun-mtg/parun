@@ -687,6 +687,17 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     small <- ledViolationsNamed checkerNamed s registry "commander" ["Whtz, the Bibliophile"] [("Plains", 98)] []
     Spec.assertEqWith s "Whtz leading 99" small [Violation.TooFewCards Nothing 99 100]
 
+  Spec.it s "CR 903.5e: The Zonian Brawler leads a deck of 60 cards, up to CR 903.5a's 100" $ do
+    let led n = ledViolations s registry RuleFamily.Commander ["The Zonian Brawler"] [("Mountain", n)] []
+    least <- led 59
+    Spec.assertEqWith s "60" least []
+    small <- led 58
+    Spec.assertEqWith s "59" small [Violation.TooFewCards Nothing 59 60]
+    most <- led 99
+    Spec.assertEqWith s "100" most []
+    large <- led 100
+    Spec.assertEqWith s "101" large [Violation.TooManyCards 101 100]
+
   Spec.it s "CR 903.5e: Seluma, Light of Aysen admits Angel and basic land cards of any colour identity" $ do
     seluma <- ledViolationsNamed checkerNamed s registry "commander" ["Seluma, Light of Aysen"] [("Illusory Angel", 1), ("Island", 1), ("Plains", 97)] []
     Spec.assertEqWith s "Seluma leading a blue Angel and an Island" seluma []

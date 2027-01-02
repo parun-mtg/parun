@@ -33,7 +33,7 @@ codec =
 
 -- Unprinted: a zone other than a graveyard or exile, or exile beside a
 -- condition, a family, a cost, an alternative cost, counters or an exile rider,
--- none of which the cast gate or pricing reads outside a graveyard; and an
+-- none of which card data may state outside a graveyard; and an
 -- exile rider watching any graveyard but "your" one, which a card's own
 -- permission cannot mean (Glimpse the Cosmos).
 -- Parun.Codec.CastingPermissionSpec's "rejects" cases prove the refusal.

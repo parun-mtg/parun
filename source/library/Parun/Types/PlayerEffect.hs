@@ -105,6 +105,10 @@ data PlayerEffect
     OneCommanderInCommandZone
   | -- | CR 702.166a: this player may sacrifice any permanent to bargain.
     BargainsAnyPermanent
+  | -- | CR 702.133a / 613.11: a spell this player cast using jump-start isn't exiled by it.
+    --
+    -- Asked as the spell would leave the stack.
+    KeepsJumpStartSpells
   | -- | CR 700.2 / 613.11: may choose one or more different modes rather than the number printed.
     MayChooseOneOrMoreModes
   | -- | CR 701.21a: a sacrifice asking for one of these card types takes any of them (Slobad).
@@ -267,7 +271,7 @@ data PlayerEffect
     -- A library reference means its TOP CARD (Parun.Engine.Cast.pileCandidates;
     -- Parun.CastPermissionSpec's FutureSight group).
     PlayLandsFrom InZone.InZone
-  | -- | CR 305.1 / 601.3 / 707.2: may play a matching card from hand as a copy of a reference card.
+  | -- | CR 305.1 / 601.3 / 707.2: may play a matching card as a copy of a reference card.
     --
     -- (data/scenarios/vanguard/dakkon-blackblade-avatar-plays-a-colored-card-as-a-random-basic-land.json,
     -- form-of-the-mulldrifter-casts-a-creature-card-as-mulldrifter.json)

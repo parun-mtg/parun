@@ -3819,8 +3819,9 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- hidden ones (CR 400.2) and exile. So this arm asks `statesZone` rather
       -- than `functionsFromZone`: an ability that states no zone gathered here
       -- would have every creature card in a library pumping the board. CR
-      -- 113.6f gets no limb: Keyword.permissionsFor can only name the
-      -- graveyard.
+      -- 113.6f gets no limb: of Keyword.permissionsFor's zones only the
+      -- graveyard is one a static grants a keyword from, flashforward's exile
+      -- being printed alone.
       --
       -- CR 406.3a: a card exiled face down has no ability to function.
       -- Object.exiledFaceDown is distinct from CR 110.5's face-down permanent,
@@ -5257,6 +5258,8 @@ measureReads measure = case measure of
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
   Measure.NameWords -> Set.empty
+  -- CR 109.3: of the card, no layer's.
+  Measure.ReleaseCount -> Set.empty
   -- CR 109.3: a printing is no characteristic.
   Measure.CollectorNumber -> Set.empty
 
@@ -8603,6 +8606,7 @@ damagedCardTypes gs recipient =
         Recipient.ToObject _ -> Set.empty
         Recipient.ToPlayer _ -> Set.empty
         Recipient.ToPile _ -> Set.empty
+        Recipient.ToTracker _ -> Set.empty
       projected = case Recipient.objectOf recipient of
         Nothing -> Set.empty
         Just oid -> Set.intersection Count.damageableCardTypes (cardTypesOf oid gs)

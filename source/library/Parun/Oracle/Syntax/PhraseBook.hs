@@ -427,6 +427,7 @@ import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerLimit as TriggerLimit
@@ -634,7 +635,7 @@ entries =
                     CostModifier.perEach = Nothing,
                     CostModifier.countedAgainst = CountedAgainst.ChangeSource,
                     CostModifier.onlyNth = Nothing,
-                    CostModifier.change = CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 2], AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
+                    CostModifier.change = CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 2], AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing, AppliedReduction.orElse = []}
                   }
           grown = Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.PlusOnePlusOne, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 1, PutCounters.ref = ObjectRef.InSlot Target.selfSlot, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}
           countered =
@@ -963,7 +964,7 @@ entries =
        in Told
             [ clause [Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Enchantment "Arguel's Blood Fast") fast), Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Land "Temple of Aclazotz") temple)],
               (clause [conjuring (titled "Arguel's Blood Fast") Nothing (fielded Nothing) (Just (slot "conjured"))]) {Clause.condition = lacking},
-              (clause [Effect.Transform (ObjectRef.InSlot (slot "conjured"))]) {Clause.condition = lacking, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
+              (clause [Effect.Transform (Transform.plain (ObjectRef.InSlot (slot "conjured")))]) {Clause.condition = lacking, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
               (clause [Effect.Create (created demon) {Create.quantity = Quantity.Literal 2}]) {Clause.condition = Just (Condition.All [least 1 (Quantity.InSlot fast), least 1 (Quantity.InSlot temple)])}
             ],
     after [slot "conjured"] "perpetually double the power and toughness of ~ and that card, then shuffle them into their owner's library" $

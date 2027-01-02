@@ -1,0 +1,327 @@
+{
+  "description": "Sheoldred's Terror can target neither a creature card originally printed in an Argentum expansion nor, for its set, one printed there again",
+  "note": "A creature from each of the seven sets is refused. Phyrexian Obliterator is refused as its Masters 25 printing, and Bloodshot Trainee, first a Future Sight card, is a target as its Scars of Mirrodin one. A token of an Alpha Myr is no card, so it was printed nowhere.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "BB",
+        "hand": [
+          {
+            "card": "Sheoldred's Terror",
+            "label": "t1"
+          },
+          {
+            "card": "Sheoldred's Terror",
+            "label": "t2"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Alpha Myr",
+            "label": "c0",
+            "printing": {
+              "set": "MRD",
+              "number": "142"
+            }
+          },
+          {
+            "card": "Scavenging Scarab",
+            "label": "c1",
+            "printing": {
+              "set": "DST",
+              "number": "51"
+            }
+          },
+          {
+            "card": "Dross Crocodile",
+            "label": "c2",
+            "printing": {
+              "set": "5DN",
+              "number": "47"
+            }
+          },
+          {
+            "card": "Alpha Tyrranax",
+            "label": "c3",
+            "printing": {
+              "set": "SOM",
+              "number": "109"
+            }
+          },
+          {
+            "card": "Hexplate Golem",
+            "label": "c4",
+            "printing": {
+              "set": "MBS",
+              "number": "109"
+            }
+          },
+          {
+            "card": "Rotted Hystrix",
+            "label": "c5",
+            "printing": {
+              "set": "NPH",
+              "number": "120"
+            }
+          },
+          {
+            "card": "Swooping Lookout",
+            "label": "c6",
+            "printing": {
+              "set": "ONE",
+              "number": "35"
+            }
+          },
+          {
+            "card": "Phyrexian Obliterator",
+            "label": "again",
+            "printing": {
+              "set": "A25",
+              "number": "101"
+            }
+          },
+          {
+            "card": "Bloodshot Trainee",
+            "label": "trainee",
+            "printing": {
+              "set": "SOM",
+              "number": "85"
+            }
+          },
+          {
+            "card": "Alpha Myr",
+            "token": true,
+            "label": "token",
+            "printing": {
+              "set": "MRD",
+              "number": "142"
+            }
+          },
+          {
+            "card": "Grizzly Bears",
+            "printing": {
+              "set": "10E",
+              "number": "268"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$c0"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$c1"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$c2"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$c3"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$c4"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$c5"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$c6"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$again"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$t1",
+          "targets": [
+            "$trainee"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Bloodshot Trainee",
+          "zone": "Graveyard",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$t2",
+          "targets": [
+            "$token"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Alpha Myr",
+          "zone": "Battlefield",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

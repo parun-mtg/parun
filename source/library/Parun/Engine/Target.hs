@@ -53,6 +53,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
@@ -78,6 +79,8 @@ import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Pile as Pile
 import qualified Parun.Types.PileDraw as PileDraw
+import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -95,6 +98,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Subtype as Subtype
@@ -105,6 +109,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
+import qualified Parun.Types.Tracker as Tracker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.VariableChoice as VariableChoice
@@ -262,12 +267,15 @@ inChooserRange source chooser gs =
    in Set.filter (\r -> Foldable.all (\you -> inRangeGiven grants you r gs) (Plane.rangePerspective source chooser gs))
 
 -- CR 801.2: is this recipient within @you@'s range of influence -- a player
--- within range, or an object Projection.objectInRangeGiven admits?
+-- within range, an object Projection.objectInRangeGiven admits, or a tracker?
 inRangeGiven :: [Projection.ControlGrant] -> PlayerId.PlayerId -> Recipient.Recipient -> GameState.GameState -> Bool
 inRangeGiven grants you recipient gs = case (Recipient.playerOf recipient, Recipient.objectOf recipient) of
   (Just pid, _) -> Game.inRangeOf you pid gs
   (Nothing, Just oid) -> Projection.objectInRangeGiven grants you oid gs
-  (Nothing, Nothing) -> True
+  -- A designation is reached through the player who has it; day and night are in
+  -- everyone's range
+  -- (docs/decisions/which-designations-are-gameplay-trackers.md).
+  (Nothing, Nothing) -> Foldable.all (\pid -> Game.inRangeOf you pid gs) (Recipient.trackerOf recipient >>= \tracker -> trackerHolder tracker gs)
 
 -- CR 115.1 / CR 303.4c / CR 701.3a: the recipients the SLOT itself admits: its
 -- Pool's candidates narrowed by its Filter. Rule 702's targeting restrictions
@@ -325,8 +333,13 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
         -- Unreachable: no pool holds a pile. piledOffer substitutes CR 406.4's
         -- piles into the OFFER after this narrowing.
         Recipient.ToPile _ -> Nothing
+        -- Unreachable: `trackers` takes each past this narrowing.
+        Recipient.ToTracker _ -> Nothing
+      -- No Filter narrows a tracker (PermanentPartner.Trackers), and each sorts
+      -- after every other recipient, so they follow what one admits.
+      (trackers, narrowable) = List.partition (Maybe.isJust . Recipient.trackerOf) (Set.toAscList (basePoolGiven pools context (Binding.targetsOf bindings) pool))
       offered = do
-        recipient <- Set.toAscList (basePoolGiven pools context (Binding.targetsOf bindings) pool)
+        recipient <- narrowable
         Just view <- [viewOf recipient]
         pure (recipient, view)
       -- CR 109.5 / 115.1: a PLAYER candidate is judged through
@@ -341,7 +354,7 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
       admitsPlayer f (recipient, view) = Foldable.any (\pid -> Filter.matches context view (Count.bakePerspective objectView context gs pid f)) (Recipient.playerOf recipient)
       -- Back to the offer's ascending order, which the partition broke.
       inOfferOrder kept = let keep = Set.fromList (fmap fst kept) in filter (\(recipient, _) -> Set.member recipient keep) offered
-   in fmap fst $ case narrowing of
+   in (<> trackers) . fmap fst $ case narrowing of
         Nothing -> offered
         -- CR 601.2c / 608.2b: an OfEachOtherCandidate operand compares against
         -- the rest of what the slot admits (Filter.amongCandidates), before
@@ -624,6 +637,9 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
         -- Unreachable: no pool holds a pile. Unrestricted, which is the answer
         -- rule 702 gives every candidate that is not a permanent.
         Recipient.ToPile _ -> True
+        -- Rule 702 restricts targeting permanents and players alone, and the
+        -- player who has a designation is not it.
+        Recipient.ToTracker _ -> True
 
 -- CR 700.13: does targeting this recipient make it a crime for this player?
 wouldBeCrime :: PlayerId.PlayerId -> Recipient.Recipient -> GameState.GameState -> Bool
@@ -688,6 +704,7 @@ data Pools = MkPools
     exilePool :: Set.Set Recipient.Recipient,
     antePool :: Set.Set Recipient.Recipient,
     commanderPool :: Set.Set Recipient.Recipient,
+    trackerPool :: Set.Set Recipient.Recipient,
     -- Not a pool of recipients: the CR 101.2 targeting prohibitions in force,
     -- beside the CR 601.2c requirements TargetRestriction.stops passes over.
     -- Lazy, so a slot that asks none gathers nothing.
@@ -724,6 +741,7 @@ poolsOf b@(Snapshot.MkSnapshot {Snapshot.state = gs}) =
           exilePool = exileRecipients gs,
           antePool = anteRecipients gs,
           commanderPool = commanderRecipients gs,
+          trackerPool = trackerRecipients gs,
           targetRestrictionRows = TargetRestriction.rows gs,
           crimeless = Set.fromList (filter (\pid -> PlayerEffect.prohibitsCrimes pid gs) (Game.stillPlaying gs))
         }
@@ -765,6 +783,7 @@ basePoolGiven pools context bindings pool =
           PermanentPartner.Players -> playerPool pools
           PermanentPartner.ExiledCards -> exilePool pools
           PermanentPartner.Commanders -> commanderPool pools
+          PermanentPartner.Trackers -> trackerPool pools
         Pool.CardsInGraveyard scope -> graveyardRecipients context bindings scope gs
         -- CR 406.1's whole zone, face-down cards included. CR 406.4's
         -- per-chooser narrowing is NOT taken here: a face-down card a player
@@ -929,6 +948,29 @@ anteRecipients gs = Set.fromList (fmap Recipient.ToObject (Set.toList (GameState
 -- whoever owns each.
 commanderRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
 commanderRecipients gs = Set.fromList (fmap Recipient.ToObject (filter (\oid -> Commander.isCommander oid gs) (Set.toList (GameState.command gs))))
+
+-- CR 114.1 / 309.2b / 408.1: the command zone's objects, tagged ToObject, and
+-- the designations in play, tagged ToTracker.
+trackerRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
+trackerRecipients gs = Set.fromList (fmap Recipient.ToObject (Set.toList (GameState.command gs)) <> fmap Recipient.ToTracker (trackersInPlay gs))
+
+-- The designations that are gameplay trackers, each while something has it:
+-- docs/decisions/which-designations-are-gameplay-trackers.md.
+trackersInPlay :: GameState.GameState -> [Tracker.Tracker]
+trackersInPlay gs =
+  let held = filter (\designation -> Maybe.isJust (Turn.holderOf designation gs)) [SoleDesignation.Crown Crown.Monarch, SoleDesignation.Initiative]
+      blessed pid = Foldable.any (Set.member PlayerDesignation.CitysBlessing . Player.designations) (Map.lookup pid (GameState.players gs))
+   in fmap Tracker.Sole held
+        <> fmap Tracker.CitysBlessing (filter blessed (Game.stillPlaying gs))
+        <> (Tracker.DayAndNight <$ Monad.guard (Maybe.isJust (GameState.daytime gs)))
+
+-- The player who has a tracker; Nothing for day and night, which the game has
+-- (CR 732.1).
+trackerHolder :: Tracker.Tracker -> GameState.GameState -> Maybe PlayerId.PlayerId
+trackerHolder tracker gs = case tracker of
+  Tracker.Sole designation -> Turn.holderOf designation gs
+  Tracker.CitysBlessing pid -> Just pid
+  Tracker.DayAndNight -> Nothing
 
 -- CR 608.2b: a target that left the zone it was chosen in is illegal (CR
 -- 400.7), and legality is otherwise re-judged against the slot in the current

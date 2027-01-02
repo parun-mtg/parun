@@ -114,6 +114,8 @@ options top pid gs =
    in filter $ \action -> case action of
         Action.ActivateManaAbility {} -> False
         Action.PayLifeForMana {} -> False
+        -- The card named is any of a mana cost, too many to search.
+        Action.CastAsAnother {} -> False
         -- CR 733.2a: a shortcut only does what the bot can choose itself.
         Action.RepeatPass -> False
         Action.PassAhead -> False

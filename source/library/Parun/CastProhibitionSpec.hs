@@ -248,6 +248,7 @@ isActivateOf oid action = case action of
   Action.Type.Unlock _ _ -> False
   Action.Type.DiscardFromHand _ -> False
   Action.Type.PerformAsASorcery _ -> False
+  Action.Type.CastAsAnother _ _ -> False
   Action.Type.Motivate _ -> False
   Action.Type.SuperHaste _ -> False
   Action.Type.TurnConspiracyFaceUp _ -> False
@@ -275,6 +276,7 @@ isPlay action = case action of
   Action.Type.Unlock _ _ -> False
   Action.Type.DiscardFromHand _ -> False
   Action.Type.PerformAsASorcery _ -> False
+  Action.Type.CastAsAnother _ _ -> False
   Action.Type.Motivate _ -> False
   Action.Type.SuperHaste _ -> False
   Action.Type.TurnConspiracyFaceUp _ -> False
@@ -382,7 +384,7 @@ runedHaloSpec s registry =
       curse <- S.printingOf s registry "Curse of Vitality"
       let (haloId, _, board) = runedHaloBoard plains halo curse
           corpus = InvalidCorpus.MkInvalidCorpus "cards" ["cards/goblin-piker.json: unreadable"]
-          answering found = Registry.MkRegistry {Registry.fetchCard = const (pure found), Registry.cards = pure (fmap (const []) found), Registry.characteristics = pure (fmap (const []) found), Registry.printings = PrintingTable.empty, Registry.firstPrinted = const Nothing, Registry.stickerSheets = Map.empty}
+          answering found = Registry.MkRegistry {Registry.fetchCard = const (pure found), Registry.cards = pure (fmap (const []) found), Registry.characteristics = pure (fmap (const []) found), Registry.printings = PrintingTable.empty, Registry.firstPrinted = const Nothing, Registry.printedIn = const Set.empty, Registry.stickerSheets = Map.empty}
           naming reference = fmap snd (Engine.runGameAsked (Interpreter.lookingUpCards reference Left (namingAnswer (CardName.MkCardName (Text.pack "Goblin Piker")))) board (S.cast S.alice haloId >> Stack.resolveTop))
       case naming (answering (Left corpus)) of
         Left reached -> Spec.assertEqWith s "the registry's failure reaches the handler" reached corpus

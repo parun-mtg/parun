@@ -14,5 +14,5 @@ codec :: Codec.Codec CommanderLife.CommanderLife
 codec =
   Fields.object $
     CommanderLife.MkCommanderLife
-      <$> Fields.required "identity" (Common.set Color.codec) CommanderLife.identity
+      <$> Fields.defaulted "identity" Nothing (Common.maybe (Common.set Color.codec)) CommanderLife.identity
       <*> Fields.required "change" StartingLifeChange.codec CommanderLife.change

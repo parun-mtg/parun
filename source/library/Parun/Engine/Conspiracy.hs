@@ -13,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.RuleFamily as RuleFamily
@@ -118,10 +119,22 @@ reducedMinimum conspiracies least =
         pure (copies * n)
    in least - min least taken
 
--- | CR 100.2: the least this player's starting deck could hold: the format's,
--- less what the conspiracies in their command zone take off it.
+-- | CR 903.5e: the minimum deck size the faces of a player's commanders state,
+-- or the format's.
+--
+-- Unprinted: two commanders that each state one, of which this takes the first.
+statedMinimum :: [Face.Face Card.Card] -> Natural.Natural -> Natural.Natural
+statedMinimum commanders least =
+  Maybe.fromMaybe least . Maybe.listToMaybe $ do
+    face <- commanders
+    DeckRule.MinimumSetTo n <- Set.toList (Face.deckRules face)
+    pure n
+
+-- | CR 100.2: the least this player's starting deck could hold: the format's or
+-- their commander's, less what the conspiracies in their command zone take off
+-- it.
 minimumDeckSize :: PlayerId.PlayerId -> GameState.GameState -> Natural.Natural
 minimumDeckSize pid gs =
   let conspiracies = fmap (\face -> (face, 1 :: Natural.Natural)) (Maybe.mapMaybe (\oid -> Game.faceOf oid gs) (Game.zoneMembers Zone.Command pid gs))
       family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
-   in reducedMinimum conspiracies (RuleFamily.minimumDeckSize family)
+   in reducedMinimum conspiracies (statedMinimum (Commander.commanderFacesOf pid gs) (RuleFamily.minimumDeckSize family))

@@ -947,6 +947,7 @@ deckRuleNames asking x = case x of
   DeckRule.AnyColorIdentity matching -> filterNames asking matching
   DeckRule.ChosenExtraColor matching -> filterNames asking matching
   DeckRule.MinimumReducedBy _ -> mempty
+  DeckRule.MinimumSetTo _ -> mempty
   DeckRule.AnyNumberOf matching -> filterNames asking matching
   DeckRule.NoneMatching matching -> filterNames asking matching
   DeckRule.AlsoCommander also -> filterNames asking (AlsoCommander.matching also)
@@ -1282,6 +1283,7 @@ measureNames :: (Monoid r) => Asking r -> Measure.Measure -> r
 measureNames asking x = case x of
   Measure.CastOrdinal -> keyed asking <> history asking HistoryRead.Casts
   Measure.NameWords -> mempty
+  Measure.ReleaseCount -> mempty
   Measure.CollectorNumber -> mempty
   Measure.Power -> mempty
   Measure.Toughness -> mempty
@@ -1649,6 +1651,7 @@ recipientNames asking x = case x of
   Recipient.ToPlayer _playerId -> mempty
   Recipient.ToObject objectId -> names asking (== objectId)
   Recipient.ToPile _pile -> mempty
+  Recipient.ToTracker _tracker -> mempty
 
 removalCountNames :: (Monoid r) => Asking r -> RemovalCount.RemovalCount -> r
 removalCountNames asking = Const.getConst . Children.removalCountChildren (countVisitors asking)

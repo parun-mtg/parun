@@ -204,6 +204,7 @@ import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
@@ -215,6 +216,7 @@ import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.Tracker as Tracker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -480,6 +482,14 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "Exert Grizzly Bears, Sacrifice Grizzly Bears") paying) "the parts are named"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "one instruction") (Text.toLower paying))) "the mark is not"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Exert Grizzly Bears and Sacrifice Grizzly Bears") ordering) "one entry for the instruction"
+
+  Spec.it s "Naturalize 2's targets that are no object are each offered by name" $ do
+    natural <- S.printingOf s registry "Naturalize 2"
+    let (source, gs) = S.addHandCard natural S.alice (Setup.emptyGame S.bothPlayers)
+        trackers = [Tracker.Sole (SoleDesignation.Crown Crown.Monarch), Tracker.Sole SoleDesignation.Initiative, Tracker.CitysBlessing S.bob, Tracker.DayAndNight]
+        asked = Html.content (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseTargets (Decider.MkDecider S.alice) S.alice source (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (1, Set.fromList (fmap Recipient.ToTracker trackers))))) Question.Web.blank)
+    Foldable.for_ trackers $ \tracker ->
+      Spec.assertBool s (Text.isInfixOf (Wording.trackerName Wording.unnamed tracker) asked) (show tracker <> " is named: " <> Text.unpack asked)
 
   Spec.it s "CR 508.1j a combat toll's parts are each named beside the permanent that taxed" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

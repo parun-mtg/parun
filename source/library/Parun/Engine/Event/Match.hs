@@ -1293,9 +1293,11 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       damageBy seen watched oid = case watched of
         ActingPermanent.Self -> oid == bearer
         ActingPermanent.Matching f -> maybe False (\view -> Filter.matches bearerContext (seen (Count.lastZoned gs oid view)) f) (Event.Binding.postEventView board atEvent gs oid)
-      -- The kind and recipients a DealsDamage trigger admits.
+      -- The damage and recipients a DealsDamage trigger admits.
       dealtTo watched ev =
         Foldable.all (== DamageEvent.kind ev) (DamageTrigger.kind watched)
+          && (not (DamageTrigger.fightOrBite watched) || DamageEvent.fightOrBite ev)
+          && (not (DamageTrigger.lethal watched) || DamageEvent.lethal ev)
           && (Set.null (DamageTrigger.recipients watched) || Foldable.any (damagedIs ev) (DamageTrigger.recipients watched))
       -- CR 603.2: the amount is part of the trigger event, so an AnyOf's other
       -- conditions cannot answer for it. A batch the recipients leave whole is
@@ -1581,7 +1583,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                       DamageTrigger.amount = 0,
                       DamageTrigger.perRecipient = False,
                       DamageTrigger.frequency = TriggerFrequency.EveryTime,
-                      DamageTrigger.batching = Batching.EachOccurrence
+                      DamageTrigger.batching = Batching.EachOccurrence,
+                      DamageTrigger.fightOrBite = False,
+                      DamageTrigger.lethal = False
                     }
               )
               event
@@ -1674,8 +1678,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     Recipient.ToBattle _ -> False
                     Recipient.ToObject _ -> False
                     -- Unreachable: CR 406.4's pile is only a target candidate
-                    -- (CR 601.2c), never dealt damage.
+                    -- (CR 601.2c), never dealt damage, nor is a tracker.
                     Recipient.ToPile _ -> False
+                    Recipient.ToTracker _ -> False
              in Foldable.any (Foldable.any admits . Map.toList) (DamagePrevented.amounts prevented)
           _ -> False
         -- CR 615.13: prevented by an effect the bearer's own card prints. The

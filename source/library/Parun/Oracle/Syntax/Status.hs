@@ -48,6 +48,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 
@@ -72,7 +73,7 @@ status =
           Grammar.embed Effect.Detain (\e -> case e of Effect.Detain r -> Just r; _ -> Nothing) (Grammar.before "detain " Reference.objects),
           -- CR 701.15a.
           Grammar.embed (\r -> Effect.Goad r Nothing) (\e -> case e of Effect.Goad r Nothing -> Just r; _ -> Nothing) (Grammar.before "goad " Reference.objects),
-          Grammar.embed Effect.Transform (\e -> case e of Effect.Transform r -> Just r; _ -> Nothing) (Grammar.before "transform " (Grammar.choice [Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.targetPermanent Oracle.Filter.Singular]), Reference.every "all " Oracle.Filter.Plural, picks])),
+          Grammar.embed (Effect.Transform . Transform.plain) (\e -> case e of Effect.Transform (Transform.MkTransform r Nothing) -> Just r; _ -> Nothing) (Grammar.before "transform " (Grammar.choice [Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.targetPermanent Oracle.Filter.Singular]), Reference.every "all " Oracle.Filter.Plural, picks])),
           -- CR 701.28a, CR 710.4.
           Grammar.embed Effect.Convert (\e -> case e of Effect.Convert r -> Just r; _ -> Nothing) (Grammar.before "convert " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
           Grammar.embed Effect.Flip (\e -> case e of Effect.Flip r -> Just r; _ -> Nothing) (Grammar.before "flip " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),

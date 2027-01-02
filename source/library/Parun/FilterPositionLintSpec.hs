@@ -4442,6 +4442,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Highcliff Felidar", 1),
             ("Intruder's Inquisition", 1), -- a ChosenCardInHand
             ("Ol\243rin's Searing Light", 1),
+            ("Item Crate", 1), -- its token's target slot
             ("Juxtapose", 2),
             ("Kraven the Hunter", 1), -- a Leaves trigger
             ("Myrkul's Edict", 1),

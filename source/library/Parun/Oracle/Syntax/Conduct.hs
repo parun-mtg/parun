@@ -157,7 +157,7 @@ doing =
               ("enchanted opponent draws a card", draws (PlayerScope.NamedBySource SourcePlayer.Enchanted) Nothing Nothing)
             ],
           amounting . befalling $
-            [("an opponent is dealt 3 or more damage by a single source", TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.And [])) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 3 False TriggerFrequency.EveryTime Batching.EachOccurrence))],
+            [("an opponent is dealt 3 or more damage by a single source", TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.And [])) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 3 False TriggerFrequency.EveryTime Batching.EachOccurrence False False))],
           amounting . fixed $
             [ ("damage that would be dealt to you is prevented", TriggerCondition.DamageToPlayerPrevented PlayerRelation.You),
               ("you gain life for the first time during each of your turns", life LifeDirection.Gained PlayerRelation.You yourTurn Batching.EachOccurrence TriggerFrequency.FirstTimeEachTurn Nothing),

@@ -1,0 +1,135 @@
+{
+  "description": "Lona, Tracker of the Known gets +1/+1 for each nonland permanent its controller controls that was printed in at least five releases",
+  "note": "Grizzly Bears and Watchwolf, in exactly five sets sold as cards, count. Leonin Scimitar's fifth set has it in Spanish alone, Brass Man's and Bloodforged Battle-Axe's were sold only online, a token of Grizzly Bears was printed nowhere, Forest is a land and the last Watchwolf is bob's.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Lona, Tracker of the Known",
+            "label": "lona"
+          },
+          {
+            "card": "Grizzly Bears",
+            "printing": {
+              "set": "10E",
+              "number": "268"
+            }
+          },
+          {
+            "card": "Watchwolf",
+            "printing": {
+              "set": "RAV",
+              "number": "239"
+            }
+          },
+          {
+            "card": "Leonin Scimitar",
+            "printing": {
+              "set": "MRD",
+              "number": "193"
+            }
+          },
+          {
+            "card": "Brass Man",
+            "printing": {
+              "set": "ARN",
+              "number": "59"
+            }
+          },
+          {
+            "card": "Bloodforged Battle-Axe",
+            "printing": {
+              "set": "C17",
+              "number": "50"
+            }
+          },
+          {
+            "card": "Grizzly Bears",
+            "token": true,
+            "printing": {
+              "set": "10E",
+              "number": "268"
+            }
+          },
+          {
+            "card": "Forest",
+            "printing": {
+              "set": "LEA",
+              "number": "294"
+            }
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Watchwolf",
+            "printing": {
+              "set": "RAV",
+              "number": "239"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$lona",
+          "power": 3,
+          "toughness": 3
+        }
+      }
+    }
+  ]
+}

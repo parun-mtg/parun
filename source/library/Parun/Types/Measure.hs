@@ -54,6 +54,8 @@ data Measure
     CastOrdinal
   | -- | CR 123.6a: how many words its names together have, a blank not being one.
     NameWords
+  | -- | How many releases its card was printed in (PrintingFacts.releases), no characteristic (CR 109.3).
+    ReleaseCount
   | -- | Its printing's collector number, no characteristic (CR 109.3); none for one with no digit.
     CollectorNumber
   deriving (Eq, Ord, Show)
@@ -84,6 +86,7 @@ every =
     ActivatedAbilityCount,
     CastOrdinal,
     NameWords,
+    ReleaseCount,
     CollectorNumber
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]
