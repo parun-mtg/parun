@@ -1,0 +1,189 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "S.N.O.T.",
+            "label": "one"
+          },
+          {
+            "card": "Soul Warden",
+            "label": "warden"
+          },
+          {
+            "card": "Swamp",
+            "label": "b0"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "S.N.O.T.",
+            "label": "two"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Reanimate",
+            "label": "re"
+          }
+        ],
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "al1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "al8"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Goblin Piker",
+            "label": "bl1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl5"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl6"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl7"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bl8"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "S.N.O.T. put onto the battlefield from a graveyard may stick to another there, leaving the graveyard without entering",
+  "note": "The card is seen to become part of a permanent; Reanimate still costs its mana value in life.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$b0"
+          ],
+          "object": "$re"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSubstitute",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$one",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "S.N.O.T.",
+          "count": 0,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

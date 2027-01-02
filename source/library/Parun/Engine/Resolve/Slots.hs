@@ -1672,6 +1672,7 @@ entryRewriteReads rewrite = case rewrite of
   -- could name: Parun.Engine.Event.Core evaluates it under a bare
   -- Filter.contextFor.
   EntryRewrite.EntersAttachedTo filter_ -> ([filter_], [])
+  EntryRewrite.MergeInto filter_ -> ([filter_], [])
   EntryRewrite.Riot -> ([], [])
   EntryRewrite.ReadAhead -> ([], [])
   EntryRewrite.Unleash -> ([], [])
@@ -1922,6 +1923,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.RevealAnyNumber _ -> []
   EntryRewrite.ExileFromGraveyard _ -> []
   EntryRewrite.EntersAttachedTo _ -> []
+  EntryRewrite.MergeInto _ -> []
   EntryRewrite.Riot -> []
   EntryRewrite.ReadAhead -> []
   EntryRewrite.Unleash -> []

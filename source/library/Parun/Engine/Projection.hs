@@ -310,6 +310,11 @@ layer m = case m of
   -- (teysa-of-the-ghost-council-returns-stronger-with-haste).
   Modification.Intensify _ -> Layer.Intensity
   Modification.IncreaseCost _ -> Layer.Rules
+  -- No CR 613.1 layer names a mana cost. With the other text-like changes, ahead
+  -- of every layer that reads one or sets a colour over its own
+  -- (docs/decisions/which-layer-a-set-mana-cost-or-mana-value-applies-in.md).
+  Modification.SetManaCost _ -> Layer.Text
+  Modification.SetManaValue _ -> Layer.Text
   Modification.LoyaltyIs _ -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules
   -- CR 613.11: a rule about a designation. Marked a layer early, so that it is
@@ -1061,6 +1066,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 601.2f: recorded for Parun.Engine.Cost.selfSentences.
         Modification.IncreaseCost more ->
           pc {PC.costIncreases = PC.costIncreases pc <> [more]}
+        Modification.SetManaCost cost -> View.withManaCostSet cost oid gs pc
+        -- The mana cost stays as it was: only what reads the number moves.
+        Modification.SetManaValue n -> pc {PC.manaValue = Just (toInteger n)}
         -- CR 613.11. The permanents are counted now that the layers are done,
         -- with the loyalty gained or lost and not yet paid out in them
         -- (Scratch.owedLoyalty).
@@ -1323,6 +1331,8 @@ cardTypesAfter m types = case m of
   Modification.TapsCounting {} -> types
   Modification.Intensify _ -> types
   Modification.IncreaseCost _ -> types
+  Modification.SetManaCost _ -> types
+  Modification.SetManaValue _ -> types
   Modification.LoyaltyIs _ -> types
   Modification.ExchangeCounterBonuses -> types
   Modification.NotesExiled -> types
@@ -2631,6 +2641,8 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
         Modification.IncreaseCost _ -> Just m
+        Modification.SetManaCost _ -> Just m
+        Modification.SetManaValue _ -> Just m
         Modification.LoyaltyIs _ -> Just m
         Modification.ExchangeCounterBonuses -> Just m
         Modification.NotesExiled -> Just m
@@ -2703,6 +2715,8 @@ quantitiesOf m = case m of
   Modification.AssignCombatDamageAs {} -> []
   Modification.Intensify n -> [n]
   Modification.IncreaseCost _ -> []
+  Modification.SetManaCost _ -> []
+  Modification.SetManaValue _ -> []
   Modification.LoyaltyIs measure -> case measure of
     LoyaltyMeasure.Toughness -> []
     LoyaltyMeasure.Permanents counted -> [countedLoyalty counted]
@@ -2771,6 +2785,8 @@ referenceQuery m = case m of
   Modification.AssignCombatDamageAs {} -> Nothing
   Modification.Intensify _ -> Nothing
   Modification.IncreaseCost _ -> Nothing
+  Modification.SetManaCost _ -> Nothing
+  Modification.SetManaValue _ -> Nothing
   Modification.LoyaltyIs _ -> Nothing
   Modification.ExchangeCounterBonuses -> Nothing
   Modification.NotesExiled -> Nothing
@@ -2873,6 +2889,8 @@ setsLandSubtype m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
@@ -4452,6 +4470,8 @@ removesAbilities m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
@@ -5190,6 +5210,7 @@ measureReads measure = case measure of
   Measure.BaseToughness -> Set.singleton PowerA
   Measure.PrintedPower -> Set.singleton PowerA
   Measure.PrintedToughness -> Set.singleton PowerA
+  -- Written in layer 3 alone (SetManaCost), which no aspect tracks.
   Measure.ManaValue -> Set.empty
   Measure.ColorCount -> Set.singleton Colors
   -- CR 613.1c: names are written in layer 3, which no aspect tracks.
@@ -5221,6 +5242,8 @@ measureReads measure = case measure of
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
   Measure.NameWords -> Set.empty
+  -- CR 109.3: a printing is no characteristic.
+  Measure.CollectorNumber -> Set.empty
 
 -- Which aspects a Trait's values read.
 traitReads :: Trait.Trait -> Set.Set Aspect
@@ -5328,7 +5351,7 @@ filterReads f = case f of
   -- The chosen half arrives on the Context.
   Filter.Type.HasChosenCardType _ -> Set.singleton Types
   -- Printed's reason.
-  Filter.Type.HasChosenWatermark -> Set.empty
+  Filter.Type.HasChosenPrinted _ -> Set.empty
   Filter.Type.IsExiledWithSource _ -> Set.empty
   Filter.Type.IsLastExiledWithSource -> Set.empty
   Filter.Type.IsChosenObject -> Set.empty
@@ -5677,7 +5700,7 @@ filterReadsPeers f = case f of
   Filter.Type.Noted _ -> False
   Filter.Type.HasChosenSubtype _ -> False
   Filter.Type.HasChosenCardType _ -> False
-  Filter.Type.HasChosenWatermark -> False
+  Filter.Type.HasChosenPrinted _ -> False
   Filter.Type.IsExiledWithSource _ -> False
   Filter.Type.IsLastExiledWithSource -> False
   Filter.Type.IsChosenObject -> False
@@ -5912,6 +5935,10 @@ modificationWrites m = case m of
   Modification.ExchangeCounterBonuses -> Set.empty
   -- PC.costIncreases, which no Filter atom reads.
   Modification.IncreaseCost _ -> Set.empty
+  -- PC.manaCost and PC.manaValue, which no Aspect covers, and PC.colors: no
+  -- layer-3 effect's affected set reads any of them (CR 613.8a).
+  Modification.SetManaCost _ -> Set.empty
+  Modification.SetManaValue _ -> Set.empty
   -- PC.notesExiled, which no Filter atom reads.
   Modification.NotesExiled -> Set.empty
   -- PC.cantBeGoaded, which no Filter atom reads.
@@ -5934,7 +5961,8 @@ modificationReads m = case m of
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> foldMap quantityReads p <> foldMap quantityReads t
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> quantityReads p <> quantityReads t
   Modification.GainKeyword _ -> Set.empty
-  -- Reads the receiver's mana cost, which no layer writes and no Aspect names.
+  -- Reads the receiver's mana cost, which layer 3 alone writes (SetManaCost) and
+  -- no Aspect names.
   Modification.GainKeywordAtManaCost _ -> Set.empty
   -- Its Filter is read where the slot is matched.
   Modification.GainEnchant _ -> Set.empty
@@ -5991,6 +6019,8 @@ modificationReads m = case m of
   Modification.TapsCounting {} -> Set.empty
   Modification.Intensify n -> quantityReads n
   Modification.IncreaseCost _ -> Set.empty
+  Modification.SetManaCost _ -> Set.empty
+  Modification.SetManaValue _ -> Set.empty
   Modification.LoyaltyIs measure -> case measure of
     LoyaltyMeasure.Toughness -> Set.empty
     LoyaltyMeasure.Permanents counted -> quantityReads (countedLoyalty counted)
@@ -6042,7 +6072,7 @@ quantityReads q = case q of
   Quantity.Type.Measure measure -> measureReads measure
   -- Intensity is no characteristic, so no Aspect names it.
   Quantity.Type.Intensity -> Set.empty
-  -- CR 707.2: a mana cost is copiable, ManaValue's reason.
+  -- Measure.ManaValue's reason.
   Quantity.Type.ManaSymbolCount _ -> Set.empty
   Quantity.Type.GenericMana -> Set.empty
   -- Whichever of power and toughness the substitution picks.
@@ -6093,6 +6123,7 @@ quantityReads q = case q of
   Quantity.Type.CountersMovedThisTurn {} -> Set.empty
   Quantity.Type.LettersOnNameStickers _ -> Set.empty
   Quantity.Type.LettersInName _ -> Set.empty
+  Quantity.Type.ComponentsNamed _ -> Set.empty
   Quantity.Type.NameStickers _ -> Set.empty
   Quantity.Type.PowerOfStickers -> Set.empty
   Quantity.Type.ToughnessOfStickers -> Set.empty
@@ -6177,7 +6208,7 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.NonbasicLandTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.CreatureTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.NoncreatureSubtypes -> Set.singleton Subtypes
-  -- No Modification writes a mana cost.
+  -- A mana cost is layer 3's alone (SetManaCost), which no Aspect tracks.
   Aggregation.Distinct DistinctOf.ManaValues -> Set.empty
   Aggregation.Distinct DistinctOf.ManaCosts -> Set.empty
   Aggregation.Distinct DistinctOf.Powers -> Set.singleton PowerA
@@ -6188,6 +6219,9 @@ aggregationReads a = case a of
   -- CR 201.1's names have no Aspect.
   Aggregation.Distinct DistinctOf.Names -> Set.empty
   Aggregation.Distinct DistinctOf.NameLetters -> Set.empty
+  -- CR 109.3: a printing is no characteristic.
+  Aggregation.Distinct DistinctOf.ExpansionSymbols -> Set.empty
+  Aggregation.Distinct DistinctOf.ReleaseYears -> Set.empty
   Aggregation.MostSharing trait -> traitReads trait
   -- CR 201.1 likewise.
   Aggregation.DistinctNames -> Set.empty
@@ -8233,6 +8267,8 @@ grantsKeywordWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
@@ -8318,6 +8354,8 @@ grantsMintingType m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
@@ -8426,6 +8464,8 @@ grantsAbilityWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False

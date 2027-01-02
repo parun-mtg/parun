@@ -4441,6 +4441,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn _ kind -> foldMap counterKindFilters kind
   Quantity.Type.LettersOnNameStickers _ -> []
   Quantity.Type.LettersInName _ -> []
+  Quantity.Type.ComponentsNamed _ -> []
   Quantity.Type.NameStickers _ -> []
   Quantity.Type.PowerOfStickers -> []
   Quantity.Type.ToughnessOfStickers -> []
@@ -4661,6 +4662,8 @@ modificationFilters amounts modification = case modification of
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
   Modification.IncreaseCost _ -> []
+  Modification.SetManaCost _ -> []
+  Modification.SetManaValue _ -> []
   Modification.LoyaltyIs measure -> case measure of
     LoyaltyMeasure.Toughness -> []
     LoyaltyMeasure.Permanents counted -> unframed [CountedLoyalty.permanents counted]
@@ -5249,6 +5252,8 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- Effect.AttachTarget's destination is, so the same Framing. The one arm of
   -- this walk that is framed.
   EntryRewrite.EntersAttachedTo f -> [(EntryAttachDestination, f)]
+  -- Matched under Replacement.hostsOnEntry's context, which binds no slot.
+  EntryRewrite.MergeInto f -> unframed [f]
   -- CR 707.5's eligible set -- Clone's "any creature", Copy Enchantment's "any
   -- enchantment" -- is a criterion over permanents on the battlefield, so it
   -- belongs in this walk; asCopyFilters says what else the payload holds.
@@ -5949,7 +5954,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
-  ChosenQuality.Watermark -> []
+  ChosenQuality.Printed _ -> []
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).
@@ -6448,7 +6453,7 @@ effectFilters effect = case effect of
   Effect.SetHalfLocked halves -> frame SourceHostFramed (objectRefFilters (SetHalfLocked.ref halves))
   Effect.CounterAndMark _ -> []
   Effect.Specialize into -> frame SourceHostFramed (objectRefFilters (SpecializeInto.ref into))
-  Effect.Combine (Combine.MkCombine card host _) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
+  Effect.Combine (Combine.MkCombine card host _ _) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
   Effect.BecomeProtector _ -> []
   Effect.Mentor _ -> []
   Effect.Exploit -> []

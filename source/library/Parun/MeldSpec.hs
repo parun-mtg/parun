@@ -58,6 +58,7 @@ import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Meld as Meld
+import qualified Parun.Types.MeldKind as MeldKind
 import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Moved as Moved
@@ -111,7 +112,8 @@ spec s registry = Spec.describe s "Meld" $ do
           Source.OfMeld
             MeldSource.MkMeldSource
               { MeldSource.result = PrintingId.MkPrintingId 8,
-                MeldSource.components = ComponentCard.MkComponentCard garrison Nothing Nothing Nothing :| [ComponentCard.MkComponentCard battlements Nothing Nothing Nothing]
+                MeldSource.components = ComponentCard.MkComponentCard garrison Nothing Nothing Nothing :| [ComponentCard.MkComponentCard battlements Nothing Nothing Nothing],
+                MeldSource.kind = MeldKind.Melded
               }
     Spec.assertEqWith s "the two cards, in order" (Game.componentsOf township) (Seq.fromList [MergeComponent.OfCard (ComponentCard.MkComponentCard garrison Nothing Nothing Nothing), MergeComponent.OfCard (ComponentCard.MkComponentCard battlements Nothing Nothing Nothing)])
     -- CR 713.5c: the combined back face is NOT one of them, so a reader summing

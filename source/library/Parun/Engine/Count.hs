@@ -864,6 +864,9 @@ aggregate quantityOf evaluated aggregation members =
         -- adds two (CR 709.5), a nameless one none.
         Aggregation.Distinct DistinctOf.Names -> toInteger (Set.size (Set.unions (fmap (Filter.names . snd) members)))
         Aggregation.Distinct DistinctOf.NameLetters -> toInteger (Set.size (Set.unions (fmap (foldMap NameWords.englishLetters . Filter.names . snd) members)))
+        -- CR 109.3: a token or a card made by name alone has no printing.
+        Aggregation.Distinct DistinctOf.ExpansionSymbols -> toInteger (Set.size (Set.unions (fmap (Filter.expansionSymbols . snd) members)))
+        Aggregation.Distinct DistinctOf.ReleaseYears -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (Filter.releaseYear . snd) members)))
         -- The size of the largest group of members holding one value in common,
         -- not "pairwise sharing", which is not transitive. A member joins a
         -- group per value (CR 205.2b, 105.2b, 702.73a); one with no value joins

@@ -15,6 +15,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
 -- | What a choice of a quality has its chooser pick, written to the object it
@@ -46,6 +47,6 @@ data ChosenQuality keyword
     CardName (Filter.Filter keyword)
   | -- | CR 607.2d: a keyword ability an object the Filter matches has, its payload with it (ObjectChoices.keyword).
     Keyword (Filter.Filter keyword)
-  | -- | CR 607.2d: a watermark some printing in the table has (ObjectChoices.watermark).
-    Watermark
+  | -- | CR 607.2d: a watermark or set the printing table has (ObjectChoices.printed).
+    Printed PrintedQuality.PrintedQuality
   deriving (Eq, Ord, Show)

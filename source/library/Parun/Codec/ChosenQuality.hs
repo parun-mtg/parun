@@ -14,6 +14,7 @@ import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.ColorlessOption as ColorlessOption
 import qualified Parun.Codec.ExiledPile as ExiledPile
 import qualified Parun.Codec.Filter as Filter
+import qualified Parun.Codec.PrintedQuality as PrintedQuality
 import qualified Parun.Codec.SubtypeChoice as SubtypeChoice
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -88,7 +89,7 @@ codec keywordCodec =
           Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing),
           Arm.payload "CardName" (Filter.codec keywordCodec) ChosenQuality.CardName (\x -> case x of ChosenQuality.CardName y -> Just y; _ -> Nothing),
           Arm.payload "Keyword" (Filter.codec keywordCodec) ChosenQuality.Keyword (\x -> case x of ChosenQuality.Keyword y -> Just y; _ -> Nothing),
-          Arm.nullary "Watermark" ChosenQuality.Watermark
+          Arm.payload "Printed" PrintedQuality.codec ChosenQuality.Printed (\x -> case x of ChosenQuality.Printed y -> Just y; _ -> Nothing)
         ]
 
 tagOf :: ChosenQuality.ChosenQuality keyword -> String
@@ -103,4 +104,4 @@ tagOf x = case x of
   ChosenQuality.ExiledCard {} -> "ExiledCard"
   ChosenQuality.CardName {} -> "CardName"
   ChosenQuality.Keyword {} -> "Keyword"
-  ChosenQuality.Watermark -> "Watermark"
+  ChosenQuality.Printed {} -> "Printed"

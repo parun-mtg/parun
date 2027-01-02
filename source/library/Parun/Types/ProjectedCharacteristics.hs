@@ -302,6 +302,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     grantedCostReductions :: [CostReduction.CostReduction],
     -- | CR 601.2f / 113.12: each Modification.IncreaseCost on the object, which is no ability.
     costIncreases :: [ManaCost.ManaCost],
+    -- | The mana cost a Modification.SetManaCost left, which View.statedCost gives each face.
+    setManaCost :: Maybe ManaCost.ManaCost,
     -- | CR 613.1f / 118.9: the alternative costs layer 6 GRANTED the object.
     grantedAlternativeCosts :: [AlternativeCost.AlternativeCost],
     -- | CR 613.1f / 609.4b: the permissions about the mana spent to cast it layer 6 GRANTED.

@@ -42,6 +42,7 @@ import qualified Parun.Engine.Event.Life as Life
 import qualified Parun.Engine.Event.LoopOutcome as LoopOutcome
 import qualified Parun.Engine.Event.LoopProgress as LoopProgress
 import qualified Parun.Engine.Event.LoopScope as LoopScope
+import qualified Parun.Engine.Event.Merge as Merge
 import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Outside as Outside
 import qualified Parun.Engine.Event.Record as Record
@@ -1353,6 +1354,20 @@ apply settle batch applied batchPrevented candidate event =
                 let seat obj = obj {Object.attachedTo = Just recipient}
                  in gs2 {GameState.objects = Map.adjust seat oid (GameState.objects gs2)}
             pure (Just event)
+      -- CR 731.2b: nothing enters, so the event does not happen, and runEntry
+      -- answers EntryRefusal.Merged with the permanent chosen.
+      EntryRewrite.MergeInto filter_ -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        gs <- State.get
+        chosen <- case Projection.controllerOf oid gs of
+          -- Unreachable: the object is already on the battlefield.
+          Nothing -> pure Nothing
+          Just controller -> Attach.chooseHost controller oid (Replacement.hostsOnEntry controller oid filter_ gs)
+        case chosen of
+          Nothing -> pure (Just event)
+          Just host -> do
+            State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.merging = Map.insert oid host (Scratch.merging (GameState.scratch g))}})
+            pure Nothing
       -- CR 702.155b / 715.3b: read ahead: choose a number between one and this
       -- Saga's final chapter number, then enter with that many lore counters.
       --
@@ -1808,12 +1823,14 @@ apply settle batch applied batchPrevented candidate event =
       -- permanent already entering tapped:
       -- docs/decisions/if-you-do-after-entering-tapped-asks-what-was-chosen.md.
       -- But an exile of more cards than there are is no option (CR 608.2d; The
-      -- Mimeoplasm's 2011-09-22 ruling), so it is declined unasked.
+      -- Mimeoplasm's 2011-09-22 ruling), so it is declined unasked, and so is
+      -- joining a permanent that isn't there.
       EntryRewrite.InOrder optional rewrites -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         let impossible controller member = case member of
               EntryRewrite.ExileFromGraveyard exile -> Replacement.tooFewToExile gs candidate oid controller exile
+              EntryRewrite.MergeInto filter_ -> Foldable.null (Replacement.hostsOnEntry controller oid filter_ gs)
               _ -> False
         answer <- case (optional, Projection.controllerOf oid gs) of
           (False, _) -> pure OptionalDecision.Exercises
@@ -3145,8 +3162,8 @@ apply settle batch applied batchPrevented candidate event =
 -- recorded.
 --
 -- Answers Nothing when the object entered, and otherwise why it did not. Each
--- caller unmakes the entry, but for a minted object's redirect, which this
--- places.
+-- caller unmakes the entry, but for a minted object's redirect or merge, which
+-- this performs.
 --
 -- `diverting` is the zone the battlefield-bound zone-change redirects read the
 -- object leaving: the battlefield for a minted object, which leaves none, and
@@ -3221,6 +3238,8 @@ runEntry door seat diverting origin given oid = do
     Just (ProposedEvent.WouldChangeZone {}, _) -> pure False
     Just _ -> barred
     Nothing -> pure barredBefore
+  merging <- State.gets (Map.lookup oid . Scratch.merging . GameState.scratch)
+  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.merging = Map.delete oid (Scratch.merging (GameState.scratch gs))}})
   case outcome of
     _ | barredAfter -> do
       abandon
@@ -3232,6 +3251,10 @@ runEntry door seat diverting origin given oid = do
       -- (2026-12-23), and what it takes comes from exile.
       Monad.when (diverting == Just Zone.Battlefield) (Mint.placeDiverted oid (ZoneChange.to zc) position)
       pure (Just (EntryRefusal.Diverted (ZoneChange.to zc) position shuffles))
+    Nothing | Just host <- merging -> do
+      abandon
+      Monad.when (diverting == Just Zone.Battlefield) (Merge.stick oid host)
+      pure (Just (EntryRefusal.Merged host))
     _ -> do
       -- Inside the span, so the host sweep sees the subject and its siblings as
       -- materialized but not entered.
@@ -4374,6 +4397,10 @@ changeZoneWithCause settle seat relocation = do
                       Just EntryRefusal.Prohibited -> do
                         Game.rollBackTo unentered
                         if fromZone == Zone.Stack then changeZoneReturning settle oid Zone.Graveyard else pure Seq.empty
+                      -- CR 731.2b: it joins the permanent from where it was.
+                      Just (EntryRefusal.Merged host) -> do
+                        Game.rollBackTo unentered
+                        Seq.empty <$ Merge.stick oid host
                       -- CR 614.6 / 614.12: a battlefield-bound redirect, asked
                       -- inside the entry loop, so the entry is unmade for the
                       -- card alone (unenter) and the modified move happens from
