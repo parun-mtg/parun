@@ -467,7 +467,10 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             proposed = Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs)
             here = Projection.project oid proposed
             -- CR 113.6d / 612.1: its costs as the spell states them.
-            pricedOn board = Projection.faceAsCast (Cost.asSpellProjected caster oid board) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
+            --
+            -- CR 107.3b: with what the offer says X is among them
+            -- (twenty-lessons-casts-fractal-summoning-with-x-3).
+            pricedOn board = Cost.withVariableIs (CastOffer.x offer) $ Projection.faceAsCast (Cost.asSpellProjected caster oid board) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
             -- CR 601.2f: the offer's own reduction rides every candidate, so it
             -- applies after any increase.
             lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
@@ -1189,7 +1192,8 @@ offerKeywordCasts runSubgame pid offered =
               CastOffer.faceDown = Nothing,
               CastOffer.payableFromSpent = False,
               CastOffer.reduction = 0,
-              CastOffer.additionalMana = Nothing
+              CastOffer.additionalMana = Nothing,
+              CastOffer.x = Nothing
             }
     -- Read by CastOffer.restriction alone, which this offer leaves out.
     Foldable.for_ (Maybe.listToMaybe named) $ \source ->

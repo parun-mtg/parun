@@ -627,6 +627,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.VariableAtLeast 1)
       " {\"type\":\"VariableAtLeast\",\"value\":1} "
+  -- CR 107.3: Bringer of Green Zenith's Twilight's "If you do, X is 5."
+  Spec.it s "VariableIs" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.VariableIs 5)
+      " {\"type\":\"VariableIs\",\"value\":5} "
   -- CR 118.1: Say Its Name's "Exile this card and two other cards ...".
   Spec.it s "OneInstruction" $
     CommonSpec.assertCodec

@@ -77,6 +77,7 @@ import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.CoEntering as CoEntering
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -215,6 +216,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpellExile as SpellExile
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Throw as Throw
@@ -261,7 +263,7 @@ asZoneChange event = case event of
   ProposedEvent.WouldUntap _ -> Nothing
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -640,7 +642,7 @@ manaRewrites gs =
             -- none keeps the type.
             instead chosen produces = case produces of
               ManaInstead.OfType manaType _ -> [manaType]
-              ManaInstead.AnyColor -> fmap ManaType.Colored [minBound .. maxBound]
+              ManaInstead.AnyColor -> fmap ManaType.Colored Color.five
               ManaInstead.ChosenColor -> fmap ManaType.Colored (Set.toList chosen)
             scaled by outcome = case by of
               ManaScale.Keeps -> outcome
@@ -830,7 +832,7 @@ affected event = case event of
   ProposedEvent.WouldUntap oid -> ([oid], [])
   ProposedEvent.WouldLoseLife _ pid _ -> ([], [pid])
   ProposedEvent.WouldGainLife _ pid _ -> ([], [pid])
-  ProposedEvent.WouldDraw pid _ -> ([], [pid])
+  ProposedEvent.WouldDraw pid _ _ -> ([], [pid])
   ProposedEvent.WouldPerform _ performer pid _ -> (Maybe.maybeToList performer, [pid])
   ProposedEvent.WouldThrow throw -> ([], [Throw.thrower throw])
   ProposedEvent.WouldLoseGame pid -> ([], [pid])
@@ -1055,7 +1057,7 @@ matchesPrinted viewOf gs event candidate =
         -- CR 121.6 / 614.11: the `stocked` conjunct is CR 702.52a's own
         -- condition and not a general applicability test: CR 614.11 makes a draw
         -- replacement apply even when the library is empty.
-        (ReplacementEffect.DrawR pat, ProposedEvent.WouldDraw pid kind) ->
+        (ReplacementEffect.DrawR pat, ProposedEvent.WouldDraw pid kind _) ->
           let causing = Game.gainOrDrawCause gs
               excepted drawn = DrawR.exceptFirstInDrawStep pat && drawn == DrawKind.TurnBased pid
            in matchesPlayer gs candidate (DrawR.whose pat) pid
@@ -1074,7 +1076,7 @@ matchesPrinted viewOf gs event candidate =
                 -- its source, off CR 113.7a's last known information, since a
                 -- cycled card is in the graveyard by then.
                 && Foldable.all (\family -> Foldable.any ((== Just family) . Cause.keyword) causing) (DrawR.sourceKeyword pat)
-                && Foldable.all (\filter_ -> Foldable.any (\cause -> let oid = Cause.source cause in Filter.matches (candidateContext gs candidate) (Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)) filter_) causing) (DrawR.sourceFilter pat)
+                && Foldable.all (\filter_ -> Foldable.any (causeMatches viewOf gs candidate filter_) causing) (DrawR.sourceFilter pat)
         -- CR 121.2a: "two or more" is a condition on the event rather than a
         -- rewrite that changes nothing: an instruction naming one card never
         -- reaches CR 616.1's choice and is never spent under CR 614.5.
@@ -1091,6 +1093,9 @@ matchesPrinted viewOf gs event candidate =
         (ReplacementEffect.InstructionR row, ProposedEvent.WouldPerform instruction _ pid n) ->
           InstructionR.instruction row == instruction
             && matchesPlayer gs candidate (InstructionR.whose row) pid
+            -- CR 609.1: the spell itself, not a triggered ability it is the
+            -- source of.
+            && Foldable.all (\filter_ -> Foldable.any (\cause -> Cause.kind cause == Just StackObjectKind.Spell && causeMatches viewOf gs candidate filter_ cause) (Game.gainOrDrawCause gs)) (InstructionR.spellFilter row)
             && case InstructionR.rewrite row of
               InstructionRewrite.SetTo _ -> n == 1
               InstructionRewrite.Scaled _ -> True
@@ -1201,17 +1206,24 @@ stocked gs rewrite pid = case rewrite of
   DrawRewrite.KeepOneOfTopThenDraw _ -> True
   DrawRewrite.RunEffects _ _ -> True
 
+-- CR 113.7a: does the Filter admit this cause's source, as last known?
+causeMatches :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> Cause.Cause -> Bool
+causeMatches viewOf gs candidate filter_ cause =
+  let oid = Cause.source cause
+   in Filter.matches (candidateContext gs candidate) (Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)) filter_
+
 -- CR 810.9a: the players a LifeLossR row's "you" may be for this loss. A floor
 -- and Enduring Angel's row watch a life total, so they reach a loss by anyone
 -- sharing it (Game.lifeSharers; Angel of Grace's ruling of 2019-01-25); every
 -- other rewrite watches the player losing the life (CR 810.9)
 -- (cr-810-9a-angel-of-grace-stops-a-teammate-s-damage-at-1-life).
-lossSubjects :: LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+lossSubjects :: LifeLossRewrite.LifeLossRewrite effect -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 lossSubjects rewrite pid gs = case rewrite of
   LifeLossRewrite.LeaveAtLeast _ -> Game.lifeSharers pid gs
   LifeLossRewrite.Scaled _ -> [pid]
   LifeLossRewrite.ExileFromTopOfYourLibrary -> [pid]
   LifeLossRewrite.GainInstead -> [pid]
+  LifeLossRewrite.RunEffects _ _ -> [pid]
   LifeLossRewrite.TransformSourceOrLose _ -> Game.lifeSharers pid gs
 
 -- CR 810.9a: whether this row replaces the whole reduction of a life total, every
@@ -1224,13 +1236,14 @@ replacesReduction candidate = case ReplacementCandidate.effect candidate of
     LifeLossRewrite.Scaled _ -> False
     LifeLossRewrite.ExileFromTopOfYourLibrary -> False
     LifeLossRewrite.GainInstead -> False
+    LifeLossRewrite.RunEffects _ _ -> False
     LifeLossRewrite.TransformSourceOrLose _ -> True
   _ -> False
 
 -- CR 614.1a: would this rewrite actually change the loss? A row this answers
 -- False for never reaches CR 616.1's choice, is never spent under CR 614.5, and
 -- prompts nobody (CR 120.4d).
-breaches :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> Natural.Type.Natural -> Bool
+breaches :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> LifeLossRewrite.LifeLossRewrite effect -> PlayerId.PlayerId -> Natural.Type.Natural -> Bool
 breaches before gs candidate rewrite pid n = case rewrite of
   -- The resulting total is read off the live board. Whether the player was
   -- already below the floor, and so takes the damage in full (Angel's Grace's
@@ -1254,6 +1267,7 @@ breaches before gs candidate rewrite pid n = case rewrite of
   -- CR 614.6: always changes the event. Event.resolveLifeLoss never proposes a
   -- loss of 0, so there is no zero case to refuse.
   LifeLossRewrite.GainInstead -> True
+  LifeLossRewrite.RunEffects _ _ -> True
   -- Enduring Angel's "would be reduced to 0 or less", off the live total as
   -- LeaveAtLeast's threshold is.
   LifeLossRewrite.TransformSourceOrLose _ -> case Map.lookup pid (GameState.players gs) of
@@ -2278,6 +2292,8 @@ readsApplier re = case re of
   -- teammate of the player losing life (lossSubjects). A FENCE: readsSource
   -- already tells two such rows apart.
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.TransformSourceOrLose _)) -> True
+  -- CR 109.5: the effects run under the row's controller.
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects _ _)) -> True
   ReplacementEffect.LifeGainR (LifeGainR.MkLifeGainR _ _ (LifeGainRewrite.Scaled scaling)) -> computedScaling scaling
   ReplacementEffect.LifeGainR (LifeGainR.MkLifeGainR _ _ LifeGainRewrite.DrawInstead) -> False
   -- The loser and the amount are the event's own
@@ -2540,6 +2556,8 @@ readsSource effect = case effect of
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.Scaled scaling)) -> computedScaling scaling
   -- The permanent transformed is the row's own source.
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.TransformSourceOrLose _)) -> True
+  -- The effects run from the row's source.
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects _ _)) -> True
   ReplacementEffect.LifeLossR {} -> False
   ReplacementEffect.LifeGainR (LifeGainR.MkLifeGainR _ _ (LifeGainRewrite.Scaled scaling)) -> computedScaling scaling
   ReplacementEffect.LifeGainR {} -> False
@@ -2634,7 +2652,7 @@ dredgeOf entry = case ReplacementEntry.effect entry of
 -- replacement `choose` asks, and picking a dredge there is choosing to dredge.
 dredging :: ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Maybe (PlayerId.PlayerId, NonEmpty.NonEmpty ((ObjectId.ObjectId, Natural.Type.Natural), ReplacementCandidate.ReplacementCandidate))
 dredging event candidates = case event of
-  ProposedEvent.WouldDraw pid _ -> do
+  ProposedEvent.WouldDraw pid _ _ -> do
     offers <- traverse (\candidate -> fmap (\offer -> (offer, candidate)) (dredgeOf (entryOf candidate))) candidates
     fmap ((,) pid) (NonEmpty.nonEmpty offers)
   _ -> Nothing
@@ -2709,11 +2727,12 @@ performedSlots :: ReplacementCandidate.ReplacementCandidate -> Map.Map SlotName.
 performedSlots c = Map.restrictKeys (ReplacementCandidate.slots c) (slotsNamed (performedEffects c))
 
 -- The effects applying this row runs itself, beside its rewrite: those run in
--- the damage's or the draw's place, or beside a zone change.
+-- the damage's, the life loss's or the draw's place, or beside a zone change.
 performedEffects :: ReplacementCandidate.ReplacementCandidate -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 performedEffects c = case ReplacementCandidate.effect c of
   ReplacementEffect.ZoneChangeR r -> ZoneChangeR.riders r
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> effects
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> effects <> ifCant
   _ -> foldMap runInstead (damageRewriteOf c)
 
 slotsNamed :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Set.Set SlotName.SlotName
@@ -3413,7 +3432,7 @@ affectedChooserOf gs event = case event of
   ProposedEvent.WouldGainLife _ pid _ -> Just pid
   -- There is no affected OBJECT: CR 121.1's card is not chosen until the draw
   -- happens.
-  ProposedEvent.WouldDraw pid _ -> Just pid
+  ProposedEvent.WouldDraw pid _ _ -> Just pid
   -- CR 616.1: the player the instruction names -- where a Rigger assembles, the
   -- Rigger's controller (data/scenarios/library-order's "CR 616.1 Eligeth and
   -- Kenessos: the scryer orders them").
@@ -5171,7 +5190,7 @@ asDamageEvent event = case event of
   ProposedEvent.WouldUntap _ -> Nothing
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5196,7 +5215,7 @@ asDestruction event = case event of
   ProposedEvent.WouldUntap _ -> Nothing
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5223,18 +5242,19 @@ asUntap event = case event of
   ProposedEvent.WouldSetInMotion {} -> Nothing
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
   ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
--- The player who actually draws a card, and which draw it still is (DrawKind),
--- or Nothing when a replacement took the event (CR 614.6).
-asDraw :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, DrawKind.DrawKind)
+-- The player who actually draws a card, which draw it still is (DrawKind) and
+-- the card already settled on for it, or Nothing when a replacement took the
+-- event (CR 614.6).
+asDraw :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, DrawKind.DrawKind, Maybe ObjectId.ObjectId)
 asDraw event = case event of
-  ProposedEvent.WouldDraw pid kind -> Just (pid, kind)
+  ProposedEvent.WouldDraw pid kind settled -> Just (pid, kind, settled)
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5270,7 +5290,7 @@ asPerformed instruction event = case event of
   ProposedEvent.WouldLoseGame {} -> Nothing
   ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldChangeZone {} -> Nothing
   ProposedEvent.WouldEnter _ -> Nothing
   ProposedEvent.WouldDealDamage _ -> Nothing
@@ -5295,7 +5315,7 @@ asThrow event = case event of
   ProposedEvent.WouldLoseGame {} -> Nothing
   ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldChangeZone {} -> Nothing
   ProposedEvent.WouldEnter _ -> Nothing
   ProposedEvent.WouldDealDamage _ -> Nothing
@@ -5331,7 +5351,7 @@ asCounters event = case event of
   ProposedEvent.WouldUntap _ -> Nothing
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5356,7 +5376,7 @@ asPlayerCounters event = case event of
   ProposedEvent.WouldUntap _ -> Nothing
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5383,7 +5403,7 @@ asLifeLoss event = case event of
   ProposedEvent.WouldTransform {} -> Nothing
   ProposedEvent.WouldSetInMotion {} -> Nothing
   ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5410,7 +5430,7 @@ asCounterLoss event = case event of
   ProposedEvent.WouldTransform {} -> Nothing
   ProposedEvent.WouldSetInMotion {} -> Nothing
   ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5442,7 +5462,7 @@ asLifeGain event = case event of
   ProposedEvent.WouldTransform {} -> Nothing
   ProposedEvent.WouldSetInMotion {} -> Nothing
   ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5467,7 +5487,7 @@ asTokens event = case event of
   ProposedEvent.WouldUntap _ -> Nothing
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
@@ -5646,7 +5666,7 @@ asPhaseBegin event = case event of
   ProposedEvent.WouldUntap _ -> Nothing
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw _ _ -> Nothing
+  ProposedEvent.WouldDraw {} -> Nothing
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing

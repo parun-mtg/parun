@@ -599,7 +599,7 @@ firemindVesselSpec s registry =
   Spec.describe s "Firemind Vessel" . Spec.it s "CR 105.4 Firemind Vessel yields the ten pairs of different colors" $ do
     vessel <- S.printingOf s registry "Firemind Vessel"
     let (vesselId, gs) = S.addPermanent vessel S.alice (Setup.emptyGame S.bothPlayers)
-        colors = [minBound .. maxBound] :: [Color.Color]
+        colors = Color.five :: [Color.Color]
         pairs = do
           (a, i) <- zip colors [0 :: Int ..]
           (b, j) <- zip colors [0 ..]

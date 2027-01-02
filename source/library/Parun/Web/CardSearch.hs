@@ -93,7 +93,7 @@ controls events extra narrowing offered open q =
           (["filters"] <> (Monad.guard open *> ["open"]))
           [Element.attr "id" (Text.pack "card-filters"), Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Filters")]
           $ extra
-            <> [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> DeckBrowser.colourToggle (Set.member c (CardIndex.wanted q)) (onColour events c) c) [minBound .. maxBound])]
+            <> [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> DeckBrowser.colourToggle (Set.member c (CardIndex.wanted q)) (onColour events c) c) Color.five)]
             <> [Element.el "select" ["mana-value", "deck-menu"] [Element.attr "aria-label" (Text.pack "Mana value"), Element.on "change" (onValue events)] (fmap (option chosenValue) valueChoices)]
             <> fmap (\k -> Element.el "button" (toggled (Set.member k (CardIndex.kinds q))) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if Set.member k (CardIndex.kinds q) then "true" else "false")), Element.on "click" (onKind events k)] [Element.string (show k)]) offered
       ]

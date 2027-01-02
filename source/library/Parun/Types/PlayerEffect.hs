@@ -16,6 +16,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.DamagePattern as DamagePattern
+import qualified Parun.Types.DrawPlace as DrawPlace
 import qualified Parun.Types.DrawReveal as DrawReveal
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
 import qualified Parun.Types.ExtraVotes as ExtraVotes
@@ -191,8 +192,8 @@ data PlayerEffect
     TurnOrderReversed
   | -- | CR 504.1 / 613.11: draws a card in the draw step of each player in this relation to them.
     DrawsDuringDrawSteps PlayerRelation.PlayerRelation
-  | -- | CR 121.1 / 613.11: this player draws the bottom card of their library rather than the top.
-    DrawsFromBottom
+  | -- | CR 121.1 / 613.11: where this player draws from, rather than the top of their library.
+    DrawsFrom DrawPlace.DrawPlace
   | -- | CR 603.6a / 603.2d / 613.11: how an event changes the triggering of their abilities.
     EntriesTrigger EntriesTrigger.EntriesTrigger
   | -- | CR 603.2d / 613.11: how triggered abilities of this player's matching objects trigger.

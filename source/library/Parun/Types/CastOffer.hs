@@ -50,6 +50,8 @@ data CastOffer = MkCastOffer
     -- | CR 601.2f: the generic mana the offered cast costs less, after every increase; 0 for none.
     reduction :: Natural.Natural,
     -- | CR 118.8 / 601.2f: the additional cost's mana, owed on every candidate (CR 118.9d).
-    additionalMana :: Maybe ManaCost.ManaCost
+    additionalMana :: Maybe ManaCost.ManaCost,
+    -- | CR 107.3b: X for a spell whose mana cost has {X}, cast at an alternative cost with none; Nothing for 0.
+    x :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)

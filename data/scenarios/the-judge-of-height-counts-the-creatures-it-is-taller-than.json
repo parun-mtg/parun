@@ -1,0 +1,144 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "The Judge of Height",
+            "label": "judge"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          },
+          {
+            "card": "Kami of Old Stone"
+          },
+          {
+            "card": "Air Elemental"
+          },
+          {
+            "card": "Sol Ring",
+            "tapped": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Giant Growth",
+            "label": "growth"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Jedit Ojanen"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 208.1, 202.3, 613.4c: The Judge of Height gets +1/+0 for each creature, whoever controls it, whose toughness plus mana value is less than its own",
+  "note": "The Judge is 11 tall. Air Elemental and Serra Angel are 9 and bob's Grizzly Bears 4. Not counted: the Judge itself; Alpha Tyrranax and Kami of Old Stone, 11 tall, the one with less toughness and the other with less mana value; Jedit Ojanen, 12 tall with less toughness. Sol Ring is no creature. Giant Growth makes the Judge 14 tall, above every other creature.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$judge",
+          "power": 3,
+          "toughness": 6
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$forest"
+          ],
+          "object": "$growth",
+          "targets": [
+            "$judge"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$judge",
+          "power": 9,
+          "toughness": 9
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

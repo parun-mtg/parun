@@ -223,7 +223,7 @@ quality =
       valued f = case f of
         Filter.Measures m -> Measures.measure m == Measure.ManaValue
         _ -> False
-      adjectives = fmap Filter.HasColor [minBound .. maxBound] <> [counted Comparison.AtLeast 2, counted Comparison.Exactly 1, Filter.And [], Filter.OfRelatedPlayer PlayerRelation.Opponent, Filter.Shares Trait.Color Anchor.Evaluated, Keyword.amongYours] <> types
+      adjectives = fmap Filter.HasColor Color.five <> [counted Comparison.AtLeast 2, counted Comparison.Exactly 1, Filter.And [], Filter.OfRelatedPlayer PlayerRelation.Opponent, Filter.Shares Trait.Color Anchor.Evaluated, Keyword.amongYours] <> types
    in Grammar.choice
         [ Grammar.spelled (Foldable.concatMap (\f -> fmap (\t -> (t, f)) (take 1 (Keyword.quality Text.empty f))) adjectives),
           Grammar.admitting (const valued) Noun.measured,

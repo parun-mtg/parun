@@ -119,7 +119,7 @@ further =
 symbol :: Grammar.Grammar s ManaSymbol.ManaSymbol
 symbol =
   let types = ManaType.Colorless : colours
-      colours = fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
+      colours = fmap ManaType.Colored Color.five
       hybrids = do
         a <- types
         b <- colours
@@ -697,7 +697,7 @@ component =
       lodging = Grammar.partial (const (Just attached)) (\f -> Monad.guard (f == attached) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) Reference.host
       attached = Filter.HasAttached Filter.IsSource
       -- Braid of Fire's cumulative upkeep.
-      types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
+      types = ManaType.Colorless : fmap ManaType.Colored Color.five
       producing, giving :: Grammar Component
       producing = Grammar.embed CostComponent.AddMana (\c -> case c of CostComponent.AddMana t -> Just t; _ -> Nothing) (Grammar.before "Add " (Grammar.spelled (fmap (\t -> (Cost.braced (Cost.manaType t), t)) types)))
       giving = Grammar.embed CostComponent.GainControl (\c -> case c of CostComponent.GainControl f -> Just f; _ -> Nothing) (Grammar.before "Gain control of " (articled Noun.Permanent))
@@ -719,7 +719,7 @@ component =
       amounting =
         Grammar.choice
           [ Grammar.partial (Just . (,) CardTally.ManaValue) (\(tally, n) -> Monad.guard (tally == CardTally.ManaValue) *> Just n) (Grammar.before "total mana value " (Grammar.after Grammar.digits " or greater")),
-            Grammar.partial (\(n, color) -> Just (CardTally.ManaSymbolsOf color, n)) (\(tally, n) -> case tally of CardTally.ManaSymbolsOf color -> Just (n, color); _ -> Nothing) (Grammar.both (Grammar.after Number.several " or more ") (Grammar.after (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])) " mana symbols among their mana costs"))
+            Grammar.partial (\(n, color) -> Just (CardTally.ManaSymbolsOf color, n)) (\(tally, n) -> case tally of CardTally.ManaSymbolsOf color -> Just (n, color); _ -> Nothing) (Grammar.both (Grammar.after Number.several " or more ") (Grammar.after (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) Color.five)) " mana symbols among their mana costs"))
           ]
       topping = CostComponent.MoveCardsFromHand MoveCardsFromHand.MkMoveCardsFromHand {MoveCardsFromHand.count = CostAmount.Fixed 1, MoveCardsFromHand.whichCards = Filter.And [], MoveCardsFromHand.destination = CostDestination.LibraryTop}
    in Grammar.choice
