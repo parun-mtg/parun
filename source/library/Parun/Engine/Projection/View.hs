@@ -14,6 +14,7 @@ import qualified Data.Functor.Const as Const
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Monoid as Monoid
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -33,6 +34,7 @@ import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Devotion as Devotion
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
@@ -356,6 +358,7 @@ printedHasAbility activated face trait = case trait of
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (Face.triggeredAbilities face)
   Just AbilityTrait.IsNotKeyword -> printedHasNonkeywordAbility face
   Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (Face.activatedAbilities face)
+  Just AbilityTrait.RollsDice -> Monoid.getAny (Mentions.faceNames Mentions.rollsDice (const mempty) face)
 
 -- CR 113.1a: does one of a printed face's own abilities carry this name? A
 -- regression fence, as printedHasAbility is. Count.keepNamedAbilities is the

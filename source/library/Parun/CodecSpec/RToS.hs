@@ -19,6 +19,7 @@ import qualified Parun.Codec.RemovalSpec
 import qualified Parun.Codec.RemoveCommanderDamageSpec
 import qualified Parun.Codec.RemoveCountersSpec
 import qualified Parun.Codec.RemoveFromCombatSpec
+import qualified Parun.Codec.RemoveFromGameSpec
 import qualified Parun.Codec.RemovePlayerCountersSpec
 import qualified Parun.Codec.RepeatIfSpec
 import qualified Parun.Codec.RepeatSpec
@@ -188,6 +189,7 @@ spec s = do
   Parun.Codec.RemovalIsSpec.spec s
   Parun.Codec.RemoveCommanderDamageSpec.spec s
   Parun.Codec.RemoveCountersSpec.spec s
+  Parun.Codec.RemoveFromGameSpec.spec s
   Parun.Codec.ReselectAttackSpec.spec s
   Parun.Codec.ReselectedAttackSpec.spec s
   Parun.Codec.RemoveFromCombatSpec.spec s

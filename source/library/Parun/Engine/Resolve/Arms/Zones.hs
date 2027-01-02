@@ -58,6 +58,7 @@ import qualified Parun.Engine.Plot as Plot
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Common as Common
@@ -193,6 +194,7 @@ import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RepeatPicks as RepeatPicks
@@ -689,7 +691,7 @@ putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free 
   placers <- State.gets (\gs -> Slots.playerRefPlayers resolution gs player)
   Foldable.for_ placers $ \placer -> Foldable.for_ (ListUtils.nubOrd named) $ \oid -> do
     gs <- State.get
-    picked <- Sticker.place optional placer oid kinds (Common.ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from)
+    picked <- Sticker.place False optional placer oid kinds (Common.ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from)
     Foldable.for_ picked (\placed -> Foldable.for_ bound (\slot -> State.modify' (Common.bindStickerSlot (Resolution.resolving resolution) slot placed)))
 
 -- CR 701.24a: randomize the named libraries, APNAP (CR 608.2f) and once per
@@ -969,6 +971,15 @@ removeCommanderDamage resolution (RemoveCommanderDamage.MkRemoveCommanderDamage 
   State.modify' $ \gs ->
     let identities = foldMap (\oid -> Commander.commandersWithLastKnown oid gs) (Slots.objectRefObjects resolution gs commanders)
      in Foldable.foldr (Commander.forgetDamage identities) gs (Slots.playerRefPlayers resolution gs from)
+
+-- Un-cards (Parun.Engine.Removal).
+removeFromGame :: Resolution.Resolution -> RemoveFromGame.RemoveFromGame -> Game.Type.Game ()
+removeFromGame resolution removal = case removal of
+  RemoveFromGame.Objects ref -> State.modify' (\gs -> Removal.removeObjects (Slots.objectRefObjects resolution gs ref) gs)
+  RemoveFromGame.ChosenName -> State.modify' (\gs -> Removal.ban (Set.fromList (Common.chosenNames resolution gs)) gs)
+  RemoveFromGame.FromSideboard whose count -> do
+    gs <- State.get
+    Foldable.for_ (Common.apnapPlayersOf whose resolution gs) (Removal.fromSideboard (Resolution.controller resolution) count)
 
 -- CR 702.143d. The payload's reduction is cashed against the exiled card's own
 -- mana cost once, as this effect resolves.
@@ -2326,6 +2337,16 @@ decreaseSpeed resolution d = do
             let slower p = p {Player.speed = fmap (\was -> Integer.toNaturalSaturating (max atLeast (toInteger was - n))) (Player.speed p)}
              in State.modify' (\g -> g {GameState.players = Map.adjust slower pid (GameState.players g)})
       _ -> pure ()
+
+-- Rainbow Dash's "20% cooler" and "reset your coolness" alike.
+setCoolness :: Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
+setCoolness resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
+  gs <- State.get
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+  Foldable.for_ (Slots.playerRefPlayers resolution gs ref) $ \pid ->
+    Foldable.for_ (Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity) $ \n ->
+      State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.coolness = Integer.toNaturalSaturating n}) pid (GameState.players g)})
 
 -- CR 701.21a: the players the slot names each sacrifice `quantity` permanents
 -- matching the filter, and EACH OF THEM chooses which.

@@ -15,15 +15,11 @@ data CausedAct
   | -- | CR 701.13: exiling an object.
     Exile
   | -- | CR 701.8: destroying a permanent.
-    --
-    -- Unprinted: an effect saying a spell or ability can't cause a player to
-    -- destroy, which no destruction reads; Parun.CardSpec's "or any
-    -- destruction" lint keeps it out of card data.
     Destroy
   | -- | CR 701.60a: giving a permanent the designation.
     --
     -- Unprinted: an effect saying a spell or ability can't cause a player to
-    -- give one, which nothing reads; Parun.CardSpec's lint for Destroy keeps it
-    -- out of card data.
+    -- give one, which nothing reads; Parun.CardSpec's "or any designation" lint
+    -- keeps it out of card data.
     Designate Designation.Designation
   deriving (Eq, Ord, Show)

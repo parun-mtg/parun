@@ -4,6 +4,7 @@ module Parun.Codec.Keyword where
 
 import qualified Control.Monad as Monad
 import qualified Data.Maybe as Maybe
+import qualified Parun.Codec.Augment as Augment
 import qualified Parun.Codec.Backup as Backup
 import qualified Parun.Codec.BeamMeUp as BeamMeUp
 import qualified Parun.Codec.CardName as CardName
@@ -260,7 +261,7 @@ codec =
       Arm.nullary "Bargain" Keyword.Bargain,
       Arm.payload "Craft" (Craft.codec codec) Keyword.Craft (\x -> case x of Keyword.Craft y -> Just y; _ -> Nothing),
       Arm.payload "Specialize" (Specialize.codec codec) Keyword.Specialize (\x -> case x of Keyword.Specialize y -> Just y; _ -> Nothing),
-      Arm.payload "Augment" (Cost.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
+      Arm.payload "Augment" (Augment.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
       Arm.payload "Motivate" (Cost.codec codec) Keyword.Motivate (\x -> case x of Keyword.Motivate y -> Just y; _ -> Nothing),
       Arm.payload "Ransom" (Cost.codec codec) Keyword.Ransom (\x -> case x of Keyword.Ransom y -> Just y; _ -> Nothing),
       Arm.nullary "Spree" Keyword.Spree,

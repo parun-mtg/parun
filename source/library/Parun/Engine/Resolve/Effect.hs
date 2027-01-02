@@ -296,7 +296,7 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice op
                 CastObligation.Mandatory -> pure OptionalDecision.Exercises
                 CastObligation.Optional -> Game.choose (Prompt.OfferedTokenCopy (Decide.deciderFor caster gs) caster copy name)
               Monad.when (decision == OptionalDecision.Exercises) (Foldable.for_ (Event.copiedTokenCard copy gs) mint)
-            mint card = Monad.void (Event.simultaneously (Event.together (Event.createTokens (settleWith runSubgame) caster (pure (card, Just (Event.copiedToken copy gs), 1)) Nothing TapState.Untapped Map.empty Nothing (Common.resolvingMarks resolving gs) False)))
+            mint card = Monad.void (Event.simultaneously (Event.together (Event.createTokens (settleWith runSubgame) caster (pure (card, Just (Event.copiedToken copy gs), 1)) Nothing TapState.Untapped Map.empty [] Nothing (Common.resolvingMarks resolving gs) False)))
          in if Foldable.any Card.isPermanentType types
               then token
               else Monad.when (Set.member CardType.Instant types || Set.member CardType.Sorcery types) (castAmong [copy])
@@ -791,9 +791,11 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.WinGame payload -> Zones.winGame resolution payload
   Effect.ResetCommanderTax payload -> Zones.resetCommanderTax resolution payload
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
+  Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
   Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload
+  Effect.SetCoolness payload -> Zones.setCoolness resolution payload
   Effect.DecreaseSpeed payload -> Zones.decreaseSpeed resolution payload
   Effect.PlayerSacrifices payload -> Zones.playerSacrifices (settleWith runSubgame) resolution payload
   Effect.Vote payload -> Zones.vote resolution payload

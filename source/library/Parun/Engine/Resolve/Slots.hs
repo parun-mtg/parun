@@ -334,6 +334,7 @@ import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -860,10 +861,15 @@ effectPlayerRefs effect = case effect of
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
+  Effect.RemoveFromGame x -> case x of
+    RemoveFromGame.Objects _ -> []
+    RemoveFromGame.ChosenName -> []
+    RemoveFromGame.FromSideboard ref _ -> [ref]
   Effect.DrawGame -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease ref _ _) -> [ref]
   Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _ _ _) -> [creator]
   Effect.Conjure x -> Conjure.conjurer x : Foldable.toList (Conjure.owner x)
@@ -1296,10 +1302,12 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
   Effect.RemoveCommanderDamage {} -> Map.empty
+  Effect.RemoveFromGame {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.DecreaseSpeed d -> quantitySlots (SpeedDecrease.quantity d)
   -- Create's slot is a DEFINITION. The token's printed P/T is defined by the
   -- creating effect (CR 111.3, tokenBoxQuantities), so it is a read.
@@ -2163,10 +2171,12 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
   Effect.RemoveCommanderDamage {} -> True
+  Effect.RemoveFromGame {} -> True
   Effect.DrawGame {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.DecreaseSpeed d -> Quantity.slotsAreExhaustive (SpeedDecrease.quantity d)
   -- CR 111.1's token is minted with empty bindings, so its card is literal text
   -- but for the P/T box the creating effect defines (CR 111.3).
@@ -2479,10 +2489,12 @@ hasRead wanted =
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
         Effect.RemoveCommanderDamage {} -> False
+        Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
         Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
+        Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
         Effect.DecreaseSpeed d -> Quantity.hasRead wanted (SpeedDecrease.quantity d)
         -- The token's printed P/T box is the creating effect's number too
         -- (tokenBoxQuantities).
@@ -2798,10 +2810,12 @@ boundSlots effect = case effect of
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
   Effect.RemoveCommanderDamage {} -> Set.empty
+  Effect.RemoveFromGame {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
   Effect.IncreaseSpeed {} -> Set.empty
+  Effect.SetCoolness {} -> Set.empty
   Effect.DecreaseSpeed {} -> Set.empty
   Effect.Replace (Replace.MkReplace _ _ _ _ re) -> foldMap boundSlots (replacementRowEffects re)
   Effect.SkipPhase {} -> Set.empty
@@ -4102,6 +4116,7 @@ foreseen effect = case effect of
   Effect.Guess {} -> Nothing
   Effect.Heal {} -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
+  Effect.SetCoolness {} -> Nothing
   Effect.ItBecomes {} -> Nothing
   Effect.JoinAttack {} -> Nothing
   Effect.LaterPayment {} -> Nothing
@@ -4199,6 +4214,7 @@ foreseen effect = case effect of
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.ResetModes -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made
