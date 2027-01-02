@@ -1,0 +1,509 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Duelists' Convocation International",
+      "oracleText": "When Duelists' Convocation International enters the battlefield, choose a 10-digit number at random and write it down.\nWhenever you play a land or cast a spell, if it shares a mana value with one or more uncrossed digits in the chosen number, cross out one of those digits and draw a card. Then if all ten digits are crossed out, you win the game.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEachNumber",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "MarkTracker",
+                              "value": {
+                                "place": {
+                                  "type": "Numbered",
+                                  "value": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "InSlot",
+                                        "value": "place"
+                                      },
+                                      "right": {
+                                        "type": "Literal",
+                                        "value": -1
+                                      }
+                                    }
+                                  }
+                                },
+                                "value": {
+                                  "type": "Literal",
+                                  "value": 0
+                                }
+                              }
+                            }
+                          ],
+                          "slot": "place",
+                          "upTo": {
+                            "type": "Literal",
+                            "value": 10
+                          }
+                        }
+                      },
+                      {
+                        "type": "ChooseNumber",
+                        "value": {
+                          "least": 1,
+                          "selection": "AtRandom",
+                          "slot": "digit",
+                          "upTo": {
+                            "type": "Literal",
+                            "value": 9
+                          }
+                        }
+                      },
+                      {
+                        "type": "MarkTracker",
+                        "value": {
+                          "place": {
+                            "type": "Numbered",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "digit"
+                            }
+                          },
+                          "value": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Tracked",
+                                "value": {
+                                  "type": "Numbered",
+                                  "value": {
+                                    "type": "InSlot",
+                                    "value": "digit"
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "ForEachNumber",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "ChooseNumber",
+                              "value": {
+                                "selection": "AtRandom",
+                                "slot": "digit",
+                                "upTo": {
+                                  "type": "Literal",
+                                  "value": 9
+                                }
+                              }
+                            },
+                            {
+                              "type": "MarkTracker",
+                              "value": {
+                                "place": {
+                                  "type": "Numbered",
+                                  "value": {
+                                    "type": "InSlot",
+                                    "value": "digit"
+                                  }
+                                },
+                                "value": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Tracked",
+                                      "value": {
+                                        "type": "Numbered",
+                                        "value": {
+                                          "type": "InSlot",
+                                          "value": "digit"
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "slot": "place",
+                          "upTo": {
+                            "type": "Literal",
+                            "value": 9
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "PlayerPlaysLand",
+                "value": {
+                  "filter": {
+                    "type": "And",
+                    "value": []
+                  },
+                  "player": "You"
+                }
+              },
+              {
+                "type": "SpellCast",
+                "value": {
+                  "scope": {
+                    "type": "PlayersTurn",
+                    "value": {
+                      "type": "Relative",
+                      "value": "AnyPlayer"
+                    }
+                  },
+                  "spell": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Tracked",
+                "value": {
+                  "type": "Numbered",
+                  "value": {
+                    "type": "Count",
+                    "value": {
+                      "aggregation": {
+                        "type": "Total",
+                        "value": {
+                          "type": "Measure",
+                          "value": "ManaValue"
+                        }
+                      },
+                      "filter": {
+                        "type": "IsBound",
+                        "value": "thatSpell"
+                      },
+                      "scope": {
+                        "type": "OverBound",
+                        "value": "thatSpell"
+                      }
+                    }
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MarkTracker",
+                        "value": {
+                          "place": {
+                            "type": "Numbered",
+                            "value": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Total",
+                                  "value": {
+                                    "type": "Measure",
+                                    "value": "ManaValue"
+                                  }
+                                },
+                                "filter": {
+                                  "type": "IsBound",
+                                  "value": "thatSpell"
+                                },
+                                "scope": {
+                                  "type": "OverBound",
+                                  "value": "thatSpell"
+                                }
+                              }
+                            }
+                          },
+                          "value": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Tracked",
+                                "value": {
+                                  "type": "Numbered",
+                                  "value": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Total",
+                                        "value": {
+                                          "type": "Measure",
+                                          "value": "ManaValue"
+                                        }
+                                      },
+                                      "filter": {
+                                        "type": "IsBound",
+                                        "value": "thatSpell"
+                                      },
+                                      "scope": {
+                                        "type": "OverBound",
+                                        "value": "thatSpell"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "Literal",
+                                "value": -1
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measured": {
+                          "type": "Plus",
+                          "value": {
+                            "left": {
+                              "type": "Tracked",
+                              "value": {
+                                "type": "Numbered",
+                                "value": {
+                                  "type": "Literal",
+                                  "value": 0
+                                }
+                              }
+                            },
+                            "right": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "Tracked",
+                                  "value": {
+                                    "type": "Numbered",
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Tracked",
+                                      "value": {
+                                        "type": "Numbered",
+                                        "value": {
+                                          "type": "Literal",
+                                          "value": 2
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Plus",
+                                      "value": {
+                                        "left": {
+                                          "type": "Tracked",
+                                          "value": {
+                                            "type": "Numbered",
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 3
+                                            }
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "Plus",
+                                          "value": {
+                                            "left": {
+                                              "type": "Tracked",
+                                              "value": {
+                                                "type": "Numbered",
+                                                "value": {
+                                                  "type": "Literal",
+                                                  "value": 4
+                                                }
+                                              }
+                                            },
+                                            "right": {
+                                              "type": "Plus",
+                                              "value": {
+                                                "left": {
+                                                  "type": "Tracked",
+                                                  "value": {
+                                                    "type": "Numbered",
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 5
+                                                    }
+                                                  }
+                                                },
+                                                "right": {
+                                                  "type": "Plus",
+                                                  "value": {
+                                                    "left": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 6
+                                                        }
+                                                      }
+                                                    },
+                                                    "right": {
+                                                      "type": "Plus",
+                                                      "value": {
+                                                        "left": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 7
+                                                            }
+                                                          }
+                                                        },
+                                                        "right": {
+                                                          "type": "Plus",
+                                                          "value": {
+                                                            "left": {
+                                                              "type": "Tracked",
+                                                              "value": {
+                                                                "type": "Numbered",
+                                                                "value": {
+                                                                  "type": "Literal",
+                                                                  "value": 8
+                                                                }
+                                                              }
+                                                            },
+                                                            "right": {
+                                                              "type": "Tracked",
+                                                              "value": {
+                                                                "type": "Numbered",
+                                                                "value": {
+                                                                  "type": "Literal",
+                                                                  "value": 9
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 0
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "WinGame",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

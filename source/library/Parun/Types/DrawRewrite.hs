@@ -9,13 +9,14 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 614.1a / 614.11: how a replacement rewrites a would-draw-a-card event.
 -- The replaced draw does not happen (CR 614.6), so CR 121.4's draw from an
 -- empty library is never attempted. OthersMayPayLife leaves it standing when
--- nobody pays.
+-- nobody pays, and UnlessPays when the drawer does.
 data DrawRewrite effect
   = -- | CR 614.1a: the player who would have drawn, never the row's controller, gains this life.
     GainLife Natural.Natural
@@ -27,6 +28,8 @@ data DrawRewrite effect
     YouDraw
   | -- | CR 101.4: reveal it; others may pay N life to put it in the graveyard, else it is drawn.
     OthersMayPayLife Natural.Natural
+  | -- | CR 614.10: the would-be drawer may pay this mana, or skips the draw.
+    UnlessPays ManaCost.ManaCost
   | -- | CR 614.6 / 104.3e: move a card the Filter admits from the drawer's graveyard, or lose.
     FromGraveyardOrLose (Filter.Filter Keyword.Keyword) Zone.Zone
   | -- | CR 701.20a: may reveal to a land or nonland, the rest to the bottom as given (CR 401.4).

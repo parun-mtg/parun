@@ -497,7 +497,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantSearchLibraries CantSearchLibraries.MkCantSearchLibraries {CantSearchLibraries.library = PlayerScope.Related PlayerRelation.AnyPlayer, CantSearchLibraries.cause = PlayerScope.Related PlayerRelation.AnyPlayer})
+      (PlayerEffect.CantSearchLibraries CantSearchLibraries.MkCantSearchLibraries {CantSearchLibraries.library = PlayerScope.Related PlayerRelation.AnyPlayer, CantSearchLibraries.cause = PlayerScope.Related PlayerRelation.AnyPlayer, CantSearchLibraries.price = Nothing})
       " {\"type\":\"CantSearchLibraries\",\"value\":{\"library\":{\"type\":\"AnyPlayer\"},\"cause\":{\"type\":\"AnyPlayer\"}}} "
   -- CR 701.23f as Aven Mindcensor prints it, and the wire form
   -- data/cards/aven-mindcensor.json writes.

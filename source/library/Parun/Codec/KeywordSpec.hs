@@ -1826,6 +1826,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.Rebound
       " {\"type\":\"Rebound\"} "
+  Spec.it s "Bank" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Bank
+      " {\"type\":\"Bank\"} "
   -- CR 702.187b's payload is a whole Cost, Electro's Bolt's {1}{R}, and it must
   -- not share Flashback's tag: rule 702.187b gates its permission on the discard
   -- this turn and rule 702.34a on the card type, so the two answer differently.

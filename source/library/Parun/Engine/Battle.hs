@@ -219,7 +219,11 @@ designateProtector pc controller oid earlier = do
 -- ability's target map is fixed before its effect fold begins.
 siegeDefeat :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 siegeDefeat =
-  let -- CR 608.2g's cast during a resolution, with CR 712.8a's face rider and CR
+  let -- The choices made for the battle go with the cast, the two faces being
+      -- one card
+      -- (docs/decisions/whether-a-siege-cast-transformed-keeps-its-choices.md).
+      --
+      -- CR 608.2g's cast during a resolution, with CR 712.8a's face rider and CR
       -- 118.9's alternative cost. Both riders come from the OFFER, so nothing
       -- downstream learns that CR 310.12b is what wrote them.
       offer =
@@ -234,6 +238,7 @@ siegeDefeat =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = True,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }

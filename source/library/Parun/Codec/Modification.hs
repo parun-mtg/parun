@@ -168,6 +168,8 @@ codec abilityCodec =
           Arm.payload "TapsCounting" tapsCounting (uncurry Modification.TapsCounting) (\x -> case x of Modification.TapsCounting k n -> Just (k, n); _ -> Nothing),
           Arm.payload "Intensify" Quantity.codec Modification.Intensify (\x -> case x of Modification.Intensify y -> Just y; _ -> Nothing),
           Arm.payload "IncreaseCost" ManaCost.codec Modification.IncreaseCost (\x -> case x of Modification.IncreaseCost y -> Just y; _ -> Nothing),
+          Arm.payload "SetManaCost" ManaCost.codec Modification.SetManaCost (\x -> case x of Modification.SetManaCost y -> Just y; _ -> Nothing),
+          Arm.payload "SetManaValue" Common.natural Modification.SetManaValue (\x -> case x of Modification.SetManaValue y -> Just y; _ -> Nothing),
           Arm.nullary "LoyaltyIsToughness" Modification.LoyaltyIsToughness,
           Arm.nullary "ExchangeCounterBonuses" Modification.ExchangeCounterBonuses,
           Arm.payload "LethalDamage" LethalDamage.codec Modification.LethalDamage (\x -> case x of Modification.LethalDamage y -> Just y; _ -> Nothing),
@@ -233,6 +235,8 @@ tagOf x = case x of
   Modification.TapsCounting {} -> "TapsCounting"
   Modification.Intensify {} -> "Intensify"
   Modification.IncreaseCost {} -> "IncreaseCost"
+  Modification.SetManaCost {} -> "SetManaCost"
+  Modification.SetManaValue {} -> "SetManaValue"
   Modification.LoyaltyIsToughness {} -> "LoyaltyIsToughness"
   Modification.ExchangeCounterBonuses {} -> "ExchangeCounterBonuses"
   Modification.NotesExiled -> "NotesExiled"

@@ -17,7 +17,7 @@ subdirectory named for that spec.
   player `counters` (`[{ "key": "Energy", "value": 3 }]`), a
   `team` number (CR 808.1), a `range` of influence (CR 801.2a, default
   unlimited), `emperor` (CR 809.2), a `speed` (CR 702.179b, none unless
-  given), a `manaPool` of unrestricted mana one letter per unit (`"RRC"`, CR
+  given), the `gamesLost` of this match before this one (CR 100.6a, default 0), a `manaPool` of unrestricted mana one letter per unit (`"RRC"`, CR
   106.4) and
   `battlefield`, `hand`, `graveyard`, `library`, `exile`, `command` (CR
   408.1) and `ante` (CR 407) placements (a

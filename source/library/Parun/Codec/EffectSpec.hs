@@ -81,6 +81,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CombineAs as CombineAs
 import qualified Parun.Types.CommanderChange as CommanderChange
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -197,6 +198,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
+import qualified Parun.Types.MarkTracker as MarkTracker
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Mill as Mill
@@ -312,6 +314,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerChoice as TriggerChoice
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
@@ -1592,6 +1595,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.DrawGame
       " {\"type\":\"DrawGame\"} "
+  Spec.it s "WinnerWinsMatch" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Effect.WinnerWinsMatch
+      " {\"type\":\"WinnerWinsMatch\"} "
   Spec.it s "ReverseTurnOrder" $
     CommonSpec.assertJsonCodec
       s
@@ -1619,6 +1628,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -1656,6 +1666,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -2632,6 +2643,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Designate\",\"value\":{\"designation\":\"Suspected\",\"slot\":\"self\"}} "
   -- CR 717.2a's first half. Designate's shape with a number where that has a
   -- designation tag.
+  Spec.it s "MarkTracker" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Effect.MarkTracker (MarkTracker.MkMarkTracker (TrackerPlace.Worded (Text.pack "instant")) (Quantity.Literal 1)))
+      " {\"type\":\"MarkTracker\",\"value\":{\"place\":{\"type\":\"Worded\",\"value\":\"instant\"},\"value\":{\"type\":\"Literal\",\"value\":1}}} "
   Spec.it s "SetClassLevel" $
     CommonSpec.assertJsonCodec
       s
@@ -2679,8 +2696,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host")), Combine.origin = Nothing})
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host")), Combine.origin = Nothing, Combine.as = CombineAs.Augmenting})
       " {\"type\":\"Combine\",\"value\":{\"card\":{\"type\":\"InSlot\",\"value\":\"self\"},\"host\":{\"type\":\"InSlot\",\"value\":\"host\"}}} "
+  Spec.it s "Combine makes a back face" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.origin = Nothing, Combine.as = CombineAs.NightboundBack})
+      " {\"type\":\"Combine\",\"value\":{\"as\":\"NightboundBack\",\"card\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"host\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "BecomeProtector" $
     CommonSpec.assertJsonCodec
       s

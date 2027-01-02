@@ -4,6 +4,7 @@ module Parun.Types.GameSettings where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.Format as Format
@@ -48,7 +49,9 @@ data GameSettings = MkGameSettings
     -- | CR 100.2: the format the decks were built for; Nothing is no format's construction rules.
     format :: Maybe Format.Format,
     -- | CR 102.1: what each player is called, where the host says; an absent player has no name.
-    playerNames :: Map.Map PlayerId.PlayerId Text.Text
+    playerNames :: Map.Map PlayerId.PlayerId Text.Text,
+    -- | CR 100.6a: how many games of its match each player lost before this one.
+    losses :: Map.Map PlayerId.PlayerId Natural.Natural
   }
   deriving (Eq, Ord, Show)
 
@@ -72,5 +75,6 @@ plain =
       ante = False,
       singlePlanarDeck = False,
       format = Nothing,
-      playerNames = Map.empty
+      playerNames = Map.empty,
+      losses = Map.empty
     }

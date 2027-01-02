@@ -35,6 +35,8 @@ data OfferCast = MkOfferCast
     copied :: Bool,
     -- | CR 724.2: the resolving controller controls the caster while the spell cast resolves.
     controlWhileResolving :: Bool,
+    -- | CR 607.2d: the spell cast takes the choices the source's own abilities made, for a card's other face.
+    handingChoices :: Bool,
     -- | CR 601.2c: what the cast must target, Nothing for whatever its caster chooses.
     targeting :: Maybe ObjectRef.ObjectRef,
     -- | CR 400.7h: the slot for the spell cast, unbound if declined or reversed (CR 601.2e).

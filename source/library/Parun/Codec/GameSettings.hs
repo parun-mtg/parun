@@ -16,7 +16,8 @@ import qualified Parun.Types.GameSettings as GameSettings
 
 -- | An OBJECT and not a bare boolean: each further option of CR 800.2 is
 -- another field here. 'Fields.required' rather than a default, so no reader has
--- to guess which options are in play.
+-- to guess which options are in play. The losses are no option, and left out
+-- where there are none.
 codec :: Codec.Codec GameSettings.GameSettings
 codec =
   Fields.object $
@@ -37,3 +38,4 @@ codec =
       <*> Fields.required "format" (Common.maybe Format.codec) GameSettings.format
       -- Emitted only for a game whose host names its players.
       <*> Fields.defaulted "playerNames" Map.empty (Common.naturalMap PlayerId.codec Common.text) GameSettings.playerNames
+      <*> Fields.defaulted "losses" Map.empty (Common.multiset PlayerId.codec) GameSettings.losses

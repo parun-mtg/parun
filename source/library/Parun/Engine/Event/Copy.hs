@@ -9,6 +9,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -29,6 +30,8 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CopyDomain as CopyDomain
@@ -37,10 +40,12 @@ import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.Expiry as Expiry.Type
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -237,7 +242,26 @@ becomeCopyAs batch candidate asCopy oid = do
 -- CR 707.2 / 202.3b / 202.3c: the copiable values a copy takes off the object it
 -- copies, a permanent's or a spell's: `copiedAlone` over `facedSnapshot`.
 copiedSnapshot :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-copiedSnapshot src gs = copiedAlone (facedSnapshot src gs)
+copiedSnapshot src gs =
+  let object = Game.lookupObject src gs
+   in copiedFrom (fmap Object.source object) (object >>= Object.face) gs (facedSnapshot src gs)
+
+-- CR 202.3b: a copy of a back face has mana value 0, one with a mana cost of its
+-- own included, as a card that became a back face has (Werewhat); every other
+-- back face prints none, which `copiedAlone` reads. Asked of the values' names
+-- too, since a copy effect over the back face leaves none of its values.
+-- (data/scenarios/werewhat's a-clone-of-the-back-face-has-mana-value-0.json)
+copiedFrom :: Maybe Source.Source -> Maybe CardName.CardName -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+copiedFrom source face gs pc =
+  let backNames = do
+        Source.OfMeld meld <- source
+        Monad.guard (Game.sourceIsBacked (Source.OfMeld meld))
+        result <- Game.cardOfSource gs source
+        Monad.guard (Maybe.isJust face && face == fmap Face.name (Card.backFace result))
+        card <- Game.cardOfPrinting (ComponentCard.printing (NonEmpty.last (MeldSource.components meld))) gs
+        Just (fmap Face.name (Card.Type.faces card))
+      alone = copiedAlone pc
+   in if maybe False (Foldable.any (\name -> Set.member name (PC.names pc))) backNames then alone {PC.manaValue = Just 0} else alone
 
 -- CR 202.3a: these copiable values as something that copies them alone has
 -- them. With no mana cost its mana value is 0, a copy of a back face or of a
@@ -285,7 +309,7 @@ copiedReading src gs =
 -- resurrect an object that has left.
 copiedSnapshotWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 copiedSnapshotWithLastKnown oid gs = case Game.lastKnownOf oid gs of
-  Just lk -> copiedAlone (LastKnown.copiable lk)
+  Just lk -> copiedFrom (Just (LastKnown.source lk)) (LastKnown.face lk) gs (LastKnown.copiable lk)
   Nothing -> copiedSnapshot oid gs
 
 -- CR 707.1 / 707.8a: what a token copying this object is minted with,

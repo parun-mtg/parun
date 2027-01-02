@@ -18,6 +18,8 @@ data DrawR effect = MkDrawR
     exceptFirstInDrawStep :: Bool,
     -- | CR 614.1a: only the first draw each turn, one `exceptFirstInDrawStep` excepts not counting.
     firstEachTurn :: Bool,
+    -- | CR 121.1: skips a draw by a player who has drawn no card this turn.
+    exceptFirstEachTurn :: Bool,
     -- | CR 702.29a: the keyword family whose ability must cause the draw; Nothing admits any.
     sourceKeyword :: Maybe KeywordFamily.KeywordFamily,
     -- | CR 113.7: what the causing object's source must match, as last known; Nothing admits any.

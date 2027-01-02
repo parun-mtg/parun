@@ -68,6 +68,7 @@ import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Warp as Warp
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Again as Again
@@ -157,6 +158,7 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.Mana as Mana.Type
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.Modification as Modification
@@ -713,7 +715,7 @@ shuffle leftOut resolution ref = do
   Foldable.for_ (Common.apnapPlayersOf ref resolution gs) (Event.shuffleLibraryExcept leftOut)
 
 offerCastArm :: (Runner.Runner -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
-offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving targeting slot) = do
+offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving handingChoices targeting slot) = do
   -- Named here, so offerCast takes the objects and never the reference
   -- (CR 608.2g). Asked, since CR 608.2d's choice may name the card.
   named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolution chosen) ref
@@ -735,7 +737,7 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
       ability = Game.lookupObject (Resolution.resolving resolution) gs
       spent = maybe (Mana.Type.MkMana []) Object.manaSpent ability
       onX = Maybe.fromMaybe spent (ability >>= Object.manaSpentOnX)
-      affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Card.combined) (Game.cardOf oid board)
+      affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Projection.statedCost (Projection.project oid board) . Card.combined) (Game.cardOf oid board)
       -- CR 108.2: the offer is of a CARD, so a named copy of a spell
       -- (CR 112.1a) or of a card (CR 707.10a) is not offered
       -- (data/scenarios/guile/cr-707-10a-*). An id no longer live passes, for
@@ -767,6 +769,9 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
             offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )
   confining Nothing
+  -- The source's Own choices alone: a card that was a copy of the one that
+  -- chose has another face of its own.
+  Monad.when handingChoices (State.modify' (\g -> Foldable.foldr (Game.handChoices Acquisition.Own (Resolution.source resolution)) g spells))
   -- CR 400.7h: the rest of the effect names the spells.
   Common.bindObjects (Resolution.resolving resolution) slot spells
 
@@ -2290,6 +2295,12 @@ drawGame source controller = do
   gs <- State.get
   let drawn = Players.table (Plane.rangePerspective source controller gs) gs
   Departure.leaveGameTogether True Departure.Type.Drew (filter (\x -> Foldable.elem x drawn) (Game.apnapOrder gs))
+
+-- Snap Judgment: this game decides its match, for whoever files its result
+-- (Parun.Play.Series.noting). Nothing reads it in a game that is not one of a
+-- match.
+winnerWinsMatch :: Game.Type.Game ()
+winnerWinsMatch = State.modify' (\gs -> gs {GameState.match = (GameState.match gs) {MatchScope.decides = True}})
 
 -- CR 119.7 / 119.8: redistribute life totals, each new total being CR 119.5's
 -- gain or loss of the necessary amount. The roster is the players IN the game
