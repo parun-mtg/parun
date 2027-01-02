@@ -450,14 +450,17 @@ modified board resolution (ModifyTarget.MkModifyTarget duration modification ref
                   (_, objs) -> stored objs g m
                 stored objs g m =
                   let (ts, g1) = Game.freshTimestamp g
+                      boxes = Projection.movedTextBoxes (Resolution.source resolution) m objs g
                       eff =
                         ContinuousEffect.MkContinuousEffect
                           { ContinuousEffect.source = Resolution.source resolution,
                             ContinuousEffect.timestamp = ts,
                             ContinuousEffect.expiry = expiry,
                             ContinuousEffect.modification = m,
-                            ContinuousEffect.textBoxes = Projection.exchangedTextBoxes m objs g,
-                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (\(reach, f) -> reach (Common.liveClass resolution gs f)) live
+                            ContinuousEffect.textBoxes = boxes,
+                            -- CR 612.5: a steal affects the object it gives a
+                            -- text box to as well.
+                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.union (Set.fromList objs) (foldMap Map.keysSet boxes))) (\(reach, f) -> reach (Common.liveClass resolution gs f)) live
                           }
                    in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
                 -- CR 608.2h: a granted ability's AtGrant seats and objects are

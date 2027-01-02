@@ -159,7 +159,6 @@ section 6 says what is out of scope and why.
 | Disorienting Glower | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Distract the Hydra | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Dockbreacher | UNK | Not yet | An opponent's Treasures beyond the first each turn replaced by your drawing a card | #16705 |
-| Do-It-Yourself Seraph | ULST, UST | Not yet | The whole text box of each exiled card, not only its activated abilities | #16689 |
 | Domesticated Mammoth | CMB1, CMB2 | Not yet | Enters with a token attached, at the same time (its ruling) | #16663 |
 | Don't Try This at Home | UNF | Impossible | Its art |  |
 | Don't Worry About It | MB2 | Not yet | An Aura enchanting a card in a hand | #16673 |
@@ -357,7 +356,7 @@ section 6 says what is out of scope and why.
 | Lutri, Pauper Otter | MB2 | Impossible | The colors of expansion symbols, which its ruling tells apart from rarity |  |
 | Magic Designer | UNK | Not yet | Whether a card is a playtest card, which neither card data nor a filter records (Fear of the Unknown on #16714 wants the same) | #16727 |
 | Magic Word | UND, UST | Impossible | What a player says, does, knows or is |  |
-| Magical Hacker | UNH | Not yet | A text change of + to -, in abilities, loyalty costs and counters | #16682 |
+| Magical Hacker | UNH | Not yet | A text change of + to -: a mark on `PutCounters`, `ModifyPowerToughness` and the cards tokens are defined by, for a sign the card's text does not print (Adapt, a doubled power, a Role token), which a swap leaves alone, and an `AddLoyaltyToThis` that can hold the X of a [−X] turned [+X] | #16682 |
 | Magik, Illyana Rasputin // Darkchild, Demon Uncaged | MDD | Not yet | Its release: the set is not out yet |  |
 | Man of Measure | UNH | Impossible | What a player says, does, knows or is |  |
 | Mana Abundance | CMB1, CMB2 | Not yet | Mana a player would add goes to every player instead, restrictions and riders with it | #16678 |
@@ -440,7 +439,6 @@ section 6 says what is out of scope and why.
 | Penance Stare | MDD | Not yet | Its release: the set is not out yet |  |
 | Persecute Artist | UNH | Not yet | A card's artist | #16625 |
 | Phila, Unsealed | UNK | Impossible | Which team won one 2023 event |  |
-| Phoebe, Head of S.N.E.A.K. | ULST, UST | Not yet | Flavor text, and a text box moved for good from one creature to another | #16689 |
 | Phoenix Heart | PCEL | Impossible | What a player says, does, knows or is |  |
 | Phone a Friend | UNF | Impossible | People outside the game |  |
 | Photo Op | UNF | Impossible | People outside the game |  |

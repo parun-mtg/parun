@@ -41,6 +41,7 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TextBoxMove as TextBoxMove
 
 -- | Continuous-effect specifications, classified by layer. `ability` is always
 -- Parun.Types.GrantedAbility: naming it here would be a module cycle.
@@ -147,12 +148,14 @@ data Modification ability
   | ChangeWord ChangeWord.ChangeWord -- layer 3, CR 612
   | -- | Layer 3, CR 612.2: every colour word becomes the one chosen for this effect's source.
     ChosenColorWord
-  | -- | Layer 3, CR 613.1c / 612.5: the two objects affected exchange their text boxes.
+  | -- | Layer 3, CR 613.1c / 612.5: the objects affected exchange their text boxes, or lose them.
     --
-    -- One effect makes both rewrites, CR 611.2c having frozen the set at two
-    -- ids; ContinuousEffect.textBoxes holds what each side receives, taken as
-    -- it began.
-    ExchangeTextBoxes
+    -- One effect makes every rewrite, CR 611.2c having frozen the set;
+    -- ContinuousEffect.textBoxes holds what each object receives, taken as it
+    -- began.
+    MoveTextBoxes TextBoxMove.TextBoxMove
+  | -- | Layer 3, CR 613.1c: has the text box of each card exiled with the source beside its own.
+    HasExiledTextBoxes
   | -- | Layer 3, CR 613.1c / 612.7: also has the name of every card whose face matches the filter.
     AddNamesMatching (Filter.Filter Keyword.Keyword)
   | -- | Layer 3, CR 613.1c / 612.6: has the full text of the top card of a graveyard.

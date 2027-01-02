@@ -4494,7 +4494,8 @@ modificationChildren c modification = case modification of
   Modification.RemoveSupertype _ -> pure modification
   Modification.ChangeWord _ -> pure modification
   Modification.ChosenColorWord -> pure modification
-  Modification.ExchangeTextBoxes -> pure modification
+  Modification.MoveTextBoxes _ -> pure modification
+  Modification.HasExiledTextBoxes -> pure modification
   Modification.AddNamesMatching filter_ -> Modification.AddNamesMatching <$> modificationFilter c filter_
   Modification.HasFullText (FullText.MkFullText graveyard alsoHas) ->
     fmap Modification.HasFullText (FullText.MkFullText <$> modificationPlayer c graveyard <*> traverse (modificationAbility c) alsoHas)

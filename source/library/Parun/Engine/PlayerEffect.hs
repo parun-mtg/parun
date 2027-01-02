@@ -181,6 +181,7 @@ import qualified Parun.Types.TapForMana as TapForMana
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -281,6 +282,16 @@ playerAbilitiesOf carrier gs =
           -- halves against its OWN designations.
           Left printed -> foldMap Face.playerAbilities printed
 
+-- CR 613.7a: each player ability of `carrier`'s text with the timestamp of its
+-- effect, which for a text box gained beside its own is the gain's
+-- (Projection.addedTextBoxes), those abilities coming last.
+stampedPlayerAbilitiesOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> [PlayerStaticAbility.PlayerStaticAbility] -> [(Timestamp.Timestamp, PlayerStaticAbility.PlayerStaticAbility)]
+stampedPlayerAbilitiesOf carrier object gs abilities =
+  let full = Maybe.isJust (Projection.fullTextOf carrier gs)
+      own = Maybe.fromMaybe (Projection.staticTimestampOf carrier object gs) (Monad.mfilter (const full) (Projection.fullTextSince carrier gs))
+      gained = Foldable.concatMap (\(ts, box) -> ts <$ PC.playerAbilities (TextBox.text box)) (Projection.textBoxesStanding full carrier gs)
+   in zip (replicate (Foldable.length abilities - Foldable.length gained) own <> gained) abilities
+
 -- One object's rows, each ability stamped and read through `changes`,
 -- CR 612.1's word swap over the text it is printed in -- none for a
 -- granted one (CR 612.3). `controller` is the row's "you".
@@ -363,7 +374,8 @@ printedRows gs =
                     -- Computed HERE rather than hoisted beside anySetter above:
                     -- readerTextChanges folds the whole continuous-effect list.
                     let changes = Projection.readerTextChanges oid gs
-                        stamped = fmap ((,) (Projection.staticTimestampOf oid object gs)) kept
+                        stands ability = functionsIn oid gs ability && not (removed (PlayerStaticAbility.name ability) oid)
+                        stamped = filter (stands . snd) (stampedPlayerAbilitiesOf oid object gs (playerAbilitiesOf oid gs))
                      in rowsOf gs changes oid controller stamped
                   else []
       -- CR 613.1f / 613.10 / 613.11: the player abilities layer 6 GRANTED a

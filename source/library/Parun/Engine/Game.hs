@@ -2536,19 +2536,30 @@ acquisitionOf oid gs = case lookupObject oid gs of
       | otherwise -> Acquisition.Copied moved
     Nothing -> maybe (Object.acquisition obj) (Acquisition.Copied . copyRowTimestamp gs) (latestStoredCopy oid gs)
 
--- CR 612.5: the text box the latest exchange put on `oid` (CR 613.7), as that
--- exchange took it, with the exchange's timestamp. Stored effects alone, which
--- keeps this PROJECTION-FREE for Parun.Engine.Projection.View's ability-list
--- readers.
+-- CR 612.5: the text box the latest effect to replace `oid`'s put on it (CR
+-- 613.7), as that effect took it, with its timestamp. Stored effects alone,
+-- which keeps this PROJECTION-FREE for Parun.Engine.Projection.View's
+-- ability-list readers.
 textBoxOn :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Timestamp.Timestamp, TextBox.TextBox)
 textBoxOn oid gs =
-  let putOn eff = case ContinuousEffect.affected eff of
-        Affected.TheseObjects pair | Set.member oid pair -> fmap ((,) (ContinuousEffect.timestamp eff)) (Map.lookup oid =<< ContinuousEffect.textBoxes eff)
-        _ -> Nothing
-      later a b = if fst b > fst a then b else a
-   in case Maybe.mapMaybe putOn (StoredEffects.continuousEffects (GameState.stored gs)) of
+  let later a b = if fst b > fst a then b else a
+   in case filter (not . TextBox.beside . snd) (textBoxesPutOn oid gs) of
         [] -> Nothing
         first : rest -> Just (Foldable.foldl' later first rest)
+
+-- CR 613.7: the text boxes `oid` gained beside the one it has (textBoxOn),
+-- oldest first. One gained before its text box was replaced went with it.
+textBoxesBeside :: ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, TextBox.TextBox)]
+textBoxesBeside oid gs = case filter (TextBox.beside . snd) (textBoxesPutOn oid gs) of
+  [] -> []
+  gained -> List.sortOn fst (filter (\(ts, _) -> maybe True ((< ts) . fst) (textBoxOn oid gs)) gained)
+
+textBoxesPutOn :: ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, TextBox.TextBox)]
+textBoxesPutOn oid gs =
+  let putOn eff = case ContinuousEffect.affected eff of
+        Affected.TheseObjects held | Set.member oid held -> fmap ((,) (ContinuousEffect.timestamp eff)) (Map.lookup oid =<< ContinuousEffect.textBoxes eff)
+        _ -> Nothing
+   in Maybe.mapMaybe putOn (StoredEffects.continuousEffects (GameState.stored gs))
 
 -- CR 612.5: Nothing where `oid` carries its own text box.
 textBoxMovedAt :: ObjectId.ObjectId -> GameState.GameState -> Maybe Timestamp.Timestamp
