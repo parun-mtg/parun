@@ -49,6 +49,7 @@ import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeZones as ExchangeZones
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameEvent as GameEvent
@@ -1280,9 +1281,11 @@ movesLibraryCard effect = case effect of
   Effect.GainLife {} -> False
   Effect.ExchangeLifeTotals _ -> False
   Effect.ExchangeValues _ -> False
-  Effect.ExchangeZones x ->
-    let (one, other) = ZonePair.zones (ExchangeZones.zones x)
-     in one == Zone.Library || other == Zone.Library
+  Effect.ExchangeZones x -> case ExchangeZones.zones x of
+    ExchangedZones.Own pair ->
+      let (one, other) = ZonePair.zones pair
+       in one == Zone.Library || other == Zone.Library
+    ExchangedZones.EachWith _ -> True
   Effect.SetLifeTotal {} -> False
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False

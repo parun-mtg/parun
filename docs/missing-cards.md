@@ -317,7 +317,6 @@ section 6 says what is out of scope and why.
 | Mesa Chicken | UGL | Impossible | What a player says, does, knows or is |  |
 | Metagamer | CMB1, CMB2 | Impossible | The deck that won the latest major tournament |  |
 | Minnea, Planar Tourist | UNK | Impossible | Its art (a card's plane) |  |
-| Mirror Mirror | OLEP, UGL | Not yet | Two players exchange hands, libraries and graveyards | #16669 |
 | Miss Demeanor | UGL | Impossible | What a player says, does, knows or is |  |
 | Mistakes Were Made | UNF | Impossible | The players' surroundings or belongings |  |
 | Mobile Clone | UNF | Impossible | A physical act or object |  |

@@ -222,9 +222,8 @@ data View = MkView
     -- also for a CR 202.1b land. Not recoverable from the value.
     manaCost :: Maybe ManaCost.ManaCost,
     controller :: Maybe PlayerId.PlayerId,
-    -- CR 108.3 / 111.2: the candidate's OWNER, off Object.owner, which only CR
-    -- 407.3's ante cards rewrite (Game.setOwner), so no projection is
-    -- consulted.
+    -- CR 108.3 / 111.2: the candidate's OWNER, off Object.owner, which only
+    -- Game.setOwner rewrites, so no projection is consulted.
     --
     -- An object view answers it in every zone, where CR 108.4 gives a card
     -- outside the battlefield and the stack no controller. An event snapshot

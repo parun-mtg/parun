@@ -5846,6 +5846,13 @@ exchangeSides resolution sides gs =
         -- (docs/decisions/whether-cultural-exchanges-unequal-groups-exchange.md).
         ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
           (,) <$> group (named one) <*> group (named two)
+        -- A side with no permanent is still one, as an empty zone is
+        -- (docs/decisions/whether-an-exchange-of-all-permanents-needs-some-on-each-side.md).
+        ControlSides.AllWithController slot -> case Slots.legalOne slot (Resolution.legal resolution) of
+          Just (Recipient.ToPlayer other) ->
+            let whole pid = (Projection.controls pid gs, pid)
+             in Just (whole (Resolution.controller resolution), whole other)
+          _ -> Nothing
       -- CR 101.2 / 701.12a: a side the other side's controller can't gain
       -- control of leaves the exchange incomplete.
       barred (oids, _) (_, to) = not (Set.null (ObjectRestriction.uncontrollable to oids gs))

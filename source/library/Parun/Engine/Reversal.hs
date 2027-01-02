@@ -172,6 +172,7 @@ withoutAnnouncement before entry between closed =
         outsideObjects <- mapOf GameState.outsideObjects
         broughtIn <- seqOf GameState.broughtIn
         departedCards <- mapOf GameState.departedCards
+        loanedCards <- mapOf GameState.loanedCards
         manaPool <- pools (GameState.manaPool before) (GameState.manaPool entry) (GameState.manaPool closed)
         combat <- combatWith (TurnRegisters.combat (GameState.turn before)) (TurnRegisters.combat (GameState.turn entry)) (TurnRegisters.combat (GameState.turn closed))
         loggedEvents <- rebaseCounters before entry . Event.restampLifeChanges . withoutIdleTaps =<< eventsOf (TurnRegisters.events . GameState.turn)
@@ -459,6 +460,7 @@ withoutAnnouncement before entry between closed =
               GameState.outsideObjects = outsideObjects,
               GameState.broughtIn = broughtIn,
               GameState.departedCards = departedCards,
+              GameState.loanedCards = loanedCards,
               GameState.manaPool = manaPool,
               GameState.scratch =
                 Scratch.MkScratch

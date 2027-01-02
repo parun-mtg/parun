@@ -64,7 +64,10 @@
                         "type": "Relative",
                         "value": "You"
                       },
-                      "zones": "HandAndGraveyard"
+                      "zones": {
+                        "type": "Own",
+                        "value": "HandAndGraveyard"
+                      }
                     }
                   }
                 ]

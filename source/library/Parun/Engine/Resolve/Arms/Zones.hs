@@ -21,6 +21,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -116,6 +117,7 @@ import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.ExiledCopy as ExiledCopy
@@ -508,24 +510,41 @@ seeks ref = case ref of
   ObjectRef.AllOf refs -> Foldable.all seeks refs
   _ -> False
 
--- CR 701.12d / 701.12f: every named player's two zones swap their cards. One
--- CR 608.2f event over every card, each direction read off the same pre-move
--- board, so a card that just arrived is never sent back. No CR 701.12e hand-off
--- to make: none of these zones holds a permanent.
+-- CR 701.12d / 701.12f: every named player's two zones swap their cards, or the
+-- player's three per-player zones swap with the other's. One CR 608.2f event
+-- over every card, each direction read off the same pre-move board, so a card
+-- that just arrived is never sent back. No CR 701.12e hand-off to make: none of
+-- these zones holds a permanent.
 --
--- Cards entering a library go to its default end in the order read, unasked:
--- every printing shuffles that library at once (Scryfall o:"exchange your"
--- -o:"life total" -o:control, 2026-09-26).
+-- Within one player, cards entering a library go to its default end in the order
+-- read, unasked: every printing shuffles that library at once (Scryfall
+-- o:"exchange your" -o:"life total" -o:control, 2026-09-26).
+--
+-- Between two, each becomes the owner of what they are given for the rest of the
+-- game (Ante.lend), so CR 400.3 sends each card to the other's zone, and neither
+-- library changes its order (Everythingamajig's rulings; the scenarios named
+-- mirror-mirror-*). Every card of a library leaves it, so those joining its
+-- bottom in order keep theirs. An exchange with oneself does nothing.
 exchangeZones :: Settle.Settle -> Resolution.Resolution -> ExchangeZones.ExchangeZones -> Game.Type.Game ()
-exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
+exchangeZones settle resolution (ExchangeZones.MkExchangeZones player exchanged) = do
   before <- State.get
-  let (one, other) = ZonePair.zones pair
-      exchanging = Common.apnapPlayersOf player resolution before
-      moves =
-        Foldable.concatMap
-          (\pid -> fmap (\oid -> (oid, other)) (Game.zoneMembers one pid before) <> fmap (\oid -> (oid, one)) (Game.zoneMembers other pid before))
-          exchanging
-  Monad.void (Event.changeZonesTogether settle moves)
+  let named = Common.apnapPlayersOf player resolution before
+  case exchanged of
+    ExchangedZones.Own pair ->
+      let (one, other) = ZonePair.zones pair
+          moves pid = fmap (\oid -> (oid, other)) (Game.zoneMembers one pid before) <> fmap (\oid -> (oid, one)) (Game.zoneMembers other pid before)
+       in Monad.void (Event.changeZonesTogether settle (Foldable.concatMap moves named))
+    ExchangedZones.EachWith with -> case (named, Slots.playerRefPlayers resolution before with) of
+      ([this], [that])
+        | this /= that -> do
+            let given = do
+                  (from, to) <- [(this, that), (that, this)]
+                  zone <- [Zone.Hand, Zone.Library, Zone.Graveyard]
+                  oid <- Game.zoneMembers zone from before
+                  pure (oid, zone, to)
+            State.modify' (\gs -> Foldable.foldl' (\g (oid, _, to) -> Ante.lend oid to g) gs given)
+            Monad.void (Event.changeZonesTogether settle (fmap (\(oid, zone, _) -> (oid, zone)) given))
+      _ -> pure ()
 
 -- CR 701.12d: the one card each ref names exchange zones. `other` is asked only
 -- once `one` has named a card `exchangeable` admits, so a source that has left

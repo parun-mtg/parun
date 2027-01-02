@@ -143,6 +143,7 @@ import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.ExtraPhase as ExtraPhase
@@ -1014,8 +1015,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ExchangeZones (ExchangeZones.MkExchangeZones (PlayerRef.Relative PlayerRelation.You) ZonePair.HandAndGraveyard))
-      " {\"type\":\"ExchangeZones\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"zones\":\"HandAndGraveyard\"}} "
+      (Effect.ExchangeZones (ExchangeZones.MkExchangeZones (PlayerRef.Relative PlayerRelation.You) (ExchangedZones.Own ZonePair.HandAndGraveyard)))
+      " {\"type\":\"ExchangeZones\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"zones\":{\"type\":\"Own\",\"value\":\"HandAndGraveyard\"}}} "
   Spec.it s "SetLifeTotal" $
     CommonSpec.assertJsonCodec
       s
