@@ -103,15 +103,16 @@ arrangeOwn pid dest components =
 -- A land play (CarryOver.Played) runs `reenter` alone, for a play permission's
 -- "each land played this way enters tapped".
 carryOver :: CarryOver.CarryOver -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
-carryOver carrying oldId newId = case carrying of
-  CarryOver.NotCarried -> pure ()
-  CarryOver.Played ->
-    State.modify' $ \gs ->
-      gs {GameState.stored = (GameState.stored gs) {StoredEffects.replacements = fmap (reenter oldId newId) (StoredEffects.replacements (GameState.stored gs))}}
-  CarryOver.Carried ->
-    State.modify' $ \gs ->
-      let referred = recast oldId newId (referTo oldId newId gs)
-       in referred {GameState.stored = (GameState.stored referred) {StoredEffects.replacements = fmap (reenter oldId newId) (StoredEffects.replacements (GameState.stored referred))}}
+carryOver carrying oldId newId =
+  let played gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.replacements = fmap (reenter oldId newId) (StoredEffects.replacements (GameState.stored gs))}}
+   in case carrying of
+        CarryOver.NotCarried -> pure ()
+        CarryOver.Played -> State.modify' played
+        CarryOver.PlayedAsCopy -> State.modify' played
+        CarryOver.Carried ->
+          State.modify' $ \gs ->
+            let referred = recast oldId newId (referTo oldId newId gs)
+             in referred {GameState.stored = (GameState.stored referred) {StoredEffects.replacements = fmap (reenter oldId newId) (StoredEffects.replacements (GameState.stored referred))}}
 
 -- carryOver's CR 400.7d half, the board the spell became cast on (Orator of
 -- Ojutai's and Scaleguard Sentinels' scenarios under data/scenarios).

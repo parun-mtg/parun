@@ -67137,7 +67137,8 @@
       "1F": {"card":"Arcane Signet","rarity":"rare","year":2023},
       "1F★": {"card":"Arcane Signet","rarity":"rare"},
       "1P": {"card":"Arcane Signet","rarity":"rare","watermark":"wotc","marks":"o","year":2023},
-      "2": {"card":"Lotus Petal","rarity":"mythic","marks":"f","year":2023}
+      "2": {"card":"Lotus Petal","rarity":"mythic","marks":"f","year":2023},
+      "1★": {"card":"Richard Garfield, Ph.D.","rarity":"rare","border":"silver","marks":"fr"}
     },
     "P30T": {
       "1": {"card":"Destroy Evil","rarity":"rare","marks":"l"},
@@ -105928,6 +105929,7 @@
       "39": {"card":"Old Fogey","rarity":"rare","border":"silver","marks":"fo"},
       "52": {"card":"Phoebe, Head of S.N.E.A.K.","rarity":"mythic","border":"silver","watermark":"agentsofsneak","marks":"fr"},
       "40": {"card":"Pippa, Duchess of Dice","rarity":"rare","border":"silver","marks":"fr"},
+      "17": {"card":"Richard Garfield, Ph.D.","rarity":"rare","border":"silver","marks":"fr"},
       "7": {"card":"Rules Lawyer","rarity":"rare","border":"silver","watermark":"orderofthewidget","marks":"r"},
       "8": {"card":"Staying Power","rarity":"rare","border":"silver","marks":"f"},
       "30": {"card":"Steamflogger of the Month","rarity":"rare","border":"silver","watermark":"goblinexplosioneers","marks":"fr"},
@@ -106232,6 +106234,7 @@
       "87": {"card":"Plains"},
       "88": {"card":"Plains"},
       "43": {"card":"Poultrygeist","border":"silver","marks":"f"},
+      "26": {"card":"Richard Garfield, Ph.D.","rarity":"rare","border":"silver","marks":"fr"},
       "82": {"card":"Rock Lobster","border":"silver","marks":"f"},
       "83": {"card":"Scissors Lizard","border":"silver","marks":"f"},
       "56": {"card":"Six-y Beast","rarity":"uncommon","border":"silver","marks":"f"},
@@ -106720,6 +106723,8 @@
       "136": {"card":"Plains"},
       "119": {"card":"Rare-B-Gone","rarity":"rare","border":"silver","marks":"f"},
       "108": {"card":"Remodel","border":"silver","marks":"f"},
+      "44": {"card":"Richard Garfield, Ph.D.","rarity":"rare","border":"silver","marks":"fr"},
+      "44★": {"card":"Richard Garfield, Ph.D.","rarity":"rare","border":"silver","marks":"fr"},
       "111": {"card":"S.N.O.T.","border":"silver","marks":"r"},
       "109": {"card":"Shoe Tree","border":"silver","marks":"f"},
       "109★": {"card":"Shoe Tree","border":"silver","watermark":"flavor","marks":"f"},
@@ -106836,6 +106841,7 @@
       "20230914": {"card":"Force of Rowan","rarity":"rare","marks":"p"},
       "20230241": {"card":"Forestfolk","rarity":"rare","marks":"p"},
       "20230702": {"card":"Form of the Stax Player","rarity":"rare","marks":"rp"},
+      "20241010": {"card":"Fourth Stage of Magic Design","rarity":"rare","marks":"rp","year":2024},
       "20250809": {"card":"Frie, Displaced in Time","rarity":"rare","marks":"p","year":2025},
       "20230917": {"card":"Garruk's Lost Wolf // Hey, Has Anyone Seen Garruk?","marks":"rp"},
       "20230703": {"card":"Gather, the Townsfolk (Unknown Event)","rarity":"uncommon","marks":"p"},

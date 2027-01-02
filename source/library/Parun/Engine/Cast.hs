@@ -9,6 +9,7 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -96,6 +97,7 @@ import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Condition as Condition.Type
@@ -159,6 +161,7 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OfferedCast as OfferedCast
@@ -185,6 +188,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
@@ -192,6 +196,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
+import qualified Parun.Types.Response as Response
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.Scratch as Scratch
@@ -2758,22 +2763,138 @@ castSpell perform = castSpellWith perform CastDoor.InWindow
 castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
 castSpellWith perform door pid oid name facing = do
   lying <- State.get
-  let attempt face failed = do
-        ((), answered) <- Replay.recording (castSpellOnce perform door pid oid face facing)
-        gs <- State.get
-        let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs)) || Map.member (oid, Nothing) (Bookkeeping.drawnTargets (GameState.bookkeeping gs))
-            reversed = Foldable.any ((/= Zone.Stack) . Object.zone) (Game.lookupObject oid gs)
-        Monad.when (drawn && reversed && Set.notMember answered failed) (attempt face (Set.insert answered failed))
-      asCopy = case door of
+  let asCopy = case door of
         CastDoor.InWindow -> Map.lookup name (castsAsCopy (PlayerEffect.applying pid lying) pid oid lying)
         _ -> Nothing
-      unstamped object = maybe object (\before -> object {Object.bindings = Object.bindings before}) (Game.lookupObject oid lying)
   case asCopy of
-    Nothing -> attempt name Set.empty
-    Just (face, pc) -> do
+    Nothing -> castSpellDrawing perform door pid oid name facing Set.empty
+    Just (face, pc) -> Monad.void (castSpellStamped perform pid oid face pc facing)
+
+-- castSpellWith's attempts at one cast, `failed` the answers that were reversed.
+castSpellDrawing :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Set.Set [Response.Response] -> Game.Type.Game ()
+castSpellDrawing perform door pid oid name facing failed = do
+  ((), answered) <- Replay.recording (castSpellOnce perform door pid oid name facing)
+  gs <- State.get
+  let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs)) || Map.member (oid, Nothing) (Bookkeeping.drawnTargets (GameState.bookkeeping gs))
+      reversed = Foldable.any ((/= Zone.Stack) . Object.zone) (Game.lookupObject oid gs)
+  Monad.when (drawn && reversed && Set.notMember answered failed) (castSpellDrawing perform door pid oid name facing (Set.insert answered failed))
+
+-- CR 601.3 / 707.2: cast `oid` in a window stamped with these values, as its
+-- face `face` then is. Whether the cast stood: a reversed one leaves the card
+-- its id (CR 734.1), and itself again.
+castSpellStamped :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> PC.ProjectedCharacteristics -> Facing.Facing -> Game.Type.Game Bool
+castSpellStamped perform pid oid face pc facing = do
+  lying <- State.get
+  let unstamped object = maybe object (\before -> object {Object.bindings = Object.bindings before}) (Game.lookupObject oid lying)
+  State.modify' (stampedAsCopy pc oid)
+  castSpellDrawing perform CastDoor.InWindow pid oid face facing Set.empty
+  State.modify' (\gs -> gs {GameState.objects = Map.adjust unstamped oid (GameState.objects gs)})
+  State.gets (Maybe.isNothing . Game.lookupObject oid)
+
+-- CR 201.4 / 601.3: the cards `pid` may offer to play as another they name now,
+-- each with the source of the permission, the permission, and what a name must
+-- meet: a card of the card's own mana cost, symbol for symbol (CR 202.1), other
+-- than the card itself and every card `pid` has chosen for that source. A card
+-- with no mana cost has no other (CR 202.1b).
+--
+-- The card must be one `pid` could play from where it lies
+-- (docs/decisions/which-cards-may-be-named-for-a-card-played-as-another.md).
+-- Whether any card named can be cast isn't asked: the pool is not in the game
+-- state, so castAsAnother reverses one that can't.
+namedCopyOffers :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, ObjectId.ObjectId, PlayAsCopy.PlayAsCopy, Filter.Type.Filter Keyword.Type.Keyword)]
+namedCopyOffers effects pid gs = do
+  let permissions = PlayerEffect.namedCopyPermissions effects pid gs
+  Monad.guard (not (Foldable.null permissions) && not (SplitSecond.inForce gs))
+  oid <- ListUtils.nubOrd (Foldable.concatMap (\zone -> zoneCandidates zone pid gs) castZones <> Game.standInsOf pid gs)
+  let faces = fmap Face.name (castableFacesFor oid gs)
+      opened name = inCastableZone pid oid name (asProposed oid name Facing.FaceUp gs)
+  Monad.guard (Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs) || Foldable.any opened faces)
+  let view = Projection.viewOfObject oid gs
+  Just cost <- [Filter.manaCost view]
+  (source, src, permission) <- permissions
+  Monad.guard (PlayerEffect.matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
+  let chosen = foldMap (Map.findWithDefault Set.empty pid) (Game.choiceWithLastKnown Chosen.Names (Game.acquisitionOf src gs) src gs)
+      refused = Set.unions [chosen, Filter.names view, Set.fromList faces]
+  pure (oid, src, permission, Filter.Type.And (PlayAsCopy.original permission : Filter.Type.HasManaCost cost : fmap (Filter.Type.Not . Filter.Type.HasName) (Set.toList refused)))
+
+-- CR 201.4 / 601.3 / 707.2: `pid` plays `oid` as the card they name under the
+-- permission of `src` (namedCopyOffers). A name whose card can't be cast, or
+-- played as a land, is an illegal action, reversed (CR 734.1): neither the name
+-- nor the permission's use is spent
+-- (fourth-stage-of-magic-design-casts-one-nonland-card-a-turn-as-another-of-its-mana-cost).
+castAsAnother :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
+castAsAnother perform pid oid src = do
+  offers <- State.gets (\gs -> namedCopyOffers (PlayerEffect.applying pid gs) pid gs)
+  let illegal = Game.noteUndoing pid Undoing.IllegalProposal
+  Foldable.for_ (Foldable.find (\(card, source, _, _) -> card == oid && source == src) offers) $ \(_, _, permission, restriction) -> do
+    named <- nameCopy pid src restriction
+    gs <- State.get
+    case named of
+      Nothing -> illegal
+      Just (name, printingId) -> do
+        let front = Event.outsideSnapshot pid printingId gs
+            half = Maybe.isJust (Game.stampHalfNamed name front)
+            -- CR 709.3b / 712.8b: only the face named is copied. A Room's door, an
+            -- Adventure and an Omen are among the front's own values; a split
+            -- card's are its halves combined (CR 709.4).
+            pc = if half || PC.names front == Set.singleton name then front else Event.outsideSnapshotOf pid name printingId gs
+            -- The card's own name for the other card's front, as in castsAsCopy.
+            face = if half then Just name else fmap (Face.name . Card.frontFace) (Game.cardOf oid gs)
+            land = PlayAsCopy.playedAs permission == PlayedAs.CardNamed && not half && Set.member CardType.Land (PC.cardTypes pc)
+        stood <-
+          if land
+            then playNamedLand perform pid oid pc
+            else maybe (pure False) (castNamed perform pid oid name pc) face
+        if stood
+          then State.modify' (PlayerEffect.spendNamedCopy pid src permission (Set.insert name (foldMap (Set.fromList . fmap Face.name . Foldable.toList . Card.Type.faces) (Game.cardOfPrinting printingId gs))))
+          else State.gets (Map.notMember pid . Bookkeeping.undone . GameState.bookkeeping) >>= \unnoted -> Monad.when unnoted illegal
+
+-- CR 201.4: the name castAsAnother asks for, and its card in the reference.
+-- Nothing where the reference has no such card left, which is asked first, a
+-- name being refused until it is legal (Parun.Interpreter.policingCardNames).
+nameCopy :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> Game.Type.Game (Maybe (CardName.CardName, PrintingId.PrintingId))
+nameCopy pid src restriction = do
+  names <- Game.ask (Prompt.ReferenceNames NameReading.Choosable restriction)
+  if Foldable.null names
+    then pure Nothing
+    else do
+      gs <- State.get
+      name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor pid gs) pid src restriction Seq.empty)
+      found <- Game.lookUpCard name
+      pure (if Foldable.elem name names then fmap ((,) name) found else Nothing)
+
+-- CR 601.3: castAsAnother's cast of `oid` stamped with these values, as its face
+-- `face` then is, where the cast is legal. Which facing is the caster's to
+-- choose where the card named may be cast face down (CR 702.37c, 702.168b).
+-- Whether the cast stood.
+castNamed :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> PC.ProjectedCharacteristics -> CardName.CardName -> Game.Type.Game Bool
+castNamed perform pid oid name pc face = do
+  gs <- State.get
+  let stamped = stampedAsCopy pc oid gs
+      MkProposalReads here _ _ = proposalReads pid oid (asProposed oid face Facing.FaceUp stamped)
+      legal facing = Foldable.elem face (fmap Face.name (castableFacesFor oid stamped)) && castableGiven Nothing Nothing pid oid face facing stamped
+  facing <- case filter legal (castFacings here) of
+    [] -> pure Nothing
+    [Facing.FaceUp] -> pure (Just Facing.FaceUp)
+    first : rest -> do
+      let offered = fmap ((,,) oid name) (first :| rest)
+      picked <- Game.choose (Prompt.ChooseOfferedCastSpell (Decide.deciderFor pid gs) pid offered)
+      pure (fmap (\(_, _, facing) -> facing) (Foldable.find (== picked) offered))
+  maybe (pure False) (castSpellStamped perform pid oid face pc) facing
+
+-- CR 305.1 / 707.2: castAsAnother's land play of `oid` stamped with these
+-- values, where it is legal. Whether it was made.
+--
+-- From the hand alone, where every card played as a land this way lies: a card
+-- with a mana cost is opened elsewhere as a spell.
+playNamedLand :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Game.Type.Game Bool
+playNamedLand perform pid oid pc = do
+  gs <- State.get
+  if PlayerEffect.landDropOpen (PlayerEffect.applying pid gs) pid gs && Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs) && landPlayableAsCopy pid oid gs pc
+    then Event.takingSpecialAction $ do
       State.modify' (stampedAsCopy pc oid)
-      attempt face Set.empty
-      State.modify' (\gs -> gs {GameState.objects = Map.adjust unstamped oid (GameState.objects gs)})
+      playLandAs perform gs Nothing True pid oid Nothing
+    else pure False
 
 castSpellOnce :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
 castSpellOnce perform door pid oid name facing = Event.announcing $ do
@@ -3094,12 +3215,15 @@ playedAsCopy offered pid oid = do
 -- Narrowed, not drawn among all and refused: CR 734.1 reverses a play CR 101.2
 -- forbids, so a retry ends where the narrowed draw does.
 playAsCopyCandidates :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
-playAsCopyCandidates effects pid oid gs =
-  let playable pc =
-        let stamped = stampedAsCopy pc oid gs
-            rows = PlayerEffect.applying pid stamped
-         in not (PlayerEffect.prohibitsPlayingLand rows pid oid stamped) && landTimingOk rows pid oid Nothing stamped && landPlayPayable Nothing pid oid Nothing stamped
-   in filter (playable . snd) (referenceCopies PlayedAs.LandAtRandom effects pid oid gs)
+playAsCopyCandidates effects pid oid gs = filter (landPlayableAsCopy pid oid gs . snd) (referenceCopies PlayedAs.LandAtRandom effects pid oid gs)
+
+-- CR 101.2 / 116.2a: could `pid` play `oid` as a land with these values now,
+-- given a land play to make?
+landPlayableAsCopy :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> Bool
+landPlayableAsCopy pid oid gs pc =
+  let stamped = stampedAsCopy pc oid gs
+      rows = PlayerEffect.applying pid stamped
+   in not (PlayerEffect.prohibitsPlayingLand rows pid oid stamped) && landTimingOk rows pid oid Nothing stamped && landPlayPayable Nothing pid oid Nothing stamped
 
 -- CR 108.1 / 707.2: the reference cards `pid`'s play-as-copy permissions admit
 -- for `oid`, by name, each as the copiable values the copy takes: those
@@ -3125,7 +3249,7 @@ learnPlayAsCopyCards :: PlayerId.PlayerId -> Game.Type.Game ()
 learnPlayAsCopyCards pid = do
   gs <- State.get
   let effects = PlayerEffect.applying pid gs
-      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\(playedAs, oid) -> playAsCopyFilters playedAs effects pid oid gs) ((,) <$> [minBound .. maxBound] <*> Game.zoneMembers Zone.Hand pid gs)))
+      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\(playedAs, oid) -> playAsCopyFilters playedAs effects pid oid gs) ((,) <$> [PlayedAs.LandAtRandom, PlayedAs.SpellOfChoice] <*> Game.zoneMembers Zone.Hand pid gs)))
   Foldable.for_ unasked $ \predicate -> do
     names <- Game.ask (Prompt.ReferenceCards predicate Nothing Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)
@@ -3197,13 +3321,11 @@ playLandAs perform began offer asCopy pid oid mName = do
     moved <-
       if Map.member oid (GameState.outsideFinds before)
         then Event.playFromOutside settle pid oid mName
-        else Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Battlefield) {Relocation.under = Just pid, Relocation.shown = mName, Relocation.carrying = CarryOver.Played}
-    -- CR 707.2: the copy follows the card onto the battlefield. A move CR 616.1
-    -- cancelled left it in the hand, played as nothing, so it is no copy there.
-    Monad.when asCopy $
-      if Seq.null moved
-        then State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.delete Binding.copySource (Object.bindings o)}) oid (GameState.objects g)})
-        else State.modify' (\g -> Foldable.foldr (carryCopyIntoSpell before oid) g moved)
+        else Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Battlefield) {Relocation.under = Just pid, Relocation.shown = mName, Relocation.carrying = if asCopy then CarryOver.PlayedAsCopy else CarryOver.Played}
+    -- CR 707.2: the copy follows the card onto the battlefield
+    -- (CarryOver.PlayedAsCopy). A move CR 616.1 cancelled left it in the hand, played as nothing, so it is no copy there.
+    Monad.when (asCopy && Seq.null moved) $
+      State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.delete Binding.copySource (Object.bindings o)}) oid (GameState.objects g)})
     -- CR 614.3: the row watched this one entry, so one the entry left unapplied
     -- (a CR 614.6 redirect, PayToEnter's CR 614.1a graveyard) goes with it.
     Foldable.for_ entryRow $ \ts ->
