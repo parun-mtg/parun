@@ -1,5 +1,6 @@
 {
   "description": "CR 601.3 / 707.2 under The Colossal Dreadmaw a Gray Ogre card is cast for {4}{G}{G} as a 6/6 Colossal Dreadmaw with trample",
+  "note": "The Colossal Dreadmaw card in hand would be the same spell cast either way, so it is offered once.",
   "board": {
     "seats": [
       {
@@ -14,7 +15,8 @@
           {"card": "Forest", "label": "f6"}
         ],
         "hand": [
-          {"card": "Gray Ogre", "label": "ogre"}
+          {"card": "Gray Ogre", "label": "ogre"},
+          {"card": "Colossal Dreadmaw", "label": "real"}
         ],
         "library": [
           {"card": "Plains"},
@@ -37,6 +39,7 @@
     "step": "PrecombatMain"
   },
   "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "Cast $real", "Cast $ogre", "ActivateManaAbility $f1", "ActivateManaAbility $f2", "ActivateManaAbility $f3", "ActivateManaAbility $f4", "ActivateManaAbility $f5", "ActivateManaAbility $f6"]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ogre", "mana": ["$f1", "$f2", "$f3", "$f4", "$f5", "$f6"]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Gray Ogre", "names": ["Colossal Dreadmaw"]}}},
