@@ -1445,7 +1445,8 @@ cardObject oid pid printingId zone ts =
 -- (data/scenarios/ante/ante-timmerian-fiends-the-artifact-dies-under-its-old-owners-control.json).
 --
 -- Every card a permanent represents is theirs, one combined with another
--- player's host included.
+-- player's host included, and for good: one lent until the game ends
+-- (Parun.Engine.Ante.lend) is theirs after it too.
 setOwner :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 setOwner oid pid gs =
   let pinned obj
@@ -1454,7 +1455,16 @@ setOwner oid pid gs =
       disowned component = case component of
         MergeComponent.OfCard card -> MergeComponent.OfCard card {ComponentCard.owner = Nothing}
         _ -> component
-   in gs {GameState.objects = Map.adjust (\obj -> withComponents (Just . disowned) (pinned obj) {Object.owner = pid}) oid (GameState.objects gs)}
+      cards = foldMap identitiesOf (lookupObject oid gs)
+   in gs
+        { GameState.objects = Map.adjust (\obj -> withComponents (Just . disowned) (pinned obj) {Object.owner = pid}) oid (GameState.objects gs),
+          GameState.loanedCards = Map.withoutKeys (GameState.loanedCards gs) cards
+        }
+
+-- CR 108.3: every card an object is, by identity.
+identitiesOf :: Object.Object -> Set.Set CardIdentity.CardIdentity
+identitiesOf obj =
+  Set.fromList (Maybe.maybeToList (Object.identity obj) <> Maybe.mapMaybe (ComponentCard.identity Monad.<=< cardOfComponent) (Foldable.toList (componentsOf (Object.source obj))))
 
 -- Remove an object from the game: out of its zone AND the object table. No zone
 -- change happens; what the object leaves behind (its CR 608.2h record, its

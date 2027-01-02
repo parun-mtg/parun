@@ -306,6 +306,7 @@ import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
@@ -1464,7 +1465,7 @@ effectChildren c effect = case effect of
   Effect.ExchangeLifeTotals (LifeExchange.MkLifeExchange sides tally) -> fmap Effect.ExchangeLifeTotals (LifeExchange.MkLifeExchange <$> exchangeSidesChildren c sides <*> traverse (onSlot c) tally)
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) ->
     fmap Effect.ExchangeValues (ExchangeValues.MkExchangeValues <$> exchangedValueChildren c one <*> exchangedValueChildren c other <*> onDuration c duration)
-  Effect.ExchangeZones (ExchangeZones.MkExchangeZones who zones) -> fmap (\renamed -> Effect.ExchangeZones (ExchangeZones.MkExchangeZones renamed zones)) (onPlayer c who)
+  Effect.ExchangeZones (ExchangeZones.MkExchangeZones who zones) -> fmap Effect.ExchangeZones (ExchangeZones.MkExchangeZones <$> onPlayer c who <*> exchangedZonesChildren c zones)
   Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> fmap Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones <$> onObjectRef c one <*> onObjectRef c other)
   Effect.SetOwner (SetOwner.MkSetOwner who ref) -> fmap Effect.SetOwner (SetOwner.MkSetOwner <$> onPlayer c who <*> onObjectRef c ref)
   Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership one other) -> fmap Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership <$> onObjectRef c one <*> onObjectRef c other)
@@ -1959,11 +1960,18 @@ counterDestinationChildren :: (Applicative f) => EffectChildren card ability f -
 counterDestinationChildren c destination = case destination of
   CounterDestination.MkCounterDestination zone position only named -> CounterDestination.MkCounterDestination zone position <$> traverse (onFilter c) only <*> traverse (onSlot c) named
 
+-- | A zone exchange's zones: the player they may be exchanged with.
+exchangedZonesChildren :: (Applicative f) => EffectChildren card ability f -> ExchangedZones.ExchangedZones -> f ExchangedZones.ExchangedZones
+exchangedZonesChildren c zones = case zones of
+  ExchangedZones.Own _ -> pure zones
+  ExchangedZones.EachWith with -> fmap ExchangedZones.EachWith (onPlayer c with)
+
 -- | A control exchange's sides: the slots naming them (CR 701.12b).
 controlSidesChildren :: (Applicative f) => EffectChildren card ability f -> ControlSides.ControlSides -> f ControlSides.ControlSides
 controlSidesChildren c sides = case sides of
   ControlSides.WithinSlot named -> fmap ControlSides.WithinSlot (onSlot c named)
   ControlSides.WithSource named -> fmap ControlSides.WithSource (onSlot c named)
+  ControlSides.AllWithController named -> fmap ControlSides.AllWithController (onSlot c named)
   ControlSides.BetweenSlots (ControlSlots.MkControlSlots first second) -> fmap ControlSides.BetweenSlots (ControlSlots.MkControlSlots <$> onSlot c first <*> onSlot c second)
 
 -- | A restriction's creatures: a ref naming them, or a class (CR 611.2c).

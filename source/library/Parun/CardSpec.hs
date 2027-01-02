@@ -342,6 +342,7 @@ import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
@@ -717,7 +718,6 @@ import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
-import qualified Parun.Types.ZonePair as ZonePair
 
 -- Not red-specific despite its first callers: just the Maybe wrapper every
 -- printed mana cost needs (CR 202.1).
@@ -1124,7 +1124,7 @@ playerRefPositions =
         ("gain-life", Effect.GainLife (playerQuantity "gl"), [plantedPlayer "gl"]),
         ("set-life-total", Effect.SetLifeTotal (playerQuantity "sl"), [plantedPlayer "sl"]),
         ("exchange-values", Effect.ExchangeValues (ExchangeValues.MkExchangeValues (ExchangedValue.LifeTotal (plantedPlayer "xv-one")) (ExchangedValue.LifeTotal (plantedPlayer "xv-other")) Duration.Indefinite), [plantedPlayer "xv-one", plantedPlayer "xv-other"]),
-        ("exchange-zones", Effect.ExchangeZones (ExchangeZones.MkExchangeZones (plantedPlayer "xz") ZonePair.HandAndGraveyard), [plantedPlayer "xz"]),
+        ("exchange-zones", Effect.ExchangeZones (ExchangeZones.MkExchangeZones (plantedPlayer "xz") (ExchangedZones.EachWith (plantedPlayer "xw"))), [plantedPlayer "xz", plantedPlayer "xw"]),
         ("lose-game", Effect.LoseGame (plantedPlayer "lg"), [plantedPlayer "lg"]),
         ("win-game", Effect.WinGame (plantedPlayer "wg"), [plantedPlayer "wg"]),
         ("become-starting-player", Effect.BecomeStartingPlayer (plantedPlayer "bs"), [plantedPlayer "bs"]),
@@ -9164,8 +9164,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     caught "Stalking Stones" ChangeMode.Replace
     Spec.assertEqWith s "only the ruled exceptions" (Set.fromList (fmap (CardName.unwrap . S.nameOf . Printing.card . fst) (filter (Foldable.any typeChangeMisset . snd) pool))) ruled
   -- CR 407.3: only an ante card adds a card to the ante or changes a card's
-  -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a
-  -- MoveToZone into the ante has no player to check ownership against.
+  -- owner for good (ExchangedZones.EachWith's change ends with the game), and CR
+  -- 407.4 makes Effect.Ante the only road into the ante: a MoveToZone into the
+  -- ante has no player to check ownership against.
   Spec.it s "CR 407.3/407.4 only an ante-only card antes or changes an owner, and antes only through Effect.Ante" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let antes effect = case effect of

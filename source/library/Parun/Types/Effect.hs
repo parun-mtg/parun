@@ -260,7 +260,7 @@ data Effect card ability
     ExchangeLifeTotals LifeExchange.LifeExchange
   | -- | CR 701.12g: two numerical values each become the other's previous value.
     ExchangeValues ExchangeValues.ExchangeValues
-  | -- | CR 701.12d / 701.12f: the players named each exchange two of their own zones.
+  | -- | CR 701.12d / 701.12f: the players named each exchange the cards in some of their zones.
     ExchangeZones ExchangeZones.ExchangeZones
   | -- | CR 701.12d: the one card each ref names exchange zones.
     ExchangeCardZones ExchangeCardZones.ExchangeCardZones

@@ -194,6 +194,7 @@ import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
@@ -855,7 +856,10 @@ effectPlayerRefs effect = case effect of
   Effect.GainLife (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.ExchangeLifeTotals {} -> []
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) -> foldMap exchangedPlayerRefs [one, other] <> durationPlayerRefs duration
-  Effect.ExchangeZones x -> [ExchangeZones.player x]
+  Effect.ExchangeZones x ->
+    ExchangeZones.player x : case ExchangeZones.zones x of
+      ExchangedZones.Own _ -> []
+      ExchangedZones.EachWith with -> [with]
   Effect.ExchangeCardZones {} -> []
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.LoseGame ref -> [ref]
@@ -1135,6 +1139,7 @@ controlSidesSlots :: ControlSides.ControlSides -> Map.Map SlotName.SlotName Slot
 controlSidesSlots sides = case sides of
   ControlSides.WithinSlot slot -> Map.singleton slot SlotArity.Many
   ControlSides.WithSource slot -> Map.singleton slot SlotArity.One
+  ControlSides.AllWithController slot -> Map.singleton slot SlotArity.One
   ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) -> Map.fromList [(one, SlotArity.Many), (two, SlotArity.Many)]
 
 -- slotsOf over an instruction sequence that runs with `defined` already bound:
