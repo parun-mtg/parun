@@ -3226,6 +3226,7 @@ damageRewriteChildren c rewrite = case rewrite of
   DamageRewrite.RunEffects effects ifCant -> DamageRewrite.RunEffects <$> traverse (replacementEffect c) effects <*> traverse (replacementEffect c) ifCant
   DamageRewrite.TurnFaceUp -> pure rewrite
   DamageRewrite.AlsoToSourceController -> pure rewrite
+  DamageRewrite.AddDieRoll _ -> pure rewrite
   DamageRewrite.HealSourceFirst -> pure rewrite
 
 -- | What a draw replacement does (CR 614.1a).

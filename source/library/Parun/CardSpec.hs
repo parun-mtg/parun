@@ -2792,6 +2792,8 @@ reservedSlots =
         Binding.eventAmount,
         Binding.offeredDamage,
         Binding.rollTotal,
+        Binding.rolledFor,
+        Binding.rolledToVisit,
         Binding.thoseKinds,
         Binding.paidMana,
         Binding.preventedDamageSource,
@@ -5436,6 +5438,7 @@ damageRewriteFilters rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> []
   DamageRewrite.TurnFaceUp -> []
   DamageRewrite.AlsoToSourceController -> []
+  DamageRewrite.AddDieRoll _ -> []
   DamageRewrite.HealSourceFirst -> []
 
 -- CR 707.2: the permanent a copying token row names (Mirrormind Crown's

@@ -982,6 +982,7 @@ engineMintedDamage rewrite = case rewrite of
   -- it instead.
   DamageRewrite.TurnFaceUp -> True
   DamageRewrite.AlsoToSourceController -> True
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- The destruction half of the same question. CR 701.19a's regeneration IS printed
@@ -1244,6 +1245,7 @@ preventsDamage rewrite = case rewrite of
   -- Illusionary Mask's damage is dealt, to or from the face-up permanent.
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- The non-vacuity half of riderWithoutPreventionOffends' lint, isPhaseR's shape.

@@ -1195,6 +1195,7 @@ arrivalsIfRead matching delayed ability bindings =
         TriggerCondition.PermanentSacrificed {} -> slot == Binding.became
         TriggerCondition.AbilityActivated {} -> slot == Binding.became || slot == Binding.sacrificedPermanent
         TriggerCondition.Enters {} -> slot == Binding.attachedHost
+        TriggerCondition.PlayerRollsResult {} -> slot == Binding.rolledFor
         TriggerCondition.SpellCast {} -> slot == Binding.castSpellTargets || slot == Binding.sacrificedPermanent
         TriggerCondition.AnyOf conditions -> Foldable.all (unnamed slot) (filter (binds slot) conditions)
         TriggerCondition.CausedBy narrowed -> unnamed slot (CausedBy.condition narrowed)
@@ -1207,6 +1208,7 @@ arrivalsIfRead matching delayed ability bindings =
           [ (Binding.became, ifNamed Binding.became),
             (Binding.departedCard, ifNamed Binding.departedCard),
             (Binding.sacrificedPermanent, ifNamed Binding.sacrificedPermanent),
+            (Binding.rolledFor, ifNamed Binding.rolledFor),
             (Binding.attachedHost, Referent.hostReferredTo delayed (Right ability)),
             (Binding.castSpellTargets, Foldable.all (not . Foldable.null) described)
           ]

@@ -1641,7 +1641,7 @@ projectsLike taken now =
 -- reads it.
 readsLike :: GameState.GameState -> GameState.GameState -> Bool
 readsLike taken now =
-  let unscoped gs = (GameState.scratch gs) {Scratch.causing = Nothing, Scratch.arrivals = Nothing}
+  let unscoped gs = (GameState.scratch gs) {Scratch.causing = Nothing, Scratch.rollCause = Nothing, Scratch.arrivals = Nothing}
    in unscoped taken == unscoped now
         && StoredEffects.delayedTriggers (GameState.stored taken) == StoredEffects.delayedTriggers (GameState.stored now)
         && Game.stillPlaying taken == Game.stillPlaying now

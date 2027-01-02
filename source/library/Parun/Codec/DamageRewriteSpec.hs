@@ -114,6 +114,12 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.Scale (Scaling.Multiply 2))
       " {\"type\":\"Scale\",\"value\":{\"type\":\"Multiply\",\"value\":2}} "
+  Spec.it s "AddDieRoll" $
+    CommonSpec.assertCodec
+      s
+      (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (DamageRewrite.AddDieRoll 6)
+      " {\"type\":\"AddDieRoll\",\"value\":6} "
   -- CR 614.9's redirection. Baked by Resolve's RedirectDamage arm and never
   -- authored on a card -- card data cannot name an ObjectId -- so this codec is
   -- the replay path's, not a card's.
