@@ -462,7 +462,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 608.2g slotsOf finds the slot a cast offer's restriction reads" $ do
     let slot = SlotName.MkSlotName (Text.pack "bound")
         restriction = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.AmountInSlot slot))
-        offer = OfferCast.MkOfferCast Nothing Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.Codec.defaultValue {CastOffer.restriction = Just restriction} CastRepetition.Once False False Nothing Nothing
+        offer = OfferCast.MkOfferCast Nothing Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.Codec.defaultValue {CastOffer.restriction = Just restriction} CastRepetition.Once False False False Nothing Nothing
     Spec.assertEqWith s "slotsOf" (Map.keysSet (Resolve.slotsOf (Effect.OfferCast offer))) (Set.singleton slot)
   -- The card lint's READ side for CR 106.4's recipient: Shizuko, Caller of
   -- Autumn's "that player" is a slot read, so a payload naming a slot no
@@ -478,7 +478,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   -- which its own Reveal binds, so the pool cannot observe the read either.
   Spec.it s "CR 201.4a slotsOf reads the slot a ChooseCardName draws names from" $ do
     let slot = SlotName.MkSlotName (Text.pack "revealed")
-        named among = Resolve.slotsOf (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) among CardSelection.ByChoice EarlierChoices.Forgotten Nothing))
+        named among = Resolve.slotsOf (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) among CardSelection.ByChoice EarlierChoices.Forgotten Nothing Nothing))
     Spec.assertEqWith s "the among slot is a read" (named (Just slot)) (Map.singleton slot SlotArity.Many)
     Spec.assertEqWith s "and every name reads none" (named Nothing) Map.empty
   -- The same fence for ChooseQuality's "among" slot (Volo's Journal).

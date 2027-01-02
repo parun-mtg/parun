@@ -148,6 +148,8 @@ library
     Parun.Codec.AbilityWatchSpec
     Parun.Codec.Acquisition
     Parun.Codec.AcquisitionSpec
+    Parun.Codec.ActedCards
+    Parun.Codec.ActedCardsSpec
     Parun.Codec.ActedOn
     Parun.Codec.ActedOnSpec
     Parun.Codec.ActingPermanent
@@ -582,6 +584,7 @@ library
     Parun.Codec.CombatStep
     Parun.Codec.CombatStepSpec
     Parun.Codec.Combine
+    Parun.Codec.CombineAs
     Parun.Codec.CombineSpec
     Parun.Codec.CommanderChange
     Parun.Codec.CommanderChangeSpec
@@ -1812,6 +1815,8 @@ library
     Parun.Codec.PrintedCard
     Parun.Codec.PrintedCardSpec
     Parun.Codec.PrintedFact
+    Parun.Codec.PrintedQuality
+    Parun.Codec.PrintedQualitySpec
     Parun.Codec.PrintedReplacement
     Parun.Codec.PrintedReplacementSpec
     Parun.Codec.PrintedTexts
@@ -2491,6 +2496,7 @@ library
     Parun.Engine.AttackCost
     Parun.Engine.AttackRequirement
     Parun.Engine.Attraction
+    Parun.Engine.Bank
     Parun.Engine.Battle
     Parun.Engine.Binding
     Parun.Engine.Blight
@@ -2838,6 +2844,7 @@ library
     Parun.ManaSpec
     Parun.ManaSymbolSpec
     Parun.MassEffectSpec
+    Parun.MatchScopeSpec
     Parun.MatchSpec
     Parun.MeldSpec
     Parun.MetaSpec
@@ -2971,6 +2978,8 @@ library
     Parun.Play.Ab.Score
     Parun.Play.Ab.ScoreSpec
     Parun.Play.AbSpec
+    Parun.Play.Banked
+    Parun.Play.BankedSpec
     Parun.Play.Booster
     Parun.Play.BoosterSpec
     Parun.Play.Bot
@@ -3134,6 +3143,7 @@ library
     Parun.Types.AbPool
     Parun.Types.AbVerdict
     Parun.Types.Acquisition
+    Parun.Types.ActedCards
     Parun.Types.ActedOn
     Parun.Types.ActingPermanent
     Parun.Types.Action
@@ -3249,6 +3259,7 @@ library
     Parun.Types.Backup
     Parun.Types.Ballot
     Parun.Types.BallotChoice
+    Parun.Types.Banked
     Parun.Types.Batching
     Parun.Types.BattlefieldCandidate
     Parun.Types.BeamMeUp
@@ -3409,6 +3420,7 @@ library
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
     Parun.Types.Combine
+    Parun.Types.CombineAs
     Parun.Types.CommanderChange
     Parun.Types.CommanderColors
     Parun.Types.CommanderLife
@@ -3955,6 +3967,7 @@ library
     Parun.Types.Measure
     Parun.Types.Measures
     Parun.Types.Meld
+    Parun.Types.MeldKind
     Parun.Types.MeldSource
     Parun.Types.Mentored
     Parun.Types.MergeComponent
@@ -4204,6 +4217,7 @@ library
     Parun.Types.PreventNextDamage
     Parun.Types.PrintedCard
     Parun.Types.PrintedFact
+    Parun.Types.PrintedQuality
     Parun.Types.PrintedReplacement
     Parun.Types.PrintedTexts
     Parun.Types.Printing

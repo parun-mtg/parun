@@ -26,8 +26,10 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.Object as Object
@@ -301,13 +303,27 @@ mergingComponent owner spell = case Object.source spell of
   Source.OfCard pid -> Just (MergeComponent.OfCard (Game.componentCardOf spell pid) {ComponentCard.owner = if Object.owner spell == owner then Nothing else Just (Object.owner spell)})
   Source.OfSpellCopy pid -> Just (MergeComponent.OfToken pid Nothing)
   Source.OfCardCopy pid -> Just (MergeComponent.OfToken pid Nothing)
+  -- A token an EntryRewrite.MergeInto joins to it in place of entering.
+  Source.OfToken pid -> Just (MergeComponent.OfToken pid (Object.identity spell))
   Source.OfMeld _ -> Nothing
   Source.OfMerge _ -> Nothing
-  Source.OfToken _ -> Nothing
   Source.OfAbility _ -> Nothing
   Source.OfTrigger _ -> Nothing
   Source.OfEmblem _ -> Nothing
   Source.OfInherentTrigger _ -> Nothing
+
+-- EntryRewrite.MergeInto: `oid` becomes part of `host` in place of entering, and
+-- the host is otherwise what it was. Under it, adding nothing to its values:
+-- docs/decisions/what-creatures-stuck-together-are.md. No mutation, so no
+-- PermanentAction; a card, not a resolving spell nor a minted object, is seen to
+-- leave its zone.
+stick :: ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
+stick oid host = do
+  before <- State.gets (Game.lookupObject oid)
+  merged <- merge (\_ values -> values) Nothing oid host MutateSide.Under
+  Monad.when merged . Foldable.for_ before $ \left ->
+    Monad.when (Foldable.notElem (Object.zone left) [Zone.Stack, Zone.Battlefield]) $
+      State.modify' (Record.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid (Object.zone left) GameExit.IntoPermanent True)))
 
 -- `merge`'s refusal, asked BEFORE the side is chosen, so CR 702.140c's prompt is
 -- raised only where the merge will happen.

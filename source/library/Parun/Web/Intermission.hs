@@ -13,9 +13,11 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Play.Banked as Banked
 import qualified Parun.Play.Removed as Removed
 import qualified Parun.Play.Series as Series
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
@@ -48,14 +50,33 @@ listsOf seat dealt = do
   (_, current) <- Maybe.listToMaybe (drop at (NonEmpty.toList (Link.seats dealt)))
   pure (Maybe.fromMaybe current (Maybe.listToMaybe (drop at (foldMap Series.started (Link.series dealt)))), current)
 
+-- | The match's next game with the cards a game banked in its lists' Banked
+-- sections, each name's card's names read by `named`.
+banking :: (CardName.CardName -> Set.Set CardName.CardName) -> Map.Map PlayerId.PlayerId [Removed.Taken] -> Link.Dealt -> Link.Dealt
+banking named cards = overLists (\pid -> Banked.into named pid cards)
+
+-- | The match's next game with what this one, as it ended and came out, did to
+-- the match: its cards banked, those it removed from the match gone, and what
+-- it decided (Series.noting). A stopped game is played again as it was.
+following :: (CardName.CardName -> Set.Set CardName.CardName) -> Series.Outcome -> GameState.GameState -> Link.Dealt -> Link.Dealt
+following named outcome gs dealt
+  | outcome == Series.MkStopped = dealt
+  | otherwise =
+      let after = without named (Removed.fromGame gs) (banking named (Banked.fromGame gs) dealt)
+       in after {Link.series = fmap (Series.noting (GameState.match gs) outcome) (Link.series after)}
+
 -- | The match's next game without the cards a game removed from the match,
 -- each name's card's names read by `named`.
 without :: (CardName.CardName -> Set.Set CardName.CardName) -> Removed.Removed -> Link.Dealt -> Link.Dealt
-without named removed dealt =
-  let less i = Removed.without named (PlayerId.MkPlayerId i) removed
+without named removed = overLists (\pid -> Removed.without named pid removed)
+
+-- | Each seat's list, last played and started the match with, changed.
+overLists :: (PlayerId.PlayerId -> Text.Text -> Text.Text) -> Link.Dealt -> Link.Dealt
+overLists change dealt =
+  let changed = change . PlayerId.MkPlayerId
    in dealt
-        { Link.seats = NonEmpty.zipWith (\i (name, contents) -> (name, less i contents)) (NonEmpty.iterate (+ 1) 0) (Link.seats dealt),
-          Link.series = fmap (\match -> match {Series.started = zipWith less [0 ..] (Series.started match)}) (Link.series dealt)
+        { Link.seats = NonEmpty.zipWith (\i (name, contents) -> (name, changed i contents)) (NonEmpty.iterate (+ 1) 0) (Link.seats dealt),
+          Link.series = fmap (\match -> match {Series.started = zipWith changed [0 ..] (Series.started match)}) (Link.series dealt)
         }
 
 -- | What the guest of this seat is asked: their list, unless it is here.

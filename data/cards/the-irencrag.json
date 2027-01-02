@@ -89,8 +89,11 @@
                           "modification": {
                             "type": "SetName",
                             "value": {
-                              "type": "Printed",
-                              "value": "Everflame, Heroes' Legacy"
+                              "mode": "Replace",
+                              "name": {
+                                "type": "Printed",
+                                "value": "Everflame, Heroes' Legacy"
+                              }
                             }
                           },
                           "ref": {

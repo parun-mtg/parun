@@ -420,6 +420,12 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.EntersAttachedTo (Filter.And [Filter.HasCardType CardType.Creature, Filter.CanHostSubject]))
       " {\"type\":\"EntersAttachedTo\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"CanHostSubject\"}]}} "
+  Spec.it s "MergeInto (S.N.O.T.)" $
+    CommonSpec.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.MergeInto (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"MergeInto\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- CR 614.1c: the rewrite that runs an effect -- Monstrous War-Leech's "mill
   -- four cards". Its "if it was kicked" is NOT here: that clause rides
   -- Parun.Types.PrintedReplacement one level up (CR 611.3a).

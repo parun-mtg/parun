@@ -18,6 +18,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Timestamp as Timestamp
@@ -34,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
           SourceChoices.subtype = Nothing,
           SourceChoices.cardType = Nothing,
           SourceChoices.number = Nothing,
-          SourceChoices.watermark = Nothing,
+          SourceChoices.printed = Map.empty,
           SourceChoices.acquisition = Acquisition.Own,
           SourceChoices.resolution = Nothing
         }
@@ -49,8 +50,8 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
           SourceChoices.subtype = Just (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) (Subtype.Listed ListedSubtype.Goblin) :| [ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 4) (Subtype.Listed ListedSubtype.Elf)]),
           SourceChoices.cardType = Just (CardType.Creature :| [CardType.Land]),
           SourceChoices.number = Just (pure 5),
-          SourceChoices.watermark = Just (Text.pack "boros"),
+          SourceChoices.printed = Map.singleton PrintedQuality.Watermark (Text.pack "boros"),
           SourceChoices.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),
           SourceChoices.resolution = Just (ObjectId.MkObjectId 6)
         }
-      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}],\"cardType\":[\"Creature\",\"Land\"],\"number\":[5],\"watermark\":\"boros\",\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
+      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}],\"cardType\":[\"Creature\",\"Land\"],\"number\":[5],\"printed\":[{\"key\":\"Watermark\",\"value\":\"boros\"}],\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "

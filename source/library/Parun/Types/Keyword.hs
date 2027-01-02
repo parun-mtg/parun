@@ -536,6 +536,10 @@ data Keyword
     ReverseMiracle (Cost.Cost Keyword)
   | -- | Playtest (Biting Remark): cast for [cost] from among the cards its owner scries.
     Scrycast (Cost.Cost Keyword)
+  | -- | Playtest (Memory Bank): cast from hand, it is exiled until the end of the match (CR 100.6a).
+    --
+    -- Its owner may cast it from there in each later game (Parun.Engine.Bank).
+    Bank
   deriving (Eq, Ord, Show)
 
 -- Devoid takes TWO routes, decided by where the instance came from. A PRINTED

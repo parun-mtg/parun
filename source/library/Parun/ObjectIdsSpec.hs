@@ -286,7 +286,7 @@ manaUnit =
               SourceChoices.subtype = Nothing,
               SourceChoices.cardType = Nothing,
               SourceChoices.number = Nothing,
-              SourceChoices.watermark = Nothing,
+              SourceChoices.printed = Map.empty,
               SourceChoices.acquisition = Acquisition.Lent (ObjectId.MkObjectId 5 :| [ObjectId.MkObjectId 6]),
               SourceChoices.resolution = Just (ObjectId.MkObjectId 7)
             },

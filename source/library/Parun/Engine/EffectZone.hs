@@ -222,6 +222,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.RemoveCommanderDamage {} -> Set.empty
         Effect.RemoveFromGame {} -> Set.empty
         Effect.DrawGame {} -> Set.empty
+        Effect.WinnerWinsMatch {} -> Set.empty
         Effect.ReverseTurnOrder {} -> Set.empty
         Effect.RedistributeLifeTotals -> Set.empty
         Effect.IncreaseSpeed {} -> Set.empty
@@ -325,7 +326,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
         Effect.CounterAndMark _ -> Set.empty
         Effect.Specialize _ -> Set.empty
-        Effect.Combine (Combine.MkCombine card _ origin) -> if namesItself card then foldMap Set.singleton origin else Set.empty
+        Effect.Combine (Combine.MkCombine card _ origin _) -> if namesItself card then foldMap Set.singleton origin else Set.empty
         Effect.BecomeProtector _ -> Set.empty
         Effect.Mentor _ -> Set.empty
         Effect.Exploit -> Set.empty

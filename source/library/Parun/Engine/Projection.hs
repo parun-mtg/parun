@@ -284,7 +284,7 @@ layer m = case m of
   Modification.MoveTextBoxes _ -> Layer.Text
   Modification.HasExiledTextBoxes -> Layer.Text
   Modification.AddNamesMatching _ -> Layer.Text
-  Modification.SetName _ -> Layer.Text
+  Modification.SetName {} -> Layer.Text
   Modification.InsertNameWords _ -> Layer.Text
   Modification.HasFullText _ -> Layer.Text
   Modification.SetController _ -> Layer.Control
@@ -308,6 +308,11 @@ layer m = case m of
   -- (teysa-of-the-ghost-council-returns-stronger-with-haste).
   Modification.Intensify _ -> Layer.Intensity
   Modification.IncreaseCost _ -> Layer.Rules
+  -- No CR 613.1 layer names a mana cost. With the other text-like changes, ahead
+  -- of every layer that reads one or sets a colour over its own
+  -- (docs/decisions/which-layer-a-set-mana-cost-or-mana-value-applies-in.md).
+  Modification.SetManaCost _ -> Layer.Text
+  Modification.SetManaValue _ -> Layer.Text
   Modification.LoyaltyIsToughness -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules
   -- CR 613.11: a rule about a designation. Marked a layer early, so that it is
@@ -993,14 +998,18 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           let matching = Map.keysSet (Map.filter (\face -> Filter.matches context (View.viewOfCard face) f) (Game.referenceFaces gs))
               referenced = Map.findWithDefault Set.empty f (Bookkeeping.referenceNames (GameState.bookkeeping gs))
            in pc {PC.names = Set.unions [matching, referenced, PC.names pc]}
-        -- CR 612.8. The chosen name is the source's, an unchosen source setting
-        -- nothing.
-        Modification.SetName naming -> case naming of
-          NameSource.Printed named -> pc {PC.names = Set.singleton named}
-          NameSource.Nameless -> pc {PC.names = Set.empty}
-          NameSource.Chosen -> case fmap (Set.unions . Map.elems) (Game.currentChoice Chosen.Names src gs) of
-            Just named | not (Set.null named) -> pc {PC.names = named}
-            _ -> pc
+        -- CR 612.8 where it replaces; beside the others, as CR 612.7's are
+        -- (docs/decisions/whether-a-permanent-that-has-the-chosen-name-keeps-its-own.md).
+        -- The chosen name is the source's, an unchosen source changing nothing.
+        Modification.SetName mode naming ->
+          let given = case naming of
+                NameSource.Printed named -> Just (Set.singleton named)
+                NameSource.Nameless -> Just Set.empty
+                NameSource.Chosen -> Monad.mfilter (not . Set.null) (fmap (Set.unions . Map.elems) (Game.currentChoice Chosen.Names src gs))
+              withNames new = case mode of
+                ChangeMode.Replace -> new
+                ChangeMode.InAddition -> Set.union new (PC.names pc)
+           in maybe pc (\new -> pc {PC.names = withNames new}) given
         -- CR 123.6b-c / 612.9: the sticker's word after the first @k@ words of
         -- each name the fold has reached
         -- (docs/decisions/where-a-name-stickers-word-goes-in-an-object-with-several-names.md),
@@ -1055,6 +1064,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 601.2f: recorded for Parun.Engine.Cost.selfSentences.
         Modification.IncreaseCost more ->
           pc {PC.costIncreases = PC.costIncreases pc <> [more]}
+        Modification.SetManaCost cost -> View.withManaCostSet cost oid gs pc
+        -- The mana cost stays as it was: only what reads the number moves.
+        Modification.SetManaValue n -> pc {PC.manaValue = Just (toInteger n)}
         -- A bare marker.
         Modification.LoyaltyIsToughness ->
           pc {PC.loyaltyIsToughness = True}
@@ -1309,6 +1321,8 @@ cardTypesAfter m types = case m of
   Modification.TapsCounting {} -> types
   Modification.Intensify _ -> types
   Modification.IncreaseCost _ -> types
+  Modification.SetManaCost _ -> types
+  Modification.SetManaValue _ -> types
   Modification.LoyaltyIsToughness -> types
   Modification.ExchangeCounterBonuses -> types
   Modification.NotesExiled -> types
@@ -1333,7 +1347,7 @@ cardTypesAfter m types = case m of
   Modification.MoveTextBoxes _ -> types
   Modification.HasExiledTextBoxes -> types
   Modification.AddNamesMatching _ -> types
-  Modification.SetName _ -> types
+  Modification.SetName {} -> types
   Modification.InsertNameWords _ -> types
   -- CR 612.6 does write the type line, but off a card this function cannot
   -- see; nothing else in the one producer's effect grants a subtype.
@@ -2607,7 +2621,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.HasExiledTextBoxes -> Just m
         Modification.AddNamesMatching _ -> Just m
         -- Nothing frozen: no resolution stores a chosen name.
-        Modification.SetName _ -> Just m
+        Modification.SetName {} -> Just m
         Modification.InsertNameWords _ -> Just m
         -- The extra text's own quantities are its own, as GainAbility's are.
         Modification.HasFullText _ -> Just m
@@ -2617,6 +2631,8 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
         Modification.IncreaseCost _ -> Just m
+        Modification.SetManaCost _ -> Just m
+        Modification.SetManaValue _ -> Just m
         Modification.LoyaltyIsToughness -> Just m
         Modification.ExchangeCounterBonuses -> Just m
         Modification.NotesExiled -> Just m
@@ -2680,7 +2696,7 @@ quantitiesOf m = case m of
   Modification.MoveTextBoxes _ -> []
   Modification.HasExiledTextBoxes -> []
   Modification.AddNamesMatching _ -> []
-  Modification.SetName _ -> []
+  Modification.SetName {} -> []
   Modification.InsertNameWords _ -> []
   Modification.HasFullText _ -> []
   Modification.AssignCombatDamage _ -> []
@@ -2689,6 +2705,8 @@ quantitiesOf m = case m of
   Modification.AssignCombatDamageAs {} -> []
   Modification.Intensify n -> [n]
   Modification.IncreaseCost _ -> []
+  Modification.SetManaCost _ -> []
+  Modification.SetManaValue _ -> []
   Modification.LoyaltyIsToughness -> []
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
@@ -2703,7 +2721,7 @@ quantitiesOf m = case m of
 referenceQuery :: Modification.Modification ability -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)
 referenceQuery m = case m of
   Modification.AddNamesMatching f -> Just f
-  Modification.SetName _ -> Nothing
+  Modification.SetName {} -> Nothing
   Modification.InsertNameWords _ -> Nothing
   Modification.HasFullText _ -> Nothing
   Modification.SetBasePowerToughness _ -> Nothing
@@ -2755,6 +2773,8 @@ referenceQuery m = case m of
   Modification.AssignCombatDamageAs {} -> Nothing
   Modification.Intensify _ -> Nothing
   Modification.IncreaseCost _ -> Nothing
+  Modification.SetManaCost _ -> Nothing
+  Modification.SetManaValue _ -> Nothing
   Modification.LoyaltyIsToughness -> Nothing
   Modification.ExchangeCounterBonuses -> Nothing
   Modification.NotesExiled -> Nothing
@@ -2846,7 +2866,7 @@ setsLandSubtype m = case m of
   Modification.MoveTextBoxes _ -> False
   Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   Modification.HasFullText _ -> False
   Modification.AssignCombatDamage _ -> False
@@ -2857,6 +2877,8 @@ setsLandSubtype m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
@@ -4423,7 +4445,7 @@ removesAbilities m = case m of
   Modification.MoveTextBoxes _ -> False
   Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   -- False: the abilities a static ability generates are gathered off the
   -- copiable values, which CR 612.6 leaves alone, so the full-text ability
@@ -4436,6 +4458,8 @@ removesAbilities m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
@@ -5174,6 +5198,7 @@ measureReads measure = case measure of
   Measure.BaseToughness -> Set.singleton PowerA
   Measure.PrintedPower -> Set.singleton PowerA
   Measure.PrintedToughness -> Set.singleton PowerA
+  -- Written in layer 3 alone (SetManaCost), which no aspect tracks.
   Measure.ManaValue -> Set.empty
   Measure.ColorCount -> Set.singleton Colors
   -- CR 613.1c: names are written in layer 3, which no aspect tracks.
@@ -5205,6 +5230,8 @@ measureReads measure = case measure of
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
   Measure.NameWords -> Set.empty
+  -- CR 109.3: a printing is no characteristic.
+  Measure.CollectorNumber -> Set.empty
 
 -- Which aspects a Trait's values read.
 traitReads :: Trait.Trait -> Set.Set Aspect
@@ -5312,7 +5339,7 @@ filterReads f = case f of
   -- The chosen half arrives on the Context.
   Filter.Type.HasChosenCardType _ -> Set.singleton Types
   -- Printed's reason.
-  Filter.Type.HasChosenWatermark -> Set.empty
+  Filter.Type.HasChosenPrinted _ -> Set.empty
   Filter.Type.IsExiledWithSource _ -> Set.empty
   Filter.Type.IsLastExiledWithSource -> Set.empty
   Filter.Type.IsChosenObject -> Set.empty
@@ -5661,7 +5688,7 @@ filterReadsPeers f = case f of
   Filter.Type.Noted _ -> False
   Filter.Type.HasChosenSubtype _ -> False
   Filter.Type.HasChosenCardType _ -> False
-  Filter.Type.HasChosenWatermark -> False
+  Filter.Type.HasChosenPrinted _ -> False
   Filter.Type.IsExiledWithSource _ -> False
   Filter.Type.IsLastExiledWithSource -> False
   Filter.Type.IsChosenObject -> False
@@ -5858,7 +5885,7 @@ modificationWrites m = case m of
   -- PC.names, which no Aspect covers: dependency is within a layer (CR 613.8a),
   -- and no layer-3 effect's affected set reads a name.
   Modification.AddNamesMatching _ -> Set.empty
-  Modification.SetName _ -> Set.empty
+  Modification.SetName {} -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
   -- CR 612.6 writes the whole card. Not Controller, which is layer 2's.
   Modification.HasFullText _ -> Set.fromList [Types, Subtypes, Supertypes, Colors, Keywords, PowerA]
@@ -5896,6 +5923,10 @@ modificationWrites m = case m of
   Modification.ExchangeCounterBonuses -> Set.empty
   -- PC.costIncreases, which no Filter atom reads.
   Modification.IncreaseCost _ -> Set.empty
+  -- PC.manaCost and PC.manaValue, which no Aspect covers, and PC.colors: no
+  -- layer-3 effect's affected set reads any of them (CR 613.8a).
+  Modification.SetManaCost _ -> Set.empty
+  Modification.SetManaValue _ -> Set.empty
   -- PC.notesExiled, which no Filter atom reads.
   Modification.NotesExiled -> Set.empty
   -- PC.cantBeGoaded, which no Filter atom reads.
@@ -5918,7 +5949,8 @@ modificationReads m = case m of
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> foldMap quantityReads p <> foldMap quantityReads t
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> quantityReads p <> quantityReads t
   Modification.GainKeyword _ -> Set.empty
-  -- Reads the receiver's mana cost, which no layer writes and no Aspect names.
+  -- Reads the receiver's mana cost, which layer 3 alone writes (SetManaCost) and
+  -- no Aspect names.
   Modification.GainKeywordAtManaCost _ -> Set.empty
   -- Its Filter is read where the slot is matched.
   Modification.GainEnchant _ -> Set.empty
@@ -5965,7 +5997,7 @@ modificationReads m = case m of
   Modification.HasExiledTextBoxes -> Set.empty
   -- Its filter is put to card faces outside the fold, never to this object.
   Modification.AddNamesMatching _ -> Set.empty
-  Modification.SetName _ -> Set.empty
+  Modification.SetName {} -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
   -- Reads a graveyard card's copiable values, never this object.
   Modification.HasFullText _ -> Set.empty
@@ -5975,6 +6007,8 @@ modificationReads m = case m of
   Modification.TapsCounting {} -> Set.empty
   Modification.Intensify n -> quantityReads n
   Modification.IncreaseCost _ -> Set.empty
+  Modification.SetManaCost _ -> Set.empty
+  Modification.SetManaValue _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.empty
   Modification.ExchangeCounterBonuses -> Set.empty
   Modification.NotesExiled -> Set.empty
@@ -6024,7 +6058,7 @@ quantityReads q = case q of
   Quantity.Type.Measure measure -> measureReads measure
   -- Intensity is no characteristic, so no Aspect names it.
   Quantity.Type.Intensity -> Set.empty
-  -- CR 707.2: a mana cost is copiable, ManaValue's reason.
+  -- Measure.ManaValue's reason.
   Quantity.Type.ManaSymbolCount _ -> Set.empty
   Quantity.Type.GenericMana -> Set.empty
   -- Whichever of power and toughness the substitution picks.
@@ -6075,6 +6109,7 @@ quantityReads q = case q of
   Quantity.Type.CountersMovedThisTurn {} -> Set.empty
   Quantity.Type.LettersOnNameStickers _ -> Set.empty
   Quantity.Type.LettersInName _ -> Set.empty
+  Quantity.Type.ComponentsNamed _ -> Set.empty
   Quantity.Type.NameStickers _ -> Set.empty
   Quantity.Type.PowerOfStickers -> Set.empty
   Quantity.Type.ToughnessOfStickers -> Set.empty
@@ -6159,7 +6194,7 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.NonbasicLandTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.CreatureTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.NoncreatureSubtypes -> Set.singleton Subtypes
-  -- No Modification writes a mana cost.
+  -- A mana cost is layer 3's alone (SetManaCost), which no Aspect tracks.
   Aggregation.Distinct DistinctOf.ManaValues -> Set.empty
   Aggregation.Distinct DistinctOf.ManaCosts -> Set.empty
   Aggregation.Distinct DistinctOf.Powers -> Set.singleton PowerA
@@ -6170,6 +6205,9 @@ aggregationReads a = case a of
   -- CR 201.1's names have no Aspect.
   Aggregation.Distinct DistinctOf.Names -> Set.empty
   Aggregation.Distinct DistinctOf.NameLetters -> Set.empty
+  -- CR 109.3: a printing is no characteristic.
+  Aggregation.Distinct DistinctOf.ExpansionSymbols -> Set.empty
+  Aggregation.Distinct DistinctOf.ReleaseYears -> Set.empty
   Aggregation.MostSharing trait -> traitReads trait
   -- CR 201.1 likewise.
   Aggregation.DistinctNames -> Set.empty
@@ -8182,7 +8220,7 @@ grantsKeywordWhere p m = case m of
   Modification.MoveTextBoxes _ -> True
   Modification.HasExiledTextBoxes -> True
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   -- CR 612.6 copies whatever keywords the top card prints, which are asked
   -- about elsewhere: grantsMintingType opens replacementsAffecting's gate, and
@@ -8195,6 +8233,8 @@ grantsKeywordWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
@@ -8267,7 +8307,7 @@ grantsMintingType m = case m of
   Modification.MoveTextBoxes _ -> False
   Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   -- Writes whatever type line the top card prints, which this function cannot
   -- see; True, since a wrong True costs only a projection. It is also what
@@ -8280,6 +8320,8 @@ grantsMintingType m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
@@ -8378,7 +8420,7 @@ grantsAbilityWhere p m = case m of
   Modification.MoveTextBoxes _ -> False
   Modification.HasExiledTextBoxes -> False
   Modification.AddNamesMatching _ -> False
-  Modification.SetName _ -> False
+  Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
   -- The extra text is the one quoted ability this arm hands out.
   Modification.HasFullText ft -> Foldable.any (\g -> p g || grantedStaticWrites (grantsAbilityWhere p) g) (FullText.alsoHas ft)
@@ -8388,6 +8430,8 @@ grantsAbilityWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
+  Modification.SetManaCost _ -> False
+  Modification.SetManaValue _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False

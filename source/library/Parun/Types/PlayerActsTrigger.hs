@@ -2,6 +2,7 @@
 
 module Parun.Types.PlayerActsTrigger where
 
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
@@ -11,7 +12,7 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 data PlayerActsTrigger = MkPlayerActsTrigger
   { acted :: PlayerActed.PlayerActed () PlayerRelation.PlayerRelation,
     frequency :: TriggerFrequency.TriggerFrequency,
-    -- | Whether one of the CountedAct's cards must be other than the ability's source.
-    others :: Bool
+    -- | Which of the CountedAct's cards it asks for.
+    cards :: ActedCards.ActedCards
   }
   deriving (Eq, Ord, Show)

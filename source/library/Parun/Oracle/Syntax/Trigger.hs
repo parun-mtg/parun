@@ -41,6 +41,7 @@ import qualified Parun.Oracle.Syntax.Verb as Verb
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
@@ -913,7 +914,7 @@ recurring =
           -- The Unstable FAQ.
           Befalling.about [Target.selfSlot] (Grammar.exactly ("you crank " <> Reference.self) (TriggerCondition.PermanentActs (performing PermanentAction.Crank ActingPermanent.Self))),
           -- CR 706.1, "the result" being the total of them.
-          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime False))),
+          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime ActedCards.Any))),
           -- CR 706.2.
           Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) $
             Grammar.embed
@@ -2205,7 +2206,7 @@ doing =
 -- | What a player does with no object the words name, and what no one does.
 happening :: Grammar TriggerCondition.TriggerCondition
 happening =
-  let acts relation action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = relation, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
+  let acts relation action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = relation, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime ActedCards.Any)
       actions =
         [ (PlayerAction.Investigate, "investigate", "investigates"),
           (PlayerAction.Foretell, "foretell a card", "foretells a card"),
@@ -2229,7 +2230,7 @@ happening =
       nobody = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
       -- The cards sought are "those cards".
       soughtBy action = if action == PlayerAction.Seek then Befalling.noting (\s -> s {Scope.antecedent = [Target.becameSlot], Scope.befallen = [Target.becameSlot], Scope.called = [Text.pack "card"], Scope.plural = True}) else nobody
-      conjuring others = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Conjure, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime others)
+      conjuring cards = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Conjure, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime cards)
       -- CR 701.22a.
       looking action = Befalling.noting (\s -> s {Scope.brought = Monad.guard (action == PlayerAction.Scry) *> [(Scope.One, Text.pack "card looked at while scrying this way"), (Scope.Many, Text.pack "cards looked at while scrying this way")]})
       firstly action = case acts PlayerRelation.You action of
@@ -2275,7 +2276,7 @@ happening =
               Grammar.partial (Just . build) (\c -> Monad.mfilter (same c . build) (find c)) (Grammar.before literal (Grammar.both (Grammar.both what sources) others))
       exhausting which = TriggerCondition.AbilityActivated (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust), ActivationCriteria.whichKind = which}])
    in Grammar.choice $
-        [nobody (Grammar.exactly "you conjure one or more other cards" (conjuring True)), nobody (Grammar.exactly "you conjure one or more cards" (conjuring False))]
+        [nobody (Grammar.exactly "you conjure one or more other cards" (conjuring ActedCards.Others)), nobody (Grammar.exactly "you conjure one or more cards" (conjuring ActedCards.Any))]
           <> fmap (\(action, verb, _) -> looking action (soughtBy action (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("an opponent " <> verb) (acts PlayerRelation.Opponent action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("a player " <> verb) (acts PlayerRelation.AnyPlayer action)))) actions

@@ -260,6 +260,7 @@ createsToken effect = case effect of
   Effect.RemoveCommanderDamage {} -> False
   Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False
+  Effect.WinnerWinsMatch {} -> False
   Effect.RedistributeLifeTotals {} -> False
   Effect.IncreaseSpeed {} -> False
   Effect.SetCoolness {} -> False

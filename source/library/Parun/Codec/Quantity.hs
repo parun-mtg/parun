@@ -117,6 +117,7 @@ codec =
       Arm.payload "WasBound" SlotName.codec Quantity.WasBound (\x -> case x of Quantity.WasBound y -> Just y; _ -> Nothing),
       Arm.payload "BoundCount" SlotName.codec Quantity.BoundCount (\x -> case x of Quantity.BoundCount y -> Just y; _ -> Nothing),
       Arm.payload "LettersOnNameStickers" Common.text Quantity.LettersOnNameStickers (\x -> case x of Quantity.LettersOnNameStickers y -> Just y; _ -> Nothing),
+      Arm.payload "ComponentsNamed" CardName.codec Quantity.ComponentsNamed (\x -> case x of Quantity.ComponentsNamed y -> Just y; _ -> Nothing),
       Arm.optionalPayload "LettersInName" Common.text Quantity.LettersInName (\x -> case x of Quantity.LettersInName y -> Just y; _ -> Nothing),
       Arm.payload "NameStickers" NameStickerTest.codec Quantity.NameStickers (\x -> case x of Quantity.NameStickers y -> Just y; _ -> Nothing),
       Arm.nullary "PowerOfStickers" Quantity.PowerOfStickers,
@@ -311,6 +312,7 @@ codec =
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
       Arm.payload "CompanionsAdded" PlayerRef.codec (Quantity.Recorded PlayerRecord.CompanionsAdded) (\x -> case x of Quantity.Recorded PlayerRecord.CompanionsAdded y -> Just y; _ -> Nothing),
       Arm.payload "Coolness" PlayerRef.codec (Quantity.Recorded PlayerRecord.Coolness) (\x -> case x of Quantity.Recorded PlayerRecord.Coolness y -> Just y; _ -> Nothing),
+      Arm.payload "GamesLost" PlayerRef.codec (Quantity.Recorded PlayerRecord.GamesLost) (\x -> case x of Quantity.Recorded PlayerRecord.GamesLost y -> Just y; _ -> Nothing),
       Arm.payload "CommanderColors" CommanderColors.codec Quantity.CommanderColors (\x -> case x of Quantity.CommanderColors y -> Just y; _ -> Nothing),
       -- CR 309.7 asked of ONE dungeon, so a player and a printed name go on the
       -- wire together -- PlayerCounters' payload shape. The threshold that turns
@@ -476,6 +478,7 @@ tagOf x = case x of
   Quantity.VotesReceived {} -> "VotesReceived"
   Quantity.LettersOnNameStickers {} -> "LettersOnNameStickers"
   Quantity.LettersInName {} -> "LettersInName"
+  Quantity.ComponentsNamed {} -> "ComponentsNamed"
   Quantity.NameStickers {} -> "NameStickers"
   Quantity.PowerOfStickers {} -> "PowerOfStickers"
   Quantity.ToughnessOfStickers {} -> "ToughnessOfStickers"
@@ -583,6 +586,7 @@ tagOf x = case x of
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.Recorded PlayerRecord.CompanionsAdded _ -> "CompanionsAdded"
   Quantity.Recorded PlayerRecord.Coolness _ -> "Coolness"
+  Quantity.Recorded PlayerRecord.GamesLost _ -> "GamesLost"
   Quantity.CommanderColors {} -> "CommanderColors"
   Quantity.CompletedDungeon {} -> "CompletedDungeon"
   Quantity.NoteTally {} -> "NoteTally"
