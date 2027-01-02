@@ -2058,6 +2058,7 @@ stubView table oid =
                 -- for a card outside the game rather than a permanent.
                 Filter.transformed = False,
                 Filter.doubleFaced = False,
+                Filter.combined = False,
                 Filter.printing = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,

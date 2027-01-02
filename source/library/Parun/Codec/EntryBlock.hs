@@ -13,10 +13,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.nullary "Chosen" EntryBlock.Chosen,
-      Arm.payload "Specified" SlotName.codec EntryBlock.Specified (\x -> case x of EntryBlock.Specified y -> Just y; _ -> Nothing)
+      Arm.payload "Specified" SlotName.codec EntryBlock.Specified (\x -> case x of EntryBlock.Specified y -> Just y; _ -> Nothing),
+      Arm.payload "SameAs" SlotName.codec EntryBlock.SameAs (\x -> case x of EntryBlock.SameAs y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: EntryBlock.EntryBlock -> String
 tagOf x = case x of
   EntryBlock.Chosen {} -> "Chosen"
   EntryBlock.Specified {} -> "Specified"
+  EntryBlock.SameAs {} -> "SameAs"

@@ -921,7 +921,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
                    in Sticker.put S.alice two ref2 Nothing (Sticker.put S.alice one ref1 Nothing e2)
               slot = SlotName.MkSlotName (Text.pack "melding")
               bound = Map.singleton slot (Set.fromList [Recipient.ToObject rId, Recipient.ToObject vId])
-              after = S.runPure S.identityAnswer placed (Resolve.applyEffect S.noSource S.noSource S.alice bound Map.empty (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Printing.card giant) EntryRiders.defaultValue)))
+              after = S.runPure S.identityAnswer placed (Resolve.applyEffect S.noSource S.noSource S.alice bound Map.empty (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Just (Printing.card giant)) EntryRiders.defaultValue)))
            in (Foldable.find (\x -> Set.notMember x (GameState.battlefield placed)) (Set.toList (GameState.battlefield after)), after)
         pt (mHost, g) = fmap (\h -> (Projection.powerOf h g, Projection.toughnessOf h g)) mHost
         -- Rats then Scavengers, the later on the Scavengers: 1/4.

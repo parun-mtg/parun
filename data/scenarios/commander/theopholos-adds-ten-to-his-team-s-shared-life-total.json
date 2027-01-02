@@ -1,0 +1,232 @@
+{
+  "description": "docs/decisions/what-a-commanders-life-bonus-adds-to-a-shared-life-total.md (CR 810.4, 810.9a): alice's Theopholos raises her team's 60 to 70, and carol's and dave's raise theirs to 80",
+  "game": [
+    {
+      "deck": [
+        "9 Plains",
+        "Commander",
+        "Theopholos, Order Acolyte"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "9 Mountain",
+        "Commander",
+        "Krenko, Mob Boss"
+      ],
+      "name": "bob"
+    },
+    {
+      "deck": [
+        "9 Plains",
+        "Commander",
+        "Theopholos, Order Acolyte"
+      ],
+      "name": "carol"
+    },
+    {
+      "deck": [
+        "9 Plains",
+        "Commander",
+        "Theopholos, Order Acolyte"
+      ],
+      "name": "dave"
+    }
+  ],
+  "settings": {
+    "alternatingTeams": false,
+    "ante": false,
+    "attackOption": "MultiplePlayers",
+    "brawl": false,
+    "deployCreatures": false,
+    "emperors": {},
+    "format": null,
+    "grandMelee": false,
+    "rangeOfInfluence": {},
+    "sharedTeamLife": true,
+    "sharedTeamTurns": true,
+    "singlePlanarDeck": false,
+    "teams": {
+      "0": 1,
+      "1": 1,
+      "2": 2,
+      "3": 2
+    },
+    "twoHeadedGiant": true
+  },
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Plains",
+            "Plains#2",
+            "Plains#3",
+            "Plains#4",
+            "Plains#5",
+            "Plains#6",
+            "Plains#7",
+            "Plains#8",
+            "Plains#9"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Plains#10",
+            "Plains#11",
+            "Plains#12",
+            "Plains#13",
+            "Plains#14",
+            "Plains#15",
+            "Plains#16",
+            "Plains#17",
+            "Plains#18"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Plains#19",
+            "Plains#20",
+            "Plains#21",
+            "Plains#22",
+            "Plains#23",
+            "Plains#24",
+            "Plains#25",
+            "Plains#26",
+            "Plains#27"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "carol",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "dave",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 70,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 70,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 80,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 80,
+          "player": "dave"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

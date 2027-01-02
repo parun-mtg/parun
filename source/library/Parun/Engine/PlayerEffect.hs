@@ -528,8 +528,11 @@ applyingGiven printed pid gs =
 -- sweep at the next settle has yet to drop it, as inside one instruction
 -- (Parun.VisibilitySpec's "CR 611.2b Temporal Aperture's reveal ends as its card
 -- leaves the top, inside one instruction").
+--
+-- Settle False, since whether an "until end of turn" effect kept past its time
+-- ends (`settling`) is itself read off these rows; the sweep ends it.
 standing :: GameState.GameState -> ActivePlayerEffect.ActivePlayerEffect -> Bool
-standing gs active = Expiry.begun gs (ActivePlayerEffect.expiry active) && not (Expiry.endsAt gs Expiry.Settle (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active))
+standing gs active = Expiry.begun gs (ActivePlayerEffect.expiry active) && not (Expiry.endsAt gs (Expiry.Settle False) (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active))
 
 -- A printed row's source: its choices are read off the object live (CR 611.3a).
 liveSource :: Maybe ObjectId.ObjectId -> RowSource.RowSource
@@ -1313,6 +1316,11 @@ phasesReversed pid gs = odd (Foldable.length (filter ((== PlayerEffect.PhasesRev
 -- (docs/decisions/when-effects-staying-power-kept-end.md).
 turnEffectsLast :: GameState.GameState -> Bool
 turnEffectsLast gs = Foldable.any (\pid -> Foldable.any ((== PlayerEffect.TurnEffectsDontEnd) . snd) (applying pid gs)) (Game.stillPlaying gs)
+
+-- | CR 611.2b: a settle of this board, at which an effect kept past its time
+-- ends only if a cleanup step would now end it (turnEffectsLast).
+settling :: GameState.GameState -> Expiry.Moment
+settling gs = Expiry.Settle (not (turnEffectsLast gs))
 
 -- | CR 405.5 / 608.1: the stack, the object to resolve next first: its bottom
 -- one under Queue of Beetles, the rest in their order. Read for every player,
@@ -3992,6 +4000,19 @@ protectionCarriers gs =
 -- CR 305.2: the number of lands a player may normally play during their turn.
 defaultLandPlays :: Natural.Type.Natural
 defaultLandPlays = 1
+
+-- CR 305.2a / 305.3: whether `pid` has a land play left now, to make (a play
+-- during a resolution included, CR 305.2b) or to give up for a
+-- CostComponent.GiveUpLandPlay, those given up counting against the allowance
+-- (Boulder Jockey's ruling).
+--
+-- CR 305.2: strictly less, since the allowance can fall below the tally
+-- (Exploration destroyed after the second land). An allowance raised without
+-- bound (Naya's "any number") refuses nothing.
+landDropOpen :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> Bool
+landDropOpen effects pid gs =
+  let used = Map.findWithDefault 0 pid (GameState.landsPlayed gs) + Map.findWithDefault 0 pid (GameState.landPlaysGivenUp gs)
+   in Turn.isActive gs pid && Foldable.all (used <) (landPlaysAllowed effects pid gs)
 
 -- CR 305.2 / 305.2a: how many lands `pid` may play this turn.
 --

@@ -74,6 +74,9 @@ import qualified Parun.Types.Zone as Zone
 -- has the chooser name one of the two. The object is read as turned up first
 -- (CR 406.3a, Cast.turnedUpForPlay): a land exiled face down is face up by the
 -- time it is played.
+--
+-- CR 116.2a / 118.3: a land with a mana cost is offered only where that cost can
+-- be paid (Cast.landPlayAffordable).
 playableLands :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName)]
 playableLands pid gs = fmap (\(oid, mName, _) -> (oid, mName)) (landPlays (Projection.projectOffBoard gs) (PlayerEffect.applying pid gs) pid gs)
 
@@ -85,7 +88,7 @@ landPlays :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSourc
 landPlays offBoard effects pid gs =
   let playable oid = case (Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
         (Just obj, Just card) ->
-          let native = fmap (\(mName, _) -> (oid, mName, False)) (filter (\(mName, _) -> Set.member oid open || permitted oid mName) (Cast.playableFaces effects pid oid obj card gs))
+          let native = fmap (\(mName, _) -> (oid, mName, False)) (filter (\(mName, _) -> (Set.member oid open || permitted oid mName) && Cast.landPlayAffordable pid oid mName gs) (Cast.playableFaces effects pid oid obj card gs))
               -- CR 305.1 / 707.2: a card a play-as-copy permission opens
               -- (Dakkon Blackblade Avatar), played as no face of its own, and
               -- only while some card it could be a copy of may be played now,
@@ -190,7 +193,7 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
   let -- CR 305.3, the one conjunct of CR 116.2a's window that CR 702.8a does NOT
       -- lift (Dryad Arbor's ruling), so it is asked here, per PLAYER, while the
       -- phase and the empty stack are asked per CARD in landTimingOk below.
-      canPlayLand = Cast.landDropOpen rows pid gs
+      canPlayLand = PlayerEffect.landDropOpen rows pid gs
       -- CR 305.1 / 116.2a: the rest of the window, per card
       -- (Cast.landTimingOk), on the face this play would put onto the
       -- battlefield (CR 712.9). A card played as a copy is played as none of

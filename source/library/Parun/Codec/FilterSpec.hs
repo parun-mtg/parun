@@ -86,6 +86,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -1054,6 +1055,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.Printed (PrintedFact.AtRarity Rarity.MkMythic))
       " {\"type\":\"Printed\",\"value\":{\"type\":\"AtRarity\",\"value\":\"mythic\"}} "
+  Spec.it s "Printed, with a border" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.Bordered PrintingBorder.MkSilver))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"Bordered\",\"value\":\"silver\"}} "
   Spec.it s "Printed, bearing a mark" $
     CommonSpec.assertCodec
       s
@@ -1222,6 +1229,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.IsPrototyped
       " {\"type\":\"IsPrototyped\"} "
+  Spec.it s "IsCombined" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Filter.IsCombined
+      " {\"type\":\"IsCombined\"} "
   -- Codie, Ravenous Codex's "a prepared spell".
   Spec.it s "IsPreparedSpell" $
     CommonSpec.assertCodec

@@ -541,11 +541,16 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
       byMadness = case CastOffer.offeredBy offer of
         Just (Keyword.Type.Madness _) -> True
         _ -> False
+      -- CR 118.9: a land's mana cost is waived with a spell's.
+      --
+      -- Unprinted: an offer to PLAY a card for another cost, which a land with
+      -- a mana cost would not take up.
+      landCost = Monad.guard (CastOffer.withoutPayingManaCost offer) *> Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []))
       -- One entry per land face (CR 712.9). The spells hold no land face
       -- (CR 305.9, Cast.printedRestrictionsOk), so no pair is offered both
       -- ways.
       landOffers
-        | verb == PermissionVerb.Play && Cast.landDropOpen (PlayerEffect.applying caster gs) caster gs =
+        | verb == PermissionVerb.Play && PlayerEffect.landDropOpen (PlayerEffect.applying caster gs) caster gs =
             do
               oid <- named
               Just obj <- [Game.lookupLayerOne oid gs]
@@ -560,6 +565,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               -- has a madness cost but {0}").
               Monad.guard (not byMadness || Set.member CardType.Land (TypeLine.types (Face.typeLine (Card.frontFace card))))
               (mName, face) <- Cast.playableFaces (PlayerEffect.applying caster gs) caster oid obj card gs
+              -- CR 118.3: reject-not-repair, as a cast the caster can't pay.
+              Monad.guard (Cast.landPlayPayable landCost caster oid mName gs)
               pure (oid, mName, Face.name face)
         | otherwise = []
       everything = fmap Left landOffers <> fmap Right offers
@@ -589,8 +596,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
     Nothing -> pure OfferOutcome.Declined
     Just (Left (oid, mName, name)) -> do
       let play = do
-            Cast.playLand (settleWith runSubgame) True caster oid mName
-            pure (OfferOutcome.Played oid)
+            played <- Cast.playLand (performManaAbility runSubgame) (Just landCost) caster oid mName
+            pure (if played then OfferOutcome.Played oid else OfferOutcome.Declined)
       case optionality of
         CastObligation.Mandatory -> play
         CastObligation.Optional -> mayDo oid name Facing.FaceUp play
@@ -869,6 +876,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Forage -> Counters.forage (settleWith runSubgame) resolution
   Effect.Populate mSlot -> Counters.populate (settleWith runSubgame) (Resolution.resolving resolution) (Resolution.controller resolution) mSlot
   Effect.TimeTravel -> Counters.timeTravel (Resolution.resolving resolution) (Resolution.controller resolution)
+  Effect.HoldTurnEffect -> Counters.holdTurnEffect resolution
   Effect.Recruit -> Counters.recruit (settleWith runSubgame) (Resolution.controller resolution)
   Effect.Learn -> Counters.learn (settleWith runSubgame) resolution
   Effect.Cloak payload -> Counters.cloak (settleWith runSubgame) resolution chosen payload
@@ -887,6 +895,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
   Effect.Goad payload -> Counters.goad resolution payload
+  Effect.TriggerAbilityOf ref -> Objects.triggerAbilityOf resolution ref
   Effect.ChooseSides payload -> Counters.chooseSides resolution payload
   Effect.Pair payload -> Counters.pair resolution chosen payload
   Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolution payload

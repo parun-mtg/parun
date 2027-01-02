@@ -6,6 +6,7 @@ import qualified Parun.Codec.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Codec.AfterTurn as AfterTurn
 import qualified Parun.Codec.EventExpiry as EventExpiry
 import qualified Parun.Codec.EventGroup as EventGroup
+import qualified Parun.Codec.Held as Held
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PaidExpiry as PaidExpiry
 import qualified Parun.Codec.PhaseSelector as PhaseSelector
@@ -48,7 +49,8 @@ codec =
       Arm.payload "WhenPaid" PaidExpiry.codec Expiry.WhenPaid (\x -> case x of Expiry.WhenPaid y -> Just y; _ -> Nothing),
       Arm.optionalPayload "WhenUsed" SlotName.codec (\y -> Expiry.WhenUsed y WhileLimit.UntilEndOfTurn) (\x -> case x of Expiry.WhenUsed y WhileLimit.UntilEndOfTurn -> Just y; _ -> Nothing),
       Arm.optionalPayload "WhenNextUsed" SlotName.codec (\y -> Expiry.WhenUsed y WhileLimit.Unlimited) (\x -> case x of Expiry.WhenUsed y WhileLimit.Unlimited -> Just y; _ -> Nothing),
-      Arm.payload "OnEvent" EventExpiry.codec Expiry.OnEvent (\x -> case x of Expiry.OnEvent y -> Just y; _ -> Nothing)
+      Arm.payload "OnEvent" EventExpiry.codec Expiry.OnEvent (\x -> case x of Expiry.OnEvent y -> Just y; _ -> Nothing),
+      Arm.payload "Held" (Held.codec codec) Expiry.Held (\x -> case x of Expiry.Held y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: Expiry.Expiry -> String
@@ -73,3 +75,4 @@ tagOf x = case x of
   Expiry.WhenUsed _ WhileLimit.UntilEndOfTurn -> "WhenUsed"
   Expiry.WhenUsed _ WhileLimit.Unlimited -> "WhenNextUsed"
   Expiry.OnEvent {} -> "OnEvent"
+  Expiry.Held {} -> "Held"

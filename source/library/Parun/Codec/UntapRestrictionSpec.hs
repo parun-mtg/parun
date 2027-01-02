@@ -42,7 +42,7 @@ spec s = Spec.describe s "Parun.Codec.UntapRestriction" $ do
     CommonSpec.assertCodec
       s
       UntapRestriction.codec
-      (UntapRestriction.MkUntapRestriction (Affected.Matching Filter.IsSource) UntapHold.Elective Nothing)
+      (UntapRestriction.MkUntapRestriction (Affected.Matching Filter.IsSource) (UntapHold.Elective Nothing) Nothing)
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"hold\":{\"type\":\"Elective\"}} "
   -- Static Orb (CR 502.3 / CR 611.3a): a cap on how many untap, in force as
   -- long as the artifact is untapped.

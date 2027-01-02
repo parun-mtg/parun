@@ -121,6 +121,7 @@ codec =
       Arm.payload "Drew" Drew.codec GameEvent.Drew (\x -> case x of GameEvent.Drew y -> Just y; _ -> Nothing),
       Arm.payload "AttackerDeclared" AttackerDeclared.codec GameEvent.AttackerDeclared (\x -> case x of GameEvent.AttackerDeclared y -> Just y; _ -> Nothing),
       Arm.payload "BecameAttacked" BecameAttacked.codec GameEvent.BecameAttacked (\x -> case x of GameEvent.BecameAttacked y -> Just y; _ -> Nothing),
+      Arm.payload "BandDeclared" (Common.set ObjectId.codec) GameEvent.BandDeclared (\x -> case x of GameEvent.BandDeclared y -> Just y; _ -> Nothing),
       Arm.payload "AttackersDeclared" PlayerId.codec GameEvent.AttackersDeclared (\x -> case x of GameEvent.AttackersDeclared y -> Just y; _ -> Nothing),
       Arm.payload "BecameBlocking" BecameBlocking.codec GameEvent.BecameBlocking (\x -> case x of GameEvent.BecameBlocking y -> Just y; _ -> Nothing),
       Arm.payload "AttackerBlocked" AttackerBlocked.codec GameEvent.AttackerBlocked (\x -> case x of GameEvent.AttackerBlocked y -> Just y; _ -> Nothing),
@@ -218,6 +219,7 @@ tagOf x = case x of
   GameEvent.Drew {} -> "Drew"
   GameEvent.AttackerDeclared {} -> "AttackerDeclared"
   GameEvent.BecameAttacked {} -> "BecameAttacked"
+  GameEvent.BandDeclared {} -> "BandDeclared"
   GameEvent.AttackersDeclared {} -> "AttackersDeclared"
   GameEvent.BecameBlocking {} -> "BecameBlocking"
   GameEvent.AttackerBlocked {} -> "AttackerBlocked"

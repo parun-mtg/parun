@@ -10,4 +10,8 @@ data EntryBlock
     Chosen
   | -- | CR 509.4's parenthetical: the attacking creature the slot names.
     Specified SlotName.SlotName
+  | -- | CR 509.4: an attacker the object in the slot was blocking, its controller choosing among several.
+    --
+    -- (docs/decisions/which-creature-a-reverse-ninja-blocks-for-a-blocker-of-several.md)
+    SameAs SlotName.SlotName
   deriving (Eq, Ord, Show)

@@ -47,6 +47,11 @@ data ObjectRef
     EachCardInHiddenZone EachCardInHiddenZone.EachCardInHiddenZone
   | -- | CR 108.2: every card the filter matches, in every zone at once, never a token or a copy.
     EachCard (Filter.Filter Keyword.Keyword)
+  | -- | CR 109.1: every object matching the filter, in every zone at once, and each that comes to later.
+    --
+    -- Written in a Face.gameStartActions alone (Parun.EffectLintSpec): what a
+    -- resolving spell or ability modifies is fixed as it begins (CR 611.2c).
+    EachAnywhere (Filter.Filter Keyword.Keyword)
   | -- | CR 607.2a: every matching card, or only the top one, of a linked exile pile of the source.
     EachCardInExiledPile EachCardInExiledPile.EachCardInExiledPile
   | -- | CR 702.99a: every matching card in exile encoded on this effect's source.

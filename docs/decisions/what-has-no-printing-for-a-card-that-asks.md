@@ -1,11 +1,14 @@
 # What has no printing for a card that asks
 
-- **Question**: Well Done asks whether a creature is rare, and Across the
-  Multiverse whether one is from MOM. What do they find on a token, a copy, a
-  conjured card, a face-down permanent, or one that several cards represent?
+- **Question**: Well Done asks whether a creature is rare, Across the
+  Multiverse whether one is from MOM, and Duh whether one has reminder text.
+  What do they find on a token, a copy, a conjured card, a face-down permanent,
+  or one that several cards represent?
 - **Rules**: CR 109.3, 111.6, 701.42a, 707.2, 707.10, 708.2a, 731.2a (CR of
   2026-11-06): a printing is no characteristic and not copiable. The ruling on
-  Well Done (2022-10-07) reads "the actual printed card". No rule says more.
+  Well Done (2022-10-07) reads "the actual printed card", and
+  Duh's (2020-02-29) "the object you're using to represent the token", which
+  Parun has none of. No rule says more.
 - **Decision**: The printing is the physical card's own, whatever it copies and
   whoever controls it. A token, an emblem, a copy of a spell or card, a
   conjured card and a card made by name alone have none, and neither does a
@@ -18,7 +21,8 @@
   of the cards of a merged or melded permanent: "that creature" is one object,
   and one card's answer is what CR 731.2a does with everything else.
 - **Site**: `Parun.Engine.Game.shownPrinting`. Proved by the scenarios named
-  `well-done-*` and `across-the-multiverse-*`, and after a permanent has left by
+  `well-done-*`, `across-the-multiverse-*`, `duh-destroys-*`, `old-guard-taps-*`
+  and `border-guardian-passes-*`, and after a permanent has left by
   `Parun.PrintingSpec`'s "CR 608.2h a permanent that has left is still the
   printing it was, and a face-down one still none".
-- **Issue**: #16822.
+- **Issue**: #16822, #16824.

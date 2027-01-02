@@ -1244,6 +1244,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.AsCast (Quantity.Literal 3))
       " {\"type\":\"AsCast\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
+  -- CR 400.7: the zone, and the quantity read of the card there.
+  Spec.it s "AsLastIn wraps a quantity beside a zone" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.AsLastIn Zone.Exile Quantity.ObjectCountersOfAnyKind)
+      " {\"type\":\"AsLastIn\",\"value\":{\"zone\":\"Exile\",\"quantity\":{\"type\":\"ObjectCountersOfAnyKind\"}}} "
   -- A slot and a payload on the wire. Nested once, since a recursive decoder is
   -- where a payload gets lost -- and the inner arm is one whose OWN answer the
   -- slot moves, which is the whole point of the constructor.

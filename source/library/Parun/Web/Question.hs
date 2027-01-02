@@ -2256,6 +2256,8 @@ headingOf naming shown request =
           Just voter | Offer.playerOf voter /= Just (Question.seat question) -> Text.pack "Choose " <> Offer.playerName naming voter <> Text.pack "'s vote for " <> self <> Text.pack "."
           _ -> Text.pack "Vote for " <> self <> Text.pack "."
         "ChooseReplacement" -> Just (Text.pack "Choose the replacement effect that applies first.")
+        "ChooseTurnEffect" -> Just (self <> Text.pack ": choose the effect that doesn\8217t end.")
+        "ChooseTriggeredAbility" -> Just (self <> Text.pack ": choose the ability that triggers.")
         "ChooseDredge" -> Just (Text.pack "Draw a card, or dredge instead?")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")
@@ -2270,6 +2272,7 @@ headingOf naming shown request =
         "ChooseFromOutsideTheGame" -> Just (Text.pack "Choose cards from outside the game")
         "ChooseCardFromAmong" -> Just (Text.pack "Choose a card for " <> self <> Text.pack ".")
         "ChooseExert" -> Just (Text.pack "Exert " <> self <> Text.pack " as it attacks?" <> foldMap (Text.pack " " <>) (Protocol.field "text" offer >>= Offer.textOf))
+        "ChooseHostAbility" -> Just (Text.pack "Choose which ability of " <> self <> Text.pack " to replace." <> foldMap (Text.pack " " <>) (Protocol.field "text" offer >>= Offer.textOf))
         "OfferedCast" -> Just (Text.pack "Cast " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Offer.castFacing offer <> Text.pack "?")
         "OfferedTokenCopy" -> Just (Text.pack "Create a token copy of " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Text.pack "?")
         "ChoosePlayPermission" -> Just (Text.pack "Choose the permission to play " <> self <> Text.pack " by.")

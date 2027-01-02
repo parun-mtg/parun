@@ -995,7 +995,7 @@ uriangerSpec s registry =
     Spec.it s "CR 305.1 playing a land from exile with Urianger gains 2 life, and playing one from hand does not" $ do
       (exiledIsland, handIsland, gs) <- uriangerPlayBoard s registry "Island" 0
       let landPlayFrom oid =
-            let played = S.runPure exilingAnswer gs (Cast.playLand Settle.none False S.alice oid Nothing)
+            let played = S.runPure exilingAnswer gs (Cast.playLand S.manaPerformer Nothing S.alice oid Nothing)
              in S.runPure exilingAnswer played (Engine.settleForPriority >> Monad.void Stack.resolveTop)
           offered oid = Foldable.any (isPlayOf oid) (Action.legalActions S.alice gs)
       -- The gameplay-level claims, first.

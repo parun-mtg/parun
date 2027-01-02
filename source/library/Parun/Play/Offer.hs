@@ -235,6 +235,8 @@ optionName naming view reply = case reply of
     -- A counter's kind, a mana type, or another tagged value by its tag.
     | Just kind <- decoded (Codec.CounterKind.codec Codec.Keyword.codec) reply -> Wording.counterName kind <> Text.pack " counter"
     | Just mana <- decoded Codec.ManaType.codec reply -> Text.pack "{" <> Wording.manaType mana <> Text.pack "}"
+    -- A keyword ability (Prompt.ChooseKeyword), as it is printed.
+    | Just printed <- decoded Codec.Keyword.codec reply >>= Maybe.listToMaybe . Oracle.Keyword.printed (Text.pack "this creature") -> printed
     -- A permission to cast (Parun.Codec.CastFromZone) by where it opens: CR
     -- 400.11's outside the game, a zone, or both.
     | Just places <- permissionPlaces reply -> Text.pack "from " <> Text.intercalate (Text.pack " or ") places
@@ -668,7 +670,8 @@ orderNote kind offer = case Text.unpack kind of
 -- entering shape (Parun.Types.EntryOption) by its power and toughness, keywords
 -- and subtypes, an event as the log tells it, an object stating something as
 -- sourcedName names it, a roll modifier as modifierName does, a die adjustment
--- by its way, die and amount, an unwitnessed event (null) as unseen, and
+-- by its way, die and amount, an unwitnessed event (null) as unseen, a
+-- stored effect by its source and what it applies to, and
 -- anything else as an option is named.
 entryName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 entryName naming view entry
@@ -683,6 +686,9 @@ entryName naming view entry
       Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : Foldable.concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))
   | Just event <- decoded Codec.GameEvent.codec entry =
       Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event naming Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
+  | Just reached <- Protocol.field "appliesTo" entry >>= Protocol.arrayOf =
+      let source = Maybe.fromMaybe (foldMap (objectName view) (Protocol.field "source" entry)) (Protocol.field "name" entry >>= textOf)
+       in source <> (if Foldable.null reached then Text.empty else Text.pack ", on " <> Text.intercalate (Text.pack " and ") (fmap (\x -> if Maybe.isJust (objectOf x) then listedName naming view x else playerName naming x) reached))
   | Maybe.isJust (Protocol.field "source" entry) = sourcedName Text.empty view entry
   | entry == R.Null = Text.pack "Something you did not see"
   | otherwise = optionName naming view entry
