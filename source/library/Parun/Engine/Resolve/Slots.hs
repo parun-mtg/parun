@@ -3548,6 +3548,9 @@ spentColorsOf resolving = maybe Set.empty (ManaSymbolText.colorsOf . Object.mana
 -- effectContext with `slot` naming `oid` alone, for an effect applied once per
 -- object. Re-framed through Projection.framedBySlots rather than by overriding
 -- slotObjects, so every slot-derived field reads that one object too.
+--
+-- framedByNames here is a regression fence: no card applies an effect once per
+-- object and compares a name it chose.
 effectContextNaming :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> Resolution.Resolution -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContextNaming slot oid gs resolution bindings =
   framedByNames bindings $
