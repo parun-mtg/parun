@@ -382,6 +382,7 @@ expansionOf keyword = case keyword of
   Keyword.Landwalk _ -> mempty
   Keyword.Lifelink -> mempty
   Keyword.Tantrum -> mempty
+  Keyword.Deworded -> mempty
   Keyword.Nimble -> mempty
   Keyword.Thoughtweft -> mempty
   Keyword.LivingMetal -> mempty
@@ -2394,6 +2395,7 @@ numberOf keyword = case keyword of
   Keyword.Indestructible -> Nothing
   Keyword.Lifelink -> Nothing
   Keyword.Tantrum -> Nothing
+  Keyword.Deworded -> Nothing
   Keyword.Nimble -> Nothing
   Keyword.Thoughtweft -> Nothing
   Keyword.LivingMetal -> Nothing
@@ -2760,6 +2762,12 @@ station =
 -- Quantity.ObjectCounters, all on one Object.counters key.
 chargeCounter :: CounterName.CounterName
 chargeCounter = CounterName.UnsafeMkCounterName (Text.pack "charge")
+
+-- Muraganda Eldrazi's primeval counter, which means what its reminder text says
+-- with no Eldrazi left to say it (Projection.counterGathered). Not reserved by
+-- Parun.Codec.CounterName, chargeCounter's reason: a card writes it by name.
+primevalCounter :: CounterName.CounterName
+primevalCounter = CounterName.UnsafeMkCounterName (Text.pack "primeval")
 
 -- CR 702.87a's whole ability.
 --
@@ -4578,6 +4586,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.LevelUp _ -> True
   Keyword.Lifelink -> True
   Keyword.Tantrum -> True
+  Keyword.Deworded -> True
   Keyword.Nimble -> True
   Keyword.Thoughtweft -> True
   Keyword.LivingMetal -> True
@@ -5021,6 +5030,7 @@ familyOf keyword = case keyword of
   Keyword.Indestructible -> Nothing
   Keyword.Lifelink -> Nothing
   Keyword.Tantrum -> Nothing
+  Keyword.Deworded -> Nothing
   Keyword.Nimble -> Nothing
   Keyword.Thoughtweft -> Nothing
   Keyword.LivingMetal -> Nothing
