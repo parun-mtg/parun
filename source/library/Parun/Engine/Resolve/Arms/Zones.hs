@@ -691,7 +691,7 @@ putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free 
   placers <- State.gets (\gs -> Slots.playerRefPlayers resolution gs player)
   Foldable.for_ placers $ \placer -> Foldable.for_ (ListUtils.nubOrd named) $ \oid -> do
     gs <- State.get
-    picked <- Sticker.place optional placer oid kinds (Common.ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from)
+    picked <- Sticker.place False optional placer oid kinds (Common.ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from)
     Foldable.for_ picked (\placed -> Foldable.for_ bound (\slot -> State.modify' (Common.bindStickerSlot (Resolution.resolving resolution) slot placed)))
 
 -- CR 701.24a: randomize the named libraries, APNAP (CR 608.2f) and once per

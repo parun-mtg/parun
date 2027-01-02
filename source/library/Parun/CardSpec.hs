@@ -9697,18 +9697,21 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 111.4 every token a card creates is named its subtypes plus \"Token\"" $ do
     ps <- S.allPrintings s corpus
     -- Every FACE of every token, since CR 707.8a's double-faced token names two.
-    let tokensOf face =
+    -- A token made of its stickers (Animate Object) has only what they give it,
+    -- by its ruling of 2022-10-07, so no name until CR 123.6b gives one.
+    let tokensOf stickered face =
           Foldable.concatMap
             (NonEmpty.toList . Card.Type.faces)
             ( Foldable.concatMap
-                (\effect -> case effect of Effect.Create create -> fmap CreatePart.card (NonEmpty.toList (Create.parts create)); _ -> [])
+                (\effect -> case effect of Effect.Create create | stickered == not (Foldable.null (EntryRiders.stickers (Create.riders create))) -> fmap CreatePart.card (NonEmpty.toList (Create.parts create)); _ -> [])
                 (cardResolutionEffects face)
             )
-        tokens = Foldable.concatMap (overFaces tokensOf . Printing.card) ps
+        tokens stickered = Foldable.concatMap (overFaces (tokensOf stickered) . Printing.card) ps
     -- Guards the sweep against passing vacuously if Create ever moves out
     -- from under cardResolutionEffects.
-    Spec.assertBool s (not (Foldable.null tokens)) "the pool creates tokens"
-    Spec.assertEqWith s "no token is misnamed" (fmap Face.name (filter tokenNameOffends tokens)) []
+    Spec.assertBool s (not (Foldable.null (tokens False))) "the pool creates tokens"
+    Spec.assertEqWith s "no token is misnamed" (fmap Face.name (filter tokenNameOffends (tokens False))) []
+    Spec.assertEqWith s "a stickered one has no name" (fmap Face.name (tokens True)) [CardName.MkCardName Text.empty]
   Spec.it s "the lint itself catches a token named without the suffix" $ do
     doomedTraveler <- S.printingOf s registry "Doomed Traveler"
     case Foldable.concatMap

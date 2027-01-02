@@ -312,7 +312,7 @@ create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator
       -- queen-allenal-adds-one-soldier-to-bestial-menace-s-three-kinds). The
       -- tap state (CR 110.5b) and counters (CR 122.6) go through the funnel, so
       -- a counter replacement reaches them.
-      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks (Resolution.resolving resolution) gs) (commanding && Commander.isCommanderOf creating (Resolution.source resolution) gs)
+      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) (EntryRiders.stickers entry) mAttached (Common.resolvingMarks (Resolution.resolving resolution) gs) (commanding && Commander.isCommanderOf creating (Resolution.source resolution) gs)
     -- CR 701.16a: each Clue is one investigate by its creator, in APNAP order.
     -- No scenario sees the count past the first: MTGJSON's cards reading
     -- "whenever you investigate" or "investigated" (2026-12-04) are Erdwal
@@ -646,7 +646,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
               Nothing -> pure []
               Just shapes | zone == Zone.Exile -> Foldable.concat <$> Traversable.for shapes (\(card, copied, count) -> maybe (pure []) (Monad.replicateM (Natural.toIntSaturating count) . Event.mintExiledCopy creating card) copied)
               -- CR 508.4 / 509.4.
-              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks (Resolution.resolving resolution) gs) False)
+              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) [] attached (Common.resolvingMarks (Resolution.resolving resolution) gs) False)
     _ -> pure []
   -- CR 607.2c: the source's later abilities mean this token.
   Monad.when linked (State.modify' (\g -> Foldable.foldr (Common.linkEntrant (Resolution.resolving resolution) (Resolution.source resolution)) g minted))

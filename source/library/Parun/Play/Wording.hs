@@ -1017,7 +1017,7 @@ event naming reader view logged =
             ( [acts naming reader (CoinFlipped.flipper c) "flips a coin"]
                 <> foldMap (\won -> [Text.pack "and", conjugated reader (CoinFlipped.flipper c) (if won then "wins the flip" else "loses the flip")]) (CoinFlipped.won c)
             )
-        GameEvent.StickerPut p -> said [acts naming reader (StickerPut.placer p) "puts", sticker (StickerPut.kind p), Text.pack "on", name (StickerPut.object p)]
+        GameEvent.StickerPut p -> said [acts naming reader (StickerPut.placer p) "puts", sticker (StickerPut.kind p), Text.pack "on", maybe (Text.pack "an object from outside the game") name (StickerPut.object p)]
 
 -- | A player or object a damage event, an attachment or a target names, to
 -- a reader, as objective says.

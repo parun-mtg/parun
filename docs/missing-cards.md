@@ -38,7 +38,6 @@ section 6 says what is out of scope and why.
 | An Incident Has Occurred | UNF | Impossible | What a player says, does, knows or is |  |
 | Animate Graveyard | UNF | Impossible | Animate Library's case, for a graveyard that is a creature, with the text boxes of the creature cards in it |  |
 | Animate Library | ULST, UST | Impossible | A library that is also an artifact creature on the battlefield |  |
-| Animate Object | UNF | Not yet | A blank token that takes stickers; the object itself never matters (its rulings) |  |
 | Applejack | SLD | Impossible | A physical act or object (a toy) |  |
 | Art Appreciation | UNF | Impossible | People outside the game |  |
 | Artful Looter | UNH | Not yet | A card's artist | #16625 |
@@ -462,7 +461,6 @@ section 6 says what is out of scope and why.
 | Shen, Wish Granter | UNK | Impossible | Seven token cards shuffled into a library, as Bone Rattler and Gunk Slug want, once a game for each player |  |
 | Sheoldred's Terror | UNK | Not yet | The names first printed in the seven Argentum expansions, as Crux of Mirrodin wants | #16705 |
 | Shimmering Citadel | NAU | Not yet | Its release: the set is not out yet |  |
-| Shoe Tree | UNH | Not yet | Shoe counters; the shoes on them never matter |  |
 | Shrinking Plane | OUNK | Impossible | A physical act or object |  |
 | Side Quest | UST | Impossible | People outside the game |  |
 | Side to Side | UNH | Impossible | What a player says, does, knows or is |  |
@@ -532,7 +530,6 @@ section 6 says what is out of scope and why.
 | Take the High Ground | UNK | Impossible | A point scored for a team at one 2023 event |  |
 | T.A.P.P.E.R. | UNF | Impossible | Its art |  |
 | Tax Taker | MB2 | Not yet | A trigger on a tax paid, and its amount | #16691 |
-| Tchotchke Elemental | UNF | Not yet | Knickknack counters; the items on them never matter |  |
 | Teacher's Pet | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Team Acceleration | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Team Mage | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |

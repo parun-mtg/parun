@@ -4901,10 +4901,10 @@ traverseCounters c =
     . Map.toList
 
 -- | An entry's riders (CR 614.1c). Whether it enters tapped, transformed or
--- flipped, exiled face down, noted or admitting an instant or sorcery are left
--- as they are.
+-- flipped, exiled face down, noted or admitting an instant or sorcery, and its
+-- stickers, are left as they are.
 entryRidersChildren :: (Applicative f) => CopyChildren ability effect f -> EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability)
-entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics admitsInstantOrSorcery countersOf tappedIf) =
+entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics admitsInstantOrSorcery countersOf tappedIf stickers) =
   let -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
       traverseEntryCounters =
         fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
@@ -4937,6 +4937,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> pure admitsInstantOrSorcery
         <*> traverse (copySlot c) countersOf
         <*> traverse (copyFilter c) tappedIf
+        <*> pure stickers
 
 searchPortionChildren :: (Applicative f) => EffectChildren card ability f -> SearchPortion.SearchPortion -> f SearchPortion.SearchPortion
 searchPortionChildren c portion = case portion of
