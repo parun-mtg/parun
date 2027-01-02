@@ -1,0 +1,49 @@
+{
+  "description": "Banned Eldraine Card paid for with {1} and {B} is cast as Cauldron Familiar, drains for 1 as it enters, and is a Cauldron Familiar in the graveyard",
+  "note": "docs/decisions/what-banned-eldraine-card-is-as-it-is-cast.md",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Swamp", "label": "s1"},
+          {"card": "Swamp", "label": "s2"},
+          {"card": "Mountain", "label": "m"}
+        ],
+        "hand": [
+          {"card": "Banned Eldraine Card", "label": "banned"},
+          {"card": "Lightning Bolt", "label": "bolt"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$banned", "mana": ["$s1", "$s2", null], "cost": [{"type": "Generic", "value": 1}, {"type": "OfType", "value": {"type": "Colored", "value": "Black"}}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "stack 1", "names": ["Cauldron Familiar"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Types": {"object": "stack 1", "types": ["Creature"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 19}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bolt", "mana": ["$m"], "targets": ["Banned Eldraine Card"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Banned Eldraine Card", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Banned Eldraine Card", "names": ["Cauldron Familiar"]}}}
+  ]
+}

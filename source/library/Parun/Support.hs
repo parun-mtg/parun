@@ -2061,6 +2061,7 @@ stubView table oid =
                 Filter.stickers = Seq.empty,
                 Filter.ringBearerFor = Nothing,
                 Filter.paired = Nothing,
+                Filter.haunted = False,
                 Filter.designations = Set.empty,
                 Filter.designationValues = Map.empty,
                 Filter.storedResults = Map.empty,

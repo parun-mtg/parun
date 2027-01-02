@@ -64,7 +64,6 @@ section 6 says what is out of scope and why.
 | Bad Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Bad Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
 | Bag Check | UNF | Impossible | People outside the game |  |
-| Banned Eldraine Card | UNK | Not yet | An additional cost whose choice makes the card another card in every zone for the rest of the game | #16705 |
 | Bar Entry | UNF | Impossible | Its art |  |
 | Barce, Friend Finder | UNK | Not yet | Partner given to any other legend of one color or fewer, and a dead legend that takes the place of ONE of your commanders | #16705 |
 | Baron Von Count | ULST, UST | Not yet | A counter at a numeral, and which numerals a spell's text holds | #16689 |
@@ -219,7 +218,6 @@ section 6 says what is out of scope and why.
 | Fear of the Unknown | UNK | Not yet | A playtest card from outside the game, exiled, then castable | #16714 |
 | Fear of Unsleeved Decks | UNK | Impossible | A physical act or object (whether the deck is sleeved) |  |
 | Feldon's Candy Cane | HHO | Impossible | What a player says, does, knows or is |  |
-| Ferris Wheel | UNF | Not yet | A creature phases out "until you roll a 3 or less while rolling to visit your Attractions", a new `MoveDuration` and `ReturnEnding` (CR 610.4) | #16708 |
 | Fifth Stage of Magic Design | UNK | Impossible | People outside the game |  |
 | First Come, First Served | UNH | Not yet | The lowest collector number in combat | #16682 |
 | First Officer (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
@@ -231,7 +229,6 @@ section 6 says what is out of scope and why.
 | Fluttershy | SLD | Impossible | Its art |  |
 | Focused Funambulist | UNF | Impossible | People outside the game |  |
 | Form of the Approach of the Second Sun | UNF | Impossible | A physical act or object |  |
-| Form of the Mulldrifter | CMB1, CMB2 | Not yet | Casting creature cards as the card Mulldrifter, evoke included | #16663 |
 | Fourth Stage of Magic Design | UNK | Not yet | Any nonland card cast as another of the same mana cost, as Form of the Mulldrifter casts creatures; the name is the player's choice, never one twice | #16663 |
 | Fraction Jackson | UNH | Impossible | ½ power or toughness, and a card with a ½ on it; every amount is a finite whole number |  |
 | Framed! | UNH | Not yet | A card's artist | #16625 |
@@ -287,7 +284,6 @@ section 6 says what is out of scope and why.
 | Haberthrasher | UNF | Impossible | Its art |  |
 | Half-Kitten, Half- | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Half-Orc, Half- | UST | Not yet | Augment: a card combined with a host | #16624 |
-| Half-Shark, Half- | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Half-Squirrel, Half- | UND, UST | Not yet | Augment: a card combined with a host | #16624 |
 | Ham Sandwich | UNK | Not yet | Whenever \*you\* untap another permanent, by an effect or a cost | #16714 |
 | Hammerfest Boomtacular | UST | Not yet | Watermarks | #16689 |
@@ -311,7 +307,6 @@ section 6 says what is out of scope and why.
 | Hoisted Hireling | UND, UST | Impossible | A physical act or object |  |
 | Hot Fix | ULST, UST | Impossible | What a player says, does, knows or is |  |
 | Huge Truck | UNK | Not yet | A trigger on a backup ability's target, and that backup's abilities gained for good | #16714 |
-| Humming- | UND, UST | Not yet | Augment: a card combined with a host | #16624 |
 | Hurloon Wrangler | UGL | Impossible | What a player says, does, knows or is |  |
 | Hydra's Impenetrable Hide | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Icing Manipulator | UNF | Not yet | Each +1/+1 counter on a creature you control "is also a Food token" | #16718 |
@@ -319,7 +314,6 @@ section 6 says what is out of scope and why.
 | Illuminating Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | I'm Rubber, You're Glue | UGL | Impossible | What a player says, does, knows or is |  |
 | Imaginary Friends (Plane) | PSSC | Not yet | A spell cast as another card legal in the format | #16507 |
-| Immersturm Battlefield | MB2 | Not yet | Hosting, an attachment the other way round, any number of creatures on one Realm | #16673 |
 | Impatient Iguana | CMB1, CMB2 | Not yet | Revealed from an opening hand to become the starting player, and what follows when several are | #16663 |
 | Impounding Lot-Bot | UNF | Impossible | What a player says, does, knows or is |  |
 | Impulsive Charge | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -349,7 +343,6 @@ section 6 says what is out of scope and why.
 | Juggletron | UNF | Impossible | Its art |  |
 | Just Desserts | UST | Impossible | π damage; every amount is a finite whole number |  |
 | Kallist Rhoka | UNK | Not yet | A spell and a permanent that become copies of each other at once | #16714 |
-| Kaya, Ghost Haunter | CMB1, CMB2 | Not yet | Exiled haunting a creature until it leaves, and a filter for a haunted creature | #16663 |
 | Keeper of the Sacred Word | UNH | Impossible | What a player says, does, knows or is |  |
 | Keeper of the Secret Lair | PH19 | Not yet | Secret Lair spells | #16682 |
 | Kharis & the Beholder | PH18 | Not yet | One d20 read both with its modifiers and as a natural 20 | #16697 |
@@ -421,7 +414,6 @@ section 6 says what is out of scope and why.
 | Mobile Clone | UNF | Impossible | A physical act or object |  |
 | Modular Monstrosity | ULST, UST | Impossible | What a player says, does, knows or is |  |
 | Moniker Mage | UNH | Impossible | What a player says, does, knows or is |  |
-| Monkey- | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Mons's Goblin Waiters | UNH | Impossible | Half a red mana; every amount is a finite whole number |  |
 | Monster Mash-Up | UNK | Not yet | Two creature cards put onto the battlefield combined into one creature, with the text, types and summed size of both | #8550 |
 | More or Less | UST | Not yet | A number changed in a text | #16631 |
@@ -597,7 +589,6 @@ section 6 says what is out of scope and why.
 | Sorin's Remastered Manor | OUNK | Impossible | Which creatures could be a horror movie monster |  |
 | Sorry | UGL | Impossible | What a player says, does, knows or is |  |
 | Sort of \_\_\_\_\_ and \_\_\_\_\_ | UNK | Not yet | Halves of two Swords' triggers, taken at random | #16731 |
-| Soul Drainer | UNK | Not yet | Commander damage taken back | #16731 |
 | Soulmates | CMB1, CMB2 | Not yet | Enchant two creatures | #16678 |
 | Southport Keep | PH23 | Not yet | A mana ability choosing a hybrid symbol "on a permanent" and adding one mana of each of its colors | #16697 |
 | Souvenir T-Shirt | UNF | Impossible | What a player says, does, knows or is |  |
@@ -607,7 +598,6 @@ section 6 says what is out of scope and why.
 | Spell Counter | UNH | Impossible | What a player says, does, knows or is |  |
 | Spelling Bee | UNF | Impossible | What a player says, does, knows or is |  |
 | Spellmorph Raise Dead | CMB1, CMB2 | Not yet | An instant face down on the battlefield as a 2/2, cast from there for its spellmorph cost | #16678 |
-| Spice Rack | UNK | Not yet | A limit on the commanders in a command zone | #16731 |
 | Spike, Tournament Grinder | ULST, UST | Not yet | Whether a card was ever banned or restricted in a Constructed format | #16689 |
 | Spirit of the Season | UND | Impossible | The players' surroundings or belongings (the season) |  |
 | Splendid Genesis | PCEL | Impossible | People outside the game |  |
@@ -625,7 +615,6 @@ section 6 says what is out of scope and why.
 | Standing Army | UNH | Impossible | What a player says, does, knows or is |  |
 | Start // Fire | CMB1, CMB2 | Not yet | Two names other cards have (Start // Finish, Fire // Ice), which `Parun.Registry` refuses |  |
 | Starting Town NPC | MB2 | Not yet | Creature cards in a hand given an Adventure, and a counter on a creature cast from exile | #16691 |
-| Steam-Powered | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Stet, Draconic Proofreader | UND | Not yet | The letters of a name | #16632 |
 | Sticker sheet | SLD | Impossible | Stickers published nowhere |  |
 | Stika, Playtestress | UNK | Not yet | Whether a card is a playtest card | #16727 |
@@ -687,7 +676,6 @@ section 6 says what is out of scope and why.
 | The Charitable Kids | UNK | Not yet | A card given to an opponent from outside the game, and a trigger on giving a gift | #16731 |
 | The Clever Magician | UNK | Impossible | What a player says, does, knows or is (a rule the players agree to) |  |
 | The Collector | UNK | Impossible | A physical act or object (signatures) |  |
-| The Colossal Dreadmaw | MB2, UNK | Not yet | Creature cards cast as the card Colossal Dreadmaw | #16691 |
 | The Commander Recommender | UNK | Impossible | The players' surroundings or belongings (another deck brought) |  |
 | The Companion of the Wilds | UNK | Not yet | A companion whose deck is of two sets and playtest cards, castable from outside the game | #16727 |
 | The Convention Enthusiast | UNK | Impossible | The players' surroundings or belongings (other games' cards) |  |
@@ -805,7 +793,6 @@ section 6 says what is out of scope and why.
 | Trial and Error | CMB1, CMB2 | Impossible | The card type Elemental with its own subtype Fire, and a trigger for a spell that is countered or doesn't resolve for want of a legal target |  |
 | Tricky Mage | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Trigger Happy | UNF | Not yet | A triggered ability of target permanent, chosen, triggers with no event, under your control | #16726 |
-| Triple Threat | UNK | Not yet | Commander damage counted three times | #16731 |
 | Trivia Contest | UNF | Impossible | What a player says, does, knows or is |  |
 | Truss, Chief Engineer | UNF | Not yet | A number changed in a text | #16631 |
 | Tug of War | UNF | Not yet | A subgame that begins with up to three permanent cards of each library, with different names, on the battlefield; the winner then puts one of them onto the main battlefield, wherever the subgame left it | #16726 |

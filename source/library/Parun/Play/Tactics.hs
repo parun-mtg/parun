@@ -24,11 +24,13 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Combat as Combat
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -106,15 +108,17 @@ judged asked =
           Prompt.ChooseTaps _ _ _ TapState.Tapped candidates count -> Just (cheapest count candidates gs)
           Prompt.ChooseBlight _ _ _ candidates -> Just (Foldable.minimumBy (Ord.comparing (worthOf gs)) candidates)
           Prompt.ChooseBolster _ _ _ candidates -> Just (dearest candidates gs)
-          Prompt.ChooseLegend _ _ candidates _ -> Just (dearest candidates gs)
+          Prompt.ChooseLegend _ _ _ candidates _ -> Just (dearest candidates gs)
           Prompt.ChooseCopyTarget _ _ copier candidates -> Just (fmap (\some -> dearest some gs) (NonEmpty.nonEmpty (ending copier candidates gs)))
           Prompt.ChooseCardInGraveyard _ pid _ candidates _ -> Just (prized pid candidates gs)
           Prompt.ChooseCardFromAmong _ pid _ candidates -> Just (prized pid candidates gs)
           Prompt.Search _ pid cards most -> Just (List.genericTake most (reverse (leastWanted pid cards gs)))
           -- With no greatest, as much as any player has life.
           Prompt.ChooseX _ _ oid _ least greatest | paidInMana oid gs -> Just (XDecision.Announces (Maybe.fromMaybe (Foldable.foldl' max least (fmap (Integer.toNaturalSaturating . Player.life) (GameState.players gs))) greatest))
-          -- From the command zone it can be cast again (CR 903.8).
-          Prompt.ReturnCommander {} -> Just CommandZoneDecision.Returns
+          -- From the command zone it can be cast again (CR 903.8). Beside one
+          -- already there under Spice Rack's limit it would be put into the
+          -- graveyard and offered again without end.
+          Prompt.ReturnCommander _ pid _ _ -> Just (if not (Foldable.null (Commander.inCommandZone pid gs)) && Maybe.isJust (PlayerEffect.commanderLimit pid gs) then CommandZoneDecision.Leaves else CommandZoneDecision.Returns)
           Prompt.ChooseColor _ pid oid colors -> chosenColor pid oid colors gs
           Prompt.ChooseManaType _ pid oid types -> chosenManaType pid oid types gs
           Prompt.ChooseSubtype _ pid oid family among -> chosenSubtype pid oid family (filter (Subtype.offered family among) Subtype.Type.every) gs

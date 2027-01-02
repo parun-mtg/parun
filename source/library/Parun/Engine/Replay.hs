@@ -1072,7 +1072,7 @@ defaultAnswer p = case p of
   -- CR 309.5a.
   Prompt.ChooseRoom _ _ _ candidates -> NonEmpty.head candidates
   -- CR 704.5j.
-  Prompt.ChooseLegend _ _ candidates _ -> NonEmpty.head candidates
+  Prompt.ChooseLegend _ _ _ candidates _ -> NonEmpty.head candidates
   -- Declining to ATTACK is not always legal (CR 508.1d). Still total:
   -- Combat.declareAttackers repairs an illegal declaration to
   -- Combat.forcedAttackDeclaration rather than dropping it.

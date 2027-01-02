@@ -472,9 +472,11 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         decider = Decider.MkDecider S.alice
         told request = Text.unpack (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))
         tells request = fmap (\line -> List.isInfixOf line (told request))
-        legend = requestFor gs . Prompt.ChooseLegend decider S.alice (a :| [b])
+        legend = requestFor gs . Prompt.ChooseLegend decider S.alice Nothing (a :| [b])
         answer = CheckAnswer.KeptLegend kept Set.empty
     Spec.assertEqWith s (told (legend (Seq.singleton (S.bob, answer)))) (tells (legend (Seq.singleton (S.bob, answer))) ["Player 2: keeps Hill Giant"]) [True]
+    Spec.assertEqWith s "the legend rule" (tells (legend Seq.empty) ["Legend rule"]) [True]
+    Spec.assertEqWith s "a limit on commanders" (tells (requestFor gs (Prompt.ChooseLegend decider S.alice (Just kept) (a :| [b]) Seq.empty)) ["Hill Giant: choose the commander to keep in the command zone.", "Legend rule"]) [True, False]
     Spec.assertEqWith s "nobody asked before" (tells (legend Seq.empty) ["Earlier"]) [False]
     Spec.assertEqWith s "a commander" (tells (requestFor gs (Prompt.ReturnCommander decider S.alice a (Seq.singleton (S.bob, CheckAnswer.AnsweredCommander commander CommandZoneDecision.Returns)))) ["Player 2: Goblin Piker", "to the command zone"]) [True, True]
     Spec.assertEqWith s "a protector" (tells (requestFor gs (Prompt.ChooseProtector decider S.alice a (S.alice :| [S.bob]) (Seq.singleton (S.bob, CheckAnswer.ChoseProtector kept S.bob)))) ["to protect Hill Giant"]) [True]

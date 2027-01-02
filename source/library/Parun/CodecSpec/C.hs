@@ -89,6 +89,7 @@ import qualified Parun.Codec.CombatDeclarationSpec
 import qualified Parun.Codec.CombatPartSpec
 import qualified Parun.Codec.CombatRestrictionSpec
 import qualified Parun.Codec.CombatStepSpec
+import qualified Parun.Codec.CombineSpec
 import qualified Parun.Codec.CommanderColorsSpec
 import qualified Parun.Codec.CommittedCrimeSpec
 import qualified Parun.Codec.CompanionConditionSpec
@@ -266,6 +267,7 @@ spec s = do
   Parun.Codec.ColorWordingSpec.spec s
   Parun.Codec.CombatRestrictionSpec.spec s
   Parun.Codec.CombatStepSpec.spec s
+  Parun.Codec.CombineSpec.spec s
   Parun.Codec.CompanionConditionSpec.spec s
   Parun.Codec.ComparesSpec.spec s
   Parun.Codec.ComparedToSpec.spec s

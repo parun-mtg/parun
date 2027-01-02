@@ -70,6 +70,7 @@ import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
+import qualified Parun.Types.PlayedAs as PlayedAs
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
@@ -559,6 +560,10 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
   -- CR 405.5 / Queue of Beetles.
   Spec.it s "PoisonTolerance, Burn the Phyresis's two" $
     CommonSpec.assertCodec s PlayerEffect.codec (PlayerEffect.PoisonTolerance 2) " {\"type\":\"PoisonTolerance\",\"value\":2} "
+  Spec.it s "MultiplyCommanderDamage, Triple Threat's three" $
+    CommonSpec.assertCodec s PlayerEffect.codec (PlayerEffect.MultiplyCommanderDamage 3) " {\"type\":\"MultiplyCommanderDamage\",\"value\":3} "
+  Spec.it s "OneCommanderInCommandZone" $
+    CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.OneCommanderInCommandZone " {\"type\":\"OneCommanderInCommandZone\"} "
   Spec.it s "BargainsAnyPermanent" $
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.BargainsAnyPermanent " {\"type\":\"BargainsAnyPermanent\"} "
   Spec.it s "StackReversed" $
@@ -735,8 +740,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And []) (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic))))
-      " {\"type\":\"PlayAsCopy\",\"value\":{\"cards\":{\"type\":\"And\",\"value\":[]},\"original\":{\"type\":\"HasSupertype\",\"value\":\"Basic\"}}} "
+      (PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And []) (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)) PlayedAs.SpellOfChoice))
+      " {\"type\":\"PlayAsCopy\",\"value\":{\"cards\":{\"type\":\"And\",\"value\":[]},\"original\":{\"type\":\"HasSupertype\",\"value\":\"Basic\"},\"playedAs\":\"SpellOfChoice\"}} "
   -- CR 601.3 / Yawgmoth's Will, whose sentence names no quality of the spell and
   -- whose zone is the caster's own.
   Spec.it s "CastFrom, an empty filter" $

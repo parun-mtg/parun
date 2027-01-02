@@ -311,7 +311,7 @@ data Scope = MkScope
     -- | What the source is, by its type line: a creature "dies" (CR 700.4), and
     -- "~ or another Ally", said of an Ally, is any of them.
     kinds :: Set.Set (Filter.Filter Keyword.Keyword),
-    -- | The source's text from after each "named", its own case kept, which names
+    -- | The source's text from after each "named" or its like, its own case kept, which names
     -- are read out of.
     cited :: [Text.Text],
     -- | The keywords printed above the source's backup ability (CR 702.165a).

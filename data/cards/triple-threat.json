@@ -1,0 +1,37 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Triple Threat",
+      "oracleText": "If an opponent would be dealt commander damage, they receive triple that amount of commander damage instead. (They don't actually take more damage, it just counts as triple the amount of commander damage.)",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "MultiplyCommanderDamage",
+            "value": 3
+          },
+          "scope": {
+            "type": "Opponent"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

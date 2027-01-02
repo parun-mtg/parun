@@ -35,14 +35,18 @@ barred settings face = Face.anteOnly face && not (GameSettings.ante settings)
 -- 701.42a) being several. A token, an emblem and a copy carry no identity, so
 -- are none.
 cardsOf :: Object.Object -> [(PrintingId.PrintingId, CardIdentity.CardIdentity)]
-cardsOf obj =
+cardsOf = fmap snd . ownedCardsOf
+
+-- | 'cardsOf', each beside its owner (CR 108.3), who needn't be the object's.
+ownedCardsOf :: Object.Object -> [(PlayerId.PlayerId, (PrintingId.PrintingId, CardIdentity.CardIdentity))]
+ownedCardsOf obj =
   let components = Game.componentsOf (Object.source obj)
    in if Seq.null components
-        then Maybe.maybeToList ((,) <$> Game.printingIdOfSource (Object.source obj) <*> Object.identity obj)
+        then fmap ((,) (Object.owner obj)) . Maybe.maybeToList $ ((,) <$> Game.printingIdOfSource (Object.source obj) <*> Object.identity obj)
         else do
           Just card <- fmap Game.cardOfComponent (Foldable.toList components)
           Just identity <- [ComponentCard.identity card]
-          pure (ComponentCard.printing card, identity)
+          pure (Maybe.fromMaybe (Object.owner obj) (ComponentCard.owner card), (ComponentCard.printing card, identity))
 
 -- | CR 103.2a: the player whose starting deck held a card this object is, if
 -- any did (Holder.StartingDeck), whoever owns it now.
@@ -57,7 +61,7 @@ startingDeckWithLastKnown oid gs = Monad.join (Game.liveOrLastKnown (\obj -> sta
 
 -- | CR 108.3, 407.3.
 ownerChanged :: Object.Object -> Bool
-ownerChanged obj = Foldable.any (\(_, identity) -> CardIdentity.startingOwner identity /= Object.owner obj) (cardsOf obj)
+ownerChanged obj = Foldable.any (\(owner, (_, identity)) -> CardIdentity.startingOwner identity /= owner) (ownedCardsOf obj)
 
 -- | CR 108.3 / 407.3, one row per card: each card of an object in the game
 -- (data/scenarios/ante's "CR 108.3 / 731.2 a merged permanent on the battlefield
@@ -66,10 +70,10 @@ ownerChanged obj = Foldable.any (\(_, identity) -> CardIdentity.startingOwner id
 -- new owner concedes and the report still lists it").
 ownershipChanges :: GameState.GameState -> Seq.Seq OwnershipChange.OwnershipChange
 ownershipChanges gs =
-  let changed oid obj (printing, identity)
-        | CardIdentity.startingOwner identity /= Object.owner obj = Just (OwnershipChange.MkOwnershipChange oid printing (CardIdentity.startingOwner identity) (Object.owner obj))
+  let changed oid (owner, (printing, identity))
+        | CardIdentity.startingOwner identity /= owner = Just (OwnershipChange.MkOwnershipChange oid printing (CardIdentity.startingOwner identity) owner)
         | otherwise = Nothing
-   in foldMap (\(oid, obj) -> Seq.fromList (Maybe.mapMaybe (changed oid obj) (cardsOf obj))) (Map.toAscList (Map.union (GameState.objects gs) (GameState.departedCards gs)))
+   in foldMap (\(oid, obj) -> Seq.fromList (Maybe.mapMaybe (changed oid) (ownedCardsOf obj))) (Map.toAscList (Map.union (GameState.objects gs) (GameState.departedCards gs)))
 
 -- | CR 407.2, as Departure.settle sets the result. A draw has no winner (CR
 -- 104.4a), so every card keeps its owner.

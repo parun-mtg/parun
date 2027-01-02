@@ -111,6 +111,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer.Type
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeCount as ChangeCount
@@ -136,6 +137,7 @@ import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatPart as CombatPart
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
@@ -360,6 +362,7 @@ import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -1405,6 +1408,8 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.IncreaseMaximumHandSize _ -> False
   PlayerEffect.IncreaseDevotion _ -> False
   PlayerEffect.PoisonTolerance _ -> False
+  PlayerEffect.MultiplyCommanderDamage _ -> False
+  PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1490,6 +1495,8 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.IncreaseMaximumHandSize _ -> False
   PlayerEffect.IncreaseDevotion _ -> False
   PlayerEffect.PoisonTolerance _ -> False
+  PlayerEffect.MultiplyCommanderDamage _ -> False
+  PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1936,6 +1943,7 @@ effectObjectRefs effect =
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
+        Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.DrawGame {} -> []
         Effect.ReverseTurnOrder {} -> []
         Effect.RedistributeLifeTotals -> []
@@ -2031,6 +2039,7 @@ effectObjectRefs effect =
         -- reaches SeveralPermanents.
         Effect.Untap ref -> [(SeveralPermanents : permanentQuestions, ref)]
         Effect.Unattach ref -> [(permanentQuestions, ref)]
+        Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
         Effect.Goad ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
@@ -2081,6 +2090,7 @@ effectObjectRefs effect =
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
         Effect.Specialize into -> read_ [SpecializeInto.ref into]
+        Effect.Combine (Combine.MkCombine card host) -> read_ [card, host]
         Effect.BecomeProtector {} -> []
         Effect.Mentor {} -> []
         Effect.Exploit -> []
@@ -2401,6 +2411,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+  -- CastingCosts.becomesAsPaid names a card for each option of the first choice,
+  -- and one the reference lacks would leave the spell as it is.
+  Spec.it s "a spell that becomes a card as it is paid for names one in the pool for each option" $ do
+    let known = Set.fromList (Foldable.concatMap (fmap Face.name . Foldable.toList . Card.Type.faces . Printing.card . fst) pool)
+        becoming = do
+          (printing, _) <- pool
+          face <- Foldable.toList (Card.Type.faces (Printing.card printing))
+          let costs = Face.castingCosts face
+          Monad.guard (not (Foldable.null (CastingCosts.becomesAsPaid costs)))
+          pure (Face.name face, costs)
+        offends costs =
+          Foldable.any (\name -> Set.notMember name known) (CastingCosts.becomesAsPaid costs)
+            || fmap (Foldable.length . CostChoice.unwrap) (Maybe.listToMaybe (CastingCosts.additionalCostChoices costs)) /= Just (Foldable.length (CastingCosts.becomesAsPaid costs))
+    Spec.assertBool s (not (Foldable.null becoming)) "no card becomes another as it is paid for"
+    Spec.assertEqWith s "no such card, or too many or too few" (fmap fst (filter (offends . snd) becoming)) []
+    Spec.assertBool s (Foldable.all (\(_, costs) -> offends costs {CastingCosts.becomesAsPaid = drop 1 (CastingCosts.becomesAsPaid costs)}) becoming) "one name too few offends"
   -- A conjure of a card by name asks the reference for it, and one it lacks
   -- conjures nothing.
   Spec.it s "every card a conjure names is in the pool" $ do
@@ -2618,7 +2644,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.AttachTargetToEach (AttachTarget.MkAttachTarget slot _) -> [slot]
           -- The host alone, through legalOne: the haunting card goes through
           -- slotBoundObjects, which reads slotGroup first and exiles every member.
-          Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host) -> [host]
+          Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host _) -> [host]
           -- CR 122.8's read.
           Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> [from]
           -- CR 701.12b's WithSource: WithinSlot and BetweenSlots read each
@@ -2825,8 +2851,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- its haunting card a group-tolerant one (slotGroup first, CR 731.3c), so
     -- the same two slot names swapped are the pair. AttachBound is the second
     -- group-tolerant read, its subject going through objectRefObjects.
-    Spec.assertBool s (clashes [destruction, Effect.ExileHaunting (ExileHaunting.MkExileHaunting elsewhereSlot destroyedSlot)]) "a legalOne read of a plurally bound slot is caught"
-    Spec.assertBool s (not (clashes [destruction, Effect.ExileHaunting (ExileHaunting.MkExileHaunting destroyedSlot elsewhereSlot)])) "a group-tolerant haunting card is left alone"
+    Spec.assertBool s (clashes [destruction, Effect.ExileHaunting (ExileHaunting.MkExileHaunting elsewhereSlot destroyedSlot Nothing)]) "a legalOne read of a plurally bound slot is caught"
+    Spec.assertBool s (not (clashes [destruction, Effect.ExileHaunting (ExileHaunting.MkExileHaunting destroyedSlot elsewhereSlot Nothing)])) "a group-tolerant haunting card is left alone"
     Spec.assertBool s (not (clashes [destruction, Effect.AttachBound (AttachBound.MkAttachBound destroyedSlot elsewhereSlot)])) "a group-tolerant read of a plurally bound slot is left alone"
     -- The BINDING side's own two, each against the same singular read and each
     -- paired with the board that must stay legal, differing in the slot name.

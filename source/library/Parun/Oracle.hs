@@ -211,10 +211,11 @@ scopeOf face =
           line <- fmap Text.strip (Text.lines lowered)
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["kicker ", "multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
-      -- What is after each "named " or "Partner with ", and after the "or" of two names or
-      -- the "and" or comma of those of several things.
+      -- What is after each "named ", "Partner with " or "were the card ", and
+      -- after the "or" of two names or the "and" or comma of those of several
+      -- things.
       naming = do
-        after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
+        after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with ", "as though they were the card "]
         ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "]) <> (Monad.guard (tells ["cards named "]) *> [", ", ", and "])))
       printed = Normalise.withoutReminders stamped
       opening = Text.pack "as an additional cost"
@@ -907,7 +908,7 @@ triggered context creature t
         worded : do
           Monad.guard (Text.null worded)
           Trigger.openingWord (Trigger.opening e) <> Trigger.effectWord effect
-      [heading <> Trigger.opening e <> gate <> Text.pack ", " <> (if named' then effect else Prose.decapitalise effect)]
+      [heading <> Trigger.opening e <> gate <> (if Text.null effect then Text.pack "," else Text.pack ", " <> (if named' then effect else Prose.decapitalise effect))]
   | otherwise = []
 
 -- | The text with the first occurrence of the needle replaced: a draw step's

@@ -19,6 +19,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Stack as Stack
@@ -28,11 +29,13 @@ import qualified Parun.SearchContestSpec as SearchContestSpec
 import qualified Parun.SearchSampleSpec as SearchSampleSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -41,6 +44,9 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerEffect as PlayerEffect
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -49,6 +55,7 @@ import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.XDecision as XDecision
+import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry =
@@ -161,6 +168,19 @@ spec s registry =
       (gs, _, his) <- facing s registry [] ["Giada, Font of Hope"] (20, 20)
       giada <- maybe (Spec.assertFailure s "no Giada") pure (Maybe.listToMaybe his)
       Spec.assertEqWith s "returned" (Tactics.judged (Asked.MkAsked [] gs (Prompt.ReturnCommander (Decider.MkDecider S.bob) S.bob giada Seq.empty))) (Just CommandZoneDecision.Returns)
+
+    -- Each return would put one of the two into the graveyard again.
+    Spec.it s "CR 733.1b a commander stays out of a command zone Spice Rack's limit has full" $ do
+      (gs, _, his) <- facing s registry [] ["Giada, Font of Hope"] (20, 20)
+      giada <- maybe (Spec.assertFailure s "no Giada") pure (Maybe.listToMaybe his)
+      akiri <- S.printingOf s registry "Akiri, Line-Slinger"
+      let limited = S.addPlayerEffect Expiry.AtCleanup (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.Opponent)) PlayerEffect.OneCommanderInCommandZone S.alice
+          (other, placed) = S.addObjectIn Zone.Command akiri S.bob gs
+          beside = Commander.promote other placed
+          decided board = Tactics.judged (Asked.MkAsked [] board (Prompt.ReturnCommander (Decider.MkDecider S.bob) S.bob giada Seq.empty))
+      Spec.assertEqWith s "another there, limited" (decided (limited beside)) (Just CommandZoneDecision.Leaves)
+      Spec.assertEqWith s "another there, unlimited" (decided beside) (Just CommandZoneDecision.Returns)
+      Spec.assertEqWith s "none there, limited" (decided (limited gs)) (Just CommandZoneDecision.Returns)
 
     Spec.it s "CR 105.4 a colour chosen for mana is the one the hand and library are shortest of, one warded from the opponent's, and one helped the chooser's own" $ do
       let white = ["Savannah Lions", "Savannah Lions", "Wind Drake"]

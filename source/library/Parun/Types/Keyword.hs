@@ -404,6 +404,8 @@ data Keyword
     Craft (Craft.Craft Keyword)
   | -- | Alchemy's "Specialize [cost]", in no CR rule: this creature becomes another card for good.
     Specialize (Specialize.Specialize Keyword)
+  | -- | Augment [cost], in no CR rule: from hand, this card combines with target host.
+    Augment (Cost.Cost Keyword)
   | -- | 702.168a: disguise; the Cost is what CR 702.168d charges to turn it face up.
     Disguise (Cost.Cost Keyword)
   | -- | 702.170a: plot [cost], CR 116.2k's special action, for a free later cast (CR 702.170d).
