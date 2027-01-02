@@ -1326,10 +1326,10 @@ noteFor resolution kind = do
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union (Resolution.source resolution) (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
 
 -- One more note on the controller's list (Player.gameNotes), two colours in its
--- place, or names in secret (Player.secretNotes), shown later. Whatever writes the list does not take it along as it leaves
--- (Champion of the Hareish's 2024-11-08 ruling). An undetermined number, a
--- creature with no type left to list, and an object without exactly two colours
--- write nothing (CR 101.3).
+-- place, or names in secret (Player.secretNotes), shown later. Whatever writes
+-- the list does not take it along as it leaves (Champion of the Hareish's
+-- 2024-11-08 ruling). An undetermined number, a creature with no type left to
+-- list, and an object without exactly two colours write nothing (CR 101.3).
 noteInGame :: Resolution.Resolution -> CardName.CardName -> KeptNote.KeptNote -> Game.Type.Game ()
 noteInGame resolution card note = do
   gs <- State.get
