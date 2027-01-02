@@ -4400,6 +4400,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Extract a Confession", 1),
             ("Fall of the Impostor", 1),
             ("Favor of the Mighty", 1), -- a static ability's set
+            ("First Come, First Served", 1), -- a static ability's set
             ("Flare of Malice", 1),
             ("Fuel Tank Feaster", 1), -- an EachCardInHiddenZone
             ("Gix's Command", 1),
