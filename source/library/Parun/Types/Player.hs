@@ -117,6 +117,8 @@ data Player = MkPlayer
     --
     -- Public, and begun again by a restart and a subgame (CR 728.1, 730.1b).
     gameNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
+    -- | The rest of those lists, written in secret and revealed as the game ends (Syx, Robot Overlord).
+    secretNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
     -- | CR 103.2a / 702.139b: this player's STARTING DECK, counted per printing.
     --
     -- Less the sideboard but with the commander; the vanguard and the dungeons
@@ -129,6 +131,11 @@ data Player = MkPlayer
     --
     -- Apart from the count, since a conjured card shares its printing.
     startingCards :: Set.Set CardIdentity.CardIdentity,
+    -- | CR 103.5 / 730.2: the cards this player began the subgame with on the battlefield (Tug of War).
+    --
+    -- Kept by a restart inside the subgame (CR 728.6), and read only as the
+    -- subgame that wrote it ends.
+    beganWith :: Set.Set CardIdentity.CardIdentity,
     -- | CR 905.1d: whether any of their card pool began this game outside library and command zone.
     --
     -- A snapshot: in their sideboard or exiled before the game, written as each

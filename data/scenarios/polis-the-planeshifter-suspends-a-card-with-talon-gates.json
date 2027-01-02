@@ -142,7 +142,7 @@
     {
       "do": {
         "Take": {
-          "action": "PerformAsASorcery Polis the Planeshifter"
+          "action": "Perform Polis the Planeshifter"
         }
       },
       "player": "alice",
@@ -235,7 +235,7 @@
       "player": "alice",
       "refuse": {
         "Take": {
-          "action": "PerformAsASorcery Polis the Planeshifter"
+          "action": "Perform Polis the Planeshifter"
         }
       },
       "step": "PrecombatMain",

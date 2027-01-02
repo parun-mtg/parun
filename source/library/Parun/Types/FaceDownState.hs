@@ -20,10 +20,12 @@ data FaceDownState ability = MkFaceDownState
   deriving (Eq, Ord, Show)
 
 -- | CR 708.2a's list for a producer that specifies no characteristics of its
--- own; a hidden agenda's conspiracy has none at all (CR 315.5b).
+-- own; a hidden agenda's conspiracy has none at all (CR 315.5b), nor a secret commander
+-- (docs/decisions/whether-a-commander-kept-secret-has-its-characteristics.md).
 defaultFor :: FaceDownReason.FaceDownReason -> FaceDownState ability
 defaultFor r =
   let listing = case r of
         FaceDownReason.HiddenAgenda -> FaceDownCharacteristics.noneValue
+        FaceDownReason.SecretCommander -> FaceDownCharacteristics.noneValue
         _ -> FaceDownCharacteristics.defaultValue
    in MkFaceDownState {reason = r, listed = listing, turnsUpBefore = Set.empty}

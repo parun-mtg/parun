@@ -204,7 +204,6 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
-import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
@@ -1038,18 +1037,12 @@ runRider runSubgame targets rider =
    in Event.causedBy (Just (Cause.MkCause controller src Nothing (PreventionRider.kind rider))) $
         Monad.void (runCarrying runSubgame src controller Map.empty targets (PreventionRider.effects rider))
 
--- CR 307.5: run the effects of the sorcery-timed special action `source`
--- grants, `pid` being CR 109.5's "you", without the stack (CR 116.1). The first
--- such grant: no printing prints two.
-runSorcerySpeedAction :: Runner.Runner -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
-runSorcerySpeedAction runSubgame pid source = do
-  gs <- State.get
-  case ( do
-           SpecialAction.PerformAsASorcery effects <- Projection.specialActionsOf source gs
-           pure effects
-       ) of
-    effects : _ -> Monad.void (runCarrying runSubgame source pid Map.empty Map.empty effects)
-    [] -> pure ()
+-- CR 116.2c: run what Parun.Engine.Performance.pay paid for, the action being
+-- `source`'s, "this card", and `pid` CR 109.5's "you", without the stack (CR
+-- 116.1).
+runPerformance :: Runner.Runner -> PlayerId.PlayerId -> ObjectId.ObjectId -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+runPerformance runSubgame pid source effects =
+  Monad.void (runCarrying runSubgame source pid Map.empty (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject source))) effects)
 
 -- Keyword.SuperHaste's special action, without the stack (CR 116.1). The debt is
 -- "if you do": a card that reached no battlefield, by a replacement or a

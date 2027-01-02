@@ -60,6 +60,10 @@ data Measure
     CollectorNumber
   | -- | The year its printing was released (PrintingFacts.year), no characteristic (CR 109.3).
     ReleaseYear
+  | -- | CR 207.1: how many capital letters are in its rules text (RulesText.capitalLetters).
+    CapitalLetterCount
+  | -- | CR 207.2c / 701 / 702: how many keywords and ability words it has (Trait.NamedAbility).
+    NamedAbilityCount
   deriving (Eq, Ord, Show)
 
 -- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
@@ -90,6 +94,8 @@ every =
     NameWords,
     ReleaseCount,
     CollectorNumber,
-    ReleaseYear
+    ReleaseYear,
+    CapitalLetterCount,
+    NamedAbilityCount
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]

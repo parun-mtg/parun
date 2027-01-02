@@ -58,3 +58,9 @@ spec s = Spec.describe s "Parun.Codec.FaceDownReason" $ do
       FaceDownReason.codec
       FaceDownReason.HiddenAgenda
       " \"HiddenAgenda\" "
+  Spec.it s "SecretCommander" $
+    CommonSpec.assertCodec
+      s
+      FaceDownReason.codec
+      FaceDownReason.SecretCommander
+      " \"SecretCommander\" "

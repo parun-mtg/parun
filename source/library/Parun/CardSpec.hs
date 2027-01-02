@@ -62,7 +62,6 @@ import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -517,6 +516,7 @@ import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PerTarget as PerTarget
+import qualified Parun.Types.Performance as Performance
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -618,6 +618,7 @@ import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SecretNames as SecretNames
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
@@ -746,6 +747,7 @@ vanillaFace name typeLine =
       Face.canBeYourCommander = False,
       Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
+      Face.hidesCommanders = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
@@ -1066,7 +1068,7 @@ objectRefPositions =
         ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (plantedRef "ps") (Set.singleton StickerKind.Art) Nothing False Nothing False (Just (plantedRef "ps-from"))), [plantedRef "ps", plantedRef "ps-from"]),
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (PlayerRef.Relative PlayerRelation.You) (plantedRef "so")), [plantedRef "so"]),
         ("exchange-ownership", Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership (plantedRef "eo") (plantedRef "ep")), [plantedRef "eo", plantedRef "ep"]),
-        ("exchange-card-zones", Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (plantedRef "ec") (ObjectRef.ChosenCardInHand handChoice)), [plantedRef "ec", ObjectRef.ChosenCardInHand handChoice]),
+        ("exchange-card-zones", Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (plantedRef "ec") (ObjectRef.ChosenCardInHand handChoice) False), [plantedRef "ec", ObjectRef.ChosenCardInHand handChoice]),
         ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc")) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False False Nothing Nothing), [plantedRef "oc"]),
         ("offer-cast-targeting", Effect.OfferCast (OfferCast.MkOfferCast (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "oct")))) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False False (Just (plantedRef "oct-aim")) Nothing), [plantedRef "oct", plantedRef "oct-aim"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedRef "gp"]),
@@ -1724,8 +1726,8 @@ carrierEffects =
     }
 
 -- The actions a face grants before the game (CR 103.5b, 103.6, and
--- Face.gameStartActions), and CR 307.5's sorcery-timed special
--- action (Talon Gates), one effect list per action. Not one flat list, because
+-- Face.gameStartActions), and CR 116.2c's special actions of
+-- instructions (Talon Gates), one effect list per action. Not one flat list, because
 -- each action is performed on its own, so a slot one action defines is not
 -- there for another to read.
 --
@@ -1739,8 +1741,8 @@ handActions =
         Children.faceSpecialAction = \action ->
           Const.Const
             ( do
-                SpecialAction.PerformAsASorcery effects <- [action]
-                pure (Foldable.toList effects)
+                SpecialAction.Perform performance <- [action]
+                pure (Foldable.toList (Performance.effects performance))
             )
       }
 
@@ -4028,14 +4030,14 @@ specialActionFilters specialAction = case specialAction of
   SpecialAction.IgnoreThisUntilEndOfTurn _ cost -> costFilters cost
   -- CR 116.2e names one card and nothing about it.
   SpecialAction.DiscardThisAnyTime -> []
-  -- CR 307.5's effects, walked by specialActionEffectFilters.
-  SpecialAction.PerformAsASorcery _ -> []
+  -- Its restrictions and effects are walked by specialActionEffectFilters.
+  SpecialAction.Perform performance -> costFilters (Performance.cost performance)
 
--- CR 307.5: the Filter positions a sorcery-timed special action's effects hold,
+-- CR 116.2c: the Filter positions a special action's restrictions and effects hold,
 -- handActionFilters' effect half.
 specialActionEffectFilters :: SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 specialActionEffectFilters specialAction = case specialAction of
-  SpecialAction.PerformAsASorcery effects -> Foldable.concatMap effectFilters effects
+  SpecialAction.Perform performance -> Foldable.concatMap conditionFilters (Foldable.concatMap restrictionConditions (Performance.restrictions performance)) <> Foldable.concatMap effectFilters (Performance.effects performance)
   SpecialAction.IgnoreThisUntilEndOfTurn {} -> []
   SpecialAction.DiscardThisAnyTime -> []
 
@@ -4539,6 +4541,7 @@ domainFilters domain = case domain of
   CopyDomain.InZone _ -> []
   CopyDomain.InPile pile -> [Filter.Type.IsExiledWithSource pile]
   CopyDomain.InSlot _ -> []
+  CopyDomain.FlipHalf -> []
 
 -- CR 601.3's pool as the atom selecting the same cards: none for the whole zone,
 -- nor for ExiledByYou or TopCard, which no Filter atom states.
@@ -5382,6 +5385,7 @@ turnUpRewriteFilters turnUpRewrite = case turnUpRewrite of
   TurnUpRewrite.MayAttachTo f -> unframed [f]
   TurnUpRewrite.AsCopy asCopy -> asCopyFilters asCopy
   TurnUpRewrite.ChoiceOf options -> Foldable.concatMap entryOptionFilters options
+  TurnUpRewrite.Becomes _ -> []
 
 -- The Filters a copy rewrite carries, on either event class (CR 614.1c,
 -- 614.1e): the printed noun phrase after "a copy of", and CR 707.9's
@@ -6205,6 +6209,8 @@ effectFilters effect = case effect of
     KeptNote.ChosenName -> []
     KeptNote.CreatureTypeOf _ -> []
     KeptNote.TwoColors _ -> []
+    KeptNote.SecretNames names -> unframed [SecretNames.filter names]
+    KeptNote.RevealedNameOf _ -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)
@@ -6282,7 +6288,7 @@ effectFilters effect = case effect of
   Effect.ExchangeLifeTotals _ -> []
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) -> frame Unframed (durationFilters duration) <> frame SourceHostFramed (foldMap objectRefFilters (foldMap Resolve.exchangedObjectRefs [one, other]))
   Effect.ExchangeZones _ -> []
-  Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> frame SourceHostFramed (objectRefFilters one <> objectRefFilters other)
+  Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other _) -> frame SourceHostFramed (objectRefFilters one <> objectRefFilters other)
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.LoseGame {} -> []
   Effect.WinGame {} -> []
@@ -7013,7 +7019,7 @@ investigateMisflagged card =
   let face = ownFace card
       -- Val, Marooned Surveyor's event, which names investigating among others and
       -- tells no one to.
-      paragraphs = Text.lines (Text.replace (Text.pack "Whenever you discover, investigate,") Text.empty (maybe Text.empty Normalise.withoutReminders (Face.oracleText face)))
+      paragraphs = Text.lines (Text.replace (Text.pack "Whenever you discover, investigate,") Text.empty (maybe Text.empty Text.Extra.withoutReminders (Face.oracleText face)))
       says line = Foldable.any (\x -> Foldable.elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
       -- "I, III -- ..." is two abilities, and a line no chapter symbol heads is one.
       abilities line =
@@ -7063,7 +7069,7 @@ typeChangeMisset card =
                 | not (Text.isPrefixOf (Text.pack "become") verb) -> False
                 | otherwise -> wrote ChangeMode.InAddition first || (Foldable.notElem (Text.pack "artifact") set && wroteCreature ChangeMode.InAddition)
          in Foldable.any wrong (settings (Text.words paragraph))
-   in Foldable.any offends (Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face)))
+   in Foldable.any offends (Text.lines (maybe Text.empty Text.Extra.withoutReminders (Face.oracleText face)))
 
 -- The effects of each ability or mode a face prints, one list per Oracle
 -- paragraph it is written in, or per numeral of a chapter line: each mode of its spell, rooms and printed and

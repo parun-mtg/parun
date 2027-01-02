@@ -49,6 +49,7 @@ import qualified Parun.Engine.Projection.View as View
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
+import qualified Parun.Engine.RulesText as RulesText
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.SourceContext as SourceContext
@@ -411,6 +412,7 @@ applyWordSwaps swaps pc =
             PC.staticAbilities = fmap (Rewrite.rewriteStaticAbility pairs) (PC.staticAbilities pc),
             PC.playerAbilities = fmap (Rewrite.rewritePlayerStaticAbility pairs) (PC.playerAbilities pc),
             PC.ruleAbilities = Rewrite.rewriteRuleAbilities pairs (PC.ruleAbilities pc),
+            PC.oracleText = RulesText.reworded pairs (PC.oracleText pc),
             PC.wordChanges = PC.wordChanges pc <> swaps,
             PC.textChangedKeywords = keywords,
             PC.rewordedKeywords = reworded
@@ -1467,7 +1469,8 @@ exchangeTextBoxFrom from pc =
       PC.textNumerals = PC.textNumerals from,
       PC.characteristicColors = PC.characteristicColors from,
       PC.countsAsNamedFor = PC.countsAsNamedFor from,
-      PC.countsAsCreatures = PC.countsAsCreatures from
+      PC.countsAsCreatures = PC.countsAsCreatures from,
+      PC.oracleText = PC.oracleText from
     }
 
 -- CR 612.6: `from`'s full text over `pc`: its text box as exchangeTextBoxFrom
@@ -5267,6 +5270,9 @@ measureReads measure = case measure of
   -- CR 109.3: a printing is no characteristic.
   Measure.CollectorNumber -> Set.empty
   Measure.ReleaseYear -> Set.empty
+  -- Filter.TextHasWord's reason.
+  Measure.CapitalLetterCount -> Set.empty
+  Measure.NamedAbilityCount -> Set.singleton Keywords
 
 -- Which aspects a Trait's values read.
 traitReads :: Trait.Trait -> Set.Set Aspect
@@ -5293,6 +5299,7 @@ traitReads trait = case trait of
   Trait.Illustration -> Set.empty
   -- Filter.Printed's reason.
   Trait.Watermark -> Set.empty
+  Trait.NamedAbility -> Set.singleton Keywords
 
 -- Which aspects a Filter reads. Exhaustive on purpose, not over
 -- Parun.Engine.Children: a new arm reading a projected characteristic must be
@@ -5319,6 +5326,8 @@ filterReads f = case f of
   -- DeleteNameInitial).
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
+  -- Nor has a text box's wording, layer 3's alone.
+  Filter.Type.TextHasWord _ -> Set.empty
   Filter.Type.NameAlliterates -> Set.empty
   Filter.Type.NameHasChosenLetter _ -> Set.empty
   Filter.Type.NameBeginsWithAny _ -> Set.empty
@@ -5691,6 +5700,7 @@ filterReadsPeers f = case f of
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
   Filter.Type.NameContains _ -> False
+  Filter.Type.TextHasWord _ -> False
   Filter.Type.NameAlliterates -> False
   Filter.Type.NameHasChosenLetter _ -> False
   Filter.Type.NameBeginsWithAny _ -> False
@@ -6260,6 +6270,7 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.ExpansionSymbols -> Set.empty
   Aggregation.Distinct DistinctOf.ReleaseYears -> Set.empty
   Aggregation.Distinct DistinctOf.Artists -> Set.empty
+  Aggregation.Distinct DistinctOf.NamedAbilities -> Set.singleton Keywords
   Aggregation.MostSharing trait -> traitReads trait
   -- CR 201.1 likewise.
   Aggregation.DistinctNames -> Set.empty
@@ -7163,7 +7174,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             Just k -> Map.findWithDefault False k decided2
                           inOrder = effectUnits (List.sortOn (\c -> (gOrder c, gTimestamp c)) (filter applies reached))
                        in (Foldable.foldl' (applyUnit bounded (const Nothing) oid) seeded inOrder, (decided2, walked))
-            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (stampPrinted (Foldable.foldl' applyLayer (View.withSplicedKeywords oid gs (View.withAnnouncedX oid gs (seedOf oid gs)), (Map.empty, Nothing)) throughDefining)) setting)) fromModify
+            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (stampPrinted (Foldable.foldl' applyLayer (View.withSplicedText oid gs (View.withAnnouncedX oid gs (seedOf oid gs)), (Map.empty, Nothing)) throughDefining)) setting)) fromModify
          in (finish oid gs folded, decisions)
    in forObject
 

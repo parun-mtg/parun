@@ -40,7 +40,9 @@ arms =
     Arm.nullary "NameWords" Measure.NameWords,
     Arm.nullary "ReleaseCount" Measure.ReleaseCount,
     Arm.nullary "CollectorNumber" Measure.CollectorNumber,
-    Arm.nullary "ReleaseYear" Measure.ReleaseYear
+    Arm.nullary "ReleaseYear" Measure.ReleaseYear,
+    Arm.nullary "CapitalLetterCount" Measure.CapitalLetterCount,
+    Arm.nullary "NamedAbilityCount" Measure.NamedAbilityCount
   ]
 
 tagOf :: Measure.Measure -> String
@@ -72,3 +74,5 @@ tagOf x = case x of
   Measure.ReleaseCount -> "ReleaseCount"
   Measure.CollectorNumber -> "CollectorNumber"
   Measure.ReleaseYear -> "ReleaseYear"
+  Measure.CapitalLetterCount -> "CapitalLetterCount"
+  Measure.NamedAbilityCount -> "NamedAbilityCount"

@@ -40,4 +40,6 @@ data Trait
     Illustration
   | -- | Its printing's watermark, no characteristic (CR 109.3).
     Watermark
+  | -- | CR 207.2c / 701 / 702: a keyword or ability word, by name alone (RulesText.namedAbilities).
+    NamedAbility
   deriving (Eq, Ord, Show)

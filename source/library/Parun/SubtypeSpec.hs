@@ -2,9 +2,10 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Subtype's families, Parun.Types.CardType,
--- Parun.Types.ListedSupertype and Parun.Types.AbilityWord against the closed
--- lists data/comprehensive-rules.txt names, so a rules update that adds a type or
--- an ability word turns the suite red until the enum has it; and the printed
+-- Parun.Types.ListedSupertype, Parun.Types.AbilityWord and
+-- Parun.Types.KeywordAction against the closed lists
+-- data/comprehensive-rules.txt names, so a rules update that adds a type, an
+-- ability word or a keyword action turns the suite red until the enum has it; and the printed
 -- words Parun.Types.ListedSubtype.word and Parun.Oracle.Filter give each
 -- type and colour against the same lists, so none ships without its word.
 module Parun.SubtypeSpec where
@@ -29,6 +30,7 @@ import qualified Parun.Types.AbilityWord as AbilityWord
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.KeywordAction as KeywordAction
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Subtype as Subtype
@@ -43,6 +45,19 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
     agrees dataRoot s "205.4a" ["The supertypes are "] (named (enumerate :: [ListedSupertype.ListedSupertype]))
   Spec.it s "CR 207.2c the ability words are exactly AbilityWord" $
     agrees dataRoot s "207.2c" ["The ability words are "] (named (enumerate :: [AbilityWord.AbilityWord]))
+  Spec.it s "CR 701 the keyword actions are exactly KeywordAction" $ do
+    rules <- rulesText dataRoot
+    -- "701.22. Scry", past 701.1's prose, CR 701.26 naming two.
+    let sections = do
+          line <- Text.lines rules
+          rest <- Foldable.toList (Text.stripPrefix (Text.pack "701.") line)
+          let (number, title) = Text.span Char.isDigit rest
+          name <- Foldable.toList (Text.stripPrefix (Text.pack ". ") title)
+          if Text.null number || number == Text.pack "1" then [] else Text.Extra.splitOn (' ' :| "and ") name
+        listed = Set.fromList (fmap normalise sections)
+        enum = named (enumerate :: [KeywordAction.KeywordAction])
+    Spec.assertEqWith s "listed by the CR, but no constructor" (Set.toList (Set.difference listed enum)) []
+    Spec.assertEqWith s "a constructor, but not listed by the CR" (Set.toList (Set.difference enum listed)) []
   Spec.it s "CR 205.2a each card type's word is the one the CR prints" $
     printed dataRoot s "205.2a" ["The card types are "] (fmap (Text.toLower . Oracle.Filter.cardTypeWord) enumerate)
   Spec.it s "CR 205.4a each supertype's word is the one the CR prints" $
@@ -106,6 +121,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
                 "Die",
                 "Donkey",
                 "Duck",
+                "Human?",
                 "Inzerva",
                 "Judge",
                 "Duskmourn",
@@ -137,11 +153,13 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
                 "New York",
                 "Note",
                 "Omenpath",
+                "Penguin",
                 "Pigeon",
                 "Pony",
                 "Quest",
                 "Realm",
                 "Schoolyard",
+                "Secret Mission",
                 "Scotsman",
                 "Scrap",
                 "Secret Lair",

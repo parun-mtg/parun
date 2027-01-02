@@ -81,7 +81,7 @@ import qualified Parun.Types.Vanguard as Vanguard
 
 data Face card = MkFace
   { name :: CardName.CardName,
-    -- | The face's Oracle text as MTGJSON gives it; nothing in the engine reads it.
+    -- | CR 207.1: the face's Oracle text as MTGJSON gives it, which the engine reads for its words alone.
     oracleText :: Maybe Text.Text,
     -- | Nothing, not a zero cost, for a card printing none, as most lands do (CR 202.1b).
     manaCost :: Maybe ManaCost.ManaCost,
@@ -113,6 +113,8 @@ data Face card = MkFace
     commanderLife :: Maybe CommanderLife.CommanderLife,
     -- | CR 103.1c: whether this card prints "you are the starting player".
     claimsStartingPlayer :: Bool,
+    -- | CR 101.1 / 903.6: whether each player's commanders start face down and secret (Command From the Shadows).
+    hidesCommanders :: Bool,
     -- | CR 315.5a: how many cards the "additional hand" this card has its owner draw holds.
     additionalHand :: Maybe Natural.Natural,
     -- | CR 103.5 / 315.5a: the starting hand size this card gives its owner.

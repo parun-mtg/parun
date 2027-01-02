@@ -652,7 +652,7 @@ blankScratch =
       Scratch.thrownBeside = Seq.empty,
       Scratch.thrownFor = Nothing,
       Scratch.rerolling = Set.empty,
-      Scratch.subgameLife = Nothing,
+      Scratch.subgame = Nothing,
       Scratch.pendingShuffles = Seq.empty,
       Scratch.openSearches = Seq.empty,
       Scratch.offeredTargets = Nothing,
@@ -2282,7 +2282,12 @@ splicedKeywords obj gs =
         Keyword.Splice _ -> True
         _ -> False
       handed face = Map.filterWithKey (\keyword _ -> not (isSplice keyword)) (Face.keywords face)
-   in Map.unionsWith (+) (fmap handed (Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
+   in Map.unionsWith (+) (fmap handed (splicedFaces obj gs))
+
+-- CR 702.47a: the front face of each card spliced onto a spell, in the order
+-- chosen (CR 702.47b).
+splicedFaces :: Object.Object -> GameState.GameState -> [Face.Face Card.Type.Card]
+splicedFaces obj gs = Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)
 
 -- CR 702.47a / 608.2h: the names of the cards spliced onto the spell this id
 -- names, live or as it last existed, so a countered spell still answers. Each
@@ -5148,11 +5153,16 @@ blockedAttacker event = case event of
 -- the answer narrowed to the offer, so the recursion terminates. The list
 -- carries the offer's order, CR 608.2f's APNAP order where a Set does not.
 chooseUpTo :: (r -> ObjectId.ObjectId -> Bool) -> Maybe Natural.Type.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> Game.Game [ObjectId.ObjectId]
-chooseUpTo member ceiling_ candidates prompt =
+chooseUpTo member ceiling_ = chooseGroup member (\given -> maybe True (Natural.length given <=) ceiling_)
+
+-- | chooseUpTo for a group held to more than a count: `admitted` says which
+-- groups are legal, the empty one always being so.
+chooseGroup :: (r -> ObjectId.ObjectId -> Bool) -> ([ObjectId.ObjectId] -> Bool) -> [ObjectId.ObjectId] -> Prompt.Prompt r -> Game.Game [ObjectId.ObjectId]
+chooseGroup member admitted candidates prompt =
   let again rejected = do
         answer <- choose prompt
         let given = filter (member answer) candidates
-        if maybe True (Natural.length given <=) ceiling_
+        if admitted given
           then pure given
           else
             if Set.member given rejected

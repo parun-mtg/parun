@@ -56,6 +56,9 @@ restart gs =
    in ( oids,
         gs
           { GameState.objects = Map.mapWithKey (\oid obj -> if Set.member oid oids then beginning oid obj else obj) (GameState.objects gs),
-            GameState.exile = Set.union oids (GameState.exile gs)
+            GameState.exile = Set.union oids (GameState.exile gs),
+            -- One can be there face down (CR 708.2a), and Setup.exemptFrom would
+            -- leave it.
+            GameState.battlefield = Set.difference (GameState.battlefield gs) oids
           }
       )

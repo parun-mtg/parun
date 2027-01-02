@@ -70,6 +70,7 @@ import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.Motivate as Motivate
 import qualified Parun.Engine.MoveDuration as MoveDuration
+import qualified Parun.Engine.Performance as Performance
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerDesignation as PlayerDesignation
@@ -154,6 +155,7 @@ import qualified Parun.Types.PendingSkipEffect as PendingSkipEffect
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
@@ -1909,10 +1911,11 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
                             Foldable.for_ paid (Resolve.runLaterPayment runner)
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 307.5: Talon Gates' special action, its
-                        -- effects run without the stack.
-                        Action.Type.PerformAsASorcery oid -> do
-                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSorcerySpeedAction runner p oid
+                        -- CR 116.2c: its effects run without the stack.
+                        Action.Type.Perform oid -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ do
+                            paid <- Performance.pay performManaAbility p oid
+                            Foldable.for_ paid (Resolve.runPerformance runner p oid)
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- Lazier Goblin's ruling: a special action.
                         Action.Type.Motivate oid -> do
@@ -2931,8 +2934,11 @@ playSubgame = do
   -- the state the main game resumes from under CR 730.5.
   State.modify' (\g -> g {GameState.match = (GameState.match g) {MatchScope.subgamesThisMatch = 1 + MatchScope.subgamesThisMatch (GameState.match g)}})
   counted <- State.get
-  let -- A starting life total the instruction states replaces all of it.
-      raised = if Maybe.isJust (Scratch.subgameLife (GameState.scratch counted)) then id else Setup.commandStartingLife
+  let begun = Scratch.subgame (GameState.scratch counted)
+      -- A starting life total the instruction states replaces all of it.
+      raised = if Maybe.isJust (begun >>= PlaySubgame.startingLife . snd) then id else Setup.commandStartingLife
+      settle = Resolve.settleWith runner
+      aside = Monad.mfilter (> 0) (fmap (PlaySubgame.onBattlefield . snd) begun)
       sub0 = raised (Setup.subgameStateFrom starter counted)
   -- CR 730.1a: every question the subgame raises passes outward through this
   -- frame, the one place that knows both games, so this is where the parent is
@@ -2943,7 +2949,7 @@ playSubgame = do
     Trans.lift
       ( Program.mapProgram
           (Asked.under parent)
-          (State.runStateT (Setup.startGameFromCards (Resolve.performHandAction runner) Set.empty >> firstTurn >> playGame) sub0)
+          (State.runStateT (Setup.startGameFromCards (Resolve.performHandAction runner) Set.empty (fmap ((,) settle) aside) >> firstTurn >> playGame) sub0)
       )
   -- CR 730.4a. BEFORE the funnel, and the order is load-bearing: applyCrossings
   -- files CR 608.2h last known information (Event.leaveTheGame) by projecting the
@@ -2956,6 +2962,9 @@ playSubgame = do
   State.modify' (Setup.funnelBack finalSub)
   State.modify' (Setup.followHome counted)
   State.modify' (Removal.afterSubgame counted)
+  -- Before the shuffle, which the card the winner puts out is left out of.
+  Monad.when (Maybe.isJust aside) $
+    Foldable.for_ begun (\(resolving, _) -> Setup.putOneOut settle resolving finalSub result)
   -- CR 730.5, for each player who was IN the subgame.
   seated <- State.gets Game.stillPlayingInOrder
   Foldable.for_ seated Event.shuffleLibrary
