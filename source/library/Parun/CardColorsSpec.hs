@@ -33,7 +33,7 @@ spec s registry = Spec.describe s "CardColors" $ do
       [ ("Island", [Color.Blue]),
         ("Jungle Hollow", [Color.Black, Color.Green]),
         ("Hallowed Fountain", [Color.White, Color.Blue]),
-        ("City of Brass", [minBound .. maxBound]),
+        ("City of Brass", Color.five),
         ("Evolving Wilds", []),
         -- One ability costs white and black mana, and makes none.
         ("Vault of the Archangel", []),

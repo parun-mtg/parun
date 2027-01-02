@@ -76,6 +76,7 @@ player pid = Text.pack ("player-" <> show (PlayerId.unwrap pid))
 card :: ObjectId.ObjectId -> Text.Text
 card oid = Text.pack ("card-" <> show (ObjectId.unwrap oid))
 
+-- | A colour's letter, which its protocol has for CR 105.1's five alone.
 color :: Color.Color -> Text.Text
 color c = Text.pack $ case c of
   Color.White -> "W"
@@ -83,6 +84,8 @@ color c = Text.pack $ case c of
   Color.Black -> "B"
   Color.Red -> "R"
   Color.Green -> "G"
+  Color.Gold -> ""
+  Color.Pink -> ""
 
 manaType :: ManaType.ManaType -> Text.Text
 manaType t = case t of

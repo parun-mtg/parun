@@ -241,6 +241,7 @@ import qualified Parun.Types.LifeGainR as LifeGainR
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
+import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
@@ -1588,7 +1589,7 @@ replacementRowReads re = case re of
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   ReplacementEffect.DrawCountR {} -> ([], [])
-  ReplacementEffect.InstructionR row -> case InstructionR.rewrite row of
+  ReplacementEffect.InstructionR row -> maybe id addFilter (InstructionR.spellFilter row) $ case InstructionR.rewrite row of
     InstructionRewrite.PutCountersInstead instead -> ([CountersInstead.filter instead], [])
     _ -> ([], [])
   ReplacementEffect.DieRollR {} -> ([], [])
@@ -1839,6 +1840,7 @@ replacementRowEffects re = case re of
     UntapRewrite.RunEffects effects -> Foldable.toList effects
     UntapRewrite.RemoveStunCounter -> []
     UntapRewrite.RemoveCounterToUntap _ -> []
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> Foldable.toList (effects <> ifCant)
   ReplacementEffect.LifeLossR _ -> []
   ReplacementEffect.LifeGainR _ -> []
   ReplacementEffect.CounterLossR _ -> []

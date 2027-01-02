@@ -105,6 +105,7 @@ import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
@@ -555,7 +556,7 @@ chooseQuality resolution choice = do
       had <- heldBy held (Set.filter offered . Filter.subtypes)
       pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList had)))
     (Just held, ChosenQuality.Colors range colorless among selection) -> do
-      let listed = maybe (Set.fromList [minBound .. maxBound]) (Set.fromList . NonEmpty.toList) among
+      let listed = maybe (Set.fromList Color.five) (Set.fromList . NonEmpty.toList) among
       had <- heldBy held (Set.intersection listed . Filter.colors)
       let offered = if QualitiesHeld.share held == HeldShare.None then Set.difference listed had else had
           atMost = min (Natural.length offered)

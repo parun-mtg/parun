@@ -34,6 +34,7 @@ import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Effect as Effect
@@ -84,7 +85,7 @@ hued =
   let mine = Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))
       described = Grammar.before "for each color, return up to one target " (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " of that color from your graveyard to your hand")
       slotted f color = (TargetSlot.required mine (Just (Noun.conjunction (Noun.conjuncts f <> [Filter.HasColor color])))) {TargetSlot.count = SlotCount.Printed (TargetCount.upTo 1)}
-      slots f = fmap (slotted f) [minBound .. maxBound]
+      slots f = fmap (slotted f) Color.five
       bare slot = do
         fs <- fmap Noun.conjuncts (TargetSlot.filter slot)
         (rest, _) <- List.unsnoc fs

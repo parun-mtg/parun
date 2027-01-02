@@ -322,7 +322,7 @@ spec s registry = Spec.describe s "Bot" $ do
 
   -- CR 612.2: Sleight of Mind swaps any color word for any other.
   Spec.it s "swaps any two different words of the family" $ do
-    let colors = fmap TextWord.ColorWord [minBound .. maxBound]
+    let colors = fmap TextWord.ColorWord Color.five
     Spec.assertEqWith
       s
       "swaps"

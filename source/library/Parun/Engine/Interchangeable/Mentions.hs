@@ -1194,6 +1194,7 @@ measureNames asking x = case x of
   Measure.Power -> mempty
   Measure.Toughness -> mempty
   Measure.TotalPowerAndToughness -> mempty
+  Measure.TotalToughnessAndManaValue -> mempty
   Measure.BasePower -> mempty
   Measure.BaseToughness -> mempty
   Measure.PrintedPower -> mempty

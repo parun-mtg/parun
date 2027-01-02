@@ -772,6 +772,9 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
 --
 -- Choosing: any name the filter admits, chosen anew each time.
 --
+-- AtRandom: of every card the filter admits, castable or not
+-- (docs/decisions/which-lessons-twenty-lessons-draws-among.md).
+--
 -- SameManaCostAs: per object, narrowed to its mana cost as it is or last
 -- existed (CR 608.2h); one with no mana cost names none
 -- (docs/decisions/maelstrom-archangel-avatar-and-no-mana-cost.md).
@@ -1381,8 +1384,9 @@ repeatArm applyLoopBody gatePaid runSubgame resolution chosen (Repeat.MkRepeat a
           Again.MoreTimes _ -> if runs <= moreRuns then goAgain runs bound' else pure bound'
           Again.AskPlayer chooser -> do
             gs <- State.get
-            let context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
-                open = Foldable.all (Condition.holds (Slots.effectViewOf resolution gs) context gs (Resolution.source resolution)) gate
+            let seen = afterRun resolution (foldMap Slots.boundSlots (body <> ifDone <> ifAgain)) gs
+                context = Slots.effectContext gs seen (Slots.slotBindings (Resolution.resolving resolution) gs)
+                open = Foldable.all (Condition.holds (Slots.effectViewOf seen gs) context gs (Resolution.source resolution)) gate
             asked <- maybe (pure Nothing) (Common.askedChooser resolution) (if open then Just chooser else otherChooser)
             case asked of
               Nothing -> pure bound'
@@ -1394,6 +1398,15 @@ repeatArm applyLoopBody gatePaid runSubgame resolution chosen (Repeat.MkRepeat a
                 if again' then goAgain runs bound' else pure bound'
   runs <- run 1 []
   State.modify' (Common.joinRuns (Resolution.resolving resolution) runs)
+
+-- CR 608.2c: a loop's resolution as the condition after a run reads it, `bound`
+-- being the slots the loop binds. The ONE object a run's instruction bound sits
+-- in its binding's `targets`, which effectContext reads only through the map it
+-- is handed, so the run's own names take the place of the announcement's
+-- (push-your-luck-makes-nothing-above-seven-and-stops-at-the-library-s-last-card).
+afterRun :: Resolution.Resolution -> Set.Set SlotName.SlotName -> GameState.GameState -> Resolution.Resolution
+afterRun resolution bound gs =
+  resolution {Resolution.legal = Map.union (Map.withoutKeys (Resolution.legal resolution) bound) (Map.restrictKeys (Binding.targetsOf (Slots.slotBindings (Resolution.resolving resolution) gs)) bound)}
 
 -- CR 701.57a: for each player the payload names, in APNAP order, N read once,
 -- then Parun.Engine.Discover's walk and afterWalk run over that player's
@@ -1475,10 +1488,7 @@ repeatIf applyLoopBody runSubgame resolution chosen (RepeatIf.MkRepeatIf process
         apply process
         gs <- State.get
         let runs' = produced gs : runs
-        -- The ONE object a run's instruction bound sits in its binding's
-        -- `targets`, which effectContext reads only through the map it is
-        -- handed, so the run's own names join it here.
-        let seen = unbound {Resolution.legal = Map.union (Resolution.legal unbound) (Map.restrictKeys (Binding.targetsOf (Slots.slotBindings (Resolution.resolving resolution) gs)) bound)}
+        let seen = afterRun resolution bound gs
             context = Slots.effectContext gs seen (Slots.slotBindings (Resolution.resolving resolution) gs)
             viewOf oid = fmap (Common.asEntrant seen gs oid) (Slots.effectViewOf seen gs oid)
         if Condition.holds viewOf context gs (Resolution.source resolution) condition

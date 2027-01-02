@@ -278,7 +278,7 @@ spec s =
           CommonSpec.assertCodec
             s
             codec
-            (ReplacementEffect.InstructionR (InstructionR.MkInstructionR PlayerInstruction.MillCards (ControllerRelation.Related PlayerRelation.Opponent) (InstructionRewrite.Scaled (Scaling.Multiply 2))))
+            (ReplacementEffect.InstructionR (InstructionR.MkInstructionR PlayerInstruction.MillCards (ControllerRelation.Related PlayerRelation.Opponent) Nothing (InstructionRewrite.Scaled (Scaling.Multiply 2))))
             " {\"type\":\"InstructionR\",\"value\":{\"instruction\":\"MillCards\",\"whose\":{\"type\":\"Opponent\"},\"rewrite\":{\"type\":\"Scaled\",\"value\":{\"type\":\"Multiply\",\"value\":2}}}} "
         -- CR 706.6: Pixie Guide.
         Spec.it s "DieRollR (Pixie Guide)" $
@@ -328,7 +328,7 @@ spec s =
           CommonSpec.assertCodec
             s
             codec
-            (ReplacementEffect.InstructionR (InstructionR.MkInstructionR PlayerInstruction.Scry (ControllerRelation.Related PlayerRelation.You) InstructionRewrite.DrawInstead))
+            (ReplacementEffect.InstructionR (InstructionR.MkInstructionR PlayerInstruction.Scry (ControllerRelation.Related PlayerRelation.You) Nothing InstructionRewrite.DrawInstead))
             " {\"type\":\"InstructionR\",\"value\":{\"instruction\":\"Scry\",\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"DrawInstead\"}}} "
         -- A fixed kind, a real filter, and CR 614.16's AddMore.
         Spec.it s "CounterR (Hardened Scales)" $

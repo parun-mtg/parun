@@ -37,6 +37,7 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Quantity as Quantity.Type
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Zone as Zone
@@ -122,6 +123,13 @@ noContext = Filter.contextFor Teams.none Nothing Nothing
 
 quantitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 quantitySpec s registry = Spec.describe s "Parun.Engine.Quantity" $ do
+  Spec.it s "CR 107.1a a square root rounds to the integer the card says, at any size" $ do
+    let rounded n = (Quantity.squareRoot Rounding.Down n, Quantity.squareRoot Rounding.Up n)
+        -- One past the integers a Double tells apart, squared.
+        big :: Integer
+        big = 2 ^ (53 :: Int) + 1
+    Spec.assertEq s (fmap rounded [-4, 0, 1, 2, 4, 8, 9]) [(0, 0), (0, 0), (1, 1), (1, 2), (2, 2), (2, 3), (3, 3)]
+    Spec.assertEq s (fmap rounded [big * big - 1, big * big, big * big + 1]) [(big - 1, big), (big, big), (big, big + 1)]
   Spec.it s "a literal evaluates to itself" $ do
     Spec.assertEq s (Quantity.evaluate noView noContext (Setup.emptyGame S.bothPlayers) (ObjectId.MkObjectId 0) (Quantity.Type.Literal 2)) $ Just 2
 
