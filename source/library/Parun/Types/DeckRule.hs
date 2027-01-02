@@ -28,4 +28,8 @@ data DeckRule
     NoneMatching (Filter.Filter Keyword.Keyword)
   | -- | "If this is your commander, a [quality] card can also be your commander" (CR 101.1, 903.3).
     AlsoCommander AlsoCommander.AlsoCommander
+  | -- | "If this is your commander, choose a year. Your deck can contain only cards released in that year."
+    --
+    -- Printing.chosenYear (docs/decisions/whether-the-generational-historian-must-be-released-in-its-year.md).
+    ReleasedInChosenYear
   deriving (Eq, Ord, Show)

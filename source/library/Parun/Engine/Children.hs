@@ -976,6 +976,7 @@ operandChildren children operand = case operand of
   Operand.OfEachOtherCandidate _ -> pure operand
   Operand.Yours _ -> pure operand
   Operand.ChosenNumber -> pure operand
+  Operand.ChosenYear -> pure operand
 
 -- | A damage look-back's children: the slots its party and its dealer read,
 -- at MANY (membership, IsBound's reading).

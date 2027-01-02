@@ -104,7 +104,6 @@ section 6 says what is out of scope and why.
 | Clocknapper | ULST, UST | Not yet | One phase of another player's turn taken as your own | #16689 |
 | Common Courtesy | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Consuming Rage | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Convention Maro | PF24 | Not yet | Artists and a card's orientation | #16625 |
 | Cover the Spot | UNF | Impossible | A physical act or object |  |
 | Cramped Bunker | ULST, UST | Impossible | A physical act or object |  |
 | Creature Guy | UNH | Impossible | What a player says, does, knows or is |  |
@@ -451,7 +450,6 @@ section 6 says what is out of scope and why.
 | The Game-Changing Host | UNK | Not yet | Effects that apply to a permanent entering after they were done, and the list of game changers | #16731 |
 | The Gaming Explainer | UNK | Not yet | Whether a spell, permanent or ability has reminder text | #16731 |
 | The General | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Generational Historian | UNK | Not yet | A year chosen before the game, and the year each printing was released | #16731 |
 | The Good Gamers | UNK | Not yet | Names given on resolution, and any damage counted as a commander's | #16731 |
 | The Grand Calcutron | ULST, UST | Impossible | A hand that is an ordered row of revealed cards |  |
 | The Harvester | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

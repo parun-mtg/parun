@@ -3331,7 +3331,9 @@ namedTokens =
       -- Koma and Toski's "token named Toski's Coil".
       CardName.MkCardName (Text.pack "Toski's Coil"),
       -- Boulder Jockey's "Construct artifact creature token named Boulder".
-      CardName.MkCardName (Text.pack "Boulder")
+      CardName.MkCardName (Text.pack "Boulder"),
+      -- Convention Maro's "green Elemental creature token named Maro".
+      CardName.MkCardName (Text.pack "Maro")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -9085,7 +9087,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.DeckList writes each by its name, a word among others in braces.
   Spec.it s "a card offers options to its deck's builder exactly when it prints them, each named by a word of its own" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from", "During deck construction, name a", "During deckbuilding, choose any two colors", "Before the game beings, choose a"]
+    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from", "During deck construction, name a", "During deckbuilding, choose any two colors", "Before the game beings, choose a", "As you create your deck, choose an"]
         word name = not (Text.null name) && name == Text.toLower name && not (Text.any (\c -> Char.isSpace c || Foldable.elem c "{}") name)
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
@@ -9101,6 +9103,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                       then Nothing
                       else Just (path <> ": options a deck list can't tell apart: " <> show names)
     Spec.assertEqWith s "every card printing options offers them, and only those" (Maybe.mapMaybe offends corpus) []
+  -- Parun.DeckList and Parun.Legality read the rule and never the text.
+  Spec.it s "a card has a year chosen for it exactly when it prints that" $ do
+    let offends (path, result) = case result of
+          Left reason -> Just (path <> ": " <> Text.unpack reason)
+          Right card ->
+            let faces = Foldable.toList (Card.Type.faces card)
+                prints = Foldable.any (maybe False (Text.isInfixOf (Text.pack "choose a year")) . Face.oracleText) faces
+                carries = Foldable.any (Set.member DeckRule.ReleasedInChosenYear . Face.deckRules) faces
+             in if prints == carries then Nothing else Just (path <> ": prints a year " <> show prints <> " but carries one " <> show carries)
+    Spec.assertEqWith s "every card printing the choice makes it, and only those" (Maybe.mapMaybe offends corpus) []
   Spec.it s "a card an option makes of another is that card in the pool" $ do
     let made = do
           (path, Right card) <- corpus
