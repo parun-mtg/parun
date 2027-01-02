@@ -59,7 +59,7 @@ spec s registry = Spec.describe s "Driver" $ do
               Observer.after = \asked answer -> State.modify' (<> [Just (Replay.encode (Asked.prompt asked) answer)])
             }
         -- Setup and thirty steps of the game after it, on both sides.
-        opening = Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup >> Monad.replicateM_ 30 Engine.runStep
+        opening = Setup.newGame (Resolve.performHandAction Engine.runner) matchup >> Monad.replicateM_ 30 Engine.runStep
         seen = State.execState (Engine.runGameAsked (Driver.ask [observer] casting) (start0 matchup) opening) []
         recorded = snd (Replay.record S.castAnswer (start0 matchup) opening)
     Spec.assertBool s (alternates seen) "alternates"
@@ -94,7 +94,7 @@ start0 matchup = Setup.gameWith GameSettings.plain (fmap fst matchup)
 
 -- A game set up and ready for its first step.
 started :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> GameState.GameState
-started matchup = snd (Engine.runGamePure S.castAnswer (start0 matchup) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup))
+started matchup = snd (Engine.runGamePure S.castAnswer (start0 matchup) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup))
 
 -- Whether a log runs before, after, before, after, and so on.
 alternates :: [Maybe Response.Response] -> Bool

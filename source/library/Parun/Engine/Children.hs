@@ -1734,6 +1734,7 @@ effectChildren c effect = case effect of
   Effect.Earthbend (Earthbend.MkEarthbend quantity ref) -> fmap Effect.Earthbend (Earthbend.MkEarthbend <$> onQuantity c quantity <*> onObjectRef c ref)
   Effect.Airbend ref -> fmap Effect.Airbend (onObjectRef c ref)
   Effect.Assimilate ref -> fmap Effect.Assimilate (onObjectRef c ref)
+  Effect.ResolveSpell ref -> fmap Effect.ResolveSpell (onObjectRef c ref)
   Effect.TemptWithTheRing -> pure effect
   Effect.OpenAttraction -> pure effect
   Effect.RollToVisit -> pure effect
@@ -2199,8 +2200,8 @@ triggerConditionChildren c condition = case condition of
           <*> triggerTurn c turn
       )
   TriggerCondition.SelfBecomesClassLevel _ -> pure condition
-  TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal comparison phase copies while_ thisWay) ->
-    fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure comparison <*> pure phase <*> pure copies <*> traverse (triggerState c) while_ <*> pure thisWay)
+  TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal comparison phase copies while_ thisWay additionalCost) ->
+    fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure comparison <*> pure phase <*> pure copies <*> traverse (triggerState c) while_ <*> pure thisWay <*> pure additionalCost)
   TriggerCondition.AbilityActivated filter_ -> fmap TriggerCondition.AbilityActivated (triggerFilter c filter_)
   TriggerCondition.PutOntoStack filter_ -> fmap TriggerCondition.PutOntoStack (triggerFilter c filter_)
   TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger subject relation kinds batching zones frequency sourceKeyword sourceFilter exceptChangedBy chosenOnly) ->
@@ -2250,6 +2251,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerManifestsDread _ -> pure condition
   TriggerCondition.PlayerFacesDilemma _ -> pure condition
   TriggerCondition.PlayerCommitsCrime _ -> pure condition
+  TriggerCondition.CostAnswered answered -> pure (TriggerCondition.CostAnswered answered)
   TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends who amount) -> fmap (TriggerCondition.PlayerExpends . PlayerExpends.MkPlayerExpends who) (triggerOrdinal c HistoryRead.Expenditures amount)
   TriggerCondition.ChaosEnsues -> pure condition
   TriggerCondition.DaytimeChanges _ -> pure condition

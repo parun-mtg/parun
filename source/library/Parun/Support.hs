@@ -699,7 +699,7 @@ pastTurn final gs = TurnRegisters.turnNumber (GameState.turn gs) > final
 -- playedThrough, stopping at the first ask on a board the predicate holds of.
 playedUntil :: (Monad m) => (GameState.GameState -> Bool) -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m GameState.GameState
 playedUntil stop observers answerer matchup = do
-  (_, begun) <- Engine.runGameAsked (Driver.ask observers answerer) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)
+  (_, begun) <- Engine.runGameAsked (Driver.ask observers answerer) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup)
   Driver.drive Program.foldProgramM observers answerer 100000 (pure . stop) begun
 
 -- playedThrough for seats that answer without a monad, each library shuffled
@@ -927,7 +927,7 @@ withEffect oid m gs =
 -- the live loop's subgame runner, so a test that only wants a game set up does
 -- not have to reach into Parun.Engine.Resolve for it.
 performer :: HandActionPerformer.HandActionPerformer
-performer = Resolve.performHandAction Engine.playSubgame
+performer = Resolve.performHandAction Engine.runner
 
 -- Setup.newGame over `seated`, twenty of `card` a seat, answering every
 -- Prompt.RandomPlayer with its last candidate and recording each candidate
@@ -1324,7 +1324,7 @@ settleSba gs = runPure identityAnswer gs (Sba.checkStateBasedActions insteadOfLo
 -- What a replacement put in place of a loss, run inside a state-based action
 -- pass as the engine runs it (Sba.performStateBasedActions' `instead`).
 insteadOfLoss :: PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()
-insteadOfLoss = Resolve.runDamageRewriteEffect Engine.playSubgame
+insteadOfLoss = Resolve.runDamageRewriteEffect Engine.runner
 
 -- CR 104.2a/800.4a: one player leaves the game, run purely. The direct
 -- replacement for the pure `Departure.depart reason pid gs` -- that function is
@@ -1525,7 +1525,7 @@ withLastTurn events gs =
 -- for.
 afterCasting :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 afterCasting n gs =
-  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty)
+  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty False)
    in withLastTurn (TurnRegisters.events (GameState.turn (withEvents (List.genericReplicate n spell) gs))) gs
 
 -- A state whose unscanned event log is this list, in this order. It replaces

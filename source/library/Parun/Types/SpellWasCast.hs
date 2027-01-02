@@ -48,6 +48,8 @@ data SpellWasCast = MkSpellWasCast
     -- | CR 708.4: it was cast face down, a status `characteristics` doesn't hold (CR 110.5a).
     faceDown :: Bool,
     -- | CR 601.2h: the permanents sacrificed to pay for it, by battlefield id.
-    sacrificed :: Set.Set ObjectId.ObjectId
+    sacrificed :: Set.Set ObjectId.ObjectId,
+    -- | CR 118.8 / 903.8: an additional cost was paid for it, mandatory or optional; no increase is one.
+    additionalCost :: Bool
   }
   deriving (Eq, Ord, Show)

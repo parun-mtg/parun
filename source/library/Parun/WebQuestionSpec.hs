@@ -3584,6 +3584,24 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         "Goblin Piker is put into your graveyard from the battlefield."
       ]
     tells
+      "CR 608.1 a spell another makes resolve is its own, and the rest of the other's is the other's"
+      "nah-yeah-resolves-a-spell-beneath-others-before-they-do"
+      [5]
+      [ "Turn 1: your turn",
+        "You get mana from Forest and Forest.",
+        "You cast Grizzly Bears.",
+        "You get mana from Mountain.",
+        "You cast Shock.",
+        "Shock targets Player 2.",
+        "You get mana from Island.",
+        "You cast Nah Yeah.",
+        "Nah Yeah targets Grizzly Bears.",
+        "Your Nah Yeah",
+        "  Nah Yeah is put into your graveyard from the stack.",
+        "Your Grizzly Bears",
+        "  Grizzly Bears moves from the stack to the battlefield."
+      ]
+    tells
       "CR 608.2b no legal target"
       "color/cr-608-2b-doom-blade-fizzles-when-its-target-becomes-black-in-response"
       [7]

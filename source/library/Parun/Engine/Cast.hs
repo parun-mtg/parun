@@ -104,6 +104,8 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Convoking as Convoking
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostAdjustments as CostAdjustments
+import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostStep as CostStep
@@ -4255,7 +4257,8 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
           | Foldable.all offers (Keyword.escalateCosts keywords) -> Modal.Type.selection modal
           | otherwise -> Modal.fewest (Modal.Type.selection modal)
       -- CR 118.8a: the additional costs the modes bring, entwine's included.
-      withModes modes candidate = Foldable.foldl' Cost.plus candidate (Maybe.catMaybes [entwined, escalateTotal (Keyword.escalateCosts keywords) (Natural.length modes), modeCostTotal (Face.modeCosts face) modes])
+      withModes modes candidate = Foldable.foldl' Cost.plus candidate (modeAdditions modes)
+      modeAdditions modes = Maybe.catMaybes [entwined, escalateTotal (Keyword.escalateCosts keywords) (Natural.length modes), modeCostTotal (Face.modeCosts face) modes]
       -- CR 601.4: a candidate is offered only if the chosen modes satisfy the
       -- instruction its announcement settles an unsettled one to
       -- (Modal.settle), so Widow's Bite naming both modes without teamwork, or
@@ -5158,8 +5161,36 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- `pricedGs`, the board they were fixed on, so a
                               -- cost that sacrificed one still leaves it
                               -- recorded as it was.
+                              --
+                              -- CR 118.8: whether the cast had an additional
+                              -- cost, each place one comes from asked in turn;
+                              -- one reduced to nothing was still paid (CR
+                              -- 118.7).
+                              faceDown <- State.gets (maybe False (Facing.isFaceDown . Object.facing) . Game.lookupObject sid)
+                              -- A "you may" choice's last option asks nothing,
+                              -- and {0} is a payment where each option makes the
+                              -- spell a card (Banned Eldraine Card).
+                              let asksNothing cost = Foldable.null (Cost.Type.components cost) && Foldable.all (Foldable.null . ManaCost.unwrap) (Cost.Type.mana cost)
+                                  paysOption choice option =
+                                    not (Foldable.null (CastingCosts.becomesAsPaid (Face.castingCosts face)))
+                                      || Foldable.any (not . asksNothing) (take 1 (List.genericDrop option (NonEmpty.toList (CostChoice.unwrap choice))))
+                                  additionalCost =
+                                    CandidateCost.additional chosenCandidate
+                                      || (not faceDown && Foldable.any (Maybe.isNothing . Cost.variableIs . Cost.Type.MkCost Nothing . pure) (CastingCosts.additionalCosts (Face.castingCosts face)))
+                                      || Foldable.or (zipWith paysOption (CastingCosts.additionalCostChoices (Face.castingCosts face)) (CandidateCost.printedChoices chosenCandidate))
+                                      || Foldable.any ((> 0) . snd) printedPaid
+                                      || Foldable.any ((> 0) . Foldable.sum) paid
+                                      || not (Foldable.null (modeAdditions chosenModes))
+                                      || Maybe.isJust boughtBack
+                                      || not (Foldable.null spliceCosts)
+                                      || not (Foldable.null (PlayerEffect.permissionCosts permissionUsed))
+                                      || not (Foldable.null (CostAdjustments.components adjustments))
+                                      || Commander.taxedCasts pid oid before > 0
                               let aimedAt = Maybe.mapMaybe (\target -> Projection.objectSnapshot target pricedGs) (Set.toList (Set.fromList (Foldable.concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))))
-                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castFromPileOf =<< Game.lookupObject sid g) (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt (fmap fst permissionUsed) (maybe (Mana.Type.MkMana []) Object.manaSpent (Game.lookupObject sid g)) (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject sid g)) (Game.sacrificedToPay bound))) g)
+                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castFromPileOf =<< Game.lookupObject sid g) (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt (fmap fst permissionUsed) (maybe (Mana.Type.MkMana []) Object.manaSpent (Game.lookupObject sid g)) (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject sid g)) (Game.sacrificedToPay bound) additionalCost)) g)
+                              -- CR 601.2f: what others' effects added to the
+                              -- cost, out of the caster's own mana.
+                              State.modify' (Event.recordTaxes pid (Natural.length own) (Map.unionWith (+) (PlayerEffect.spellTaxes (Set.unions (Map.elems chosen)) pid sid pricedGs) (foldMap (\permission -> Cost.permissionTaxes (ExilePlayPermission.source permission) chosen pid sid pricedGs) ownHeld)))
                               -- CR 106.6: the delayed abilities on the mana spent to
                               -- cast it trigger, judged on the board it became cast on.
                               State.modify' (Cost.armSpentOnSpell pid (fmap fst assist) manaPayment sid)

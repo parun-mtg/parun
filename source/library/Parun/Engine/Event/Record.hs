@@ -16,6 +16,7 @@ import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Trigger as Trigger
@@ -35,6 +36,8 @@ import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControlClock as ControlClock
+import qualified Parun.Types.CostAnswer as CostAnswer
+import qualified Parun.Types.CostAnswered as CostAnswered
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EnteringTogether as EnteringTogether
@@ -191,6 +194,15 @@ actEvent gs action pid = GameEvent.PlayerActed PlayerActed.MkPlayerActed {Player
 
 recordAct :: PlayerAction.PlayerAction -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 recordAct action pid gs = recordEvent (actEvent gs action pid) gs
+
+-- | That `pid` paid `spent` mana toward a cost others' effects added to, one
+-- event per player controlling such effects, with the mana theirs added and
+-- never more than was spent. An addition paid with no mana records nothing:
+-- docs/decisions/what-a-tax-is-and-who-did-not-pay-the-1.md.
+recordTaxes :: PlayerId.PlayerId -> Natural.Type.Natural -> Map.Map PlayerId.PlayerId Natural.Type.Natural -> GameState.GameState -> GameState.GameState
+recordTaxes pid spent added gs =
+  let record g (who, n) = recordEvent (GameEvent.CostAnswered (CostAnswered.MkCostAnswered pid who (CostAnswer.Paid n))) g
+   in if spent == 0 then gs else Foldable.foldl' record gs (Map.toAscList (Map.filter (> 0) (fmap (min spent) added)))
 
 -- `recordEvent`, filing `sample` as CR 603.10's board: for an event recorded
 -- after the moment it happened, or for a caller recording many on one unchanged
